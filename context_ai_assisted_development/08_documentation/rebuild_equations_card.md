@@ -144,20 +144,27 @@ the text of the new programs, the kernels that every run needs and one stage ker
 | Blocks: star | 37.9 | 0.5 + 13.8 | 0.38 |
 | Blocks: universe | 26.3 | 0.7 + 17.0 | 0.67 |
 
-AMD (clang 19 for `gfx1201` in place of hipRTC; there is no second compilation by the driver):
+AMD (hipRTC of ROCm 10.2 for `gfx1201`, which runs without a card; the smallest of two or more timings; there is no second compilation by the driver). "First" is the text as it was on the first try, with the second copy of the equations as one run of statements:
 
-| Run | Before | Now | Ratio |
-|---|---|---|---|
-| One card: Z4c, vacuum | 24.0 | 3.2 + 17.1 | 0.85 |
-| Blocks: vacuum | 10.6 | 0.9 + 16.6 | 1.6 |
-| Blocks: star | 18.8 | 0.9 + 31.3 | 1.7 |
-| Blocks: universe | 18.9 | 1.0 + 24.2 | 1.3 |
+| Run | Before | First | Now | Ratio |
+|---|---|---|---|---|
+| One card: Z4c, vacuum | 17.8 | 3.4 + 22.5 | 3.4 + 11.5 | 0.84 |
+| One card: CCZ4, Z4cc, BSSN | 17.8 | | 3.4 + 14.7, 13.2, 11.7 | 0.85–1.02 |
+| One card: Z4c with Maxwell's field | 17.8 | | 3.4 + 16.0 | 1.09 |
+| One card: Z4c with a Proca field | 17.4 | | 2.9 + 14.6 | 1.01 |
+| Blocks: vacuum | 10.5 | 1.5 + 26.2 | 1.5 + 13.8 | **1.46** |
+| Blocks: star | 15.9 | 1.6 + 23.3 | 1.6 + 16.0 | 1.11 |
+| Blocks: universe | 22.7 | | 1.6 + 14.1 | 0.69 |
 
 - NVIDIA: R2 is met for every set tried, as far as the compiler goes. A step that uses a second kernel of the seven waits for that one too.
-- AMD, one card: met for the one set timed.
-- **AMD, several cards: R2 is missed**, 1.3 to 1.7 times instead of 1.25. Most of it is the choice of registers for the long text, and about 40 % is the second copy for numbers far from 1, which has to stand in the kernel there because AMD's compiler may leave no function separate.
+- AMD: met for all but one. **Blocks in vacuum miss it**: 15 s instead of 10.5, a ratio of 1.46 instead of 1.25.
+- hipRTC of ROCm 10.2 keeps what it compiled on disk (`~/.cache/comgr`; tried: the second time took 0.1 s), so on AMD the wait comes once for each set of options. NVIDIA's driver keeps its machine code, but the text is made anew at every start.
 
-A block had two stage kernels, one for blocks without points of the outer boundary. That was worth it while the other one held the rates twice. Now both hold them once, and one kernel serves both (c7b980ef). With two, the ratio on AMD would be about 3. **Its speed is not measured on a card**; the example `block_speed` before and after c7b980ef shows it.
+**The second copy on AMD.** It has to stand in the kernel, because AMD's compiler may leave no function separate, and it took two thirds of the time: the search for registers in one run of some thousand statements. It now stands in pieces of 200 statements, each behind a condition that is always true
+but unknown to the compiler, so that each piece is handled alone. The stack of a block's kernel falls from 5,072 to 3,184 bytes and the values without a register from 3,340 to 1,786; without a second copy at all it would be 3,104 bytes and 1,143. So the usual path should lose nothing; its speed is
+not measured on a card yet. NVIDIA's compiler takes six times as long with the pieces and keeps the text without them. The test compares both texts with the processor.
+
+A block had two stage kernels, one for blocks without points of the outer boundary. That was worth it while the other one held the rates twice. Now both hold them once, and one kernel serves both (c7b980ef). **Its speed is not measured on a card**; the example `block_speed` before and after c7b980ef shows it.
 
 **R3.** No set of options is left on code by hand: `z4c_rhs`, `z4_sc_rhs` and their derivatives are deleted.
 

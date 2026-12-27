@@ -441,23 +441,33 @@ pub struct CardText {
     pub fast: String,
     /// The operations as recorded.
     pub exact: String,
-    /// (operations in double precision, most numbers alive) of both.
-    pub sizes: [(usize, usize); 2],
+    /// The same with the upwind side chosen early ([`print_in_pieces`]).
+    pub exact_in_pieces: String,
+    /// (operations in double precision, most numbers alive) of the fast text.
+    pub sizes: (usize, usize),
 }
 
 /// What the text needs before it. `NOTHING(k)` declares `none<k>`, a zero that the compiler does not know for one: it would otherwise see that
 /// a field is read again from the same place and keep the value, which is what the second reading is there to avoid.
+///
+/// The exact text stands there twice, and `IN_PIECES` chooses. AMD's compiler has to inline that text and takes most of its time to find registers for a long run of
+/// statements. `PIECE(k)` opens a piece that the compiler does not know to be carried out always, so each stays a run of its own; `READS(f)` names a field in it.
+/// NVIDIA's compiler takes six times as long with the pieces as without.
 pub const HELPERS: &str = r#"
 #if defined(__HIPRTC__) || defined(__HIP__) || defined(__AMDGPU__)
 #define NOTHING(k) int none##k; asm("s_mov_b32 %0, 0 ; " #k : "=s"(none##k));
 #define APART  // (every function has to be inlined there, gpu/src/device.rs)
+#define IN_PIECES
+#define PIECE(k) { int go##k; asm volatile("s_mov_b32 %0, 1 ; piece " #k : "=s"(go##k)); if (go##k) { const long long at = p + (go##k - 1);
 #elif defined(__CUDACC__) || defined(__CUDACC_RTC__)
 #define NOTHING(k) int none##k; asm("mov.u32 %0, 0; // " #k : "=r"(none##k));
 #define APART __attribute__((noinline))
 #else
 #define NOTHING(k) const int none##k = 0;
 #define APART __attribute__((noinline))
+#define PIECE(k) {{ const long long at = p;
 #endif
+#define READS(k) const double* __restrict__ f##k = u + (k * npts + at);
 // the exponents of x within 2^±900, or x = 0: else not 0
 __device__ __forceinline__ unsigned far_exponent(double x) {
     union { double d; unsigned w[2]; } v;
@@ -484,83 +494,156 @@ impl OpList {
     /// write `rv[number of the output]`.
     pub fn card_text(&self, names: &Names) -> CardText {
         let plain = Lines::plain(self);
-        let fast = plain.choose_early().scale_in_sums().divide_by_inverse();
-        let [a, b] = [(&fast, FAST), (&plain, Order::ByOutput)].map(|(l, how)| {
-            let o = order(l, how);
-            (print(l, &o, names), (l.cost(), alive(l, &o)))
-        });
-        CardText { fast: a.0, exact: b.0, sizes: [a.1, b.1] }
+        let early = plain.choose_early();
+        let fast = early.scale_in_sums().divide_by_inverse();
+        let o = order(&fast, FAST);
+        CardText {
+            fast: print(&fast, &o, names),
+            exact: print(&plain, &order(&plain, Order::ByOutput), names),
+            exact_in_pieces: print_in_pieces(&early, &order(&early, FAST), names),
+            sizes: (fast.cost(), alive(&fast, &o)),
+        }
     }
 }
 
-fn print(l: &Lines, order: &Sequence, names: &Names) -> String {
-    /// The operand i as it stands in an expression.
-    fn name(l: &Lines, number: &HashMap<u32, usize>, names: &Names, i: u32) -> String {
-        match l.all[i as usize] {
-            Line::Node(Node::Const(b)) => hex(f64::from_bits(b)),
-            Line::Node(Node::Param(k)) => names.params[k as usize].to_string(),
-            Line::Node(Node::Neg(a)) => format!("(-{})", name(l, number, names, a)),
-            _ => format!("t{}", number[&i]),
-        }
+/// The operand i as it stands in an expression; `number`: the name of a number computed before.
+fn operand(l: &Lines, names: &Names, i: u32, number: &dyn Fn(u32) -> String) -> String {
+    match l.all[i as usize] {
+        Line::Node(Node::Const(b)) => hex(f64::from_bits(b)),
+        Line::Node(Node::Param(k)) => names.params[k as usize].to_string(),
+        Line::Node(Node::Neg(a)) => format!("(-{})", operand(l, names, a, number)),
+        _ => number(i),
     }
+}
+
+/// Whether line i is a condition, not a number.
+fn is_condition(l: &Lines, i: u32) -> bool {
+    matches!(l.all[i as usize], Line::Node(Node::Bin(Bin::Ge | Bin::Gt | Bin::Ne | Bin::Or, ..)))
+}
+
+/// Line i as an expression of its operands. `again`: what is added to a field's offset.
+fn expression(l: &Lines, i: u32, name: &dyn Fn(u32) -> String, again: &str) -> String {
+    match l.all[i as usize] {
+        Line::Node(n) => match n {
+            Node::Field(f, at) => format!("f{f}[{}{again}]", place(at)),
+            Node::Input(k) => format!("x[{k}]"),
+            Node::Bin(Bin::Max, a, b) => format!("fmax({}, {})", name(a), name(b)),
+            Node::Bin(op, a, b) => {
+                let sign = match op {
+                    Bin::Add => "+",
+                    Bin::Sub => "-",
+                    Bin::Mul => "*",
+                    Bin::Div => "/",
+                    Bin::Ge => ">=",
+                    Bin::Gt => ">",
+                    Bin::Ne => "!=",
+                    // (both sides are computed, so nothing is gained by leaving one out)
+                    Bin::Or | Bin::Max => "|",
+                };
+                format!("{} {sign} {}", name(a), name(b))
+            }
+            Node::Sqrt(a) => format!("sqrt({})", name(a)),
+            Node::Abs(a) => format!("fabs({})", name(a)),
+            Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
+            Node::Const(_) | Node::Param(_) | Node::Neg(_) => unreachable!("written where it is used"),
+        },
+        Line::Scaled(c, x, s, minus) => format!("fma({}, {}, {}{})", hex(f64::from_bits(c)), name(x), if minus { "-" } else { "" }, name(s)),
+        Line::Inverse(y) => format!("1.0 / {}", name(y)),
+        Line::Quotient(x, y, z) => format!("quotient({}, {}, {})", name(x), name(y), name(z)),
+    }
+}
+
+/// For a field that is read again: what is added to its offset, so that the compiler does not see that it is the same place.
+#[derive(Default)]
+struct Again(HashMap<u32, usize>);
+
+impl Again {
+    fn of(&mut self, l: &Lines, i: u32) -> String {
+        if !l.is_field(i) {
+            return String::new();
+        }
+        let n = self.0.entry(i).or_default();
+        *n += 1;
+        if *n > 1 { format!(" + none{}", *n - 1) } else { String::new() }
+    }
+
+    /// What the text needs before it.
+    fn nothings(self) -> String {
+        (1..self.0.into_values().max().unwrap_or(0)).map(|n| format!("NOTHING({n})\n")).collect()
+    }
+}
+
+/// One statement for each line, with a name of its own.
+fn print(l: &Lines, order: &Sequence, names: &Names) -> String {
     let mut number: HashMap<u32, usize> = HashMap::new();
-    let mut times: HashMap<u32, usize> = HashMap::new();
+    let mut again = Again::default();
     let mut c = String::new();
     for (k, &i) in order.iter().enumerate() {
-        let name = |i: u32| name(l, &number, names, i);
-        let mut kind = "double";
-        let e = match l.all[i as usize] {
-            Line::Node(n) => match n {
-                Node::Field(f, at) => {
-                    let n = times.entry(i).or_default();
-                    *n += 1;
-                    match *n - 1 {
-                        0 => format!("f{f}[{}]", place(at)),
-                        n => format!("f{f}[{} + none{n}]", place(at)),
-                    }
-                }
-                Node::Input(k) => format!("x[{k}]"),
-                Node::Bin(Bin::Max, a, b) => format!("fmax({}, {})", name(a), name(b)),
-                Node::Bin(op, a, b) => {
-                    if matches!(op, Bin::Ge | Bin::Gt | Bin::Ne | Bin::Or) {
-                        kind = "bool";
-                    }
-                    let sign = match op {
-                        Bin::Add => "+",
-                        Bin::Sub => "-",
-                        Bin::Mul => "*",
-                        Bin::Div => "/",
-                        Bin::Ge => ">=",
-                        Bin::Gt => ">",
-                        Bin::Ne => "!=",
-                        // (both sides are computed, so nothing is gained by leaving one out)
-                        Bin::Or | Bin::Max => "|",
-                    };
-                    format!("{} {sign} {}", name(a), name(b))
-                }
-                Node::Sqrt(a) => format!("sqrt({})", name(a)),
-                Node::Abs(a) => format!("fabs({})", name(a)),
-                Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
-                Node::Const(_) | Node::Param(_) | Node::Neg(_) => unreachable!("written where it is used"),
-            },
-            Line::Scaled(c, x, s, minus) => format!("fma({}, {}, {}{})", hex(f64::from_bits(c)), name(x), if minus { "-" } else { "" }, name(s)),
-            Line::Inverse(y) => {
-                writeln!(c, "outside |= far_divisor({});", name(y)).unwrap();
-                format!("1.0 / {}", name(y))
-            }
-            Line::Quotient(x, y, z) => {
-                writeln!(c, "outside |= far_exponent({});", name(x)).unwrap();
-                format!("quotient({}, {}, {})", name(x), name(y), name(z))
-            }
-        };
-        writeln!(c, "const {kind} t{k} = {e};").unwrap();
+        let name = |i: u32| operand(l, names, i, &|i| format!("t{}", number[&i]));
+        match l.all[i as usize] {
+            Line::Inverse(y) => writeln!(c, "outside |= far_divisor({});", name(y)).unwrap(),
+            Line::Quotient(x, ..) => writeln!(c, "outside |= far_exponent({});", name(x)).unwrap(),
+            _ => {}
+        }
+        writeln!(c, "const {} t{k} = {};", if is_condition(l, i) { "bool" } else { "double" }, expression(l, i, &name, &again.of(l, i))).unwrap();
         number.insert(i, k);
     }
     for (f, &o) in l.outputs.iter().enumerate() {
-        writeln!(c, "rv[{f}] = {};", name(l, &number, names, o)).unwrap();
+        writeln!(c, "rv[{f}] = {};", operand(l, names, o, &|i| format!("t{}", number[&i]))).unwrap();
     }
-    let nothings: String = (1..times.into_values().max().unwrap_or(0)).map(|n| format!("NOTHING({n})\n")).collect();
-    nothings + &c
+    again.nothings() + &c
+}
+
+/// Lines in a piece: AMD's compiler takes the same time with 50 to 400.
+const PIECE: usize = 200;
+
+/// The same in pieces of [`PIECE`] lines. Numbers that a later piece uses are kept in `v`, conditions in `m`; a place is used again when its number is not needed any more.
+fn print_in_pieces(l: &Lines, order: &Sequence, names: &Names) -> String {
+    // the last use of what each line computes (a field read twice is computed twice)
+    let mut last: Vec<usize> = (0..order.len()).collect();
+    let mut now: HashMap<u32, usize> = HashMap::new();
+    for (k, &i) in order.iter().enumerate() {
+        l.numbers(i).for_each(|o| last[now[&o]] = k);
+        now.insert(i, k);
+    }
+    l.results().for_each(|o| last[now[&o]] = order.len());
+    let mut ends: Vec<Vec<usize>> = vec![Vec::new(); order.len() + 1];
+    last.iter().enumerate().for_each(|(k, &e)| ends[e].push(k));
+    // [numbers, conditions]: the free places and how many there are
+    let (mut free, mut places) = ([Vec::new(), Vec::new()], [0usize; 2]);
+    let mut at: Vec<usize> = Vec::with_capacity(order.len());
+    let mut now: HashMap<u32, usize> = HashMap::new();
+    let mut lines = Vec::with_capacity(order.len());
+    let mut again = Again::default();
+    for (k, &i) in order.iter().enumerate() {
+        let kind = |i: u32| is_condition(l, i) as usize;
+        let kept = |at: &[usize], now: &HashMap<u32, usize>, i: u32| format!("{}[{}]", ["v", "m"][kind(i)], at[now[&i]]);
+        let e = expression(l, i, &|i| operand(l, names, i, &|i| kept(&at, &now, i)), &again.of(l, i));
+        ends[k].iter().filter(|&&d| d < k).for_each(|&d| free[kind(order[d])].push(at[d]));
+        let place = free[kind(i)].pop().unwrap_or_else(|| {
+            places[kind(i)] += 1;
+            places[kind(i)] - 1
+        });
+        at.push(place);
+        now.insert(i, k);
+        if last[k] == k {
+            free[kind(i)].push(place);
+        }
+        lines.push(format!("{} = {e};", kept(&at, &now, i)));
+    }
+    let mut results = String::new();
+    for (f, &o) in l.outputs.iter().enumerate() {
+        writeln!(results, "rv[{f}] = {};", operand(l, names, o, &|i| format!("v[{}]", at[now[&i]]))).unwrap();
+    }
+    let mut c = again.nothings() + &format!("double v[{}];\nbool m[{}];\n", places[0].max(1), places[1].max(1));
+    let pieces = order.len().div_ceil(PIECE);
+    for (k, (piece, own)) in lines.chunks(PIECE).zip(order.chunks(PIECE)).enumerate() {
+        let read: std::collections::BTreeSet<_> = own.iter().filter_map(|&i| match l.all[i as usize] { Line::Node(Node::Field(f, _)) => Some(f), _ => None }).collect();
+        let read: String = read.iter().map(|f| format!("READS({f})\n")).collect();
+        // (the results in the last piece: after it they would all stay in registers beside those of the fast text)
+        writeln!(c, "PIECE({k})\n{read}{}\n{}}}}}", piece.join("\n"), if k + 1 == pieces { &results } else { "" }).unwrap();
+    }
+    c
 }
 
 /// The offset of a neighbour.
@@ -601,11 +684,13 @@ mod tests {
             vec![d(0), Rec::c(2.0) * d(1) + Rec::field(0, [0, -1, 2])]
         });
         let text = list.card_text(&Names { params: &["h", "beta"] });
-        assert_eq!(text.sizes, [(35, 8), (52, 8)], "{}", text.fast);
+        assert_eq!(text.sizes, (35, 8), "{}", text.fast);
         for part in ["const bool t0 = beta >= 0.0;\n", " ? ", "f0[1 * sx]", "f0[- 1 * sx]", "f0[- 1 * sy + 2]", "outside |= far_divisor(", "quotient(", "fma(0x1p+1, "] {
             assert!(text.fast.contains(part), "{part} is not in\n{}", text.fast);
         }
-        assert!(!text.exact.contains("quotient") && !text.exact.contains("fma"));
+        for exact in [&text.exact, &text.exact_in_pieces] {
+            assert!(!exact.contains("quotient") && !exact.contains("fma") && exact.contains(" / "));
+        }
     }
 
     /// The arithmetic of [`HELPERS`], here in Rust: x / y to the last bit, the sign of 0 included, and s + 2^k·x in one rounding.

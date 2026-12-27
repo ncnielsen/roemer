@@ -99,7 +99,7 @@ fn inside(n: usize, all: &[f64]) -> Vec<f64> {
 }
 
 /// (values that differ, values compared) for one set of options and the matter of `cpu`: the right-hand side with and without a floor of χ, and, if
-/// asked for, two whole steps with each outer boundary; on both sets of fields.
+/// asked for, two whole steps with each outer boundary; on both sets of fields, with the text for NVIDIA's compiler and with the one for AMD's.
 fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
     let (p, eps) = options(c);
     let (n, h, nf) = (cpu.n(), cpu.h(), cpu.raw().len() / cpu.n().pow(3));
@@ -109,6 +109,9 @@ fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>
         None => GpuZ4c::new(n, h, nf, &data[0].1).unwrap(),
         Some(m) => GpuZ4c::with_matter(n, h, &data[0].1, Storage::Rk4, m).unwrap(),
     };
+    let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
+    pieces.stages = card.stages.in_pieces();
+    let mut cards = [("", &mut card), (", in pieces", &mut pieces)];
     let mut sum = (0, 0);
     let mut add = |what: String, a: &[f64], b: &[f64]| {
         let (d, all) = different(a, b);
@@ -121,22 +124,25 @@ fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>
     for (name, data) in &data {
         for floor in [None, Some(1e-4)] {
             cpu.raw_mut().copy_from_slice(data);
-            card.upload_state(data).unwrap();
-            card.rhs_interior_with_floor(&p, eps, floor).unwrap();
-            add(format!("rhs, {name}, floor {floor:?}"), &inside(n, &cpu.rhs_with_floor(&p, eps, floor)), &inside(n, &card.download_rhs().unwrap()));
+            let right = inside(n, &cpu.rhs_with_floor(&p, eps, floor));
+            for (text, card) in &mut cards {
+                card.upload_state(data).unwrap();
+                card.rhs_interior_with_floor(&p, eps, floor).unwrap();
+                add(format!("rhs, {name}, floor {floor:?}{text}"), &right, &inside(n, &card.download_rhs().unwrap()));
+            }
         }
         for power in [None, Some(4.0)].into_iter().filter(|_| steps) {
             cpu.raw_mut().copy_from_slice(data);
             cpu.set_radpower(power);
-            card.set_radpower(power).unwrap();
-            card.upload_state(data).unwrap();
-            for _ in 0..2 {
-                cpu.step_rk4(1e-3, &p, eps);
-                card.step_rk4(1e-3, &p, eps).unwrap();
+            (0..2).for_each(|_| cpu.step_rk4(1e-3, &p, eps));
+            for (text, card) in &mut cards {
+                card.set_radpower(power).unwrap();
+                card.upload_state(data).unwrap();
+                (0..2).for_each(|_| card.step_rk4(1e-3, &p, eps).unwrap());
+                let mut s = vec![0.0; data.len()];
+                card.download_state(&mut s).unwrap();
+                add(format!("two steps, {name}, boundary {power:?}{text}"), cpu.raw(), &s);
             }
-            let mut s = vec![0.0; data.len()];
-            card.download_state(&mut s).unwrap();
-            add(format!("two steps, {name}, boundary {power:?}"), cpu.raw(), &s);
         }
     }
     sum

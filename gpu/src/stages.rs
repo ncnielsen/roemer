@@ -40,6 +40,12 @@ impl Stages {
         Self { ctx: ctx.clone(), source: source.into(), compiled: Default::default() }
     }
 
+    /// The same with the text that AMD's compiler is given.
+    #[cfg(test)]
+    pub fn in_pieces(&self) -> Self {
+        Self::new(&self.ctx, &format!("#define IN_PIECES\n{}", self.source))
+    }
+
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
         let options = Options::new(p, eps_ko, nf > Z4C_FIELDS, nf - Z4C_FIELDS);

@@ -34,7 +34,10 @@ impl PointFunction {
             "{HELPERS}
 // the same operations with every division as one, for a point with numbers out of the usual range
 APART __device__ void z4c_point_exact(const double* __restrict__ u, long long npts, long long p, int sx, int sy, {numbers}, {given_type}double* rv) {{
-{fields}{}}}
+#ifdef IN_PIECES
+{}#else
+{fields}{}#endif
+}}
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz, int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta, double* rv_out, double chi_floor) {{
 const long long npts = STORED_POINTS(nxl, n);
@@ -55,10 +58,11 @@ if (outside) {{
 for (int f = 0; f < {all}; f++) rv_out[f] = rv[f];
 }}
 ",
+            text.exact_in_pieces,
             text.exact,
             text.fast,
             NUMBERS.join(", ")
         );
-        Self { source, operations: text.sizes[0].0, alive: text.sizes[0].1 }
+        Self { source, operations: text.sizes.0, alive: text.sizes.1 }
     }
 }
