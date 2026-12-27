@@ -33,6 +33,7 @@ No real card was used here. Several cards and two computers have not been begun:
 
 - 45 pairs, however they come out; the median and its interval are told. Each program runs with 8 steps instead of 4, so that the start weighs less.
 - It is not repeated again and does not replace the first reading: F6 stays missed for the star on a tree, and the Author decides with both.
+- Added when the first reading of the star with transported neutrinos had also missed (1.026, interval 0.94 to 1.27), and before any second reading was run: the same for that case, with 4 steps instead of 2.
 
 ## 3. The removal
 
