@@ -1,5 +1,17 @@
 # Results
 
+**With 0.16.1 the check passes** (27 December 2026, RTX 4090; the same program, run files, judge and criteria as below; `0.16.1/check.txt`, `0.16.1/status`).
+
+| | Criterion | 25 December, before the repair | 0.16.1 |
+|---|---|---|---|
+| a | run low, 50M: largest error of γ̃_xx on the axis, horizon to 100M, at most 0.12 % | 0.00266 % | 0.00244 %, **met** |
+| b | the same number falls from low to high at order 3 or more | order 1.21, missed (0.00266, 0.00171, 0.00115 %) | order 4.13, **met** (0.00244, 0.00049, 0.00014 %) |
+
+Between the two lies the repair of the start data (617e4018: Γ̃ⁱ on the outer two layers of every open box from one-sided differences, not 0; `../FIRST_STEP.md`). The waves that `../SEARCH.md` saw pass by on every grid are gone.
+The runs `coarse` and the two long ones were not repeated.
+
+## The runs of 25 and 26 December, before the repair
+
 Six runs on an RTX 4090 on 25 and 26 December 2026, judged once on 26 December at 01:18 (`check.txt`, `edges.txt`; `status` has the times).
 
 **The check failed: a was met, b was missed.**
