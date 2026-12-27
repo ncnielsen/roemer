@@ -44,4 +44,36 @@ The version number stays 0.16.1 until the release, so for N8 the trial wheel is 
 
 ## 5. What came out
 
-(filled in when it is done)
+Measured on 27 and 28 December 2026, on the laptop, no card used.
+
+| | Result | |
+|---|---|---|
+| N1 | it runs through on this branch and on `try/step10-0.17` (220 files each), and on a trial merge of the branches of the matter's equations, the observers and the matter's step list as they stood at 00:50 (conflicts settled blindly, so only for the names, not compiled). That trial led to two more rules, for crate names of before 0.16.1 in comments; the result on this branch stayed the same. A second run writes nothing | passed |
+| N2 | the three trials stop it with the place; nothing was written | passed |
+| N3 | `numerical_relativity` is found nowhere in the folders named; `numerical-relativity` only as the ordinary word, as a keyword, and where a user is told what to do with the old Python package | passed |
+| N4 | all of it compiles on both states, `roemer-gpu` also with `hip`; 28 documentation tests pass | passed |
+| N5 | on this branch the renamed lists are what `inventory.py --check --rust` finds. On `try/step10-0.17` it reports `weyl_eb`, a difference that was there before the program and is recorded on this branch | passed |
+| N6 | 18 golden runs, and 31 tests of kernels on the processor, nothing recorded anew. Built without link-time optimisation | passed |
+| N7 | the wheel holds one top-level package `roemer`; 21 Python tests pass with it; the old import fails | passed |
+| N8 | after `pip install --upgrade` over 0.16.1 `import roemer` gives the new version. Removing `numerical-relativity` afterwards breaks it; removing both before does not. See below | passed, with a trap |
+
+**The trap of the upgrade.** pip does not remove `numerical-relativity` when `roemer` no longer asks for it. It stays, `import numerical_relativity` goes on giving 0.16.1, and it still counts `roemer/__init__.py` among its files. Whoever removes it later removes
+that file of the new package: `import roemer` then gives an empty module without a message. A check at import cannot help at that point, because the file that would hold it is gone. So the new package warns before, at every import while the old one is installed (0.13 ms),
+and names the two commands. `pip install --force-reinstall --no-deps roemer` mends the broken state (tried).
+
+**Old names in files that a run reads or writes:** none. The marks at the head of the files exchanged with the exporters of LORENE and FUKA (`NRLPTS01`, `NRLVAL02`, `NRFVAL02`, `NRFHOL01`) and the environment variables `NR_…` come from an abbreviation. They stay.
+Changing a mark would cost new exporters, every stored data file, or a reader for both; changing a variable would break scripts.
+
+**Kernels:** seven kernel files carry the old name, only in comments: `cosmology.cu`, `eos.cu`, `leakage.cu`, `m1.cu`, `superradiance.cu`, `weyl.cu` and `z4c.cu`. A driver that keeps compiled kernels by their text compiles them once more.
+
+## 6. What the release has to do differently
+
+- One wheel and one source distribution, `roemer-0.17.0*`, built from `python/`; nothing from `packaging/`. One upload, with the token of the project `roemer`; the login in `~/.pypirc` belongs to the old project.
+- The crates' order is unchanged.
+- The website names the old names in `features.html`, `software.html`, `get-started.html` and `data/capabilities.json`; `data/news.json` is history.
+- After the release: archive `numerical-relativity` on PyPI (D142).
+
+## 7. Left for a decision
+
+- `LICENSE` begins with "numerical-relativity — licence".
+- The guide's page titles say "numerical-relativity user guide" (`docs/guide/site_build.py`).
