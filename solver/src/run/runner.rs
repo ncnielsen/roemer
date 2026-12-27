@@ -42,24 +42,6 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
     o.integer(k).unwrap_or(d)
 }
 
-/// A run's checkpoint identity in version 1 (that of roemer 0.9's checkpoints), in the two forms accepted when
-/// resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
-/// GPU give computationally equivalent results, so a checkpoint written on one resumes on the other), and the form with
-/// "gpu" that GPU runs of roemer 0.8 and earlier wrote. The first is the one written.
-///
-/// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
-/// `Debug` form, independent of the types' `Debug` now.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
-    crate::run::checkpoint::identity_v1::forms(rf)
-}
-
-/// Whether a checkpoint's identity `saved` is one of this run's ([`checkpoint_identities`]).
-#[cfg(test)]
-fn same_run(saved: &[u8], identities: &[String; 2]) -> bool {
-    identities.iter().any(|i| i.as_bytes() == saved)
-}
-
 pub use crate::run::{note_resume, RESUMED_BY};
 
 /// Half-width of the first box of level `l`.
@@ -593,12 +575,8 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
-    // the observers' keys and their types (as when read; again here for run files built in code)
     reg.check_pieces(rf)?;
     reg.physics_of(rf)?;
-    for (i, o) in rf.observe.iter().enumerate() {
-        reg.check_observer(o, &format!("observe {}", i + 1))?;
-    }
     let punctures = rf.initial_data.puncture_positions();
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     // every black hole must fit: its horizon (radius m/2 in these coordinates for a single puncture of bare mass m)
@@ -676,7 +654,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         }
         let chain = g.chains_from.is_some_and(|c| l >= c);
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-        let centre = match o.integer("puncture") {
+        let centre = match o.body() {
             Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
             Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len()).into()),
             // a common horizon on a level of chains is searched once the chains have merged
@@ -1071,14 +1049,14 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
 /// ```
 /// use numerical_relativity::run::runner::RunOptions;
 /// let opts = RunOptions::default().checkpoint_minutes(30.0).stop_after_steps(Some(100));
-/// assert_eq!(opts.checkpoint_minutes, 30.0);
+/// assert_eq!(opts.checkpoint_minutes, Some(30.0));
 /// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct RunOptions {
-    /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
-    /// previous one kept as `.prev`); a run started again resumes from it.
-    pub checkpoint_minutes: f64,
+    /// Minutes between checkpoints, in the place of the run file's `[checkpoint] minutes` (written atomically to
+    /// `<out>/checkpoints/<name>.ckpt`, the previous one kept as `.prev`); a run started again resumes from it.
+    pub checkpoint_minutes: Option<f64>,
     /// Stop (with a checkpoint) after this many coarse steps, counted from the start of the run also when it resumes:
     /// for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
@@ -1099,14 +1077,14 @@ pub struct RunOptions {
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, backend: None, tagger: None, branch_from: None, registry: None }
+        Self { checkpoint_minutes: None, stop_after_steps: None, backend: None, tagger: None, branch_from: None, registry: None }
     }
 }
 
 impl RunOptions {
-    /// Minutes between checkpoints.
+    /// Minutes between checkpoints, whatever the run file says.
     pub fn checkpoint_minutes(mut self, m: f64) -> Self {
-        self.checkpoint_minutes = m;
+        self.checkpoint_minutes = Some(m);
         self
     }
     /// Stop with a checkpoint before this step.
@@ -1357,7 +1335,7 @@ pub fn initial_masses(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<Mass>> 
     crate::run::systems::point_star::masses(rf, reg).or_kind(crate::Error::initial_data)
 }
 
-/// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
+/// Run `rf` with checkpoints as it says; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> crate::Result<()> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
 }
@@ -1381,21 +1359,14 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
-/// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
+/// checkpoint of the same run file exists (written on either device), and removes it
 /// when the run is complete. The error says its kind ([`crate::Error`]): the initial data, the checkpoint, the GPU,
 /// the output, or a failure while evolving ([`crate::Error::Numerics`]).
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
-    // a run file without [fluid.atmosphere] failed_recovery resuming a checkpoint started before keep_density became
-    // the default (0.10) continues with "atmosphere" (crate::run::resume::as_started)
-    let started;
-    let rf = match crate::run::resume::as_started(rf, &out_dir.join("checkpoints").join(format!("{name}.ckpt"))) {
-        Some((r, note)) => {
-            log(&format!("{name}: {note}"));
-            started = r;
-            &started
-        }
-        None => rf,
-    };
+    let absent: Vec<String> = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
+    if let Some(e) = crate::run::registry::keys::one_message(absent) {
+        return Err(crate::Error::run_file(e));
+    }
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }

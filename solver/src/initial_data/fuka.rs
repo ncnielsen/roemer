@@ -601,21 +601,13 @@ pub fn describe(d: &LoreneData) -> String {
 /// The run file's kind.
 pub const KIND: &str = "fuka";
 
-/// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::run::registry::builtin`]): LORENE's, the
-/// Γ-law's `gamma` and the tolerance of the EOS comparison. The evolution's EOS otherwise comes from `[fluid]`, the
-/// atmosphere's density from `[fluid.atmosphere] rho_atm` and the initial gauge from `[gauge] initial` (format 3; the
-/// parser puts them into the kept table under their format-2 names, `rho_atm` and `initial_gauge`, as given).
+/// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::run::registry::builtin`]): LORENE's and the tolerance of the
+/// comparison of the equations of state. (The kept table has beside them the evolution's `eos`, the table `[fluid.eos]`, and `rho_atm`.)
 pub const KEYS: &[crate::run::registry::KeySpec] = {
-    use crate::run::registry::keys::{need, When};
     use crate::run::registry::{table::STAR_CENTRE, KeySpec, KeyType::*};
     &[
-        KeySpec::new("file", Text).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
         KeySpec::new("star_centre", Tables).doc("the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
-        KeySpec::new("gamma", Number)
-            .doc("Γ of a single polytrope, evolved as a Γ-law gas; needed without [fluid] eos")
-            .above(1.0)
-            .below(3.0)
-            .needs(&[need(When::Is("fluid.eos", &["polytrope"]), "describes the single polytrope: leave it out with [fluid] eos or [fluid.eos]")]),
         KeySpec::new("eos_tolerance", Number).doc("the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
     ]
 };
@@ -628,7 +620,7 @@ pub const KEYS: &[crate::run::registry::KeySpec] = {
 pub struct FukaImport(pub crate::run::runfile::LoreneSpec);
 
 impl FukaImport {
-    /// From the `[initial_data]` table (without `kind`; `[fluid] eos` and `gamma_th` copied in by the parser).
+    /// From the `[initial_data]` table as the reader keeps it (with the fluid's `eos` and `rho_atm`).
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
         crate::run::runfile::imported_spec(t, KIND).map(Self)
     }

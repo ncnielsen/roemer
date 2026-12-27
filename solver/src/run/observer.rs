@@ -155,8 +155,3 @@ impl<'a> ObserverSlot<'a> {
         self.obs.restore(&v[need..], mode)
     }
 }
-
-/// The series names of the observers of a run file: the kind, or `kind_i` when a kind repeats.
-pub fn series_names(observe: &[crate::run::runfile::ObserveSpec]) -> Vec<String> {
-    observe.iter().enumerate().map(|(i, o)| if observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() }).collect()
-}

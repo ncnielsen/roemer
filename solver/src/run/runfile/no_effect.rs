@@ -1,22 +1,11 @@
-//! Keys that a run file may spell but that would change nothing in its run: refused by name when a format-3 file is read ([`refuse`]), so
-//! that no key is dropped without a message. Which keys, and when, is in their rows of the table
-//! ([`crate::run::registry::table`]): those the system that runs the file never reads (found by running small files of every kind
-//! with and without each key and comparing the outputs' bits). Here are only the values that depend on the grid.
-//!
-//! A format-2 file is read as it always was (its keys are part of the checkpoint identity of the runs made with it);
-//! `roemer check` prints the same findings as notes.
+//! Keys that a run file may spell but that would change nothing in its run, or could not do what they say, because of the grid's numbers.
+//! (Those that depend on other keys only have their conditions in their rows of the table, [`crate::run::registry::table`].)
 
 use super::{InitialDataSpec, RunFile};
-use crate::run::registry::{keys::File, Registry};
 
-/// The first key of `root` (a format-3 file, read as `rf`) that has no effect on its run, as the error.
-pub(super) fn refuse(root: &toml::Table, reg: &Registry, rf: &RunFile) -> Result<(), String> {
-    find(root, reg, rf).into_iter().next().map_or(Ok(()), Err)
-}
-
-/// Every key of `root` (format 3, read as `rf`) that has no effect on its run, one message each.
-pub(super) fn find(root: &toml::Table, reg: &Registry, rf: &RunFile) -> Vec<String> {
-    let mut found = File::of(root, reg).without_effect(Some(rf));
+/// Every such key of `rf`, one message each.
+pub(super) fn find(rf: &RunFile) -> Vec<String> {
+    let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate() {
         let mut say = |m: String| found.push(format!("[[observe {}]] {}: {m}", i + 1, o.kind));
         // a level that does not exist (it would be read as the nearest one)

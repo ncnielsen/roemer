@@ -610,7 +610,7 @@ fn horizon_centre(o: &ObserveSpec, centre: [f64; 3]) -> [f64; 3] {
 /// The observers of stars on refinement boxes, with their series declared in `out` (the 3D output's first, the
 /// tracers' when they are placed, the budget's last).
 pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft: &FluidTree, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
-    let names = crate::run::observer::series_names(&rf.observe);
+    let names: Vec<String> = rf.observe.iter().map(|o| o.name.clone()).collect();
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
         .observe

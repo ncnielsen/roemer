@@ -6,6 +6,7 @@
 //! other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
+use crate::run::machine::{Given, Machine};
 use crate::run::registry::{keys::Keys, Registry};
 use crate::run::runfile::RunFile;
 
@@ -23,7 +24,7 @@ pub enum Which {
     List(Vec<usize>),
 }
 
-/// `[device] gpus`, `block_points`, `computers` and `machine`. The default is the first card, its boxes whole.
+/// `[device] gpus`, `block_points`, `computers`, `machine` and `machine_file`. The default is the first card, its boxes whole.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cards {
     pub which: Which,
@@ -88,7 +89,10 @@ impl Cards {
             which,
             block_points: d.opt_int("block_points"),
             computers: others(d.words("computers").unwrap_or_default().into_iter().map(String::from).collect())?,
-            machine: d.table().get("machine").map(crate::run::machine::Given::parse).transpose()?,
+            machine: match (d.table().get("machine").and_then(|m| m.as_table()), d.opt_file("machine_file")) {
+                (Some(t), _) => Some(Given::Here(Machine::parse(t, "device.machine")?)),
+                (_, file) => file.map(Given::File),
+            },
         })
     }
 

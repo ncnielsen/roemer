@@ -18,7 +18,7 @@ use crate::hydro::fluid_cells::Kept;
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
 use crate::run::state::{self, values_of, Saved};
 use crate::hydro::fluid_tree::FluidTree;
-use crate::run::registry::keys::{need, Keys, When};
+use crate::run::registry::keys::{need, Keys, Need, When};
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, Registry, SectionEntry, SystemKind};
 use crate::run::{ObserveCx, Observer, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
@@ -32,7 +32,7 @@ const M1: &[&str] = &["m1"];
 
 /// The keys of `[neutrinos]`; each scheme takes its own.
 pub const KEYS: &[KeySpec] = &[
-    k("scheme", KeyType::Text, "leakage, the two-moment transport (M1), or no neutrinos").required().words(&["leakage", "m1", "none"]),
+    k("scheme", KeyType::Text, "leakage, or the two-moment transport (M1)").required().words(&["leakage", "m1"]),
     k("processes", KeyType::Texts, "the reactions counted").or_computed("all four").words(&["beta", "pair", "plasmon", "bremsstrahlung"]).only("scheme", &["leakage", "m1"]),
     k("sweeps", KeyType::Integer, "optical-depth sweeps per box step").or_whole(1).from(1.0).only("scheme", LEAKAGE),
     k("initial_sweeps", KeyType::Integer, "at most this many sweeps at the start").or_whole(2048).only("scheme", LEAKAGE),
@@ -72,8 +72,8 @@ impl NeutrinoSpec {
     }
 }
 
-/// The scheme of a `[neutrinos]` table ([`KEYS`]); None: `scheme = "none"`.
-pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
+/// The scheme of a `[neutrinos]` table ([`KEYS`]).
+pub fn parse(n: &toml::Table) -> Result<NeutrinoSpec, String> {
     use crate::hydro::m1::{ClosureKind, Initial};
     let n = Keys::read(n, "neutrinos", KEYS)?;
     let mut rates = Leakage::default();
@@ -82,14 +82,14 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
         (rates.beta, rates.pair, rates.plasmon, rates.bremsstrahlung) = (has("beta"), has("pair"), has("plasmon"), has("bremsstrahlung"));
     }
     Ok(match n.word("scheme") {
-        "leakage" => Some(NeutrinoSpec::Leakage(Leakage {
+        "leakage" => NeutrinoSpec::Leakage(Leakage {
             sweeps: n.int("sweeps"),
             initial_sweeps: n.int("initial_sweeps"),
             initial_tolerance: n.num("initial_tolerance"),
             diffusion: n.num("diffusion_factor"),
             ..rates
-        })),
-        "m1" => Some(NeutrinoSpec::M1(crate::hydro::m1::M1 {
+        }),
+        _ => NeutrinoSpec::M1(crate::hydro::m1::M1 {
             rates,
             closure: if n.word("closure") == "minerbo" { ClosureKind::Minerbo } else { ClosureKind::Eddington },
             opacity_correction: n.flag("opacity_correction"),
@@ -98,31 +98,30 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
             iterations: n.int("iterations"),
             initial: if n.word("initial") == "zero" { Initial::Zero } else { Initial::Equilibrium },
             weak_equilibrium: n.flag("weak_equilibrium"),
-        })),
-        _ => None,
+        }),
     })
 }
 
-/// The neutrino scheme of `rf` (its `[neutrinos]` table; None without one, or with `scheme = "none"`).
+/// The neutrino scheme of `rf` (its `[neutrinos]` table; None without one).
 pub fn of(rf: &RunFile) -> Result<Option<NeutrinoSpec>, String> {
-    rf.sections.get("neutrinos").map_or(Ok(None), parse)
+    rf.sections.get("neutrinos").map(parse).transpose()
 }
 
 /// `[neutrinos]` built: the scheme (None: `scheme = "none"`).
 pub struct Neutrinos {
-    pub spec: Option<NeutrinoSpec>,
+    pub spec: NeutrinoSpec,
 }
 
 impl Neutrinos {
     /// The arrays of every box.
     fn kept(&self) -> Vec<Kept> {
-        Kept::of_neutrinos(matches!(self.spec, Some(NeutrinoSpec::Leakage(_))), matches!(self.spec, Some(NeutrinoSpec::M1(_))))
+        Kept::of_neutrinos(matches!(self.spec, NeutrinoSpec::Leakage(_)), matches!(self.spec, NeutrinoSpec::M1(_)))
     }
 
     /// What a checkpoint holds: the arrays; of the M1 transport also what left the domain and the counts of its solver.
     fn saved(&self) -> Vec<Saved<FluidTree>> {
         let mut all = crate::run::systems::fluid_tree::saved_arrays(self.kept());
-        if let Some(NeutrinoSpec::M1(_)) = self.spec {
+        if let NeutrinoSpec::M1(_) = self.spec {
             all.push(values_of!("m1.boundary", FluidTree, |t| m1_left flat));
             all.push(Saved::note(
                 "m1.counters",
@@ -142,11 +141,10 @@ impl Neutrinos {
 
 impl Physics for Neutrinos {
     fn describe(&self) -> String {
-        let Some(spec) = &self.spec else { return "no neutrinos (scheme = \"none\")".into() };
-        let n = spec.rates();
+        let n = self.spec.rates();
         let procs: Vec<&str> = [(n.beta, "beta"), (n.pair, "pair"), (n.plasmon, "plasmon"), (n.bremsstrahlung, "bremsstrahlung")].iter().filter(|p| p.0).map(|p| p.1).collect();
         let procs = if procs.is_empty() { "none (zero rates)".to_string() } else { procs.join(", ") };
-        match spec {
+        match &self.spec {
             NeutrinoSpec::Leakage(n) => format!(
                 "neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {procs}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell",
                 n.diffusion, n.sweeps, n.initial_sweeps, n.initial_tolerance
@@ -162,7 +160,6 @@ impl Physics for Neutrinos {
         }
     }
     fn check(&self, rf: &RunFile) -> crate::Result<()> {
-        let Some(spec) = &self.spec else { return Ok(()) };
         // the stars of `tov` and `stars` from the table, or imported data whose evolution EOS is the table (FUKA's,
         // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature; the cells start
         // there as the TOV stars' do, CellFluid::new)
@@ -171,7 +168,7 @@ impl Physics for Neutrinos {
             d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some()),
         };
         if !tabulated {
-            let scheme = match spec {
+            let scheme = match self.spec {
                 NeutrinoSpec::Leakage(_) => "leakage",
                 NeutrinoSpec::M1(_) => "m1",
             };
@@ -180,9 +177,6 @@ impl Physics for Neutrinos {
         // the observer's keys: spheres are M1's, and must lie in the grid (its points outside would add nothing)
         let half = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
         for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "neutrinos") {
-            if let (NeutrinoSpec::Leakage(_), Some(k)) = (spec, ["radii", "n_theta"].into_iter().find(|k| o.keys.contains_key(*k))) {
-                return Err(format!("[[observe {}]] neutrinos: {k} has no effect with [neutrinos] scheme = \"leakage\" (it reports what the matter emits, not what crosses a sphere): leave it out", i + 1).into());
-            }
             let radii = o.keys.get("radii").and_then(|v| v.as_array()).map(|a| a.iter().map(|v| v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(f64::NAN)).collect::<Vec<_>>());
             if let Some(r) = radii.unwrap_or_default().iter().find(|r| !(**r > 0.0 && **r <= half)) {
                 return Err(format!("[[observe {}]] neutrinos: the sphere of radius {r} does not lie inside the coarsest level (half-width {half})", i + 1).into());
@@ -192,20 +186,18 @@ impl Physics for Neutrinos {
     }
     fn memory_doubles_per_point(&self) -> f64 {
         match self.spec {
-            None => 0.0,
-            Some(NeutrinoSpec::Leakage(_)) => 12.0,
-            Some(NeutrinoSpec::M1(_)) => 33.0,
+            NeutrinoSpec::Leakage(_) => 12.0,
+            NeutrinoSpec::M1(_) => 33.0,
         }
     }
     fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> crate::Result<Option<String>> {
         match self.spec {
-            None => Ok(None),
-            Some(NeutrinoSpec::Leakage(lk)) => {
+            NeutrinoSpec::Leakage(lk) => {
                 let (its, change) = ft.enable_leakage(lk)?;
                 let open = if change < lk.initial_tolerance { String::new() } else { format!(": warning: not converged, the change is above initial_tolerance = {:e}", lk.initial_tolerance) };
                 Ok(Some(format!("neutrino leakage (crate::hydro::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}{open}")))
             }
-            Some(NeutrinoSpec::M1(m)) => {
+            NeutrinoSpec::M1(m) => {
                 ft.enable_m1(m)?;
                 Ok(Some(format!("M1 transport (crate::hydro::m1): radiation {} at the start", if m.initial == crate::hydro::m1::Initial::Zero { "zero" } else { "in equilibrium with the matter" })))
             }
@@ -223,14 +215,14 @@ impl Physics for Neutrinos {
     fn note_fluid(&self, ft: &FluidTree, out: &mut crate::run::output::RunOutput) {
         // M1's counts of the implicit solves that fell back to χ = 1/3 and of those that failed (also in the
         // `neutrinos` series)
-        if let Some(NeutrinoSpec::M1(_)) = self.spec {
+        if let NeutrinoSpec::M1(_) = self.spec {
             out.set_attr("m1_fallbacks", &ft.m1_fallbacks.to_string());
             out.set_attr("m1_failures", &ft.m1_failures.to_string());
         }
     }
     fn fields(&self) -> &'static [&'static str] {
         match self.spec {
-            Some(NeutrinoSpec::M1(_)) => &["nu_E", "nu_flux_factor"],
+            NeutrinoSpec::M1(_) => &["nu_E", "nu_flux_factor"],
             _ => &[],
         }
     }
@@ -296,10 +288,11 @@ fn observer(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     }
 }
 
+const WITH_M1: &[Need] = &[need(When::Is("neutrinos.scheme", &["m1"]), "has no effect with [neutrinos] scheme = \"leakage\" (it reports what the matter emits, not what crosses a sphere): leave it out")];
 /// The keys of the `neutrinos` observer.
 const OBSERVER_KEYS: &[KeySpec] = &[
-    k("radii", KeyType::Numbers, "m1: radii of the spheres, inside the coarsest level").or_computed("0.8 × the coarsest half-width").unit("L"),
-    k("n_theta", KeyType::Integer, "m1: rings of a sphere, 2 n_theta points on each").or_whole(16),
+    k("radii", KeyType::Numbers, "radii of the spheres, inside the coarsest level").or_computed("0.8 × the coarsest half-width").unit("L").idle(WITH_M1),
+    k("n_theta", KeyType::Integer, "rings of a sphere, 2 n_theta points on each").or_whole(16).idle(WITH_M1),
 ];
 
 const FLUID_TREE: &[SystemKind] = &[SystemKind::FluidTree];

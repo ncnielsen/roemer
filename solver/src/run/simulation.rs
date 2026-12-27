@@ -385,8 +385,7 @@ impl Simulation {
     }
 
     /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the container of
-    /// [`crate::run::checkpoint`] (system `single_grid`); a version-3 checkpoint of roemer 0.9 is read
-    /// ([`crate::run::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
+    /// [`crate::run::checkpoint`] (system `single_grid`).
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
         self.go_on(&cfg, log)?;
         self.checkpoint = Some(cfg);
@@ -489,6 +488,7 @@ fn parts<'a>(
         checkpoint_minutes: ck.map_or(0.0, |c| c.minutes),
         stop_after: halt_at,
         t_end: steps as f64 * dt,
+        psi4: None,
         masses: &[],
     };
     let (meta, path) = ck.map_or_else(Default::default, |c| (c.meta.clone(), c.path.display().to_string()));

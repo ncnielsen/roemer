@@ -31,7 +31,7 @@
 
 use super::{ProcaField, P_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
-use crate::run::registry::{keys::Keys, table::PROCA_STAR};
+use crate::run::registry::{keys::Keys, table::{PROCA_DAMPING, PROCA_STAR}};
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -811,10 +811,9 @@ impl ProcaStarSpec {
 
 /// See [`crate::initial_data::boson_star`]'s: `[initial_data] ` left out of the messages.
 impl ProcaStarSpec {
-    /// The `[initial_data]` table of `kind = "proca_star"` (without `kind`), its values checked: the registry's
-    /// [`crate::run::registry::InitialDataEntry`] has checked the keys and their types.
+    /// From the `[initial_data]` table of `kind = "proca_star"` (without `kind`) with `gauss` of `[evolution.damping]`.
     pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        let id = Keys::read(id, "initial_data", PROCA_STAR)?;
+        let id = Keys::read_with(id, "initial_data", [PROCA_STAR, PROCA_DAMPING])?;
         let list = id.list("star");
         if list.is_empty() {
             return Err("kind = \"proca_star\" needs at least one [[initial_data.star]]".into());
@@ -830,7 +829,7 @@ impl ProcaStarSpec {
         }
         crate::run::runfile::checks::bodies(&list)?;
         crate::run::runfile::checks::speeds(&list)?;
-        Ok(ProcaStarSpec { stars, kappa: id.num("kappa"), dr: id.num("dr") })
+        Ok(ProcaStarSpec { stars, kappa: id.num("gauss"), dr: id.num("dr") })
     }
 }
 

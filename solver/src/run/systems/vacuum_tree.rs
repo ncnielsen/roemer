@@ -319,7 +319,7 @@ impl VacObserver {
         let tracked = &cx.shared.tracked.clone();
         let fine = r.levels.len() - 1;
         let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-        let centre = match o.integer("puncture") {
+        let centre = match o.body() {
             Some(k) if k >= 1 && k <= tracked.len() => tracked[k - 1],
             _ => v.grid_centre,
         };
@@ -524,7 +524,7 @@ impl Observer for VacObserver {
 /// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
 /// observers ([`crate::run::registry::Registry::ext_observers`]; none: only built-in kinds).
 pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize, far_metric: bool) -> Result<Vec<ObserverSlot<'static>>, String> {
-    let names = crate::run::observer::series_names(&rf.observe);
+    let names: Vec<String> = rf.observe.iter().map(|o| o.name.clone()).collect();
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
     let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf

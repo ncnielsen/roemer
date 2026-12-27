@@ -33,11 +33,6 @@ impl SystemKind {
             SystemKind::Ext(n) => format!("ext:{n}"),
         }
     }
-
-    /// Whether roemer 0.9 wrote checkpoints of this system, in formats of its own ([`crate::run::checkpoint::legacy`]).
-    pub(crate) fn ran_in_0_9(&self) -> bool {
-        matches!(self, SystemKind::VacuumTree | SystemKind::PointStar | SystemKind::FluidTree | SystemKind::SingleGrid)
-    }
 }
 
 /// What an observer or a controller needs copied back from the GPU (nothing on the processor).

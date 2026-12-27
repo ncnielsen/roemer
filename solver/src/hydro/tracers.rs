@@ -330,35 +330,19 @@ impl TracerSpec {
         let t: toml::Table = o.keys.clone().into_iter().collect();
         let t = Keys::read(&t, "", TRACERS).map_err(|e| format!("tracers: {e}"))?;
         let rho_min = t.opt_num("rho_min");
-        let given: Vec<&str> = ["count", "points", "positions"].into_iter().filter(|k| t.given(k)).collect();
-        let kind = match (t.opt_word("placement"), given.as_slice()) {
-            (Some(p), _) => p,
-            (None, ["count"]) => "mass",
-            (None, ["points"]) => "lattice",
-            (None, ["positions"]) => "positions",
+        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
+        let placement = match (t.opt_int("count"), o.keys.get("points"), o.keys.get("positions").and_then(|v| v.as_array())) {
+            (Some(count), None, None) => Placement::Mass { count, rho_min },
+            (None, Some(points), None) => {
+                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
+                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points: vec3(points).map(|x| x as usize), rho_min }
+            }
+            (None, None, Some(a)) if a.is_empty() => return Err("tracers: positions is empty".into()),
+            (None, None, Some(a)) => Placement::Positions(a.iter().map(vec3).collect()),
             _ => return Err("tracers: give one of count (placed by rest mass), points with box_min and box_max (a lattice) or positions".into()),
         };
-        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
-        let placement = match kind {
-            "mass" => Placement::Mass { count: t.opt_int("count").ok_or("tracers: placement = \"mass\" needs count")?, rho_min },
-            "lattice" => {
-                let points = match o.keys.get("points") {
-                    Some(v) if v.is_array() => vec3(v).map(|x| x as usize),
-                    _ => [t.opt_int("points").ok_or("tracers: placement = \"lattice\" needs points")?; 3],
-                };
-                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
-                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points, rho_min }
-            }
-            _ => {
-                let a = o.keys.get("positions").and_then(|v| v.as_array()).ok_or("tracers: positions must be a list of [x, y, z]")?;
-                if a.is_empty() {
-                    return Err("tracers: positions is empty".into());
-                }
-                Placement::Positions(a.iter().map(vec3).collect())
-            }
-        };
         let criterion = if t.word("unbound") == "geodesic" { UnboundCriterion::Geodesic } else { UnboundCriterion::Bernoulli };
-        Ok(Self { placement, integrate_every: t.int("integrate_every"), criterion })
+        Ok(Self { placement, integrate_every: t.int("integrate_every_steps"), criterion })
     }
 }
 
