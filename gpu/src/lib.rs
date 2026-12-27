@@ -90,6 +90,8 @@ mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
 #[cfg(test)]
+mod printed_equations_tests;
+#[cfg(test)]
 mod reference_points_tests;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
@@ -729,6 +731,12 @@ pub(crate) fn default_z4c_source() -> String {
     z4c_source(MAXWELL_CUDA, 6)
 }
 
+/// The default source with the function printed from the equations in place of `z4c_rhs_point` ([`GpuZ4c::with_printed_equations`]).
+pub(crate) fn printed_source(p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, order: numerical_relativity::spacetime::card::Order) -> String {
+    let point = numerical_relativity::spacetime::card::PointFunction::new(p, eps_ko, order);
+    format!("#define Z4C_PRINTED\n{}\n{}", default_z4c_source(), point.source)
+}
+
 /// A matter model that also runs on the GPU: CUDA C device functions with the fixed
 /// signatures of the matter interface in `z4c.cu`:
 ///
@@ -1028,15 +1036,35 @@ impl GpuZ4c {
         Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, z4c_source(&matter.cuda_source(), nm))
     }
 
+    /// For the comparison of `examples/equations_speed.rs` only: vacuum with `Storage::Rk4` whose right-hand side at a point is the function printed
+    /// from the equations' one text ([`numerical_relativity::spacetime::card`]) in place of the one written by hand; everything else is the same. The options of
+    /// `p` (all but its numbers), and whether `eps_ko` is zero, are fixed in it: use the grid with these only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn with_printed_equations(n: usize, h: f64, point_major: &[f64], p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, order: numerical_relativity::spacetime::card::Order) -> Result<Self, String> {
+        // (the stage of the other storage is not compiled: its place is taken by a kernel that nothing calls here)
+        Self::with_kernels(n, h, solver_fields::Z4C, point_major, Storage::Rk4, printed_source(p, eps_ko, order), "z4c_rk4_interior")
+    }
+
+    /// Take the right-hand side of another grid of the same card and storage, so that both are timed on the same memory (`examples/equations_speed.rs`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn take_equations_of(&mut self, other: &Self) {
+        (self.rhs_fn, self.rk4_interior_fn) = (other.rhs_fn.clone(), other.rk4_interior_fn.clone());
+    }
+
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
+        Self::with_kernels(n, h, nf, point_major, storage, src, "z4c_lsrk_stage")
+    }
+
+    fn with_kernels(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String, lsrk_stage: &str) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage", "z4c_rk4_interior", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
+        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", lsrk_stage, "z4c_rk4_interior", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
         Self::build(gpu, f, n, h, nf, point_major, storage)
     }
 
     /// Another grid (e.g. a refined level) on the same context and stream as `self`, with the same
     /// fields and compiled kernels: its kernels run in order with `self`'s, and nothing is compiled again.
-    pub(crate) fn sibling(&self, n: usize, h: f64, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn sibling(&self, n: usize, h: f64, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         let f = vec![
             self.rhs_fn.clone(),
             self.band_fn.clone(),

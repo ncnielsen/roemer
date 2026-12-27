@@ -16,6 +16,8 @@ use numerical_relativity::spacetime::cosmology::fluid::Radiation;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::fields::superradiance::ProcaKernel;
+use numerical_relativity::spacetime::card::Order;
+use numerical_relativity::spacetime::z4c::Z4cParams;
 use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
 
 /// Every program: its name and source, as the crate hands it to the compiler.
@@ -25,6 +27,9 @@ fn programs() -> Vec<(String, String)> {
     let with = |m: &dyn GpuMatter| crate::z4c_source(&m.cuda_source(), m.field_names().len());
     add("wave", crate::WAVE_SRC.to_string());
     add("z4c_maxwell", crate::default_z4c_source());
+    let printed = |order| crate::printed_source(&Z4cParams::default(), 0.1, order);
+    add("z4c_printed_by_output", printed(Order::ByOutput));
+    add("z4c_printed_few_alive", printed(Order::FewAlive { read_again_after: 30 }));
     add("z4c_scalar", with(&ScalarField));
     add("z4c_cleaning", with(&MaxwellCleaning::new(0.1)));
     add("z4c_proca", with(&ProcaField::new(0.4, 1.0)));

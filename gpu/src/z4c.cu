@@ -671,6 +671,12 @@ __device__ __forceinline__ double ko_weight(int harmonic, double chi) {
     return chi > 0.0 ? sqrt(chi) : 0.0;
 }
 
+#ifdef Z4C_PRINTED  // the function printed from the equations as they are written once (numerical_relativity::spacetime::card), appended by the host
+__device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
+                              int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
+                              double kappa1, double kappa2, double eta,
+                              int evolve_lapse, int harmonic, int evolve_shift, double* rv_out, double chi_floor = 0.0);
+#else
 // chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
 // (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
@@ -786,6 +792,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     }
 #undef Q
 }
+#endif  // Z4C_PRINTED
 
 #ifndef Z4C_BLOCKS  // kernels of a whole grid
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
@@ -1167,6 +1174,7 @@ __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, Sto
 }
 
 #ifndef Z4C_BLOCKS  // kernels of a whole grid
+#ifndef Z4C_PRINTED  // (the printed function is measured in the other storage: fewer to compile)
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, int nf, double h,
                                           double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
@@ -1184,6 +1192,7 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
     }
 }
 
+#endif  // Z4C_PRINTED
 #endif  // Z4C_BLOCKS
 
 // ---- classical RK4 with the stage update fused into the right-hand side (roadmap 3v-d) ----
@@ -1285,6 +1294,7 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
 
 // ---- slab versions, for RAM expansion ----
 // u: x-planes [ux0, ux0 + unx) with halo; du: the slab's own planes [dx0, dx0 + dnx).
+#ifndef Z4C_PRINTED
 extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
                                                double* __restrict__ du, int dx0, int dnx,
                                                const double* __restrict__ w, int n, int band, int nf, double h,
@@ -1318,4 +1328,5 @@ extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux
     long long pu = (long long)(dx0 - ux0) * nn + pd;
     out[t] = u[f * (long long)unx * nn + pu] + c * du[t];
 }
+#endif  // Z4C_PRINTED
 #endif  // Z4C_BLOCKS

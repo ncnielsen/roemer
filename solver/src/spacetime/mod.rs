@@ -26,6 +26,7 @@ pub mod z4c;
 pub mod z4c_grid;
 internals! {
     mod algebraic;
+    mod card;
     mod chi_floor;
     mod damping;
     mod dissipation_weight;

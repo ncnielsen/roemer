@@ -721,7 +721,7 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
 
 /// [`interior`] written down for these options: the numbers are its parameters; its inputs are [`Sources::numbers`], if there are
 /// sources, and after them the rates of the other fields.
-fn write_down(o: &Options) -> OpList {
+pub fn write_down(o: &Options) -> OpList {
     OpList::record(|| {
         let p = Rec::param;
         let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6) };

@@ -24,6 +24,45 @@ B1 to B3 together decide. If B3 fails on either card for every order, today's ke
 
 Reported and not deciding: the time to compile, the registers and the memory for values that did not fit, where the compiler tells them.
 
+## What was found while writing the program, before any measurement on a card
+
+Both compilers run here without a card: NVIDIA's (NVRTC 12.4 for `sm_89`) gives the machine code of the RTX 4090, and clang 19 stands in for hipRTC (`gfx1201`). Today's kernel of a stage does 9,632 operations in double precision at a point on the RTX 4090. The card does about 0.65·10¹² of them in a second, which makes about 15 ns; measured are 13.7 ns per point and stage. So this number, and not memory or spilling, sets the speed there. The printer therefore also does the following, each with the same bits (`solver/src/spacetime/oplist/card_text.rs`):
+
+- **Divisions by a divisor that several quotients share**: x/y as q = x·z, r = q·y − x, q − r·z, with z = 1/y, r and the last line in one rounding each (`fma`). The result is x/y correctly rounded (P. Markstein; Theorem 1 of N. Brisebarre, J.-M. Muller, S. K. Raina, IEEE Transactions on Computers 53, 1069 (2004)) as long as nothing on the way is too large or too small. The exponents of x and y are asked in whole numbers. At a point where one is outside, all is computed again by a second copy of the text with plain divisions. Three operations instead of about eight.
+- **Products with ±2^k, k ≥ 0, inside sums** in one `fma`: the product is exact, so there is one rounding either way. The one exception is a field above about 10^306, where 2^k·x is no number any more.
+- **The upwind side** is chosen among the fields, not between two computed differences.
+
+| As compiled, for a point and stage (Z4c, 1+log, Gamma driver, dissipation) | By hand | Printed, by output | Printed, few alive |
+|---|---|---|---|
+| RTX 4090: operations in double precision | 9,632 | 5,851 | about 5,740 |
+| RTX 4090: values to and from memory for lack of registers (loads + stores) | 1,119 + 462 | 1,372 + 972 | about 900 + 600 |
+| RX 9070 XT: operations in double precision | 9,724 | 5,388 | 5,388 |
+
+(The printed columns without the second copy. The values on their way through memory are counted as instructions.) These numbers let one expect a gain; they are no measurement of speed.
+
+The two orders of the text that are measured: **by output**, each output with what it still needs; **few alive**, made from the last line to the first, always the line that adds the fewest numbers to those kept (at most 200 instead of 442 as written), where a field's value not used for a while is read again.
+
+## Results on the emulated card
+
+27 December 2026, laptop (`gpu/src/printed_equations_tests.rs`): the right-hand side with and without a floor of χ, and two whole steps with each outer boundary, on random fields; among them χ ≤ 0, no shift, zeros of both signs, and numbers of 10^−310 to 10^290 that need the second copy. Half of the sets of options were printed in one order, half in the other.
+
+| Sets of options | Values compared | Differ |
+|---|---|---|
+| 23 sets in which every two options occur together | 5,387,888 | 0 |
+| 84 of the 960 sets (every 23rd, from two starts) | 19,677,504 | 0 |
+
+B1 is met for these sets. All 960 are a test of their own (`…_for_every_set_of_options`, ignored in the usual run, in parts with `NR_PART` and `NR_PARTS`), which has not been run in full. Four sets are in the usual run.
+
+The measuring program with `quick` (17³ and 25³) on the emulated card: 0 values differ. Its times there say nothing about a card.
+
+## How to measure
+
+`cargo run --release -p numerical-relativity-gpu --example equations_speed`, on the RX 9070 XT with `--features hip`. It ends with the verdict on B2 and B3 and the seconds it took. The compilation is the longer part: on the laptop, with other work running, 39 s for each printed kernel with NVIDIA's compiler, and with clang for AMD 31 s for today's program and 69 s for one of the printed ones. So B5 is in doubt on the RX 9070 XT.
+
+## Results on the cards
+
+Open.
+
 ## Not in this piece
 
 Matter, the kernels of several cards, refined boxes, removal of today's kernel.

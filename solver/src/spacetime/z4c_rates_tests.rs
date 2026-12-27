@@ -131,34 +131,3 @@ fn equal_operations_are_done_once() {
     assert!((5_000..7_500).contains(&n), "{n}");
 }
 
-/// The same record printed as C, one line per operation, on one term: the way to the text of the card's program.
-#[test]
-fn a_term_prints_as_c() {
-    let list = OpList::record(|| vec![advect_upwind4(|k| Rec::field(0, [0, 0, k]), Rec::param(1), Rec::param(0))]);
-    assert_eq!(
-        list.c_text(),
-        "\
-const double t0 = -0x1.8p+1 * u0(0,0,-1);
-const double t1 = 0x1.4p+3 * u0(0,0,0);
-const double t2 = t0 - t1;
-const double t3 = 0x1.2p+4 * u0(0,0,1);
-const double t4 = t2 + t3;
-const double t5 = 0x1.8p+2 * u0(0,0,2);
-const double t6 = t4 - t5;
-const double t7 = t6 + u0(0,0,3);
-const double t8 = -0x1.8p+1 * u0(0,0,1);
-const double t9 = t8 - t1;
-const double t10 = u0(0,0,-1) * 0x1.2p+4;
-const double t11 = t9 + t10;
-const double t12 = 0x1.8p+2 * u0(0,0,-2);
-const double t13 = t11 - t12;
-const double t14 = t13 + u0(0,0,-3);
-const double t15 = -t14;
-const double t16 = p[1] >= 0.0;
-const double t17 = t16 ? t7 : t15;
-const double t18 = p[0] * 0x1.8p+3;
-const double t19 = t17 / t18;
-const double t20 = p[1] * t19;
-"
-    );
-}
