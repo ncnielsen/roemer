@@ -1,10 +1,9 @@
 # golden digests of case branch_courant (solver/tests/golden/mod.rs); summary lines are not compared
-output 7f6ea22eda924e642bb69c5e07a7de65b788fd28cc7cda89327723d07629d637
+output bc7f1d2f531664d3f26c4a0fdb6d55af9a70516c6591fe40f248a426023b7f76
 files 79119c7764b02120c6535a0957148334c978982d025af79926ca50c154d90391
 result completed
 # attr branch_from = refined_tov_step3.ckpt
 # attr branch_observers_continued = 1, 2, 3
-# attr branch_original_run_file = RunFile { grid: GridSpec { spacing: 1.25, points: 17, levels: 2, centre: [0.0, 0.0, 0.0], periodic: 
 # attr branch_step = 3 (of the original run, time step 0.3125)
 # attr branch_t0 = 0.9375
 # attr branch_time = 0.9375
