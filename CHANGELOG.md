@@ -22,7 +22,7 @@ All notable changes are recorded here. The format follows
   - *Paths* count from the folder of the run file, not from the working folder.
   - *Two observers of one kind* each need a `name`.
   - *An extension's pieces* are named after it: `kind = "my_extension:piece"`, `[extension.my_extension]`. Names are lower-case letters, digits and `_`.
-- **Two defaults of files with `defaults = "0.17"`.** Punctures start with the lapse `"pre_collapsed"` (was `"one"`), and with `formulation = "gh"` the damping `gamma0` is 1/mass of the hole (was 1; without a hole it is required).
+- **Two defaults of files with `defaults = "0.17"`.** Punctures start with the lapse `"pre_collapsed"` (was `"one"`), and with `formulation = "gh"` the damping `gamma0` is 1/mass of the hole (was 0; without a hole it is required).
   With `defaults = "0.16"` the old ones hold, and `roemer check` says so to the files that they concern.
 - **Checkpoints of 0.16 and older cannot be continued,** nor branched from. Finish such a run with the version that began it.
 - **`roemer upgrade` is gone.**
@@ -40,6 +40,10 @@ All notable changes are recorded here. The format follows
   A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
 - **Observers act at the start of the run plus k times `every`.** The next time was a sum of many `every`, whose rounding could put a late output one step off.
   - *What changes:* only which step a row is written at, where that rounding decided it, or where the run started from a time other than 0.
+- **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
+  program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
+  - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.
+  - *Not yet:* fluids on refined boxes, universes and cards go through their own versions.
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before, and so do cards.
