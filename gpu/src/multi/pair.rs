@@ -27,8 +27,7 @@ use std::time::{Duration, Instant};
 pub(super) enum Order {
     /// Replace everything by these boxes; the values follow.
     Build(Shape),
-    /// `by_hand`: `BlockedTree::step_by_hand`.
-    Step { dt: f64, equations: Equations, by_hand: bool },
+    Step { dt: f64, equations: Equations },
     Move { shifts: Vec<BoxMove>, origins: Vec<Vec<[f64; 3]>> },
     /// Send these fields of a box.
     Give { level: usize, bx: usize, old: bool, fields: Range<usize> },
@@ -127,8 +126,8 @@ impl Order {
                 w.int(0).real(s.t).list(&s.plans, write_plan);
                 w.list(&s.has_older, |w, l| _ = w.list(l, |w, v| _ = w.int(*v as usize)));
             }
-            Order::Step { dt, equations: e, by_hand } => {
-                w.int(1).int(*by_hand as usize).real(*dt).real(e.eps_ko).int(e.impose as usize);
+            Order::Step { dt, equations: e } => {
+                w.int(1).real(*dt).real(e.eps_ko).int(e.impose as usize);
                 e.flags.iter().for_each(|v| _ = w.int(*v as usize));
                 e.numbers.iter().for_each(|v| _ = w.real(*v));
             }
@@ -156,9 +155,8 @@ impl Order {
         let order = match r.int()? {
             0 => Order::Build(Shape { t: r.real()?, plans: r.list(read_plan)?, has_older: r.list(|r| r.list(|r| Ok(r.int()? != 0)))? }),
             1 => {
-                let by_hand = r.int()? != 0;
                 let (dt, eps_ko, impose, flags) = (r.real()?, r.real()?, r.int()? != 0, r.three(|r| Ok(r.int()? as i32))?);
-                Order::Step { dt, by_hand, equations: Equations { flags, numbers: [r.real()?, r.real()?, r.real()?, r.real()?], eps_ko, impose } }
+                Order::Step { dt, equations: Equations { flags, numbers: [r.real()?, r.real()?, r.real()?, r.real()?], eps_ko, impose } }
             }
             2 => Order::Move { shifts: r.list(|r| Ok(BoxMove { level: r.int()?, index: r.int()?, cells: r.three(|r| Ok(r.int()? as i64))? }))?, origins: r.list(|r| r.list(|r| r.three(|r| r.real())))? },
             3 => Order::Give { level: r.int()?, bx: r.int()?, old: r.int()? != 0, fields: r.int()?..r.int()? },
@@ -428,7 +426,7 @@ fn obey(tree: &mut BlockedTree) -> Result<(), String> {
         let order = tree.mail.link.as_ref().expect("a link").hear(Kind::Command, true)?;
         match Order::decode(&order)? {
             Order::Build(shape) => tree.build(&shape, Values::Link)?,
-            Order::Step { dt, equations, by_hand } => tree.whole_step(dt, equations, by_hand)?,
+            Order::Step { dt, equations } => tree.whole_step(dt, equations)?,
             Order::Move { shifts, origins } => tree.move_boxes(&shifts, &origins)?,
             Order::Give { level, bx, old, fields } => tree.give_box(level, bx, old, fields)?,
             Order::Shift(stencils) => tree.give_shift(&stencils)?,

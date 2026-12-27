@@ -314,47 +314,55 @@ fn every_mistake_in_a_list_is_carried_out() {
     assert!(sum[2] > 200);
 }
 
-/// M1: the list against the order written by hand.
+/// The mistakes that are easily made in the order of the copies, on a larger tree: the checker refuses each, and each changes values.
 #[test]
-fn the_list_steps_as_by_hand() {
-    if gpu_available() {
-        list_against_by_hand(&[1, 2, 3, 4, 8]);
+fn what_is_wrong_in_the_order_of_the_copies_is_noticed() {
+    if !cfg!(all(feature = "emulate", not(feature = "hip"))) {
+        return;
     }
-}
-
-/// Step by step on the same boxes: no value differs, nor in the parents' earlier states, and (M7) no card holds more. Within
-/// [`pair::tests::on_two`], some of the cards are on the second computer.
-pub(in crate::multi) fn list_against_by_hand(cards: &[usize]) {
-    let p = Z4cParams::default();
-    for (name, start) in [("two chains", (|| small_chains(4.0)) as fn() -> RefinedTree), ("three nested boxes", small_three), ("one grid", small_grid), ("with a matter field", || two_chains(Some(Arc::new(Maxwell))))] {
-        for &k in cards {
-            let options = if k == 8 { about(8, 0) } else { SMALL };
-            // one after the other: a second computer takes part in one run at a time
-            let run = |by_hand: bool| {
-                let mut r = start();
-                let (mut b, mut after, mut moves) = (blocked_tree(&r, k, options)?, Vec::new(), 0);
-                for s in 0..6 {
-                    if by_hand { b.step_by_hand(0.2, &p, 0.1).unwrap() } else { b.step(0.2, &p, 0.1).unwrap() }
-                    // the boxes move, those of the chains until they merge
-                    let x = if name == "with a matter field" { 5.6 - 0.35 * (s + 1) as f64 } else { 4.0 - 0.7 * (s + 1) as f64 };
-                    let to = [[-x, 0.1 * s as f64, 0.0], [x, 0.0, 0.0]];
-                    let to = if name == "three nested boxes" { FollowTarget::Point([0.8 - 0.3 * s as f64, 0.0, 0.0]) } else { FollowTarget::Punctures(&to) };
-                    moves += (r.levels.len() > 1 && b.follow(&mut r, 1, to).unwrap()) as usize;
-                    b.download_into(&mut r).unwrap();
-                    after.push(every_value(&r));
-                }
-                // (what a card has given out is counted by the emulated cards themselves: the sum of the arrays is all of it)
-                #[cfg(all(feature = "emulate", not(feature = "hip")))]
-                for (c, held) in b.held().iter().enumerate() {
-                    assert_eq!(*held, crate::device::card_bytes(c).0 as u64, "{name}: card {c} of {k}");
-                }
-                Some((after, b.held(), moves, r.levels.iter().map(Vec::len).collect::<Vec<_>>()))
-            };
-            let (Some(list), Some(by_hand)) = (run(false), run(true)) else { continue };
-            let differ: usize = list.0.iter().zip(&by_hand.0).map(|(a, b)| if a.len() == b.len() { a.iter().zip(b).filter(|(a, b)| a != b).count() } else { a.len() }).sum();
-            assert_eq!(list.1, by_hand.1, "{name}, {k} cards: bytes");
-            println!("{name}, {k} cards: {differ} of {} values differ, the boxes moved {} times and are {:?}", list.0.iter().map(Vec::len).sum::<usize>(), list.2, list.3);
-            assert_eq!(differ, 0);
+    let run = Small { name: "two chains", start: || two_chains(None), cards: 3, options: Options { pieces: Some(true), ..about(8, 2) }, before: 1, moved: false };
+    let (mut b, mut r) = run.begin().unwrap();
+    let plan = b.planned_step().unwrap();
+    let good = run.values(&mut b, &mut r, plan.ops()).unwrap();
+    let without = |left_out: &dyn Fn(&Op) -> bool| plan.ops().iter().filter(|o| !left_out(o)).copied().collect::<Vec<_>>();
+    // each operation that `moves`, right after the last one before it that is `to`
+    let earlier = |moves: &dyn Fn(&Op) -> bool, to: &dyn Fn(&Op) -> bool| {
+        plan.ops().iter().fold(Vec::new(), |mut v: Vec<Op>, op| {
+            let at = if moves(op) { v.iter().rposition(to).expect("the earlier place") + 1 } else { v.len() };
+            v.insert(at, *op);
+            v
+        })
+    };
+    let halos = |l: usize| move |o: &Op| matches!(o, Op::SendHalos { level, .. } | Op::ReceiveHalos { level, .. } if *level == l);
+    let at_once = plan.ops().iter().map(|o| match *o {
+        Op::Inner { level, stage, .. } => Op::Inner { level, stage, wait: false },
+        Op::Border { level, stage, .. } => Op::Border { level, stage, wait: false },
+        other => other,
+    });
+    let after = |o: &Op| matches!(o, Op::SendPatches { which: Patch::New, .. } | Op::ReceivePatches { which: Patch::New, .. });
+    let mistakes = [
+        ("no halos on level 0", without(&halos(0))),
+        ("no halos on level 1", without(&halos(1))),
+        ("no halos on level 2", without(&halos(2))),
+        ("no patches of the parents' states after their step", without(&after)),
+        ("the patches of the states before do not change places", without(&|o| matches!(o, Op::SwapPatches { .. }))),
+        ("halos sent too early are not mended", without(&|o| matches!(o, Op::Mend { .. }))),
+        ("the border before the halos have come", earlier(&|o| matches!(o, Op::Border { .. }), &|o| matches!(o, Op::Inner { .. }))),
+        ("restricted points are read before they have come", at_once.collect()),
+        ("the restriction after the children's first half step", earlier(&|o| matches!(o, Op::Restrict { level: 1 }), &|o| matches!(o, Op::Release { level: 1 }))),
+    ];
+    for (what, ops) in mistakes {
+        assert_ne!(ops, plan.ops(), "{what}: nothing was changed");
+        let refused = Plan { facts: plan.facts.clone(), ops: ops.clone() }.check().expect_err(what);
+        let (mut b, mut r) = run.begin().unwrap();
+        let bad = catch_unwind(AssertUnwindSafe(|| run.values(&mut b, &mut r, &ops)));
+        match bad {
+            Ok(Ok(bad)) => {
+                let d = good.iter().zip(&bad).filter(|(a, b)| a != b).count();
+                println!("{what}: {d} of {} values differ; refused: {refused}", good.len());
+                assert!(d > 0, "{what}");
+            }
+            _ => println!("{what}: the step stops; refused: {refused}"),
         }
     }
 }

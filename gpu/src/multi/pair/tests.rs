@@ -127,17 +127,6 @@ fn two_computers_match_one_card() {
     on_two(2, Some(5), || cases::a_tree_short(3));
 }
 
-/// M1 of `plan_step_list_cards_0.17.md`: both computers go through the list, or both through the order written by hand.
-#[test]
-fn two_computers_carry_out_the_same_list() {
-    if !crate::gpu_available() || cases::open(2).is_none() {
-        println!("M1 skipped: no two cards");
-        return;
-    }
-    on_two(1, None, || cases::step_list::list_against_by_hand(&[2, 3]));
-    on_two(2, Some(5), || cases::step_list::list_against_by_hand(&[4]));
-}
-
 /// S7b-M: the second computer measures its card and the cable, the first plans with one set of numbers; 0 values differ, also when
 /// another set makes other cuts (P-e), and too little memory over there is refused by name (P-f).
 #[test]
@@ -361,7 +350,7 @@ fn a_step_sends_the_bytes_of_the_model() {
         let after = settled(&b);
         let halo = 3 * n * n * 22;
         let stage = 8 * halo + 32 * halo.div_ceil(SLICE);
-        let order = 32 + Order::Step { dt: 0.02, equations: Equations::new(&p, 0.1), by_hand: false }.encode().len();
+        let order = 32 + Order::Step { dt: 0.02, equations: Equations::new(&p, 0.1) }.encode().len();
         println!("{n}³ in {} blocks: a step sends {} and receives {} bytes; a stage by the model {stage}, an order {order}", b.levels[0].plan.spots.len(), after.0 - before.0, after.1 - before.1);
         assert_eq!((after.0 - before.0, after.1 - before.1), (4 * stage + order, 4 * stage));
     }

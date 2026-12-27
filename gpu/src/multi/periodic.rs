@@ -494,21 +494,6 @@ impl BlockedPeriodic {
         self.blocks.iter_mut().try_for_each(|b| stage::end_step(&self.cards[b.spot.card], equations, &mut b.states[0].as_view_mut(), &b.spot))
     }
 
-    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_cards.rs` only.
-    #[doc(hidden)]
-    pub fn step_by_hand(&mut self, dt: f64, tau: f64) -> Result<(), String> {
-        use RkStage::{First, Last, Middle};
-        let (equations, half) = (stage::Equations::new(&self.params, self.eps_ko), tau + 0.5 * dt);
-        for (k, (stage, c_out, c_acc, tau)) in [(First, 0.5 * dt, 0.0, tau), (Middle, 0.5 * dt, 2.0, half), (Middle, dt, 2.0, half), (Last, dt / 6.0, 1.0, tau + dt)].into_iter().enumerate() {
-            let numbers = stage::Numbers { equations, stage, c_out, c_acc };
-            self.send_halos(k)?;
-            self.compute(k, false, &numbers, tau)?;
-            self.receive_halos(k)?;
-            self.compute(k, true, &numbers, tau)?;
-        }
-        self.end_step(&equations)
-    }
-
     /// Stage k at time τ of every block: what needs nothing from another card, then (`late`) the rest.
     fn compute(&mut self, k: usize, late: bool, numbers: &stage::Numbers, tau: f64) -> Result<(), String> {
         let fluid = self.nf > Z4C_FIELDS;
@@ -524,14 +509,9 @@ impl BlockedPeriodic {
                 spoil(card, &mut out.as_view_mut());
                 spoil(card, &mut b.q.as_view_mut());
             }
-            let (near, far) = (&b.work.near[..], &b.work.far[..]);
-            let bricks = match (late, self.left_out) {
-                (false, LeftOut::BorderEarly) => [near, far].concat(),
-                (false, _) => near.to_vec(),
-                (true, LeftOut::BorderEarly | LeftOut::FarPrimitives) => Vec::new(),
-                (true, _) => far.to_vec(),
-            };
-            for brick in bricks.iter().filter(|_| fluid) {
+            let bricks = if late { &b.work.far } else { &b.work.near };
+            let left_out = late && self.left_out == LeftOut::FarPrimitives;
+            for brick in bricks.iter().filter(|_| fluid && !left_out) {
                 kernels.primitives(card, &x.as_view(), &mut b.q.as_view_mut(), &b.spot.stored, brick, floor)?;
             }
             let mut before = 0;
@@ -539,8 +519,8 @@ impl BlockedPeriodic {
                 let len = self.nf * piece.points();
                 let sums = &mut b.sums.slice_mut(before..before + len);
                 before += len;
-                let is_late = !(i == 0 && b.work.pieces.inner.is_some()) && self.left_out != LeftOut::BorderEarly;
-                if is_late != late {
+                let is_early = i == 0 && b.work.pieces.inner.is_some();
+                if is_early == late {
                     continue;
                 }
                 let launch = Launch { numbers, stored: &b.spot.stored, piece, n: self.plan.n, nf: self.nf, h: self.h, lapse: self.gauge.map(|g| g.lapse_coefficients(tau)), floor };

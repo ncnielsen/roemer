@@ -261,24 +261,10 @@ enum LeftOut {
     Arrival,
     /// The same in one room of the mail.
     ArrivalIn(route::Room),
-    /// What needs the mail is computed with the inner points.
-    BorderEarly,
-    /// What reads restricted points of another card is computed before they are there.
-    RestrictedEarly,
-    /// The halos that were sent before those points had come are not mended.
-    Mending,
-    /// The patches of the parents' states before and before last do not change places.
-    PatchesStay,
-    /// The halos of one level.
-    Halos(usize),
     /// The matter fields in the halos of one level; the metric's travel.
     MatterHalos(usize),
-    /// The parent patches of the state after its step.
-    PatchAfter,
     /// The parent's states before and after its step taken for each other.
     PatchesExchanged,
-    /// The restriction after the children's first half step, not their second.
-    EarlyRestriction,
     /// The new layers of a box that has moved.
     NewLayer,
     /// One brick of kept points of a move.
