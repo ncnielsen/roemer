@@ -68,3 +68,5 @@ Found with the start fields alone and a trial of four of the finest steps (t = 0
 - **J** comes from the integral of K over the horizon with the rotation about z, which is exact for this hole, since the Toolkit's program for it (QuasiLocalMeasures) is not in this build. The finder's M_irr stays.
 - CCZ4's third number, κ₃, is the Toolkit's default, 0.5; Roemer's CCZ4 is the covariant form (1). A further difference in R3.
 - The order of the runs on the card is R1, R3, R2.
+
+**Measured after the start, 27 December, 21:48:** E1 does 3.9 M an hour in its first 256 steps, beside another run of 16 threads, and takes 8.3 GB: about 100 hours to the end, not 30 to 60. Section 7's figures for E2 are too low by about the same factor. Nothing in the run was changed.
