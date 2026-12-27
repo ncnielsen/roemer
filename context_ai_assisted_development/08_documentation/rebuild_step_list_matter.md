@@ -50,6 +50,10 @@ The measurement on the RX 9070 XT is in section 4; the RTX 4090 is open. Several
 - It is not repeated again and does not replace the first reading: F6 stays missed for the star on a tree, and the Author decides with both.
 - Added when the first reading of the star with transported neutrinos had also missed (1.026, interval 0.94 to 1.27), and before any second reading was run: the same for that case, with 4 steps instead of 2.
 
+**A third reading of F6 on a quiet computer: its rule, written before it is run (28 december 2026, 00:43).** Both earlier readings come from a laptop in use, with intervals ten times wider than the limit's 0.02. The same two programs (`e7aa190a` and `562186cb`) are therefore run in turns on a computer with eight cores (Ryzen 7 9800X3D) that does nothing else, two threads, all four cases, 45 pairs each.
+- The limit stays 1.02 for the median. A case whose interval contains 1.02 is told as *not decided*.
+- The two misses stay on record beside it whatever it says. The Author decides with all three readings.
+
 ## 3. The removal
 
 Branch `rebuild/step-list-matter-remove-0.17`, one commit on top of this branch: the star's order by hand on one card goes, with the tests that compare it and the measuring program. It is to be merged only when F2, F7 and F8 are met on both real cards. Tested on the emulated card: 37 tests card against processor and 7 of the list and of stars in blocks pass.
