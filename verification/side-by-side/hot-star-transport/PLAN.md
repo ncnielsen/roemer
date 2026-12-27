@@ -53,22 +53,22 @@ Said openly: some of M's early values (5.96, 4.40, 3.85·10⁵² at 0.16 ms on t
 
 | | νₑ | ν̄ₑ | four ν_x |
 |---|---|---|---|
-| **S:** transport with the leakage's opacities | 4.84 | 5.74 | 3.06 |
+| **S:** transport with the leakage's opacities | 4.75 | 5.63 | 2.96 |
 | **M:** GR1D's two-moment transport, 0.04 / 0.02 / 0.01 | 4.77 / 4.49 / **4.58** | 3.53 / 3.93 / **3.69** | 3.10 / 3.00 / **2.99** |
 | Roemer's leakage | 11.6 | 8.9 | 2.2 |
-| – over S, over M | 2.4, 2.5 | 1.5, 2.4 | 0.72, 0.73 |
+| – over S, over M | 2.5, 2.5 | 1.6, 2.4 | 0.74, 0.73 |
 | GR1D's leakage | 26.3 | 13.9 | 6.4 |
-| – over S, over M | 5.4, 5.8 | 2.4, 3.8 | 2.1, 2.1 |
+| – over S, over M | 5.5, 5.8 | 2.5, 3.8 | 2.1, 2.1 |
 
 | Rule | |
 |---|---|
 | M counts | νₑ and ν_x **yes** (2.0 and 0.3 % between the two finest grids; 0.3 and 0.4 % over the last fifth). ν̄ₑ **no**: 6.3 % between the grids, 5 allowed. The values go up and down with the grid, not one way |
-| S counts | **yes**: checks to 0.02 %, half the cells 0.1 % at most |
+| S counts | **yes**: checks to 0.02 %, half the cells 0.2 % at most |
 | Nearer | **νₑ: Roemer. ν_x: Roemer.** ν̄ₑ: no answer by the rule yet, since M does not count; both transports name Roemer, by more than the margin asked for |
-| Good enough | Roemer: ν_x fair (within 1.5), νₑ neither fair nor poor (2.4, 2.5). GR1D: νₑ poor (beyond 3), ν_x neither |
+| Good enough | Roemer: ν_x fair (within 1.5), νₑ neither fair nor poor (2.5, 2.5). GR1D: νₑ poor (beyond 3), ν_x neither |
 
 One more grid of 0.005 runs, to 0.3 ms, for ν̄ₑ alone. It was not in the plan; the rule stays at 5 %, read between 0.01 and 0.005, and both readings will stand here.
-S and M differ by a factor 1.55 for ν̄ₑ. Their opacities differ; that this is the reason is not shown.
+S and M differ by a factor 1.52 for ν̄ₑ. Their opacities differ; that this is the reason is not shown.
 
 ### Formula against formula (question 1)
 Written as rate = energy density of the neutrinos over a time t, with κ the opacity and τ the optical depth:
@@ -83,8 +83,12 @@ Written as rate = energy density of the neutrinos over a time t, with κ the opa
 
 - **Neither program follows its source in everything.** Roemer has Ruffert's mean opacity with Rosswog's length and O'Connor & Ott's 6. The program's text says where the 6 comes from (three later codes, and that Ruffert has 3, "to be calibrated"); it does not say that the length is not Ruffert's.
 - **O'Connor & Ott doubled the 3 for a rate that integrates the spectrum,** which is 3.0 times ours at the same length. Taking the 6 together with the mean opacity lowers the rate twice.
-- **With one choice changed,** Roemer's light over S (νₑ, ν̄ₑ, ν_x): as it is 2.4, 1.5, 0.72; 3 for 6: 3.5, 1.9, 1.05; the spectrum integrated: 4.3, 2.1, 1.31; **A21 as printed: 1.55, 1.04, 0.38.** No single one is best for all three. GR1D with the proper length: 4.4, 2.2, 1.6.
+- **With one choice changed,** Roemer's light over S (νₑ, ν̄ₑ, ν_x): as it is 2.5, 1.6, 0.74; 3 for 6: 3.5, 1.9, 1.08; the spectrum integrated: 4.4, 2.1, 1.35; **A21 as printed: 1.57, 1.06, 0.39.** No single one is best for all three. GR1D with the proper length: 4.4, 2.2, 1.7.
 - A leakage has no limit at a black body's light: one at 10 MeV with this edge gives about 7.5 for νₑ. Both leakages are above it.
 
 **Not concluded:** that any of these is best in a merger. This star's hot rim is thinner than any real one, and the transports hold the matter still.
 **Predictions:** νₑ right; ν̄ₑ right by both transports, not by the rule yet; **ν_x wrong** (I expected GR1D nearer).
+
+### Where the light is measured (checked on question, 27 December, 20:00)
+**All four sets are at infinity, with the same power of the lapse:** α² times the energy per time that the observer on the spot finds. The leakages: √g_rr α² Q over the volume, for both codes. S: 4πR² α² F at the star's edge. M: the program prints 4πr² F / √g_rr; times the lapse at r = 22, outside the star, that is 4πr² α² F, and it is the same at every radius. Roemer's own luminosity has one lapse less: 14.6, 11.1, 2.77.
+**A slip found by this check:** S had carried the intensity itself from cell to cell, where the intensity over the cube of the energy stays the same. Corrected above; it was 4.84, 5.74, 3.06, that is 2 to 3 % more. No verdict changes. Roemer's program on boxes takes the depth along the nearest axis and not along the radius; its limit is 11 to 18 % lower (found by the coordination session's helper).

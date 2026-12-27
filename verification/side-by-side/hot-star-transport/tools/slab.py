@@ -50,7 +50,7 @@ scat = sig * nb * ((1 + 5 * ga2) / 24 * bl(Yn) + (4 * (0.5 + 2 * 0.23 - 1) ** 2 
 fine = len(sys.argv) > 4; res = []
 for j, (e0, w) in enumerate(((eta, 1), (-eta, 1), (0 * eta, 4))):
     loc = e0 * (1 - np.exp(-r[:, 19 + j])); tot = r[:, 25 + j] / (T ** 2 * fermi(5, loc) / fermi(3, loc))
-    B = CL * K * E ** 3 / HC ** 3 / (np.exp(np.minimum(E / T[:, None] - e0[:, None], 700)) + 1)                                  # intensity per MeV
+    B = CL * K * E[-1:] ** 3 / HC ** 3 / (np.exp(np.minimum(E / T[:, None] - e0[:, None], 700)) + 1)                                  # per MeV, carried as I E_edge^3 / E^3, which is what stays the same along a ray
     if j < 2: ka = np.maximum(tot - scat, 0.02 * tot)[:, None] * E ** 2; ks = np.minimum(scat, .98 * tot)[:, None] * E ** 2
     else: ka = (r[:, 10 + j] * K / (4 * np.pi * w * CL * K * T ** 4 * fermi(3, 0 * T) / HC ** 3) * LEN)[:, None] * np.ones_like(E); ks = tot[:, None] * E ** 2
     k = ka + ks; dt = k * ds[:, None]; eps = ka / k

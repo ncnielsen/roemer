@@ -1,9 +1,9 @@
 spectrum factor F5 F1 / F3^2 = 3.013; proper length squared at the edge of the light 1.561
-Roemer                                            11.64     8.88     2.20 | over S:  2.41  1.55  0.72 | over M:  2.54  2.41  0.73
-Roemer, 3 for 6                                   16.82    10.87     3.20 | over S:  3.48  1.89  1.05 | over M:  3.68  2.94  1.07
-Roemer, length of the path (Ruffert A21, 3)        7.47     5.98     1.15 | over S:  1.55  1.04  0.38 | over M:  1.63  1.62  0.38
-Roemer, length of the path, 6                      5.40     4.86     0.77 | over S:  1.12  0.85  0.25 | over M:  1.18  1.32  0.26
-Roemer, spectrum integrated (eta = 0)             20.81    12.05     4.01 | over S:  4.30  2.10  1.31 | over M:  4.55  3.26  1.34
-GR1D                                              26.33    13.91     6.37 | over S:  5.44  2.42  2.08 | over M:  5.75  3.77  2.13
-GR1D, proper length                               21.08    12.57     4.93 | over S:  4.36  2.19  1.61 | over M:  4.61  3.40  1.65
-free emission alone, Roemer                    1953168538.27  1999.20  7899.12 | over S: 403881004.60 348.05 2582.26 | over M: 426735533.81 541.35 2640.08
+Roemer                                            11.64     8.88     2.20 | over S:  2.45  1.58  0.74 | over M:  2.54  2.41  0.73
+Roemer, 3 for 6                                   16.82    10.87     3.20 | over S:  3.54  1.93  1.08 | over M:  3.68  2.94  1.07
+Roemer, length of the path (Ruffert A21, 3)        7.47     5.98     1.15 | over S:  1.57  1.06  0.39 | over M:  1.63  1.62  0.38
+Roemer, length of the path, 6                      5.40     4.86     0.77 | over S:  1.14  0.86  0.26 | over M:  1.18  1.32  0.26
+Roemer, spectrum integrated (eta = 0)             20.81    12.05     4.01 | over S:  4.39  2.14  1.35 | over M:  4.55  3.26  1.34
+GR1D                                              26.33    13.91     6.37 | over S:  5.55  2.47  2.15 | over M:  5.75  3.77  2.13
+GR1D, proper length                               21.08    12.57     4.93 | over S:  4.44  2.23  1.66 | over M:  4.61  3.40  1.65
+free emission alone, Roemer                    1953168538.27  1999.20  7899.12 | over S: 411539936.42 355.29 2665.02 | over M: 426735533.81 541.35 2640.08
