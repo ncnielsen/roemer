@@ -111,8 +111,6 @@ pub struct Begin<'a> {
     pub checkpoint_minutes: f64,
     pub stop_after: Option<usize>,
     pub t_end: f64,
-    /// The spheres of Ψ₄ whose vectors a resumed output notes: the run file's, of a system with that observer.
-    pub psi4: Option<&'a RunFile>,
     /// The bodies' masses, said when the run starts.
     pub masses: &'a [Mass],
 }
@@ -128,7 +126,6 @@ impl<'a> Begin<'a> {
             checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.evolution.checkpoint_minutes),
             stop_after: opts.stop_after_steps,
             t_end: rf.evolution.t_end,
-            psi4: Some(rf),
             masses,
         }
     }
@@ -173,9 +170,6 @@ impl<'a> Begin<'a> {
         if self.output.is_some() {
             env.out = op.output()?;
             super::note_resume(&mut env.out, self.attrs, t);
-            if let Some(rf) = self.psi4 {
-                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t);
-            }
         }
         let line = match &self.whose {
             Whose::Library { steps, .. } => format!("resumed from checkpoint at step {first}/{steps}"),

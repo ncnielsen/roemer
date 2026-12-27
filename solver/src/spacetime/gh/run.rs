@@ -427,7 +427,6 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.checkpoint.minutes),
         stop_after: opts.stop_after_steps,
         t_end: rf.t_end,
-        psi4: None,
         masses: hole.as_slice(),
     };
     run.run(&mut sys, &mut slots, &mut ctrls, &mut env)?;

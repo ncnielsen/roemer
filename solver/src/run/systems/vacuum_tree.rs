@@ -505,15 +505,12 @@ impl Observer for VacObserver {
     fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         let st = VacState::decode(v)?;
         if let (Some((sphere, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
-            // (a run begun with another default goes on with its rings: its integrals are kept at their points)
-            let rings = crate::analysis::psi4::Psi4Flux::rings_of_state(f).ok_or_else(|| crate::Error::checkpoint("a psi4 observer's integrals have a length that no sphere has"))?;
-            if rings != sphere.n_theta {
-                *sphere = crate::analysis::sphere::SphereQuadrature::new(sphere.radius, rings);
-                *flux = crate::analysis::psi4::Psi4Flux::new(sphere.clone());
+            if crate::analysis::psi4::Psi4Flux::rings_of_state(f) != Some(sphere.n_theta) {
+                return Err(crate::Error::checkpoint("a psi4 observer's integrals are not those of its sphere"));
             }
             flux.restore_state(f);
         }
-        // (an observer without a flux keeps none: as 0.9, which restored a flux only into a psi4 observer)
+        // (an observer without a flux keeps none)
         self.st = VacState { flux: if self.flux.is_some() { st.flux.or(self.st.flux.take()) } else { None }, ..st };
         Ok(())
     }

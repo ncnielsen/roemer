@@ -227,7 +227,7 @@ impl FluidTreeSystem {
                     Ok(())
                 },
             ),
-            // (without the section, before 0.14 or before the first line: from the start of the run)
+            // (without the section, before the first line: from the start of the run)
             Saved::note(
                 "fluid.fall_back_told",
                 |s: &Self| text(s.fall_back_told.as_ref().map(|(t, b)| format!("{} | {}", t.to_bits(), b.to_text()))),

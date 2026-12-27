@@ -128,11 +128,14 @@ pub fn cases() -> Vec<Case> {
 pub const REFINED_COLLAPSE_FIXTURE_STEP: usize = 102;
 
 const COSMOLOGY: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 16
 spacing = 0.39269908169872414
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 1e-3
@@ -160,7 +163,9 @@ plane = "xy"
 "#;
 
 const BL_SINGLE: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -168,12 +173,15 @@ levels = 3
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -183,7 +191,7 @@ r_out = 2.2
 [[observe]]
 kind = "horizon"
 every = 0.4
-puncture = 1
+body = 1
 r0 = 0.55
 [[observe]]
 kind = "track"
@@ -204,64 +212,78 @@ l_max = 2
 "#;
 
 const CHAINS_COMMON: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-0.3, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.3, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
 [[observe]]
 kind = "horizon"
+name = "horizon_2"
+body = "common"
 every = 0.2
 level = 2
 l_max = 4
 r0 = 1.0
 [[observe]]
 kind = "horizon"
+name = "horizon_3"
 every = 0.2
-puncture = 1
+body = 1
 level = 2
 r0 = 0.3
 "#;
 
 const ADAPTIVE: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-adaptive = true
-regrid_every = 2
+[grid.adaptive]
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -273,29 +295,32 @@ r_out = 6.0
 "#;
 
 const BSSN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 25
 levels = 3
-chains_from = 2
-chain_points = 13
+[grid.chains]
+first_level = 3
+points = 13
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.05, 0.05]
 momentum = [0.0, 0.1, 0.0]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.95, 0.05, 0.05]
 momentum = [0.0, -0.1, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
-scheme = "bssn"
+initial = "pre_collapsed"
 eta = 2.0
 [evolution]
 t_end = 0.6
+formulation = "bssn"
 [[observe]]
 kind = "track"
 every = 0.2
@@ -307,7 +332,9 @@ r_out = 5.0
 "#;
 
 const SPECTRAL: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -319,18 +346,21 @@ n_a = 12
 n_b = 12
 n_phi = 4
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.05, 0.05, 0.05]
 momentum = [0.0, 0.1, 0.0]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-0.95, 0.05, 0.05]
 momentum = [0.0, -0.1, 0.0]
 spin = [0.0, 0.0, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -342,7 +372,9 @@ r_out = 2.0
 "#;
 
 const XCTS_BH: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -350,17 +382,21 @@ levels = 3
 [initial_data]
 kind = "xcts"
 omega = [0.0, 0.0, 0.02]
-[[initial_data.black_hole]]
-mass = 0.5
+[[initial_data.puncture]]
+bare_mass = 0.5
 position = [1.05, 0.05, 0.05]
 momentum = [0.0, 0.1, 0.0]
-[[initial_data.black_hole]]
-mass = 0.5
+[[initial_data.puncture]]
+bare_mass = 0.5
 position = [-0.95, 0.05, 0.05]
 momentum = [0.0, -0.1, 0.0]
 spin = [0.0, 0.0, 0.05]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -372,25 +408,31 @@ r_out = 2.0
 "#;
 
 const FX_VACUUM: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 21
 levels = 2
-chains_from = 1
-chain_points = 9
+[grid.chains]
+first_level = 2
+points = 9
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.35, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.35, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -401,29 +443,39 @@ level = 1
 r_out = 4.0
 [[observe]]
 kind = "horizon"
+body = "common"
 every = 0.2
 level = 1
 l_max = 4
 max_separation = 5.0
 retry_shrink = 0.9
+r0 = 1.0
 "#;
 
 const TOV_COLLAPSE: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 25
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.45
+radial_velocity = -0.45
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 16.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -434,17 +486,28 @@ r0 = 0.5
 "#;
 
 const TOV_TRACERS_FIELDS: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 21
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -471,21 +534,33 @@ count = 8
 "#;
 
 const REFINED_TOV: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.25
 points = 17
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
 [fluid]
 prolongation = "minmod"
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -499,37 +574,48 @@ every = 0.75
 fields = ["rho", "alpha", "H"]
 [[observe]]
 kind = "tracers"
+name = "tracers_4"
 every = 0.25
 count = 6
 [[observe]]
 kind = "tracers"
+name = "tracers_5"
 every = 0.5
 count = 4
-integrate_every = 3
+integrate_every_steps = 3
 "#;
 
 const REFINED_STARS: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "stars"
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [-10.0, 0.0, 0.0]
 velocity = [0.0, 0.05, 0.0]
+k = 100.0
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+k = 100.0
 [fluid]
 prolongation = "minmod"
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [evolution]
 t_end = 1.0
 cowling = true
@@ -549,7 +635,9 @@ count = 10
 "#;
 
 const REFINED_COLLAPSE: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.8
 points = 17
@@ -557,16 +645,22 @@ levels = 2
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.3
+radial_velocity = -0.3
 [fluid]
 prolongation = "minmod"
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 22.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -584,23 +678,35 @@ count = 6
 
 /// refined_tov's file with Courant 0.2 and dissipation 0.3, branched at its step 3 (t = 0.75).
 const BRANCH_COURANT: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.25
 points = 17
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
 [fluid]
 prolongation = "minmod"
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.55
 dissipation = 0.3
 courant = 0.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -614,19 +720,23 @@ every = 0.75
 fields = ["rho", "alpha", "H"]
 [[observe]]
 kind = "tracers"
+name = "tracers_4"
 every = 0.25
 count = 6
 [[observe]]
 kind = "tracers"
+name = "tracers_5"
 every = 0.5
 count = 4
-integrate_every = 3
+integrate_every_steps = 3
 "#;
 
 /// The unstable star with an inward kick on two coarse levels (h = 1, 0.5): the primitive recovery fails in the first
 /// step (box (1, 0)): the run stops with a failure snapshot.
 const FAILURE: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 17
@@ -634,16 +744,22 @@ levels = 2
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.3
+radial_velocity = -0.3
 [fluid]
 prolongation = "minmod"
 [fluid.atmosphere]
+rho_atm = 1e-10
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 30.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -696,7 +812,7 @@ pub fn scratch(tag: &str) -> PathBuf {
 /// The case's run file on the GPU (`[evolution] device = "gpu"` in format 2, which is read through its upgrade; `[device]`
 /// in format 3) or as it is.
 pub fn text_for(c: &Case, gpu: bool) -> String {
-    if gpu && c.text.starts_with("format = 3\n") {
+    if gpu && c.text.starts_with("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n") {
         return format!("{}\n[device]\nkind = \"gpu\"\n", c.text);
     }
     if gpu { c.text.replace("[evolution]\n", "[evolution]\ndevice = \"gpu\"\n") } else { c.text.clone() }

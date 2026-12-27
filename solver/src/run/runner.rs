@@ -75,7 +75,8 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
     let l_max = o.integer_or_default("l_max");
-    let nt = crate::run::wave_marks::rings(cx, o.integer("n_theta"), crate::analysis::waveforms::default_rings(l_max), 2 * l_max + 4);
+    let nt = o.integer("n_theta").unwrap_or_else(|| crate::analysis::waveforms::default_rings(l_max));
+    crate::run::wave_marks::keep(cx, nt);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![cx.t];
     let mut carried = Vec::new();

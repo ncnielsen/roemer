@@ -488,7 +488,6 @@ fn parts<'a>(
         checkpoint_minutes: ck.map_or(0.0, |c| c.minutes),
         stop_after: halt_at,
         t_end: steps as f64 * dt,
-        psi4: None,
         masses: &[],
     };
     let (meta, path) = ck.map_or_else(Default::default, |c| (c.meta.clone(), c.path.display().to_string()));
