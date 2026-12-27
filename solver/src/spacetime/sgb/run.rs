@@ -259,7 +259,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
     let run = Begin {
-        whose: Whose::File { identity: &rf.identity, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
+        whose: Whose::File { identity: &rf.identity, full_text: &rf.full_text, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
         attrs,
         output: Some(files.output),
         checkpoint: Some(files.checkpoint),

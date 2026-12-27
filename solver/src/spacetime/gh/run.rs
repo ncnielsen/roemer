@@ -420,7 +420,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
     let hole = rf.data.black_hole().map(|h| crate::run::masses::kerr_schild(&h));
     let run = Begin {
-        whose: Whose::File { identity: &rf.identity, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
+        whose: Whose::File { identity: &rf.identity, full_text: &rf.full_text, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
         attrs,
         output: Some(files.output),
         checkpoint: Some(files.checkpoint),

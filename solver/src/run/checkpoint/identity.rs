@@ -17,6 +17,10 @@ use crate::run::runfile::RunFile;
 /// The version written in the header's `[identity] version`.
 pub const VERSION: i64 = 3;
 
+/// The attributes of an output that say whose it is.
+const SETTINGS: &str = "settings";
+const INPUTS: &str = "inputs";
+
 /// An external file a run reads, as it was when the identity was taken.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Input {
@@ -144,6 +148,24 @@ impl Identity {
             .collect();
         inp.insert("files".into(), files.into());
         (id, inp)
+    }
+
+    /// Write it into an output: the attributes `settings` and `inputs`, TOML of the header's tables.
+    pub fn note(&self, out: &mut crate::run::output::RunOutput) {
+        let (id, inputs) = self.to_header();
+        out.set_attr(SETTINGS, &id.to_string());
+        out.set_attr(INPUTS, &inputs.to_string());
+    }
+
+    /// The identity of the run that wrote `out`; `None`: it does not say (a run without a file, or of roemer 0.16 and older).
+    pub fn noted(out: &crate::run::output::RunOutput) -> Option<Self> {
+        let table = |k: &str| out.attr(k)?.parse::<toml::Table>().ok();
+        Self::from_header(&table(SETTINGS)?, table(INPUTS).as_ref()).ok()
+    }
+
+    /// Whether both are of one run: the same settings, observers and contents of the input files.
+    pub fn same_run(&self, other: &Identity) -> bool {
+        self.settings == other.settings && self.observers == other.observers && self.different_inputs(other).is_empty()
     }
 
     /// Read the tables [`to_header`](Self::to_header) wrote (their version is checked by [`crate::run::resume::open`]).

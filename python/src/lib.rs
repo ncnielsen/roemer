@@ -14,14 +14,14 @@
 use numerical_relativity::Error;
 use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_with};
+use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_in, FORMAT};
 use numerical_relativity::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 create_exception!(_core, CoreError, PyException, "An error of the compiled core: args (kind, message).");
@@ -56,7 +56,7 @@ pub fn with_kind(e: Error) -> Failure {
     (kind_of(&e), e.to_string())
 }
 
-/// The pieces of format-3 run files: the built-in ones and those of the extensions built in (made once).
+/// The pieces of run files: the built-in ones and those of the extensions built in (made once).
 pub fn registry() -> Result<Arc<Registry>, Error> {
     static R: OnceLock<Result<Arc<Registry>, Error>> = OnceLock::new();
     R.get_or_init(|| Registry::with(&roemer::cli::builtin_extensions()).map(Arc::new)).clone()
@@ -74,20 +74,21 @@ pub struct GridInfo {
     pub periodic: bool,
     pub follow: bool,
     pub adaptive: bool,
-    pub chains_from: Option<usize>,
+    /// The first level with one box per body; the coarsest is level 1.
+    pub chains_first_level: Option<usize>,
 }
 
 /// What `check` finds in a run file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckInfo {
-    /// "format 3" or "format 2" (the run file's), or the name of the extension that reads the file.
+    /// "format 4", or the name of the extension that reads the file.
     pub format: String,
-    /// The initial data's `kind` (format 2).
+    /// The initial data's `kind` (not of an extension's file).
     pub kind: Option<String>,
-    /// The description `roemer check` prints (after "NAME: format 2: ").
+    /// The description `roemer check` prints (after "NAME: format 4: ").
     pub description: String,
     pub grid: Option<GridInfo>,
-    /// The processor memory the run needs, in GB (format 2).
+    /// The processor memory the run needs, in GB (not of an extension's file).
     pub memory_gb: Option<f64>,
     /// The memory this machine has available, in GB (Linux).
     pub available_gb: Option<f64>,
@@ -97,7 +98,7 @@ pub struct CheckInfo {
     /// The extensions' tables the file has (`[neutrinos]`, …).
     pub sections: Vec<String>,
     pub warnings: Vec<String>,
-    /// Notes of the reader (older key names read as the newer ones).
+    /// Which defaults and repaired faults are newer than the file's `defaults`, and which of its files are not here.
     pub notes: Vec<String>,
     /// Whether the boxes' layout was checked (not when the run needs more memory than the machine has).
     pub layout_checked: bool,
@@ -118,13 +119,13 @@ fn initial_data_kind(text: &str) -> Option<String> {
     t.get("initial_data")?.as_table()?.get("kind")?.as_str().map(str::to_string)
 }
 
-/// What `roemer check` reports for one run file's text, as a structure: parsed with [`registry`], described, the
+/// What `roemer check` reports for one run file's text, as a structure (the file's paths count from `folder`): parsed with [`registry`], described, the
 /// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `why_no_gpu` is
 /// asked only for a file that says `device = "gpu"`.
-pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
+pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
-        let rf = parse_with(text, &reg).map_err(with_kind)?;
+        let rf = parse_in(text, folder, &reg).map_err(with_kind)?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
         let mut warnings: Vec<String> = rf.warnings().iter().map(|w| w.trim_start_matches("warning: ").to_string()).collect();
@@ -144,7 +145,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
         }
         let g = &rf.grid;
         return Ok(CheckInfo {
-            format: format!("format {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(numerical_relativity::run::runfile::FORMAT)),
+            format: format!("format {FORMAT}"),
             kind: initial_data_kind(text),
             description: reg.describe(&rf),
             grid: Some(GridInfo {
@@ -156,7 +157,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
                 periodic: g.periodic,
                 follow: g.follow.is_some(),
                 adaptive: g.adaptive.is_some(),
-                chains_from: g.chains_from,
+                chains_first_level: g.chains_from.map(|l| l + 1),
             }),
             memory_gb: Some(need),
             available_gb: available,
@@ -164,7 +165,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
             observers: rf.observe.iter().map(|o| o.kind.clone()).collect(),
             sections: rf.sections.keys().cloned().collect(),
             warnings,
-            notes: notes(text),
+            notes: notes(text, folder, &reg),
             layout_checked: fits,
             data_checked: fits && data,
         });
@@ -189,17 +190,13 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
                 data_checked: false,
             })
         }
-        None => Err(("run_file", not_format_2(text))),
+        None => Err(("run_file", roemer::cli::not_a_run_file(text))),
     }
 }
 
-/// The text `roemer check` prints for the file: "format 3: …" (or "format 2: …") or "EXTENSION: …".
+/// The text `roemer check` prints for the file: "format 4: …" or "EXTENSION: …".
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
-    check_info(text, name, false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
-}
-
-fn not_format_2(text: &str) -> String {
-    format!("not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}", roemer::cli::older_format(text))
+    check_info(text, name, Path::new(""), false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
 /// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
@@ -256,12 +253,12 @@ fn gpu_present() -> bool {
     roemer::cli::gpu_usable()
 }
 
-/// Check a run file's text (`name` is used in extension messages): a dict of [`CheckInfo`]'s fields, `grid` a dict
+/// Check a run file's text (`name` is used in extension messages; `folder`: where its paths count from): a dict of [`CheckInfo`]'s fields, `grid` a dict
 /// or None. Raises CoreError(kind, message).
 #[pyfunction]
-#[pyo3(signature = (text, name, data))]
-fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResult<Bound<'py, PyDict>> {
-    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
+#[pyo3(signature = (text, name, folder, data))]
+fn check<'py>(py: Python<'py>, text: String, name: String, folder: PathBuf, data: bool) -> PyResult<Bound<'py, PyDict>> {
+    let c = py.detach(|| check_info(&text, &name, &folder, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
     let d = PyDict::new(py);
     d.set_item("format", &c.format)?;
     d.set_item("kind", &c.kind)?;
@@ -277,7 +274,7 @@ fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResu
             gd.set_item("periodic", g.periodic)?;
             gd.set_item("follow", g.follow)?;
             gd.set_item("adaptive", g.adaptive)?;
-            gd.set_item("chains_from", g.chains_from)?;
+            gd.set_item("chains_first_level", g.chains_first_level)?;
             d.set_item("grid", gd)?;
         }
         None => d.set_item("grid", py.None())?,
@@ -297,8 +294,8 @@ fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResu
 /// Marks the unwinding that stops a run when the progress callback raised (KeyboardInterrupt included).
 struct Stop;
 
-/// Read and check a run file's text for `run`: format 3 (or 2), parsed with [`registry`] and validated.
-pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), Failure> {
+/// Read and check a run file's text for `run` (its paths count from `folder`): parsed with [`registry`] and validated.
+pub fn run_file_of(text: &str, name: &str, folder: &Path) -> Result<(RunFile, Arc<Registry>), Failure> {
     let reg = registry().map_err(with_kind)?;
     if !is_run_file(text) {
         let ext = roemer::cli::builtin_extensions();
@@ -306,24 +303,24 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
             "run_file",
             format!(
                 "{name}: {}; run files of extensions are run with the roemer program",
-                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text) }
+                if ext.iter().any(|p| p.claims(text)) { "an extension's run file".to_string() } else { roemer::cli::not_a_run_file(text) }
             ),
         ));
     }
-    let rf = parse_with(text, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| with_kind(e.prefixed(name)))?;
+    let rf = parse_in(text, folder, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| with_kind(e.prefixed(name)))?;
     Ok((rf, reg))
 }
 
-/// Run a format-3 (or format-2) run file's `text` as `name`, writing `out/<name>.h5`; `progress(line)` is called with every
+/// Run a run file's `text` as `name` (its paths count from `folder`), writing `out/<name>.h5`; `progress(line)` is called with every
 /// progress line (with the GIL held; the run itself releases it). Returns the output's path.
 #[pyfunction]
-#[pyo3(signature = (text, name, out, device, progress))]
-fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
-    let (mut rf, reg) = run_file_of(&text, &name).map_err(core_err)?;
+#[pyo3(signature = (text, name, folder, out, device, progress))]
+fn run(py: Python<'_>, text: String, name: String, folder: PathBuf, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
+    let (mut rf, reg) = run_file_of(&text, &name, &folder).map_err(core_err)?;
     let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
-    let mut first: Vec<String> = notes(&text).into_iter().map(|n| format!("{name}: note: {n}")).collect();
+    let mut first: Vec<String> = notes(&text, &folder, &reg).into_iter().map(|n| format!("{name}: note: {n}")).collect();
     first.extend(device_note(&name, rf.device.kind.name(), &used));
-    // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
+    // the checkpoint identity holds no device ([`numerical_relativity::run::runfile::RunFile::identity`]), so a run resumes on whichever it gets
     rf.device.kind = if used == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {

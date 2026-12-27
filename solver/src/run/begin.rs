@@ -52,8 +52,9 @@ pub fn output_with(attrs: &[(&str, &str)]) -> RunOutput {
 
 /// Whose run it is: what a checkpoint must agree with for the run to go on from it, and what its own checkpoints say.
 pub enum Whose<'a> {
-    /// A run file's, of any system. `branch_from`: the checkpoint of another run to branch from.
-    File { identity: &'a Identity, keep_last: bool, branch_from: Option<&'a Path> },
+    /// A run file's, of any system. `full_text`: the file with its defaults written out, for the output; `branch_from`: the checkpoint
+    /// of another run to branch from.
+    File { identity: &'a Identity, full_text: &'a str, keep_last: bool, branch_from: Option<&'a Path> },
     /// A library [`crate::run::simulation::Simulation`]'s: the caller's text, the number of steps and of observers.
     Library { config: &'a str, steps: usize, observers: usize },
 }
@@ -120,7 +121,7 @@ impl<'a> Begin<'a> {
     /// The run of a run file with the caller's options.
     pub fn of_file(rf: &'a RunFile, identity: &'a Identity, files: Files, attrs: &'a [(&'a str, &'a str)], opts: &'a RunOptions, masses: &'a [Mass]) -> Self {
         Self {
-            whose: Whose::File { identity, keep_last: rf.evolution.keep_last_checkpoint, branch_from: opts.branch_from.as_deref() },
+            whose: Whose::File { identity, full_text: &rf.full_text, keep_last: rf.evolution.keep_last_checkpoint, branch_from: opts.branch_from.as_deref() },
             attrs,
             output: Some(files.output),
             checkpoint: Some(files.checkpoint),
@@ -189,6 +190,10 @@ impl<'a> Begin<'a> {
     pub fn launch<S: System + ?Sized>(self, lineage: toml::Table, sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env) -> crate::Result<Ending> {
         let keep_last = matches!(&self.whose, Whose::File { keep_last: true, .. });
         let header = self.whose.header(sys.kind(), lineage, self.attrs);
+        if let Whose::File { identity, full_text, .. } = &self.whose {
+            env.out.set_attr("run_file_full", full_text);
+            identity.note(&mut env.out);
+        }
         let spec = DriveSpec {
             checkpoint: self.checkpoint.map(|path| CkSpec { path, minutes: self.checkpoint_minutes, header, keep_last }),
             stop_after: self.stop_after,

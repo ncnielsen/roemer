@@ -8,6 +8,7 @@
 //! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
+//! - [`finished`] knows the runs that are completed already.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
 //! - Checkpoints are one container format ([`crate::run::checkpoint`]).
 //!
@@ -32,6 +33,7 @@ internals! {
     mod coarse_holes;
     mod controller;
     mod drive;
+    mod finished;
     mod wave_marks;
     mod horizon_marks;
     mod horizon_search;

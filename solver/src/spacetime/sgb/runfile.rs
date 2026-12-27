@@ -60,6 +60,8 @@ pub struct SgbRunFile {
     pub checkpoint: Checkpoints,
     /// Its settings, as its checkpoints hold them.
     pub identity: Identity,
+    /// The file with every default written out, for its output.
+    pub full_text: String,
 }
 
 impl SgbRunFile {
@@ -120,5 +122,6 @@ pub fn parse(text: &str) -> Result<SgbRunFile, String> {
         observe,
         checkpoint: Checkpoints::of(&file),
         identity: file.identity(),
+        full_text: file.full_text(),
     })
 }

@@ -39,6 +39,19 @@ impl std::fmt::Display for Version {
     }
 }
 
+/// A repaired fault that changes numbers without a change in any key.
+pub(crate) struct Repair {
+    /// The version that repaired it.
+    pub since: Version,
+    /// The runs that it concerns.
+    pub when: When,
+    /// One sentence.
+    pub say: &'static str,
+}
+
+/// Every repaired fault since [`Version::OLDEST`] that changes numbers.
+pub(crate) const REPAIRS: &[Repair] = &[];
+
 /// What a key is when the file does not give it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Preset {
@@ -1185,6 +1198,13 @@ impl<'a> File<'a> {
             lines.iter().for_each(|l| *out += &format!("{l}\n"));
         }
         inside.iter().for_each(|t| self.full_table(t, out));
+    }
+
+    /// Of `all`, the repairs that are newer than the file's `defaults` and concern it, one line each.
+    pub(crate) fn repairs(&self, all: &[Repair]) -> Vec<String> {
+        let own = self.section("evolution");
+        let new = all.iter().filter(|r| r.since > self.reading.defaults && self.holds(&r.when, &own));
+        new.map(|r| format!("repaired in {}, so that numbers differ from those of {}: {}", r.since, self.reading.defaults, r.say)).collect()
     }
 
     /// What has another default in a later version than the file's `defaults`, one line each: this file keeps the old one.

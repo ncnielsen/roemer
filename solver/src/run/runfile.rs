@@ -712,6 +712,8 @@ pub struct RunFile {
     pub inputs: Vec<Input>,
     /// The settings as the file gives them, for its checkpoints (without the contents of the input files).
     pub identity: Identity,
+    /// The file with every default written out, for its output.
+    pub full_text: String,
 }
 
 /// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
@@ -986,12 +988,12 @@ pub fn full_text(text: &str, reg: &Registry) -> crate::Result<String> {
 }
 
 /// What a user may want to know of a run file (of any system) that is read, one line each: which defaults have changed since the version it
-/// names, and which of its files are not on this computer.
+/// names, which faults have been repaired since then that change its numbers, and which of its files are not on this computer.
 pub fn notes(text: &str, folder: &Path, reg: &Registry) -> Vec<String> {
     let Ok(root) = root(text) else { return Vec::new() };
     let Ok(file) = File::read(&root, folder, registry_of(&root, reg)) else { return Vec::new() };
     let absent = file.inputs().into_iter().filter(|(_, path)| !Path::new(path).exists()).map(|(key, path)| format!("{key} = {path}: not here, not checked"));
-    file.later_defaults().into_iter().chain(absent).collect()
+    file.later_defaults().into_iter().chain(file.repairs(crate::run::registry::keys::REPAIRS)).chain(absent).collect()
 }
 
 /// The entries `[[observe]]`.
@@ -1348,7 +1350,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         }
     }
     let inputs = file.inputs().into_iter().map(|(key, path)| Input { key, path }).collect();
-    let rf = RunFile { grid, initial_data, gauge, evolution, device, observe: observers(&file), sections, cosmology, inputs, identity: file.identity() };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device, observe: observers(&file), sections, cosmology, inputs, identity: file.identity(), full_text: file.full_text() };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());
     }
