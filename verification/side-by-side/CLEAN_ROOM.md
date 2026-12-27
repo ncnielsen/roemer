@@ -41,6 +41,7 @@ TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
 | 15:01 | `Exact`: the start data of the gauge wave and of the Gowdy universe | **read** |
 | 15:01, 22:25 | `McLachlan/ML_BSSN` and `ML_ADMConstraints`: `param.ccl`, `interface.ccl` (settings, names of fields); settings of the dissipation module | names |
 | 26 Dec, 09:10 | `McLachlan/ML_BSSN`: the three lines of the sixth difference used by its dissipation, at 4th order (normalisation, to set the same strength) | the dissipation (already on the list below) |
+| 27 Dec, evening | `McLachlan/ML_CCZ4`: `param.ccl` (settings), and one line of its gauge equations | names; the one line read |
 | 25 Dec, 02:25 | `MoL`, the time integration: names of its methods and settings in `param.ccl` | names |
 | 26 Dec, 01:22 | `IOUtil`: its guide to start data from files, the names of its settings and one entry of its schedule; settings of `Carpet` (steps of the levels) and `ML_BSSN` (gauge) | names |
 
@@ -102,8 +103,9 @@ It is a tool that makes our initial data, as it does for neutron stars, not a co
 |---|---|---|
 | 27 December, 16:55 | **`src/leakage_rosswog/leak_rosswog.F90`: the leakage, whole** | **read** |
 | 27 December, 16:55 | `src/map_profile.F90`, the first 520 lines of it with `grid.F90`; `problem.F90`; the first 80 lines of `Step.F90`; the first lines of its table reader | read |
+| 27 December, evening (entered 21:26) | the two-moment transport, `src/M1`: its closure, control, start, update of the matter and the implicit step, **in parts**; more of `Step.F90`, the driver, the output and `map_profile.F90` (to set up and read its runs) | read in parts |
 
-So this session does not write Roemer's neutrino leakage, nor its opacities and rates.
+So this session does not write Roemer's neutrino leakage, nor its opacities and rates, nor a neutrino transport for it.
 
 ## Reader: others
 
