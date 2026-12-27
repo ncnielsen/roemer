@@ -719,7 +719,7 @@ r_out = 4.0
 [[observe]]
 kind = "waves"
 every = 1.0
-radii = [15.0]
+radii = [14.0]
 l_max = 2
 [[observe]]
 kind = "tracers"
@@ -927,7 +927,7 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR36 (roadmap 0.10): `[device] ram_expansion = "auto"` from a run file: GR33's frontier combination (FUKA data
+    /// GR36 (roadmap 0.10): `[device] ram_expansion = true` from a run file: GR33's frontier combination (FUKA data
     /// with a table, M1, the field, chains following, coupled) on the GPU with every box on the card (the work arrays
     /// pooled) and every box in host memory (`memory_budget_gb`; stopped and resumed too), and a mixed plan when the
     /// layout has one: every series is computationally equivalent to the processor's, and the log names the plan.
@@ -1059,7 +1059,7 @@ level = 3
 [[observe]]
 kind = "waves"
 every = 1.0
-radii = [30.0, 50.0]
+radii = [30.0, 48.0]
 l_max = 4
 [[observe]]
 kind = "horizon"

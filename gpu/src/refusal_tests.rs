@@ -365,7 +365,7 @@ fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
     }
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken).gpu(true))).unwrap();
-    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"broken\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"ext:broken\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
     let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
     DAMAGED.store(true, Relaxed);
     let e = crate::multi::run::check(&rf, &r).unwrap_err();

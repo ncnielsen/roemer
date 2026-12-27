@@ -64,7 +64,7 @@ fn reference_points_of_the_z4c_kernel() {
             .with_damping_divided_by_lapse(p.text("by_lapse") == "1")
             .with_lapse(Lapse::parse(p.text("lapse")).unwrap())
             .with_shift(shift)
-            .with_ricci_gamma(RicciGamma::parse(p.text("ricci")).unwrap());
+            .with_ricci_gamma(RicciGamma::parse(&p.text("ricci").replace('-', "_")).unwrap());
         let g = card.as_mut().unwrap();
         g.rhs_interior(&prm, 0.1).unwrap();
         let r = g.download_rhs().unwrap();

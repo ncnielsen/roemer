@@ -142,7 +142,7 @@ fn with_ram_expansion(tag: &str, change: impl Fn(File) -> File) {
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
     let dir = scratch(tag);
-    let text = format!("{}ram_expansion = \"auto\"\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
+    let text = format!("{}ram_expansion = true\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);
     assert!(log.iter().any(|l| l.contains("RAM expansion:") && l.contains("levels 1–2 in host memory")), "{log:?}");

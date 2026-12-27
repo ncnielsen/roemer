@@ -29,7 +29,7 @@
 //! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
 //!
-//! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = "auto"` the Runge–Kutta work
+//! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = true` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
 //! from a pool shared by all boxes for as long as they are used, and a tree larger than the card keeps its coarse
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its
@@ -513,7 +513,7 @@ pub struct GpuFluidTree {
     m1: Option<(CudaSlice<f64>, i32)>,
     m1_left: CudaSlice<f64>,
     m1_fallbacks: CudaSlice<i32>,
-    /// With RAM expansion (`[device] ram_expansion = "auto"`): the tiers and the pool (None without RAM expansion).
+    /// With RAM expansion (`[device] ram_expansion = true`): the tiers and the pool (None without RAM expansion).
     tiers: Option<Tiers>,
 }
 

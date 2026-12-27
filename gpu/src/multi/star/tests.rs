@@ -1040,7 +1040,7 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn two_stars_on_several_cards_have_the_processors_constraints() {
-    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
+    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
     let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n{}{}[evolution]\nt_end = 1.5\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
     run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
 }

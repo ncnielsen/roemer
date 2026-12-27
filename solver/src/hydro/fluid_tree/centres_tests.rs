@@ -3,9 +3,9 @@ use crate::hydro::fluid_tree::FluidTree;
 
 /// Stars at the given places on boxes of half-width 40 (spacing 2) and 20 (spacing 1) (Cowling is enough: only the initial state is read).
 fn tree(places: &[[f64; 3]]) -> FluidTree {
-    let mut t = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 2.0\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n".to_string();
+    let mut t = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 2.0\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n".to_string();
     for p in places {
-        t += &format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = {p:?}\n");
+        t += &format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = {p:?}\n");
     }
     t += "[evolution]\nt_end = 1.0\ncowling = true\n";
     crate::run::runner::build_fluid_tree(&crate::run::runfile::parse(&t).unwrap()).unwrap()
