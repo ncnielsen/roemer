@@ -22,7 +22,7 @@
 //! the preconditioned one needs a few iterations where plain CG needs hundreds.
 //!
 //! Dot products are summed in a fixed order ([`dot`]), so a solve gives the same bits on any
-//! number of threads, and the GPU's plain CG (crate `numerical-relativity-gpu`)
+//! number of threads, and the GPU's plain CG (crate `roemer-gpu`)
 //! gives the same bits as this one.
 
 use crate::spacetime::boundary::coord;
@@ -111,7 +111,7 @@ pub const DOT_PARTIALS: usize = 1 << 16;
 /// `sum` splits the work where threads happen to steal it, so its rounding varies from run to
 /// run). Partial sum k adds the products of the points k, k + K, k + 2K, … in that order, from
 /// +0.0, with K = [`DOT_PARTIALS`]; [`sum_partials`] adds the K partial sums in order. The GPU
-/// solve (crate `numerical-relativity-gpu`) computes the same partial sums, one thread each, and
+/// solve (crate `roemer-gpu`) computes the same partial sums, one thread each, and
 /// adds them on the host with [`sum_partials`], so both are computationally equivalent (identical to the last bit).
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(a.len(), b.len());
@@ -243,7 +243,7 @@ pub fn solve_dirichlet(
     };
     let precondition = |r: &[f64]| vcycle.as_ref().map(|v| from_multigrid(&v.apply(&to_multigrid(r, n)), n));
 
-    // Plain CG here is mirrored step by step by the GPU solve (crate `numerical-relativity-gpu`,
+    // Plain CG here is mirrored step by step by the GPU solve (crate `roemer-gpu`,
     // `poisson.cu`): change both together.
     let mut u = vec![0.0; f.len()];
     let mut r = b.clone();
@@ -494,7 +494,7 @@ mod tests {
     }
 
     /// Wall time of both methods on a free-space Gaussian charge (tol 1e-13), n = 129
-    /// or `POISSON_N`. Ignored (slow): `cargo test --release -p numerical-relativity
+    /// or `POISSON_N`. Ignored (slow): `cargo test --release -p roemer-core
     /// poisson::tests::timing -- --ignored --nocapture`. Measured on the laptop (4 cores,
     /// 8 threads), n = 129: CG 451 iterations, 6.1 s; MG-PCG 15 iterations, 1.3 s;
     /// max |φ_MG − φ_CG| = 2.0e-13.

@@ -4,7 +4,7 @@
 //!
 //! In emulation, halos and bands that have not been filled are NaN, so a block that read a parent's point it does not hold would show it.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test join_order_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test join_order_on_the_card`
 
 #[path = "../../solver/tests/common/equality.rs"]
 mod equality;

@@ -7,7 +7,8 @@ Neither needs a GPU or anything beyond stable Rust; the GPU and nightly parts be
 ## The program
 
 ```sh
-cargo install roemer
+cargo install roemer                   # for NVIDIA cards and for computers without a card
+cargo install roemer --features hip    # for AMD cards
 ```
 
 You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
@@ -19,12 +20,12 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.16"
-numerical-relativity-gpu = "0.16"     # optional: GPU backend (CUDA and HIP)
+roemer-core = "0.16"    # in your code: numerical_relativity
+roemer-gpu = "0.16"     # optional: GPU backend (CUDA and HIP); in your code: numerical_relativity_gpu
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
-crate) is a facade that re-exports `numerical-relativity` unchanged, with the same version. Without its default
+crate) is a facade that re-exports `roemer-core` unchanged, with the same version. Without its default
 feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
@@ -38,7 +39,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "numerical-relativity", version = "0.16" }
+roemer = { package = "roemer-core", version = "0.16" }
 ```
 
 ## GPU requirements

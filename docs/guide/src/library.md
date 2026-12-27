@@ -38,9 +38,8 @@ The software is four crates. Most programs need only the core, or `roemer`, whic
 
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
-| `numerical-relativity` | the core: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/numerical-relativity) |
-| `numerical-relativity-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/numerical-relativity-gpu) |
-| `numerical-relativity-cluster` | `roemer cluster`: independent runs on several machines over SSH | `main_with` | [docs.rs](https://docs.rs/numerical-relativity-cluster) |
+| `roemer-core` | the core, in Rust code `numerical_relativity`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
+| `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
 The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
@@ -82,14 +81,14 @@ pages show which comparisons passed and which failed:
 
 ### What you can rely on
 
-What [docs.rs](https://docs.rs/numerical-relativity) shows is what programs are meant to build on; the table above lists its modules. Until 1.0 it can still
+What [docs.rs](https://docs.rs/roemer-core) shows is what programs are meant to build on; the table above lists its modules. Until 1.0 it can still
 change between versions, and the changelog marks each such change as breaking. Everything else is internal: the kernels, the run loop, checkpoints, the imports of
 LORENE and FUKA (reached through run files), generalized harmonic and scalar–Gauss–Bonnet evolution, cosmology, neutrinos, extraction to null infinity and the testbeds. It
 changes without notice, and only the cargo feature `internals` opens it:
 
 ```toml
 [dependencies]
-numerical-relativity = { version = "0.16", features = ["internals"] }
+roemer-core = { version = "0.16", features = ["internals"] }
 ```
 
 The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
@@ -302,7 +301,7 @@ When you write an observer, you'll often want these ready-made measurements. The
 
 `psi4::sample_psi4` gives Ψ₄ on a sphere from `weyl_fields()` and `metric_fields()`; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
 radiated energy and angular momentum. The full API is on
-[docs.rs](https://docs.rs/numerical-relativity).
+[docs.rs](https://docs.rs/roemer-core).
 
 ## Extensions
 

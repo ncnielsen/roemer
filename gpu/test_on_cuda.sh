@@ -66,7 +66,7 @@ cargo --version
 
 step "Build and test with the CUDA backend (a missing GPU is an error, not a skip)"
 start=$(date +%s)
-NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu -- --nocapture --test-threads=1 "$@"
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu -- --nocapture --test-threads=1 "$@"
 status=$?
 echo "cargo test exit status $status after $(( $(date +%s) - start )) s"
 

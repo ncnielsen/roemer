@@ -94,7 +94,7 @@ column, and the run file, the program version and the git commit as attributes. 
 HDF5 tool, or print it as CSV with the software's example:
 
 ```sh
-cargo run --release -p numerical-relativity --example h5dump -- results/first.h5 fluid
+cargo run --release -p roemer-core --example h5dump -- results/first.h5 fluid
 ```
 
 ```text

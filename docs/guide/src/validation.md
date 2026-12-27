@@ -12,7 +12,7 @@ physics.
 
 ```sh
 cargo test --release                                     # the whole suite
-cargo test --release -p numerical-relativity z4c_grid    # one module
+cargo test --release -p roemer-core z4c_grid    # one module
 cargo test --release -- --ignored                        # only the longer tests (`--include-ignored`: all)
 ```
 
@@ -22,10 +22,10 @@ reference): the error must fall at the order the scheme promises as the grid is 
 that order with a margin. They print the errors and orders they measure (add `-- --nocapture`). For example:
 
 ```sh
-cargo test --release -p numerical-relativity --test convergence_formulations --test convergence_boson_star --test convergence_refinement
-cargo test --release -p numerical-relativity --test convergence_fluid_wave --test convergence_michel --test convergence_tabulated_eos
-cargo test --release -p numerical-relativity --lib m1::convergence_tests
-cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored   # single black hole, hours on 4 threads
+cargo test --release -p roemer-core --test convergence_formulations --test convergence_boson_star --test convergence_refinement
+cargo test --release -p roemer-core --test convergence_fluid_wave --test convergence_michel --test convergence_tabulated_eos
+cargo test --release -p roemer-core --lib m1::convergence_tests
+cargo test --release -p roemer-core --test convergence_puncture -- --ignored   # single black hole, hours on 4 threads
 ```
 
 The chapters name the tests of their module (`gh::`, `sgb::`, `cce::`, `cosmology::` and so on).
@@ -41,8 +41,8 @@ Every GPU path has a processor twin, and its tests require the GPU's results to 
 be zero. On a machine with a card:
 
 ```sh
-NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1
-NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --lib -- --include-ignored --test-threads 1
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1
 ```
 
 `NR_REQUIRE_GPU` makes a missing device an error instead of a quiet skip, so a run on a GPU machine cannot pass by
@@ -50,13 +50,13 @@ skipping. `--test-threads 1` keeps the tests from competing for the card's memor
 devices, stopped on one and resumed on the other. For an AMD card, build with
 `--features hip`: `gpu/test_on_amd.sh` installs what is missing and runs the suite; `gpu/amd/test_day.sh` runs it test by test and goes on where
 it was stopped. AMD's compiler alone checks all kernels without a card
-(`cargo test -p numerical-relativity-gpu --features hip kernel_programs`; `gpu/amd/README.md` says how to get it without installing it).
+(`cargo test -p roemer-gpu --features hip kernel_programs`; `gpu/amd/README.md` says how to get it without installing it).
 
 Without a card, the feature `emulate` runs the GPU code on the processor, with the kernels compiled as C++ by the
 system's `g++` (see [Checking kernels without a card](gpu.md#checking-kernels-without-a-card)):
 
 ```sh
-cargo test --release -p numerical-relativity-gpu --features emulate
+cargo test --release -p roemer-gpu --features emulate
 ```
 
 <a id="the-golden-runs"></a>
@@ -70,9 +70,9 @@ processor must resume on the GPU to the straight run's digest. A change that mov
 once. Comparisons with papers are not among them. In the code these tests are called "golden", as in the commands here.
 
 ```sh
-cargo test --release -p numerical-relativity --test golden_runs                    # on the processor
-NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1   # on a card
-cargo test --release -p numerical-relativity-gpu --features emulate --test golden_gpu                   # without a card
+cargo test --release -p roemer-core --test golden_runs                    # on the processor
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --test golden_gpu -- --test-threads 1   # on a card
+cargo test --release -p roemer-gpu --features emulate --test golden_gpu                   # without a card
 ```
 
 After an intended change of results, record new digests with `ROEMER_GOLDEN_RECORD=1` (on the processor test),
@@ -193,8 +193,8 @@ pages.
 - <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. Light on several cards is tested in
   emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes. A second computer takes part in runs with black holes and Maxwell fields only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.15: all 377 GPU tests passed. They
-  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.16: all 410 GPU tests passed, one of them
+  after a correction of the test itself. They compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.

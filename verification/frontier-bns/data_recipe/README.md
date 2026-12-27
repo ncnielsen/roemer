@@ -120,7 +120,7 @@ GRHayL reads it.
    was checked on a Γ = 2, K = 100 polytrope: M_max = 1.637, R(1.4) = 14.15 km, the known values.) The published
    APRLDP tables on stellarcollapse.org could not be downloaded on 18 Dec (their links answer 404), so ours was not
    compared with them directly.
-6. The software's own reader: `NR_EOS_TABLE=… cargo test --release -p numerical-relativity --lib real_table --
+6. The software's own reader: `NR_EOS_TABLE=… cargo test --release -p roemer-core --lib real_table --
    --ignored --nocapture` (on `feat/tabulated-eos`): ranges, cold slice, TOV stars, non-monotone ε(T) nodes,
    primitive-recovery round trips.
 7. Optional: `REF_TABLE=…/APRLDP_3335_rho393_temp133_ye66_gitM180edd5_20190225.h5 ./02_make_aprldp_table.sh check`

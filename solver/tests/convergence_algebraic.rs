@@ -3,7 +3,7 @@
 //! formulations with the same thresholds, each beside the run without the option, and the stars' third-order integrator, whose
 //! order the same operation after every substep would lower to 2.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_algebraic -- --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_algebraic -- --nocapture`
 
 use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};
 use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};

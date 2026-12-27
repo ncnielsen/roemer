@@ -11,7 +11,7 @@
 //! sim.run(|line| println!("{line}")).unwrap();
 //! ```
 //!
-//! The GPU evolvers (without and with RAM expansion) live in `numerical-relativity-gpu` and
+//! The GPU evolvers (without and with RAM expansion) live in `roemer-gpu` and
 //! implement the same trait.
 
 use crate::run::begin::{Begin, Whose};

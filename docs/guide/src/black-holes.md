@@ -277,8 +277,8 @@ found from t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
 Two examples put all of this together:
 
 ```sh
-cargo run --release -p numerical-relativity --example schwarzschild_refined -- 61 0.4 3 40 2
-cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60 1 10
+cargo run --release -p roemer-core --example schwarzschild_refined -- 61 0.4 3 40 2
+cargo run --release -p roemer-core --example head_on -- 65 0.5 4 2.0 60 1 10
 ```
 
 - `schwarzschild_refined` evolves one black hole and prints the lapse, the constraints outside
@@ -293,6 +293,6 @@ extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radiu
 [with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
 (`benchmarks/results/black_holes/head_on_waves.md`), so 1 − E_rad = 0.9994 against the horizon's 0.9987. The
 published 5.56 × 10⁻⁴ M (Sperhake et al. 2011) is close, but the runs start differently (a close start carries
-spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. The run from the published separation of 12.74M [fails](validation.md#known-limitations): 8.2 % too much energy. One thing to be aware of: after
+spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. The run from the published separation of 12.74M gives 1.009 of the published energy, with [spheres far from the hole](validation.md#known-limitations). One thing to be aware of: after
 t ≈ 20 the horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the
 outer boundary is the suspected cause.

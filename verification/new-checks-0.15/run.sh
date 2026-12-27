@@ -17,7 +17,7 @@ state=$(for p in solver Cargo.lock $files verification/ten-checks/scripts/diagno
 if [ -f state ]; then
   [ "$(cat state)" = "$state" ] || { echo "$folder holds runs of another state of the code or the marks ($(cat commit)); use a new folder"; exit 1; }
 else
-  (cd "$top" && nice -n 19 cargo build --release -j "$n" -p numerical-relativity --example ten_checks_testbeds --example ten_checks_diagnosis)
+  (cd "$top" && nice -n 19 cargo build --release -j "$n" -p roemer-core --example ten_checks_testbeds --example ten_checks_diagnosis)
   bin=${CARGO_TARGET_DIR:-$top/target}/release/examples
   cp "$bin/ten_checks_testbeds" tb; cp "$bin/ten_checks_diagnosis" dg; sha256sum tb dg > programs.sha256
   git -C "$top" log -1 --format='%H %cI' > commit; date -Is > started; echo "$state" > state

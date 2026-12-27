@@ -25,7 +25,7 @@ Each equation is written once, the time step is written once, and every kind of 
 | 3. **The deciding point** | RW-5b, RW-6b | The same on one card. If the speed on the RTX 4090 and the RX 9070 XT is not at least that of today, stop here, keep today's kernels and say so | yes |
 | 4. Several cards | RW-6c, RW-7 | Several cards and two computers run the same list; positions as whole numbers | yes |
 | 5. Matter | RW-6d, RW-5c, RW-14 | Fluids, magnetic fields, neutrinos, the other systems; less memory on the card | yes |
-| 6. Outside | RW-9, RW-12, RW-11 | Observers, extensions that work in blocks and on the card (breaking), crates by layer | yes |
+| 6. Outside | RW-9, RW-12, RW-11 | Observers, extensions that work in blocks and on the card (breaking), layers inside `roemer-core` with a test of their directions (D137) | yes |
 
 RW-15 (the edge of a refined box, filled once per step of its parent) stands alone and can come at any time. RW-20 to RW-27 change results and are not part of the rebuild; each has its own decision. RW-20 has its decision (D125): it is built in 0.17, in step 5, after a comparison with GR-Athena++. The neutrinos' blocking by both nucleons (D127) comes in the same step.
 

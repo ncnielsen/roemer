@@ -1,8 +1,8 @@
 // (as in the core crate)
 #![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
-//! # numerical-relativity-gpu
+//! # roemer-gpu
 //!
-//! The GPU backend of Roemer (`numerical-relativity`), for NVIDIA cards through CUDA and for AMD cards through HIP
+//! The GPU backend of Roemer (core: `roemer-core`), for NVIDIA cards through CUDA and for AMD cards through HIP
 //! (ROCm, `--features hip`): the Z4c (+ matter) and linear evolutions, mesh refinement and fluids on one GPU,
 //! on the card or with **RAM expansion** (state in pinned host memory, streamed through the card in slabs), every path
 //! computationally equivalent to the CPU code (identical to the last bit).
@@ -2810,7 +2810,7 @@ mod z4c_tests {
     }
 
     /// A massless scalar field as a *user* matter model, in Rust and in CUDA
-    /// (the same equations as `numerical-relativity/tests/user_matter_scalar_field.rs`).
+    /// (the same equations as `solver/tests/user_matter_scalar_field.rs`).
 
     /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
     /// CUDA) on a curved, gauge-dynamic test state: (a) verify_matter shows CPU and GPU

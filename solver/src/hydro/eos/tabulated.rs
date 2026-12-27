@@ -1183,7 +1183,7 @@ mod tests {
     }
 }
 
-/// With a real table: `NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
+/// With a real table: `NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p roemer-core --lib
 /// real_table -- --ignored --nocapture`. Reads it, prints its ranges and the cold slice, solves a TOV star and
 /// recovers hot, moving states.
 #[cfg(test)]

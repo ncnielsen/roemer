@@ -8,7 +8,7 @@
 //! so the integral of the right-hand side over the run is (minus) the energy the field gave to the fluid, and what is
 //! left of the change of E_α is the scheme's dissipation. Not a test of a tolerance: ignored, run by hand with
 //!
-//!   EMD_TABLE=….h5 EMD_H=0.25 EMD_B=1 EMD_T=200 cargo test --release -p numerical-relativity emag_diagnosis -- --ignored --nocapture
+//!   EMD_TABLE=….h5 EMD_H=0.25 EMD_B=1 EMD_T=200 cargo test --release -p roemer-core emag_diagnosis -- --ignored --nocapture
 //!
 //! EMD_PCUT and EMD_NS are the field's P_cut/P_c and n_s (0.4, 2); EMD_B multiplies the field (1: E_mag = 6.995e-6), EMD_HW is the box's half-width (default 8.5), EMD_EVERY the output's interval,
 //! EMD_EXTRA further lines of `[fluid]`, EMD_REC another reconstruction.

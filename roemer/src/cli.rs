@@ -69,7 +69,7 @@
 //! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
 //!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
-//!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
+//!                                    compare NAME | compare DIR DIR
 //! ```
 //!
 //! An option that a command does not know, or that would have no effect, is refused by name. **Exit codes:** 0 done;
@@ -463,7 +463,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     if cmd == "cluster" {
         #[cfg(feature = "cluster")]
-        return numerical_relativity_cluster::main_with(args[1..].to_vec());
+        return crate::cluster::main_with(args[1..].to_vec());
         #[cfg(not(feature = "cluster"))]
         {
             eprintln!("roemer cluster: this roemer is built without the `cluster` feature (on by default: cargo install roemer)");

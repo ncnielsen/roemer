@@ -191,7 +191,8 @@ leave a spurious field there, with `outer_boundary = "extrapolate"`, the default
 - **What to look for:** a field in the outermost cells of level 1, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (the coarsest) and a `plane` through the star shows it.
   Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
 - **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
-- **What `"gradient"` has not been used for yet:** a long run on a real card (a short test gives the processor's values on an RTX 4090 and on an RX 9070 XT), a star on refined grids over a long time, a binary. So it is not the default.
+- **Why `"gradient"` is not the default:** for one star near the edge it is the right choice. On an RTX 4090, to t = 560 and with the edge close to the star, the default left a field outside it with 0.59 of the star's own magnetic energy, `"gradient"` 1.4 × 10⁻¹⁶.
+  In a neutron-star binary to t = 1600 the two edges give a largest field that differs by 0.5 %, 5.5 times what a tiny change of the start makes; which of the two is right is not known (`verification/frontier-bns/results/magnetised_star/gradient` on the branch `verify/gradient-edge-0.16`).
 - **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
 - **Open:** a longer run, or one with more matter at the boundary, has not been examined.
 
@@ -230,7 +231,7 @@ metric) and 35 shared by all boxes; `roemer check` adds them to its estimate.
 | GR24 | a magnetised run file on two levels, its box following the star, the `magnetic` observer: GPU and GPU stopped and resumed equal the processor |
 | GF21 | the field with a tabulated EOS: a magnetised star of a synthetic table on two levels coupled to Z4c with PPM, and a magnetised blob with its own Y_e crossing a refinement boundary (WENO-Z, positivity, refluxing): every value, D Y_e, Y_e, T, A_i and Φ̃ included |
 
-Without a card: `cargo test --release -p numerical-relativity-gpu --features emulate -- magnetised strongly`.
+Without a card: `cargo test --release -p roemer-gpu --features emulate -- magnetised strongly`.
 The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
 those are checked as well.
 

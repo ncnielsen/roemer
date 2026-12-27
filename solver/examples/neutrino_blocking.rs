@@ -2,7 +2,7 @@
 //! `verification/neutrino-blocking/RESULTS.md`.
 //!
 //! ```text
-//! cargo run --release -p numerical-relativity --example neutrino_blocking [-- TABLE.h5]
+//! cargo run --release -p roemer-core --example neutrino_blocking [-- TABLE.h5]
 //! ```
 //!
 //! Without a table (stellarcollapse.org) the chemical potentials are those of the tests' closed form

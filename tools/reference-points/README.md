@@ -31,8 +31,8 @@ Python 3 with `numpy` and `mpmath`:
 Each takes 3 to 40 seconds. `REFERENCE_POINTS_OUT=folder` writes elsewhere. The files change only when an equation or an option is added:
 if a test fails, the solver has changed, and the file is not to be made again to please it.
 
-The tests: `cargo test --release -p numerical-relativity --lib reference_` (a few seconds) and, for the kernels without a card,
-`cargo test --release -p numerical-relativity-gpu --features emulate --lib reference_points`; without the feature the second runs on the
+The tests: `cargo test --release -p roemer-core --lib reference_` (a few seconds) and, for the kernels without a card,
+`cargo test --release -p roemer-gpu --features emulate --lib reference_points`; without the feature the second runs on the
 card, if there is one.
 
 ## The format
@@ -213,7 +213,7 @@ positivity limiter was first tried only where the cell before the face limits it
 ## Tests that are switched off
 
 Two tests show where the solver differs from the equations; they are marked `#[ignore]` with the reason and must be switched on when it is mended:
-`cargo test --release -p numerical-relativity --lib reference_points -- --ignored`.
+`cargo test --release -p roemer-core --lib reference_points -- --ignored`.
 
 | test | what it shows |
 |---|---|

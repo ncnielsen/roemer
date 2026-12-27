@@ -44,7 +44,7 @@ difference of what degeneracy adds. The criterion was not touched.
 
 ## The table
 
-Free rates and opacities (number) of the beta processes alone, all optical depths 0. ρ in g/cm³, T in MeV, κ_a in 1/cm, R in 1/(cm³ s), Q in MeV/(cm³ s). Made by `cargo run --release -p numerical-relativity --example neutrino_blocking [-- TABLE.h5]`.
+Free rates and opacities (number) of the beta processes alone, all optical depths 0. ρ in g/cm³, T in MeV, κ_a in 1/cm, R in 1/(cm³ s), Q in MeV/(cm³ s). Made by `cargo run --release -p roemer-core --example neutrino_blocking [-- TABLE.h5]`.
 
 With the SFHo table (`Hempel_SFHoEOS_rho222_temp180_ye60_version_1.1_20120817.h5`):
 

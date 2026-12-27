@@ -3,7 +3,7 @@
 //! (the same damping κ₁ = 0.02, as a cross-check of the formulations). Prints
 //! t, ρ_c, α_c and the rest mass; `benchmarks/tools/tov_frequency.py` takes the spectrum.
 //!
-//!     cargo run --release -p numerical-relativity --example tov_oscillation -- \
+//!     cargo run --release -p roemer-core --example tov_oscillation -- \
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
 use numerical_relativity::hydro::eos::GammaLaw;
 use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};

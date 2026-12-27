@@ -79,7 +79,7 @@ mkdir rocm && cd rocm
 apt-get download amdrocm-runtime10.2 amdrocm-base10.2 amdrocm-sysdeps10.2
 for f in *.deb; do dpkg-deb -x $f .; done
 export ROCM_PATH=$PWD/opt/rocm/core-10.2; cd ..
-cargo test --release -p numerical-relativity-gpu --features hip kernel_programs -- --nocapture
+cargo test --release -p roemer-gpu --features hip kernel_programs -- --nocapture
 ```
 
 The test's own text (`gpu/src/kernel_programs_tests.rs`) says what it checks. `NR_AMD_TRIAL=1 gpu/amd/test_day.sh` tries the

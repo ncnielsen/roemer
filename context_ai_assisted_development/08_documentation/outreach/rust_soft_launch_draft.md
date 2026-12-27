@@ -42,7 +42,7 @@ Links:
 - Website, with films of a black-hole merger: https://numericalsolution.com
 - Guide: https://numericalsolution.com/docs/index.html
 - Code: https://github.com/ncnielsen/roemer (MIT OR Apache-2.0)
-- crates.io: https://crates.io/crates/numerical-relativity
+- crates.io: https://crates.io/crates/roemer
 
 I'd be glad of feedback on the Rust side: the crate structure, the GPU interop, the API. Questions are welcome
 here or in the project's forum.

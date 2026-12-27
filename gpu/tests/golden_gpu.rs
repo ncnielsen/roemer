@@ -3,7 +3,7 @@
 //! is computationally equivalent (identical to the last bit) to the processor), and runs stopped on the processor go on on the GPU to the same
 //! digest. Without a device (and without `--features emulate`) the tests say so and pass.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test golden_gpu`
+//! `cargo test --release -p roemer-gpu --features emulate --test golden_gpu`
 
 #[path = "../../solver/tests/golden/mod.rs"]
 #[allow(dead_code)]

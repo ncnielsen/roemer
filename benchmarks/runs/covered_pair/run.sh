@@ -42,8 +42,8 @@ build() {
         nvrtc || exit 1
         cd "$root" || exit 1
         [ -s COMMIT ] && export ROEMER_GIT_COMMIT="$(cut -c1-12 COMMIT)"
-        cargo build --release -p numerical-relativity-gpu $features --example decomposition_speed || exit 1
-        cargo build --release -p roemer ${features:+--features numerical-relativity-gpu/emulate} || exit 1
+        cargo build --release -p roemer-gpu $features --example decomposition_speed || exit 1
+        cargo build --release -p roemer ${features:+--features roemer-gpu/emulate} || exit 1
         mkdir -p "$out/bin"; target=${CARGO_TARGET_DIR:-$root/target}
         cp "$target/release/examples/decomposition_speed" "$target/release/roemer" "$out/bin/" || exit 1
     } > "$out/logs/build.log" 2>&1

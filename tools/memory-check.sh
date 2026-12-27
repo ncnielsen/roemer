@@ -51,7 +51,7 @@ git clone -q --shared --no-checkout "$repo" "$dir/src" && git -C "$dir/src" chec
 cd "$dir/src" || exit 2
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$dir/target} ROEMER_GIT_COMMIT=$commit
 echo "building $commit"
-cargo test --release --locked -j "${BUILD_JOBS:-4}" -p numerical-relativity-gpu --features emulate --no-run --message-format=json \
+cargo test --release --locked -j "${BUILD_JOBS:-4}" -p roemer-gpu --features emulate --no-run --message-format=json \
   > "$dir/build.json" 2> "$dir/build.log" || { tail -20 "$dir/build.log" >&2; stop "the build failed"; }
 python3 - "$dir/build.json" > "$dir/programs" <<'PY' || stop "cannot read the build's messages"
 import json, sys

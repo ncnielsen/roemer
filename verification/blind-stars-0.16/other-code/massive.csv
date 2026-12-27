@@ -1,0 +1,9 @@
+star,which,quantity,printed,unit,roemer,code_coarse,code_fine,code-printed,code-roemer,fine-coarse,all-every second model (last four in units)
+1307.4812-massive-I,fit,omega,0.8262999256,1e-06,nan,0.8263001262,0.8263001262,0.20,nan,-0.00,0.00
+1307.4812-massive-I,fit,centre,0.094,0.001,nan,0.09399982799,0.09399982933,-0.00,nan,0.00,0.00
+1307.4812-massive-I,fit,M,2.25721,1e-05,nan,2.257208566,2.257208543,-0.15,nan,-0.00,0.00
+1307.4812-massive-I,fit,R99,15.6565,0.0001,nan,15.65647981,15.65647987,-0.20,nan,0.00,0.00
+1307.4812-massive-II,fit,omega,0.795450617,1e-06,nan,0.7954506209,0.7954506197,0.00,nan,-0.00,0.00
+1307.4812-massive-II,fit,centre,0.155,0.001,nan,0.155000532,0.1550005305,0.00,nan,-0.00,0.00
+1307.4812-massive-II,fit,M,1.92839,1e-05,nan,1.928394636,1.928394652,0.47,nan,0.00,0.00
+1307.4812-massive-II,fit,R99,11.3739,0.0001,nan,11.37385355,11.37385344,-0.47,nan,-0.00,0.00
