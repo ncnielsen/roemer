@@ -7,7 +7,7 @@
 //! The run files are ordinary ones with one more kind of initial data:
 //!
 //!     [initial_data]
-//!     kind = "stationary_trumpet"
+//!     kind = "stationary_trumpet:hole"
 //!     position = [x, y, z]       # the hole, not on a point of the grid
 //!     mass = 1.0                 # optional
 //!     coordinates = "driver"     # the default: those in which the shift is at rest for the Gamma driver with eta = 1/mass; or "isotropic"
@@ -28,7 +28,9 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use trumpet::Trumpet;
 
-const KIND: &str = "stationary_trumpet";
+/// The extension's name and that of its initial data: `kind = "stationary_trumpet:hole"`.
+const NAME: &str = "stationary_trumpet";
+const HOLE: &str = "hole";
 
 /// The damping of the Gamma driver, times the mass, for which the coordinates `"driver"` are solved.
 const ETA: f64 = 1.0;
@@ -101,14 +103,14 @@ struct StationaryTrumpet;
 
 impl Extension for StationaryTrumpet {
     fn name(&self) -> &'static str {
-        "stationary-trumpet"
+        NAME
     }
     fn about(&self) -> &'static str {
         "a hole that starts on its stationary 1+log slice"
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)"), KeySpec::new("coordinates", KeyType::Text).doc("\"driver\" (default) or \"isotropic\"")];
-        r.initial_data(InitialDataEntry::new(KIND, hole).keys(KEYS).gpu(true).doc("a hole without spin on its stationary 1+log slice"))
+        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).gpu(true).doc("a hole without spin on its stationary 1+log slice"))
     }
 }
 
