@@ -6,10 +6,6 @@ mesh::refinement_tree -> spacetime::matter
 mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
 
-# weyl_eb, physical_metric and MetricFields are functions of a point and belong into spacetime::weyl.
-spacetime::weyl -> analysis::psi4
-spacetime::z4c_grid -> analysis::psi4
-
 # Reading the run file's keys belongs into run::registry, as registry/boson_star.rs does it.
 fields::proca::star -> run::registry
 fields::proca::star -> run::registry::keys

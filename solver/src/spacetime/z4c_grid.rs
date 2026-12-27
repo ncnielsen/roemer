@@ -928,7 +928,7 @@ impl Z4cGrid {
         matter
     }
 
-    /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::analysis::psi4::weyl_eb`],
+    /// Electric and magnetic Weyl parts E_ij, B_ij ([`weyl::weyl_eb`],
     /// vacuum form) at every interior point: 12 values per point (E then B,
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
@@ -936,30 +936,24 @@ impl Z4cGrid {
         self.weyl_near(&Near::cube(self.cube(), self.weyl_range()))
     }
 
-    /// [`Self::weyl_fields`] at the points `near`, zero at all others.
-    fn weyl_near(&self, near: &Near) -> Vec<f64> {
+    /// [`Self::weyl_fields`] at the points `near`; the others are not to be read.
+    pub(crate) fn weyl_near(&self, near: &Near) -> Vec<f64> {
         weyl::of_cube(&self.data, self.stride, self.h, near, self.weyl_range())
     }
 
     /// The grid points that the interpolation to `spheres` reads.
-    fn near(&self, spheres: &[SphereQuadrature]) -> Near {
+    pub(crate) fn near(&self, spheres: &[SphereQuadrature]) -> Near {
         Near::places(spheres.iter().flat_map(|s| s.nodes.iter().map(|q| q.x)), self.cube(), self.h).expect("sphere outside the grid")
     }
 
-    /// Ψ₄ at the nodes of each of `spheres` ([`crate::analysis::psi4::sample_psi4`]); the Weyl tensor is computed only where these need it.
-    pub(crate) fn psi4_on(&self, spheres: &[SphereQuadrature]) -> Vec<Vec<[f64; 2]>> {
-        let w = self.weyl_near(&self.near(spheres));
-        spheres.iter().map(|s| crate::analysis::psi4::sample_psi4(&w, self.metric_fields(), self.cube(), self.h, s)).collect()
-    }
-
-    /// Where the metric lies in [`Self::raw`], for [`crate::analysis::psi4::sample_psi4`].
-    pub fn metric_fields(&self) -> crate::analysis::psi4::MetricFields<'_> {
-        crate::analysis::psi4::MetricFields::point_major(&self.data, self.stride)
+    /// Where the metric lies in [`Self::raw`], for `analysis::psi4::sample_psi4`.
+    pub fn metric_fields(&self) -> weyl::MetricFields<'_> {
+        weyl::MetricFields::point_major(&self.data, self.stride)
     }
 
     /// The physical metric γ_ij = γ̃_ij/χ at a point.
     pub fn physical_metric_at(&self, ix: usize, iy: usize, iz: usize) -> [f64; 6] {
-        crate::analysis::psi4::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
+        weyl::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
     }
 
     /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally

@@ -83,7 +83,7 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::o
     let radii = wave_radii(o, r);
     for radii in radii.chunk_by(|a, b| reach::waves_level(r, *a) == reach::waves_level(r, *b)) {
         let spheres: Vec<_> = radii.iter().map(|rad| crate::analysis::sphere::SphereQuadrature::new(*rad, nt)).collect();
-        for (sphere, psi4) in spheres.iter().zip(r.levels[reach::waves_level(r, radii[0])][0].grid.psi4_on(&spheres)) {
+        for (sphere, psi4) in spheres.iter().zip(crate::analysis::psi4::psi4_on(&r.levels[reach::waves_level(r, radii[0])][0].grid, &spheres)) {
             let modes = crate::analysis::waveforms::modes(sphere, &psi4, l_max as i64);
             carried.push(crate::run::wave_marks::carried(sphere, &psi4, &modes));
             row.extend(modes.iter().flatten());

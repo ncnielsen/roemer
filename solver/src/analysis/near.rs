@@ -15,29 +15,33 @@ pub(crate) struct Near {
 impl Near {
     /// The points that the interpolation to `places` reads, each once.
     pub(crate) fn places(places: impl IntoIterator<Item = [f64; 3]>, n: usize, h: f64) -> Result<Self, OutsideGrid> {
-        let mut pieces: Vec<[u32; 2]> = Vec::new();
+        // one bit for each point, the words of a column side by side
+        let words = n.div_ceil(64);
+        let mut wanted = vec![0u64; n * n * words];
         for p in places {
             let [x, y, z] = p.map(|x| axis_stencil(x, n, h).map(|s| s.0));
             let (Some(x), Some(y), Some(z)) = (x, y, z) else { return Err(OutsideGrid { point: p }) };
-            pieces.extend((0..STENCIL * STENCIL).map(|k| [((x + k / STENCIL) * n + y + k % STENCIL) as u32, z as u32]));
+            for c in (x..x + STENCIL).flat_map(|x| (y..y + STENCIL).map(move |y| (x * n + y) * words)) {
+                (z..z + STENCIL).for_each(|z| wanted[c + z / 64] |= 1 << (z % 64));
+            }
         }
-        pieces.sort_unstable();
-        pieces.dedup();
-        let (mut first, mut runs) = (vec![0u32; n * n + 1], Vec::<[u32; 2]>::new());
-        let mut last = u32::MAX;
-        for [column, z] in pieces {
-            let end = z + STENCIL as u32;
-            match runs.last_mut() {
-                Some(run) if last == column && z <= run[1] => run[1] = end,
-                _ => {
-                    runs.push([z, end]);
-                    first[column as usize + 1] += 1;
+        let (mut first, mut runs) = (vec![0], Vec::<[u32; 2]>::new());
+        for column in wanted.chunks_exact(words) {
+            let start = runs.len();
+            for (w, bits) in column.iter().enumerate() {
+                let (mut bits, mut z) = (*bits, 64 * w as u32);
+                while bits != 0 {
+                    let (gap, length) = (bits.trailing_zeros(), (bits >> bits.trailing_zeros()).trailing_ones());
+                    z += gap;
+                    match runs[start..].last_mut() {
+                        Some(run) if run[1] == z => run[1] = z + length,
+                        _ => runs.push([z, z + length]),
+                    }
+                    z += length;
+                    bits = bits.checked_shr(gap + length).unwrap_or(0);
                 }
             }
-            last = column;
-        }
-        for c in 0..n * n {
-            first[c + 1] += first[c];
+            first.push(runs.len() as u32);
         }
         Ok(Self { n, first, runs })
     }

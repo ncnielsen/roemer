@@ -1,7 +1,7 @@
 //! Quantities on spheres, computed only at the grid points that the spheres need, against the whole box as it was computed before: the same bits.
 
 use super::*;
-use crate::analysis::psi4::sample_psi4;
+use crate::analysis::psi4::{psi4_on, sample_psi4};
 use crate::analysis::sphere::max_sphere_radius;
 
 fn inverse_of(g: &[f64; 6]) -> ([f64; 6], f64) {
@@ -209,7 +209,7 @@ fn spheres_have_the_bits_of_the_whole_box() {
             let largest = max_sphere_radius(n, h) * (1.0 - 1e-12);
             let on: Vec<_> = (0..3).map(|k| SphereQuadrature::new(if round + k == 0 { largest } else { largest * (0.02 + 0.98 * random()) }, 1 + (random() * 30.0) as usize)).collect();
             spheres += on.len();
-            for (s, new) in on.iter().zip(g.psi4_on(&on)) {
+            for (s, new) in on.iter().zip(psi4_on(&g, &on)) {
                 let (r, rings) = (s.radius, s.n_theta);
                 let far = [1.1 + random(), 0.1, -0.2, 1.3, 0.05, 0.9];
                 let new = new.into_iter().flatten().chain([g.adm_mass(r, rings), g.adm_angular_momentum_z(r, rings), g.komar_angular_momentum_z(r, rings), g.adm_mass_far(r, rings, &far)]);
@@ -230,7 +230,13 @@ fn spheres_have_the_bits_of_the_whole_box() {
 #[should_panic(expected = "sphere outside the grid")]
 fn a_sphere_that_does_not_fit_is_refused() {
     let g = grid(17, 0.5, Z4cBoundary::Sommerfeld, &mut numbers());
-    g.psi4_on(&[SphereQuadrature::new(max_sphere_radius(17, 0.5) * 1.05, 12)]);
+    psi4_on(&g, &[SphereQuadrature::new(max_sphere_radius(17, 0.5) * 1.05, 12)]);
+}
+
+/// Milliseconds of processor time of all threads of this program so far.
+fn processor_time() -> f64 {
+    let ns = |t: std::io::Result<std::fs::DirEntry>| std::fs::read_to_string(t.unwrap().path().join("schedstat")).unwrap().split(' ').next().unwrap().parse::<f64>().unwrap();
+    std::fs::read_dir("/proc/self/task").unwrap().map(ns).sum::<f64>() / 1e6
 }
 
 /// Processor time of one observation, the whole box and the spheres in turns.
@@ -238,7 +244,8 @@ fn a_sphere_that_does_not_fit_is_refused() {
 #[ignore = "a measurement: run it alone, with RAYON_NUM_THREADS=2"]
 fn the_time_of_spheres() {
     use std::hint::black_box;
-    for n in [33usize, 65, 97, 129] {
+    const REPEAT: usize = 4;
+    for n in [33usize, 65, 97] {
         let g = grid(n, 0.5, Z4cBoundary::Sommerfeld, &mut numbers());
         let half = 0.25 * (n - 1) as f64;
         for rings in [12, 24, 48] {
@@ -251,15 +258,15 @@ fn the_time_of_spheres() {
             let (one, five) = (on(1), on(5));
             let kinds: [(&str, Box<dyn Fn() + '_>, Box<dyn Fn() + '_>); 4] = [
                 ("weyl_fields", Box::new(|| { black_box(g.weyl_fields()); }), Box::new(|| { black_box(g.weyl_fields()); })),
-                ("one sphere", Box::new(|| { black_box(before(&one)); }), Box::new(|| { black_box(g.psi4_on(&one)); })),
-                ("five spheres", Box::new(|| { black_box(before(&five)); }), Box::new(|| { black_box(g.psi4_on(&five)); })),
+                ("one sphere", Box::new(|| { black_box(before(&one)); }), Box::new(|| { black_box(psi4_on(&g, &one)); })),
+                ("five spheres", Box::new(|| { black_box(before(&five)); }), Box::new(|| { black_box(psi4_on(&g, &five)); })),
                 ("adm", Box::new(|| { black_box([g.adm_mass_before(r, rings), g.adm_angular_momentum_z_before(r, rings)]); }), Box::new(|| { black_box([g.adm_mass(r, rings), g.adm_angular_momentum_z(r, rings)]); })),
             ];
             for (name, old, new) in &kinds {
                 let time = |f: &dyn Fn()| {
-                    let t = std::time::Instant::now();
-                    f();
-                    t.elapsed().as_secs_f64() * 1e3
+                    let t = processor_time();
+                    (0..REPEAT).for_each(|_| f());
+                    (processor_time() - t) / REPEAT as f64
                 };
                 let mut pairs: Vec<[f64; 2]> = (0..15).map(|k| if k % 2 == 0 { let a = time(old); [a, time(new)] } else { let b = time(new); [time(old), b] }).collect();
                 let mut middle = |f: fn(&[f64; 2]) -> f64| {
