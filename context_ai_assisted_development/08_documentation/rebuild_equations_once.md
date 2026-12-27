@@ -50,6 +50,7 @@ Three things were not in the plan; the first version, one step per operation, wa
 | | Criterion | Result | |
 |---|---|---|---|
 | E1 | 0 values differ | 34,560 combinations, 1,986,791,040 values: 0 differ. Six boxes that are not cubes, 1,175,680 values: 0 differ | **passed**, see below |
+| E2 | recorded results | processor: 106 tests in 18 test programs (regression runs 22, identities, old checkpoints, options, stable interface) and 83 of the library, among them the reference points; emulated card: regression runs 23, options 32, 126 of the library with the vacuum trees and the reference points. 0 failed, nothing recorded anew. **The two whole suites have not run** on this commit | **passed**, as far as run |
 | E3 | one core, 65³: 2.5 times | processor time per point 9,059 → 2,577 ns: **3.5 times** (3.6 in a first measurement) | **passed** |
 | E4 | all threads, 129³: 2 times; 33³ not slower | on the clock 3,999 → 1,376 ns: **2.9 times**; 33³: 1.8 times | **passed** |
 | E5 | build at most 20 % longer | processor time of the solver's release build, three each in turns: 258 (242 to 281) → 286 s (276 to 293): 11 % longer. The library is 5 % larger | **passed** |
