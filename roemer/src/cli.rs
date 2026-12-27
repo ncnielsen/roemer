@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--prepare-ahead auto|always|never] FILE...
-//!                                    run each file (nonlinear and/or linear code); resumable:
+//!                                    run each file; resumable:
 //!                                    a run whose output DIR/NAME.h5 says it completed, with
 //!                                    the same settings and input files, is skipped (--rerun: computed again,
 //!                                    its output replaced, a checkpoint it kept removed; a branch, --from, is
@@ -20,7 +20,7 @@
 //!                                    [fluid] numerics, gauge parameters, observers); grid and initial
 //!                                    data must match (every system but cosmology)
 //! roemer check [--data] [--full] [--gpus N] [--measure NUMBERS.toml] FILE...
-//!                                    parse every file and report grid, train and box, the memory
+//!                                    read every file and report the grid, the memory
 //!                                    (warns when it exceeds this machine's) and the boxes' layout,
 //!                                    without setting up the initial data (--data: those too); says which
 //!                                    defaults and repaired faults are newer than the file's `defaults`, and
