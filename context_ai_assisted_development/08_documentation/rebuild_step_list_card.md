@@ -13,6 +13,7 @@ Sections 1 to 4 were written before any program and any measurement. Section 5 h
 
 **One saving that comes with it.** The first stage already keeps the values before the step, by exchanging two buffers. Today's code copies them a second time for the children's bands. The executor uses the kept ones: one copy of the state less in memory and in time.
 The values after the step are kept only for boxes with children.
+(Found while writing the program: they need no memory of their own either. While the children step, nothing uses the parent's Runge–Kutta sum, or its first rates in the generalized harmonic code, so they lie there.)
 
 ## 2. What goes, and when
 
@@ -38,3 +39,30 @@ The four recursions and Runge–Kutta sequences written by hand for one card. Th
 If C1, C2 or C4 fails, the step is not merged. If C3 fails on either card, today's order stays there and the Author decides.
 
 **How it is measured.** One program, `gpu/examples/step_list_speed.rs`, one to two minutes on a card. Both orders step the same boxes in the same memory in turns, so that the place of the buffers cannot decide. Before that it takes both from the same start in two sets of boxes and compares every value.
+
+## 5. Results on the emulated card, 27 December 2026
+
+No real card was used for this section. C1 and C3 on real cards are open until the program has run on both.
+
+| | Result |
+|---|---|
+| C1 | 0 of 9.8 million values differ between the two orders, in all six cases with small grids. (An earlier trial with larger boxes of a binary: 0 of 23.7 million.) The tests card against processor pass |
+| C2 | 23 of 23 golden runs pass on the emulated card, nothing recorded anew. Library tests: see below |
+| C3 | open. On the emulated card the median ratios were 1.016, 0.976, 0.986 and 0.977, but the laptop was busy and every interval contains 1.02 |
+| C4 | not more in any case. Bytes held after two steps, by hand and from the list: tree 73 and 55 MB, nested boxes 53 and 39, one grid 26 and 26, periodic grid 19 and 19, harmonic tree 143 and 143, one harmonic grid 18 and 18 |
+| C5 | five wrong orders are refused before a kernel starts (`step::tests::a_stage_is_one_kernel`) |
+| C6 | with the order by hand removed: 390 lines of `gpu/src` new, 292 gone (of the new ones 37 are a test). For one card alone the list does not make the program shorter |
+
+**What `roemer check` says.** Its count for one card follows: 4 copies of the state per box instead of 6. It agrees with what an emulated card holds in a run to 0.01 % (`one_card_holds_what_is_estimated`).
+One grid of 289³ points: 17.3 GB, was 25.8. The binary with 62 million points: 56.6 GB, was 78.5.
+
+**Two changes to tests.** `check_says_what_is_needed_and_free` expected the old numbers, and that 289³ does not fit on 24 GB; it now expects that it does, and takes a smaller binary for the case that fits only in blocks.
+The measurement `band_speed_vacuum` starts the fills through the list's own function.
+
+**Library tests on the emulated card.** Of 141 tests chosen (refined boxes, generalized harmonic, scalar Gauss-Bonnet, superradiance, several cards, universes, convergence, memory) 123 passed and 16 are long ones or measurements that are left out by default.
+`check_says_what_is_needed_and_free` failed with its old numbers and passes with the new ones. `gpu_z4c_rhs_throughput`, a measurement of speed, was stopped unfinished after 50 minutes on the busy laptop.
+The timed step (`parts_of_a_step`) and `band_speed_vacuum`, left out by default, were run and work.
+
+## 6. The removal
+
+Branch `rebuild/step-list-card-remove-0.17`, one commit on top of this one: the order written by hand and the measuring program go. It is to be merged only when C1, C3 and C4 are met on both cards.
