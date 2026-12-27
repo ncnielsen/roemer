@@ -1,4 +1,4 @@
-//! Run files with `[evolution] dissipation_weight = "sqrt-chi"` on the processor: black holes, a boson star, stars and a cosmological box
+//! Run files with `[evolution] dissipation_weight = "sqrt_chi"` on the processor: black holes, a boson star, stars and a cosmological box
 //! ([`weighted::files`]). A run stopped with a checkpoint and resumed ends in the bits of the straight one; the key changes the run; `"one"`
 //! does not; and a checkpoint of a run without the key is not resumed with it, but may be branched.
 //!

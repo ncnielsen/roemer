@@ -411,7 +411,7 @@ fn cold_ye(eos: &Eos, rho: f64) -> Option<f64> {
     }
 }
 
-/// The temperature of the evolution EOS's cold slice in MeV (a table's `cold_temperature`, to be FUKA's
+/// The temperature of the evolution EOS's cold slice in MeV (a table's `cold_temperature_mev`, to be FUKA's
 /// `T_beta`); None for EOSs without temperature.
 fn cold_temperature(eos: &Eos) -> Option<f64> {
     match eos {
@@ -510,7 +510,7 @@ pub fn adopt_eos(d: &mut LoreneData, spec: &crate::run::runfile::FukaSpec) -> Re
         && ((info.t_beta - t_cold) / t_cold).abs() > 1e-6
     {
         return Err(format!(
-            "FUKA's β-equilibrium is at T_beta = {} MeV, the run file's cold slice at {t_cold} MeV ([fluid.eos] cold_temperature): use the same temperature",
+            "FUKA's β-equilibrium is at T_beta = {} MeV, the run file's cold slice at {t_cold} MeV ([fluid.eos] cold_temperature_mev): use the same temperature",
             info.t_beta
         ));
     }

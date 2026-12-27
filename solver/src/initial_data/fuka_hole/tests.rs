@@ -244,8 +244,8 @@ fn a_run_goes_through_and_resumes_bit_for_bit() {
     }
     let h = &oa.series("horizon").unwrap().rows;
     assert!(h.iter().all(|r| (r[1] - 1.0).abs() < 0.02), "the irreducible mass: {h:?}");
-    for (gauge, lapse) in [("one", 1.0), ("pre-collapsed", trumpet([1.6, 0.0, 0.0], 0.0).0[0].powf(-0.5))] {
-        let rf = parse(&t.replace("[evolution]", &format!("[gauge]\ninitial = \"{gauge}\"\n[evolution]"))).unwrap();
+    for (gauge, lapse) in [("one", 1.0), ("pre_collapsed", trumpet([1.6, 0.0, 0.0], 0.0).0[0].powf(-0.5))] {
+        let rf = parse(&t.replace("[gauge]\n", &format!("[gauge]\ninitial = \"{gauge}\"\n"))).unwrap();
         let r = crate::run::runner::build(&rf).unwrap();
         let g = &r.levels[0][0].grid;
         let row = &g.raw()[(24 * 33 * 33 + 16 * 33 + 16) * (g.raw().len() / 33usize.pow(3))..];

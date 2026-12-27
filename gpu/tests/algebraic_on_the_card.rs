@@ -109,7 +109,7 @@ fn star_on_one_level() {
     everywhere("star_on_one_level", false);
 }
 
-/// `[evolution] ricci_gamma = "from-metric"` instead, in Z4c: marks P4, P5 and P9 of `verification/published-ricci/PLAN.md`.
+/// `[evolution] ricci_gamma = "from_metric"` instead, in Z4c: marks P4, P5 and P9 of `verification/published-ricci/PLAN.md`.
 macro_rules! with_the_metrics_gamma {
     ($($test:ident: $name:literal, $blocks:literal);* $(;)?) => { $( #[test] fn $test() { everywhere_with(stringify!($test), $name, $blocks, File::with_the_metrics_gamma); } )* };
 }

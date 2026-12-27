@@ -94,7 +94,7 @@ fn a_checkpoint_without_the_key_is_branched_and_not_resumed() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `[evolution] ricci_gamma = "from-metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
+/// `[evolution] ricci_gamma = "from_metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
 /// the run, and a resume with the other form is refused by name, both ways; a branch is not.
 #[test]
 fn with_the_metrics_gamma_in_the_ricci_tensor() {

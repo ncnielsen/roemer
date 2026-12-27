@@ -161,7 +161,7 @@ impl Physics for Neutrinos {
     }
     fn check(&self, rf: &RunFile) -> crate::Result<()> {
         // the stars of `tov` and `stars` from the table, or imported data whose evolution EOS is the table (FUKA's,
-        // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature; the cells start
+        // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature_mev; the cells start
         // there as the TOV stars' do, CellFluid::new)
         let tabulated = match &rf.initial_data {
             InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } => e.table.is_some(),

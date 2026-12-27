@@ -279,7 +279,7 @@ fn state(ft: &mut FluidTree, cowling: bool) -> Vec<&mut [f64]> {
 /// EMS_EVERY: end and output interval; EMS_B: the field's factor (1: E_mag = 6.995e-6); EMS_FIELD: `cut` (A_φ ∝
 /// max(P − P_cut, 0)², EMS_PCUT = 0.4) or `balanced` (EMS_RC its radius); EMS_FROZEN = 1: the fluid held at rest;
 /// EMS_LIVE = 1: four levels coupled to Z4c instead of one on the fixed spacetime; EMS_CKPT: a checkpoint file,
-/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`.
+/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `outer_boundary`.
 ///
 ///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p numerical-relativity magnetised_star::experiment -- --ignored --nocapture
 #[test]

@@ -12,12 +12,12 @@ All notable changes are recorded here. The format follows
   - *The first lines:* `format = 4`, `defaults = "0.17"` (the version whose defaults hold for what the file leaves out: a file keeps its meaning when a later version changes one) and
     `system = "vacuum"`, `"fluid"`, `"complex_scalar"`, `"proca"`, `"cosmology"` or `"scalar_gauss_bonnet"` (what is evolved).
   - *Required now, where they act:* `[gauge] eta`, `[evolution.damping] kappa1`, `[fluid.atmosphere] rho_atm`, `[fluid.eos] kind`, a polytrope's `k` and `gamma`, a star's `position`, a horizon's `body` and `r0`, `seed`.
-    With `defaults = "0.16"` they were `eta = 2.0`, `kappa1 = 0.02`, `rho_atm = 1e-10`, `k = 100.0` and `gamma = 2.0`.
+    Their defaults were `eta = 2.0`, `kappa1 = 0.02`, `rho_atm = 1e-10`, `k = 100.0` and `gamma = 2.0`.
   - *Levels count from 1, the coarsest, everywhere,* also in `[grid.chains] first_level` (was `from`, counted from 0), `[grid.follow] first_level` and `[grid.adaptive] first_level`.
   - *New places:* the outer edge is `[boundary] kind` (was `[grid] boundary` and `[evolution] outer_edge`); `[grid.follow] body` (was `[grid] follow`); `[fluid.eos] kind`, `name`, `gamma`, `gamma_th` (were `[fluid] eos`, `gamma_th` and
     `[initial_data] gamma`); the table `[fluid.magnetic]` switches the magnetic field on (was `[fluid] mhd = true`), with `outer_boundary` for `a_outer`; `[complex_scalar]` and `[scalar_gauss_bonnet]` hold the constants of their theories;
     `[gauge] mu_l` and `[evolution] hubble_courant` were in `[cosmology]`; the keys of `[evolution.gh]` are in `[gauge]`, `[evolution]` and `[evolution.damping]`; `[[excision]]` is a list, one per hole.
-  - *New names:* `bare_mass` of a puncture (was `mass`), `kerr_a` (was `spin`) of a Kerr–Schild hole, `dimensionless_spin` of FUKA's hole, `every_steps`, `integrate_every_steps`, `cold_temperature_mev`, `atm_temperature_mev`, `atm_ye`.
+  - *New names:* `bare_mass` of a puncture (was `mass`), `kerr_a` (was `spin`) of a Kerr–Schild hole, `dimensionless_spin` of FUKA's hole, `every_steps`, `integrate_every_steps`, `cold_temperature_mev`, `atm_temperature_mev`.
     Words are written with `_`: `"pre_collapsed"`, `"from_data"`, `"finite_difference"`, `"sqrt_chi"`.
   - *Paths* count from the folder of the run file, not from the working folder.
   - *Two observers of one kind* each need a `name`.

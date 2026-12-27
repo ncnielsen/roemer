@@ -546,27 +546,24 @@ fn cosmology_run_file_and_resume() {
     // the perturbation (A_ζ = 1e-3) changes the volume average at O(ζ²)
     assert!((last[1] / last[5] - 1.0).abs() < 1e-2);
     std::fs::remove_dir_all(&dir).ok();
-    // refused: levels, a gauge of its own, an end before τ_ini, an unknown key, a fluid table, a radiative box, an
-    // observer of black holes, [cosmology] on another kind, cosmological observers on another kind
-    for (from, to) in [
-        ("points = 10", "points = 10\nlevels = 2"),
-        ("[cosmology]", "[gauge]\nshift = \"frozen\"\n[cosmology]"),
-        ("t_end = 0.4", "t_end = 0.1"),
-        ("seed = 4", "seed = 4\nrho_atm = 1.0"),
-        ("[cosmology]", "[fluid]\neos = \"polytrope\"\n[cosmology]"),
-        ("boundary = \"periodic\"", "boundary = \"radiative\""),
-        ("kind = \"constraints\"", "kind = \"horizon\""),
-        ("[gauge]", "[gauge]"),
+    // refused: levels, a gauge of its own, an end before τ_ini, an unknown key, a fluid table, another
+    // boundary, an observer of black holes, μ_L on another system, cosmological observers on another kind
+    for (from, to, why) in [
+        ("points = 10", "points = 10\nlevels = 2", "levels"),
+        ("mu_l = 4.0", "mu_l = 4.0\nshift = \"frozen\"", "[gauge] shift"),
+        ("t_end = 0.4", "t_end = 0.1", "t_end"),
+        ("seed = 4", "seed = 4\nrho_atm = 1.0", "rho_atm"),
+        ("[gauge]", "[fluid]\nriemann = \"hllc\"\n[gauge]", "[fluid]"),
+        ("kind = \"periodic\"", "kind = \"interior_rate\"", "[boundary] kind"),
+        ("kind = \"constraints\"", "kind = \"horizon\"", "horizon"),
     ] {
-        if from == to {
-            continue;
-        }
+        assert!(RUN_FILE.contains(from), "{from}");
         let e = crate::run::runfile::parse(&RUN_FILE.replace(from, to)).unwrap_err();
         println!("C8 refused: {e}");
-        assert!(!e.to_string().is_empty());
+        assert!(e.contains(why), "{to}: {e}");
     }
     let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
-    assert!(crate::run::runfile::parse(&format!("{flat}[cosmology]\nmu_l = 4\n")).unwrap_err().contains("applies to"));
+    assert!(crate::run::runfile::parse(&flat.replace("eta = 2.0", "eta = 2.0\nmu_l = 4.0")).unwrap_err().contains("[gauge] mu_l"));
     assert!(crate::run::runfile::parse(&format!("{flat}[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.5\n")).is_err());
 }
 

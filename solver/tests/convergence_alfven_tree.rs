@@ -14,7 +14,7 @@ fn tree_oblique_alfven_wave_converges_at_second_order() {
     converges(OuterPotential::Extrapolate);
 }
 
-/// The same with the outer boundary `a_outer = "gradient"`.
+/// The same with the outer boundary `outer_boundary = "gradient"`.
 #[test]
 fn tree_oblique_alfven_wave_converges_with_the_gradient_boundary() {
     converges(OuterPotential::Gradient);
