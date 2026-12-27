@@ -105,6 +105,7 @@ By counting, on the emulated card, after two steps (bytes; the sum of the arrays
 | Z4c, one grid (small) | 26,356,968 | 26,356,968 | 0 |
 | Z4c, one periodic grid (small) | 19,224,008 | 19,224,008 | 0 |
 | harmonic tree (small) | 142,785,580 | 142,785,580 | 0 |
+| harmonic tree (full size) | 2,077,421,444 | 2,077,421,444 | 0 |
 | harmonic, one grid (small) | 18,098,284 | 18,098,284 | 0 |
 
 **The driver's figure does not follow the arrays.** The nested boxes show it best: the full-size arrays are 929 and 687 MB, and the driver of the RX 9070 XT said 979 and 949. So 50 MB came on top one way and 262 MB the other, in a case where the list surely holds less.
