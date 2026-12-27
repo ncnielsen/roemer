@@ -152,3 +152,20 @@ Found by the coordination session and its helper from this place and time, step 
 - **It was a mistake of ours, in the start data and not in the step:** Γ̃ⁱ was left at 0 on the outer two layers of points of every open box. The first stage of the first step read it there.
 - **Repaired,** the ends of the boxes have the Toolkit's numbers with the same cubic: 2.1, 1.7, 1.1, 0.23 and 0.13 (spacing 0.1875 to 3) for its 3.0, 1.7, 1.1, 0.21 and 0.13. At the outer edge 0.15 is left, which comes from the condition there; theirs is 0.00.
 - **The slow error is not explained by it:** at 9M a third to a half of it is left outside 6M, and nearly all inside. The verdict above stays as it is; ours was read with the mistake in it, and the check's runs at 51M have not been repeated.
+
+## 12. Roemer again with 0.16.1, 27 December, 18:25
+Asked for by the coordination session after the check itself passed (order 4.13 instead of 1.21, same criteria). The same two run files, program of 0.16.1, on the card; the Toolkit's runs are the old ones. The run at M/21.3 and the check's own run `low` agree in all 405 600 numbers at 0, 10.5M and 21M. The check's run `medium` has no partner here: the Toolkit was not run on that grid.
+Mean error of the smooth part from 4M to 20M, in 10⁻⁶ (`results/M10_0161.txt`, `results/M21_0161.txt`; the figure above shows both):
+
+| | M/10.7 | M/21.3 |
+|---|---|---|
+| Roemer before | 7.73 | 7.54 |
+| **Roemer 0.16.1** | **4.20** | **3.10** |
+| Toolkit, cubic at the joins, as Roemer | 12.37 | 9.26 |
+| Toolkit, 5th order at the joins | 6.29 | 3.10 |
+
+- **Roemer's error is now a third of the Toolkit's with the same cubic joins, and at M/21.3 the same as the Toolkit's with 5th order.** At 21M the largest error from 4M to 20M fell from 31 to 5.
+- **By the rule the verdict stays *the method's*** (theirs is 2.95 and 2.99 times ours; at least a half asked for). But it said less than it seemed: **0.46 and 0.59 of our own error came from our mistake in the start data,** and the comparison of the two sums did not show it, because the Toolkit's error with cubic joins was larger still. What found it was looking at where and when the two codes part (section 11).
+- After the first coarsest step the errors at the ends of the boxes are the Toolkit's (0.1875: 2.0 against 2.4; 0.375: 1.7 and 1.7; 0.75: 1.1 and 1.1). At the outer edge 0.15 is left, theirs 0.00.
+- **Not known:** why the Toolkit's slow error with cubic joins is three times ours.
+- Near the hole, from the horizon to 2M, at M/10.7 nothing changed (52 before, 49 now): that is the hole's own resolution.

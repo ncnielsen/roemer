@@ -1,4 +1,4 @@
-"""figure.py DATA_FOLDER OUT.png: error of the conformal metric by radius in both codes on both grids (../PLAN.md, sections 8 to 11)."""
+"""figure.py DATA_FOLDER OUT.png: error of the conformal metric by radius in both codes on both grids (../PLAN.md, sections 8 to 12)."""
 import os, sys
 import numpy as np, matplotlib
 matplotlib.use("Agg")
@@ -27,9 +27,9 @@ sys.path.insert(0, here)
 plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#898781", "text.color": "#0b0b0b", "axes.labelcolor": "#52514e", "xtick.color": "#52514e", "ytick.color": "#52514e"})
 fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.6), sharey=True)
 fig.patch.set_facecolor("#fcfcfb")
-STYLE = {"Roemer": ("#2a78d6", "-"), "Einstein Toolkit, joined as in Roemer (cubic)": ("#eb6834", "-"), "Einstein Toolkit, 5th order at the joins": ("#1baf7a", "-")}
-for ax, title, c, h, paths in ((axes[0], "Seven boxes, finest spacing M/10.7", 0.046875, 6 / 64, ("roemer_coarse_fields", "T1c", "T1")),
-                               (axes[1], "Eight boxes, finest spacing M/21.3", 0.0234375, 6 / 128, ("roemer_low_fields", "T2c", "T2"))):
+STYLE = {"Roemer 0.16.1": ("#2a78d6", "-"), "Roemer before the repair of its start": ("#2a78d6", "--"), "Einstein Toolkit, joined as in Roemer (cubic)": ("#eb6834", "-"), "Einstein Toolkit, 5th order at the joins": ("#1baf7a", "-")}
+for ax, title, c, h, paths in ((axes[0], "Seven boxes, finest spacing M/10.7", 0.046875, 6 / 64, ("again0161/roemer_coarse_fields", "roemer_coarse_fields", "T1c", "T1")),
+                               (axes[1], "Eight boxes, finest spacing M/21.3", 0.0234375, 6 / 128, ("again0161/roemer_low_fields", "roemer_low_fields", "T2c", "T2"))):
     ax.set_facecolor("#fcfcfb")
     for (name, (col, ls)), p in zip(STYLE.items(), paths):
         ax.loglog(*curve(p, c), color=col, ls=ls, lw=2, marker="o", ms=4, label=name)
