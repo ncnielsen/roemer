@@ -8,7 +8,7 @@ use numerical_relativity::spacetime::matter::{Maxwell, MaxwellCleaning, ScalarFi
 use numerical_relativity::spacetime::z4c::*;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-struct Random(u64);
+pub(crate) struct Random(pub u64);
 
 impl Random {
     /// In [0, 1).
@@ -26,7 +26,7 @@ impl Random {
 
 /// Numbers without any smoothness, with what a kernel may treat apart: χ of zero and below, no shift (also as −0), or none along one axis. With `far`
 /// also numbers so small or so large that a quotient by the inverse would be wrong, and blocks of zeros of either sign.
-fn fields(r: &mut Random, n: usize, nf: usize, far: bool) -> Vec<f64> {
+pub(crate) fn fields(r: &mut Random, n: usize, nf: usize, far: bool) -> Vec<f64> {
     let mut d: Vec<f64> = (0..nf * n * n * n).map(|_| 0.2 * r.next() - 0.1).collect();
     for p in d.chunks_mut(nf) {
         for diagonal in [1, 4, 6] {
@@ -60,7 +60,7 @@ fn fields(r: &mut Random, n: usize, nf: usize, far: bool) -> Vec<f64> {
 }
 
 /// (values that differ, values compared); two NaN are the same.
-fn different(a: &[f64], b: &[f64]) -> (usize, usize) {
+pub(crate) fn different(a: &[f64], b: &[f64]) -> (usize, usize) {
     assert_eq!(a.len(), b.len());
     (a.iter().zip(b).filter(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).count(), a.len())
 }

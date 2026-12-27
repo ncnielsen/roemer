@@ -4,7 +4,7 @@ Part of step 5 of [`plan_rebuild_0.17.md`](plan_rebuild_0.17.md), branch `rebuil
 
 ## 1. What is there twice today
 
-Operations: instructions in double precision at a point in the machine code for an RX 9070 XT (hipRTC of ROCm 10.2), from the kernels as they are.
+Operations: instructions in double precision at a point in the machine code for an RX 9070 XT (hipRTC of ROCm 10.2), from the kernels as they are. (An operation in a loop that the compiler keeps counts once there, though it is done several times. So the numbers say how long the code is, not how much a point costs; noted afterwards.)
 
 | Part | Card, by hand | Operations | What stands in the way of one list |
 |---|---|---|---|
@@ -49,3 +49,36 @@ Each of 1 to 5 is a commit or more of its own that can be merged alone. The orde
 - **S4.** An O4 between 1 and the number named is reported as missed and left to the Author.
 - **S5.** Equations and options are not changed, also where a second look finds something: that is reported.
 - No other code is read or copied; the sources are our own two texts, which agree bit for bit today.
+
+## 5. Part 1: the Weyl scalars
+
+**What is built.** `solver/src/spacetime/weyl.rs` holds E_ij and B_ij from the fields, and K_ij, over the number type; `psi4::weyl_eb` is the same function for both. The processor records it once and carries it out for up to 64 points along z at a time. For the card it is printed with every division as one, in the order of
+the outputs: one text, without a second copy for far numbers.
+
+**The Weyl kernels are a program of their own** (`gpu/src/weyl.cu`), compiled when a run first asks for waves. In the program that every run compiles, the printed text took AMD's compiler 7.5 s more: it is one long run of statements where the text by hand has loops, and the kernel of a whole grid and the one of slabs were both
+there. On its own it needs nothing of matter or options, and only one of the two kernels is compiled. The linear code's program is divided in the same way into whole grid and slabs; two kernels in it that nothing called are gone.
+
+| | Question | Result | |
+|---|---|---|---|
+| O1 | Same bits on the processor? | 9,440,112 values against the functions as they were, 4,292,114 of them finite and not zero: 0 differ. χ ≤ 0 and numbers of 10^−310 to 10^290 included | **met** |
+| O2 | Same bits on the card? | emulated: 1,639,056 values, printed and by hand against the processor, whole grids and slabs, 289,340 of them not zero (the edge of a grid is): 0 differ | **met** |
+| O3 | Recorded results | processor: `golden_runs` 18 of 18; card, emulated: `golden_gpu` 23 of 23, `golden_cards` 30 of 30; no digest changed | **met** |
+| O4 | Processor, one core, 65³, in turns, median of 7: at least 0.95 | 13,845 → 1,284 ns a point: **10.8 times** as fast. "Before" is a copy of the functions in the test | **met** |
+| O5 | Real cards: at least 0.90 | not measured yet: `weyl_speed` | open |
+| O6 | Compilation, at most 1.25 times, for each system | the table below: at most 1.15 | **met** |
+| O7 | Build of the solver, at most 10 % longer | processor time 96.8 → 97.7 s, the smaller of two each: 1 % | **met** |
+
+Seconds of the compiler for a run that extracts waves, the smallest of four or more. AMD: hipRTC of ROCm 10.2 for `gfx1201`. NVIDIA: NVRTC 12.4, the text (made at every start) and the machine code (kept by the driver), from one compiler. The first number of a sum is the program that every run needs, the last the Weyl program.
+A run without waves does not compile that one.
+
+| Run | AMD before | AMD now | Ratio | NVIDIA before | NVIDIA now | Ratio |
+|---|---|---|---|---|---|---|
+| One card, Z4c in vacuum | 2.6 + 11.5 | 1.5 + 11.5 + 3.0 | 1.13 | 2.5 + 7.4 | 0.8 + 7.4 + 2.2 | 1.05 |
+| The same in slabs | 2.6 + 11.5 | 1.5 + 11.5 + 3.2 | 1.15 | 2.5 + 7.4 | 0.8 + 7.4 + 2.4 | 1.07 |
+| Linear code | 2.6 + 7.0 | 1.5 + 3.7 + 3.0 | 0.85 | 2.5 + 10.3 | 0.8 + 3.8 + 2.2 | 0.53 |
+| Linear code in slabs | 7.0 | 3.2 + 3.2 | 0.91 | 10.3 | 3.3 + 2.4 | 0.55 |
+
+The stage (11.5 and 7.4 s) is from [`rebuild_equations_card.md`](rebuild_equations_card.md); that of slabs is taken to be the same. The shortest stage of another formulation (6.5 s, NVIDIA) gives 1.06; matter has longer ones, whose ratios are nearer to 1. Several cards: their programs never held these kernels.
+
+O5 is measured by `cargo test --release -p roemer-gpu --lib --features internals weyl_speed -- --ignored --nocapture` (`--features hip,internals` on an AMD card), with nothing else on the card and the compilers' stores on disk switched off (`CUDA_CACHE_DISABLE=1`, `AMD_COMGR_CACHE=0`). By S2 the commit for the card is
+merged after that, on both cards. The kernels by hand stand in the test until then and go in a commit of their own.

@@ -77,6 +77,7 @@ __device__ void lin_rhs_point(const double* __restrict__ u, int ix, int iy, int 
 #undef U
 }
 
+#ifndef LINEAR_SLAB  // kernels of a whole grid; else those of slabs
 extern "C" __global__ void lin_rhs_interior(const double* __restrict__ u, double* __restrict__ r, int n, int band,
                                             double h, double eps_ko) {
     int m = n - 2 * band;
@@ -124,6 +125,7 @@ extern "C" __global__ void lin_rhs_band(const double* __restrict__ u, double* __
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, 0.0, 1.0) + k * w[p];
     }
 }
+#endif
 
 // lowered h_μν = h̄_μν − ½ η_μν h̄ (the closure `lower` of run_linear_until)
 __device__ __forceinline__ double lowered(const double* u, long long npts, long long p, int off, int mu, int nu) {
@@ -188,6 +190,7 @@ __device__ void lin_to_z4c_point(const double* __restrict__ u, double* __restric
     z[(long long)ALPHA * npts + p] = alpha;
 }
 
+#ifndef LINEAR_SLAB
 extern "C" __global__ void lin_to_z4c(const double* __restrict__ u, double* __restrict__ z, int n, double h) {
     long long npts = (long long)n * n * n;
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -195,7 +198,7 @@ extern "C" __global__ void lin_to_z4c(const double* __restrict__ u, double* __re
     int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     lin_to_z4c_point(u, z, npts, p, ix, iy, iz, n, 0, h, 1);
 }
-
+#else
 // slab: the image of every plane held in u (planes [x0, x0 + nxl)); planes whose
 // ±2 neighbours are not held get wrong K, and are only used for their metric
 extern "C" __global__ void lin_to_z4c_slab(const double* __restrict__ u, double* __restrict__ z, int x0, int nxl, int n, double h) {
@@ -209,38 +212,7 @@ extern "C" __global__ void lin_to_z4c_slab(const double* __restrict__ u, double*
     int xder = (lx >= 2 && lx < nxl - 2) || (ix < 2 && x0 == 0) || (ix >= n - 2 && x0 + nxl == n);
     lin_to_z4c_point(u, z, npl, p, ix, iy, iz, n, x0, h, xder);
 }
-
-// inverse conformal metric at every point (6 × npts)
-extern "C" __global__ void gt_inverse(const double* __restrict__ z, double* __restrict__ inv, int n) {
-    long long npts = (long long)n * n * n;
-    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= npts) return;
-    double g[6], o[6];
-    for (int c = 0; c < 6; c++) g[c] = z[(long long)(GT + c) * npts + p];
-    inverse6(g, o);
-    for (int c = 0; c < 6; c++) inv[(long long)c * npts + p] = o[c];
-}
-
-// Γ̃^i = −∂_j γ̃^ij on [2, n − 2)³ (fill_from_adm)
-extern "C" __global__ void gamma_tilde(double* __restrict__ z, const double* __restrict__ inv, int n, double h) {
-    int m = n - 4;
-    long long q = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (q >= (long long)m * m * m) return;
-    int iz = 2 + q % m, iy = 2 + (q / m) % m, ix = 2 + q / ((long long)m * m);
-    long long npts = (long long)n * n * n;
-    long long p = ((long long)ix * n + iy) * n + iz;
-    long long st[3] = {(long long)n * n, (long long)n, 1};
-    for (int i = 0; i < 3; i++) {
-        double g = 0.0;
-        for (int j = 0; j < 3; j++) {
-            long long o = (long long)sym6(i, j) * npts + p;
-#define IAT(k) inv[o + (long long)(k) * st[j]]
-            g -= (-IAT(2) + 8.0 * IAT(1) - 8.0 * IAT(-1) + IAT(-2)) / (12.0 * h);
-#undef IAT
-        }
-        z[(long long)(GAM + i) * npts + p] = g;
-    }
-}
+#endif
 
 // the linear rhs (interior or band) at global point (ix, iy, iz); u holds planes from x0
 __device__ void lin_lsrk_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
@@ -276,6 +248,7 @@ __device__ void lin_lsrk_point(const double* __restrict__ u, int x0, int nxl, co
     }
 }
 
+#ifndef LINEAR_SLAB
 // low-storage RK stage for the linear code (as z4c_lsrk_stage)
 extern "C" __global__ void lin_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, double h, double eps_ko,
@@ -291,7 +264,7 @@ extern "C" __global__ void lin_lsrk_stage(const double* __restrict__ u, double* 
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
 }
-
+#else
 // slab version: u planes from ux0 (unx held), du the slab's planes [dx0, dx0 + dnx)
 extern "C" __global__ void lin_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
                                                double* __restrict__ du, int dx0, int dnx,
@@ -309,9 +282,10 @@ extern "C" __global__ void lin_lsrk_stage_slab(const double* __restrict__ u, int
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
 }
+#endif
 
 // Γ̃^i = −∂_j γ̃^ij at local point p of z (npl points per field), with the inverse
-// recomputed at each stencil point (no stored inverse; same values as gamma_tilde). at: the point's place on the grid
+// recomputed at each stencil point (no stored inverse). at: the point's place on the grid
 // of n points per side; on the outer two layers of an axis the differences are one-sided (fill_from_adm with d1_axis).
 __device__ void gamma_tilde_point(double* __restrict__ z, long long npts, long long p, const long long* st, const int* at, int n, double h) {
     double gam[3];
@@ -344,6 +318,7 @@ __device__ void gamma_tilde_point(double* __restrict__ z, long long npts, long l
     for (int i = 0; i < 3; i++) z[(long long)(GAM + i) * npts + p] = gam[i];
 }
 
+#ifndef LINEAR_SLAB
 extern "C" __global__ void gamma_tilde_direct(double* __restrict__ z, int n, double h) {
     long long npts = (long long)n * n * n;
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -352,7 +327,7 @@ extern "C" __global__ void gamma_tilde_direct(double* __restrict__ z, int n, dou
     long long st[3] = {(long long)n * n, (long long)n, 1};
     gamma_tilde_point(z, npts, p, st, at, n, h);
 }
-
+#else
 // slab: Γ̃ on the global planes [gx0, gx1), every iy and iz; z holds planes from x0, among them the five of each stencil
 extern "C" __global__ void gamma_tilde_slab(double* __restrict__ z, int x0, int nxl, int gx0, int gx1, int n, double h) {
     long long nn = (long long)n * n, npl = (long long)nxl * nn;
@@ -363,3 +338,4 @@ extern "C" __global__ void gamma_tilde_slab(double* __restrict__ z, int x0, int 
     long long st[3] = {nn, (long long)n, 1};
     gamma_tilde_point(z, npl, p, st, at, n, h);
 }
+#endif

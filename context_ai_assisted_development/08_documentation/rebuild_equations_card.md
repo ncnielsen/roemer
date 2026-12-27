@@ -157,7 +157,7 @@ AMD (hipRTC of ROCm 10.2 for `gfx1201`, which runs without a card; the smallest 
 | Blocks: universe | 22.7 | | 1.6 + 14.1 | 0.69 |
 
 - NVIDIA: R2 is met for every set tried, as far as the compiler goes. A step that uses a second kernel of the seven waits for that one too.
-- AMD: met for all but one. **Blocks in vacuum miss it**: 15 s instead of 10.5, a ratio of 1.46 instead of 1.25.
+- AMD: met for all but one. **Blocks in vacuum miss it**: 15.3 s instead of 10.5, a ratio of 1.46 where 1.25 was allowed. The Author has accepted this miss for 0.17 (decision D139, 27 December 2026).
 - These numbers replace the first ratios for AMD (1.6, 1.7 and 1.3), which came from clang 19 in place of hipRTC and with other work on the computer.
 - hipRTC keeps what it compiled on disk (`~/.cache/comgr`): with ROCm 10.2 the same kernel took 35.8 s the first time and 0.1 s the second. AMD's documentation says that this is on from ROCm 7.0 and off in 6.4.1. So with ROCm 7 or newer the wait comes once on each computer for each set of options: for blocks in vacuum 4.8 s more than before. NVIDIA's driver keeps its machine code, but the text is made anew at every start.
 
@@ -165,8 +165,20 @@ AMD (hipRTC of ROCm 10.2 for `gfx1201`, which runs without a card; the smallest 
 but unknown to the compiler, so that each piece is handled alone. The stack of a block's kernel falls from 5,072 to 3,184 bytes and the values without a register from 3,340 to 1,786; without a second copy at all it would be 3,104 bytes and 1,143. So the usual path should lose nothing; its speed is
 not measured on a card yet. NVIDIA's compiler takes six times as long with the pieces and keeps the text without them. The test compares both texts with the processor.
 
-A block had two stage kernels, one for blocks without points of the outer boundary. That was worth it while the other one held the rates twice. Now both hold them once, and one kernel serves both (c7b980ef). **Its speed is not measured on a card**; the example `block_speed` before and after c7b980ef shows it.
+A block had two stage kernels, one for blocks without points of the outer boundary. That was worth it while the other one held the rates twice. Now both hold them once, and one kernel serves both (c7b980ef). Its speed on the RTX 4090, with the example `block_speed` at c9660012 and at 797f7800 (27 December, 21:30 to 22:35, one pass each, the processor busy with other runs; ns per point and stage, for a binary's boxes with all that a step needs):
+
+| Work | c9660012 | 797f7800 | Faster by |
+|---|---|---|---|
+| One grid of 24³ to 149³, whole (7 sizes) | 9.59–19.39 | 9.60–19.48 | within 0.5 % |
+| The same in blocks (25 cases) | 9.93–21.47 | 9.93–21.59 | within 1.1 % |
+| Binary, boxes apart, one card's tree | 13.90 | 13.89 | 0.1 % |
+| in blocks of about 32, 48, 64, 128 points | 14.86, 14.49, 13.67, 13.67 | 14.51, 14.06, 13.30, 13.30 | 2.3, 2.9, 2.8, 2.7 % |
+| Binary, boxes merged, one card's tree | 11.59 | 11.59 | 0.0 % |
+| in blocks of about 32, 48, 64, 128 points | 14.44, 13.17, 12.96, 11.32 | 13.97, 12.61, 12.41, 11.24 | 3.2, 4.2, 4.2, 0.7 % |
+
+So on NVIDIA the one kernel, with the second copy of the equations as it now is, costs nothing. The same on an AMD card is not measured yet.
 
 **R3.** No set of options is left on code by hand: `z4c_rhs`, `z4_sc_rhs` and their derivatives are deleted.
 
-**Saved speeds.** The numbers of the RTX 4090 that the program holds for plans without a card, and for a card whose timing is disturbed, were measured with the kernel by hand. They are now too slow by about the factor above and have to be measured again.
+**Saved speeds.** The numbers of the RTX 4090 that the program holds for plans without a card, and for a card whose timing is disturbed, were measured with the kernel by hand. They are now too slow by about the factor above and have to be measured again. On the RTX 4090 with nothing else running: `cargo run --release -p roemer -- check --measure rtx4090.toml`, three times. The middle values of `launch_us`, `point_ns`, `halo_point_ns`, `band_point_ns` and `outer_point_ns` go into `gpu/src/multi/machine/rtx-4090.toml`;
+its name, the nominal memory and the two links, which are assumed, stay. The tests of the planner in `gpu/src/multi/machine.rs` and `gpu/src/multi/planner/tests.rs` hold the old numbers as text (13.7 and those beside it), and some check which plan follows from them: they are to be looked at in the same commit.

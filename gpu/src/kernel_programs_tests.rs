@@ -46,7 +46,10 @@ fn programs() -> Vec<(String, String)> {
     for (name, field, neutrinos) in [("", false, false), ("_mhd", true, false), ("_neutrinos", false, true), ("_mhd_neutrinos", true, true)] {
         add(&format!("blocks_star_fluid{name}"), crate::multi::star::fluid_program(field, neutrinos));
     }
-    add("linear", crate::linear_source());
+    add("linear", crate::linear_source(false));
+    add("linear_slab", crate::linear_source(true));
+    add("weyl", crate::weyl::program(false));
+    add("weyl_slab", crate::weyl::program(true));
     add("gh", crate::gh::GH_SRC.to_string());
     add("sgb", crate::sgb::SGB_SRC.to_string());
     add("superradiance", crate::superradiance::source_text(&ProcaKernel(ProcaField::new(0.4, 1.0))));

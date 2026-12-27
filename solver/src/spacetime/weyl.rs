@@ -57,6 +57,11 @@ pub(crate) fn write_down() -> OpList {
     OpList::record(|| e_and_b(Rec::field, Rec::param(0)).to_vec())
 }
 
+/// [`k_physical`] written down, with the evolved fields by their own numbers.
+pub(crate) fn write_down_k() -> OpList {
+    OpList::record(|| k_physical(|f| Rec::field(f, [0; 3])).to_vec())
+}
+
 /// Columns along y that are taken at a time.
 const COLUMNS: usize = 16;
 /// Planes along x.
