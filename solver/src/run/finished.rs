@@ -111,7 +111,7 @@ mod tests {
         assert!(matches!(ask(&data), Before::Done(w) if w.contains("skipped")));
         assert!(matches!(ask(&file("elsewhere.values", "1 2 3")), Before::Done(_)));
         assert!(matches!(ask(&file("a.values", "1 2 4")), Before::Replaces(w) if w.contains("other settings or input files")));
-        assert!(ask(&[Input { key: "initial_data.file".into(), path: "gone.values".into() }]).is_err());
+        assert!(before(&d, "run", &identity, &[Input { key: "initial_data.file".into(), path: "gone.values".into() }], "1").is_err());
         write(Some(&data), "failed at t = 0.5");
         assert_eq!(ask(&data), Before::Nothing);
         write(None, "completed to t = 1");
