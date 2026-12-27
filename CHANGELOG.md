@@ -43,6 +43,8 @@ All notable changes are recorded here. The format follows
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 
 ### Changed
+- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 39 known uses are on a list that may only shrink.
+  No public name, no run file and no result changes.
 - **A finished run is recognised by what it computed,** not by its file's text: comments, order, written-out defaults, `[device]` and `[checkpoint]` do not matter, and a changed input file does. That holds for every system.
   A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
 - **Observers act at the start of the run plus k times `every`.** The next time was a sum of many `every`, whose rounding could put a late output one step off.

@@ -69,6 +69,30 @@ Inside, the central idea is that a simulation is an **Evolver** (a system on a b
 Z4c or the linear code) advanced in time, with **Observers** measuring it and checkpoints that
 make it resumable. See [Using the library](library.md).
 
+### The layers of the core
+
+This section is for those who change the code. The modules of `roemer-core` lie in layers, and a module uses only its own layer and those below it:
+
+| Layer, from top to bottom | What belongs there |
+|---|---|
+| `front` | what only collects the others: `prelude`, `convergence` |
+| `run` | run files, registry, start, the loop, checkpoints, observers, and the whole runs of each system |
+| `measure` | what is read off a state: horizons, waves, 3D fields, tracers |
+| `systems` | grids with fields, matter and fluids on them; initial data |
+| `mesh` | boxes, the transfer between them, the order of a step, outer boundaries |
+| `point` | physics at one point: equations, rates, equations of state |
+| `base` | numbers and files without physics: errors, number types, quadrature, the output file |
+
+The folders are not the layers: `spacetime` holds the equations at a point, the grid and whole runs. `solver/tests/layers/layers.txt` gives the place of every module; a module without a line there has the place of the module around it.
+
+The test `cargo test -p roemer-core --test layers` reads the sources and fails on a use of an upper layer. It names the file, the line and what is allowed. Then
+
+- move the code that needs the upper layer up, or what it needs down. A type can stay in a lower layer while the code that reads it from a run file lies in `run`, as for the boson stars: `initial_data/boson_star.rs` and
+  `run/registry/boson_star.rs`. A public name keeps its old path through a `pub use` in the *upper* module;
+- or give a new module its line in `layers.txt`, if the module around it lies in another layer.
+
+`solver/tests/layers/exceptions.txt` lists the uses of an upper layer that are known. The list may only shrink: when a line's use is gone, the test asks for the line to be deleted. Tests may use every layer.
+
 ## Engineering rules
 
 These are the rules the code is held to. They explain a lot of the choices you'll see in it:

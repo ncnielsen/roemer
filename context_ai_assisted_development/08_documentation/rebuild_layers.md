@@ -5,7 +5,7 @@ dependency in the wrong direction. Sections 1 to 5 were written before the test 
 
 ## 1. Who uses whom today
 
-Counted in the sources of 34a7e936: every `use` and every path that leads to another module of the crate, followed through re-exports to the module that defines the name. Outside tests there are 3018 uses, between 954 pairs of modules.
+Counted in the sources of 34a7e936: every `use` and every path that leads to another module of the crate, followed through re-exports to the module that defines the name. Outside tests there are 3043 uses, between 965 pairs of modules.
 A line uses, a column is used; tests apart (the second number is that of the test code).
 
 | uses ↓ | `error` | `mesh` | `spacetime` | `fields` | `hydro` | `initial_data` | `analysis` | `cce` | `run` |
@@ -14,7 +14,7 @@ A line uses, a column is used; tests apart (the second number is that of the tes
 | `mesh` | 12+0 | | 13+24 | | 0+1 | 0+3 | 5+1 | | |
 | `spacetime` | 28+0 | 16+3 | | 5+0 | 1+4 | 2+6 | 25+16 | | 173+55 |
 | `fields` | 7+0 | 3+0 | 39+18 | | | | | | 7+8 |
-| `hydro` | 29+1 | 6+5 | 35+50 | | | | 1+0 | | 42+20 |
+| `hydro` | 29+1 | 7+4 | 39+46 | | | | 1+0 | | 42+20 |
 | `initial_data` | 24+1 | 3+0 | 20+50 | 4+2 | 21+27 | | 7+1 | | 34+118 |
 | `analysis` | 4+1 | | 29+22 | | 1+0 | 0+18 | | 0+2 | 13+29 |
 | `cce` | 4+0 | 1+0 | 6+8 | | | | 3+4 | | 19+17 |
@@ -23,7 +23,7 @@ A line uses, a column is used; tests apart (the second number is that of the tes
 `prelude` and `convergence` use the others and nobody uses them.
 
 **Circles.** All nine modules of the table lie in one circle. Thirteen pairs use each other directly: `run` with `error`, `spacetime`, `fields`, `hydro`, `initial_data`, `analysis` and `cce`; `spacetime` with `mesh`, `fields`, `hydro`,
-`initial_data` and `analysis`; `analysis` with `hydro`. One step finer, 86 of the modules inside them form a single circle, from `spacetime::weyl` to `run::runner`; three small ones lie beside it.
+`initial_data` and `analysis`; `analysis` with `hydro`. One step finer, 88 of the modules inside them form a single circle, from `spacetime::weyl` to `run::runner`; three small ones lie beside it.
 
 The folders are therefore no layers: `spacetime` holds the equations at a point, a grid, and whole runs (`gh::run`, `sgb::run`, `cosmology::run`). The layers below place modules inside the folders one by one. No file changes its folder.
 
@@ -45,7 +45,7 @@ The review's layer of executors has no module here: cards are driven by `roemer-
 
 ## 3. The uses that go the wrong way
 
-45 of the 954 pairs (83 of the 3018 uses). Without them the circle of 86 falls apart: no circle crosses a layer, the largest one left is `run` with itself (38 modules).
+45 of the 965 pairs (83 of the 3043 uses). Without them the circle of 88 falls apart: no circle crosses a layer, the largest one left is `run` with itself (38 modules).
 
 | From | To | Pairs | What becomes of it |
 |---|---|---|---|
@@ -88,4 +88,19 @@ Test code is not checked: a test of a lower layer may start a whole run. Not see
 
 ## 6. What came out
 
-(filled in when it is done)
+Measured on 27 December 2026.
+
+| | Result | |
+|---|---|---|
+| L1 | the small crate `solver/tests/layers/example` has twelve wrong uses, at least one of each kind; all are reported at their lines and nothing else is | passed |
+| L2 | each of the three trials fails and names the place. The first trial at first found nothing: see below | passed after a repair |
+| L3 | a separate text search finds 3106 paths that begin with `crate::` or `super::`; the reader has all but three: one stands inside a message, two are `use` trees over several lines, which it counts at the lines of their names | passed |
+| L4 | 0.70 to 0.77 s for both tests, in cargo's ordinary test build on a busy computer with 4 cores (0.1 s in a release build) | passed |
+| L5 | the lists of run files, program, formats and Python are as recorded. The list of Rust names has one difference, `analysis::psi4::weyl_eb` over any number type instead of `f64`. It is older than this branch (a40ea819) and not recorded here. `cargo check` passes for the workspace with tests and examples, and for `roemer-core` without `internals` | nothing changed by this branch; the check itself reports the older difference |
+| L6 | 86 tests of boson stars, registry, run files, checkpoints and saved state pass, and all 18 golden runs. No golden run has a boson star, which the criterion took for granted. In its place a run of two boson stars on two levels to t = 1 by the program before and after: 35 values in three series, none differs in a bit. The moved functions are the same text but for shortened paths | passed, with that replacement |
+| L7 | 39 exceptions | passed |
+
+**A fault of the reader, found by L2.** What followed a `#[cfg(test)] mod tests { … }` whose first line is a `use` counted as test code, so a wrong use there was missed. The small crate now has this case. The numbers of sections 1 and 3 were
+corrected with the repaired reader (965 pairs instead of 954, 3043 uses instead of 3018, a circle of 88 instead of 86); the 45 wrong pairs are the same. Code under `cfg(any(test, …))` counts as ordinary code.
+
+**After the repairs** 39 pairs (73 uses) go the wrong way. The large circle still has 88 modules: the uses on the list hold it together.

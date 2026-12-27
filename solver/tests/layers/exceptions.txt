@@ -1,0 +1,52 @@
+# Uses of an upper layer that are known: `module -> module`. The list may only shrink; the test says when a line can go.
+
+# The boxes hold a Z4cGrid with its matter. They have to be written for any grid.
+mesh::refinement -> spacetime::z4c_grid
+mesh::refinement_tree -> spacetime::matter
+mesh::refinement_tree -> spacetime::z4c_grid
+mesh::step::z4c -> spacetime::z4c_grid
+
+# weyl_eb, physical_metric and MetricFields are functions of a point and belong into spacetime::weyl.
+spacetime::weyl -> analysis::psi4
+spacetime::z4c_grid -> analysis::psi4
+
+# Reading the run file's keys belongs into run::registry, as registry/boson_star.rs does it.
+fields::proca::star -> run::registry
+fields::proca::star -> run::registry::keys
+fields::proca::star -> run::registry::table
+fields::proca::star -> run::runfile::checks
+
+# The same, and lists of keys and the run file's LoreneSpec are names of these modules.
+initial_data::fuka -> run::registry
+initial_data::fuka -> run::registry::keys
+initial_data::fuka -> run::registry::table
+initial_data::fuka -> run::runfile
+initial_data::fuka_hole -> run::registry
+initial_data::fuka_hole -> run::registry::keys
+initial_data::fuka_hole -> run::runfile
+initial_data::fuka_hole -> run::runner
+
+# points_of lays out the boxes of a run file; LoreneSpec is defined in run::runfile.
+initial_data::lorene -> run::runfile
+initial_data::lorene -> run::runner
+
+# Observers read the run file's keys and the run's views of a system themselves.
+analysis::fields_output -> run::registry::keys
+analysis::fields_output -> run::registry::table
+analysis::fields_output -> run::runfile
+analysis::psi4 -> run::runfile
+hydro::tracers -> run
+hydro::tracers -> run::observer
+hydro::tracers -> run::registry::keys
+hydro::tracers -> run::registry::table
+hydro::tracers -> run::runfile
+spacetime::cosmology::fields -> run
+spacetime::cosmology::fields -> run::observer
+spacetime::cosmology::fields -> run::runfile
+spacetime::cosmology::fields -> run::system
+spacetime::cosmology::fields -> spacetime::cosmology::run
+spacetime::sgb::fields -> run
+spacetime::sgb::fields -> run::observer
+spacetime::sgb::fields -> run::runfile
+spacetime::sgb::fields -> run::system
+spacetime::sgb::fields -> spacetime::sgb::run

@@ -29,6 +29,7 @@
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
+use crate::flat::Flat;
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::hydro::fluid_budget::{FluidBudget, Path};
@@ -36,7 +37,6 @@ use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::hydro::mhd::block::Block;
 use crate::hydro::mhd::{Field3, MhdParams, VMetric};
-use crate::run::state::Flat;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 

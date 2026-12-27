@@ -224,12 +224,6 @@ impl From<std::io::Error> for Error {
     }
 }
 
-impl From<crate::run::checkpoint::Error> for Error {
-    fn from(e: crate::run::checkpoint::Error) -> Self {
-        Error::Checkpoint { message: e.to_string() }
-    }
-}
-
 /// The text of an error, for code of your own that returns `String` (its kind is lost).
 impl From<Error> for String {
     fn from(e: Error) -> Self {
