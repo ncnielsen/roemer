@@ -506,7 +506,7 @@ roemer-core: fn     numerical_relativity::analysis::psi4::psi4_from_eb(e: &[f64;
 roemer-core: fn     numerical_relativity::analysis::psi4::psi4_mode(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l: i64, m: i64) -> [f64; 2]
 roemer-core: fn     numerical_relativity::analysis::psi4::sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &SphereQuadrature) -> Vec<[f64; 2]>
 roemer-core: fn     numerical_relativity::analysis::psi4::spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 2]
-roemer-core: fn     numerical_relativity::analysis::psi4::weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[f64; 6], dk: &[[f64; 6]; 3]) -> ([f64; 6], [f64; 6])
+roemer-core: fn     numerical_relativity::analysis::psi4::weyl_eb(gamma: &[T; 6], dgamma: &[[T; 6]; 3], ricci: &[T; 6], k: &[T; 6], dk: &[[T; 6]; 3]) -> ([T; 6], [T; 6])
 roemer-core: fn     numerical_relativity::analysis::sphere::SphereQuadrature::integrate(self: &Self, f: impl Fn(f64, f64) -> f64) -> f64
 roemer-core: fn     numerical_relativity::analysis::sphere::SphereQuadrature::new(radius: f64, n_theta: usize) -> Self
 roemer-core: fn     numerical_relativity::analysis::sphere::SphereQuadrature::project(self: &Self, values: &[f64], l: usize, m: i64) -> [f64; 2]

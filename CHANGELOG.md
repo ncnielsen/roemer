@@ -67,6 +67,7 @@ All notable changes are recorded here. The format follows
 - **The processor computes the Weyl fields, from which Ψ₄ is taken, about ten times faster.** E_ij, B_ij and the Ricci tensor in them are carried out as the step is, for up to 64 neighbouring points at a time.
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit.
+    `analysis::psi4::weyl_eb` takes any number type of the core; calls with `f64` stay as they are.
 - **A card's kernels for the Weyl fields are printed from the same text,** and are compiled when a run first asks for waves. A run without waves starts a little sooner; one with waves waits up to 15 % longer for the compiler,
   and a run of the linear code less than before.
   - *What changes:* no value of any run; they are the same to the last bit.
