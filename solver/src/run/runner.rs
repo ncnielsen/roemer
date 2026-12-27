@@ -77,18 +77,17 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::o
     let l_max = o.integer_or_default("l_max");
     let nt = o.integer("n_theta").unwrap_or_else(|| crate::analysis::waveforms::default_rings(l_max));
     crate::run::wave_marks::keep(cx, nt);
-    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![cx.t];
     let mut carried = Vec::new();
-    for rad in wave_radii(o, r) {
-        let l = reach::waves_level(r, rad);
-        let c = &r.levels[l][0].grid;
-        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
-        let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
-        let modes = crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64);
-        carried.push(crate::run::wave_marks::carried(&sphere, &psi4, &modes));
-        row.extend(modes.iter().flatten());
+    // (a box computes once what neighbouring spheres share)
+    let radii = wave_radii(o, r);
+    for radii in radii.chunk_by(|a, b| reach::waves_level(r, *a) == reach::waves_level(r, *b)) {
+        let spheres: Vec<_> = radii.iter().map(|rad| crate::analysis::sphere::SphereQuadrature::new(*rad, nt)).collect();
+        for (sphere, psi4) in spheres.iter().zip(r.levels[reach::waves_level(r, radii[0])][0].grid.psi4_on(&spheres)) {
+            let modes = crate::analysis::waveforms::modes(sphere, &psi4, l_max as i64);
+            carried.push(crate::run::wave_marks::carried(sphere, &psi4, &modes));
+            row.extend(modes.iter().flatten());
+        }
     }
     let per = (row.len() - 1) / carried.len();
     crate::run::wave_marks::look_at(cx, &carried, nt, l_max, |r, k| r[1 + k * per..][..per].iter().map(|v| v * v).sum::<f64>().sqrt());

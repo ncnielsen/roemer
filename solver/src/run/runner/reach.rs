@@ -318,8 +318,7 @@ mod tests {
         let horizon = |t: &crate::mesh::refinement_tree::RefinedTree| find_horizon(&t.levels[0][0].grid, start, 0.8, &HorizonSettings { tol: 1e-7, ..Default::default() });
         let far = |t: &crate::mesh::refinement_tree::RefinedTree| {
             let g = &t.levels[0][0].grid;
-            let s = crate::analysis::sphere::SphereQuadrature::new(rad, 12);
-            let psi4 = crate::analysis::psi4::sample_psi4(&g.weyl_fields(), g.metric_fields(), g.n(), g.h(), &s);
+            let psi4 = g.psi4_on(&[crate::analysis::sphere::SphereQuadrature::new(rad, 12)]).remove(0);
             let largest = psi4.iter().map(|v| v[0].hypot(v[1])).fold(0.0, f64::max);
             [g.adm_mass(rad, 16), largest]
         };

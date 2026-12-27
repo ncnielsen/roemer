@@ -5,6 +5,8 @@ use super::oplist::{OpList, Placed, Rec, Strides, LANES, PART};
 use super::real::Real;
 use super::z4c::{Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use super::z4c_rates::{d1, d2, d2_mixed, ricci_conformal};
+use crate::analysis::near::Near;
+use std::ops::Range;
 
 /// The evolved fields that [`e_and_b`] reads, by the number it gives them: χ, γ̃, Γ̃. Those of K_ij follow.
 pub(crate) const EVOLVED: [usize; 10] = [
@@ -67,16 +69,16 @@ const COLUMNS: usize = 16;
 /// Planes along x.
 const PLANES: usize = 4;
 
-/// E_ij and B_ij at the points `lo..hi` along each axis of a cube with n points along each, 12 numbers for each point of the cube and zero at the
-/// others. `data`: the evolved fields, `stride` numbers for each point. (`lo` ≥ 2, `hi` ≤ n − 2.)
-pub(crate) fn of_cube(data: &[f64], stride: usize, n: usize, h: f64, [lo, hi]: [usize; 2]) -> Vec<f64> {
+/// E_ij and B_ij at the points `near` of a cube where every index is in `inside`: 12 numbers for each point of the cube, zero at all others.
+/// `data`: the evolved fields, `stride` numbers for each point. (`inside` stays [`REACH`] points away from the cube's faces.)
+pub(crate) fn of_cube(data: &[f64], stride: usize, h: f64, near: &Near, inside: Range<usize>) -> Vec<f64> {
     use rayon::prelude::*;
+    let n = near.n();
     let mut out = vec![0.0; n * n * n * 12];
-    if lo >= hi {
+    if inside.is_empty() {
         return out;
     }
-    assert!(lo >= REACH && hi + REACH <= n && stride >= Z4C_FIELDS && data.len() == n * n * n * stride);
-    let k_ij: Vec<[f64; 6]> = data.par_chunks_exact(stride).map(|u| k_physical(|f| u[f])).collect();
+    assert!(inside.start >= REACH && inside.end + REACH <= n && stride >= Z4C_FIELDS && data.len() == n * n * n * stride);
     // a tile holds the numbers of each field along z side by side, from the first point of the cube on
     let row = n + PART;
     let s = Strides { field: row as isize, y: (row * READS) as isize, x: (row * READS * (COLUMNS + 2 * REACH)) as isize };
@@ -86,26 +88,29 @@ pub(crate) fn of_cube(data: &[f64], stride: usize, n: usize, h: f64, [lo, hi]: [
         || (vec![0.0; size], list.prepare(&[h])),
         |(tile, work), (chunk, out)| {
             let x0 = PLANES * chunk;
-            let xs = x0.max(lo)..(x0 + PLANES).min(hi);
-            if xs.is_empty() {
-                return;
-            }
-            for y0 in (lo..hi).step_by(COLUMNS) {
-                let ys = y0..(y0 + COLUMNS).min(hi);
+            let xs = x0.max(inside.start)..(x0 + PLANES).min(inside.end);
+            for y0 in inside.clone().step_by(COLUMNS) {
+                let ys = y0..(y0 + COLUMNS).min(inside.end);
+                let runs = || xs.clone().flat_map(|ix| ys.clone().map(move |iy| (ix, iy))).flat_map(|(ix, iy)| near.column(ix, iy, &inside).map(move |zs| (ix, iy, zs)));
+                let Some(zs) = runs().map(|r| r.2).reduce(|a, b| a.start.min(b.start)..a.end.max(b.end)) else { continue };
+                let zs = zs.start - REACH..zs.end + REACH;
                 let column = |ix: usize, iy: usize| (ix + REACH - xs.start) * s.x as usize + (iy + REACH - y0) * s.y as usize;
                 for (ix, iy) in (xs.start - REACH..xs.end + REACH).flat_map(|ix| (y0 - REACH..ys.end + REACH).map(move |iy| (ix, iy))) {
-                    let p = (ix * n + iy) * n;
+                    let from = &data[((ix * n + iy) * n + zs.start) * stride..][..zs.len() * stride];
                     let rows = &mut tile[column(ix, iy)..][..READS * row];
-                    for (f, to) in rows.chunks_exact_mut(row).enumerate() {
-                        match EVOLVED.get(f) {
-                            Some(e) => to.iter_mut().zip(data[p * stride..][..n * stride].chunks_exact(stride)).for_each(|(to, u)| *to = u[*e]),
-                            None => to.iter_mut().zip(&k_ij[p..p + n]).for_each(|(to, k)| *to = k[f - EVOLVED.len()]),
+                    for (e, to) in EVOLVED.iter().zip(rows.chunks_exact_mut(row)) {
+                        to[zs.clone()].iter_mut().zip(from.chunks_exact(stride)).for_each(|(to, u)| *to = u[*e]);
+                    }
+                    let k_rows = &mut rows[EVOLVED.len() * row..];
+                    for (iz, u) in zs.clone().zip(from.chunks_exact(stride)) {
+                        for (c, k) in k_physical(|f| u[f]).into_iter().enumerate() {
+                            k_rows[c * row + iz] = k;
                         }
                     }
                 }
-                for (ix, iy) in xs.clone().flat_map(|ix| ys.clone().map(move |iy| (ix, iy))) {
-                    for z0 in (lo..hi).step_by(LANES) {
-                        let (point, count) = (column(ix, iy) + z0, LANES.min(hi - z0));
+                for (ix, iy, zs) in runs() {
+                    for z0 in zs.clone().step_by(LANES) {
+                        let (point, count) = (column(ix, iy) + z0, LANES.min(zs.end - z0));
                         list.run(tile, point, count, work, |_, _| unreachable!("no numbers from outside"));
                         let out = &mut out[(((ix - x0) * n + iy) * n + z0) * 12..][..count * 12];
                         for c in 0..12 {
