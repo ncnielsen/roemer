@@ -23,7 +23,7 @@
 //! formulation = "gh"
 //! t_end = 100.0
 //! [evolution.damping]
-//! gamma0 = 1.0             # the constraint damping, about 1/M
+//! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
 //! [[excision]]
 //! body = 1
 //! radius = 1.5             # the excised sphere about the black hole
@@ -194,7 +194,7 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     // like 1/r², and with spin the metric too, and spoils the hole within some tens of M
     let at_rest = data.black_hole().is_some_and(|k| k.velocity == [0.0; 3]);
     let fixed = file.section("boundary").opt_word("kind").map_or(at_rest, |b| b == "fixed");
-    let mut params = GhParams { gamma0: ev.sub_or_empty("damping").num("gamma0"), mu_l: ga.num("mu_l"), mu_s: ga.num("mu_s"), exponent: ga.num("exponent"), ..GhParams::default() };
+    let mut params = GhParams { gamma0: ev.sub_or_empty("damping").num_or("gamma0", || data.black_hole().map_or(0.0, |k| 1.0 / k.mass)), mu_l: ga.num("mu_l"), mu_s: ga.num("mu_s"), exponent: ga.num("exponent"), ..GhParams::default() };
     let gauge_source = ga.word("source").to_string();
     if gauge_source == "initial"
         && let GhData::KerrSchild(k) = &data

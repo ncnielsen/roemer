@@ -189,6 +189,8 @@ pub struct KeySpec {
     pub(crate) preset: Preset,
     /// Its defaults before: up to which version (not included), and what it was; the oldest first.
     pub(crate) before: &'static [(Version, Preset)],
+    /// The files that `before` concerns.
+    pub(crate) concerns: Option<When>,
     /// A key with a default that a file must give all the same in this case.
     pub(crate) must: Option<When>,
     /// A table whose keys count also when the file leaves the whole table out.
@@ -214,7 +216,7 @@ impl Eq for KeySpec {}
 impl KeySpec {
     /// A key without documentation, that may be left out and may have any value of its type.
     pub const fn new(name: &'static str, ty: KeyType) -> Self {
-        Self { name, ty, doc: "", unit: "", preset: Preset::Nothing, before: &[], must: None, always: false, range: ANY, words: &[], why: "", keys: &[], only: None, needs: &[], idle: &[] }
+        Self { name, ty, doc: "", unit: "", preset: Preset::Nothing, before: &[], concerns: None, must: None, always: false, range: ANY, words: &[], why: "", keys: &[], only: None, needs: &[], idle: &[] }
     }
     /// With its line of documentation.
     pub const fn doc(mut self, doc: &'static str) -> Self {
@@ -295,9 +297,11 @@ impl KeySpec {
         self.keys = keys;
         self
     }
-    /// Its defaults in older versions: up to which version (not included), and what it was; the oldest first.
-    pub(crate) const fn before(mut self, before: &'static [(Version, Preset)]) -> Self {
+    /// Its defaults in older versions: up to which version (not included), and what it was; the oldest first. `concerns`: the files in
+    /// which the two differ.
+    pub(crate) const fn before(mut self, before: &'static [(Version, Preset)], concerns: When) -> Self {
         self.before = before;
+        self.concerns = Some(concerns);
         self
     }
     /// A file must give it when `when` holds.
@@ -760,6 +764,10 @@ impl<'a> Keys<'a> {
     pub fn opt_num(&self, key: &str) -> Option<f64> {
         self.value(key).and_then(number)
     }
+    /// The number of a key whose default is `computed` where it is not one of its own.
+    pub fn num_or(&self, key: &str, computed: impl FnOnce() -> f64) -> f64 {
+        self.opt_num(key).unwrap_or_else(|| if let Preset::Number(v) = self.preset(key) { v } else { computed() })
+    }
     pub fn num(&self, key: &str) -> f64 {
         self.opt_num(key).unwrap_or_else(|| match self.preset(key) {
             Preset::Number(v) => v,
@@ -962,6 +970,10 @@ impl<'a> File<'a> {
                 found.push(o.say("name is required: there is more than one observer of this kind, and each writes a series of its own name"));
                 continue;
             }
+            if let Some(n) = given.filter(|n| n.is_empty() || !n.chars().all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c))) {
+                found.push(o.say(format!("name = \"{n}\": use letters, digits, '_', '-' and '.' (a series and its files get the name)")));
+                continue;
+            }
             let name = given.unwrap_or(kind);
             match names.iter().find(|(n, _)| *n == name) {
                 Some((_, j)) => found.push(o.say(format!("the name \"{name}\" is that of [[observe {j}]] too: give one of them another name"))),
@@ -1047,7 +1059,7 @@ impl<'a> File<'a> {
 
     /// The key must be given and is not.
     fn asks_for(&self, t: &Keys<'a>, r: &KeySpec) -> bool {
-        (t.asks_for(r) || (r.must.is_some_and(|w| self.holds(&w, t)) && t.has(r) && !t.given(r.name))) && self.acts(t, r)
+        (t.asks_for(r) || (r.must.is_some_and(|w| self.holds(&w, t)) && r.preset_value(self.reading.defaults).is_none() && t.has(r) && !t.given(r.name))) && self.acts(t, r)
     }
 
     /// The table filled with the defaults that act in this file ([`Keys::filled_if`]).
@@ -1230,7 +1242,7 @@ impl<'a> File<'a> {
         self.each_table(|t| {
             for r in t.rows().filter(|r| t.has(r) && !t.given(r.name) && self.acts(t, r)) {
                 let (old, new) = (r.preset_in(self.reading.defaults), r.preset);
-                if let (true, Some((since, _))) = (old != new, r.before.last()) {
+                if let (true, Some((since, _))) = (old != new && r.concerns.is_none_or(|w| self.holds(&w, t)), r.before.last()) {
                     all.push(format!("{}{}: since {since} the default is {}; this file keeps that of {} ({})", t.head(), r.name, shown(r, Version::NEWEST), self.reading.defaults, shown(r, self.reading.defaults)));
                 }
             }

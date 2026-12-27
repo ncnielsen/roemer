@@ -450,7 +450,7 @@ fn observer_keys_are_checked() {
     assert_eq!((r.observe[0].name.as_str(), r.observe[2].name.as_str(), r.observe[2].body()), ("common", "of_the_second", Some(2)));
     refused(&second(""), "[[observe 3]] horizon: name is required");
     refused(&second("\nname = \"common\""), "the name \"common\" is that of [[observe 1]] too");
-    refused(&second("\nname = \"a/b\""), "name");
+    refused(&second("\nname = \"a/b\""), "name = \"a/b\": use letters");
     let e = parse(&obs("kind = \"adm\"\nradius = \"far\"")).unwrap_err().to_string();
     assert!(e.contains("[[observe 3]] adm: radius must be a number"), "{e}");
     for (bad, why) in [
@@ -565,4 +565,55 @@ fn every_run_file_of_the_repository_is_read_and_written_out() {
     println!("{read} of {} run files read", files.len());
     assert!(files.len() > 200, "{}", files.len());
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A default that changed holds from its version on; a file of older defaults keeps the old one and is told of the new.
+#[test]
+fn punctures_start_with_a_pre_collapsed_lapse_from_0_17_on() {
+    let old = HOLES.replace("initial = \"pre_collapsed\"\n", "");
+    let new = old.replace("\"0.16\"", "\"0.17\"");
+    assert!(!ok(&old).gauge.pre_collapsed_lapse && ok(&new).gauge.pre_collapsed_lapse);
+    assert!(!ok(&with(&new, "gauge", "initial = \"one\"")).gauge.pre_collapsed_lapse);
+    assert!(ok(&new).identity.may_resume(&ok(&old).identity, "a.ckpt").unwrap_err().contains("[gauge] initial"));
+    let told = |text: &str| notes(text, Path::new(""), Registry::builtin());
+    let said = told(&old);
+    assert!(matches!(&said[..], [one] if one.starts_with("[gauge] initial: since 0.17 the default is ") && one.contains("this file keeps that of 0.16")), "{said:?}");
+    assert_eq!((told(&new), told(HOLES)), (Vec::new(), Vec::new()));
+    // no other data are concerned
+    let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    assert!(!ok(flat).gauge.pre_collapsed_lapse && !ok(&flat.replace("\"0.16\"", "\"0.17\"")).gauge.pre_collapsed_lapse);
+    assert_eq!(told(flat), Vec::<String>::new());
+}
+
+/// Any key can have other defaults before a version, and a fault repaired without a change of keys is told to the files that it concerns.
+#[test]
+fn defaults_and_repairs_have_versions() {
+    use crate::run::registry::keys::{File, Preset, Repair, Version, When};
+    use crate::run::registry::{KeySpec, KeyType, SectionEntry};
+    const OLD: &[(Version, Preset)] = &[(Version(0, 17), Preset::Number(1.0))];
+    const KEYS: &[KeySpec] = &[KeySpec::new("weight", KeyType::Number).doc("a weight").or(2.0).before(OLD, When::NotZero("gauge.eta"))];
+    let mut reg = Registry::builtin().clone();
+    reg.as_owner("toy", |r| r.section(SectionEntry { table: "toy", keys: KEYS, systems: &[crate::run::SystemKind::VacuumTree], gpu: false, doc: "", build: Some(|_| Err("not built".into())) })).unwrap();
+    let text = |version: &str| format!("{}[extension.toy]\n", HOLES.replace("\"0.16\"", &format!("\"{version}\"")));
+    let weight = |text: &str| {
+        let root = root(text).unwrap();
+        let file = File::read(&root, Path::new(""), &reg).unwrap();
+        let weight = file.filled(&file.section("extension.toy"))["weight"].as_float().unwrap();
+        (weight, file.later_defaults(), file.full_text().contains(&format!("weight = {weight:?}")))
+    };
+    let (old, said, written) = weight(&text("0.16"));
+    assert!(old == 1.0 && written && said.len() == 1 && said[0].contains("since 0.17 the default is 2.0; this file keeps that of 0.16 (1.0)"), "{old} {said:?}");
+    assert_eq!(weight(&text("0.17")), (2.0, Vec::new(), true));
+    assert_eq!(weight(&format!("{}weight = 3.0\n", text("0.16"))), (3.0, Vec::new(), true));
+    // a repair
+    let repairs = [
+        Repair { since: Version(0, 17), when: When::Is("initial_data.kind", &["punctures"]), say: "the holes" },
+        Repair { since: Version(0, 17), when: When::Is("initial_data.kind", &["tov"]), say: "the stars" },
+    ];
+    let told = |version: &str| {
+        let root = root(&text(version)).unwrap();
+        File::read(&root, Path::new(""), &reg).unwrap().repairs(&repairs)
+    };
+    assert_eq!(told("0.16"), ["repaired in 0.17, so that numbers differ from those of 0.16: the holes"]);
+    assert_eq!(told("0.17"), Vec::<String>::new());
 }

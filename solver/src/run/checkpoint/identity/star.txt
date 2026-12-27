@@ -39,4 +39,4 @@ system = "fluid"
 [fluid.atmosphere] reset_below = the default (1e4 rho_atm)
 [fluid.atmosphere] cold_below = the default (1e6 rho_atm)
 [fluid.atmosphere] pressure_floor = 1e-16
-[fluid.atmosphere] failed_recovery = the default ("keep_density"; with a magnetic field "atmosphere")
+[fluid.atmosphere] failed_recovery = the default ("atmosphere" with a magnetic field, else "keep_density")

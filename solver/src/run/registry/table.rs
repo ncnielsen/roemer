@@ -5,7 +5,7 @@
 //! the program lists keys: the reader, its messages, the check for keys without effect and the guide's list come from here
 //! ([`super::keys`]).
 
-use super::keys::{need, need_beyond_default, KeySpec, Need, When};
+use super::keys::{need, need_beyond_default, KeySpec, Need, Preset, Version, When};
 use super::KeyType::{self, *};
 use crate::run::cards::MIN_BLOCK_POINTS;
 use crate::run::machine::{CARD, COMPUTER, LINK};
@@ -94,7 +94,8 @@ pub(crate) const GAUGE: &[KeySpec] = &[
         NOT_A_UNIVERSE,
     ]),
     k("initial", Text, "the lapse at the start, with zero shift; or the data's own lapse and shift (xcts, lorene, fuka, fuka_hole)")
-        .or_computed("`\"from_data\"` for data that have a lapse and shift, else `\"one\"`")
+        .or_computed("`\"from_data\"` for data that have a lapse and shift, `\"pre_collapsed\"` for punctures, else `\"one\"`")
+        .before(&[(Version(0, 17), Preset::Computed("`\"from_data\"` for data that have a lapse and shift, else `\"one\"`"))], When::Is("initial_data.kind", &["punctures"]))
         .words(&["one", "pre_collapsed", "from_data"])
         .idle(&[OWN_LAPSE]),
     k("mu_l", Number, "μ_L of the lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref)").or(4.0).from(0.0).needs(A_UNIVERSE),
@@ -261,7 +262,7 @@ pub(crate) const ATMOSPHERE: &[KeySpec] = &[
         k("r0", Number, "where the fall begins").required().above(0.0).unit("L"),
         k("power", Number, "its power").required().from(0.0),
     ]),
-    k("failed_recovery", Text, "what a failed recovery below reset_below keeps").or_computed("\"keep_density\"; with a magnetic field \"atmosphere\"").words(&["keep_density", "atmosphere"]),
+    k("failed_recovery", Text, "what a failed recovery below reset_below keeps").or_computed("\"atmosphere\" with a magnetic field, else \"keep_density\"").words(&["keep_density", "atmosphere"]),
     k("rho_floor", Number, "the profile never falls below this density, or the table's lowest").above(0.0).words(&["table"]).unit("L⁻²").needs(A_PROFILE),
     k("temperature_power", Number, "with a table: the atmosphere's temperature falls as (r0/r)^this beyond r0").above(0.0).needs(A_PROFILE),
 ];
@@ -438,7 +439,13 @@ pub(crate) mod gh {
         COURANT.to(COURANT_MAX),
         DISSIPATION.or(0.1),
         SHIFT_TERM.or_computed("true with [[excision]] scheme = \"copy\", else false"),
-        k("damping", Table, "the damping of the constraints").always().keys(&[k("gamma0", Number, "the constraint damping γ₀, about 1/M").or(0.0).from(0.0).unit("1/L").why("it damps the constraints")]),
+        k("damping", Table, "the damping of the constraints").always().keys(&[k("gamma0", Number, "the constraint damping γ₀, about 1/M")
+            .or_computed("1/mass of the black hole")
+            .must(When::Not("initial_data.kind", &["kerr_schild"]))
+            .before(&[(Version(0, 17), Preset::Number(0.0))], When::Is("evolution.formulation", &["gh"]))
+            .from(0.0)
+            .unit("1/L")
+            .why("it damps the constraints")]),
     ];
     pub const EXCISION: &[KeySpec] = &[
         EXCISED,

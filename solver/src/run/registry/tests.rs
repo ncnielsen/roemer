@@ -128,7 +128,7 @@ fn an_extension_kind_parses_with_its_registry_only() {
     let text = FLAT.replace("kind = \"flat\"", "kind = \"ext_a:dust\"\namount = 2.0");
     // without the extension: not a kind
     let e = parse(&text).unwrap_err();
-    assert!(e.contains("[initial_data] kind = \"ext_a:dust\": not a kind this program knows"), "{e}");
+    assert!(e.contains("[initial_data] kind = \"ext_a:dust\": this file needs the extension `ext_a`, which this program does not have"), "{e}");
     let r = with_dust("ext_a");
     let rf = parse_with(&text, &r).unwrap();
     assert!(matches!(&rf.initial_data, InitialDataSpec::Other { kind, table } if kind == "ext_a:dust" && table.get("amount").and_then(|v| v.as_float()) == Some(2.0)));

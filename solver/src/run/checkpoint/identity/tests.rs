@@ -14,7 +14,7 @@ fn the_text_of_a_star() {
     let i = id(STAR);
     let want = include_str!("star.txt");
     assert_eq!(i.text(), want, "\n{}", i.text());
-    assert_eq!(i.observers, ["kind = \"fluid\", name = \"fluid\", every = 0.25", "kind = \"tracers\", name = \"tracers\", every = 0.5, count = 4, layout = \"rest_mass\""], "{:?}", i.observers);
+    assert_eq!(i.observers, ["kind = \"fluid\", name = \"fluid\", every = 0.25", "kind = \"tracers\", name = \"tracers\", every = 0.5, count = 4, rho_min = the default (100 rho_atm by rest mass, none on a lattice), integrate_every_steps = 1, unbound = \"bernoulli\""], "{:?}", i.observers);
 }
 
 /// `STAR` with `lines` in its table `[at]`.

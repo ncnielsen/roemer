@@ -49,7 +49,7 @@ mod tests {
         let undamped = with(&refined, "evolution", "dissipation = 0.0");
         let two = HOLE.replace("[gauge]", "[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [1.05, 0.05, 0.05]\n[gauge]");
         let two = two.replace("kind = \"horizon\"", "kind = \"horizon\"\nbody = \"common\"");
-        let mhd = format!("{refined}[fluid.magnetic]\na_b = 1.0\n");
+        let mhd = format!("{refined}[fluid.magnetic]\n");
         let tracers = |keys: &str| format!("{STAR}[[observe]]\nkind = \"tracers\"\nevery = 1.0\n{keys}\n");
         let xcts = STAR.replace("kind = \"tov\"\nrho_c", "kind = \"xcts\"\n[[initial_data.star]]\nrho_c");
         let xcts_holes = HOLE.replace("kind = \"punctures\"", "kind = \"xcts\"");

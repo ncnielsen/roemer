@@ -36,7 +36,7 @@
 
 use crate::error::ResultExt;
 use crate::run::checkpoint::identity::Identity;
-use crate::run::registry::keys::{one_message, File, Keys};
+use crate::run::registry::keys::{one_message, File, Keys, Version};
 use crate::run::registry::{table as rows, Registry, Start};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -1147,7 +1147,9 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
     let (gauge_from_data, pre_collapsed) = match (ga.opt_word("initial"), entry.start) {
         (None | Some("from_data"), Start::Data) => (true, false),
         (Some("from_data"), _) => return Err(format!("[gauge] initial = \"from_data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre_collapsed\"").into()),
-        (lapse, _) => (false, lapse == Some("pre_collapsed")),
+        (Some(lapse), _) => (false, lapse == "pre_collapsed"),
+        // (punctures from 0.17 on, `[gauge] initial` in the table of keys)
+        (None, _) => (false, kind == "punctures" && file.reading.defaults >= Version(0, 17)),
     };
     let own_table = || {
         let mut t = file.filled(&id);

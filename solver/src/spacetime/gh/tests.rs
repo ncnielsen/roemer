@@ -753,3 +753,19 @@ fn the_time_reached_is_reported() {
     assert!(log.iter().any(|l| l.contains("t = 0.25 (t_end = 0.3 is not")), "{log:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// From the defaults of 0.17 on, γ₀ is 1/mass of the black hole, and required without one; before, it was 0.
+#[test]
+fn gamma0_follows_the_mass_from_0_17_on() {
+    let hole = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.5\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 0.75\n";
+    let flat = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.1\n";
+    let gamma0 = |text: &str| super::runfile::parse(text).unwrap().params.gamma0;
+    let old = |text: &str| text.replace("\"0.17\"", "\"0.16\"");
+    let given = |text: &str| format!("{text}[evolution.damping]\ngamma0 = 3.0\n");
+    assert_eq!((gamma0(hole), gamma0(&old(hole)), gamma0(&given(hole))), (2.0, 0.0, 3.0));
+    assert_eq!((gamma0(&old(flat)), gamma0(&given(flat))), (0.0, 3.0));
+    let e = super::runfile::parse(flat).unwrap_err();
+    assert!(e.contains("[evolution.damping] gamma0 is required"), "{e}");
+    let told = crate::run::runfile::notes(&old(hole), std::path::Path::new(""), crate::run::registry::Registry::builtin());
+    assert!(told.iter().any(|n| n.contains("gamma0: since 0.17 the default is 1/mass of the black hole; this file keeps that of 0.16 (0.0)")), "{told:?}");
+}
