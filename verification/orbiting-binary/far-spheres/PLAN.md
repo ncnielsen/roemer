@@ -188,7 +188,7 @@ Two runs of `coarse.toml` with 0.16.0 (commit bcd4dea2); only `outer_edge` diffe
 | 5. Does the condition matter with the edge at 165? | **no** | mismatch without a shift 7.8·10⁻⁹, 9.3·10⁻⁹, 1.2·10⁻⁸ at r = 50, 60, 70 (limit 10⁻⁴); energy 0.03425 and 0.03424 (0.03 %, limit 1 %) |
 | 6. Which is nearer to the catalogue? | not asked, since 5 is *no* | 6.82·10⁻⁴ and 6.84·10⁻⁴ at r = 70 |
 
-**Beside it** (`rate`, `sommerfeld`): the holes are 0.5 apart at t = 165.72 in both; final hole 0.9602 and spin 0.688 in both; constraints equal to 6·10⁻⁴ of themselves; d 2.47·10⁻³ in both, f 1.03 and 1.05·10⁻². The largest difference of the wave is 4·10⁻⁴ of its peak, at the peak.
+**Beside it** (the default `interior-rate`, then `sommerfeld`): the holes are 0.5 apart at t = 165.72 in both; final hole 0.9602 and spin 0.688 in both; constraints equal to 6·10⁻⁴ of themselves; d 2.47·10⁻³ in both, f 1.03 and 1.05·10⁻². The largest difference of the wave is 4·10⁻⁴ of its peak, at the peak.
 **The prediction for 5 was wrong:** the merger does not shift. That for 6 (not decided) was not tested.
 
 **What this does not show**

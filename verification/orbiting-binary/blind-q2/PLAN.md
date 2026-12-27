@@ -181,5 +181,5 @@ No run of this binary exists. From the known binary read farther out (`../far-sp
 
 ## Fifth amendment, 27 December, 03:45, before any run: the condition at the outer edge
 Points 1 and 2 of *What has to come first* are answered by `../far-spheres/PLAN.md`, section 14: with the edge at 165 the known binary's wave is the same with either condition (mismatch 10⁻⁸, limit 10⁻⁴), and by the rule set beforehand either will do.
-**The blind binary gets the program's default, `outer_edge = "rate"`;** the file stays as it is. If the default of `main` changes before the run, the known binary's coarse grid runs with the new one first and is read by the same rule.
+**The blind binary gets the program's default, `outer_edge = "interior-rate"`;** the file stays as it is. If the default of `main` changes before the run, the known binary's coarse grid runs with the new one first and is read by the same rule.
 No criterion and no limit changes. **Still open before the run:** whether the misses of d and f belong to the binary (`side-by-side/orbiting-binary`, GR-Athena++ on the known binary), and the card.
