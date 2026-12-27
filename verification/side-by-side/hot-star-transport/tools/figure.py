@@ -3,7 +3,7 @@ import sys
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False, "axes.edgecolor": "#898781", "text.color": "#0b0b0b", "axes.labelcolor": "#52514e", "xtick.color": "#52514e", "ytick.color": "#0b0b0b"})
-D = {"electron neutrinos": (4.746, 4.577, 11.64, 26.33, 7.47), "electron antineutrinos": (5.627, 3.693, 8.88, 13.91, 5.98), "the four heavy neutrinos": (2.964, 2.992, 2.20, 6.37, 1.15)}
+D = {"electron neutrinos": (4.746, 4.561, 11.64, 26.33, 7.47), "electron antineutrinos": (5.627, 3.734, 8.88, 13.91, 5.98), "the four heavy neutrinos": (2.964, 3.044, 2.20, 6.37, 1.15)}
 fig, ax = plt.subplots(figsize=(9.6, 3.9)); fig.patch.set_facecolor("#fcfcfb"); ax.set_facecolor("#fcfcfb")
 S = (("Roemer's leakage", 2, "#2a78d6", "o"), ("GR1D's leakage", 3, "#eb6834", "s"), ("Roemer's with Ruffert's formula as printed", 4, "#2a78d6", "D"))
 for i, (n, v) in enumerate(D.items()):

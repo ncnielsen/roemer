@@ -46,7 +46,7 @@ Said openly: some of M's early values (5.96, 4.40, 3.85·10⁵² at 0.16 ms on t
 
 **Corrected 18:19:** the paragraph above was wrong about the light. The program prints the flux's component along r, which is the local observer's flux over √g_rr; the light at infinity is therefore the print times the lapse, and that is the same at every radius, as it must be. **The light needs no correction in the runs without the coupling;** only the mean energies do (30.6 without and 26.3 MeV with it, for νₑ). The coupled run on the coarsest grid ended by itself at 0.47 ms, in the lowest energy group near the centre, after its light stood still; its light is the uncoupled run's within 0.3 %. The rules are read from the uncoupled runs, as first planned.
 
-## 7. The answer, 27 December, 19:24 (antineutrinos not settled)
+## 7. The answer, 27 December, 19:24 (the antineutrinos: at the end of this section)
 `results/slab.txt`, `two_moment.txt`, `variants.txt`. Light at infinity, 10⁵² erg/s:
 
 ![Two leakages against two transports](results/light.png)
@@ -92,3 +92,15 @@ Written as rate = energy density of the neutrinos over a time t, with κ the opa
 ### Where the light is measured (checked on question, 27 December, 20:00)
 **All four sets are at infinity, with the same power of the lapse:** α² times the energy per time that the observer on the spot finds. The leakages: √g_rr α² Q over the volume, for both codes. S: 4πR² α² F at the star's edge. M: the program prints 4πr² F / √g_rr; times the lapse at r = 22, outside the star, that is 4πr² α² F, and it is the same at every radius. Roemer's own luminosity has one lapse less: 14.6, 11.1, 2.77.
 **A slip found by this check:** S had carried the intensity itself from cell to cell, where the intensity over the cube of the energy stays the same. Corrected above; it was 4.84, 5.74, 3.06, that is 2 to 3 % more. No verdict changes. Roemer's program on boxes takes the depth along the nearest axis and not along the radius; its limit is 11 to 18 % lower (found by the coordination session's helper).
+
+### The antineutrinos, 27 December, 21:05
+**M on the grid of 0.005,** to 0.3 ms, its light standing still to 0.2 %: νₑ **4.56**, ν̄ₑ **3.73**, ν_x **3.04**. Against 0.01 that is 0.3, 1.1 and 1.7 %.
+
+| | ν̄ₑ |
+|---|---|
+| Between 0.02 and 0.01, as planned | 6.3 %: M does not count, no answer |
+| Between 0.01 and 0.005, one grid more than planned | 1.1 %, 5 allowed: M counts |
+| Roemer's leakage over S and M | 1.6, 2.4 |
+| GR1D's leakage over S and M | 2.5, 3.7 |
+
+**With the finer grid Roemer's leakage is nearer for the antineutrinos too,** by a factor 1.57 for both transports (1.25 asked for). **So it is nearer for all three species,** and good for none but ν_x: 2.5 times too bright for νₑ, 1.6 to 2.4 times for ν̄ₑ, 1.4 times too dim for ν_x. The figure and `variants.txt` have M's values of the finest grid.
