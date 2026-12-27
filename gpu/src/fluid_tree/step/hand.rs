@@ -92,7 +92,7 @@ fn list_and_hand_agree_for_gases_with_and_without_a_field() {
     both_ways("a blob", &flat, 0.025, 4, false);
 }
 
-/// Steps far too long: the same recovery fails at the same step, and it is told in the same words.
+/// A lapse that is no number in one of two finest boxes: the same recovery fails, and it is told in the same words.
 #[test]
 fn list_and_hand_tell_a_failure_in_the_same_words() {
     if !gpu_available() {
@@ -100,12 +100,16 @@ fn list_and_hand_tell_a_failure_in_the_same_words() {
     }
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let boxes = vec![vec![(25, 0.7, O)], vec![(33, 0.35, O)], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (17, 0.175, [2.1, 0.0, 0.0])]];
-    for (cowling, how) in [(true, Prolongation::Minmod), (false, Prolongation::Mc)] {
+    for how in [Prolongation::Minmod, Prolongation::Mc] {
         let told = |by_hand: bool| {
             let opts = FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(how);
-            let f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), opts, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), opts, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+            let middle = (17 * 17 * 17) / 2;
+            let grid = &mut f.tree.levels[2][1].grid;
+            let fields = grid.raw().len() / 17usize.pow(3);
+            grid.raw_mut()[middle * fields + numerical_relativity::spacetime::z4c::Z_ALPHA] = f64::NAN;
             let mut gpu = GpuFluidTree::new(&f).unwrap();
-            (0..8).find_map(|n| if by_hand { gpu.step_by_hand(1.4) } else { gpu.step(1.4) }.err().map(|e| format!("step {n}: {e}")))
+            if by_hand { gpu.step_by_hand(0.175) } else { gpu.step(0.175) }.err().map(|e| format!("{e}, box {:?}", e.offending_box()))
         };
         let (hand, list) = (told(true), told(false));
         println!("{hand:?}");

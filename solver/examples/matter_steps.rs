@@ -13,7 +13,7 @@ use numerical_relativity::hydro::mhd::{star_potential, MhdParams, OuterPotential
 use numerical_relativity::hydro::neutrinos::{model_beta_ye, model_composition, Leakage};
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::spacetime::cosmology::{cosmo_params, CosmoEvolver, CosmoGauge, FlrwShell};
-use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams};
+use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z_ALPHA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::time::Instant;
 
@@ -107,7 +107,7 @@ fn star(boxes: &Boxes, p: Physics, eos: Eos) -> FluidTree {
         f.enable_mhd(MhdParams { outer, ..MhdParams::new(1.5 / 0.175) }, pot).unwrap();
     }
     match p.neutrinos {
-        1 => _ = f.enable_leakage(Leakage { sweeps: 2, ..Leakage::default() }).unwrap(),
+        1 => _ = f.enable_leakage(Leakage { sweeps: 2, initial_sweeps: 4, ..Leakage::default() }).unwrap(),
         2 => f.enable_m1(M1 { initial: Initial::Equilibrium, ..M1::default() }).unwrap(),
         _ => {}
     }
@@ -205,14 +205,25 @@ fn moving() {
     }
 }
 
-/// Steps far too long, until a recovery fails: what is told, and what the star is left with.
+/// A lapse that is no number in a finest box: what is told, and what the star is left with.
 fn failures() {
-    for bits in 0..8 {
-        let p = Physics { neutrinos: 0, cowling: bits & 1 != 0, corrected: true, how: if bits & 4 != 0 { Prolongation::Mc } else { Prolongation::Minmod }, field: bits & 2 != 0, table: false };
+    for bits in 0..4 {
+        let p = Physics { neutrinos: 0, cowling: false, corrected: true, how: if bits & 1 != 0 { Prolongation::Mc } else { Prolongation::Minmod }, field: bits & 2 != 0, table: false };
         let mut f = star(&siblings(), p, GammaLaw { gamma: 2.0 }.into());
-        let told = (0..8).find_map(|n| f.step(0.7).err().map(|e| format!("step {n}: {e}"))).unwrap_or("no failure".into());
+        f.step(0.175).unwrap();
+        let grid = &mut f.tree.levels[3][0].grid;
+        let (points, fields) = (13usize.pow(3), grid.raw().len() / 13usize.pow(3));
+        grid.raw_mut()[points / 2 * fields + Z_ALPHA] = f64::NAN;
+        let told = f.step(0.175).err().map_or("no failure".into(), |e| format!("{e}, box {:?}", e.offending_box()));
         println!("{p:?}: {told}: {}", digest(&f));
     }
+}
+
+/// The processor time this program has used on all threads (Linux counts it in hundredths of a second).
+fn processor_seconds() -> f64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+    let after_name = stat.rsplit(')').next().unwrap();
+    after_name.split_whitespace().skip(11).take(2).map(|t| t.parse::<f64>().unwrap() / 100.0).sum()
 }
 
 fn time(case: &str, steps: usize, n: usize) {
@@ -236,12 +247,12 @@ fn time(case: &str, steps: usize, n: usize) {
         }
     };
     run();
-    let start = Instant::now();
+    let (start, before) = (Instant::now(), processor_seconds());
     (0..steps).for_each(|_| run());
-    let seconds = start.elapsed().as_secs_f64() / steps as f64;
+    let [seconds, processor] = [start.elapsed().as_secs_f64(), processor_seconds() - before].map(|s| s / steps as f64);
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let kb = status.lines().find(|l| l.starts_with("VmHWM")).and_then(|l| l.split_whitespace().nth(1)).unwrap_or("0");
-    println!("{case} {seconds:.6} {kb}");
+    println!("{case} {seconds:.6} {processor:.6} {kb}");
 }
 
 fn main() {
