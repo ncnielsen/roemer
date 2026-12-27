@@ -1,43 +1,43 @@
-//! Run files of scalar–Gauss–Bonnet gravity: format 3 with `[evolution] formulation = "sgb"`.
+//! Run files of scalar–Gauss–Bonnet gravity: `system = "scalar_gauss_bonnet"`.
 //!
 //! ```toml
-//! format = 3
+//! format = 4
+//! defaults = "0.17"
+//! system = "scalar_gauss_bonnet"
 //! [grid]
-//! spacing = 3.2            # level 0
-//! points = 65              # per side of every box (n ≡ 1 mod 4)
+//! spacing = 3.2            # of level 1, the coarsest
+//! points = 65              # per side of every box
 //! levels = 6               # nested boxes about the origin, each with half the spacing
 //! [initial_data]
 //! kind = "kerr_schild"     # a black hole at rest at the origin; the scalar and its time derivative are zero
 //! mass = 1.0
-//! spin = 0.0               # along z
-//! [evolution]
-//! formulation = "sgb"
-//! t_end = 100.0
-//! courant = 0.25
-//! dissipation = 0.5
-//! [evolution.sgb]
+//! [scalar_gauss_bonnet]
 //! lambda = 0.07            # β(φ) = λφ, λ of dimension length²
+//! switch_off = [1.5, 1.9]  # the coupling falls to 0 between these Kerr–Schild radii, inside the horizon
+//! [gauge]
 //! a_tilde = 0.2            # the auxiliary metrics of the modified gauge
 //! a_hat = 0.4
-//! kappa = -1.0             # constraint damping (default −1/mass)
-//! shift_term = true        # crate::spacetime::gh::GhGrid::set_shift_term
-//! [excision]
+//! [evolution]
+//! t_end = 100.0
+//! [evolution.damping]
+//! kappa = 1.0              # the constraint damping (default 1/mass)
+//! [[excision]]
+//! body = 1
 //! radius = 1.1             # the excised sphere
-//! switch_off = [1.5, 1.9]  # the coupling falls to 0 between these Kerr–Schild radii, inside the horizon
-//! [device]
-//! kind = "cpu"             # or "gpu"
 //! [[observe]]
 //! kind = "horizon"         # ⟨φ⟩, area, irreducible mass, angular momentum and mass of the apparent horizon
 //! every = 1.0
 //! [[observe]]
-//! kind = "constraint"      # RMS of |C_a| on the finest box outside the horizon
+//! kind = "constraints"     # RMS of |C_a| on the finest box outside the horizon
 //! every = 1.0
 //! ```
 
 use super::equations::MghParams;
-use crate::spacetime::gh::data::KerrSchild;
+use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::File;
-use crate::spacetime::gh::runfile::{device, evolution_numbers, hole, root, GhObserve};
+use crate::run::runfile::{observers, root, ObserveSpec};
+use crate::spacetime::gh::data::KerrSchild;
+use crate::spacetime::gh::runfile::{device, evolution_numbers, excision, hole, Checkpoints};
 
 /// A scalar–Gauss–Bonnet run file.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,9 +56,12 @@ pub struct SgbRunFile {
     /// The Kerr–Schild radii between which the coupling falls to zero.
     pub switch_off: [f64; 2],
     pub device: String,
-    pub observe: Vec<GhObserve>,
-    /// The `fields` observers (visualisations): their keys, in the order of the file ([`super::fields`]).
-    pub fields: Vec<crate::run::runfile::ObserveSpec>,
+    pub observe: Vec<ObserveSpec>,
+    pub checkpoint: Checkpoints,
+    /// Its settings, as its checkpoints hold them.
+    pub identity: Identity,
+    /// The file with every default written out, for its output.
+    pub full_text: String,
 }
 
 impl SgbRunFile {
@@ -70,47 +73,36 @@ impl SgbRunFile {
 
 /// Whether `text` is a scalar–Gauss–Bonnet run file.
 pub fn is_sgb(text: &str) -> bool {
-    text.parse::<toml::Table>().ok().and_then(|t| t.get("evolution").and_then(|e| e.get("formulation")).and_then(|f| f.as_str().map(|s| s == "sgb"))).unwrap_or(false)
+    crate::run::runfile::is_sgb(text)
 }
 
 /// Read a scalar–Gauss–Bonnet run file.
-pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
-    let root = root(text_in)?;
-    let file = File::read(&root, crate::run::registry::builtin::sgb())?;
-    let [grid, ev, e] = ["grid", "evolution", "excision"].map(|t| file.section(t));
-    if !root.contains_key("excision") {
-        return Err("[excision] is missing (the singularity is on the grid)".into());
-    }
+pub fn parse(text: &str) -> Result<SgbRunFile, String> {
+    let root = root(text)?;
+    let file = File::read(&root, std::path::Path::new(""), crate::run::registry::builtin::sgb())?;
+    let [grid, theory, ga, ev] = ["grid", "scalar_gauss_bonnet", "gauge", "evolution"].map(|t| file.section(t));
+    let Some(e) = excision(&file)? else {
+        return Err("[[excision]] is missing (the singularity is on the grid)".into());
+    };
     let hole = hole(&file.section("initial_data"))?;
-    let s = ev.sub_or_empty("sgb");
-    let params = MghParams { a_tilde: s.num("a_tilde"), a_hat: s.num("a_hat"), kappa: s.opt_num("kappa").unwrap_or(-1.0 / hole.mass), rho: 0.0 };
+    // (the equations have the damping with the other sign)
+    let kappa = ev.sub_or_empty("damping").opt_num("kappa").map_or(-1.0 / hole.mass, |k| 0.0 - k);
+    let params = MghParams { a_tilde: ga.num("a_tilde"), a_hat: ga.num("a_hat"), kappa, rho: 0.0 };
     let excision_radius = e.num("radius");
     let horizon = hole.mass + (hole.mass * hole.mass - hole.spin * hole.spin).sqrt();
-    let &[inner, outer] = e.numbers("switch_off").as_slice() else {
-        return Err("[excision] switch_off must hold two radii and nothing else, e.g. [1.5, 1.9]".into());
+    let &[inner, outer] = theory.numbers("switch_off").as_slice() else {
+        return Err("[scalar_gauss_bonnet] switch_off must hold two radii and nothing else, e.g. [1.5, 1.9]".into());
     };
     if !(0.0 < inner && inner < outer && outer < horizon) {
-        return Err(format!("[excision] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
+        return Err(format!("[scalar_gauss_bonnet] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
     }
     if !(hole.spin.abs() < excision_radius && excision_radius < horizon) {
-        return Err(format!("[excision] radius = {excision_radius}: it must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));
+        return Err(format!("[[excision]] radius = {excision_radius}: it must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));
     }
     let levels = grid.int("levels");
-    let (mut observe, mut fields) = (Vec::new(), Vec::new());
-    for o in file.observers() {
-        let (kind, every) = (o.word("kind").to_string(), o.num("every"));
-        if kind == "fields" {
-            // planes or volumes for visualisations, of which there may be several
-            let keys = o.table().iter().filter(|(k, _)| !["kind", "every"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
-            let spec = crate::run::runfile::ObserveSpec { kind, every, keys };
-            super::fields::parse(&spec, levels)?;
-            fields.push(spec);
-            continue;
-        }
-        if observe.iter().any(|p: &GhObserve| p.kind == kind) {
-            return Err(format!("[[observe]] kind '{kind}' given twice"));
-        }
-        observe.push(GhObserve { kind, every });
+    let observe = observers(&file);
+    for o in observe.iter().filter(|o| o.kind == "fields") {
+        super::fields::parse(o, levels)?;
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     Ok(SgbRunFile {
@@ -121,13 +113,15 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
         t_end,
         courant,
         dissipation,
-        lambda: s.num("lambda"),
+        lambda: theory.num("lambda"),
         params,
-        shift_term: s.flag("shift_term"),
+        shift_term: ev.flag("shift_term"),
         excision_radius,
         switch_off: [inner, outer],
         device: device(&file.section("device"), "scalar–Gauss–Bonnet runs")?,
         observe,
-        fields,
+        checkpoint: Checkpoints::of(&file),
+        identity: file.identity(),
+        full_text: file.full_text(),
     })
 }

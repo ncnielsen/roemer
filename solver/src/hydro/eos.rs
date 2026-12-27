@@ -192,7 +192,7 @@ pub const READ_FITS: [ReadFit; 10] = [
     ReadFit { name: "alf2", log_p1: 34.616, gammas: [4.070, 2.411, 1.890], m_max: 2.086, m_max_fit_pc: -5.26, r14_km: 13.188, r14_fit_pc: -3.66 },
 ];
 
-/// The names `[fluid] eos = "…"` accepts.
+/// The names that `[fluid.eos] name` accepts.
 pub fn builtin_names() -> Vec<&'static str> {
     let mut v: Vec<&str> = READ_FITS.iter().map(|f| f.name).collect();
     v.push("gamma2");
@@ -747,7 +747,7 @@ impl Eos {
             }
             Eos::Tabulated(t) => {
                 let [(r0, r1), (t0, t1), (y0, y1)] = t.table.ranges();
-                let ye = if t.ye_atm >= 0.0 { format!("{}", t.ye_atm) } else { "beta-equilibrium".into() };
+                let ye = if t.ye_atm >= 0.0 { format!("{}", t.ye_atm) } else { "beta_equilibrium".into() };
                 format!(
                     "tabulated: {} ({} x {} x {} nodes; rho {:.3e} to {:.3e} g/cm^3, T {:.3e} to {:.3e} MeV, Ye {} to {}); cold slice at T = {} MeV in beta-equilibrium; atmosphere T = {} MeV, Ye {}",
                     t.table.source,

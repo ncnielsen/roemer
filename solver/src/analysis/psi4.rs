@@ -210,16 +210,6 @@ pub(crate) fn note_vectors(rf: &crate::run::runfile::RunFile, out: &mut crate::r
     }
 }
 
-/// After `out` was taken from a checkpoint at time `t`: if its Ψ₄ so far has flat vectors, say from when it has not.
-pub(crate) fn note_vectors_resumed(rf: &crate::run::runfile::RunFile, out: &mut crate::run::output::RunOutput, t: f64) {
-    if out.attr(PSI4_VECTORS).is_none() {
-        note_vectors(rf, out);
-        if out.attr(PSI4_VECTORS).is_some() {
-            out.set_attr(PSI4_VECTORS, &Psi4Vectors::OrthonormalFrom(t).to_string());
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Modes and radiated energy and angular momentum
 // ---------------------------------------------------------------------------

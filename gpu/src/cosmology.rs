@@ -9,7 +9,7 @@
 //! `numerical_relativity::spacetime::cosmology::fluid`) is a matter model of the Z4c kernels for its stress-energy (its
 //! pointwise right-hand side zero), and its flux form and the cosmological lapse are written by `cosmo_rhs` after the
 //! Z4c right-hand side, as `CosmoEvolver::rhs_of` does. A run file's one periodic grid outside cosmology
-//! (`[grid] boundary = "periodic"`, vacuum or a boson or Proca star's field) evolves here too. Classical RK4 with the processor's arithmetic.
+//! (`[boundary] kind = "periodic"`, vacuum or a boson or Proca star's field) evolves here too. Classical RK4 with the processor's arithmetic.
 //!
 //! Memory: the state and the right-hand side (`GpuZ4c`'s u and r), the step's start and the RK4 sum, the fluid's
 //! primitive states and one field of NewRad weights `GpuZ4c` keeps: 4 × 26 + 4 + 1 = 109 values, 872 bytes per
@@ -446,7 +446,7 @@ mod tests {
         }
     }
 
-    /// GF33: a cosmological run file (format 3, the registry's kinds, the one run loop) on the GPU (`gpu_options`):
+    /// GF33: a cosmological run file (the registry's kinds, the one run loop) on the GPU (`gpu_options`):
     /// every series of its output (flrw, constraints, gw_spectrum and its _at and _k) computationally equivalent to the processor's
     /// run; stopped on the GPU and resumed on the processor, the same again. The FLRW exterior is refused on the GPU.
     #[test]
@@ -455,7 +455,7 @@ mod tests {
             println!("GF33 skipped: no GPU device");
             return;
         }
-        let text = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
         let cpu = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu = numerical_relativity::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf33_{}", std::process::id()));
@@ -472,7 +472,7 @@ mod tests {
             assert_eq!(Some(s), m.series(name), "series {name} (GPU, then processor)");
             rows += s.rows.len();
         }
-        let ext = numerical_relativity::run::runfile::parse(&format!("{}[device]\nkind = \"gpu\"\n", text.replace("points = 10", "points = 16").replace("kind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0", "kind = \"curvature_bump\"\namplitude = 1e-3\nwidth = 0.5").replace("seed = 4\n", "[cosmology]\nexterior = \"flrw\"\n")));
+        let ext = numerical_relativity::run::runfile::parse(&format!("{}[device]\nkind = \"gpu\"\n", text.replace("points = 10", "points = 16").replace("kind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0", "kind = \"curvature_bump\"\namplitude = 1e-3\nwidth = 0.5").replace("seed = 4\n", "exterior = \"flrw\"\n")));
         assert!(ext.unwrap_err().contains("exterior"));
         std::fs::remove_dir_all(&dir).ok();
         println!("GF33 cosmological run file on the GPU (10³, Z4c, KO 0.02): {rows} rows of {} series equal to the processor's, also stopped on the GPU and resumed on the processor", a.all_series().count());
@@ -487,9 +487,9 @@ mod tests {
             println!("GF36 skipped: no GPU device");
             return;
         }
-        let bare = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
+        let bare = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
         let all = numerical_relativity::spacetime::cosmology::fields::FIELDS.map(|f| format!("\"{f}\"")).join(", ");
-        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nevery = 0.05\nfields = [{all}]\n");
+        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nname = \"fields_plane\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nname = \"fields_all\"\nevery = 0.05\nfields = [{all}]\n");
         let on = |t: &str, gpu: bool| numerical_relativity::run::runfile::parse(&format!("{t}[device]\nkind = \"{}\"\n", if gpu { "gpu" } else { "cpu" })).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf36_{}", std::process::id()));
         numerical_relativity::run::runner::run(&on(&text, false), "c", &dir.join("cpu"), &[], |_| {}).unwrap();

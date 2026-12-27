@@ -9,7 +9,7 @@
 //!
 //! Checkpoint sections: the tree's ([`super::tree`]); `controller/tracking` (x y z per puncture);
 //! `observer/<i>/<kind>`: `next, guess, f, [m, flux (m values), energy if f = 1], c, [k, coefficients (k values) if
-//! c = 1], search, separation` (the layout of NRCKPT05, read by [`crate::run::checkpoint::legacy`]).
+//! c = 1], search, separation`.
 
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
@@ -153,9 +153,7 @@ impl System for VacuumTree {
         Ok(tree::save(&self.r))
     }
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
-        let clock = crate::run::clock::SavedClock::of(&ck.header)?;
-        let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
-        tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
+        tree::restore(ck, &mut self.r)?;
         if mode == (Restore::Branch { same_step: false }) {
             tree::forget_older(&mut self.r);
         }
@@ -230,7 +228,7 @@ impl CommonSearch {
     }
 }
 
-/// The state every vacuum observer keeps in a checkpoint (the fields of NRCKPT05; only `horizon` and `psi4` use
+/// The state every vacuum observer keeps in a checkpoint (only `horizon` and `psi4` use
 /// theirs): the horizon search's radius guess, the Ψ₄ flux and radiated energy, the last common horizon's
 /// coefficients, the common search's state.
 #[derive(Clone, Debug, PartialEq)]
@@ -319,7 +317,7 @@ impl VacObserver {
         let tracked = &cx.shared.tracked.clone();
         let fine = r.levels.len() - 1;
         let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-        let centre = match o.integer("puncture") {
+        let centre = match o.body() {
             Some(k) if k >= 1 && k <= tracked.len() => tracked[k - 1],
             _ => v.grid_centre,
         };
@@ -327,7 +325,7 @@ impl VacObserver {
         // the chains have merged), else the one at the centre
         let place = |l: usize| {
             let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
-            let bi = match (o.keys.contains_key("puncture"), common_box) {
+            let bi = match (o.body().is_some(), common_box) {
                 (false, Some(b)) => b,
                 _ => box_at(r, l, centre),
             };
@@ -336,14 +334,14 @@ impl VacObserver {
         // (this level's, and the coarser ones to say which would do for a horizon that does not fit)
         let places: Vec<Place> = (0..=l).rev().map(place).collect();
         let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
-        // the common horizon of several punctures (no `puncture` key): from the last surface found, else from
+        // the common horizon of several punctures (no `body` with a number): from the last surface found, else from
         // ellipsoids along the punctures' axis, and only once the punctures are within `max_separation` (default
         // 3 total masses) of each other: a common horizon forms well inside that, and a failing search is expensive
         let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
         let near = sep <= key_f64(o, "max_separation", 3.0 * v.total_mass);
         // (tracked stars without punctures, boson stars, have no total mass to size those ellipsoids: one search from
-        // `r0` at the grid's centre, or at a star with the key `puncture`)
-        let common = !o.keys.contains_key("puncture") && tracked.len() >= 2 && v.total_mass > 0.0;
+        // `r0` at the grid's centre, or at a star with the key `body`)
+        let common = o.body().is_none() && tracked.len() >= 2 && v.total_mass > 0.0;
         // ... and after a failed search only once they have come closer (CommonSearch)
         if common && !(near && self.st.search.due(sep)) {
             let mut row = vec![f64::NAN; 17];
@@ -507,15 +505,12 @@ impl Observer for VacObserver {
     fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         let st = VacState::decode(v)?;
         if let (Some((sphere, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
-            // (a run begun with another default goes on with its rings: its integrals are kept at their points)
-            let rings = crate::analysis::psi4::Psi4Flux::rings_of_state(f).ok_or_else(|| crate::Error::checkpoint("a psi4 observer's integrals have a length that no sphere has"))?;
-            if rings != sphere.n_theta {
-                *sphere = crate::analysis::sphere::SphereQuadrature::new(sphere.radius, rings);
-                *flux = crate::analysis::psi4::Psi4Flux::new(sphere.clone());
+            if crate::analysis::psi4::Psi4Flux::rings_of_state(f) != Some(sphere.n_theta) {
+                return Err(crate::Error::checkpoint("a psi4 observer's integrals are not those of its sphere"));
             }
             flux.restore_state(f);
         }
-        // (an observer without a flux keeps none: as 0.9, which restored a flux only into a psi4 observer)
+        // (an observer without a flux keeps none)
         self.st = VacState { flux: if self.flux.is_some() { st.flux.or(self.st.flux.take()) } else { None }, ..st };
         Ok(())
     }
@@ -524,7 +519,7 @@ impl Observer for VacObserver {
 /// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
 /// observers ([`crate::run::registry::Registry::ext_observers`]; none: only built-in kinds).
 pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize, far_metric: bool) -> Result<Vec<ObserverSlot<'static>>, String> {
-    let names = crate::run::observer::series_names(&rf.observe);
+    let names: Vec<String> = rf.observe.iter().map(|o| o.name.clone()).collect();
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
     let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
@@ -563,7 +558,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         .zip(ext.iter_mut())
         .map(|(((o, series), fields), x)| {
             if let Some(b) = x.take() {
-                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
+                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
             }
             let mut st = VacState::new(o);
             let flux = (o.kind == "psi4").then(|| {
@@ -571,7 +566,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
                 st.flux = Some((Vec::new(), 0.0));
                 (s.clone(), crate::analysis::psi4::Psi4Flux::new(s))
             });
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: Box::new(VacObserver { spec: o.clone(), st, flux, fields }) as Box<dyn Observer> }
+            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: Box::new(VacObserver { spec: o.clone(), st, flux, fields }) as Box<dyn Observer> }
         })
         .collect())
 }
@@ -620,7 +615,7 @@ impl Controller<VacuumTree> for TrackPunctures {
     }
 }
 
-/// Moving boxes: the refined levels follow their target (`[grid] follow`), or with chains (`chains_from`) each box
+/// Moving boxes: the refined levels follow their target (`[grid.follow]`), or with chains (`[grid.chains]`) each box
 /// its punctures (whole parent cells at a time, merged when they meet). On the GPU the stepper moves its data
 /// ([`RefinedStepper::follow`]) and the processor tree keeps only the layout current.
 pub struct FollowPunctures {
@@ -670,7 +665,7 @@ impl Controller<VacuumTree> for FollowPunctures {
     }
 }
 
-/// Adaptive refinement: every `regrid_every` coarse steps the finer boxes are rebuilt from the criterion and the
+/// Adaptive refinement: every `every_steps` coarse steps the finer boxes are rebuilt from the criterion and the
 /// tags (on the GPU through the processor: download, regrid, upload if changed).
 pub struct Regrid {
     pub spec: crate::run::runfile::AdaptiveSpec,

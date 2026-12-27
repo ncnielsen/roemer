@@ -8,7 +8,7 @@
 
 use super::equations::GhParams;
 use super::excision::Excision;
-use super::grid::{GhBoundary, GhGrid};
+use super::grid::GhGrid;
 use super::runfile::{ExcisionSpec, GhRunFile};
 use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
@@ -17,6 +17,7 @@ use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
+use crate::run::runner::RunOptions;
 use crate::run::{Controller, Env};
 use std::sync::Arc;
 
@@ -169,6 +170,14 @@ pub(crate) fn restore_tree(tree: &mut GhTree, ck: &Checkpoint) -> Result<(), Str
     state::restore(tree, &all, ck)
 }
 
+/// These boxes hold earlier states at the original's times, so a branch keeps its time step.
+pub(crate) fn one_step(mode: Restore) -> Result<(), String> {
+    match mode {
+        Restore::Branch { same_step: false } => Err("a branch of this system keeps the time step: leave [evolution] courant as in the checkpoint's run".into()),
+        _ => Ok(()),
+    }
+}
+
 /// Where a tree is not finite.
 pub(crate) fn non_finite(tree: &GhTree) -> Option<String> {
     state::non_finite(tree, &saved(tree))
@@ -207,7 +216,8 @@ impl System for GhSystem {
         self.bring_back()?;
         Ok(tree_sections(&self.tree))
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
+        one_step(mode)?;
         restore_tree(&mut self.tree, ck)?;
         self.synced = true;
         Ok(())
@@ -318,7 +328,7 @@ impl Observer for HorizonObs {
 }
 
 /// The controller: after each step, the black hole's centre (the last horizon's centroid when the excision follows
-/// the horizon, else the initial data's uniform motion) moves the excised sphere and, with `[grid] follow`, the
+/// the horizon, else the initial data's uniform motion) moves the excised sphere and, with `[grid.follow]`, the
 /// boxes; with `from_horizon` a new horizon also sets the radius (buffer × its mean radius).
 struct Follow {
     spec: ExcisionSpec,
@@ -372,65 +382,30 @@ impl Controller<GhSystem> for Follow {
     }
 }
 
-/// Run the GH run file `text` (already checked with [`super::runfile::parse`]) as `name` in `out_dir`: output
-/// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run
-/// file, on either device). `device`: the GPU, when `[device] kind = "gpu"`.
-pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
-    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log).map_err(Into::into)
-}
-
-/// The name of an outer boundary in run files and checkpoints.
-fn boundary_name(b: GhBoundary) -> &'static str {
-    if b == GhBoundary::Fixed { "fixed" } else { "radiative" }
-}
-
-/// The outer edge that the run of the file `text` was begun with, by its checkpoint at `path`, where it is not `rf`'s and the
-/// file does not give the key. (A checkpoint that does not name it is of a version whose default was "radiative".)
-fn edge_begun_with(text: &str, rf: &GhRunFile, path: &std::path::Path) -> Option<GhBoundary> {
-    if text.parse::<toml::Table>().is_ok_and(|t| t.get("grid").and_then(|g| g.get("boundary")).is_some()) {
-        return None;
-    }
-    let header = crate::run::resume::peek_header(path).filter(|h| crate::run::begin::same_text(h, text))?;
-    let name = header.get("identity").and_then(|i| i.get("boundary")).and_then(|v| v.as_str());
-    Some(if name == Some("fixed") { GhBoundary::Fixed } else { GhBoundary::Radiative }).filter(|b| *b != rf.boundary)
-}
-
-/// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
-#[doc(hidden)]
-#[allow(clippy::too_many_arguments)]
-pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+/// Run the GH run file `text` as `name` in `out_dir`: output `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists
+/// and is of the same run, on either device). `device`: the GPU, when `[device] kind = "gpu"`. Of `opts` the checkpoints, the stop and
+/// the branch count.
+pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, opts: &RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::run::begin::{self, Begin, Files, Whose};
     use crate::run::Clock;
-    let mut rf = super::runfile::parse(text)?;
+    let rf = super::runfile::parse(text).map_err(crate::Error::run_file)?;
     rf.warnings().iter().for_each(|w| log(w));
     if rf.device == "gpu" && device.is_none() {
         return Err("[device] kind = \"gpu\": this program has no GPU backend for the GH system".into());
     }
     let device = if rf.device == "gpu" { device } else { None };
     let files = Files::in_folder(out_dir, name)?;
-    if let Some(begun) = edge_begun_with(text, &rf, &files.checkpoint) {
-        log(&format!(
-            "{name}: the checkpoint's run was begun with [grid] boundary = \"{}\", and goes on with it; the run file does not give the key, whose default is \"{}\" for its data (start the run again to use it)",
-            boundary_name(begun),
-            boundary_name(rf.boundary)
-        ));
-        rf.boundary = begun;
-    }
     let tree = build(&rf)?;
     let mut out = begin::output_with(attrs);
     out.set_attr("formulation", "gh");
-    let names = {
-        let kinds: Vec<&str> = rf.observe.iter().map(|o| o.kind.as_str()).collect();
-        rf.observe.iter().enumerate().map(|(i, o)| if kinds.iter().filter(|k| **k == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() }).collect::<Vec<_>>()
-    };
     let mut slots: Vec<ObserverSlot> = Vec::new();
-    for (o, series) in rf.observe.iter().zip(&names) {
+    for o in &rf.observe {
         let (obs, cols): (Box<dyn Observer>, &[&str]) = match o.kind.as_str() {
             "constraints" => (Box::new(Constraints), &["t", "gh_constraint", "hamiltonian", "momentum"]),
             _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "area", "irreducible_mass", "mean_radius", "x", "y", "z"]),
         };
-        out.declare(series, cols);
-        slots.push(ObserverSlot { kind: o.kind.clone(), series: series.clone(), every: o.every, next: 0.0, layout: SlotLayout::Next, obs });
+        out.declare(&o.name, cols);
+        slots.push(ObserverSlot { kind: o.kind.clone(), series: o.name.clone(), every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs });
     }
     let mut sys = GhSystem::new(&rf, tree, device);
     let mut ctrls: Vec<Box<dyn Controller<GhSystem>>> = Vec::new();
@@ -445,12 +420,12 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
     let hole = rf.data.black_hole().map(|h| crate::run::masses::kerr_schild(&h));
     let run = Begin {
-        whose: Whose::Text { text, also: [("boundary".to_string(), boundary_name(rf.boundary).into())].into_iter().collect() },
+        whose: Whose::File { identity: &rf.identity, full_text: &rf.full_text, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
         attrs,
         output: Some(files.output),
         checkpoint: Some(files.checkpoint),
-        checkpoint_minutes,
-        stop_after,
+        checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.checkpoint.minutes),
+        stop_after: opts.stop_after_steps,
         t_end: rf.t_end,
         masses: hole.as_slice(),
     };

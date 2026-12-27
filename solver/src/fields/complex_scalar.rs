@@ -65,7 +65,7 @@ impl Potential {
     pub fn name(&self) -> &'static str {
         match self {
             Potential::Mini => "mini",
-            Potential::SelfInteracting { .. } => "self-interacting",
+            Potential::SelfInteracting { .. } => "self_interacting",
             Potential::Solitonic { .. } => "solitonic",
         }
     }

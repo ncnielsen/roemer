@@ -109,7 +109,7 @@ fn star_on_one_level() {
     everywhere("star_on_one_level", false);
 }
 
-/// `[evolution] ricci_gamma = "from-metric"` instead, in Z4c: marks P4, P5 and P9 of `verification/published-ricci/PLAN.md`.
+/// `[evolution] ricci_gamma = "from_metric"` instead, in Z4c: marks P4, P5 and P9 of `verification/published-ricci/PLAN.md`.
 macro_rules! with_the_metrics_gamma {
     ($($test:ident: $name:literal, $blocks:literal);* $(;)?) => { $( #[test] fn $test() { everywhere_with(stringify!($test), $name, $blocks, File::with_the_metrics_gamma); } )* };
 }
@@ -142,7 +142,7 @@ fn with_ram_expansion(tag: &str, change: impl Fn(File) -> File) {
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
     let dir = scratch(tag);
-    let text = format!("{}ram_expansion = \"auto\"\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
+    let text = format!("{}ram_expansion = true\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);
     assert!(log.iter().any(|l| l.contains("RAM expansion:") && l.contains("levels 1–2 in host memory")), "{log:?}");

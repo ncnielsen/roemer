@@ -6,7 +6,7 @@ The hole starts in the coordinates in which Roemer's shift condition is at rest 
 
 | File | What it is |
 |---|---|
-| `../../gpu/examples/stationary_trumpet.rs` | the program: `run`, `check`, `accept`. It adds `kind = "stationary_trumpet"` to ordinary run files |
+| `../../gpu/examples/stationary_trumpet.rs` | the program: `run`, `check`, `accept`. It adds `kind = "stationary_trumpet:hole"` to ordinary run files |
 | `../../gpu/examples/shared/trumpet.rs` | the slice itself, from the equations |
 | `exact_slice.py` | the same slice and coordinates by a second method, for `accept` and `judge.py` |
 | `runs/` | the plan's six runs; `smoke.toml` is not one of them, only a quick look at whether everything works |

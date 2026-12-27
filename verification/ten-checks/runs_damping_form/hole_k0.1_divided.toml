@@ -1,5 +1,8 @@
+# Converted from format 3; the file in format 3: commit d6b32a3f
 # Mark 1g of ../plan_repairs.md: one black hole with the constraint damping κ₁ and κ₁/α
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.0
 points = 33
@@ -7,10 +10,11 @@ levels = 4
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.03125, 0.03125, 0.03125]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 20.0
 dissipation = 0.1

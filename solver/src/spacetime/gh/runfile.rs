@@ -1,51 +1,40 @@
-//! Run files of the GH system: format 3 with `[evolution] formulation = "gh"`.
+//! Run files of the generalized harmonic system: `system = "vacuum"` with `[evolution] formulation = "gh"`.
 //!
 //! ```toml
-//! format = 3
+//! format = 4
+//! defaults = "0.17"
+//! system = "vacuum"
 //! [grid]
-//! spacing = 0.8            # level 0
-//! points = 41              # per side of every box (n ≡ 1 mod 4 for levels ≥ 1)
+//! spacing = 0.8            # of level 1, the coarsest
+//! points = 41              # per side of every box
 //! levels = 3               # nested boxes, each with half the spacing
-//! centre = [0.0, 0.0, 0.0]
-//! boundary = "fixed"       # level 0's band keeps its initial values (the default for a black hole at rest); or "radiative" (the
-//!                          # default otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
-//! follow = true            # the boxes of levels ≥ 1 follow the black hole (the excision's centre)
+//! [grid.follow]
+//! body = 1                 # the boxes from level 2 on follow the black hole
+//! [boundary]
+//! kind = "fixed"           # the edge keeps its first values (the default for a black hole at rest); "sommerfeld" (the default
+//!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
 //! [initial_data]
-//! kind = "kerr_schild"     # or "flat", "gauge_wave" (amplitude), "linear_wave" (amplitude)
+//! kind = "kerr_schild"     # or "flat", "gauge_wave", "linear_wave"
 //! mass = 1.0
-//! spin = 0.0               # along z
-//! position = [0.0, 0.0, 0.0]
-//! velocity = [0.0, 0.0, 0.0]
+//! kerr_a = 0.0             # the spin parameter a = J/M, along z
+//! [gauge]
+//! source = "initial"       # H_a of the data, kept (carried along with the data's velocity); "harmonic": 0
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
-//! courant = 0.25
-//! dissipation = 0.1
-//! [evolution.gh]
-//! gamma0 = 1.0             # constraint damping γ₀ (≈ 1/M)
-//! gauge_source = "initial" # "initial": H_a of the data, frozen (advected with the data's velocity); "harmonic": 0
-//! mu_l = 0.0               # damped-wave gauge (Lindblom & Szilágyi 2009) added to the source
-//! mu_s = 0.0
-//! exponent = 0.5
-//! shift_term = true        # against the growth of the shortest waves inside the horizon (GhGrid::set_shift_term); the default with
-//!                          # [excision] scheme = "copy", otherwise false
-//! [excision]
+//! [evolution.damping]
+//! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
+//! [[excision]]
+//! body = 1
 //! radius = 1.5             # the excised sphere about the black hole
-//! from_horizon = false     # true: radius = buffer × the horizon's mean radius, centre its centroid, at each search
-//! buffer = 0.75
-//! scheme = "copy"         # simple excision (Alcubierre & Brügmann 2001); "one_sided": one-sided differences
-//! [device]
-//! kind = "cpu"             # or "gpu"
 //! [[observe]]
-//! kind = "constraints"     # GH constraint and Hamiltonian/momentum constraints outside the horizon
+//! kind = "constraints"     # of the system, and Hamiltonian and momentum constraints, outside the horizon
 //! every = 1.0
-//! [[observe]]
-//! kind = "horizon"         # the apparent horizon (finder of crate::analysis::horizon on the finest box)
-//! every = 2.0
 //! ```
 
+use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{File, Keys};
-use crate::run::runfile::checks;
+use crate::run::runfile::{checks, observers, root, ObserveSpec};
 use super::data::{self, GaugeWave, KerrSchild, LinearWave, Spacetime};
 use super::equations::GhParams;
 use super::grid::GhBoundary;
@@ -77,7 +66,7 @@ impl GhData {
     }
 }
 
-/// The `[excision]` table.
+/// The `[[excision]]` entry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ExcisionSpec {
     pub radius: f64,
@@ -85,13 +74,6 @@ pub struct ExcisionSpec {
     pub copy: bool,
     pub from_horizon: bool,
     pub buffer: f64,
-}
-
-/// An `[[observe]]` entry.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GhObserve {
-    pub kind: String,
-    pub every: f64,
 }
 
 /// A GH run file.
@@ -115,7 +97,12 @@ pub struct GhRunFile {
     pub shift_term: bool,
     pub excision: Option<ExcisionSpec>,
     pub device: String,
-    pub observe: Vec<GhObserve>,
+    pub observe: Vec<ObserveSpec>,
+    pub checkpoint: Checkpoints,
+    /// Its settings, as its checkpoints hold them.
+    pub identity: Identity,
+    /// The file with every default written out, for its output.
+    pub full_text: String,
 }
 
 impl GhRunFile {
@@ -137,10 +124,24 @@ impl GhRunFile {
     }
 }
 
+/// `[checkpoint]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Checkpoints {
+    pub minutes: f64,
+    pub keep_last: bool,
+}
+
+impl Checkpoints {
+    pub(crate) fn of(file: &File) -> Self {
+        let c = file.section("checkpoint");
+        Self { minutes: c.num("minutes"), keep_last: c.flag("keep_last") }
+    }
+}
+
 /// Whether `text` is a GH run file (`[evolution] formulation = "gh"`): such files are read here, not by
 /// [`crate::run::runfile::parse`].
 pub fn is_gh(text: &str) -> bool {
-    text.parse::<toml::Table>().ok().and_then(|t| t.get("evolution").and_then(|e| e.get("formulation")).and_then(|f| f.as_str().map(|s| s == "gh"))).unwrap_or(false)
+    crate::run::runfile::is_gh(text)
 }
 
 /// `t_end`, `courant` and `dissipation` of the table `[evolution]`.
@@ -151,8 +152,8 @@ pub(crate) fn evolution_numbers(ev: &Keys) -> Result<(f64, f64, f64), String> {
 
 /// The hole of `kind = "kerr_schild"`: its spin is below its mass.
 pub(crate) fn hole(id: &Keys) -> Result<KerrSchild, String> {
-    let (mass, spin) = (id.num("mass"), id.num("spin"));
-    if spin.abs() < mass { Ok(KerrSchild { spin, ..KerrSchild::schwarzschild(mass) }) } else { Err(format!("[initial_data] mass = {mass}, spin = {spin}: kerr_schild needs |spin| < mass")) }
+    let (mass, spin) = (id.num("mass"), id.num("kerr_a"));
+    if spin.abs() < mass { Ok(KerrSchild { spin, ..KerrSchild::schwarzschild(mass) }) } else { Err(format!("[initial_data] mass = {mass}, kerr_a = {spin}: kerr_schild needs |kerr_a| < mass")) }
 }
 
 /// `[device] kind`; these runs (`what`) use one card.
@@ -163,17 +164,20 @@ pub(crate) fn device(d: &Keys, what: &str) -> Result<String, String> {
     }
 }
 
-/// The tables of `text_in`, a run file of format 3.
-pub(crate) fn root(text_in: &str) -> Result<toml::Table, String> {
-    let root: toml::Table = text_in.parse().map_err(|e| format!("not TOML: {e}"))?;
-    if root.get("format").and_then(|v| v.as_integer()) == Some(3) { Ok(root) } else { Err("run files of this formulation need format = 3".into()) }
+/// The one `[[excision]]` entry: that of the one black hole. None without an entry.
+pub(crate) fn excision<'a>(file: &File<'a>) -> Result<Option<Keys<'a>>, String> {
+    let mut all = file.list("excision");
+    if all.len() > 1 {
+        return Err(format!("[[excision]] is given {} times, and there is one black hole", all.len()));
+    }
+    Ok(all.pop())
 }
 
 /// Read a GH run file.
-pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
-    let root = root(text_in)?;
-    let file = File::read(&root, crate::run::registry::builtin::gh())?;
-    let [grid, id, ev, exc] = ["grid", "initial_data", "evolution", "excision"].map(|t| file.section(t));
+pub fn parse(text: &str) -> Result<GhRunFile, String> {
+    let root = root(text)?;
+    let file = File::read(&root, std::path::Path::new(""), crate::run::registry::builtin::gh())?;
+    let [grid, id, ga, ev] = ["grid", "initial_data", "gauge", "evolution"].map(|t| file.section(t));
     let data = match file.kind() {
         "kerr_schild" => {
             let ks = KerrSchild { position: id.vec3("position"), velocity: id.vec3("velocity"), ..hole(&id)? };
@@ -189,27 +193,23 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     // a black hole at rest is stationary: its values at the edge are exact. The outgoing-wave rule moves the stored gauge source, which falls
     // like 1/r², and with spin the metric too, and spoils the hole within some tens of M
     let at_rest = data.black_hole().is_some_and(|k| k.velocity == [0.0; 3]);
-    let fixed = grid.opt_word("boundary").map_or(at_rest, |b| b == "fixed");
-    let g = ev.sub_or_empty("gh");
-    let mut params = GhParams { gamma0: g.num("gamma0"), mu_l: g.num("mu_l"), mu_s: g.num("mu_s"), exponent: g.num("exponent"), ..GhParams::default() };
-    let gauge_source = g.word("gauge_source").to_string();
+    let fixed = file.section("boundary").opt_word("kind").map_or(at_rest, |b| b == "fixed");
+    let mut params = GhParams { gamma0: ev.sub_or_empty("damping").num_or("gamma0", || data.black_hole().map_or(0.0, |k| 1.0 / k.mass)), mu_l: ga.num("mu_l"), mu_s: ga.num("mu_s"), exponent: ga.num("exponent"), ..GhParams::default() };
+    let gauge_source = ga.word("source").to_string();
     if gauge_source == "initial"
         && let GhData::KerrSchild(k) = &data
     {
         params.velocity = k.velocity;
     }
-    let shift_term = g.opt_flag("shift_term");
-    let excision = root.contains_key("excision").then(|| ExcisionSpec { radius: exc.num("radius"), copy: exc.word("scheme") == "copy", from_horizon: exc.flag("from_horizon"), buffer: exc.num("buffer") });
+    let shift_term = ev.opt_flag("shift_term");
+    let excision = excision(&file)?.map(|e| ExcisionSpec { radius: e.num("radius"), copy: e.word("scheme") == "copy", from_horizon: e.flag("from_horizon"), buffer: e.num("buffer") });
     match (&excision, data.black_hole()) {
         (Some(e), _) if shift_term == Some(true) && !e.copy => {
-            return Err("[evolution.gh] shift_term needs [excision] scheme = \"copy\": the two have not been tested together, and one-sided differences grow on Kerr–Schild slices without it".into());
+            return Err("[evolution] shift_term needs [[excision]] scheme = \"copy\": the two have not been tested together, and one-sided differences grow on Kerr–Schild slices without it".into());
         }
-        (Some(_), None) => return Err("[excision] needs a black hole (initial_data kind = \"kerr_schild\")".into()),
-        (None, Some(_)) => return Err("a Kerr–Schild black hole needs an [excision] table (the singularity is on the grid)".into()),
+        (Some(_), None) => return Err("[[excision]] needs a black hole ([initial_data] kind = \"kerr_schild\")".into()),
+        (None, Some(_)) => return Err("a Kerr–Schild black hole needs an [[excision]] entry (the singularity is on the grid)".into()),
         _ => {}
-    }
-    if let Some(e) = file.without_effect(None).into_iter().next() {
-        return Err(e);
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     Ok(GhRunFile {
@@ -218,7 +218,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
         levels: grid.int("levels"),
         centre: grid.vec3("centre"),
         boundary: if fixed { GhBoundary::Fixed } else { GhBoundary::Radiative },
-        follow: grid.flag("follow"),
+        follow: grid.sub("follow").is_some(),
         data,
         t_end,
         courant,
@@ -228,6 +228,9 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
         shift_term: shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy)),
         excision,
         device: device(&file.section("device"), "generalized harmonic runs")?,
-        observe: file.observers().iter().map(|o| GhObserve { kind: o.word("kind").into(), every: o.num("every") }).collect(),
+        observe: observers(&file),
+        checkpoint: Checkpoints::of(&file),
+        identity: file.identity(),
+        full_text: file.full_text(),
     })
 }

@@ -27,7 +27,7 @@ fn lost_by(a: &mut dyn System, fresh: &mut dyn System, encoded: &[&str]) -> Vec<
     })
 }
 
-const NESTED: &str = "format = 3\n[grid]\npoints = 17\nspacing = 1.0\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.13, 0.12, 0.11]\n[evolution]\nt_end = 1.0\n";
+const NESTED: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\npoints = 17\nspacing = 1.0\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [0.13, 0.12, 0.11]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
 
 fn vacuum() -> crate::run::VacuumTree {
     let rf = run_file(NESTED);
@@ -56,12 +56,12 @@ fn table(dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 fn stars(dir: &std::path::Path, neutrinos: &str, mhd: bool) -> crate::run::FluidTreeSystem {
-    let more = match (neutrinos.is_empty(), mhd) {
-        (false, _) => format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\n{neutrinos}\n", table(dir).display()),
-        (true, true) => "[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\n".to_string(),
-        (true, false) => String::new(),
+    let (gas, eos) = match neutrinos {
+        "" => ("k = 100.0\n", "kind = \"gamma_law\"\ngamma = 2.0\n".to_string()),
+        _ => ("", format!("kind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n[neutrinos]\n{neutrinos}\n", table(dir).display())),
     };
-    let rf = run_file(&format!("format = 3\n[grid]\nspacing = 1.5\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[fluid.atmosphere]\nrho_atm = 1e-10\n{more}[evolution]\nt_end = 1.0\n"));
+    let field = if mhd { "[fluid.magnetic]\nb_max = 1e-4\nn_s = 1\n" } else { "" };
+    let rf = run_file(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.5\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n{gas}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\n{eos}{field}[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n"));
     let mut ft = crate::run::runner::build_fluid_tree(&rf).unwrap();
     let physics = crate::run::registry::Registry::builtin().physics_of(&rf).unwrap();
     for (_, p) in &physics {
@@ -89,7 +89,7 @@ fn of(kind: SystemKind) -> Vec<String> {
         }
         SystemKind::PointStar => {
             let star = || {
-                let rf = run_file("format = 3\n[grid]\npoints = 25\nspacing = 1.0\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n");
+                let rf = run_file("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\npoints = 25\nspacing = 1.0\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n");
                 crate::run::PointStar::of(&rf).unwrap()
             };
             lost_by(&mut star(), &mut star(), &[])
@@ -132,14 +132,14 @@ fn of(kind: SystemKind) -> Vec<String> {
         }
         SystemKind::Cosmology => {
             let universe = || {
-                let rf = run_file("format = 3\n[grid]\npoints = 14\nspacing = 0.4487989505128276\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n");
+                let rf = run_file("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 14\nspacing = 0.4487989505128276\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[evolution.damping]\nkappa1 = 0.02\n");
                 crate::spacetime::cosmology::run::CosmoSystem::new(&rf).unwrap()
             };
             lost_by(&mut universe(), &mut universe(), &[])
         }
         SystemKind::Ext("gh") => {
             let hole = || {
-                let rf = crate::spacetime::gh::runfile::parse("format = 3\n[grid]\npoints = 29\nspacing = 0.8\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.8\nspin = 0.3\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[excision]\nradius = 1.1\n").unwrap();
+                let rf = crate::spacetime::gh::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\npoints = 29\nspacing = 0.8\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.8\nkerr_a = 0.3\nposition = [0.0, 0.0, 0.0]\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 1.1\n").unwrap();
                 let tree = crate::spacetime::gh::run::build(&rf).unwrap();
                 crate::spacetime::gh::run::GhSystem::new(&rf, tree, None)
             };
@@ -149,7 +149,7 @@ fn of(kind: SystemKind) -> Vec<String> {
         }
         SystemKind::Ext("sgb") => {
             let hole = || {
-                let rf = crate::spacetime::sgb::runfile::parse("format = 3\n[grid]\npoints = 29\nspacing = 0.4\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nspin = 0.5\n[evolution]\nformulation = \"sgb\"\nt_end = 0.5\n[evolution.sgb]\nlambda = 0.05\n[excision]\nradius = 1.0\nswitch_off = [1.3, 1.8]\n").unwrap();
+                let rf = crate::spacetime::sgb::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"scalar_gauss_bonnet\"\n[grid]\npoints = 29\nspacing = 0.4\nlevels = 2\n[scalar_gauss_bonnet]\nlambda = 0.05\nswitch_off = [1.3, 1.8]\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nkerr_a = 0.5\n[evolution]\nt_end = 0.5\n[[excision]]\nbody = 1\nradius = 1.0\n").unwrap();
                 let tree = crate::spacetime::sgb::run::build(&rf).unwrap();
                 crate::spacetime::sgb::run::SgbSystem::new(&rf, tree, None)
             };

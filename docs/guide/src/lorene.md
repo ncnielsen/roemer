@@ -112,19 +112,26 @@ The same directory has the same binary at 50, 58, 60, 70, 80 and 100 km.
 ## A run file
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 0.75
 points = 81            # half-width 30: the stars reach about 24.4 from the centre
 [initial_data]
 kind = "lorene"
-file = "bns.values"    # what lorene-export writes (relative to where roemer runs)
+file = "bns.values"    # what lorene-export writes (relative to the run file's folder)
 [evolution]
 t_end = 200.0
+[evolution.damping]
+kappa1 = 0.02
 [gauge]
-initial = "from-data"   # lapse and shift from the data set (the default); "one" or "pre-collapsed": that lapse, zero shift
+initial = "from_data"   # lapse and shift from the data set (the default); "one" or "pre_collapsed": that lapse, zero shift
+eta = 2.0
 [fluid.atmosphere]
 rho_atm = 1e-11        # the atmosphere's density
+[fluid.eos]
+kind = "from_data"     # the stars' own polytrope
 [[observe]]
 kind = "constraints"
 every = 5.0
@@ -137,8 +144,8 @@ The equation of state comes with the data: the stars' polytrope p = Kρ^Γ, evol
 p = (Γ − 1)ρε (the `GammaLaw` case of the software's equation of state, with the data's Γ). The import refuses
 data sets whose two stars have different equations of state, whose equation of state is not a single polytrope,
 or whose values depart from the stated polytrope (the pressure (Γ − 1)ρε against Kρ^Γ, by more than 10⁻⁴ of the
-central pressure: a thermal part, or another equation of state than the header says). A run file's `[fluid] eos` is
-refused for imported data. Piecewise-polytropic LORENE data sets are not imported.
+central pressure: a thermal part, or another equation of state than the header says). Another `[fluid.eos] kind` than
+`"from_data"` is refused for LORENE's data. Piecewise-polytropic LORENE data sets are not imported.
 
 Then:
 
@@ -178,14 +185,16 @@ These are the centres of the stars' own coordinate patches in LORENE, which LORE
 peaks; their distance is the separation the data set states. Paste the lines under `[initial_data]`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 6.0
 points = 49
 levels = 5
 [grid.chains]
-from = 4        # level 5 holds one box per star, following it
-common_points = 81     # level 4, the common region: half-width 30, holds both chains
+first_level = 5  # level 5 holds one box per star, following it
+common_points = 81  # level 4, the common region: half-width 30, holds both chains
 points = 57      # half-width 10.5 at spacing 0.375: a star's radius is about 9.2
 [initial_data]
 kind = "lorene"
@@ -194,10 +203,16 @@ file = "bns.values"
 position = [-15.236810, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.236810, 0.0, 0.0]
+[fluid.eos]
+kind = "from_data"
+[fluid.atmosphere]
+rho_atm = 1e-10
 [gauge]
 eta = 0.5              # η times the coarsest step (1.5) at most 2: the Gamma driver's damping stays stable
 [evolution]
 t_end = 5000.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 6.0

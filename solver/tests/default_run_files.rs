@@ -29,8 +29,8 @@ fn run(system: System, name: &str, text: &str) -> RunOutput {
             let file = runfile::parse(text).unwrap();
             run_with(&file, name, &dir, &[], &RunOptions::default(), &mut log).unwrap()
         }
-        System::Harmonic => numerical_relativity::spacetime::gh::run::run(text, name, &dir, &[], None, 30.0, &mut log).unwrap(),
-        System::GaussBonnet => numerical_relativity::spacetime::sgb::run::run(text, name, &dir, &[], None, 30.0, &mut log).unwrap(),
+        System::Harmonic => numerical_relativity::spacetime::gh::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
+        System::GaussBonnet => numerical_relativity::spacetime::sgb::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
     }
     let out = RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
@@ -57,14 +57,19 @@ fn largest(v: &[f64]) -> f64 {
     departure(v, 0.0)
 }
 
-/// A black hole at rest in the Z4 family: the mass of its horizon stays that of the puncture, and the Hamiltonian constraint outside
+const TIME: &str = "t_end = 0.4\n";
+const DAMPING: &str = "[evolution.damping]\nkappa1 = 0.02\n";
+
+/// A black hole at rest: the mass of its horizon stays that of the puncture, and the Hamiltonian constraint outside
 /// stays small (the gauge starts with lapse 1 and moves fast on a grid of five cells per horizon radius).
-fn puncture(name: &str, formulation: &str) {
+fn puncture(name: &str, evolution: &str) {
     let out = run(
         System::Common,
         name,
         &format!(
-            r#"format = 3
+            r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.2
 points = 25
@@ -72,14 +77,15 @@ levels = 2
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
+[gauge]
+eta = 2.0
 [evolution]
-{formulation}t_end = 0.4
-[[observe]]
+{evolution}[[observe]]
 kind = "horizon"
 every = 0.2
-puncture = 1
+body = 1
 r0 = 0.5
 [[observe]]
 kind = "constraints"
@@ -95,17 +101,17 @@ r_in = 1.2
 
 #[test]
 fn a_hole_at_rest_in_z4c() {
-    puncture("z4c", "");
+    puncture("z4c", &format!("{TIME}{DAMPING}"));
 }
 
 #[test]
 fn a_hole_at_rest_in_ccz4() {
-    puncture("ccz4", "formulation = \"ccz4\"\n");
+    puncture("ccz4", &format!("formulation = \"ccz4\"\n{TIME}{DAMPING}"));
 }
 
 #[test]
 fn a_hole_at_rest_in_bssn() {
-    puncture("bssn", "formulation = \"bssn\"\n");
+    puncture("bssn", &format!("formulation = \"bssn\"\n{TIME}"));
 }
 
 /// The hole's exact solution stands still: after 10 M the mass of its horizon has changed by less than 5e-4 and the gauge constraint stays
@@ -115,17 +121,21 @@ fn a_hole_at_rest_in_the_generalized_harmonic_system() {
     let out = run(
         System::Harmonic,
         "harmonic",
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
+position = [0.0, 0.0, 0.0]
 [evolution]
 formulation = "gh"
 t_end = 10.0
-[excision]
+[[excision]]
+body = 1
 radius = 1.5
 [[observe]]
 kind = "constraints"
@@ -146,23 +156,26 @@ fn a_hole_in_scalar_gauss_bonnet_gravity() {
     let out = run(
         System::GaussBonnet,
         "gauss_bonnet",
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "scalar_gauss_bonnet"
 [grid]
 spacing = 0.4
 points = 25
+[scalar_gauss_bonnet]
+lambda = 0.05
+switch_off = [1.5, 1.9]
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
 [evolution]
-formulation = "sgb"
 t_end = 2.0
-[evolution.sgb]
-lambda = 0.05
-[excision]
+[[excision]]
+body = 1
 radius = 1.1
-switch_off = [1.5, 1.9]
 [[observe]]
-kind = "constraint"
+kind = "constraints"
+name = "constraint"
 every = 1.0
 [[observe]]
 kind = "horizon"
@@ -176,15 +189,27 @@ every = 1.0
     assert!(largest(&c) < 3.0 * c[0], "{c:?}");
 }
 
-const STAR: &str = r#"format = 3
+const STAR: &str = r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.25
 points = 25
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 5.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 2.5
@@ -206,7 +231,7 @@ fn a_neutron_star_at_rest() {
 /// With a weak field, on the cells' fluid: the field has no divergence.
 #[test]
 fn a_magnetised_star_at_rest() {
-    let out = run(System::Common, "magnetised_star", &format!("{STAR}[[observe]]\nkind = \"magnetic\"\nevery = 2.5\n[fluid]\nmhd = true\nb_max = 1e-4\n"));
+    let out = run(System::Common, "magnetised_star", &format!("{STAR}[[observe]]\nkind = \"magnetic\"\nevery = 2.5\n[fluid.magnetic]\nb_max = 1e-4\n"));
     star_at_rest(&out, 0.07);
     let (b, div) = (column(&out, "magnetic", "B_max"), column(&out, "magnetic", "divB_max"));
     assert!((b[0] / 1e-4 - 1.0).abs() < 1e-10 && largest(&b) < 1.1e-4, "{b:?}");
@@ -219,7 +244,9 @@ fn a_boson_star_at_rest() {
     let out = run(
         System::Common,
         "boson_star",
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.5
 points = 25
@@ -228,8 +255,12 @@ kind = "boson_star"
 [[initial_data.star]]
 central_amplitude = 0.05
 position = [0.05, 0.05, 0.05]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 3.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 1.5
@@ -250,16 +281,21 @@ fn an_expanding_universe() {
     let out = run(
         System::Common,
         "universe",
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 10
 spacing = 0.6283185307179586
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "flrw"
 h0 = 5.0
 [evolution]
 t_end = 0.3
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "flrw"
 every = 0.05

@@ -1,26 +1,32 @@
+# Converted from format 3; the file in format 3: commit 5e97339c
 # What the program says of its cards, in a short run: the boxes of layout R1 of gpu/examples/shared/layouts.rs, four steps of the coarsest level.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 81
 levels = 7
 [grid.chains]
-from = 4
+first_level = 5
 points = 45
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [3.257, 0.0, 0.0]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

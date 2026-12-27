@@ -17,17 +17,17 @@
 //! takes its metric from the points (the mean of the eight corners, [`crate::hydro::fluid_cells`]).
 //!
 //! **Time integration.** Heun's method (second-order Runge–Kutta) on the states at the evolution's own steps,
-//! every `integrate_every` coarse steps (default 1), with Δ = `integrate_every` × dt:
+//! every `integrate_every_steps` coarse steps (default 1), with Δ = `integrate_every` × dt:
 //! k₁ = V(tₙ, xₙ), x* = xₙ + Δ k₁, k₂ = V(tₙ₊₁, x*), xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2. Each tracer step needs only the
 //! state at its own time (k₁ is kept from the step before), so no fields are stored or interpolated in time and
 //! the stages of the fluid's Runge–Kutta scheme are not touched: tracers sit outside the evolution. The error is
-//! second order in Δ; with `integrate_every` = k it grows as k² (measured in the tests: a circular flow,
+//! second order in Δ; with `integrate_every_steps` = k it grows as k² (measured in the tests: a circular flow,
 //! 4.00 × per doubling of Δ).
 //!
 //! **Processor and graphics card.** The tracers are integrated on the processor, by the same code, from the
 //! state at the tracer steps; a GPU run copies the state back at those steps (as it does for any observer), and
 //! since the GPU's evolution is computationally equivalent (identical to the last bit) to the processor's, so are the
-//! tracer histories. A coarser `integrate_every` trades accuracy for fewer copies on the GPU; the histories still equal
+//! tracer histories. A coarser `integrate_every_steps` trades accuracy for fewer copies on the GPU; the histories still equal
 //! the processor run's with the same run file.
 //!
 //! **Unbound matter.** Two criteria, both from the time component of the four-velocity
@@ -330,35 +330,19 @@ impl TracerSpec {
         let t: toml::Table = o.keys.clone().into_iter().collect();
         let t = Keys::read(&t, "", TRACERS).map_err(|e| format!("tracers: {e}"))?;
         let rho_min = t.opt_num("rho_min");
-        let given: Vec<&str> = ["count", "points", "positions"].into_iter().filter(|k| t.given(k)).collect();
-        let kind = match (t.opt_word("placement"), given.as_slice()) {
-            (Some(p), _) => p,
-            (None, ["count"]) => "mass",
-            (None, ["points"]) => "lattice",
-            (None, ["positions"]) => "positions",
+        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
+        let placement = match (t.opt_int("count"), o.keys.get("points"), o.keys.get("positions").and_then(|v| v.as_array())) {
+            (Some(count), None, None) => Placement::Mass { count, rho_min },
+            (None, Some(points), None) => {
+                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
+                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points: vec3(points).map(|x| x as usize), rho_min }
+            }
+            (None, None, Some(a)) if a.is_empty() => return Err("tracers: positions is empty".into()),
+            (None, None, Some(a)) => Placement::Positions(a.iter().map(vec3).collect()),
             _ => return Err("tracers: give one of count (placed by rest mass), points with box_min and box_max (a lattice) or positions".into()),
         };
-        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
-        let placement = match kind {
-            "mass" => Placement::Mass { count: t.opt_int("count").ok_or("tracers: placement = \"mass\" needs count")?, rho_min },
-            "lattice" => {
-                let points = match o.keys.get("points") {
-                    Some(v) if v.is_array() => vec3(v).map(|x| x as usize),
-                    _ => [t.opt_int("points").ok_or("tracers: placement = \"lattice\" needs points")?; 3],
-                };
-                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
-                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points, rho_min }
-            }
-            _ => {
-                let a = o.keys.get("positions").and_then(|v| v.as_array()).ok_or("tracers: positions must be a list of [x, y, z]")?;
-                if a.is_empty() {
-                    return Err("tracers: positions is empty".into());
-                }
-                Placement::Positions(a.iter().map(vec3).collect())
-            }
-        };
         let criterion = if t.word("unbound") == "geodesic" { UnboundCriterion::Geodesic } else { UnboundCriterion::Bernoulli };
-        Ok(Self { placement, integrate_every: t.int("integrate_every"), criterion })
+        Ok(Self { placement, integrate_every: t.int("integrate_every_steps"), criterion })
     }
 }
 
@@ -577,8 +561,8 @@ impl TracerObserver {
 
     /// The observer's work at coarse step `s` (time `t`): place the tracers at the first tracer step (step 0, or
     /// the first of a run branched from a checkpoint with new tracers), advance them at
-    /// every tracer step, and write them when their output (`next`, every `every`) is due.
-    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, out: &mut RunOutput) -> Result<(), String> {
+    /// every tracer step, and write them when their output (`next`, then every `every` counted from `from`) is due.
+    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, from: f64, out: &mut RunOutput) -> Result<(), String> {
         if !self.is_step(s) {
             return Ok(());
         }
@@ -589,7 +573,7 @@ impl TracerObserver {
             self.check_excision(field);
         }
         if t + 1e-9 >= *next {
-            *next += every;
+            *next = crate::run::next_time(*next, every, from);
             self.write(t, out);
         }
         Ok(())

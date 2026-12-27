@@ -26,8 +26,6 @@
 
 pub mod crc32;
 pub mod identity;
-pub mod identity_v1;
-pub mod legacy;
 pub mod sha256;
 
 use crc32::Crc32;
@@ -270,7 +268,7 @@ impl Checkpoint {
         let mut magic = [0u8; 8];
         inp.read_exact(&mut magic)?;
         if &magic != MAGIC {
-            return Err(Error::Refused("not a Roemer checkpoint (no ROEMERCK at the start)".into()));
+            return Err(Error::Corrupt("not a Roemer checkpoint, or damaged at its start (no ROEMERCK there)".into()));
         }
         let version = inp.u32()?;
         if version != CONTAINER_VERSION {

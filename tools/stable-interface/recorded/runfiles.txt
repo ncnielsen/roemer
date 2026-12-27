@@ -1,38 +1,6 @@
-key      gh   [[observe]] every: a number > 0; default required; unit L
-key      gh   [[observe]] kind: a string; default required
-key      gh   [device] block_points: a whole number ≥ 8; default chosen for the cards; only with `[device] kind` = `"gpu"`
-key      gh   [device] computers: a list of strings; default –; only with `[device] kind` = `"gpu"`
-key      gh   [device] gpus: a whole number, "all" or a list of whole numbers; default `1`; only with `[device] kind` = `"gpu"`
-key      gh   [device] kind: "cpu" or "gpu"; default `"cpu"`
-key      gh   [device] machine: a string or a table; default measured; only with `[device] kind` = `"gpu"`
-key      gh   [evolution.gh] exponent: a number; default `0.5`; only with `[evolution.gh] mu_l` other than 0
-key      gh   [evolution.gh] gamma0: a number ≥ 0; default `0.0`; unit 1/L
-key      gh   [evolution.gh] gauge_source: "initial" or "harmonic"; default `"initial"`
-key      gh   [evolution.gh] mu_l: a number; default `0.0`; unit 1/L
-key      gh   [evolution.gh] mu_s: a number; default `0.0`; unit 1/L
-key      gh   [evolution.gh] shift_term: true or false; default true with [excision] scheme = "copy", else false
-key      gh   [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
-key      gh   [evolution] dissipation: a number ≥ 0; default `0.1`
-key      gh   [evolution] formulation: "gh"; default required
-key      gh   [evolution] gh: a table; default –
-key      gh   [evolution] t_end: a number > 0; default required; unit L
-key      gh   [excision] buffer: a number > 0 and < 1; default `0.75`; only with `[excision] from_horizon` = `true`
-key      gh   [excision] from_horizon: true or false; default `false`; only with an `[[observe]]` of kind = `"horizon"`
-key      gh   [excision] radius: a number > 0; default required; unit L
-key      gh   [excision] scheme: "copy" or "one_sided"; default `"copy"`
-key      gh   [grid] boundary: "radiative" or "fixed"; default "fixed" for a black hole at rest, else "radiative"
-key      gh   [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
-key      gh   [grid] follow: true or false; default `false`; only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"`
-key      gh   [grid] levels: a whole number from 1 to 60; default `1`
-key      gh   [grid] points: a whole number from 11 to 100000; default required
-key      gh   [grid] spacing: a number > 0; default required; unit L
-key      gh   [initial_data] kind = "gauge_wave" amplitude: a number > -1 and < 1; default required
-key      gh   [initial_data] kind = "kerr_schild" mass: a number > 0; default required; unit L
-key      gh   [initial_data] kind = "kerr_schild" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
-key      gh   [initial_data] kind = "kerr_schild" spin: a number; default `0.0`; unit L
-key      gh   [initial_data] kind = "kerr_schild" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
-key      gh   [initial_data] kind = "linear_wave" amplitude: a number > -1 and < 1; default required
-key      gh   [initial_data] kind: a string; default required
+key      main  defaults: a string; default required
+key      main  format: a whole number ≥ 0; default required
+key      main  system: "vacuum", "fluid", "complex_scalar", "proca", "cosmology" or "scalar_gauss_bonnet"; default required
 key      main [[device.machine.card]] band_point_ns: a number > 0; default –; unit ns
 key      main [[device.machine.card]] computer: a whole number from 0 to 1; default `0`
 key      main [[device.machine.card]] free_memory_gb: a number > 0; default –; unit GB
@@ -49,166 +17,234 @@ key      main [[device.machine.link]] between: any value; default required
 key      main [[device.machine.link]] delay_us: a number ≥ 0; default –; unit µs
 key      main [[device.machine.link]] gb_per_s: a number > 0; default –; unit GB/s
 key      main [[device.machine.link]] scatter: a number > 0; default –
-key      main [[initial_data.puncture]] kind = "punctures" mass: a number > 0; default required; unit L
+key      main [[excision]] body: a whole number from 1 to 1; default required
+key      main [[excision]] body: a whole number from 1 to 1; default required
+key      main [[excision]] buffer: a number > 0 and < 1; default `0.75`; only with `from_horizon` = `true`
+key      main [[excision]] from_horizon: true or false; default `false`; only with an `[[observe]]` of kind = `"horizon"`
+key      main [[excision]] radius: a number > 0; default required; unit L
+key      main [[excision]] radius: a number; default required; unit L
+key      main [[excision]] scheme: "copy" or "one_sided"; default `"copy"`
+key      main [[initial_data.puncture]] kind = "punctures" bare_mass: a number > 0; default required; unit L
 key      main [[initial_data.puncture]] kind = "punctures" momentum: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
-key      main [[initial_data.puncture]] kind = "punctures" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
+key      main [[initial_data.puncture]] kind = "punctures" position: three numbers [x, y, z]; default required; unit L
 key      main [[initial_data.puncture]] kind = "punctures" spin: three numbers [x, y, z]; default `[0, 0, 0]`; unit L²
 key      main [[initial_data.star]] kind = "boson_star" central_amplitude: a number > 0; default required
 key      main [[initial_data.star]] kind = "boson_star" phase: a number; default `0.0`
-key      main [[initial_data.star]] kind = "boson_star" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
+key      main [[initial_data.star]] kind = "boson_star" position: three numbers [x, y, z]; default required; unit L
 key      main [[initial_data.star]] kind = "boson_star" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
 key      main [[initial_data.star]] kind = "proca_star" central_potential: a number > 0; default –
 key      main [[initial_data.star]] kind = "proca_star" frequency: a number > 0.8 and < 1; default –
 key      main [[initial_data.star]] kind = "proca_star" phase: a number; default `0.0`
-key      main [[initial_data.star]] kind = "proca_star" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
+key      main [[initial_data.star]] kind = "proca_star" position: three numbers [x, y, z]; default required; unit L
 key      main [[initial_data.star]] kind = "proca_star" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
-key      main [[initial_data.star]] kind = "stars" k: a number > 0; default `100.0`; only with `[fluid] eos` = `"polytrope"`
-key      main [[initial_data.star]] kind = "stars" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
+key      main [[initial_data.star]] kind = "stars" k: a number > 0; default required; only with `[fluid.eos] kind` = `"gamma_law"`
+key      main [[initial_data.star]] kind = "stars" position: three numbers [x, y, z]; default required; unit L
 key      main [[initial_data.star]] kind = "stars" rho_c: a number > 0; default required; unit L⁻²
 key      main [[initial_data.star]] kind = "stars" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
-key      main [[initial_data.star_centre]] kind = "lorene" position: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
-key      main [[observe]] every: a number > 0; default `1.0`; unit L
+key      main [[initial_data.star]] kind = "xcts" k: a number > 0; default required; only with `[fluid.eos] kind` = `"gamma_law"`
+key      main [[initial_data.star]] kind = "xcts" rho_c: a number > 0; default required; unit L⁻²
+key      main [[initial_data.star_centre]] kind = "lorene" position: three numbers [x, y, z]; default required; unit L
+key      main [[observe]] every: a number > 0; default required; unit L
+key      main [[observe]] every: a number > 0; default required; unit L
+key      main [[observe]] every: a number > 0; default required; unit L
 key      main [[observe]] kind = "adm" n_theta: a whole number ≥ 0; default 48
 key      main [[observe]] kind = "adm" radius: a number; default 0.8 × the coarsest half-width, at most 4 cells from its face; unit L
 key      main [[observe]] kind = "cce_worldtube" centre: three numbers [x, y, z]; default [grid] centre; unit L
 key      main [[observe]] kind = "cce_worldtube" l_max: a whole number from 4 to 48; default `16`
 key      main [[observe]] kind = "cce_worldtube" n_theta: a whole number from 0 to 512; default 48, or 2 (l_max + 1) if that is more
 key      main [[observe]] kind = "cce_worldtube" radius: a number > 0; default required; unit L
-key      main [[observe]] kind = "constraints" level: a whole number ≥ 0; default the finest
-key      main [[observe]] kind = "constraints" r_in: a number; default `0.0`; unit L
-key      main [[observe]] kind = "constraints" r_out: a number, or inf; default 0.8 × the level's half-width; unit L
+key      main [[observe]] kind = "constraints" level: a whole number ≥ 0; default the finest; only with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [[observe]] kind = "constraints" r_in: a number; default `0.0`; unit L; only with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [[observe]] kind = "constraints" r_out: a number, or inf; default 0.8 × the level's half-width; unit L; only with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [[observe]] kind = "fields" fields: a list of strings; default alpha, chi, K, H, and with a fluid rho; phi and alpha in scalar–Gauss–Bonnet runs
 key      main [[observe]] kind = "fields" fields: a list of strings; default alpha, chi, K, H, and with a fluid rho; phi and alpha in scalar–Gauss–Bonnet runs
 key      main [[observe]] kind = "fields" levels: "all" or a list of whole numbers; default `"all"`
+key      main [[observe]] kind = "fields" levels: "all" or a list of whole numbers; default `"all"`
+key      main [[observe]] kind = "fields" plane: "xy", "xz" or "yz"; default the volume
 key      main [[observe]] kind = "fields" plane: "xy", "xz" or "yz"; default the volume
 key      main [[observe]] kind = "fields" plane_at: a number; default the grid's centre; unit L; only with `plane`
+key      main [[observe]] kind = "fields" plane_at: a number; default the grid's centre; unit L; only with `plane`
+key      main [[observe]] kind = "fields" precision: "double" or "single"; default `"double"`
 key      main [[observe]] kind = "fields" precision: "double" or "single"; default `"double"`
 key      main [[observe]] kind = "fields" stride: a whole number ≥ 1; default `1`
+key      main [[observe]] kind = "fields" stride: a whole number ≥ 1; default `1`
+key      main [[observe]] kind = "horizon" body: a whole number ≥ 0, or "common"; default about the centre
 key      main [[observe]] kind = "horizon" centre: three numbers [x, y, z]; default [grid] centre; unit L; only for a fluid on refined levels
 key      main [[observe]] kind = "horizon" fast_below_lapse: a number; default `0.3`; only for a fluid on refined levels
 key      main [[observe]] kind = "horizon" fast_every: a number; default every / 4; unit L; only for a fluid on refined levels
 key      main [[observe]] kind = "horizon" l_max: a whole number ≥ 0; default 6; in runs of a fluid 4
 key      main [[observe]] kind = "horizon" level: a whole number ≥ 0; default the finest
-key      main [[observe]] kind = "horizon" max_separation: a number, or inf; default 3 × their total mass; unit L; only for the common horizon of two or more black holes (without `puncture`)
-key      main [[observe]] kind = "horizon" puncture: a whole number ≥ 0; default about the centre; the common horizon of several holes
-key      main [[observe]] kind = "horizon" r0: a number; default `1.0`; unit L
-key      main [[observe]] kind = "horizon" retry_shrink: a number; default –; only for the common horizon of two or more black holes (without `puncture`)
-key      main [[observe]] kind = "neutrinos" n_theta: a whole number ≥ 0; default `16`
-key      main [[observe]] kind = "neutrinos" radii: a list of numbers; default 0.8 × the coarsest half-width; unit L
+key      main [[observe]] kind = "horizon" max_separation: a number, or inf; default 3 × their total mass; unit L; only with `body` = `"common"`
+key      main [[observe]] kind = "horizon" r0: a number; default required; unit L
+key      main [[observe]] kind = "horizon" retry_shrink: a number; default –; only with `body` = `"common"`
+key      main [[observe]] kind = "neutrinos" n_theta: a whole number ≥ 0; default `16`; only with `[neutrinos] scheme` = `"m1"`
+key      main [[observe]] kind = "neutrinos" radii: a list of numbers; default 0.8 × the coarsest half-width; unit L; only with `[neutrinos] scheme` = `"m1"`
 key      main [[observe]] kind = "psi4" n_theta: a whole number ≥ 0; default 48
 key      main [[observe]] kind = "psi4" radius: a number; default 0.8 × the coarsest half-width, at most 6 cells from its face; unit L
-key      main [[observe]] kind = "tracers" box_max: three numbers [x, y, z]; default –; unit L; only for a placement `"lattice"`
-key      main [[observe]] kind = "tracers" box_min: three numbers [x, y, z]; default –; unit L; only for a placement `"lattice"`
-key      main [[observe]] kind = "tracers" count: a whole number ≥ 1; default –; only for a placement `"mass"`
-key      main [[observe]] kind = "tracers" integrate_every: a whole number ≥ 1; default `1`
-key      main [[observe]] kind = "tracers" placement: "mass", "lattice" or "positions"; default by which of count, points and positions is given
-key      main [[observe]] kind = "tracers" points: a whole number or three [nx, ny, nz]; default –; only for a placement `"lattice"`
-key      main [[observe]] kind = "tracers" positions: a list of [x, y, z]; default –; unit L; only for a placement `"positions"`
-key      main [[observe]] kind = "tracers" rho_min: a number; default 100 rho_atm by mass, none on a lattice; unit L⁻²; only for a placement `"mass"` or `"lattice"`
+key      main [[observe]] kind = "tracers" box_max: three numbers [x, y, z]; default –; unit L; only with `points`
+key      main [[observe]] kind = "tracers" box_min: three numbers [x, y, z]; default –; unit L; only with `points`
+key      main [[observe]] kind = "tracers" count: a whole number ≥ 1; default –
+key      main [[observe]] kind = "tracers" integrate_every_steps: a whole number ≥ 1; default `1`
+key      main [[observe]] kind = "tracers" points: three whole numbers [nx, ny, nz]; default –
+key      main [[observe]] kind = "tracers" positions: a list of [x, y, z]; default –; unit L
+key      main [[observe]] kind = "tracers" rho_min: a number; default 100 rho_atm by rest mass, none on a lattice; unit L⁻²; only with `count` or `points`
 key      main [[observe]] kind = "tracers" unbound: "bernoulli" or "geodesic"; default `"bernoulli"`
 key      main [[observe]] kind = "waves" l_max: a whole number ≥ 0; default `4`
 key      main [[observe]] kind = "waves" n_theta: a whole number ≥ 0; default 48, or 2 l_max + 4 if that is more
 key      main [[observe]] kind = "waves" radii: a list of numbers; default one, as psi4's radius; unit L
 key      main [[observe]] kind: a string; default required
+key      main [[observe]] kind: a string; default required
+key      main [[observe]] kind: a string; default required
+key      main [[observe]] name: a string; default the kind
+key      main [[observe]] name: a string; default the kind
+key      main [[observe]] name: a string; default the kind
+key      main [boundary] kind: "interior_rate", "sommerfeld", "periodic" or "flrw"; default `"interior_rate"`; only without `[evolution] cowling` = `true`
+key      main [boundary] kind: "sommerfeld" or "fixed"; default `"fixed"` for a black hole at rest, else `"sommerfeld"`
+key      main [boundary] kind: "sommerfeld"; default `"sommerfeld"`
 key      main [checkpoint] keep_last: true or false; default `false`
-key      main [cosmology] exterior: "periodic" or "flrw"; default `"periodic"`
-key      main [cosmology] hubble_courant: a number > 0; default `0.01`
-key      main [cosmology] mu_l: a number ≥ 0; default `4.0`
+key      main [checkpoint] keep_last: true or false; default `false`
+key      main [checkpoint] keep_last: true or false; default `false`
+key      main [checkpoint] minutes: a number > 0; default `15.0`; unit min
+key      main [checkpoint] minutes: a number > 0; default `15.0`; unit min
+key      main [checkpoint] minutes: a number > 0; default `15.0`; unit min
+key      main [complex_scalar] lambda: a number; default required; only with `potential` = `"self_interacting"`
+key      main [complex_scalar] potential: "mini", "self_interacting" or "solitonic"; default `"mini"`
+key      main [complex_scalar] sigma0: a number > 0; default required; only with `potential` = `"solitonic"`
 key      main [device.machine] card: a list of tables ([[…]]); default –
 key      main [device.machine] computer: a list of tables ([[…]]); default –
 key      main [device.machine] fields: a whole number ≥ 22; default `22`
 key      main [device.machine] link: a list of tables ([[…]]); default –
 key      main [device] block_points: a whole number ≥ 8; default chosen for the cards; only with `[device] kind` = `"gpu"`
+key      main [device] block_points: a whole number ≥ 8; default chosen for the cards; only with `[device] kind` = `"gpu"`
+key      main [device] block_points: a whole number ≥ 8; default chosen for the cards; only with `[device] kind` = `"gpu"`
+key      main [device] computers: a list of strings; default –; only with `[device] kind` = `"gpu"`
+key      main [device] computers: a list of strings; default –; only with `[device] kind` = `"gpu"`
 key      main [device] computers: a list of strings; default –; only with `[device] kind` = `"gpu"`
 key      main [device] gpus: a whole number, "all" or a list of whole numbers; default `1`; only with `[device] kind` = `"gpu"`
+key      main [device] gpus: a whole number, "all" or a list of whole numbers; default `1`; only with `[device] kind` = `"gpu"`
+key      main [device] gpus: a whole number, "all" or a list of whole numbers; default `1`; only with `[device] kind` = `"gpu"`
 key      main [device] kind: "cpu" or "gpu"; default `"cpu"`
-key      main [device] machine: a string or a table; default measured; only with `[device] kind` = `"gpu"`
-key      main [device] memory_budget_gb: a number > 0; default –; unit GB; only with `[device] ram_expansion` = `"auto"`
-key      main [device] ram_expansion: "auto" or false; default `false`; only with `[device] kind` = `"gpu"`
-key      main [evolution.damping] divide_by_lapse: true or false; default `false`; only without `[evolution] formulation` = `"bssn"`; with `kappa1` other than 0
-key      main [evolution.damping] kappa1: a number; default `0.02`; unit 1/L; only without `[evolution] formulation` = `"bssn"`
+key      main [device] kind: "cpu" or "gpu"; default `"cpu"`
+key      main [device] kind: "cpu" or "gpu"; default `"cpu"`
+key      main [device] machine: a table; default –; only with `[device] kind` = `"gpu"`
+key      main [device] machine: a table; default –; only with `[device] kind` = `"gpu"`
+key      main [device] machine: a table; default –; only with `[device] kind` = `"gpu"`
+key      main [device] machine_file: a file's path; default –; only with `[device] kind` = `"gpu"`; without `[device] machine`
+key      main [device] machine_file: a file's path; default –; only with `[device] kind` = `"gpu"`; without `[device] machine`
+key      main [device] machine_file: a file's path; default –; only with `[device] kind` = `"gpu"`; without `[device] machine`
+key      main [device] memory_budget_gb: a number > 0; default –; unit GB; only with `[device] ram_expansion` = `true`
+key      main [device] ram_expansion: true or false; default `false`; only with `[device] kind` = `"gpu"`
+key      main [evolution.damping] divide_by_lapse: true or false; default `false`; only without `[evolution] formulation` = `"bssn"`; with `[evolution.damping] kappa1` other than 0
+key      main [evolution.damping] gamma0: a number ≥ 0; default 1/mass of the black hole; unit 1/L
+key      main [evolution.damping] gauss: a number ≥ 0; default `1.0`; only with `system` = `"proca"`
+key      main [evolution.damping] kappa1: a number ≥ 0; default required; unit 1/L; only without `[evolution] formulation` = `"bssn"`
 key      main [evolution.damping] kappa2: a number; default `0.0`; only without `[evolution] formulation` = `"bssn"`
+key      main [evolution.damping] kappa: a number ≥ 0; default 1 / mass; unit 1/L
 key      main [evolution] courant: a number > 0 and ≤ 0.5; default `0.25`
-key      main [evolution] cowling: true or false; default `false`; only with a fluid
+key      main [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
+key      main [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
+key      main [evolution] cowling: true or false; default `false`; only with `system` = `"fluid"`
+key      main [evolution] damping: a table; default –
+key      main [evolution] damping: a table; default –
 key      main [evolution] damping: a table; default –; only without `[evolution] cowling` = `true`
 key      main [evolution] dissipation: a number from 0 to 1; default `0.1`; only without `[evolution] cowling` = `true`
-key      main [evolution] dissipation_shift_weight: a number from 0 to 10, or "8/3"; default `0.0`; only without `[evolution] cowling` = `true`
-key      main [evolution] dissipation_weight: "one" or "sqrt-chi"; default `"one"`; only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0 or with `[evolution] cowling` = `true`; without `[evolution] cowling` = `true`
+key      main [evolution] dissipation: a number ≥ 0; default `0.1`
+key      main [evolution] dissipation: a number ≥ 0; default `0.5`
+key      main [evolution] dissipation_shift_weight: a number from 0 to 10; default `0.0`; only without `[evolution] cowling` = `true`
+key      main [evolution] dissipation_weight: "one" or "sqrt_chi"; default `"one"`; only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0 or with `[evolution] cowling` = `true`; without `[evolution] cowling` = `true`
+key      main [evolution] formulation: "gh"; default required
 key      main [evolution] formulation: "z4c", "ccz4", "z4cc" or "bssn"; default `"z4c"`; only without `[evolution] cowling` = `true`
+key      main [evolution] hubble_courant: a number > 0; default `0.01`; only with `system` = `"cosmology"`
 key      main [evolution] impose_algebraic_constraints: true or false; default `false`; only without `[evolution] cowling` = `true`
 key      main [evolution] join_order: a whole number from 4 to 6; default `4`; only with `[grid] levels` above 1
-key      main [evolution] outer_edge: "interior-rate" or "sommerfeld"; default `"interior-rate"`; only without `[grid] boundary` = `"periodic"`; without `[evolution] cowling` = `true`
-key      main [evolution] ricci_gamma: "evolved" or "from-metric"; default `"evolved"`; only with `[evolution] formulation` = `"z4c"`; without `[evolution] cowling` = `true`
+key      main [evolution] ricci_gamma: "evolved" or "from_metric"; default `"evolved"`; only with `[evolution] formulation` = `"z4c"`; without `[evolution] cowling` = `true`
+key      main [evolution] shift_term: true or false; default `true`
+key      main [evolution] shift_term: true or false; default true with [[excision]] scheme = "copy", else false
+key      main [evolution] t_end: a number > 0; default required; unit L
+key      main [evolution] t_end: a number > 0; default required; unit L
 key      main [evolution] t_end: a number > 0; default required; unit L
 key      main [fluid.atmosphere.profile] power: a number ≥ 0; default required
 key      main [fluid.atmosphere.profile] r0: a number > 0; default required; unit L
 key      main [fluid.atmosphere] cold_below: a number > 0; default 1e6 rho_atm; unit L⁻²
-key      main [fluid.atmosphere] failed_recovery: "keep_density" or "atmosphere"; default "keep_density"; with a magnetic field "atmosphere"
+key      main [fluid.atmosphere] failed_recovery: "keep_density" or "atmosphere"; default "atmosphere" with a magnetic field, else "keep_density"
 key      main [fluid.atmosphere] pressure_floor: a number > 0; default `1e-16`; unit L⁻²
 key      main [fluid.atmosphere] profile: a table; default –
 key      main [fluid.atmosphere] reset_below: a number > 0; default 1e4 rho_atm; unit L⁻²
-key      main [fluid.atmosphere] rho_atm: a number > 0; default `1e-10`; unit L⁻²
+key      main [fluid.atmosphere] rho_atm: a number > 0; default required; unit L⁻²
 key      main [fluid.atmosphere] rho_floor: a number > 0, or "table"; default –; unit L⁻²; only with `[fluid.atmosphere] profile`
 key      main [fluid.atmosphere] temperature_power: a number > 0; default –; only with `[fluid.atmosphere] profile`
 key      main [fluid.atmosphere] threshold: a number ≥ 1; default `100.0`
-key      main [fluid.eos] atm_temperature: a number > 0; default `0.01`; unit MeV; only with `kind` = `"tabulated"`
+key      main [fluid.eos] atm_temperature_mev: a number > 0; default `0.01`; unit MeV; only with `kind` = `"tabulated"`
 key      main [fluid.eos] atm_ye: a number; default β-equilibrium at its density; only with `kind` = `"tabulated"`
-key      main [fluid.eos] cold_temperature: a number > 0; default `0.01`; unit MeV; only with `kind` = `"tabulated"`
-key      main [fluid.eos] densities: a list of numbers; default –; unit L⁻²; only with `kind` = `"piecewise"`
-key      main [fluid.eos] gammas: a list of numbers; default required; only with `kind` = `"piecewise"`
-key      main [fluid.eos] k0: a number; default required; only with `kind` = `"piecewise"`
-key      main [fluid.eos] kind: "piecewise" or "tabulated"; default required
-key      main [fluid.eos] table: a string; default required; only with `kind` = `"tabulated"`
-key      main [fluid] a_b: a number; default –; only with `[fluid] mhd` = `true`
-key      main [fluid] a_outer: "extrapolate", "gradient" or "fixed"; default `"extrapolate"`; only with `[fluid] mhd` = `true`
+key      main [fluid.eos] cold_temperature_mev: a number > 0; default `0.01`; unit MeV; only with `kind` = `"tabulated"`
+key      main [fluid.eos] densities: a list of numbers; default –; unit L⁻²; only with `kind` = `"piecewise"`. Only without `name`
+key      main [fluid.eos] gamma: a number > 1; default required; only with `kind` = `"gamma_law"`
+key      main [fluid.eos] gamma_th: a number > 1 and < 3; default `1.75`; only with `kind` = `"piecewise"`
+key      main [fluid.eos] gammas: a list of numbers; default –; only with `kind` = `"piecewise"`. Required without `name`. Only without `name`
+key      main [fluid.eos] k0: a number; default –; only with `kind` = `"piecewise"`. Required without `name`. Only without `name`
+key      main [fluid.eos] kind: "gamma_law", "piecewise", "tabulated" or "from_data"; default required
+key      main [fluid.eos] name: "sly", "apr4", "fps", "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2" or "gamma2"; default –; only with `kind` = `"piecewise"`
+key      main [fluid.eos] table: a file's path; default required; only with `kind` = `"tabulated"`
+key      main [fluid.magnetic] a_b: a number; default –
+key      main [fluid.magnetic] b_max: a number ≥ 0; default –; unit 1/L
+key      main [fluid.magnetic] e_mag: a number ≥ 0; default –; unit L
+key      main [fluid.magnetic] n_s: a number ≥ 1; default `2.0`; only with `a_b` or `b_max` or `e_mag`
+key      main [fluid.magnetic] outer_boundary: "extrapolate", "gradient" or "fixed"; default `"extrapolate"`
+key      main [fluid.magnetic] p_cut: a number ≥ 0 and < 1; default `0.04`; only with `a_b` or `b_max` or `e_mag`
+key      main [fluid.magnetic] p_limits: true or false; default `true`
+key      main [fluid.magnetic] w_max: a number > 1, or 0; default `10.0`
+key      main [fluid.magnetic] xi: a number ≥ 0; default 1.5 / the coarsest time step; unit 1/L
 key      main [fluid] atmosphere: a table; default –
-key      main [fluid] b_max: a number ≥ 0; default –; unit 1/L; only with `[fluid] mhd` = `true`
-key      main [fluid] e_mag: a number ≥ 0; default –; unit L; only with `[fluid] mhd` = `true`
-key      main [fluid] eos: "polytrope", "sly", "apr4", "fps", "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2" or "gamma2", or a table; default `"polytrope"`
+key      main [fluid] eos: a table; default required
 key      main [fluid] excision_lapse: a number ≥ 0 and < 1; default `0.2`
-key      main [fluid] gamma_th: a number > 1 and < 3; default `1.75`; only without `[fluid] eos` = `"polytrope"`; without `[fluid.eos] kind` = `"tabulated"`
-key      main [fluid] mhd: true or false; default `false`
-key      main [fluid] n_s: a number ≥ 1; default `2.0`; only with `[fluid] mhd` = `true`; with `[fluid] a_b` or `[fluid] b_max` or `[fluid] e_mag`
-key      main [fluid] p_cut: a number ≥ 0 and < 1; default `0.04`; only with `[fluid] mhd` = `true`; with `[fluid] a_b` or `[fluid] b_max` or `[fluid] e_mag`
-key      main [fluid] p_limits: true or false; default `true`; only with `[fluid] mhd` = `true`
+key      main [fluid] magnetic: a table; default –
 key      main [fluid] positivity: true or false; default `false`
 key      main [fluid] prolongation: "mc" or "minmod"; default `"mc"`; only with refined levels, for a star
 key      main [fluid] reconstruction: "mc", "wenoz", "ppm" or "mp5"; default `"mc"`
 key      main [fluid] riemann: "hlle" or "hllc"; default `"hlle"`
-key      main [fluid] w_max: a number > 1, or 0; default `10.0`; only with `[fluid] mhd` = `true`
-key      main [fluid] xi: a number ≥ 0; default 1.5 / the coarsest time step; unit 1/L; only with `[fluid] mhd` = `true`
-key      main [gauge] eta: a number; default `2.0`; unit 1/L; only with `[gauge] shift` = `"gamma-driver"`; without `[evolution] cowling` = `true`
-key      main [gauge] initial: "one", "pre-collapsed" or "from-data"; default "from-data" for data that have a lapse and shift, else "one"; only without `[initial_data] kind` = `"tov"` or `"stars"` or `"boson_star"` or `"proca_star"`
-key      main [gauge] lapse: "1+log", "harmonic" or "frozen"; default `"1+log"`; only without `[evolution] cowling` = `true`
-key      main [gauge] shift: "gamma-driver", "harmonic" or "frozen"; default `"gamma-driver"`; only without `[evolution] cowling` = `true`
+key      main [gauge] a_hat: a number ≥ 0; default `0.4`
+key      main [gauge] a_tilde: a number ≥ 0; default `0.2`
+key      main [gauge] eta: a number; default required; unit 1/L; only with `[gauge] shift` = `"gamma_driver"`; without `[evolution] cowling` = `true`; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [gauge] exponent: a number; default `0.5`; only with `[gauge] mu_l` other than 0
+key      main [gauge] initial: "one", "pre_collapsed" or "from_data"; default `"from_data"` for data that have a lapse and shift, `"pre_collapsed"` for punctures, else `"one"`; only for initial data whose lapse and shift are not fixed
+key      main [gauge] lapse: "1+log", "harmonic" or "frozen"; default `"1+log"`; only without `[evolution] cowling` = `true`; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [gauge] mu_l: a number ≥ 0; default `4.0`; only with `system` = `"cosmology"`
+key      main [gauge] mu_l: a number; default `0.0`; unit 1/L
+key      main [gauge] mu_s: a number; default `0.0`; unit 1/L
+key      main [gauge] shift: "gamma_driver", "harmonic" or "frozen"; default `"gamma_driver"`; only without `[evolution] cowling` = `true`; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
+key      main [gauge] source: "initial" or "harmonic"; default `"initial"`
 key      main [grid.adaptive] buffer: a whole number ≥ 0; default `2`
 key      main [grid.adaptive] criterion: "chi_gradient", "lapse_gradient", "chi_second", "lapse_second" or "none"; default `"chi_gradient"`
 key      main [grid.adaptive] efficiency: a number > 0 and ≤ 1; default `0.7`
-key      main [grid.adaptive] every: a whole number ≥ 1; default `4`
-key      main [grid.adaptive] from: a whole number ≥ 1; default [grid.chains] from, else 1
+key      main [grid.adaptive] every_steps: a whole number ≥ 1; default `4`
+key      main [grid.adaptive] first_level: a whole number ≥ 2; default that of [grid.chains], else 2
 key      main [grid.adaptive] max_box: a whole number ≥ 0; default `0`
 key      main [grid.adaptive] max_boxes: a whole number ≥ 1; default `8`
 key      main [grid.adaptive] min_box: a whole number ≥ 9 of the form 4k + 1; default `9`
 key      main [grid.adaptive] puncture_points: a whole number ≥ 9 of the form 4k + 1, or 0; default [grid.chains] points, else 0
-key      main [grid.adaptive] threshold: a number > 0; default `0.02`; only without `criterion` = `"none"`
-key      main [grid.chains] common_points: a whole number ≥ 9 of the form 4k + 1; default [grid] points
-key      main [grid.chains] from: a whole number ≥ 1; default required
+key      main [grid.adaptive] threshold: a number > 0; default `0.02`; only without `[grid.adaptive] criterion` = `"none"`
+key      main [grid.chains] common_points: a whole number ≥ 9 of the form 4k + 1; default [grid] points; only with `first_level` above 2
+key      main [grid.chains] first_level: a whole number ≥ 2; default required
 key      main [grid.chains] points: a whole number ≥ 9 of the form 4k + 1; default [grid] points
+key      main [grid.follow] body: a whole number from 1 to 1; default required
+key      main [grid.follow] body: a whole number ≥ 1, or "mean"; default required
+key      main [grid.follow] first_level: a whole number ≥ 2; default `2`
 key      main [grid] adaptive: a table; default –
-key      main [grid] boundary: "radiative" or "periodic"; default `"radiative"`
-key      main [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit L; only with refined levels, for a star; outside cosmological runs
+key      main [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit L
+key      main [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit L; only with refined levels, for a star; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
 key      main [grid] chains: a table; default –
-key      main [grid] follow: a whole number ≥ 1, or "mean"; default –
-key      main [grid] follow_from: a whole number ≥ 0; default `1`; only with `[grid] follow`
+key      main [grid] follow: a table; default –
+key      main [grid] follow: a table; default –; only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"`
+key      main [grid] levels: a whole number from 1 to 60; default `1`
+key      main [grid] levels: a whole number from 1 to 60; default `1`
 key      main [grid] levels: a whole number ≥ 1; default `1`
+key      main [grid] points: a whole number from 11 to 100000; default required
+key      main [grid] points: a whole number from 13 to 100000 of the form 4k + 1; default required
 key      main [grid] points: a whole number ≥ 9; default required
 key      main [grid] spacing: a number > 0; default required; unit L
-key      main [initial_data.star] kind = "xcts" gamma: a number > 1; default `2.0`; only with `[fluid] eos` = `"polytrope"`
-key      main [initial_data.star] kind = "xcts" k: a number > 0; default `100.0`; only with `[fluid] eos` = `"polytrope"`
-key      main [initial_data.star] kind = "xcts" rho_c: a number > 0; default required; unit L⁻²
+key      main [grid] spacing: a number > 0; default required; unit L
+key      main [grid] spacing: a number > 0; default required; unit L
 key      main [initial_data] kind = "boson_star" dr: a number > 0 and ≤ 0.05; default `0.001`
-key      main [initial_data] kind = "boson_star" lambda: a number; default required; only with `potential` = `"self-interacting"`
-key      main [initial_data] kind = "boson_star" potential: "mini", "self-interacting" or "solitonic"; default `"mini"`
-key      main [initial_data] kind = "boson_star" sigma0: a number > 0; default required; only with `potential` = `"solitonic"`
 key      main [initial_data] kind = "boson_star" star: a list of tables ([[…]]); default required
 key      main [initial_data] kind = "boson_star" superposition: "adjusted" or "plain"; default "adjusted" for two stars, else "plain"
 key      main [initial_data] kind = "curvature_bump" amplitude: a number; default required
@@ -217,40 +253,46 @@ key      main [initial_data] kind = "curvature_bump" width: a number > 0; defaul
 key      main [initial_data] kind = "curvature_perturbation" a_zeta: a number ≥ 0; default required
 key      main [initial_data] kind = "curvature_perturbation" h0: a number > 0; default required; unit 1/L
 key      main [initial_data] kind = "curvature_perturbation" k_star: a number > 0; default required; unit 1/L
-key      main [initial_data] kind = "curvature_perturbation" seed: a whole number ≥ 0; default `1`
+key      main [initial_data] kind = "curvature_perturbation" seed: a whole number ≥ 0; default required
 key      main [initial_data] kind = "curvature_perturbation" sigma: a number > 0; default `0.05`
 key      main [initial_data] kind = "flrw" h0: a number > 0; default required; unit 1/L
 key      main [initial_data] kind = "fuka" eos_tolerance: a number > 0 and < 1; default `0.01`
-key      main [initial_data] kind = "fuka" file: a string; default required
-key      main [initial_data] kind = "fuka" gamma: a number > 1 and < 3; default –; only with `[fluid] eos` = `"polytrope"`
+key      main [initial_data] kind = "fuka" file: a file's path; default required
 key      main [initial_data] kind = "fuka" star_centre: a list of tables ([[…]]); default –
-key      main [initial_data] kind = "fuka_hole" file: a string; default required
+key      main [initial_data] kind = "fuka_hole" dimensionless_spin: a number > -1 and < 1; default not checked
+key      main [initial_data] kind = "fuka_hole" file: a file's path; default required
 key      main [initial_data] kind = "fuka_hole" filling_order: a whole number from 2 to 7; default `6`
 key      main [initial_data] kind = "fuka_hole" horizon_radius: a number > 0; default required; unit L
 key      main [initial_data] kind = "fuka_hole" mass: a number > 0; default not checked; unit L
-key      main [initial_data] kind = "fuka_hole" spin: a number > -1 and < 1; default not checked
-key      main [initial_data] kind = "lorene" file: a string; default required
+key      main [initial_data] kind = "gauge_wave" amplitude: a number > -1 and < 1; default required
+key      main [initial_data] kind = "kerr_schild" kerr_a: a number; default `0.0`; unit L
+key      main [initial_data] kind = "kerr_schild" kerr_a: a number; default `0.0`; unit L
+key      main [initial_data] kind = "kerr_schild" mass: a number > 0; default required; unit L
+key      main [initial_data] kind = "kerr_schild" mass: a number > 0; default required; unit L
+key      main [initial_data] kind = "kerr_schild" position: three numbers [x, y, z]; default required; unit L
+key      main [initial_data] kind = "kerr_schild" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
+key      main [initial_data] kind = "linear_wave" amplitude: a number > -1 and < 1; default required
+key      main [initial_data] kind = "lorene" file: a file's path; default required
 key      main [initial_data] kind = "lorene" star_centre: a list of tables ([[…]]); default –
 key      main [initial_data] kind = "proca_star" dr: a number > 0 and ≤ 0.05; default `0.001`
-key      main [initial_data] kind = "proca_star" kappa: a number ≥ 0; default `1.0`
 key      main [initial_data] kind = "proca_star" star: a list of tables ([[…]]); default required
-key      main [initial_data] kind = "punctures" n_a: a whole number from 4 to 64; default `40`
-key      main [initial_data] kind = "punctures" n_b: a whole number from 4 to 64; default `40`
-key      main [initial_data] kind = "punctures" n_phi: a whole number from 1 to 64; default `16`
+key      main [initial_data] kind = "punctures" n_a: a whole number from 4 to 64; default `40`; only with the spectral solver
+key      main [initial_data] kind = "punctures" n_b: a whole number from 4 to 64; default `40`; only with the spectral solver
+key      main [initial_data] kind = "punctures" n_phi: a whole number from 1 to 64; default `16`; only with the spectral solver
 key      main [initial_data] kind = "punctures" puncture: a list of tables ([[…]]); default required
-key      main [initial_data] kind = "punctures" solver: "finite-difference" or "spectral"; default "spectral" for one or two such holes, else "finite-difference"
-key      main [initial_data] kind = "stars" gamma: a number > 1; default `2.0`; only with `[fluid] eos` = `"polytrope"`
+key      main [initial_data] kind = "punctures" solver: "finite_difference" or "spectral"; default "spectral" for one or two such holes, else "finite_difference"
 key      main [initial_data] kind = "stars" star: a list of tables ([[…]]); default required
-key      main [initial_data] kind = "tov" gamma: a number > 1; default `2.0`; only with `[fluid] eos` = `"polytrope"`
-key      main [initial_data] kind = "tov" k: a number > 0; default `100.0`; only with `[fluid] eos` = `"polytrope"`
+key      main [initial_data] kind = "tov" k: a number > 0; default required; only with `[fluid.eos] kind` = `"gamma_law"`
 key      main [initial_data] kind = "tov" pressure_factor: a number > 0.5 and < 1.5; default `1.0`
 key      main [initial_data] kind = "tov" radial_velocity: a number > -0.5 and < 0.5; default `0.0`; unit c
 key      main [initial_data] kind = "tov" rho_c: a number > 0; default required; unit L⁻²
-key      main [initial_data] kind = "xcts" lapse_at_puncture: a number from 0 to 1; default `0.0`; only without `[initial_data] star`; without `[gauge] initial` = `"one"` or `"pre-collapsed"`
+key      main [initial_data] kind = "xcts" lapse_at_puncture: a number from 0 to 1; default `0.0`; only without `[initial_data] star`; without `[gauge] initial` = `"one"` or `"pre_collapsed"`
 key      main [initial_data] kind = "xcts" omega: three numbers [x, y, z]; default `[0, 0, 0]`; unit 1/L
 key      main [initial_data] kind = "xcts" puncture: a list of tables ([[…]]); default –
-key      main [initial_data] kind = "xcts" star: a table; default –
+key      main [initial_data] kind = "xcts" star: a list of tables ([[…]]); default –
 key      main [initial_data] kind = "xcts" tolerance: a number > 0 and < 0.001; default `1e-10`
+key      main [initial_data] kind: a string; default required
+key      main [initial_data] kind: a string; default required
 key      main [initial_data] kind: a string; default required
 key      main [neutrinos] closure: "minerbo" or "eddington"; default `"minerbo"`; only with `scheme` = `"m1"`
 key      main [neutrinos] correction_max: a number ≥ 1; default `100.0`; only with `scheme` = `"m1"`. Only with `[neutrinos] opacity_correction` = `true`
@@ -261,61 +303,29 @@ key      main [neutrinos] initial_tolerance: a number > 0; default `1e-8`; only 
 key      main [neutrinos] iterations: a whole number ≥ 1; default `30`; only with `scheme` = `"m1"`
 key      main [neutrinos] opacity_correction: true or false; default `true`; only with `scheme` = `"m1"`
 key      main [neutrinos] processes: a list of "beta", "pair", "plasmon" or "bremsstrahlung"; default all four; only with `scheme` = `"leakage"` or `"m1"`
-key      main [neutrinos] scheme: "leakage", "m1" or "none"; default required
+key      main [neutrinos] scheme: "leakage" or "m1"; default required
 key      main [neutrinos] sweeps: a whole number ≥ 1; default `1`; only with `scheme` = `"leakage"`
 key      main [neutrinos] tolerance: a number > 0 and < 0.01; default `1e-10`; only with `scheme` = `"m1"`
 key      main [neutrinos] weak_equilibrium: true or false; default `true`; only with `scheme` = `"m1"`
-key      sgb  [[observe]] every: a number > 0; default required; unit L
-key      sgb  [[observe]] kind = "fields" fields: a list of strings; default alpha, chi, K, H, and with a fluid rho; phi and alpha in scalar–Gauss–Bonnet runs
-key      sgb  [[observe]] kind = "fields" levels: "all" or a list of whole numbers; default `"all"`
-key      sgb  [[observe]] kind = "fields" plane: "xy", "xz" or "yz"; default the volume
-key      sgb  [[observe]] kind = "fields" plane_at: a number; default the grid's centre; unit L; only with `plane`
-key      sgb  [[observe]] kind = "fields" precision: "double" or "single"; default `"double"`
-key      sgb  [[observe]] kind = "fields" stride: a whole number ≥ 1; default `1`
-key      sgb  [[observe]] kind: a string; default required
-key      sgb  [device] block_points: a whole number ≥ 8; default chosen for the cards; only with `[device] kind` = `"gpu"`
-key      sgb  [device] computers: a list of strings; default –; only with `[device] kind` = `"gpu"`
-key      sgb  [device] gpus: a whole number, "all" or a list of whole numbers; default `1`; only with `[device] kind` = `"gpu"`
-key      sgb  [device] kind: "cpu" or "gpu"; default `"cpu"`
-key      sgb  [device] machine: a string or a table; default measured; only with `[device] kind` = `"gpu"`
-key      sgb  [evolution.sgb] a_hat: a number ≥ 0; default `0.4`
-key      sgb  [evolution.sgb] a_tilde: a number ≥ 0; default `0.2`
-key      sgb  [evolution.sgb] kappa: a number ≤ 0; default −1 / mass; unit 1/L
-key      sgb  [evolution.sgb] lambda: a number; default required; unit L²
-key      sgb  [evolution.sgb] shift_term: true or false; default `true`
-key      sgb  [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
-key      sgb  [evolution] dissipation: a number ≥ 0; default `0.5`
-key      sgb  [evolution] formulation: "sgb"; default required
-key      sgb  [evolution] sgb: a table; default required
-key      sgb  [evolution] t_end: a number > 0; default required; unit L
-key      sgb  [excision] radius: a number; default required; unit L
-key      sgb  [excision] switch_off: a list of numbers; default required; unit L
-key      sgb  [grid] levels: a whole number from 1 to 60; default `1`
-key      sgb  [grid] points: a whole number from 13 to 100000 of the form 4k + 1; default required
-key      sgb  [grid] spacing: a number > 0; default required; unit L
-key      sgb  [initial_data] kind = "kerr_schild" mass: a number > 0; default required; unit L
-key      sgb  [initial_data] kind = "kerr_schild" spin: a number; default `0.0`; unit L
-key      sgb  [initial_data] kind: a string; default required
-piece    gh   [[observe]]
-piece    gh   [[observe]] kind = "constraints"
-piece    gh   [[observe]] kind = "horizon"
-piece    gh   [device]
-piece    gh   [evolution]
-piece    gh   [excision]
-piece    gh   [grid]
-piece    gh   [initial_data]
-piece    gh   [initial_data] kind = "flat"
-piece    gh   [initial_data] kind = "gauge_wave"
-piece    gh   [initial_data] kind = "kerr_schild"
-piece    gh   [initial_data] kind = "linear_wave"
+key      main [scalar_gauss_bonnet] lambda: a number; default required; unit L²
+key      main [scalar_gauss_bonnet] switch_off: a list of numbers; default required; unit L
+piece    main [[excision]]
+piece    main [[excision]]
+piece    main [[observe]]
+piece    main [[observe]]
 piece    main [[observe]]
 piece    main [[observe]] kind = "adm"
 piece    main [[observe]] kind = "cce_worldtube"
 piece    main [[observe]] kind = "constraints"
+piece    main [[observe]] kind = "constraints"
+piece    main [[observe]] kind = "constraints"
+piece    main [[observe]] kind = "fields"
 piece    main [[observe]] kind = "fields"
 piece    main [[observe]] kind = "flrw"
 piece    main [[observe]] kind = "fluid"
 piece    main [[observe]] kind = "gw_spectrum"
+piece    main [[observe]] kind = "horizon"
+piece    main [[observe]] kind = "horizon"
 piece    main [[observe]] kind = "horizon"
 piece    main [[observe]] kind = "magnetic"
 piece    main [[observe]] kind = "neutrinos"
@@ -324,21 +334,41 @@ piece    main [[observe]] kind = "psi4"
 piece    main [[observe]] kind = "tracers"
 piece    main [[observe]] kind = "track"
 piece    main [[observe]] kind = "waves"
+piece    main [boundary]
+piece    main [boundary]
+piece    main [boundary]
 piece    main [checkpoint]
-piece    main [cosmology]
+piece    main [checkpoint]
+piece    main [checkpoint]
+piece    main [complex_scalar]
 piece    main [device]
+piece    main [device]
+piece    main [device]
+piece    main [evolution]
+piece    main [evolution]
 piece    main [evolution]
 piece    main [fluid]
 piece    main [gauge]
+piece    main [gauge]
+piece    main [gauge]
 piece    main [grid]
+piece    main [grid]
+piece    main [grid]
+piece    main [initial_data]
+piece    main [initial_data]
 piece    main [initial_data]
 piece    main [initial_data] kind = "boson_star"
 piece    main [initial_data] kind = "curvature_bump"
 piece    main [initial_data] kind = "curvature_perturbation"
 piece    main [initial_data] kind = "flat"
+piece    main [initial_data] kind = "flat"
 piece    main [initial_data] kind = "flrw"
 piece    main [initial_data] kind = "fuka"
 piece    main [initial_data] kind = "fuka_hole"
+piece    main [initial_data] kind = "gauge_wave"
+piece    main [initial_data] kind = "kerr_schild"
+piece    main [initial_data] kind = "kerr_schild"
+piece    main [initial_data] kind = "linear_wave"
 piece    main [initial_data] kind = "lorene"
 piece    main [initial_data] kind = "proca_star"
 piece    main [initial_data] kind = "punctures"
@@ -346,13 +376,4 @@ piece    main [initial_data] kind = "stars"
 piece    main [initial_data] kind = "tov"
 piece    main [initial_data] kind = "xcts"
 piece    main [neutrinos]
-piece    sgb  [[observe]]
-piece    sgb  [[observe]] kind = "constraint"
-piece    sgb  [[observe]] kind = "fields"
-piece    sgb  [[observe]] kind = "horizon"
-piece    sgb  [device]
-piece    sgb  [evolution]
-piece    sgb  [excision]
-piece    sgb  [grid]
-piece    sgb  [initial_data]
-piece    sgb  [initial_data] kind = "kerr_schild"
+piece    main [scalar_gauss_bonnet]

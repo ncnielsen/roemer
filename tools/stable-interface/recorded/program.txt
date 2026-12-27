@@ -20,7 +20,6 @@ command  roemer/src/cli.rs: fuka-points
 command  roemer/src/cli.rs: lorene-points
 command  roemer/src/cli.rs: run
 command  roemer/src/cli.rs: testbed
-command  roemer/src/cli.rs: upgrade
 command  roemer/src/cli.rs: waves
 env      CXX (gpu/src/eos.rs)
 env      CXX (gpu/src/leakage.rs)
@@ -53,6 +52,7 @@ option   roemer/src/cli.rs: --dissipation-weight
 option   roemer/src/cli.rs: --divide-by-lapse
 option   roemer/src/cli.rs: --every
 option   roemer/src/cli.rs: --from
+option   roemer/src/cli.rs: --full
 option   roemer/src/cli.rs: --gauge
 option   roemer/src/cli.rs: --gpus
 option   roemer/src/cli.rs: --help
@@ -72,7 +72,6 @@ option   roemer/src/cli.rs: --rho
 option   roemer/src/cli.rs: --ricci-gamma
 option   roemer/src/cli.rs: --scheme
 option   roemer/src/cli.rs: --series
-option   roemer/src/cli.rs: --stdout
 option   roemer/src/cli.rs: --t-end
 option   roemer/src/cli.rs: --version
 option   solver/src/cce/cli.rs: --dt

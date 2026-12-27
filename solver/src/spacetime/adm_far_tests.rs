@@ -68,7 +68,7 @@ fn it_is_the_usual_mass_when_the_far_metric_is_delta() {
 fn the_adjusted_superposition_knows_its_far_metric() {
     use crate::run::registry::InitialData;
     let spec = |superposition: &str, second: &str| {
-        let t = format!("format = 3\n[grid]\nspacing = 4.0\npoints = 129\n[initial_data]\nkind = \"boson_star\"\npotential = \"solitonic\"\nsigma0 = 0.2\n{superposition}[[initial_data.star]]\ncentral_amplitude = 0.17\nposition = [-16.0, 0.0, 0.0]\nvelocity = [0.1, 0.0, 0.0]\n{second}[evolution]\nt_end = 4.0\n");
+        let t = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 4.0\npoints = 129\n[complex_scalar]\npotential = \"solitonic\"\nsigma0 = 0.2\n[initial_data]\nkind = \"boson_star\"\n{superposition}[[initial_data.star]]\ncentral_amplitude = 0.17\nposition = [-16.0, 0.0, 0.0]\nvelocity = [0.1, 0.0, 0.0]\n[gauge]\neta = 2.0\n{second}[evolution]\nt_end = 4.0\n[evolution.damping]\nkappa1 = 0.02\n");
         let rf = crate::run::runfile::parse(&t).unwrap();
         crate::run::registry::Registry::builtin().initial_data_of(&rf).unwrap().unwrap()
     };

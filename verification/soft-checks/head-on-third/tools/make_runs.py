@@ -8,14 +8,14 @@ RADII = [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
 
 def run(name, about, h0, points, holes):
     off, step = h0 / 2**7 / 2, h0 / 4  # half a finest cell off the grid's points
-    s = f"# {about} See ../PLAN.md.\nformat = 3\n[grid]\nspacing = {h0}\npoints = {points}\nlevels = 8\n[grid.chains]\nfrom = 4\npoints = 45\n[initial_data]\nkind = \"punctures\"\n"
+    s = f"# Converted from format 3; the file in format 3: commit c47b1fc8\n# {about} See ../PLAN.md.\nformat = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = {h0}\npoints = {points}\nlevels = 8\n[grid.chains]\nfirst_level = 5\npoints = 45\n[initial_data]\nkind = \"punctures\"\n"
     for m, z in holes:
-        s += f"[[initial_data.puncture]]\nmass = {m!r}\nposition = [{off}, {off}, {round(z + off, 10)}]\n"
-    s += f"[gauge]\ninitial = \"pre-collapsed\"\neta = 1.6\n[evolution]\nt_end = 200.0\n[device]\nkind = \"gpu\"\n[[observe]]\nkind = \"track\"\nevery = {step}\n"
-    for l in (6, 7):
-        s += f"[[observe]]\nkind = \"horizon\"\nevery = {4 * step}\nlevel = {l}\nr0 = 1.0\n"
-    for n in (96, 48):
-        s += f"[[observe]]\nkind = \"waves\"\nevery = {step}\nradii = {RADII}\nl_max = 4\nn_theta = {n}\n"
+        s += f"[[initial_data.puncture]]\nbare_mass = {m!r}\nposition = [{off}, {off}, {round(z + off, 10)}]\n"
+    s += f"[gauge]\ninitial = \"pre_collapsed\"\neta = 1.6\n[evolution]\nt_end = 200.0\n[evolution.damping]\nkappa1 = 0.02  # the default of 0.16, written out\n[device]\nkind = \"gpu\"\n[[observe]]\nkind = \"track\"\nevery = {step}\n"
+    for i, l in enumerate((6, 7)):
+        s += f"[[observe]]\nkind = \"horizon\"\nname = \"horizon_{i + 2}\"\nbody = \"common\"\nevery = {4 * step}\nlevel = {l}\nr0 = 1.0\n"
+    for i, n in enumerate((96, 48)):
+        s += f"[[observe]]\nkind = \"waves\"\nname = \"waves_{i + 4}\"\nevery = {step}\nradii = {RADII}\nl_max = 4\nn_theta = {n}\n"
     s += f"[[observe]]\nkind = \"cce_worldtube\"\nevery = {step}\nradius = 60.0\nl_max = 32\n"
     (HERE / (name + ".toml")).write_text(s)
 

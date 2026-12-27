@@ -1,25 +1,28 @@
+# Converted from format 3; the file in format 3: commit 5a1b826d
 # Series of ../plan_series.md (0.14), N = 128: bns_g2_45km_n128s.toml with t_end = 2808 (740 past the merger's arrival at r = 400) and the
 # work arrays pooled (ram_expansion, no change of the results). The three files of the series differ only in the spacing, the
 # point counts that keep the boxes, the data file and the outputs' spacing in time. Initial data as in bns_g2_45km_n128s.toml.
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 12.0
 points = 177
 levels = 7
 [grid.chains]
-from = 6
+first_level = 7
 common_points = 161
 points = 113
 [initial_data]
 kind = "lorene"
-file = "verification/neutron-star-merger/data/bns_g2_45km_n128s.values"
+file = "../data/bns_g2_45km_n128s.values"
 # lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
 [[initial_data.star_centre]]
 position = [-15.236810, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.236810, 0.0, 0.0]
 [gauge]
-initial = "from-data"
+initial = "from_data"
 eta = 0.25              # the shift's damping: BAM uses 0.3 for BNS (Thierfelder et al. 2011, eq. 15), GR-Athena++ 2/M
                         # (Daszuta et al. 2021), both with smaller steps on the outer levels; here η·Δt ≤ 2 on the coarsest
                         # level (Δt = 6 or 8) keeps the damping stable (Schnetter 2010); see ../README.md
@@ -32,7 +35,7 @@ t_end = 2808.0
 kappa1 = 0.02           # Z4c's constraint damping as Cook et al. 2023 (κ1 = 0.02, κ2 = 0)
 kappa2 = 0.0
 [device]
-ram_expansion = "auto"
+ram_expansion = true
 kind = "gpu"
 [fluid]
 reconstruction = "wenoz"        # the combination the guide recommends for mergers (Higher-order numerics)
@@ -49,6 +52,8 @@ failed_recovery = "keep_density"   # a failed low-density recovery keeps its res
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22
+[fluid.eos]
+kind = "from_data"  # the default of 0.16, written out
 [[observe]]
 kind = "track"
 every = 6

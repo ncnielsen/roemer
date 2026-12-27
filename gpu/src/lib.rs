@@ -808,7 +808,7 @@ pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid
 pub(crate) fn radiative_only(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid) -> Result<(), String> {
     match g.boundary() {
         numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic => {
-            Err("this GPU evolver has the radiative boundary only, and the grid is periodic ([grid] boundary = \"periodic\"): use cosmology::GpuPeriodic::of_grid, or run on the processor".into())
+            Err("this GPU evolver has the radiative boundary only, and the grid is periodic ([boundary] kind = \"periodic\"): use cosmology::GpuPeriodic::of_grid, or run on the processor".into())
         }
         _ => Ok(()),
     }

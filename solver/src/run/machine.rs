@@ -1,4 +1,4 @@
-//! `[device] machine`: numbers of the cards, connections and computers of a run, given instead of measured. They decide how
+//! `[device.machine]`: numbers of the cards, connections and computers of a run, given instead of measured. They decide how
 //! boxes are cut and shared (the GPU crate's planner), never a result, and are no part of a run's identity.
 //!
 //! In the run file any of them can be set, the others are measured:
@@ -131,7 +131,7 @@ impl Machine {
     }
 }
 
-/// `[device] machine`: the numbers themselves, or the file that has them.
+/// `[device.machine]`, the numbers themselves, or `[device] machine_file`, the file that has them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Given {
     Here(Machine),
@@ -139,20 +139,12 @@ pub enum Given {
 }
 
 impl Given {
-    pub fn parse(v: &toml::Value) -> Result<Self, String> {
-        match v {
-            toml::Value::String(file) => Ok(Self::File(file.clone())),
-            toml::Value::Table(t) => Machine::parse(t, "device.machine").map(Self::Here),
-            _ => Err("[device] machine: the name of a file, or the tables [[device.machine.card]], [[device.machine.link]] and [[device.machine.computer]]".into()),
-        }
-    }
-
-    /// The numbers, and where they come from in words. A file's name is relative to where roemer runs.
+    /// The numbers, and where they come from in words. 
     pub fn read(&self) -> Result<(String, Machine), String> {
         match self {
             Self::Here(m) => Ok(("from the run file".into(), m.clone())),
             Self::File(f) => {
-                let text = std::fs::read_to_string(f).map_err(|e| format!("[device] machine = \"{f}\": {e}"))?;
+                let text = std::fs::read_to_string(f).map_err(|e| format!("[device] machine_file = \"{f}\": {e}"))?;
                 Ok((format!("from {f}"), Machine::from_text(&text, f)?))
             }
         }
@@ -191,7 +183,6 @@ mod tests {
             let e = Machine::from_text(text, "x.toml").unwrap_err();
             assert!(e.starts_with("x.toml: ") && e.contains(says), "{text}: {e}");
         }
-        assert!(Given::parse(&toml::Value::Integer(3)).is_err());
         assert!(Given::File("/no/such/file".into()).read().unwrap_err().contains("/no/such/file"));
     }
 }

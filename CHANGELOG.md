@@ -6,7 +6,43 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+- **Run files are in format 4, and no other format is read.** A file of format 3 or 2 is refused, and the message names 0.16 as the last release that reads it. There is no program that rewrites a file: the guide's
+  [run-file reference](docs/guide/src/run-files.md) and its page of [every key](docs/guide/src/run-file-keys.md) say what a file looks like, and the messages of `roemer check` name every key that is missing or unknown, all at once.
+  - *The first lines:* `format = 4`, `defaults = "0.17"` (the version whose defaults hold for what the file leaves out: a file keeps its meaning when a later version changes one) and
+    `system = "vacuum"`, `"fluid"`, `"complex_scalar"`, `"proca"`, `"cosmology"` or `"scalar_gauss_bonnet"` (what is evolved).
+  - *Required now, where they act:* `[gauge] eta`, `[evolution.damping] kappa1`, `[fluid.atmosphere] rho_atm`, `[fluid.eos] kind`, a polytrope's `k` and `gamma`, a star's `position`, a horizon's `body` and `r0`, `seed`.
+    Their defaults were `eta = 2.0`, `kappa1 = 0.02`, `rho_atm = 1e-10`, `k = 100.0` and `gamma = 2.0`.
+  - *Levels count from 1, the coarsest, everywhere,* also in `[grid.chains] first_level` (was `from`, counted from 0), `[grid.follow] first_level` and `[grid.adaptive] first_level`.
+  - *New places:* the outer edge is `[boundary] kind` (was `[grid] boundary` and `[evolution] outer_edge`); `[grid.follow] body` (was `[grid] follow`); `[fluid.eos] kind`, `name`, `gamma`, `gamma_th` (were `[fluid] eos`, `gamma_th` and
+    `[initial_data] gamma`); the table `[fluid.magnetic]` switches the magnetic field on (was `[fluid] mhd = true`), with `outer_boundary` for `a_outer`; `[complex_scalar]` and `[scalar_gauss_bonnet]` hold the constants of their theories;
+    `[gauge] mu_l` and `[evolution] hubble_courant` were in `[cosmology]`; the keys of `[evolution.gh]` are in `[gauge]`, `[evolution]` and `[evolution.damping]`; `[[excision]]` is a list, one per hole.
+  - *New names:* `bare_mass` of a puncture (was `mass`), `kerr_a` (was `spin`) of a Kerr–Schild hole, `dimensionless_spin` of FUKA's hole, `every_steps`, `integrate_every_steps`, `cold_temperature_mev`, `atm_temperature_mev`.
+    Words are written with `_`: `"pre_collapsed"`, `"from_data"`, `"finite_difference"`, `"sqrt_chi"`.
+  - *Paths* count from the folder of the run file, not from the working folder.
+  - *Two observers of one kind* each need a `name`.
+  - *An extension's pieces* are named after it: `kind = "my_extension:piece"`, `[extension.my_extension]`. Names are lower-case letters, digits and `_`.
+- **Two defaults of files with `defaults = "0.17"`.** Punctures start with the lapse `"pre_collapsed"` (was `"one"`), and with `formulation = "gh"` the damping `gamma0` is 1/mass of the hole (was 0; without a hole it is required).
+  With `defaults = "0.16"` the old ones hold, and `roemer check` says so to the files that they concern.
+- **Checkpoints of 0.16 and older cannot be continued,** nor branched from. Finish such a run with the version that began it.
+- **`roemer upgrade` is gone.**
+- **Python:** `Grid.chains_first_level` (counted from 1) replaces `chains_from`; `Check.format` is `"format 4"`.
+- **Library:** `RunOptions::checkpoint_minutes` is an `Option`: `None` takes the run file's `[checkpoint] minutes`. `gh::run::run` and `sgb::run::run` take `RunOptions`. `run::runfile::upgrade` is gone.
+  `runfile::notes` takes the file's folder and the registry, and `runfile::parse_in` reads a text whose paths count from a folder. `KeyType` has `File` and `Integers3`; `TextOrFalse`, `TextOrTable` and `IntegerOrVec3` are gone.
+  `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
+
+### Added
+- **`roemer check --full FILE`** prints the run file with every default written out. The output of a run holds the same text (`run_file_full`), its settings (`settings`) and the checksums of the files it read (`inputs`).
+- **Every mistake of a run file is told at once,** each with its key.
+- **`roemer check` reads a file whose data or table are not on this computer,** checks the rest and names what it did not check. `roemer run` refuses such a file before anything is computed.
+- **`[checkpoint] minutes`:** the time between two checkpoints, 15 by default, also for generalized harmonic and scalar–Gauss–Bonnet runs (they had 30).
+- **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
+
 ### Changed
+- **A finished run is recognised by what it computed,** not by its file's text: comments, order, written-out defaults, `[device]` and `[checkpoint]` do not matter, and a changed input file does. That holds for every system.
+  A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
+- **Observers act at the start of the run plus k times `every`.** The next time was a sum of many `every`, whose rounding could put a late output one step off.
+  - *What changes:* only which step a row is written at, where that rounding decided it, or where the run started from a time other than 0.
 - **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
   program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
   - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.

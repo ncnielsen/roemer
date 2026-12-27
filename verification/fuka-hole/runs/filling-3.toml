@@ -1,5 +1,8 @@
+# Converted from format 3; the file in format 3: commit ceb2cf33
 # ../PLAN.md, run "filling-3": as coarse, filling of order 3: far too rough on purpose.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 6.144
 points = 65
@@ -9,14 +12,16 @@ kind = "fuka_hole"
 file = "../data/n17_65.values"
 horizon_radius = 0.541624
 mass = 1.0
-spin = 0.84
+dimensionless_spin = 0.84
 filling_order = 3
 [gauge]
-initial = "from-data"
+initial = "from_data"
 eta = 1.0
 [evolution]
 t_end = 98.304
 courant = 0.25
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

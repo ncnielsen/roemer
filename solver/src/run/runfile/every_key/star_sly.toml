@@ -1,0 +1,21 @@
+# a star with a piecewise polytrope that the program knows by name
+format = 4
+defaults = "0.16"
+system = "fluid"
+[grid]
+spacing = 1.0
+points = 33
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[fluid.eos]
+kind = "piecewise"
+name = "sly"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02

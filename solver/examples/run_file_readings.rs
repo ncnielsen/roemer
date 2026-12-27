@@ -10,7 +10,7 @@
 //! files the settings themselves.
 
 use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
-use numerical_relativity::run::runfile::{self, InitialDataSpec, RunFile};
+use numerical_relativity::run::runfile::{self, RunFile};
 use numerical_relativity::run::runner;
 use numerical_relativity::spacetime::{gh, sgb};
 use rayon::prelude::*;
@@ -19,28 +19,13 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use toml::{Table, Value};
 
-/// Every setting of a run file, also those that its `Debug` form leaves out.
+/// Every setting of a run file, and what its pieces make of theirs.
 fn settings(rf: &RunFile) -> String {
-    let (g, e, d) = (&rf.grid, &rf.evolution, &rf.device);
     let mut s = format!("{rf:?}\n");
-    let _ = writeln!(s, "common_points {:?}; puncture_solver_given {}", g.common_points, rf.puncture_solver_given);
-    let _ = writeln!(s, "gauge {:?} {:?} {:?}", rf.gauge.params, rf.gauge.pre_collapsed_lapse, rf.gauge.unused_eta);
-    let _ = writeln!(s, "evolution {:?} {:?} {:?} {:?} {:?} {:?} {:?}", e.outer_edge, e.join_order, e.atmosphere, e.failed_recovery_given, e.prolongation, e.prolongation_given, e.keep_last_checkpoint);
-    let _ = writeln!(s, "fluid {:?} {:?} {:?}", e.fluid_scheme, e.mhd, e.fluid_excision_lapse);
-    let _ = writeln!(s, "device {d:?}");
-    if let InitialDataSpec::Punctures(_, solver) = &rf.initial_data {
-        let _ = writeln!(s, "solver {solver:?}");
+    if let Ok(Some(b)) = numerical_relativity::run::registry::Registry::builtin().initial_data_of(rf) {
+        let _ = writeln!(s, "built {}", b.describe());
     }
-    let _ = writeln!(s, "imported {:?}", rf.initial_data.imported());
-    if let InitialDataSpec::Other { table, .. } = &rf.initial_data {
-        let _ = writeln!(s, "table {table:?}");
-        if let Ok(Some(b)) = numerical_relativity::run::registry::Registry::builtin().initial_data_of(rf) {
-            let _ = writeln!(s, "built {}", b.describe());
-        }
-    }
-    if !rf.sections.is_empty()
-        && let Ok(all) = numerical_relativity::run::registry::Registry::builtin().physics_of(rf)
-    {
+    if let Ok(all) = numerical_relativity::run::registry::Registry::builtin().physics_of(rf) {
         for (name, p) in all {
             let _ = writeln!(s, "[{name}] {}", p.describe());
         }
@@ -138,7 +123,7 @@ fn main() {
         places(&root, &Vec::new(), &mut all, &mut Vec::new());
         for (at, v) in all {
             let name = general(&root, &at);
-            if runfile::format_of(text) == Some(3) && keys.insert(name.clone()) {
+            if runfile::format_of(text) == Some(4) && keys.insert(name.clone()) {
                 donors.push((name, at, v));
             }
         }

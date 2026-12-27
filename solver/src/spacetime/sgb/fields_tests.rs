@@ -1,32 +1,37 @@
 //! The visualisations' planes of a scalar–Gauss–Bonnet run hold the state: at t = 0 the initial data's φ and lapse, point for
 //! point; later a scalar that has grown; and a run stopped and resumed writes the same files.
 
+use crate::run::runner::RunOptions;
 use super::*;
 
-const TEXT: &str = r#"format = 3
+const TEXT: &str = r#"format = 4
+defaults = "0.16"
+system = "scalar_gauss_bonnet"
 [grid]
 spacing = 0.4
 points = 33
 levels = 2
+[scalar_gauss_bonnet]
+lambda = 0.01
+switch_off = [1.4, 1.75]
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
-spin = 0.5
+kerr_a = 0.5
 [evolution]
-formulation = "sgb"
 t_end = 1.0
-[evolution.sgb]
-lambda = 0.01
-[excision]
+[[excision]]
+body = 1
 radius = 1.1
-switch_off = [1.4, 1.75]
 [[observe]]
 kind = "fields"
+name = "fields_1"
 every = 0.5
 fields = ["phi", "alpha"]
 plane = "xz"
 [[observe]]
 kind = "fields"
+name = "fields_2"
 every = 1.0
 plane = "xy"
 precision = "single"
@@ -41,12 +46,12 @@ fn read(dir: &std::path::Path, file: &str, path: &str) -> Vec<f64> {
 #[test]
 fn the_planes_hold_the_scalar_and_the_lapse() {
     let rf = super::super::runfile::parse(TEXT).unwrap();
-    assert_eq!(rf.fields.len(), 2);
+    assert_eq!(rf.observe.len(), 2);
     let e = super::super::runfile::parse(&TEXT.replace("fields = [\"phi\", \"alpha\"]", "fields = [\"chi\"]")).unwrap_err();
     assert!(e.contains("unknown field 'chi'"), "{e}");
     let dir = std::env::temp_dir().join(format!("sgb_fields_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    super::super::run::run(TEXT, "film", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::super::run::run(TEXT, "film", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     let o = crate::run::output::RunOutput::read(&dir.join("film.h5")).unwrap();
     assert_eq!(o.series("fields_1").unwrap().rows.len(), 3, "t = 0, 0.5, 1");
     assert_eq!(o.series("fields_2").unwrap().rows.len(), 2);
@@ -83,8 +88,8 @@ fn the_planes_hold_the_scalar_and_the_lapse() {
     let top = last.iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
     assert!(top > 1e-5, "the scalar after t = 1: {top}");
     // stopped half-way and resumed: the same files
-    super::super::run::run_until(TEXT, "parts", &dir, &[], None, 1e9, Some(5), &mut |_| {}).unwrap();
-    super::super::run::run(TEXT, "parts", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::super::run::run(TEXT, "parts", &dir, &[], None, &RunOptions::default().stop_after_steps(Some(5)), &mut |_| {}).unwrap();
+    super::super::run::run(TEXT, "parts", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     for (a, b) in [("film_fields_1", "parts_fields_1"), ("film_fields_2", "parts_fields_2")] {
         for k in 0..3 {
             let (x, y) = (dir.join(a).join(format!("{k:06}.h5")), dir.join(b).join(format!("{k:06}.h5")));

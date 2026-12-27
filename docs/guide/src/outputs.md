@@ -37,7 +37,7 @@ since the row before (the first row: zeros). The terms are explained in [Neutron
 | `t` | Time |
 | `rest_mass` | The rest mass Σ D h³ over the composite grid (the `fluid` observer's `rest_mass`) |
 | `change` | Its change since the row before |
-| `outflow` | Rest mass that left through the faces of level 0's active region (negative: entered) |
+| `outflow` | Rest mass that left through the faces of level 1's active region (negative: entered) |
 | `regrid` | Rest mass added when boxes moved, merged or were rebuilt |
 | `<path>_cells` | Cells where the path acted, for each path: `covered`, `strong_field`, `excised`, `tau_nonpositive`, `reset_below`, `cold`, `cold_collapsed`, `momentum_cap`, `floor` |
 | `<path>_mass` | Rest mass the path added (negative: removed); zero for `covered`, `cold`, `cold_collapsed` and `momentum_cap` |
@@ -108,7 +108,7 @@ relative error of 10⁻³ in the scale factor or the Hubble rate, the largest er
 ## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
-[format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
+[run file](run-files.md) writes chosen fields on the grid, every refinement box, at regular
 times, in a form ParaView and VisIt open directly (XDMF + HDF5). Here is one with every key:
 
 ```toml
@@ -137,13 +137,13 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
-- in magnetised runs (`[fluid] mhd = true`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
+- in magnetised runs (`[fluid.magnetic]`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
   (b² = b^μ b_μ of the comoving field, twice the magnetic pressure) and `divB` (the discrete ∇·B̃ of the cells, to
   check that it stays at round-off), each the mean of the eight cells about a point.
 - in boson-star and Proca-star runs, `phi_re`, `phi_im` and `abs_phi`: the complex field φ of a boson star,
   or the scalar potential Φ of a Proca star (NaN on boxes that carry no matter).
 
-Scalar–Gauss–Bonnet runs (`formulation = "sgb"`) have a `fields` observer of their own, with the same keys and files:
+Scalar–Gauss–Bonnet runs (`system = "scalar_gauss_bonnet"`) have a `fields` observer of their own, with the same keys and files:
 `phi` (the scalar) and `alpha` (the lapse of g_ab), NaN at excised points; several `fields` observers write
 `<name>_fields_1.xmf`, `<name>_fields_2.xmf`, …
 
@@ -221,7 +221,7 @@ kind = "tracers"
 every = 1.0              # output interval
 count = 1000             # placed by rest mass (or points + box_min + box_max, or positions)
 rho_min = 1e-8           # optional: only matter denser than this (default 100 × rho_atm)
-integrate_every = 1      # coarse steps per tracer step
+integrate_every_steps = 1  # steps of level 1 per tracer step
 unbound = "bernoulli"    # or "geodesic"
 ```
 

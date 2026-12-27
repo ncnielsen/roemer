@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit e226926a
 # CCE gate (roadmap 2m, 0.12), Stage B (rented, only if stage A's rule says so): binary_r1f.toml (M/48) with two worldtubes for Cauchy-characteristic
 # extraction (r = 30 and 50, every 0.5, l_max 16) and run to t = 320 instead of 250, so that the CCE strain reaches
 # 80 M past its peak at both radii (the window of the criterion; the 250 of the first gate run ends about 37 M after
@@ -12,29 +13,34 @@
 # Resolution series: every spacing of binary_r1.toml divided by 1.5 (coarsest 4/3, finest 4/3/64), same
 # outer boundary and levels; chain boxes of 69 points (half-width at the finest level 0.708; binary_r1: 0.688;
 # the box sizes cannot match exactly with points = 1 mod 4).
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.3333333333333333
 points = 121
 levels = 7
 [grid.chains]
-from = 4
+first_level = 5
 points = 69
 [initial_data]
 kind = "punctures"
-solver = "finite-difference"   # as this run was made; the default since 0.16 is "spectral"
+solver = "finite_difference"   # as this run was made; the default since 0.16 is "spectral"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [3.257, 0.0, 0.0]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 320.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]
@@ -42,12 +48,15 @@ kind = "track"
 every = 1.0
 [[observe]]
 kind = "horizon"
+name = "horizon_2"
 every = 2.0
-puncture = 1
+body = 1
 level = 6
 r0 = 0.3
 [[observe]]
 kind = "horizon"
+name = "horizon_3"
+body = "common"
 every = 2.0
 level = 5
 r0 = 1.0
@@ -65,11 +74,13 @@ r_in = 5.0
 r_out = 8.0
 [[observe]]
 kind = "cce_worldtube"
+name = "cce_worldtube_6"
 every = 0.5
 radius = 30.0
 l_max = 16
 [[observe]]
 kind = "cce_worldtube"
+name = "cce_worldtube_7"
 every = 0.5
 radius = 50.0
 l_max = 16

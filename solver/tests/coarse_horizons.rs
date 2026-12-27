@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// A hole of mass 1 on three levels, the coarsest of `spacing`: at the start its horizon has the radius 0.5.
 fn hole(spacing: f64, observers: &str) -> String {
-    format!("format = 3\n[grid]\nspacing = {spacing}\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.053, 0.047, 0.051]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.25\n{observers}")
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.053, 0.047, 0.051]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n{observers}")
 }
 
 fn observer(keys: &str) -> String {
@@ -34,7 +34,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 #[test]
 fn a_run_says_once_which_horizon_is_too_coarse_also_after_a_resume() {
     let dir = scratch("once");
-    let text = hole(0.25, &format!("{}{}", observer("level = 2\n"), observer("")));
+    let text = hole(0.25, &format!("{}{}", observer("name = \"horizon_1\"\nlevel = 2\n"), observer("name = \"horizon_2\"\n")));
     let (straight, lines) = run(&text, "straight", &dir, None);
     println!("{lines:#?}\n{:?}", straight.attrs().filter(|a| a.0.starts_with("horizon")).collect::<Vec<_>>());
     let coarse: Vec<_> = lines.iter().filter(|l| l.contains("cells of level")).collect();
@@ -61,8 +61,8 @@ fn a_run_says_once_which_horizon_is_too_coarse_also_after_a_resume() {
 #[test]
 fn a_surface_with_a_large_expansion_is_written_and_marked() {
     let dir = scratch("expansion");
-    let hole = |x: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.05, 0.05]\n");
-    let text = format!("format = 3\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 17\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n[[observe]]\nkind = \"horizon\"\nevery = 0.2\npuncture = 1\nlevel = 2\nr0 = 0.3\n", hole(-0.3), hole(0.3));
+    let hole = |x: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.05, 0.05]\n");
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 17\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.4\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"horizon\"\nevery = 0.2\nbody = 1\nlevel = 2\nr0 = 0.3\n", hole(-0.3), hole(0.3));
     let (out, lines) = run(&text, "pair", &dir, None);
     let rows = &out.series("horizon").unwrap().rows;
     println!("{lines:#?}\n{:?}", rows.iter().map(|r| &r[..4]).collect::<Vec<_>>());
@@ -83,10 +83,10 @@ fn check_says_beforehand_which_level_is_too_coarse() {
     assert!(warnings(&hole(0.4, &observer("level = 3\n"))).is_empty());
     assert!(warnings(&hole(0.4, &observer(""))).is_empty());
     // two holes: each its own mass, the common horizon their sum
-    let second = "[[initial_data.puncture]]\nmass = 0.6\nposition = [2.053, 0.047, 0.051]\n[gauge]";
+    let second = "[[initial_data.puncture]]\nbare_mass = 0.6\nposition = [2.053, 0.047, 0.051]\n[gauge]";
     let pair = |keys: &str| hole(0.4, &observer(keys)).replace("[gauge]", second);
-    assert!(warnings(&pair("level = 3\npuncture = 2\n"))[0].contains("about 4.8 cells to the horizon's radius (puncture 2, mass 0.6;"));
-    assert!(warnings(&pair("level = 3\npuncture = 2\n"))[0].contains("Give the hole a finer grid"));
-    assert!(warnings(&pair("level = 2\n")).is_empty(), "6.4 cells for the total mass");
-    assert!(warnings(&pair("level = 1\n"))[0].contains("the common horizon, total mass 1.6"));
+    assert!(warnings(&pair("level = 3\nbody = 2\n"))[0].contains("about 4.8 cells to the horizon's radius (puncture 2, mass 0.6;"));
+    assert!(warnings(&pair("level = 3\nbody = 2\n"))[0].contains("Give the hole a finer grid"));
+    assert!(warnings(&pair("level = 2\nbody = \"common\"\n")).is_empty(), "6.4 cells for the total mass");
+    assert!(warnings(&pair("level = 1\nbody = \"common\"\n"))[0].contains("the common horizon, total mass 1.6"));
 }

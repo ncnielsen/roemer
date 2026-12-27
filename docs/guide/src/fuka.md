@@ -71,9 +71,9 @@ checks that FUKA's data agree with it. The choices, matching FUKA's `eostype`:
 
 | FUKA's `eostype` | the run file |
 | --- | --- |
-| `Cold_PWPoly` (a piecewise polytrope) | `[fluid] eos = "…"` (a built-in fit) or `[fluid.eos] kind = "piecewise"` with `k0`, `gammas`, `densities`; `[fluid] gamma_th` |
-| `Cold_PWPoly` with one piece | `gamma` in `[initial_data]` (a Γ-law gas) |
-| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature` = FUKA's `T_beta` |
+| `Cold_PWPoly` (a piecewise polytrope) | `[fluid.eos] kind = "piecewise"` with `name` (a built-in fit) or `k0`, `gammas`, `densities`; and `gamma_th` |
+| `Cold_PWPoly` with one piece | `[fluid.eos] kind = "gamma_law"` with `gamma` |
+| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature_mev` = FUKA's `T_beta` |
 
 FUKA's `Cold_Table` (a cold, one-dimensional table in LORENE's format, e.g. `togashi.lorene`) has no counterpart
 here. Use the 3D table it was cut from instead, through GRHayL; FUKA's `eos/README.md` reports "excellent agreement"
@@ -153,18 +153,20 @@ inside it a flag and no value. The format is described in `tools/fuka-export/sin
 ## A run file
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 6.0
 points = 49
 levels = 5
 [grid.chains]
-from = 4
+first_level = 5
 common_points = 81
 points = 57
 [initial_data]
 kind = "fuka"
-file = "bns.values"        # what fuka-export writes (relative to where roemer runs)
+file = "bns.values"        # what fuka-export writes (relative to the run file's folder)
 eos_tolerance = 0.01       # the largest relative difference of FUKA's pressure from the evolution's
 # the stars' centres, as `fuka-export --centres ID.info` prints them
 [[initial_data.star_centre]]
@@ -172,24 +174,27 @@ position = [-15.2, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.2, 0.0, 0.0]
 [gauge]
-initial = "from-data"      # the default: lapse and shift from the data set; "one" or "pre-collapsed": that lapse, zero shift
+initial = "from_data"      # the default: lapse and shift from the data set; "one" or "pre_collapsed": that lapse, zero shift
 eta = 0.25                 # η·Δt ≤ 2 on the coarsest level (roemer check refuses the default 2 at this spacing)
-[fluid]
-eos = "sly"                # FUKA's Cold_PWPoly with the same pieces
-gamma_th = 1.8
 [fluid.atmosphere]
 rho_atm = 1e-11
+[fluid.eos]
+kind = "piecewise"
+name = "sly"               # FUKA's Cold_PWPoly with the same pieces
+gamma_th = 1.8
 [evolution]
 t_end = 5000.0
+[evolution.damping]
+kappa1 = 0.02
 ```
 
-With FUKA's `grhayl_eos_tabulated` data (the frontier reproduction's), `[fluid]` names the table instead:
+With FUKA's `grhayl_eos_tabulated` data (the frontier reproduction's), `[fluid.eos]` names the table instead:
 
 ```toml
 [fluid.eos]
 kind = "tabulated"
 table = "APRLDP.h5"        # the table FUKA used
-cold_temperature = 0.01    # FUKA's T_beta
+cold_temperature_mev = 0.01  # FUKA's T_beta
 ```
 
 Then:
@@ -216,7 +221,9 @@ the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
 Read the horizon on a `level` whose box reaches at least 1.5 times as far as the horizon: the search starts from a sphere larger than the horizon and finds nothing if that does not fit.
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "vacuum"
 [grid]
 spacing = 6.144
 points = 65
@@ -226,14 +233,16 @@ kind = "fuka_hole"
 file = "hole.values"       # what fuka-export writes
 horizon_radius = 0.541624  # the radius of FUKA's excision sphere (a wrong one is refused, and the right one named)
 mass = 1.0                 # optional: refuse a file with another Christodoulou mass ...
-spin = 0.84                # ... or another dimensionless spin (both to 1 part in 10⁴)
+dimensionless_spin = 0.84  # ... or another dimensionless spin (both to 1 part in 10⁴)
 # filling_order = 6        # see below
 [gauge]
-initial = "from-data"      # the default: FUKA's lapse and shift; "one" or "pre-collapsed": that lapse, zero shift
+initial = "from_data"      # the default: FUKA's lapse and shift; "one" or "pre_collapsed": that lapse, zero shift
 eta = 1.0
 [evolution]
 t_end = 100.0
 courant = 0.25
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "horizon"
 every = 1.0

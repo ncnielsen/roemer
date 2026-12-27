@@ -240,7 +240,7 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             let view = sys.view();
             for (i, sl) in slots.iter_mut().enumerate() {
                 if sl.obs.has_every_step() {
-                    let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                    let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, from: sl.from, series: &sl.series, index: i };
                     sl.obs.every_step(&mut cx).or_kind(crate::Error::numerics)?;
                 }
             }
@@ -252,7 +252,7 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             let view = sys.view();
             for (i, sl) in slots.iter_mut().enumerate() {
                 let t0 = Instant::now();
-                let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, from: sl.from, series: &sl.series, index: i };
                 if sl.obs.at_step(&mut sl.next, sl.every, &mut cx).or_kind(crate::Error::numerics)? {
                     env.times.add(&format!("observer {}", sl.kind), t0);
                 }
@@ -281,7 +281,7 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                 let view = sys.view();
                 let mut lines = Vec::new();
                 for (i, sl) in slots.iter_mut().enumerate() {
-                    let cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                    let cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, from: sl.from, series: &sl.series, index: i };
                     lines.extend(sl.obs.log_line(&cx));
                 }
                 for l in lines {
@@ -467,7 +467,7 @@ mod tests {
             let (out, ck) = (dir.join(format!("{at}.h5")), dir.join(format!("{at}.ckpt")));
             let spec = DriveSpec { checkpoint: Some(CkSpec { path: ck.clone(), minutes: 0.0, header: toml::Table::new(), keep_last: false }), stop_after: None, output: Some(out.clone()), t_end: 2.5 };
             let f = Fails { at, s: 0 };
-            let mut slots = [ObserverSlot { kind: "rows".into(), series: "rows".into(), every: 0.5, next: 0.0, layout: crate::run::SlotLayout::Next, obs: Box::new(f) }];
+            let mut slots = [ObserverSlot { kind: "rows".into(), series: "rows".into(), every: 0.5, from: 0.0, next: 0.0, layout: crate::run::SlotLayout::Next, obs: Box::new(f) }];
             let r = drive(&mut f.clone(), &mut slots, &mut [Box::new(f)], &mut env, &spec);
             let o = crate::run::output::RunOutput::read(&out).unwrap();
             assert_eq!(o.series("rows").unwrap().rows.len(), rows, "{at}");
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn an_end_before_the_start_is_refused() {
         use crate::run::runner::{run_with, RunOptions};
-        let file = |t_end: f64| crate::run::runfile::parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = {t_end}\n")).unwrap();
+        let file = |t_end: f64| crate::run::runfile::parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\n")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_end_{}", std::process::id()));
         run_with(&file(1.0), "flat", &dir.join("a"), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(4)), |_| {}).unwrap();
         let from = RunOptions::default().branch_from(Some(dir.join("a/checkpoints/flat.ckpt")));

@@ -35,7 +35,7 @@ mod relax;
 
 use crate::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
-use crate::run::registry::{keys::Keys, table::BOSON_STAR};
+use crate::run::registry::{keys::Keys, table::{BOSON_STAR, COMPLEX_SCALAR}};
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -739,12 +739,11 @@ impl BosonStarSpec {
 /// The checks of a run file's `[initial_data]` values, with `[initial_data] ` left out of the messages (the
 /// registry's parser puts `[initial_data] boson_star: ` in front).
 impl BosonStarSpec {
-    /// The `[initial_data]` table of `kind = "boson_star"` (without `kind`), its values checked: the registry's
-    /// [`crate::run::registry::InitialDataEntry`] has checked the keys and their types.
+    /// From the `[initial_data]` table of `kind = "boson_star"` (without `kind`) with the keys of `[complex_scalar]`.
     pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        let id = Keys::read(id, "initial_data", BOSON_STAR)?;
+        let id = Keys::read_with(id, "initial_data", [BOSON_STAR, COMPLEX_SCALAR])?;
         let potential = match id.word("potential") {
-            "self-interacting" => Potential::SelfInteracting { lambda: id.num("lambda") },
+            "self_interacting" => Potential::SelfInteracting { lambda: id.num("lambda") },
             "solitonic" => Potential::Solitonic { sigma0: id.num("sigma0") },
             _ => Potential::Mini,
         };

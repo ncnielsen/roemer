@@ -87,14 +87,14 @@ fn a_checkpoint_without_the_key_is_branched_and_not_resumed() {
     run(&off, &dir.join("run"), RunOptions::default(), Some(2));
     let on = parse(&f.text).unwrap();
     let refused = run_with(&on, equality::NAME, &dir.join("run"), &[], &RunOptions::default(), |_| {}).unwrap_err().to_string();
-    assert!(refused.contains("impose_algebraic_constraints") || refused.contains("numerics differ"), "{refused}");
+    assert!(refused.contains("[evolution] impose_algebraic_constraints was"), "{refused}");
     let from = equality::checkpoint_path(&dir.join("run"));
     run(&f.text, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
     assert_holds(&f, &Ended::read(&dir.join("branch")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `[evolution] ricci_gamma = "from-metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
+/// `[evolution] ricci_gamma = "from_metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
 /// the run, and a resume with the other form is refused by name, both ways; a branch is not.
 #[test]
 fn with_the_metrics_gamma_in_the_ricci_tensor() {

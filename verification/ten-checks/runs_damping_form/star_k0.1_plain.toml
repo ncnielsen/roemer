@@ -1,5 +1,8 @@
+# Converted from format 3; the file in format 3: commit ef7c88c2
 # Mark 1h of ../plan_repairs.md: one star with the constraint damping κ₁ and κ₁/α
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.8
 points = 33
@@ -7,6 +10,14 @@ levels = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0  # the default of 0.16, written out
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0  # the default of 0.16, written out
+[fluid.atmosphere]
+rho_atm = 1e-10  # the default of 0.16, written out
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 200.0
 dissipation = 0.1

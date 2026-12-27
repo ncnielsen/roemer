@@ -83,10 +83,10 @@ pub type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 pub const KEYS: &[KeySpec] = {
     use KeyType::*;
     &[
-        KeySpec::new("file", Text).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
         KeySpec::new("horizon_radius", Number).doc("the coordinate radius of FUKA's excision sphere, the apparent horizon").required().above(0.0).unit("L"),
         KeySpec::new("mass", Number).doc("the Christodoulou mass the file must have").or_computed("not checked").above(0.0).unit("L"),
-        KeySpec::new("spin", Number).doc("the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
+        KeySpec::new("dimensionless_spin", Number).doc("the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
         KeySpec::new("filling_order", Integer).doc("derivatives of the filling inside that are the data's at the horizon").or_whole(FILLING_ORDER).from(2.0).to(7.0),
     ]
 };
@@ -99,23 +99,17 @@ pub struct HoleSpec {
     pub mass: Option<f64>,
     pub spin: Option<f64>,
     pub filling_order: usize,
-    /// Lapse and shift from the data (`[gauge] initial = "from-data"`, the default).
+    /// Lapse and shift from the data (`[gauge] initial = "from_data"`, the default).
     pub gauge_from_data: bool,
 }
 
 impl HoleSpec {
-    /// From the `[initial_data]` table (without `kind`; `initial_gauge` put in by the parser if `[gauge] initial` is given).
+    /// From the `[initial_data]` table as the reader keeps it (without `kind`; with `gauge_from_data`).
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        // (`initial_gauge` is the parser's own, not a key of the table)
-        let gauge_from_data = t.get("initial_gauge").and_then(|v| v.as_str()) != Some("standard");
         let mut t = t.clone();
-        t.remove("initial_gauge");
-        t.remove("rho_atm");
+        let gauge_from_data = t.remove("gauge_from_data").and_then(|v| v.as_bool()).unwrap_or(true);
         let k = Keys::read(&t, "", KEYS)?;
-        if k.word("file").is_empty() {
-            return Err("file: the values file of fuka-export is needed".into());
-        }
-        Ok(Self { file: k.word("file").into(), horizon_radius: k.num("horizon_radius"), mass: k.opt_num("mass"), spin: k.opt_num("spin"), filling_order: k.int("filling_order"), gauge_from_data })
+        Ok(Self { file: k.word("file").into(), horizon_radius: k.num("horizon_radius"), mass: k.opt_num("mass"), spin: k.opt_num("dimensionless_spin"), filling_order: k.int("filling_order"), gauge_from_data })
     }
 
     /// The spec of a run file of this kind.
@@ -140,7 +134,7 @@ impl HoleSpec {
             return Err("[grid.adaptive]: the values are known only at the points of roemer fuka-points, so the boxes must be fixed: leave it out".into());
         }
         if rf.grid.periodic {
-            return Err("[grid] boundary = \"periodic\": the hole is alone in space; use \"radiative\"".into());
+            return Err("[boundary] kind = \"periodic\": the hole is alone in space; leave it out".into());
         }
         let holds = r.levels.last().into_iter().flatten().any(|b| {
             let (h, half) = (b.grid.h(), 0.5 * (b.grid.n() - 1) as f64 * b.grid.h());
