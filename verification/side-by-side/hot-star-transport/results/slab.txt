@@ -1,0 +1,21 @@
+0.018750_0 nu_e: L = 4.870, mean energy at infinity 24.9 MeV, black body there 7.85 at eta = 0.35, log rho = 11.84; absorption share at the edge of the light 0.76
+0.018750_0 anti-nu_e: L = 5.261, mean energy at infinity 26.5 MeV, black body there 8.53 at eta = 0.44, log rho = 12.66; absorption share at the edge of the light 0.35
+0.018750_0 nu_x (4): L = 3.027, mean energy at infinity 18.0 MeV, black body there 22.58 at eta = -0.00, log rho = 13.33; absorption share at the edge of the light 0.01
+0.009375_0 nu_e: L = 4.847, mean energy at infinity 25.0 MeV, black body there 7.49 at eta = 0.30, log rho = 11.80; absorption share at the edge of the light 0.76
+0.009375_0 anti-nu_e: L = 5.606, mean energy at infinity 26.6 MeV, black body there 7.08 at eta = 0.24, log rho = 12.53; absorption share at the edge of the light 0.36
+0.009375_0 nu_x (4): L = 3.052, mean energy at infinity 18.0 MeV, black body there 22.58 at eta = -0.00, log rho = 12.84; absorption share at the edge of the light 0.00
+0.004687_0 nu_e: L = 4.826, mean energy at infinity 25.0 MeV, black body there 7.68 at eta = 0.32, log rho = 11.82; absorption share at the edge of the light 0.76
+0.004687_0 anti-nu_e: L = 5.779, mean energy at infinity 26.7 MeV, black body there 5.72 at eta = 0.01, log rho = 12.34; absorption share at the edge of the light 0.39
+0.004687_0 nu_x (4): L = 3.056, mean energy at infinity 18.0 MeV, black body there 22.59 at eta = -0.00, log rho = 12.98; absorption share at the edge of the light 0.00
+0.002344_0 nu_e: L = 4.837, mean energy at infinity 25.0 MeV, black body there 7.59 at eta = 0.31, log rho = 11.81; absorption share at the edge of the light 0.76
+0.002344_0 anti-nu_e: L = 5.737, mean energy at infinity 26.7 MeV, black body there 5.54 at eta = -0.02, log rho = 12.31; absorption share at the edge of the light 0.39
+0.002344_0 nu_x (4): L = 3.058, mean energy at infinity 18.0 MeV, black body there 22.59 at eta = -0.00, log rho = 12.79; absorption share at the edge of the light 0.00
+0.001172_0 nu_e: L = 4.836, mean energy at infinity 25.0 MeV, black body there 7.54 at eta = 0.31, log rho = 11.81; absorption share at the edge of the light 0.76
+0.001172_0 anti-nu_e: L = 5.744, mean energy at infinity 26.7 MeV, black body there 5.63 at eta = -0.00, log rho = 12.33; absorption share at the edge of the light 0.39
+0.001172_0 nu_x (4): L = 3.059, mean energy at infinity 18.0 MeV, black body there 22.59 at eta = -0.00, log rho = 12.77; absorption share at the edge of the light 0.00
+0.004687_4 nu_e: L = 4.838, mean energy at infinity 25.0 MeV, black body there 7.49 at eta = 0.30, log rho = 11.80; absorption share at the edge of the light 0.76
+0.004687_4 anti-nu_e: L = 5.706, mean energy at infinity 26.6 MeV, black body there 6.10 at eta = 0.08, log rho = 12.40; absorption share at the edge of the light 0.38
+0.004687_4 nu_x (4): L = 3.053, mean energy at infinity 18.0 MeV, black body there 22.57 at eta = -0.00, log rho = 12.84; absorption share at the edge of the light 0.00
+0.004687_0 halved nu_e: L = 4.826, mean energy at infinity 25.0 MeV, black body there 7.68 at eta = 0.32, log rho = 11.82; absorption share at the edge of the light 0.76
+0.004687_0 halved anti-nu_e: L = 5.783, mean energy at infinity 26.7 MeV, black body there 5.72 at eta = 0.01, log rho = 12.34; absorption share at the edge of the light 0.39
+0.004687_0 halved nu_x (4): L = 3.058, mean energy at infinity 18.0 MeV, black body there 22.59 at eta = -0.00, log rho = 12.98; absorption share at the edge of the light 0.00

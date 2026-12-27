@@ -17,8 +17,8 @@ No repair follows from this here; this session has read GR1D's leakage and does 
 Question 1 is answered from these and from what each program does (section 4 of the hot star's plan), in section 6.
 
 ## 3. Two transports
-**M: GR1D 20837489 with its own two-moment transport** (O'Connor 2015), by settings alone: matter held still (`do_hydro = 0`), 18 energy groups, three species, its recommended table of opacities for LS220 (`NuLib_LS220_rho82_temp65_ye51_ng18_ns3_…_20141111.h5`), no scattering on electrons and no coupling of the energies in the first runs. Equal cells of 0.04, 0.02 and 0.01 (59, 30, 15 m) to 16, evolved until the light stands still. It finds its own lapse from the heated matter; the difference from ours is recorded. Its opacities are **not** the leakage's.
-**S: a solution of the transport equation with the leakage's own opacities,** written here (`tools/slab.py`): the outer part of the star as a flat layer in proper length, each energy by itself (red shift only at the end), 8 directions, elastic isotropic scattering, thermal emission by Kirchhoff's law, iterated until it stands still. The opacity is Roemer's, ∝ E². For ν_x the absorption follows from the free emission and is taken as the same for all energies: an estimate. Checked first against two exact results for an even layer: πB without scattering and √ε H(μ) B with it, to 1 %.
+**M: GR1D 20837489 with its own two-moment transport** (O'Connor 2015), by settings alone: matter held still (`do_hydro = 0`), 18 energy groups, three species, its recommended table of opacities for LS220 (`NuLib_LS220_rho82_temp65_ye51_ng18_ns3_…_20141111.h5`), no scattering on electrons and no coupling of the energies in the first runs. Equal cells of 0.04, 0.02 and 0.01 (59, 30, 15 m) to 24, evolved until the light stands still. It finds its own lapse from the heated matter; the difference from ours is recorded. Its opacities are **not** the leakage's.
+**S: a solution of the transport equation with the leakage's own opacities,** written here (`tools/slab.py`): the outer part of the star as a flat layer in proper length, each energy by itself (red shift only at the end), 8 directions, elastic isotropic scattering, thermal emission by Kirchhoff's law. The opacity is Roemer's, ∝ E². For ν_x the absorption follows from the free emission and is taken as the same for all energies: an estimate. Checked first against two exact results for an even layer: πB without scattering and √ε H(μ) B with it, to 1 %.
 S tells what the leakage aims at; M is another code's answer with better opacities.
 
 ## 4. Rules
@@ -35,3 +35,8 @@ The limits of the leakages are taken at their finest grid. No factor is fitted.
 ## 5. Predictions, and what is known
 **Known already:** a black sphere of 10 MeV and this size gives about 8.8·10⁵² erg/s for one species at η = 0 on the spot, times α² about 0.65: 5.7. Both leakages are above that for νₑ and ν̄ₑ, so both should be too bright there.
 **Expected:** νₑ and ν̄ₑ: Roemer nearer (90 %, 75 %). ν_x: scattering keeps it well under 4 · 5.7 = 23, but above Roemer's 2.2: GR1D nearer (75 %).
+
+## 6. Changes before any result of M, 27 December, 17:58
+S is finished, M runs. Changed since the plan:
+- **S solves all directions and the scattering at once** (Feautrier's form). The first version iterated cell by cell and was wrong for ν_x where a cell is optically thick: 4.58, 3.74, 3.74 on three grids. The new one passes the same two checks to 0.02 %.
+- **M: grid to 24 and not 16,** since the program looks for a core out to 30 km; settings given by phase, all alike; its simpler reconstruction (`tvd`), since with `ppm` the runs stop in the first steps, where the star starts without any neutrinos. Yₑ at least 0.0351, the edge of the table.
