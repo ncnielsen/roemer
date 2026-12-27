@@ -145,3 +145,19 @@ The repeat of check 5's coarse and middle grid gives its csv files byte by byte.
 - **Where, on the fine grid:** in A and B the constraint grows only in the outermost shell (+42 %, +30 %) and the one inside it (+6 %, +2 %), and at the hole not at all (below 0.1 %).
 - **C is not explained.** Its growth begins in the outermost shell and with the three-index and four-index constraints, at 180M. Whether its settings are meant for these data is still open.
 - **Starts, 22:09:** A stopped six times with the known memory error in the first second, before it computed anything; B began at its sixth start. A is started again after B, with up to 40 starts (`tools/run_third_A.sh`).
+
+## 13. The third run of B, and the answer: no conclusion, 27 December, 07:10
+B with 11 points an element ran to 1000M in 8.9 hours (`results/spectre_B_third.txt`). Growth of the gauge constraint outside 2.1M: **+13.4 %, unclear.** The third run decides, so **B is *unclear*, and by section 4 there is no conclusion without a further run, planned first,** whatever A gives: the only row left asked for *grows* in all three.
+
+![The constraint against time, both codes](results/growth.png)
+
+**What the numbers show, outside the rules**
+- **In SpECTRE the constraint grows only at the outer edge, on all grids** (outermost shell of B: +490 %, +30 %, +30 %), and at the hole not at all. In ours on the middle grid it begins at the hole.
+- **The finest grid does not end the growth, it delays it.** The error of the metric in B rises like an exponential at the end on every grid, by a factor e in 109M (coarse), about 190M (fine) and 80M (finest, 800M to 980M); on the finest it starts from 7·10⁻¹⁰ and reaches 4·10⁻⁸. After 900M the constraint of the finest run turns upwards too. That the fine and the finest run both give 13.4 % is therefore a coincidence and no sign that they have converged.
+- **So the window of 1000M is too short for the finest grid.** It looks as if the word would be *grows* some time later. That is a guess.
+- The level is another matter: 2·10⁻¹⁰ there, 5·10⁻⁵ to 4·10⁻⁴ by shell in ours; the two codes weigh their integrals differently, so only the size of the gap means something.
+
+![The constraint on the plane y = 0; the colours of the two rows are different](results/maps.png)
+
+**A's third run is put behind the known binary.** It started at 07:01 (its ninth start) and I stopped it after 78 seconds, before anything but the first horizon was written: it can no longer change the answer, and the processor is wanted for black holes' accuracy first. It starts again, from nothing, when GR-Athena++ is done (`tools/run_third_A_last.sh`).
+**What a further run could be** (not planned yet): B with 11 points, on to about 1500M. If it grows there, that would speak for a growth of the equations with these data and this edge, and not of our program alone.
