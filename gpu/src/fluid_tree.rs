@@ -1517,23 +1517,8 @@ impl GpuFluidTree {
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step` (a failure in a box
     /// names it: `numerical_relativity::Error::in_box`).
     pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.step_in_order(dt, false)
-    }
-
-    /// The same in the order written by hand, for the comparison with the list.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.step_in_order(dt, true)
-    }
-
-    fn step_in_order(&mut self, dt: f64, by_hand: bool) -> numerical_relativity::Result<()> {
         self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
-        if by_hand {
-            // (level 0's own step runs from 0 to 1)
-            self.advance(0, 0, dt, 0.0, 1.0)?;
-        } else {
-            self.step_by_list(dt)?;
-        }
+        self.step_by_list(dt)?;
         // the boxes' budgets into the run's, in (level, index) order (FluidTree's collect_budget)
         let t = self.t;
         for b in self.boxes.iter_mut().flatten() {
@@ -1555,13 +1540,6 @@ impl GpuFluidTree {
         }
         self.t += dt;
         Ok(())
-    }
-
-    fn children(&self, l: usize, i: usize) -> Vec<usize> {
-        match self.boxes.get(l + 1) {
-            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
-            None => Vec::new(),
-        }
     }
 
     /// The recovery's flags after a step of box (l, i): a failed recovery inside the matter is an error (the first
@@ -1935,49 +1913,6 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// One TVD RK3 step of box (l, i) covering parent times s0 .. s0 + ds (refined boxes), in the order written by hand.
-    fn rk3_box(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
-        // (the MC prolongation takes the metric before it fills)
-        let early = l > 0 && self.prolong_mode == 1;
-        if l > 0 {
-            if early {
-                self.take_metric(l, i)?;
-            }
-            self.fill_cells(l, i, s0)?;
-        }
-        self.begin(l, i)?;
-        for stage in 0..matter::STAGES {
-            if stage > 0 {
-                self.keep_stage(l, i)?;
-            }
-            if !early {
-                self.take_metric(l, i)?;
-            }
-            self.rates(l, i, dt)?;
-            self.add_fluxes(l, i, matter::flux_weight(stage, dt))?;
-            self.combine(l, i, stage, dt)?;
-            let sp = s0 + matter::NODES[stage + 1] * ds;
-            if l > 0 {
-                self.band(l, i, sp)?;
-            }
-            if stage + 1 == matter::STAGES {
-                self.end_spacetime(l, i)?;
-            }
-            if l > 0 {
-                if early {
-                    self.take_metric(l, i)?;
-                }
-                self.fill_cells(l, i, sp)?;
-            } else {
-                self.outer_field()?;
-            }
-        }
-        if !early {
-            self.take_metric(l, i)?;
-        }
-        self.update_primitives(l, i)
-    }
-
     /// `CellFluid::update_primitives` of box (l, i), then the recovery's flags.
     fn update_primitives(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
@@ -2189,17 +2124,6 @@ impl GpuFluidTree {
             unsafe { kb.launch(blocks(1)) }.map_err(err)?;
         }
         Ok(())
-    }
-
-    /// The radiation's step of box (l, i) over `dt`, in the order written by hand.
-    fn m1_box(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
-        self.take_metric(l, i)?;
-        self.fill_rad(l, i, false, s0)?;
-        self.first_substep(l, i, dt)?;
-        self.fill_rad(l, i, true, s0 + 0.5 * ds)?;
-        self.second_substep(l, i, dt)?;
-        self.fill_rad(l, i, false, s0 + ds)?;
-        self.close_radiation(l, i, dt)
     }
 }
 
