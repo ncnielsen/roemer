@@ -16,7 +16,7 @@ pub(crate) fn one_card_step(t: &mut GpuRefinedTree, clock: &mut Clock, dt: f64, 
             Op::Finish { .. } if p.impose_algebraic_constraints => Some("algebraic constraints"),
             Op::Keep { .. } | Op::Hand { .. } => Some("copies of whole states"),
             Op::Inject { .. } => Some("restriction"),
-            Op::Begin { .. } | Op::Rates { .. } | Op::Edge { .. } | Op::Finish { .. } | Op::Release { .. } => None,
+            _ => None,
         };
         match part {
             Some(part) => clock.time(op.of().level, part, &mut boxes, |b| carry_out(op, &plan, dt, b, &mut rates), |b| b.tree.synchronize())?,

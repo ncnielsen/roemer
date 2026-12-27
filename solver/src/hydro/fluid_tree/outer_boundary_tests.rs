@@ -5,6 +5,7 @@
 //! verification/frontier-bns/results/magnetised_star.
 
 use super::*;
+use crate::hydro::mhd::OuterPotential;
 use crate::hydro::eos::GammaLaw;
 use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::mhd::MhdParams;

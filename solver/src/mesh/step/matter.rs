@@ -18,6 +18,11 @@ pub fn mean(stage: usize, dt: f64) -> (f64, f64, f64) {
     [(1.0, 0.0, dt), (0.75, 0.25, 0.25 * dt), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt)][stage]
 }
 
+/// v ← a·x + b·v + c·k.
+pub(crate) fn combine(v: &mut [f64], (a, b, c): (f64, f64, f64), x: &[f64], k: &[f64]) {
+    v.iter_mut().zip(x).zip(k).for_each(|((v, x), k)| *v = a * x + b * *v + c * k);
+}
+
 /// What the fluxes of `stage` count over a step of `dt`.
 pub fn flux_weight(stage: usize, dt: f64) -> f64 {
     [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt][stage]

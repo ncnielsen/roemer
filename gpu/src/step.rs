@@ -68,6 +68,7 @@ pub(crate) fn carry_out(op: &Op, plan: &Plan, dt: f64, boxes: &mut impl CardBoxe
         Op::Hand { b } => boxes.hand(b, plan.parent(b)),
         Op::Inject { b } => boxes.inject(b, plan.parent(b)),
         Op::Release { b } => boxes.release(b),
+        _ => Err("this belongs to a star's step, which has an executor of its own".into()),
     };
     done.map_err(|e| format!("{op:?}: {e}"))
 }

@@ -181,6 +181,7 @@ fn with_copies(scheme: &SchemePlan, facts: &Facts) -> Vec<Op> {
                 owed[level - 1] = facts.crossing[level];
             }
             Scheme::Release { .. } => ops.push(Op::Release { level }),
+            _ => unreachable!("the scheme here is always that of the vacuum"),
         }
     }
     if owed[0] {

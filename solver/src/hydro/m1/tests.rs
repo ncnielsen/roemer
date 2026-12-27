@@ -63,8 +63,7 @@ impl Slab {
                     }
                 }
             };
-            let r = step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], None, dt, &mut f);
-            fallbacks += r.fallbacks;
+            fallbacks += step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], dt, &mut f);
             self.rad = rad;
             self.chi = chi;
         }
