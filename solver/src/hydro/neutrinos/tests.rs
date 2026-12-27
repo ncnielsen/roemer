@@ -510,11 +510,12 @@ pub(super) fn lost_equals_carried(lk: Leakage) {
 /// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
 /// leakage_with_a_real_table -- --ignored --nocapture`): a hot neutron star, the 1.5 M_sun TOV star of the table's
 /// cold slice (8 × 10¹⁴ g/cm³) heated to T = 10 MeV (Y_e of the cold slice) above 10¹⁰ g/cm³, on one level (h = 0.6)
-/// and on two (h = 0.6, 0.3): its optical depths (converged), luminosities and mean energies. Checks: the
-/// luminosities of the two grids agree within 25 % (the city-block paths and the surface's resolution), the
-/// interior is opaque (τ_νe > 10 at the centre), and the mean energies lie between 2T and 4T (thermal neutrinos of
-/// small degeneracy have ⟨E⟩ = T F₃/F₂ ≈ 3.15 T; the star is isothermal, so there is no hierarchy of
-/// neutrinosphere temperatures to test).
+/// and on two (h = 0.6, 0.3). These grids do not resolve the layer that the neutrinos leave, about 0.15 thick: the luminosities
+/// are far below their limit for zero spacing (ν_e at h = 0.6: 13 % of it) and those of the two grids need not agree. That they converge is
+/// `star_tests`' matter (`verification/neutrino-leakage-convergence/`). Checks, of what a coarse grid can show: the interior is opaque
+/// (τ_νe > 10 at the centre); the mean energies lie between 2T and 4T (thermal neutrinos of small degeneracy have
+/// ⟨E⟩ = T F₃/F₂ ≈ 3.15 T); and the coarse cells outside the fine box, where the star sticks out of it, emit the same on both grids
+/// (its cold surface is bound, with τ < 0, and must survive the averaging of the fine level).
 #[test]
 #[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path"]
 fn leakage_with_a_real_table() {
@@ -545,7 +546,7 @@ fn leakage_with_a_real_table() {
             r.kappa[5] / LENGTH_UNIT_CGS
         );
     }
-    let mut lums = Vec::new();
+    let (mut lums, mut outside) = (Vec::new(), Vec::new());
     for levels in [1, 2] {
         let boxes = if levels == 1 { vec![vec![(41, 0.6, [0.0; 3])]] } else { vec![vec![(41, 0.6, [0.0; 3])], vec![(41, 0.3, [0.0; 3])]] };
         let mut tree = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
@@ -582,13 +583,21 @@ fn leakage_with_a_real_table() {
         );
         assert!(tau_c[0] > 10.0);
         lums.push(l);
+        let em: Vec<_> = ft.fluids.iter().map(|lv| emission(&lv[0], &p)).collect();
+        outside.push([0, 1, 2].map(|k| {
+            ft.composite_sum_at(|l, i, q, vol| {
+                let far = ft.fluids[l][i].centre_of(q).iter().any(|x| x.abs() > 5.5);
+                if far { em[l][q][k] * vol } else { 0.0 }
+            })
+        }));
+        println!("  outside the fine box: L = {:.5e} {:.5e} {:.5e} erg/s", outside.last().unwrap()[0], outside.last().unwrap()[1], outside.last().unwrap()[2]);
         // the same star with both nucleons' final states blocked, for the record
         ft.enable_leakage(Leakage { both_nucleons: true, ..Default::default() }).unwrap();
         let b = ft.luminosities(false);
         println!("  both nucleons blocked, over the above: L {:.4} {:.4} {:.4}, number {:.4} {:.4} {:.4}; net lepton number carried off (N_nue - N_anue) {:.4e} -> {:.4e} 1/s", b[0] / l[0], b[1] / l[1], b[2] / l[2], b[3] / l[3], b[4] / l[4], b[5] / l[5], l[3] - l[4], b[3] - b[4]);
     }
     for k in 0..3 {
-        assert!((lums[1][k] / lums[0][k] - 1.0).abs() < 0.25, "species {k}: {} vs {}", lums[0][k], lums[1][k]);
+        assert!(outside[0][k] > 0.3 * lums[0][k] && (outside[1][k] / outside[0][k] - 1.0).abs() < 1e-5, "species {k}, outside the fine box: {} vs {}", outside[0][k], outside[1][k]);
     }
     for l in &lums {
         for k in 0..3 {
