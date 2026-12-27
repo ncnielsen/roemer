@@ -16,6 +16,7 @@ use crate::spacetime::z4c::{
 };
 use crate::spacetime::matter::MAX_MATTER_FIELDS;
 use crate::spacetime::oplist::{Strides, LANES, PART};
+use crate::spacetime::weyl;
 use crate::spacetime::z4c_rates::{self, Numbers, Options, RowRates, Sources, SOURCES};
 use rayon::prelude::*;
 
@@ -930,26 +931,8 @@ impl Z4cGrid {
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
-        let n = self.cube();
-        // physical K_ij everywhere
-        let kphys: Vec<[f64; 6]> = (0..n * n * n).into_par_iter().map(|p| self.k_physical(p * self.stride)).collect();
-        let inner = self.interior();
-        let (lo, hi) = (inner.start + 2, inner.end - 2);
-        let mut out = vec![0.0; n * n * n * 12];
-        out.par_chunks_mut(n * n * 12).enumerate().for_each(|(ix, slab)| {
-            if ix < lo || ix >= hi {
-                return;
-            }
-            for iy in lo..hi {
-                for iz in lo..hi {
-                    let (e, bw) = self.weyl_point(ix, iy, iz, |x, y, z| kphys[(x * n + y) * n + z]);
-                    let o = (iy * n + iz) * 12;
-                    slab[o..o + 6].copy_from_slice(&e);
-                    slab[o + 6..o + 12].copy_from_slice(&bw);
-                }
-            }
-        });
-        out
+        let at = self.weyl_range();
+        weyl::of_cube(&self.data, self.stride, self.cube(), self.h, [at.start, at.end])
     }
 
     /// Where the metric lies in [`Self::raw`], for [`crate::analysis::psi4::sample_psi4`].
@@ -967,63 +950,26 @@ impl Z4cGrid {
     /// output on a plane or a thinned grid.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn weyl_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6]) {
-        self.weyl_point(ix, iy, iz, |x, y, z| self.k_physical(self.base(x, y, z)))
-    }
-
-    /// The physical extrinsic curvature K_ij = Ã_ij/χ + γ̃_ij K/(3χ) of the point whose data start at `b`.
-    fn k_physical(&self, b: usize) -> [f64; 6] {
-        let u = &self.data[b..b + F];
-        let chi = u[Z_CHI];
-        let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
-        std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
-    }
-
-    /// E_ij, B_ij at (ix, iy, iz), with K_ij of any point from `kphys(x, y, z)`.
-    fn weyl_point(&self, ix: usize, iy: usize, iz: usize, kphys: impl Fn(usize, usize, usize) -> [f64; 6]) -> ([f64; 6], [f64; 6]) {
-        let h = self.h;
-        let b = self.base(ix, iy, iz);
-        let u = &self.data[b..b + F];
-        let chi = u[Z_CHI];
-        let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
-        let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
-        let mut dchi = [0.0; 3];
-        let mut ddchi = [0.0; 9];
-        let mut dgt = [[0.0; 6]; 3];
-        let mut ddgt = [[0.0; 6]; 9];
-        let mut dgam = [[0.0; 3]; 3];
-        let mut dk = [[0.0; 6]; 3];
-        for k in 0..3 {
-            dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
-            for c in 0..6 {
-                dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+        let near = |o: [isize; 3]| {
+            &self.data[self.base(ix.wrapping_add_signed(o[0]), iy.wrapping_add_signed(o[1]), iz.wrapping_add_signed(o[2]))..][..F]
+        };
+        // K_ij at the points along each axis whose differences are taken
+        const R: isize = weyl::REACH as isize;
+        let k_ij: [[[f64; 6]; 2 * weyl::REACH + 1]; 3] = std::array::from_fn(|a| {
+            std::array::from_fn(|i| {
+                let u = near(std::array::from_fn(|b| if a == b { i as isize - R } else { 0 }));
+                weyl::k_physical(|f| u[f])
+            })
+        });
+        let at = |f: usize, o: [isize; 3]| match weyl::EVOLVED.get(f) {
+            Some(&e) => near(o)[e],
+            None => {
+                let a = o.iter().position(|&k| k != 0).unwrap_or(0);
+                k_ij[a][(o[a] + R) as usize][f - weyl::EVOLVED.len()]
             }
-            for i in 0..3 {
-                dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
-            }
-            for l in 0..3 {
-                ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
-                for c in 0..6 {
-                    ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
-                }
-            }
-            let kat = |s: isize| {
-                let (x, y, z) = self.shifted(ix, iy, iz, k, s);
-                kphys(x, y, z)
-            };
-            let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
-            for c in 0..6 {
-                dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
-            }
-        }
-        let ricci = crate::spacetime::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
-        let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
-        let mut dgamma = [[0.0; 6]; 3];
-        for k in 0..3 {
-            for c in 0..6 {
-                dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
-            }
-        }
-        crate::analysis::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys(ix, iy, iz), &dk)
+        };
+        let v = weyl::e_and_b(at, self.h);
+        (std::array::from_fn(|c| v[c]), std::array::from_fn(|c| v[6 + c]))
     }
 
     /// ADM mass from the surface integral on a coordinate sphere of radius

@@ -52,8 +52,10 @@ mod hip;
 mod emulate;
 mod algebraic;
 mod stages;
+mod weyl;
 mod step;
 use stages::Stages;
+use weyl::Weyl;
 /// Modules without a promise: public with the feature `internals`, else for this crate alone.
 macro_rules! internals {
     ($(mod $m:ident;)*) => { $(
@@ -847,8 +849,7 @@ pub struct GpuZ4c {
     acc: Option<CudaSlice<f64>>,
     face: Option<CudaSlice<f64>>,
     rk4_band_fn: CudaFunction,
-    kphys_fn: CudaFunction,
-    weyl_fn: CudaFunction,
+    weyl_fns: Weyl,
     sample_fn: CudaFunction,
     sample_metric_fn: CudaFunction,
     impose_fn: CudaFunction,
@@ -907,7 +908,7 @@ pub(crate) const LSRK_B: [f64; 5] = [
 
 /// Physical K_ij and the Weyl fields of state `u` into `buf` ([K 6 × npts | Weyl 12 × npts]).
 #[allow(clippy::too_many_arguments)]
-fn weyl_into(gpu: &Gpu, kphys_fn: &CudaFunction, weyl_fn: &CudaFunction, u: &CudaSlice<f64>, n: usize, h: f64, buf: &mut CudaSlice<f64>) -> Result<(), String> {
+fn weyl_into(gpu: &Gpu, kernels: &Weyl, u: &CudaSlice<f64>, n: usize, h: f64, buf: &mut CudaSlice<f64>) -> Result<(), String> {
     let npts = n * n * n;
     let e = |e: device::DriverError| format!("{e:?}");
     assert!(buf.len() >= 18 * npts, "Weyl scratch needs 18 fields");
@@ -916,13 +917,14 @@ fn weyl_into(gpu: &Gpu, kphys_fn: &CudaFunction, weyl_fn: &CudaFunction, u: &Cud
     let mut wy = rest.slice_mut(0..12 * npts);
     // the kernel writes the interior only; outside it the fields are zero (as on the CPU)
     gpu.stream.memset_zeros(&mut wy).map_err(e)?;
-    let mut b = gpu.stream.launch_builder(kphys_fn);
+    let [kphys_fn, weyl_fn] = kernels.kernels()?;
+    let mut b = gpu.stream.launch_builder(&kphys_fn);
     b.arg(u).arg(&mut kp).arg(&ni);
     unsafe { b.launch(blocks(npts)) }.map_err(e)?;
     let kpv = kp.as_view();
     let (lo, hi) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
     let m = (hi - lo).max(0) as usize;
-    let mut b = gpu.stream.launch_builder(weyl_fn);
+    let mut b = gpu.stream.launch_builder(&weyl_fn);
     b.arg(u).arg(&kpv).arg(&mut wy).arg(&ni).arg(&lo).arg(&hi).arg(&h);
     let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
     unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
@@ -1002,9 +1004,9 @@ impl GpuZ4c {
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let f = gpu.load(&src, &["z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
-        let stages = Stages::new(&gpu.ctx, &src);
-        Self::build(gpu, f, stages, n, h, nf, point_major, storage)
+        let f = gpu.load(&src, &["z4c_rhs_band", "axpy_to", "axpy_inplace", "sample_nodes", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
+        let (stages, weyl) = (Stages::new(&gpu.ctx, &src), Weyl::new(&gpu.ctx, false));
+        Self::build(gpu, f, stages, weyl, n, h, nf, point_major, storage)
     }
 
     /// Another grid (e.g. a refined level) on the same context and stream as `self`, with the same
@@ -1015,18 +1017,16 @@ impl GpuZ4c {
             self.band_fn.clone(),
             self.axpy_to.clone(),
             self.axpy_inplace.clone(),
-            self.kphys_fn.clone(),
-            self.weyl_fn.clone(),
             self.sample_fn.clone(),
             self.rk4_band_fn.clone(),
             self.sample_metric_fn.clone(),
             self.impose_fn.clone(),
         ];
-        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, self.stages.clone(), n, h, self.nf, point_major, storage)
+        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, self.stages.clone(), self.weyl_fns.clone(), n, h, self.nf, point_major, storage)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn build(gpu: Gpu, f: Vec<CudaFunction>, stages: Stages, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+    fn build(gpu: Gpu, f: Vec<CudaFunction>, stages: Stages, weyl: Weyl, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let npts = n * n * n;
         let e = |e: device::DriverError| format!("{e:?}");
@@ -1053,12 +1053,11 @@ impl GpuZ4c {
             y0: None,
             acc: None,
             face: None,
-            rk4_band_fn: f[6].clone(),
-            kphys_fn: f[3].clone(),
-            weyl_fn: f[4].clone(),
-            sample_fn: f[5].clone(),
-            sample_metric_fn: f[7].clone(),
-            impose_fn: f[8].clone(),
+            rk4_band_fn: f[4].clone(),
+            weyl_fns: weyl,
+            sample_fn: f[3].clone(),
+            sample_metric_fn: f[5].clone(),
+            impose_fn: f[6].clone(),
             storage,
             scratch: None,
             du,
@@ -1243,7 +1242,7 @@ impl GpuZ4c {
 
     fn weyl_s(&mut self) -> Result<(), String> {
         let npts = self.n * self.n * self.n;
-        let Self { gpu, kphys_fn, weyl_fn, u, n, h, storage, scratch, du, .. } = self;
+        let Self { gpu, weyl_fns, u, n, h, storage, scratch, du, .. } = self;
         let buf = match storage {
             Storage::Rk4 => {
                 if scratch.is_none() {
@@ -1254,13 +1253,13 @@ impl GpuZ4c {
             Storage::LowStorage => du.as_mut().unwrap(),
             Storage::StateOnly => return Err("StateOnly: use weyl_with".into()),
         };
-        weyl_into(gpu, kphys_fn, weyl_fn, u, *n, *h, buf)
+        weyl_into(gpu, weyl_fns, u, *n, *h, buf)
     }
 
     /// The Weyl fields of the current state into an external scratch buffer (≥ 18 × npts).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn weyl_with(&self, buf: &mut CudaSlice<f64>) -> Result<(), String> {
-        weyl_into(&self.gpu, &self.kphys_fn, &self.weyl_fn, &self.u, self.n, self.h, buf)
+        weyl_into(&self.gpu, &self.weyl_fns, &self.u, self.n, self.h, buf)
     }
 
     fn weyl_buf(&self) -> Result<&CudaSlice<f64>, String> {
@@ -1484,8 +1483,7 @@ pub struct RamExpansionZ4c {
     slab: usize,
     stages: Stages,
     update_fn: CudaFunction,
-    kphys_fn: CudaFunction,
-    weyl_fn: CudaFunction,
+    weyl_fns: Weyl,
     impose_fn: CudaFunction,
     radpower: Option<f64>,
     /// NewRad weights over the whole grid (n³ on the GPU).
@@ -1553,7 +1551,7 @@ impl RamExpansionZ4c {
             Some(s) => s.clone(),
             None => default_z4c_source(),
         };
-        let f = gpu.load(&src, &["lsrk_update_slab", "kphys_slab", "weyl_slab", algebraic::KERNEL])?;
+        let f = gpu.load(&src, &["lsrk_update_slab", algebraic::KERNEL])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
         let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
@@ -1578,9 +1576,8 @@ impl RamExpansionZ4c {
         Ok(Self {
             stages: Stages::new(&gpu.ctx, &src),
             update_fn: f[0].clone(),
-            kphys_fn: f[1].clone(),
-            weyl_fn: f[2].clone(),
-            impose_fn: f[3].clone(),
+            weyl_fns: Weyl::new(&gpu.ctx, true),
+            impose_fn: f[1].clone(),
             gpu,
             n,
             h,
@@ -1728,16 +1725,17 @@ impl RamExpansionZ4c {
         if self.weyl.len() != 12 * n * nn {
             self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
         }
+        let [kphys_fn, weyl_fn] = self.weyl_fns.kernels()?;
         let ni = n as i32;
         let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(SLAB_HALO), (sb + SLAB_HALO).min(n));
             Self::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf[0], n, self.nf, lo, hi)?;
             let (ux0, unx, dx0, dnx) = (lo as i32, (hi - lo) as i32, sa as i32, (sb - sa) as i32);
-            let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
+            let mut l = self.gpu.stream.launch_builder(&kphys_fn);
             l.arg(&self.ubuf[0]).arg(&mut self.kpbuf).arg(&ni).arg(&unx);
             unsafe { l.launch(blocks((hi - lo) * nn)) }.map_err(e)?;
-            let mut l = self.gpu.stream.launch_builder(&self.weyl_fn);
+            let mut l = self.gpu.stream.launch_builder(&weyl_fn);
             l.arg(&self.ubuf[0]).arg(&self.kpbuf).arg(&ux0).arg(&unx).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
@@ -1818,8 +1816,7 @@ pub struct RamExpansionLinear {
     update_fn: CudaFunction,
     image_fn: CudaFunction,
     gam_fn: CudaFunction,
-    kphys_fn: CudaFunction,
-    weyl_fn: CudaFunction,
+    weyl_fns: Weyl,
     w: CudaSlice<f64>,
     /// Host state and work array, field-major (26 fields).
     u: Pinned,
@@ -1847,8 +1844,8 @@ impl RamExpansionLinear {
         let smax = (slab + 3).min(n);
         let nn = n * n;
         let gpu = Gpu::new()?;
-        let src = linear_source();
-        let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
+        let src = linear_source(true);
+        let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab"])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
         let zf = numerical_relativity::spacetime::z4c::Z4C_FIELDS;
@@ -1869,8 +1866,7 @@ impl RamExpansionLinear {
             update_fn: f[1].clone(),
             image_fn: f[2].clone(),
             gam_fn: f[3].clone(),
-            kphys_fn: f[4].clone(),
-            weyl_fn: f[5].clone(),
+            weyl_fns: Weyl::new(&gpu.ctx, true),
             gpu,
             n,
             h,
@@ -1968,6 +1964,7 @@ impl RamExpansionLinear {
         if self.image.len() != zf * n * nn {
             self.image = Pinned::new(&self.gpu, zf * n * nn)?;
         }
+        let [kphys_fn, weyl_fn] = self.weyl_fns.kernels()?;
         let ni = n as i32;
         let (lo_i, hi_i) = ((BAND + 2) as i32, (n - BAND - 2) as i32);
         for (sa, sb) in self.slabs() {
@@ -1984,11 +1981,11 @@ impl RamExpansionLinear {
             let mut l = self.gpu.stream.launch_builder(&self.gam_fn);
             l.arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&gx0).arg(&gx1).arg(&ni).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: ((mx * nn).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
-            let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
+            let mut l = self.gpu.stream.launch_builder(&kphys_fn);
             l.arg(&self.zbuf).arg(&mut self.kpbuf).arg(&ni).arg(&nxl);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
             let (dx0, dnx) = (sa as i32, (sb - sa) as i32);
-            let mut l = self.gpu.stream.launch_builder(&self.weyl_fn);
+            let mut l = self.gpu.stream.launch_builder(&weyl_fn);
             l.arg(&self.zbuf).arg(&self.kpbuf).arg(&x0).arg(&nxl).arg(&mut self.wybuf).arg(&dx0).arg(&dnx).arg(&ni).arg(&lo_i).arg(&hi_i).arg(&self.h);
             unsafe { l.launch(LaunchConfig { grid_dim: (((sb - sa) * nn).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let s = self.wybuf.slice(0..12 * (sb - sa) * nn);
@@ -3283,9 +3280,9 @@ mod z4c_tests {
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
 pub(crate) const LINEAR_SRC: &str = include_str!("linear.cu");
 
-/// The kernel program of the linear code.
-pub(crate) fn linear_source() -> String {
-    format!("{}\n{LINEAR_SRC}", default_z4c_source())
+/// The kernel program of the linear code; `slab`: for slabs of a grid that the host keeps.
+pub(crate) fn linear_source(slab: bool) -> String {
+    format!("{}\n{}{LINEAR_SRC}", default_z4c_source(), if slab { "#define LINEAR_SLAB\n" } else { "" })
 }
 
 /// Fields per point of `numerical_relativity::spacetime::linear::LinearGrid`.
@@ -3331,7 +3328,7 @@ impl GpuLinear {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
         let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
         let z = GpuZ4c::with_storage(n, h, numerical_relativity::spacetime::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::spacetime::z4c::Z4C_FIELDS], zs)?;
-        let src = linear_source();
+        let src = linear_source(false);
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;

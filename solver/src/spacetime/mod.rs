@@ -18,7 +18,8 @@
 //! - [`hyperboloidal`]: the wave equation on slices that reach null infinity (*experimental*).
 
 mod oplist;
-mod real;
+pub(crate) mod real;
+mod weyl;
 mod z4c_rates;
 pub mod hyperboloidal;
 pub mod matter;

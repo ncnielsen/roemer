@@ -499,10 +499,16 @@ impl OpList {
         let o = order(&fast, FAST);
         CardText {
             fast: print(&fast, &o, names),
-            exact: print(&plain, &order(&plain, Order::ByOutput), names),
+            exact: self.exact_text(names),
             exact_in_pieces: print_in_pieces(&early, &order(&early, FAST), names),
             sizes: (fast.cost(), alive(&fast, &o)),
         }
+    }
+
+    /// [`CardText::exact`] alone.
+    pub fn exact_text(&self, names: &Names) -> String {
+        let plain = Lines::plain(self);
+        print(&plain, &order(&plain, Order::ByOutput), names)
     }
 }
 

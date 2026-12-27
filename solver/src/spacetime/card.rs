@@ -1,7 +1,8 @@
-//! The spacetime's equations as a function for a graphics card, printed from the one text of them that the processor uses too
-//! (`z4c_rates`).
+//! The spacetime's equations as functions for a graphics card, printed from the one text of them that the processor uses too
+//! (`z4c_rates`, `weyl`).
 
 use super::oplist::card_text::{Names, HELPERS};
+use super::weyl;
 use super::z4c::Z4C_FIELDS;
 pub use super::z4c_rates::Options;
 use super::z4c_rates::{write_down, SOURCES};
@@ -65,4 +66,24 @@ for (int f = 0; f < {all}; f++) rv_out[f] = rv[f];
         );
         Self { source, operations: text.sizes.0, alive: text.sizes.1 }
     }
+}
+
+/// `k_physical_point` and `weyl_point` of the kernels (`gpu/src/weyl.cu`): K_ij, and E_ij and B_ij of the Weyl tensor. Every division is one, as in
+/// the equations: they are computed only for waves and output, so a quicker text with a second one for far numbers is not worth its compilation.
+pub fn weyl_functions() -> String {
+    let field = |k: usize, of: &str, number: usize| format!("const double* __restrict__ f{k} = {of} + {number} * npl + pl;\n");
+    let whole: String = (0..Z4C_FIELDS).map(|f| field(f, "u", f)).collect();
+    let read: String = (0..weyl::READS).map(|k| weyl::EVOLVED.get(k).map_or_else(|| field(k, "kp", k - weyl::EVOLVED.len()), |&f| field(k, "u", f))).collect();
+    format!(
+        "__device__ void k_physical_point(const double* __restrict__ u, double* __restrict__ kp, long long npl, long long pl) {{
+{whole}double rv[6];
+{}for (int c = 0; c < 6; c++) kp[c * npl + pl] = rv[c];
+}}
+__device__ void weyl_point(const double* __restrict__ u, const double* __restrict__ kp, long long npl, long long pl, const long long* S, double h, double* rv) {{
+const int sx = (int)S[0], sy = (int)S[1];
+{read}{}}}
+",
+        weyl::write_down_k().exact_text(&Names { params: &[] }),
+        weyl::write_down().exact_text(&Names { params: &["h"] }),
+    )
 }

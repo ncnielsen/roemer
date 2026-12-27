@@ -62,6 +62,12 @@ All notable changes are recorded here. The format follows
   They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
   - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).
   - *Tested:* the sweeps against closed formulas in two spheres, and, with a table, cells along the radius against an integral (`verification/neutrino-leakage-convergence/`).
+- **The processor computes the Weyl fields, from which Ψ₄ is taken, about ten times faster.** E_ij, B_ij and the Ricci tensor in them are carried out as the step is, for up to 64 neighbouring points at a time.
+  - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
+  - *What changes:* no value of any run; they are the same to the last bit.
+- **A card's kernels for the Weyl fields are printed from the same text,** and are compiled when a run first asks for waves. A run without waves starts a little sooner; one with waves waits up to 15 % longer for the compiler,
+  and a run of the linear code less than before.
+  - *What changes:* no value of any run; they are the same to the last bit.
 - **Cards compute the spacetime faster, from the same equations.** The kernels no longer hold Z4c, CCZ4, Z4cc and BSSN a second time: their text is printed from the equations that the processor uses, for the options of the run.
   - *Measured:* a step of Z4c in vacuum is 1.16, 1.28 and 1.24 times as fast on an RTX 4090 in a box of 65³, 129³ and 193³ points, and 1.31, 1.41 and 1.45 times on an RX 9070 XT
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.

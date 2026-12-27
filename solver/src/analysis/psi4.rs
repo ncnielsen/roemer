@@ -18,30 +18,32 @@
 //! Teukolsky wave checks this, and with it the sign convention of B.
 //! Matter terms of E_ij are omitted: extraction happens outside the sources.
 
+use crate::spacetime::real::Real;
 use crate::spacetime::z4c::{inverse, sym6};
 
 /// E_ij and B_ij (6 components each, xx, xy, xz, yy, yz, zz) from the physical
 /// metric γ, its first derivatives `dgamma[k]` = ∂_kγ, the Ricci tensor of γ,
 /// the extrinsic curvature K and its first derivatives `dk[k]` = ∂_kK.
-pub fn weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[f64; 6], dk: &[[f64; 6]; 3]) -> ([f64; 6], [f64; 6]) {
+pub fn weyl_eb<T: Real>(gamma: &[T; 6], dgamma: &[[T; 6]; 3], ricci: &[T; 6], k: &[T; 6], dk: &[[T; 6]; 3]) -> ([T; 6], [T; 6]) {
+    let n = T::c;
     let gi = inverse(gamma);
     let g = |i: usize, j: usize| gamma[sym6(i, j)];
     let gu = |i: usize, j: usize| gi[sym6(i, j)];
     let kk = |i: usize, j: usize| k[sym6(i, j)];
-    let ktr: f64 = (0..3).map(|i| (0..3).map(|j| gu(i, j) * kk(i, j)).sum::<f64>()).sum();
+    let ktr: T = (0..3).map(|i| (0..3).map(|j| gu(i, j) * kk(i, j)).sum::<T>()).sum();
     // Christoffel symbols Γ^m_kl
     let dg = |c: usize, i: usize, j: usize| dgamma[c][sym6(i, j)];
-    let mut chr = [[[0.0; 3]; 3]; 3];
+    let mut chr = [[[n(0.0); 3]; 3]; 3];
     for m in 0..3 {
         for a in 0..3 {
             for b in 0..3 {
-                chr[m][a][b] = 0.5 * (0..3).map(|l| gu(m, l) * (dg(a, l, b) + dg(b, l, a) - dg(l, a, b))).sum::<f64>();
+                chr[m][a][b] = n(0.5) * (0..3).map(|l| gu(m, l) * (dg(a, l, b) + dg(b, l, a) - dg(l, a, b))).sum::<T>();
             }
         }
     }
     // D_k K_lj
     let dkk = |kk_: usize, l: usize, j: usize| {
-        dk[kk_][sym6(l, j)] - (0..3).map(|m| chr[m][kk_][l] * kk(m, j) + chr[m][kk_][j] * kk(l, m)).sum::<f64>()
+        dk[kk_][sym6(l, j)] - (0..3).map(|m| chr[m][kk_][l] * kk(m, j) + chr[m][kk_][j] * kk(l, m)).sum::<T>()
     };
     let sqrt_g = (crate::spacetime::z4c::det(gamma)).sqrt();
     let levi = |a: usize, b: usize, c: usize| -> f64 {
@@ -51,18 +53,18 @@ pub fn weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[
             _ => 0.0,
         }
     };
-    let mut e = [0.0; 6];
-    let mut bm = [[0.0; 3]; 3];
+    let mut e = [n(0.0); 6];
+    let mut bm = [[n(0.0); 3]; 3];
     for i in 0..3 {
         for j in 0..3 {
             // ε_i^kl D_k K_lj = γ_im [mkl]/√γ D_k K_lj
-            let mut s = 0.0;
+            let mut s = n(0.0);
             for m in 0..3 {
                 for kx in 0..3 {
                     for l in 0..3 {
                         let lv = levi(m, kx, l);
                         if lv != 0.0 {
-                            s += g(i, m) * lv * dkk(kx, l, j);
+                            s += g(i, m) * n(lv) * dkk(kx, l, j);
                         }
                     }
                 }
@@ -70,12 +72,12 @@ pub fn weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[
             bm[i][j] = s / sqrt_g;
         }
     }
-    let mut b = [0.0; 6];
+    let mut b = [n(0.0); 6];
     for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
         // K_ik K^k_j = K_ik γ^kl K_lj
-        let kkj: f64 = (0..3).map(|a| (0..3).map(|l| kk(i, a) * gu(a, l) * kk(l, j)).sum::<f64>()).sum();
+        let kkj: T = (0..3).map(|a| (0..3).map(|l| kk(i, a) * gu(a, l) * kk(l, j)).sum::<T>()).sum();
         e[c] = ricci[c] + ktr * kk(i, j) - kkj;
-        b[c] = 0.5 * (bm[i][j] + bm[j][i]);
+        b[c] = n(0.5) * (bm[i][j] + bm[j][i]);
     }
     (e, b)
 }
