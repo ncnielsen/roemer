@@ -96,6 +96,15 @@ It is a tool that makes our initial data, as it does for neutron stars, not a co
 - What an AI assistant met of public codes in its training. The comparison of the two texts before a merge is there for that.
 - Two helpers of this session read the method papers of GR-Athena++ on 24 December, not the code, as far as their orders say.
 
+### GR1D 20837489
+
+| Time | Part | How much |
+|---|---|---|
+| 27 December, 16:55 | **`src/leakage_rosswog/leak_rosswog.F90`: the leakage, whole** | **read** |
+| 27 December, 16:55 | `src/map_profile.F90`, the first 520 lines of it with `grid.F90`; `problem.F90`; the first 80 lines of `Step.F90`; the first lines of its table reader | read |
+
+So this session does not write Roemer's neutrino leakage, nor its opacities and rates.
+
 ## Reader: others
 
 Entered at the laptop session's word, 24 December, 22:45.
