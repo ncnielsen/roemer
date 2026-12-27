@@ -15,15 +15,27 @@ import numerical_relativity as nr
 
 REPO = Path(__file__).resolve().parents[2]
 
-STAR = """format = 3
+STAR = """format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 21
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -45,10 +57,10 @@ def test_check_good_and_bad(tmp_path):
     f = tmp_path / "star.toml"
     f.write_text(STAR)
     for d in (nr.check(f), nr.check(str(f)), nr.check(text=STAR)):
-        assert str(d).startswith("format 3: 1 level(s) of 21³"), d
+        assert str(d).startswith("format 4: 1 level(s) of 21³"), d
     with pytest.raises(ValueError, match="points"):
         nr.check(text=STAR.replace("points = 21", 'points = "many"'))
-    with pytest.raises(ValueError, match="not a run file of format 3 or 2"):
+    with pytest.raises(ValueError, match="format"):
         nr.check(text="a = 1")
     with pytest.raises(FileNotFoundError):
         nr.check(str(tmp_path / "missing.toml"))

@@ -757,7 +757,7 @@ precision = "single"
     /// and the extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
     #[test]
     fn plane_output_reads_back() {
-        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
+        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nname = \"fields_3\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
         let rf = crate::run::runfile::parse(&text).unwrap();
         validate(&rf).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_fields_plane_{}", std::process::id()));

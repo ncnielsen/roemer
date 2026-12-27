@@ -13,17 +13,29 @@ import numerical_relativity as nr
 REPO = Path(__file__).resolve().parents[2]
 BINARY = REPO / "verification" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
-BASE = """format = 3
+BASE = """format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 21
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 """
+ATMOSPHERE = "[fluid.atmosphere]\nrho_atm = 1e-10\n"
+SLY = '[fluid.eos]\nkind = "piecewise"\nname = "sly"\ngamma_th = 1.8\n' + ATMOSPHERE
 
-STAR = BASE + """[initial_data]
+STAR = BASE + ATMOSPHERE + """[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -83,11 +95,11 @@ def test_check_structured(tmp_path):
     f.write_text(STAR)
     for c in (nr.check(f), nr.check(str(f)), nr.check(text=STAR, name="star")):
         assert isinstance(c, nr.Check)
-        assert c.name == "star" and c.format == "format 3" and c.kind == "tov" and c.device == "cpu"
-        assert c.grid == nr.Grid(levels=1, points=21, spacing=1.0, finest_spacing=1.0, centre=(0.0, 0.0, 0.0), periodic=False, follow=False, adaptive=False, chains_from=None)
+        assert c.name == "star" and c.format == "format 4" and c.kind == "tov" and c.device == "cpu"
+        assert c.grid == nr.Grid(levels=1, points=21, spacing=1.0, finest_spacing=1.0, centre=(0.0, 0.0, 0.0), periodic=False, follow=False, adaptive=False, chains_first_level=None)
         assert c.observers == ["fluid"] and c.sections == [] and c.notes == []
         assert c.memory_gb > 0 and c.layout_checked and not c.data_checked
-        assert str(c).startswith("format 3: 1 level(s) of 21³") and c.description in str(c)
+        assert str(c).startswith("format 4: 1 level(s) of 21³") and c.description in str(c)
         assert c.as_dict()["grid"]["points"] == 21
     assert nr.check(text=STAR).name == "run"
     assert nr.check(f, data=True).data_checked
@@ -101,7 +113,7 @@ def test_forms_of_0_9_are_gone(tmp_path):
         nr.run(STAR, out=tmp_path)
     c = nr.check(text=STAR)
     with pytest.raises(AttributeError):
-        c.startswith("format 3: ")
+        c.startswith("format 4: ")
     with pytest.raises(TypeError):
         "21³" in c
     with pytest.raises(TypeError):
@@ -134,7 +146,7 @@ def test_missing_files_and_arguments(tmp_path):
 def test_check_errors_are_typed():
     with pytest.raises(nr.RunFileError, match="points"):
         nr.check(text=STAR.replace("points = 21", 'points = "many"'))
-    with pytest.raises(nr.RunFileError, match="not a run file of format 3 or 2"):
+    with pytest.raises(nr.RunFileError, match="format"):
         nr.check(text="a = 1")
     with pytest.raises(nr.RunFileError, match="not a kind this program knows"):
         nr.check(text=STAR.replace('kind = "tov"', 'kind = "nothing"'))
@@ -149,17 +161,17 @@ def test_gpu_file_without_gpu_is_a_warning():
 
 def test_registry_pieces_parse():
     """The built-in registry's pieces read from Python as from roemer (0.10)."""
-    boson = BASE + '[initial_data]\nkind = "boson_star"\npotential = "mini"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [0.0, 0.0, 0.0]\n[[observe]]\nkind = "noether"\nevery = 0.5\n'
+    boson = BASE.replace('"fluid"', '"complex_scalar"') + '[complex_scalar]\npotential = "mini"\n[initial_data]\nkind = "boson_star"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [0.0, 0.0, 0.0]\n[[observe]]\nkind = "noether"\nevery = 0.5\n'
     c = nr.check(text=boson)
     assert c.kind == "boson_star" and c.observers == ["noether"]
-    proca = BASE + '[initial_data]\nkind = "proca_star"\n[[initial_data.star]]\nfrequency = 0.9\nposition = [0.0, 0.0, 0.0]\n'
+    proca = BASE.replace('"fluid"', '"proca"') + '[initial_data]\nkind = "proca_star"\n[[initial_data.star]]\nfrequency = 0.9\nposition = [0.0, 0.0, 0.0]\n'
     assert nr.check(text=proca).kind == "proca_star"
-    fuka = BASE + '[initial_data]\nkind = "fuka"\nfile = "bns.values"\n[fluid]\neos = "sly"\ngamma_th = 1.8\n'
+    fuka = BASE + '[initial_data]\nkind = "fuka"\nfile = "bns.values"\n' + SLY
     assert nr.check(text=fuka).kind == "fuka"
     # [neutrinos] and the tabulated equation of state are known: the messages are about this file's settings
-    tov = BASE + '[initial_data]\nkind = "tov"\nrho_c = 1.28e-3\n'
+    tov = BASE + ATMOSPHERE + '[initial_data]\nkind = "tov"\nrho_c = 1.28e-3\n'
     with pytest.raises(nr.RunFileError, match="needs a tabulated equation of state"):
-        nr.check(text=tov + '[neutrinos]\nscheme = "leakage"\n[[observe]]\nkind = "neutrinos"\nevery = 1.0\n')
+        nr.check(text=STAR + '[neutrinos]\nscheme = "leakage"\n[[observe]]\nkind = "neutrinos"\nevery = 1.0\n')
     with pytest.raises(nr.RunFileError, match="missing_table.h5"):
         nr.check(text=tov + '[fluid.eos]\nkind = "tabulated"\ntable = "missing_table.h5"\n')
 
@@ -175,7 +187,7 @@ def test_run_text_and_errors(tmp_path):
     with pytest.raises(nr.DeviceError, match="device"):
         nr.run(text=STAR, out=tmp_path, device="tpu")
     # initial data that cannot be set up: a FUKA values file that is not there
-    fuka = BASE + '[initial_data]\nkind = "fuka"\nfile = "' + str(tmp_path / "none.values") + '"\n[fluid]\neos = "sly"\ngamma_th = 1.8\n'
+    fuka = BASE + '[initial_data]\nkind = "fuka"\nfile = "' + str(tmp_path / "none.values") + '"\n' + SLY
     with pytest.raises(nr.InitialDataError):
         nr.run(text=fuka, out=tmp_path / "f", name="fuka", progress=lines.append)
     # a checkpoint that cannot be read
