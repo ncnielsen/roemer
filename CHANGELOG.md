@@ -57,7 +57,7 @@ All notable changes are recorded here. The format follows
 - **Cards compute the spacetime faster, from the same equations.** The kernels no longer hold Z4c, CCZ4, Z4cc and BSSN a second time: their text is printed from the equations that the processor uses, for the options of the run.
   - *Measured:* a step of Z4c in vacuum is 1.16, 1.28 and 1.24 times as fast on an RTX 4090 in a box of 65³, 129³ and 193³ points, and 1.31, 1.41 and 1.45 times on an RX 9070 XT
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
-  - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away.
+  - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On several AMD cards compiling takes about one and a half times as long as before (estimated without a card).
   - *Library:* a matter model for cards is written as before.
 
 ### Fixed

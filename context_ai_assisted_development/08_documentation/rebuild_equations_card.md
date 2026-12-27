@@ -111,9 +111,54 @@ So rule 3 of `plan_rebuild_0.17.md` is met, and the printed kernels in the order
 | R3 | No set of options is left on code written by hand without being named here. |
 
 **How.** The options are fixed in the printed text, and a run knows them only when it steps. So the program of a grid or a card no longer holds the kernels that need the rates. Each of these is a program of its own, compiled when a run first asks for it with its options, and
-kept with the grid, the other boxes on the card, or the card (`gpu/src/stages.rs`). There are eight: the right-hand side, the fused stage and the low-storage stage of one grid, the last one also in slabs (RAM expansion), the stage of a block with and without the outer boundary, and those of a
+kept with the grid, the other boxes on the card, or the card (`gpu/src/stages.rs`). There are seven: the right-hand side, the fused stage and the low-storage stage of one grid, the last one also in slabs (RAM expansion), the stage of a block, and those of a
 universe's and a star's block. The kernels by hand were compiled for all options and for all these uses together. Cards that are timed at the start of a run are timed with its own equations, otherwise their stages would be compiled twice.
 
 **Matter.** The spacetime's part takes the stress-energy and the rates of the matter's own fields as numbers. Those come, as before, from the matter model's functions, written by hand; so does the metric they are given (`matter_at_point` in `z4c.cu`).
 
 **Still by hand**, for every set of options: the outer boundary, the Weyl scalars with the Ricci tensor they need, the matter models. None of them is part of the spacetime's rates inside the grid.
+
+**R1, bits** (emulated card, 27 December). The kernel by hand is gone since c7f5b888, so it is compared at the commit before, abdb70f2; from c7f5b888 on, the test compares the card with the processor.
+
+| Compared | Values | Differ |
+|---|---|---|
+| By hand and printed, 7 of the 960 sets (right-hand side, steps, Maxwell's field) | 2,683,296 | 0 |
+| By hand and printed, six other matter models, one set | 1,022,208 | 0 |
+| Processor and printed, 7 of the 960 sets | 994,896 | 0 |
+| Processor and printed, four other matter models, one set | 66,500 | 0 |
+
+All 960 sets are to be run on a larger computer. R1 is open until then.
+
+**R2, compiling.** Processor seconds on the laptop, the smallest of one to four timings, without a card. Other work was running, so single numbers are uncertain by up to a factor of two, and the ratios are rough.
+
+NVIDIA (NVRTC 12.4, RTX 4090). Until now the compiler was asked for machine code (`sm_89`), which the program threw away: it takes only the text, and the driver makes the machine code again. Asked for the text alone (`compute_89`) it gives the same text. "Before" is the former program with the thrown-away code, "now"
+the text of the new programs, the kernels that every run needs and one stage kernel. The driver's own time comes on top of both and is not measured here.
+
+| Run | Before | Now | Ratio |
+|---|---|---|---|
+| One card: Z4c, vacuum | 44.4 | 3.2 + 7.4 | 0.24 |
+| One card: CCZ4, Z4cc, BSSN | 44.4 | 3.2 + 6.5, 8.7, 8.6 | 0.22–0.27 |
+| One card: Z4c with Maxwell's field | 44.4 | 3.2 + 13.9 | 0.39 |
+| One card: Z4c with a Proca field | 42.4 | 2.2 + 18.5 | 0.49 |
+| Blocks on several cards: vacuum | 19.6 | 0.6 + 12.7 | 0.68 |
+| Blocks: star | 37.9 | 0.5 + 13.8 | 0.38 |
+| Blocks: universe | 26.3 | 0.7 + 17.0 | 0.67 |
+
+AMD (clang 19 for `gfx1201` in place of hipRTC; there is no second compilation by the driver):
+
+| Run | Before | Now | Ratio |
+|---|---|---|---|
+| One card: Z4c, vacuum | 24.0 | 3.2 + 17.1 | 0.85 |
+| Blocks: vacuum | 10.6 | 0.9 + 16.6 | 1.6 |
+| Blocks: star | 18.8 | 0.9 + 31.3 | 1.7 |
+| Blocks: universe | 18.9 | 1.0 + 24.2 | 1.3 |
+
+- NVIDIA: R2 is met for every set tried, as far as the compiler goes. A step that uses a second kernel of the seven waits for that one too.
+- AMD, one card: met for the one set timed.
+- **AMD, several cards: R2 is missed**, 1.3 to 1.7 times instead of 1.25. Most of it is the choice of registers for the long text, and about 40 % is the second copy for numbers far from 1, which has to stand in the kernel there because AMD's compiler may leave no function separate.
+
+A block had two stage kernels, one for blocks without points of the outer boundary. That was worth it while the other one held the rates twice. Now both hold them once, and one kernel serves both (c7b980ef). With two, the ratio on AMD would be about 3. **Its speed is not measured on a card**; the example `block_speed` before and after c7b980ef shows it.
+
+**R3.** No set of options is left on code by hand: `z4c_rhs`, `z4_sc_rhs` and their derivatives are deleted.
+
+**Saved speeds.** The numbers of the RTX 4090 that the program holds for plans without a card, and for a card whose timing is disturbed, were measured with the kernel by hand. They are now too slow by about the factor above and have to be measured again.
