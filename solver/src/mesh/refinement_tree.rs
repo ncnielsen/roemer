@@ -3,10 +3,10 @@
 //!
 //! The levels form a tree. Level 0 is one box with the outer boundary; every box of level l ≥ 1 has half
 //! the spacing of level l − 1 and one *parent* there that contains it (with the margin the interpolation
-//! stencils need). Stepping is Berger–Oliger with RK4 exactly as in [`Refined`]: a box takes two steps per
+//! stencils need). Stepping is Berger–Oliger with RK4 exactly as in [`Refined`](crate::mesh::refinement::Refined): a box takes two steps per
 //! parent step, its boundary band filled from its parent (4th-order Lagrange in space, quadratic in time)
 //! at every stage; after the parent's step its children are restricted into it by injection. A tree with
-//! one box per level is a [`Refined`] chain and steps to the same bits (test).
+//! one box per level is a [`Refined`](crate::mesh::refinement::Refined) chain and steps to the same bits (test).
 //!
 //! Boxes of one level never overlap: two that would (black holes approaching each other) are merged into one
 //! cube covering both, filled from the old boxes where they cover it and from the parent elsewhere; their
@@ -27,8 +27,9 @@ pub mod adaptive;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::spacetime::matter::Matter;
-use crate::mesh::refinement::{mean_step, predicted, Refined};
+use crate::mesh::refinement::{mean_step, predicted};
 use crate::mesh::join::JoinOrder;
+use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
@@ -45,6 +46,10 @@ pub struct Node {
 }
 
 impl Node {
+    fn for_step(&mut self) -> Z4cBox<'_> {
+        Z4cBox { grid: &mut self.grid, origin: self.origin, parent: self.parent, older: &mut self.older }
+    }
+
     /// The parent's state at its previous time ([`RefinedTree::older`]).
     pub(crate) fn older(&self) -> Option<&[f64]> {
         self.older.as_deref()
@@ -96,6 +101,8 @@ pub struct RefinedTree {
     pub t: f64,
     /// How the boxes take values from their parents ([`RefinedTree::set_join_order`]).
     join: JoinOrder,
+    /// What the last step did, in order ([`RefinedTree::step`]).
+    plan: Option<Plan>,
 }
 
 /// The mean of the punctures inside box `n`, if any.
@@ -119,7 +126,7 @@ pub fn merged_points_at_most(n: usize) -> usize {
 }
 
 /// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
-/// `hp_half`, spacing `hp`) with the stencils' margin (for order 4 as [`Refined`]).
+/// `hp_half`, spacing `hp`) with the stencils' margin (for order 4 as [`Refined`](crate::mesh::refinement::Refined)).
 fn fits(join: JoinOrder, hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
     d.iter().all(|x| x.abs() + hc <= hp_half - join.margin() as f64 * hp + 1e-12)
 }
@@ -186,8 +193,6 @@ fn cells_toward(origin: [f64; 3], target: [f64; 3], hp: f64) -> [i64; 3] {
     std::array::from_fn(|a| ((target[a] - origin[a]) / hp).round() as i64)
 }
 
-type ParentData<'a> = (&'a [f64], &'a [f64], Option<&'a [f64]>, f64, f64, usize, f64);
-
 impl RefinedTree {
     /// Build the tree from boxes per level (coarsest first), each a cubic Sommerfeld grid with its global
     /// centre. Level 0 must be one box; every finer box needs n ≡ 1 (mod 4), half the spacing of the level
@@ -201,7 +206,7 @@ impl RefinedTree {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
-        let mut tree = Self { levels: Vec::new(), t: 0.0, join: JoinOrder::Four };
+        let mut tree = Self { levels: Vec::new(), t: 0.0, join: JoinOrder::Four, plan: None };
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
@@ -241,7 +246,7 @@ impl RefinedTree {
 
     /// Take values from the parents in order `join` from now on (a new tree: 4 points per axis). An error, and nothing changed, if a box lies
     /// nearer to its parent's faces than [`JoinOrder::margin`]. The fluid's trees, whose cells have an interpolation of their own, and
-    /// [`Refined`] keep order 4.
+    /// [`Refined`](crate::mesh::refinement::Refined) keep order 4.
     pub fn set_join_order(&mut self, join: JoinOrder) -> crate::Result<()> {
         self.set_join_order_s(join).map_err(|message| crate::Error::Config { message })
     }
@@ -353,57 +358,11 @@ impl RefinedTree {
         }
     }
 
-    /// One RK4 step of box (l, i), its band refilled from the parent at every stage (as [`Refined`]).
-    fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<ParentData>) {
-        let (offset, join) = (if l > 0 { self.offset(l, i) } else { [0.0; 3] }, self.join);
-        let g = &mut self.levels[l][i].grid;
-        let y0 = g.raw().to_vec();
-        let fill = |g: &mut Z4cGrid, frac: f64| {
-            if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Refined::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, join);
-            }
-        };
-        let k1 = g.rhs(params, eps_ko);
-        let set = |g: &mut Z4cGrid, k: &[f64], c: f64| g.raw_mut().iter_mut().zip(&y0).zip(k).for_each(|((v, y), k)| *v = y + c * k);
-        set(g, &k1, 0.5 * dt);
-        fill(g, 0.5);
-        let k2 = g.rhs(params, eps_ko);
-        set(g, &k2, 0.5 * dt);
-        fill(g, 0.5);
-        let k3 = g.rhs(params, eps_ko);
-        set(g, &k3, dt);
-        fill(g, 1.0);
-        let k4 = g.rhs(params, eps_ko);
-        g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-        fill(g, 1.0);
-        g.end_step(params);
-    }
-
-    /// Advance box (l, i) and its subtree by `dt`.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<ParentData>) {
-        let old = self.levels[l][i].grid.raw().to_vec();
-        self.rk4_box(l, i, dt, params, eps_ko, parent);
-        let kids = self.children(l, i);
-        if kids.is_empty() {
-            return;
-        }
-        let new = self.levels[l][i].grid.raw().to_vec();
-        let (pn, ph) = (self.levels[l][i].grid.n(), self.levels[l][i].grid.h());
-        for &c in &kids {
-            let older = self.levels[l + 1][c].older.take();
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, params, eps_ko, Some((&old, &new, older.as_deref(), 0.5 * half as f64, 0.5, pn, ph)));
-            }
-            self.levels[l + 1][c].older = Some(old.clone());
-            let offset = self.offset(l + 1, c);
-            let (lo, hi) = self.levels.split_at_mut(l + 1);
-            Refined::restrict(&mut lo[l][i].grid, &hi[0][c].grid, offset);
-        }
-    }
-
     /// One step of the coarsest level by `dt` (level l takes 2^l steps).
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        self.advance(0, 0, dt, params, eps_ko, None);
+        let levels = self.levels.iter_mut().map(|l| l.iter_mut().map(Node::for_step).collect()).collect();
+        let mut boxes = Z4cBoxes { levels, join: self.join, params, eps_ko };
+        execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
         self.t += dt;
     }
 
@@ -482,7 +441,7 @@ impl RefinedTree {
         self.follow_to(from, FollowTarget::Punctures(punctures)).map_err(Into::into)
     }
 
-    /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
+    /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`](crate::mesh::refinement::Refined::follow):
     /// `[grid] follow` in run files).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
@@ -557,7 +516,7 @@ impl RefinedTree {
         self.follow_with(from, |n| target.of(n))
     }
 
-    /// Whether every level holds one box (a [`Refined`] chain).
+    /// Whether every level holds one box (a [`Refined`](crate::mesh::refinement::Refined) chain).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_chain(&self) -> bool {
         self.levels.iter().all(|l| l.len() == 1)
@@ -784,7 +743,7 @@ impl RefinedTree {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::refinement::nested_cubes;
+    use crate::mesh::refinement::{nested_cubes, Refined};
     use crate::spacetime::z4c::Z_ALPHA;
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {

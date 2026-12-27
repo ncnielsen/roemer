@@ -5,7 +5,7 @@
 //! Level 0 has the outer (Sommerfeld/NewRad) boundary; every finer level's boundary band is
 //! *prescribed*: filled from its parent by 4th-order Lagrange interpolation in space and
 //! quadratic interpolation in time (parent states at t − Δt, t, t + Δt; linear on the first
-//! step). Time stepping is Berger–Oliger with RK4: a level takes two steps per parent step, its
+//! step). Time stepping is Berger–Oliger with RK4 (one list of operations, `mesh/step.rs`): a level takes two steps per parent step, its
 //! band refilled at every Runge–Kutta stage. After a parent step, the parent points covered by
 //! the child's interior (away from the interface) take the child's values (restriction by
 //! injection).
@@ -15,6 +15,7 @@
 
 use crate::analysis::sphere::interpolate;
 use crate::mesh::join::JoinOrder;
+use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -43,6 +44,8 @@ pub struct Refined {
     /// Zero for concentric levels; moved in whole parent cells by [`Refined::shift_level`].
     origins: Vec<[f64; 3]>,
     pub t: f64,
+    /// What the last step did, in order ([`Refined::step`]).
+    plan: Option<Plan>,
 }
 
 impl Refined {
@@ -63,7 +66,7 @@ impl Refined {
         }
         let older = vec![None; levels.len()];
         let origins = vec![[0.0; 3]; levels.len()];
-        Self { levels, older, origins, t: 0.0 }
+        Self { levels, older, origins, t: 0.0, plan: None }
     }
 
     /// As [`Refined::new`], with every level centred on `centre` (global coordinates).
@@ -164,55 +167,12 @@ impl Refined {
         }
     }
 
-    /// One RK4 step of level `l` by `dt`, its band refilled from the parent at every stage.
-    fn rk4_level(&mut self, l: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<(&[f64], &[f64], Option<&[f64]>, f64, f64, usize, f64)>) {
-        // parent = (old, new, older, s0, ds, parent_n, parent_h): this step covers s0 .. s0 + ds
-        let offset = if l > 0 { self.offset(l) } else { [0.0; 3] };
-        let g = &mut self.levels[l];
-        let y0 = g.raw().to_vec();
-        let fill = |g: &mut Z4cGrid, frac: f64| {
-            if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, JoinOrder::Four);
-            }
-        };
-        let k1 = g.rhs(params, eps_ko);
-        let set = |g: &mut Z4cGrid, k: &[f64], c: f64| g.raw_mut().iter_mut().zip(&y0).zip(k).for_each(|((v, y), k)| *v = y + c * k);
-        set(g, &k1, 0.5 * dt);
-        fill(g, 0.5);
-        let k2 = g.rhs(params, eps_ko);
-        set(g, &k2, 0.5 * dt);
-        fill(g, 0.5);
-        let k3 = g.rhs(params, eps_ko);
-        set(g, &k3, dt);
-        fill(g, 1.0);
-        let k4 = g.rhs(params, eps_ko);
-        g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-        fill(g, 1.0);
-        g.end_step(params);
-    }
-
-    /// Advance level `l` (and all finer levels) by `dt`, the parent state being interpolated
-    /// between `parent` = (old, new, older, s0, ds) when l > 0.
-    fn advance(&mut self, l: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<(&[f64], &[f64], Option<&[f64]>, f64, f64, usize, f64)>) {
-        let old = self.levels[l].raw().to_vec();
-        self.rk4_level(l, dt, params, eps_ko, parent);
-        if l + 1 < self.levels.len() {
-            let new = self.levels[l].raw().to_vec();
-            let older = self.older[l + 1].take();
-            let (pn, ph) = (self.levels[l].n(), self.levels[l].h());
-            for half in 0..2 {
-                self.advance(l + 1, 0.5 * dt, params, eps_ko, Some((&old, &new, older.as_deref(), 0.5 * half as f64, 0.5, pn, ph)));
-            }
-            self.older[l + 1] = Some(old);
-            let offset = self.offset(l + 1);
-            let (lo, hi) = self.levels.split_at_mut(l + 1);
-            Self::restrict(&mut lo[l], &hi[0], offset);
-        }
-    }
-
     /// One step of the coarsest level by `dt` (finer levels take 2^l steps).
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        self.advance(0, dt, params, eps_ko, None);
+        let parts = self.levels.iter_mut().zip(&self.origins).zip(&mut self.older);
+        let levels = parts.map(|((grid, origin), older)| vec![Z4cBox { grid, origin: *origin, parent: 0, older }]).collect();
+        let mut boxes = Z4cBoxes { levels, join: JoinOrder::Four, params, eps_ko };
+        execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
         self.t += dt;
     }
 

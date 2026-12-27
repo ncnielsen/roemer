@@ -74,6 +74,8 @@ impl PointKernel for GhKernel<'_> {
     }
 }
 use super::excision::{self, Excision, Geometry, Refill};
+use super::tree::{GhBox, GhBoxes};
+use crate::mesh::step::{execute, Plan};
 use super::stencils::{self, Stencil, ACTIVE, FULL};
 use rayon::prelude::*;
 
@@ -564,21 +566,8 @@ impl GhGrid {
 
     /// [`Self::step_rk4_with`] for any [`PointKernel`].
     pub fn step_kernel_with(&mut self, dt: f64, kernel: &dyn PointKernel, eps_ko: f64, mut stage: impl FnMut(&mut GhGrid, f64)) {
-        let y0 = self.data.clone();
-        let set = |g: &mut GhGrid, k: &[f64], c: f64| g.data.par_iter_mut().zip(y0.par_iter()).zip(k.par_iter()).for_each(|((v, y), k)| *v = y + c * k);
-        let k1 = self.rhs_kernel(kernel, eps_ko);
-        set(self, &k1, 0.5 * dt);
-        stage(self, 0.5);
-        let k2 = self.rhs_kernel(kernel, eps_ko);
-        set(self, &k2, 0.5 * dt);
-        stage(self, 0.5);
-        let k3 = self.rhs_kernel(kernel, eps_ko);
-        set(self, &k3, dt);
-        stage(self, 1.0);
-        let k4 = self.rhs_kernel(kernel, eps_ko);
-        self.data.par_iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-        stage(self, 1.0);
-        self.refill();
+        let one = GhBox { grid: self, parent: 0, older: &mut None };
+        execute(Plan::one_box(), dt, &mut GhBoxes { levels: vec![vec![one]], kernel, eps_ko, outer: &mut stage });
     }
 
     /// One RK4 step.

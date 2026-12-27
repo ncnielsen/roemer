@@ -7,6 +7,8 @@
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
 pub use crate::spacetime::boundary::OuterEdge;
+use crate::mesh::join::JoinOrder;
+use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
 use crate::spacetime::boundary::{coord, d1_axis, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
     from_adm, inverse, sym6, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
@@ -1372,19 +1374,8 @@ impl Z4cGrid {
 
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        let mut acc = self.rhs(params, eps_ko);
-        let mut stage = self.clone();
-        stage.data.iter_mut().zip(&self.data).zip(&acc).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
-        let k2 = stage.rhs(params, eps_ko);
-        acc.iter_mut().zip(&k2).for_each(|(a, k)| *a += 2.0 * k);
-        stage.data.iter_mut().zip(&self.data).zip(&k2).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
-        let k3 = stage.rhs(params, eps_ko);
-        acc.iter_mut().zip(&k3).for_each(|(a, k)| *a += 2.0 * k);
-        stage.data.iter_mut().zip(&self.data).zip(&k3).for_each(|((s, y), k)| *s = y + dt * k);
-        let k4 = stage.rhs(params, eps_ko);
-        acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
-        self.data.iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
-        self.end_step(params);
+        let one = Z4cBox { grid: self, origin: [0.0; 3], parent: 0, older: &mut None };
+        execute(Plan::one_box(), dt, &mut Z4cBoxes { levels: vec![vec![one]], join: JoinOrder::Four, params, eps_ko });
     }
 }
 
