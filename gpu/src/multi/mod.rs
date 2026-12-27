@@ -10,6 +10,7 @@
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`between`]: the points that travel between two levels;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
+//! - `step`: a step as one list of what is computed and what travels, and its checker;
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
 //! - `room`: what a run needs and what is free, said before its initial data;
@@ -42,6 +43,7 @@ pub mod route;
 pub mod run;
 mod stage;
 pub mod star;
+mod step;
 #[cfg(test)]
 mod tests;
 pub mod tree;

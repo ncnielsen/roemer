@@ -349,7 +349,7 @@ fn what_is_left_out_between_levels_is_noticed() {
         let Some(mut b) = blocked_tree(&out, cards, options) else { return };
         b.left_out = left_out;
         for _ in 0..2 {
-            b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
+            b.step_by_hand(0.2, &Z4cParams::default(), 0.1).unwrap();
         }
         b.download_into(&mut out).unwrap();
         let (d, total) = trees_differ(&good, &out);

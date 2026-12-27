@@ -118,6 +118,35 @@ fn about(points: Option<usize>, assignment: usize, pieces: Option<bool>) -> Opti
     Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces }
 }
 
+/// M1 and M7 of `plan_step_list_cards_0.17.md`: a universe with radiation and a vacuum box, from the list and in the order written by hand.
+#[test]
+fn a_periodic_box_steps_from_the_list_as_by_hand() {
+    if !gpu_available() {
+        return;
+    }
+    for case in [universe(16, Formulation::Bssn, 0.02, Lapse::Frozen, 3), vacuum(16, Formulation::Z4c, 3)] {
+        for k in [1, 2, 3, 4, 8] {
+            let start = || Some((case.start)(open(k)?, about(Some(8), if k == 8 { 0 } else { 2 }, None), LeftOut::Nothing));
+            let (Some(mut list), Some(mut by_hand)) = (start(), start()) else { continue };
+            let (mut a, mut b, mut d) = (vec![0.0; case.after[0].2.len()], vec![0.0; case.after[0].2.len()], 0);
+            for (dt, tau, _) in &case.after {
+                list.step(*dt, *tau).unwrap();
+                by_hand.step_by_hand(*dt, *tau).unwrap();
+                list.download(&mut a).unwrap();
+                by_hand.download(&mut b).unwrap();
+                d += differing(&a, &b);
+            }
+            assert_eq!(list.held(), by_hand.held());
+            #[cfg(all(feature = "emulate", not(feature = "hip")))]
+            for (c, held) in list.held().iter().enumerate() {
+                assert_eq!(2 * held, crate::device::card_bytes(c).0 as u64, "card {c} of {k}");
+            }
+            println!("{}, {k} cards: {d} of {} values differ", case.name, case.after.len() * a.len());
+            assert_eq!(d, 0);
+        }
+    }
+}
+
 /// GM10 (C1-a): a part of the matrix.
 #[test]
 fn a_periodic_box_in_blocks_matches_one_card() {

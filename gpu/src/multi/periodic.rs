@@ -13,14 +13,18 @@ use super::memory::Traffic;
 use super::route::{Copy, Mail, Post, Room};
 use super::tree::{place, spoil};
 use super::measure::Work;
+use super::step::{Facts, Op, Plan};
 use super::{err, measure, model, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{Gpu, RkStage};
 use numerical_relativity::run::machine::Machine as Set;
+use numerical_relativity::mesh::step::NODES;
 use rayon::prelude::*;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT, Z_THETA};
+
+use std::sync::LazyLock;
 
 const _: () = assert!(GHOST == HALO);
 
@@ -446,24 +450,63 @@ impl BlockedPeriodic {
         Ok(Self { nf, h, params, eps_ko, gauge, machine, cards, kernels, plan, blocks, halos, mail, left_out })
     }
 
-    /// One classical RK4 step from time τ, as `GpuPeriodic::step`.
+    /// One classical RK4 step from time τ, as `GpuPeriodic::step`: the list of a step in blocks ([`super::step`]) for one level.
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
+        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false] }).expect("one level"));
+        ONE.ops().iter().try_for_each(|op| self.perform(op, dt, tau))
+    }
+
+    /// Carry out one operation of a step by `dt` from time τ.
+    pub(super) fn perform(&mut self, op: &Op, dt: f64, tau: f64) -> Result<(), String> {
+        let equations = stage::Equations::new(&self.params, self.eps_ko);
+        let mut compute = |stage: usize, late: bool| self.compute(stage, late, &stage::Numbers::of(equations, stage, dt), tau + NODES[stage] * dt);
+        match *op {
+            Op::SendHalos { stage, .. } => self.send_halos(stage),
+            Op::Inner { stage, .. } => compute(stage, false),
+            Op::ReceiveHalos { stage, .. } => self.receive_halos(stage),
+            Op::Border { stage, .. } => compute(stage, true),
+            Op::Finish { .. } => self.end_step(&equations),
+            // (the start state stays where it is; there is no edge)
+            Op::Begin { .. } | Op::Edge { .. } | Op::Release { .. } => Ok(()),
+            _ => Err(format!("{op:?} of a periodic box, which has one level")),
+        }
+    }
+
+    /// The halos of the state that stage k reads: sent, and filled from the same card.
+    fn send_halos(&mut self, k: usize) -> Result<(), String> {
+        self.halos.send(&self.cards, &mut self.mail, Room::Halos, self.blocks.iter().map(|b| b.states[READ[k]].as_view()), Tag::new(What::Halos, 0, k), self.left_out)?;
+        for (i, b) in self.blocks.iter_mut().enumerate() {
+            self.halos.deliver_near(&self.cards, &self.mail, Room::Halos, i, &mut b.states[READ[k]].as_view_mut())?;
+        }
+        Ok(())
+    }
+
+    /// Those from other cards.
+    fn receive_halos(&mut self, k: usize) -> Result<(), String> {
+        for (i, b) in self.blocks.iter_mut().enumerate() {
+            self.halos.deliver_far(&self.cards, &mut self.mail, Room::Halos, i, &mut b.states[READ[k]].as_view_mut(), self.left_out)?;
+        }
+        Ok(())
+    }
+
+    fn end_step(&mut self, equations: &stage::Equations) -> Result<(), String> {
+        self.blocks.iter_mut().for_each(|b| b.states.swap(0, 2));
+        self.blocks.iter_mut().try_for_each(|b| stage::end_step(&self.cards[b.spot.card], equations, &mut b.states[0].as_view_mut(), &b.spot))
+    }
+
+    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_cards.rs` only.
+    #[doc(hidden)]
+    pub fn step_by_hand(&mut self, dt: f64, tau: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
         let (equations, half) = (stage::Equations::new(&self.params, self.eps_ko), tau + 0.5 * dt);
         for (k, (stage, c_out, c_acc, tau)) in [(First, 0.5 * dt, 0.0, tau), (Middle, 0.5 * dt, 2.0, half), (Middle, dt, 2.0, half), (Last, dt / 6.0, 1.0, tau + dt)].into_iter().enumerate() {
             let numbers = stage::Numbers { equations, stage, c_out, c_acc };
-            self.halos.send(&self.cards, &mut self.mail, Room::Halos, self.blocks.iter().map(|b| b.states[READ[k]].as_view()), Tag::new(What::Halos, 0, k), self.left_out)?;
-            for (i, b) in self.blocks.iter_mut().enumerate() {
-                self.halos.deliver_near(&self.cards, &self.mail, Room::Halos, i, &mut b.states[READ[k]].as_view_mut())?;
-            }
+            self.send_halos(k)?;
             self.compute(k, false, &numbers, tau)?;
-            for (i, b) in self.blocks.iter_mut().enumerate() {
-                self.halos.deliver_far(&self.cards, &mut self.mail, Room::Halos, i, &mut b.states[READ[k]].as_view_mut(), self.left_out)?;
-            }
+            self.receive_halos(k)?;
             self.compute(k, true, &numbers, tau)?;
         }
-        self.blocks.iter_mut().for_each(|b| b.states.swap(0, 2));
-        self.blocks.iter_mut().try_for_each(|b| stage::end_step(&self.cards[b.spot.card], &equations, &mut b.states[0].as_view_mut(), &b.spot))
+        self.end_step(&equations)
     }
 
     /// Stage k at time τ of every block: what needs nothing from another card, then (`late`) the rest.
@@ -528,6 +571,18 @@ impl BlockedPeriodic {
         let done = f(self);
         let copying = self.mail.timed(false);
         done.map(|_| copying)
+    }
+
+    /// How it is cut.
+    pub fn plan(&self) -> &PeriodicPlan {
+        &self.plan
+    }
+
+    /// The bytes of all arrays it holds on each card, added up from their lengths.
+    pub fn held(&self) -> Vec<u64> {
+        use crate::step::bytes;
+        let block = |b: &Block| b.states.iter().map(bytes).sum::<u64>() + bytes(&b.sums) + bytes(&b.q);
+        self.cards.numbers().map(|c| self.blocks.iter().filter(|b| b.spot.card == c).map(block).sum::<u64>() + self.halos.held(c) + self.mail.held(c)).collect()
     }
 
     /// Wait until every card has finished.

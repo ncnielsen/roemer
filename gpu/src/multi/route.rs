@@ -5,6 +5,7 @@
 //! stay on their card are packed straight into its incoming mail; the others travel in one message per pair of cards, on a
 //! stream of their own, and are unpacked by themselves: what needs only the near points need not wait for the far ones.
 
+use crate::step::bytes;
 use super::here::Here;
 use super::link::{Link, Tag};
 use super::{err, Card, Copying, LeftOut};
@@ -135,6 +136,10 @@ impl List {
         Ok(Some(Self { at: card.indices(&s.at, what)?, slot: card.indices(&s.slot, what)?, points: s.at.len() }))
     }
 
+    fn held(&self) -> u64 {
+        bytes(&self.at) + bytes(&self.slot)
+    }
+
     /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; `strides`: of the block's buffer
     /// ([`Major::strides`]).
     pub fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, strides: [i64; 2], nf: usize) -> Result<(), String> {
@@ -220,6 +225,11 @@ impl Mail {
             #[cfg(test)]
             did: Vec::new(),
         })
+    }
+
+    /// The bytes of the mail on card c.
+    pub fn held(&self, c: usize) -> u64 {
+        self.rooms.iter().map(|r| bytes(&r.buffers[c])).sum()
     }
 
     /// Time every exchange from now on by itself (true), or no more; what was timed until now.
@@ -377,9 +387,19 @@ impl Post {
         Ok(Self { nf, major: Major::Field, pack: lists(&r.pack, source_card)?, near: lists(&r.near, target_card)?, far: lists(&r.far, target_card)?, messages: r.messages, slots: r.slots })
     }
 
+    /// The bytes of its lists on card c.
+    pub fn held(&self, c: usize) -> u64 {
+        [&self.pack, &self.near, &self.far].into_iter().flatten().filter(|(card, _)| *card == c).filter_map(|(_, l)| l.as_ref()).map(List::held).sum()
+    }
+
+    /// Whether anything goes to another card.
+    pub fn crosses(&self) -> bool {
+        !self.messages.is_empty()
+    }
+
     /// The room it uses: `own` if anything goes to another card.
     pub fn room(&self, own: Room) -> Room {
-        if self.messages.is_empty() { Room::Halos } else { own }
+        if self.crosses() { own } else { Room::Halos }
     }
 
     /// Pack the points of the buffer of every source block of this computer and send the messages. `room`: as [`Post::room`] says,

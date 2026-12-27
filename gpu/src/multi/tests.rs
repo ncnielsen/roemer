@@ -8,6 +8,7 @@ mod damping;
 mod dissipation_weight;
 mod join_order;
 mod outer_edge;
+pub(super) mod step_list;
 
 use super::cuts::Cuts;
 use super::*;
@@ -326,7 +327,7 @@ fn what_is_wrong_between_levels_is_noticed() {
         let Some(mut b) = blocked_tree(&out, 2, about(8, 0)) else { return };
         b.left_out = left_out;
         for _ in 0..2 {
-            b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
+            b.step_by_hand(0.2, &Z4cParams::default(), 0.1).unwrap();
         }
         b.download_into(&mut out).unwrap();
         let (d, total) = trees_differ(&good, &out);
