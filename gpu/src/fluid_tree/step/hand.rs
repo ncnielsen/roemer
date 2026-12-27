@@ -92,6 +92,27 @@ fn list_and_hand_agree_for_gases_with_and_without_a_field() {
     both_ways("a blob", &flat, 0.025, 4, false);
 }
 
+/// Steps far too long: the same recovery fails at the same step, and it is told in the same words.
+#[test]
+fn list_and_hand_tell_a_failure_in_the_same_words() {
+    if !gpu_available() {
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let boxes = vec![vec![(25, 0.7, O)], vec![(33, 0.35, O)], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (17, 0.175, [2.1, 0.0, 0.0])]];
+    for (cowling, how) in [(true, Prolongation::Minmod), (false, Prolongation::Mc)] {
+        let told = |by_hand: bool| {
+            let opts = FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(how);
+            let f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), opts, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+            let mut gpu = GpuFluidTree::new(&f).unwrap();
+            (0..8).find_map(|n| if by_hand { gpu.step_by_hand(1.4) } else { gpu.step(1.4) }.err().map(|e| format!("step {n}: {e}")))
+        };
+        let (hand, list) = (told(true), told(false));
+        println!("{hand:?}");
+        assert!(hand.is_some() && hand == list, "by hand {hand:?}, from the list {list:?}");
+    }
+}
+
 #[test]
 fn list_and_hand_agree_on_one_grid() {
     use crate::fluid::{GpuFluid, GpuFluidZ4c};

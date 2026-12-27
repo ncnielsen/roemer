@@ -1,7 +1,7 @@
 //! What a star's step gives and what it costs on the processor: a digest of every value of the boxes after some steps, the seconds of a step
 //! and the largest memory. For comparing two versions of the program (`08_documentation/rebuild_step_list_matter.md`), not physics.
 //!
-//! `cargo run --release -p numerical-relativity --example matter_steps -- values` or `-- time CASE STEPS POINTS`
+//! `cargo run --release -p numerical-relativity --example matter_steps -- values`, `failures` or `-- time CASE STEPS POINTS`
 
 use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
 use numerical_relativity::hydro::eos::{Eos, GammaLaw, Tabulated};
@@ -11,7 +11,7 @@ use numerical_relativity::hydro::fluid_tree::FluidTree;
 use numerical_relativity::hydro::m1::{Initial, M1};
 use numerical_relativity::hydro::mhd::{star_potential, MhdParams, OuterPotential};
 use numerical_relativity::hydro::neutrinos::{model_beta_ye, model_composition, Leakage};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::spacetime::cosmology::{cosmo_params, CosmoEvolver, CosmoGauge, FlrwShell};
 use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -186,6 +186,35 @@ fn values() {
     }
 }
 
+/// Two boxes that move towards each other and merge.
+fn moving() {
+    let hot = table();
+    let boxes = vec![vec![(25, 0.7, O)], vec![(33, 0.35, O)], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]];
+    for neutrinos in 0..3 {
+        for bits in 0..4 {
+            let p = Physics { neutrinos, cowling: bits & 1 != 0, corrected: true, how: Prolongation::Mc, field: bits & 2 != 0, table: true };
+            let mut f = star(&boxes, p, hot);
+            for n in 0..5 {
+                f.step(0.175).unwrap();
+                let x = (2.1 - 0.35 * (n + 1) as f64).max(0.35);
+                f.follow_to(2, FollowTarget::Punctures(&[[-x, 0.0, 0.0], [x, 0.0, 0.0]])).unwrap();
+            }
+            f.step(0.175).unwrap();
+            println!("moving, {} boxes left, {p:?}: {}", f.fluids[2].len(), digest(&f));
+        }
+    }
+}
+
+/// Steps far too long, until a recovery fails: what is told, and what the star is left with.
+fn failures() {
+    for bits in 0..8 {
+        let p = Physics { neutrinos: 0, cowling: bits & 1 != 0, corrected: true, how: if bits & 4 != 0 { Prolongation::Mc } else { Prolongation::Minmod }, field: bits & 2 != 0, table: false };
+        let mut f = star(&siblings(), p, GammaLaw { gamma: 2.0 }.into());
+        let told = (0..8).find_map(|n| f.step(0.7).err().map(|e| format!("step {n}: {e}"))).unwrap_or("no failure".into());
+        println!("{p:?}: {told}: {}", digest(&f));
+    }
+}
+
 fn time(case: &str, steps: usize, n: usize) {
     let h = 14.0 / (n - 1) as f64;
     let boxes = vec![vec![(n, 2.0 * h, O)], vec![(n, h, O)], vec![(n, 0.5 * h, O)]];
@@ -219,6 +248,8 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.first().map(String::as_str) {
         Some("time") => time(&a[1], a[2].parse().unwrap(), a[3].parse().unwrap()),
+        Some("failures") => failures(),
+        Some("moving") => moving(),
         _ => values(),
     }
 }

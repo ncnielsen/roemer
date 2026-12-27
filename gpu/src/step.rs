@@ -100,6 +100,14 @@ mod tests {
         }
     }
 
+    /// A star's list has operations that a vacuum's boxes do not know: refused at the first of them.
+    #[test]
+    fn a_stars_list_is_refused() {
+        let star = Plan::of_matter(vec![vec![0]], Default::default());
+        let told = execute(&star, 0.5, &mut Notes::default()).unwrap_err();
+        assert!(told.contains("Enter") && told.contains("a star's step"), "{told}");
+    }
+
     /// Rates and next values start one kernel; apart, with another operation between them or for different stages, they are refused.
     #[test]
     fn a_stage_is_one_kernel() {
