@@ -1,0 +1,77 @@
+0.16.0 (commit bcd4dea2), coarse.toml with either outer edge
+r = 40: mismatch without any shift 6.8e-09, largest difference 2.7e-04 of the peak
+r = 45: mismatch without any shift 7.2e-09, largest difference 3.0e-04 of the peak
+r = 50: mismatch without any shift 7.8e-09, largest difference 3.3e-04 of the peak
+r = 55: mismatch without any shift 8.4e-09, largest difference 3.5e-04 of the peak
+r = 60: mismatch without any shift 9.3e-09, largest difference 3.7e-04 of the peak
+r = 65: mismatch without any shift 1.0e-08, largest difference 3.9e-04 of the peak
+r = 70: mismatch without any shift 1.2e-08, largest difference 4.2e-04 of the peak
+coarse_rate.h5 48 rings: r = 40: 4.77e-04, r = 45: 4.83e-04, r = 50: 5.11e-04, r = 55: 5.56e-04, r = 60: 5.70e-04, r = 65: 6.28e-04, r = 70: 6.82e-04
+coarse_rate.h5 12 rings: r = 40: 6.04e-04, r = 45: 6.81e-04, r = 50: 9.34e-04, r = 55: 7.72e-04, r = 60: 7.59e-04, r = 65: 7.26e-04, r = 70: 8.74e-04
+coarse_sommerfeld.h5 48 rings: r = 40: 4.78e-04, r = 45: 4.84e-04, r = 50: 5.12e-04, r = 55: 5.57e-04, r = 60: 5.72e-04, r = 65: 6.29e-04, r = 70: 6.84e-04
+coarse_sommerfeld.h5 12 rings: r = 40: 6.05e-04, r = 45: 6.82e-04, r = 50: 9.36e-04, r = 55: 7.73e-04, r = 60: 7.61e-04, r = 65: 7.27e-04, r = 70: 8.76e-04
+cce_coarse_rate_8.h5, whole record: l = 2 to 4: 0.03425; l2 3.37e-02, l3 1.46e-04, l4 3.69e-04, l5 2.82e-05, l6 4.99e-04, l7 1.99e-05, l8 2.57e-03
+cce_coarse_rate_8.h5, from 110 before the peak: l = 2 to 4: 0.03304; l2 3.26e-02, l3 1.18e-04, l4 3.32e-04, l5 2.52e-05, l6 4.23e-04, l7 1.77e-05, l8 2.27e-03
+cce_coarse_rate_7.h5, whole record: l = 2 to 4: 0.03444; l2 3.38e-02, l3 1.46e-04, l4 4.69e-04, l5 2.55e-05, l6 4.47e-04, l7 1.74e-05, l8 3.29e-03
+cce_coarse_rate_7.h5, from 110 before the peak: l = 2 to 4: 0.03322; l2 3.27e-02, l3 1.18e-04, l4 4.40e-04, l5 2.16e-05, l6 3.76e-04, l7 1.55e-05, l8 3.05e-03
+cce_coarse_sommerfeld_8.h5, whole record: l = 2 to 4: 0.03424; l2 3.37e-02, l3 1.46e-04, l4 3.68e-04, l5 2.80e-05, l6 5.00e-04, l7 1.99e-05, l8 2.57e-03
+cce_coarse_sommerfeld_8.h5, from 110 before the peak: l = 2 to 4: 0.03303; l2 3.26e-02, l3 1.18e-04, l4 3.31e-04, l5 2.50e-05, l6 4.23e-04, l7 1.77e-05, l8 2.27e-03
+cce_coarse_sommerfeld_7.h5, whole record: l = 2 to 4: 0.03444; l2 3.38e-02, l3 1.46e-04, l4 4.68e-04, l5 2.54e-05, l6 4.49e-04, l7 1.76e-05, l8 3.29e-03
+cce_coarse_sommerfeld_7.h5, from 110 before the peak: l = 2 to 4: 0.03322; l2 3.27e-02, l3 1.18e-04, l4 4.39e-04, l5 2.14e-05, l6 3.78e-04, l7 1.57e-05, l8 3.05e-03
+rate horizon_2: mass 0.96023 to 0.96035, spin 0.68768 to 0.68788
+rate horizon_3: mass 0.95843 to 0.95868, spin 0.69038 to 0.69057
+rate: the holes are 0.5 apart at t = 165.7198
+sommerfeld horizon_2: mass 0.96023 to 0.96036, spin 0.68766 to 0.68788
+sommerfeld horizon_3: mass 0.95843 to 0.95869, spin 0.69037 to 0.69057
+sommerfeld: the holes are 0.5 apart at t = 165.7198
+constraint H_rms: largest relative difference 4.6e-04
+constraint M_rms: largest relative difference 5.6e-04
+r = 50: difference largest 3.3e-04 at t = 225.938
+r = 70: difference largest 4.2e-04 at t = 246.562
+path of hole 1, t = 50: 1.8e-15 apart
+path of hole 1, t = 100: 5.1e-11 apart
+path of hole 1, t = 125: 5.0e-06 apart
+path of hole 1, t = 150: 2.2e-05 apart
+path of hole 1, t = 165: 5.2e-06 apart
+== blind judge, rate
+r = 70: news peak at 239.94, 0.15619; shift 0.03 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0133
+   news (2,1): mismatch 0.326 at the shift of (2,2), its own phase; largest value 7.94e-11, catalogue 1.59e-10
+   news (3,3): mismatch 0.515 at the shift of (2,2), its own phase; largest value 1.18e-10, catalogue 1.59e-10
+   news (3,2): mismatch 0.187 at the shift of (2,2), its own phase; largest value 0.0132, catalogue 1.59e-10
+   news (4,4): mismatch 0.979 at the shift of (2,2), its own phase; largest value 0.0154, catalogue 1.59e-10
+   memory: growth of h20 to +57 M: 0.0404, catalogue -0.0000
+r = 50: news peak at 219.42, 0.15805; shift 0.08 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0234
+   news (2,1): mismatch 0.474 at the shift of (2,2), its own phase; largest value 1.06e-10, catalogue 1.59e-10
+   news (3,3): mismatch 0.478 at the shift of (2,2), its own phase; largest value 1.38e-10, catalogue 1.59e-10
+   news (3,2): mismatch 0.19 at the shift of (2,2), its own phase; largest value 0.0131, catalogue 1.59e-10
+   news (4,4): mismatch 0.994 at the shift of (2,2), its own phase; largest value 0.0178, catalogue 1.59e-10
+   memory: growth of h20 to +77 M: 0.0428, catalogue -0.0000
+d news (2,2), mismatch: r = 70: 0.002471, r = 50: 0.002416 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: -0.01924, r = 50: -0.007541 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01025, r = 50: 0.01111 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.007942, r = 50: -0.0008199 (mark -0.005 .. 0.005) NOT JUDGED (hangs on the worldtube)
+h ringdown damping, ratio - 1: r = 70: -0.0316, r = 50: -0.03135 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== blind judge, sommerfeld
+r = 70: news peak at 239.94, 0.15620; shift 0.03 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0137
+   news (2,1): mismatch 0.331 at the shift of (2,2), its own phase; largest value 7.57e-11, catalogue 1.59e-10
+   news (3,3): mismatch 0.511 at the shift of (2,2), its own phase; largest value 1.2e-10, catalogue 1.59e-10
+   news (3,2): mismatch 0.187 at the shift of (2,2), its own phase; largest value 0.0132, catalogue 1.59e-10
+   news (4,4): mismatch 0.978 at the shift of (2,2), its own phase; largest value 0.0154, catalogue 1.59e-10
+   memory: growth of h20 to +57 M: 0.0393, catalogue -0.0000
+r = 50: news peak at 219.41, 0.15807; shift 0.08 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0238
+   news (2,1): mismatch 0.479 at the shift of (2,2), its own phase; largest value 1.07e-10, catalogue 1.59e-10
+   news (3,3): mismatch 0.474 at the shift of (2,2), its own phase; largest value 1.39e-10, catalogue 1.59e-10
+   news (3,2): mismatch 0.19 at the shift of (2,2), its own phase; largest value 0.0131, catalogue 1.59e-10
+   news (4,4): mismatch 0.997 at the shift of (2,2), its own phase; largest value 0.0176, catalogue 1.59e-10
+   memory: growth of h20 to +77 M: 0.0419, catalogue -0.0000
+d news (2,2), mismatch: r = 70: 0.002472, r = 50: 0.002417 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: -0.01918, r = 50: -0.00746 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01045, r = 50: 0.01127 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.007978, r = 50: -0.0006873 (mark -0.005 .. 0.005) NOT JUDGED (hangs on the worldtube)
+h ringdown damping, ratio - 1: r = 70: -0.03246, r = 50: -0.03223 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS

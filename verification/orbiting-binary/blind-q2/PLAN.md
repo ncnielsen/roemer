@@ -178,3 +178,8 @@ No run of this binary exists. From the known binary read farther out (`../far-sp
 - **If nothing changes, the check at infinity will fail by d and f.** The window and the marks stay. The cause should be looked for on the known binary before the blind run, by D121 with another code first: SpECTRE's own extraction on our record of the same sphere.
 
 **Predictions, new:** c 0.5·10⁻³ (0.3 to 1.0), inside; **d about 3·10⁻³, outside; f about 10⁻², outside**; common horizon at t = 215 ± 5; the others unchanged.
+
+## Fifth amendment, 27 December, 03:45, before any run: the condition at the outer edge
+Points 1 and 2 of *What has to come first* are answered by `../far-spheres/PLAN.md`, section 14: with the edge at 165 the known binary's wave is the same with either condition (mismatch 10⁻⁸, limit 10⁻⁴), and by the rule set beforehand either will do.
+**The blind binary gets the program's default, `outer_edge = "rate"`;** the file stays as it is. If the default of `main` changes before the run, the known binary's coarse grid runs with the new one first and is read by the same rule.
+No criterion and no limit changes. **Still open before the run:** whether the misses of d and f belong to the binary (`side-by-side/orbiting-binary`, GR-Athena++ on the known binary), and the card.
