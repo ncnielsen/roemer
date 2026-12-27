@@ -7,6 +7,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
+  program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
+  - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.
+  - *Not yet:* fluids on refined boxes, universes and cards go through their own versions.
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before, and so do cards.
@@ -124,8 +128,9 @@ All notable changes are recorded here. The format follows
 - **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
   and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
   - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
-  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`; `"8/3"` with blanks around it. The keys of
-    `cce_worldtube` are checked when the file is read, no longer at the start of the run.
+  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`, which was read as if the key were not given;
+    `dissipation_shift_weight = "8/3"` with blanks around the fraction; and, when the file is read instead of at the start of the run, a `cce_worldtube` without `radius`, with a radius of 0 or less, or with `l_max` below 4.
+  - *Format 2:* a key without effect gets one note instead of two.
   - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
   - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
     build function is called.

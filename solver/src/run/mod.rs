@@ -7,6 +7,7 @@
 //!   [`systems::fluid_tree`] (stars on refinement boxes).
 //! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
+//! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
 //! - Checkpoints are one container format ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
 //!   [`crate::run::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
@@ -26,6 +27,7 @@ pub mod runfile;
 pub mod runner;
 pub mod simulation;
 internals! {
+    mod begin;
     mod cards;
     mod checkpoint;
     mod clock;

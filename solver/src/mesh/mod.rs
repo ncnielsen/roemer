@@ -5,6 +5,7 @@
 pub mod join;
 pub mod refinement;
 pub mod refinement_tree;
+pub(crate) mod step;
 
 #[cfg(test)]
 mod transfer_tests;
