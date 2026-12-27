@@ -31,7 +31,7 @@ impl Matter for OwnLight {
     }
 }
 
-/// `[light] matter = "own" | "maxwell"`: the matter every box carries.
+/// `[extension.light_test.light] matter = "own" | "maxwell"`: the matter every box carries.
 struct Light(bool);
 impl Physics for Light {
     fn describe(&self) -> String {
@@ -67,7 +67,7 @@ impl InitialData for Pulse {
     }
     fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
         if r.levels[0][0].grid.matter().is_none() {
-            return Err("the boxes carry no electromagnetic field: add a [light] table".into());
+            return Err("the boxes carry no electromagnetic field: add an [extension.light_test.light] table".into());
         }
         r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         // E^i, B^i follow the Z4c fields at every point (any matter with Maxwell's six fields: set them directly)
@@ -150,7 +150,7 @@ fn budget(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
 struct LightTest;
 impl Extension for LightTest {
     fn name(&self) -> &'static str {
-        "light-test"
+        "light_test"
     }
     fn about(&self) -> &'static str {
         "test: light on the boxes of an ordinary run"
@@ -164,7 +164,7 @@ impl Extension for LightTest {
     }
 }
 
-/// A second extension that registers a kind the first already has.
+/// An extension that registers one kind twice.
 struct Clash;
 impl Extension for Clash {
     fn name(&self) -> &'static str {
@@ -174,6 +174,7 @@ impl Extension for Clash {
         ""
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
+        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse))?;
         r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse))
     }
 }
@@ -186,10 +187,10 @@ spacing = 0.5
 points = 25
 levels = 2
 [initial_data]
-kind = "toroidal_pulse"
+kind = "light_test:toroidal_pulse"
 amplitude = 1e-3
 width = 1.5
-[light]
+[extension.light_test.light]
 matter = "MATTER"
 [gauge]
 lapse = "frozen"
@@ -200,7 +201,7 @@ courant = 0.25
 [evolution.damping]
 kappa1 = 0.02
 [[observe]]
-kind = "em_budget"
+kind = "light_test:em_budget"
 every = 0.25
 radius = 3.0
 [[observe]]
@@ -238,38 +239,39 @@ fn bits(rows: &[Vec<f64>]) -> Vec<Vec<u64>> {
 fn the_registry_lists_and_refuses() {
     let reg = Registry::with(&[&LightTest]).unwrap();
     let listing = extensions_listing(&[&LightTest], &reg);
-    assert!(listing.starts_with("light-test: test: light on the boxes of an ordinary run\n"), "{listing}");
-    assert!(listing.contains("  initial data kind \"toroidal_pulse\": a weak toroidal electric field (keys: amplitude, width, centre)"), "{listing}");
-    assert!(listing.contains("  table [light]: electromagnetic field on every box (keys: matter)"), "{listing}");
-    assert!(listing.contains("  observer kind \"em_budget\": energy of the field, div E (keys: radius)"), "{listing}");
-    // a kind registered twice names both extensions, and the program refuses to start
+    assert!(listing.starts_with("light_test: test: light on the boxes of an ordinary run\n"), "{listing}");
+    assert!(listing.contains("  initial data kind \"light_test:toroidal_pulse\": a weak toroidal electric field (keys: amplitude, width, centre)"), "{listing}");
+    assert!(listing.contains("  table [extension.light_test.light]: electromagnetic field on every box (keys: matter)"), "{listing}");
+    assert!(listing.contains("  observer kind \"light_test:em_budget\": energy of the field, div E (keys: radius)"), "{listing}");
+    // a kind registered twice names its extension, and the program refuses to start
     let e = Registry::with(&[&LightTest, &Clash]).unwrap_err();
-    assert_eq!(e, "extension clash: initial data kind 'toroidal_pulse' is registered twice: by light-test and by clash");
+    assert_eq!(e, "extension clash: initial data kind 'clash:toroidal_pulse' is registered twice: by clash and by clash");
     assert_eq!(roemer(&["extensions"], &[&LightTest, &Clash]), ExitCode::from(2));
     // without the extension the file is not read; with it, its pieces are checked
     let text = FILE.replace("MATTER", "own");
-    assert!(roemer::run::runfile::parse(&text).unwrap_err().contains("unknown section or key 'light'"));
+    let e = roemer::run::runfile::parse(&text).unwrap_err();
+    assert!(e.contains("light_test") && e.contains("this program does not have"), "{e}");
     let rf = roemer::run::runfile::parse_with(&text, &reg).unwrap();
     let d = reg.describe(&rf);
-    assert!(d.contains("; initial data: a toroidal electric field, A = 0.001, width 1.5; matter on every box: own-light (6 fields); [light]: electromagnetic field (the extension's own matter)"), "{d}");
+    assert!(d.contains("; initial data: a toroidal electric field, A = 0.001, width 1.5; matter on every box: own-light (6 fields); [extension.light_test.light]: electromagnetic field (the extension's own matter)"), "{d}");
     // the memory counts the matter's six fields per point
-    let vacuum = roemer::run::runner::memory_estimate_gb(&roemer::run::runfile::parse(&FILE.replace("toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "flat\"").replace("[light]\nmatter = \"MATTER\"\n", "").replace("[[observe]]\nkind = \"em_budget\"\nevery = 0.25\nradius = 3.0\n", "")).unwrap());
+    let vacuum = roemer::run::runner::memory_estimate_gb(&roemer::run::runfile::parse(&FILE.replace("light_test:toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "flat\"").replace("[extension.light_test.light]\nmatter = \"MATTER\"\n", "").replace("[[observe]]\nkind = \"light_test:em_budget\"\nevery = 0.25\nradius = 3.0\n", "")).unwrap());
     assert!((reg.memory_estimate_gb(&rf) / vacuum - 28.0 / 22.0).abs() < 1e-12);
     for (bad, msg) in [
-        (text.replace("matter = \"own\"", "matter = \"plasma\""), "[light] matter = \"plasma\": \"maxwell\" or \"own\""),
-        (text.replace("matter = \"own\"", "mater = \"own\""), "[light] unknown key 'mater'; did you mean 'matter'?"),
-        (text.replace("width = 1.5", "width = -1.0"), "[initial_data] toroidal_pulse: width = -1: use a positive width"),
-        (text.replace("kind = \"toroidal_pulse\"", "kind = \"toroidal_puls\""), "did you mean 'toroidal_pulse'?"),
-        (text.replace("radius = 3.0", "radius = \"far\""), "[[observe 1]] em_budget: radius must be a number"),
-        (text.replace("kind = \"toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "kind = \"flat\""), "[[observe 1]] em_budget: needs [initial_data] kind = \"toroidal_pulse\""),
-        (text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "initial data kind \"toroidal_pulse\" run on the processor only"),
+        (text.replace("matter = \"own\"", "matter = \"plasma\""), "[extension.light_test.light] matter = \"plasma\": \"maxwell\" or \"own\""),
+        (text.replace("matter = \"own\"", "mater = \"own\""), "[extension.light_test.light] unknown key 'mater'; did you mean 'matter'?"),
+        (text.replace("width = 1.5", "width = -1.0"), "[initial_data] light_test:toroidal_pulse: width = -1: use a positive width"),
+        (text.replace("kind = \"light_test:toroidal_pulse\"", "kind = \"light_test:toroidal_puls\""), "did you mean 'light_test:toroidal_pulse'?"),
+        (text.replace("radius = 3.0", "radius = \"far\""), "[[observe 1]] light_test:em_budget: radius must be a number"),
+        (text.replace("kind = \"light_test:toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "kind = \"flat\""), "[[observe 1]] light_test:em_budget: needs [initial_data] kind = \"light_test:toroidal_pulse\""),
+        (text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "initial data kind \"light_test:toroidal_pulse\" run on the processor only"),
     ] {
         let e = roemer::run::runfile::parse_with(&bad, &reg).unwrap_err();
         assert!(e.contains(msg), "{e}\n  expected: {msg}");
     }
     // a table on a fluid run
-    let star = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[light]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
-    assert!(roemer::run::runfile::parse_with(star, &reg).unwrap_err().contains("[light] applies to vacuum_tree runs, and this file runs as point_star"));
+    let star = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[extension.light_test.light]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    assert!(roemer::run::runfile::parse_with(star, &reg).unwrap_err().contains("[extension.light_test.light] applies to vacuum_tree runs, and this file runs as point_star"));
 }
 
 /// Checked and run by `roemer` itself; the extension's own matter gives the built-in Maxwell's bits; a run stopped
@@ -287,8 +289,8 @@ fn an_extension_runs_in_an_ordinary_file() {
     assert_eq!(roemer(&["run", "--out", out.to_str().unwrap(), own.to_str().unwrap(), maxwell.to_str().unwrap()], exts), ExitCode::SUCCESS);
     let o = roemer::run::output::RunOutput::read(&out.join("own.h5")).unwrap();
     assert_eq!(o.attr("result"), Some("completed to t = 1.5"));
-    assert_eq!(o.attr("light"), Some("electromagnetic field (the extension's own matter)"));
-    let b = series(&out, "own", "em_budget");
+    assert_eq!(o.attr("extension.light_test.light"), Some("electromagnetic field (the extension's own matter)"));
+    let b = series(&out, "own", "light_test:em_budget");
     assert_eq!(b.len(), 7, "rows at t = 0, 0.25, …, 1.5");
     assert_eq!(b.last().unwrap()[3], 7.0);
     let (u0, u1) = (b[0][1], b.last().unwrap()[1]);
@@ -296,7 +298,7 @@ fn an_extension_runs_in_an_ordinary_file() {
     assert!(u0 > 0.0 && (u1 / u0 - 1.0).abs() < 0.05, "the field's energy: {u0} → {u1}");
     assert!(b.iter().all(|r| r[2] < 1e-2 * 1e-3), "div E stays small");
     // the extension's matter is the built-in Maxwell's, bit for bit
-    assert_eq!(bits(&b), bits(&series(&out, "maxwell", "em_budget")));
+    assert_eq!(bits(&b), bits(&series(&out, "maxwell", "light_test:em_budget")));
     assert_eq!(bits(&series(&out, "own", "constraints")), bits(&series(&out, "maxwell", "constraints")));
     // stopped after 3 steps and resumed: the straight run's bits, the observer's state carried
     let reg = Arc::new(Registry::with(exts).unwrap());
@@ -307,7 +309,7 @@ fn an_extension_runs_in_an_ordinary_file() {
     roemer::run::runner::run_with(&rf, "own", &split, &[], &opts.clone().stop_after_steps(Some(3)), |_| {}).unwrap();
     assert!(split.join("checkpoints/own.ckpt").exists());
     roemer::run::runner::run_with(&rf, "own", &split, &[], &opts, |_| {}).unwrap();
-    assert_eq!(bits(&series(&split, "own", "em_budget")), bits(&b));
+    assert_eq!(bits(&series(&split, "own", "light_test:em_budget")), bits(&b));
     assert_eq!(bits(&series(&split, "own", "constraints")), bits(&series(&out, "own", "constraints")));
     // the runner without the registry: the kind is the extension's
     let e = roemer::run::runner::run(&rf, "own", &dir.join("bare"), &[], |_| {}).unwrap_err();

@@ -169,6 +169,7 @@ The build function checks what takes several values together; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
 systems it observes and, if it needs them, the initial-data kinds it requires (`requires`; a top-level table it
 needs is written there as `"[name]"`, as the built-in `neutrinos` observer requires `"[neutrinos]"`).
+A required name that your extension has registered means its own piece, without the extension's name before it; any other name means a built-in one.
 
 Here is a complete extension that registers a table, an initial-data kind and an observer:
 

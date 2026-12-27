@@ -325,7 +325,7 @@ pub struct ObserverEntry {
     /// The systems it observes.
     pub systems: &'static [SystemKind],
     /// The `[initial_data]` kinds it needs (one of them), or a top-level table written `"[name]"` (all of those);
-    /// empty: any.
+    /// empty: any. A name that this extension has registered is its own piece, any other a built-in one.
     pub requires: &'static [&'static str],
     pub doc: &'static str,
     /// `None`: a built-in kind, made by the systems themselves.
@@ -569,11 +569,7 @@ impl Registry {
     }
 
     fn section_s(&mut self, e: SectionEntry) -> Result<(), String> {
-        let name = match self.owner {
-            BUILTIN => e.table.to_string(),
-            o if o == e.table => format!("{}.{o}", keys::EXTENSION),
-            o => format!("{}.{o}.{}", keys::EXTENSION, e.table),
-        };
+        let name = section_name(self.owner, e.table);
         if let Some(p) = self.sections.iter().find(|p| p.name == name) {
             return Err(Self::taken("run-file table", &name, p.owner, self.owner));
         }
@@ -820,15 +816,34 @@ impl Registry {
             if !e.systems.contains(&system) {
                 return Err(format!("[[observe {}]] {}: observes {} runs, and this file runs as {}", i + 1, o.kind, systems_text(e.systems), system.name()).into());
             }
+            let owner = self.observers.iter().find(|p| p.name == o.kind).map_or(BUILTIN, |p| p.owner);
             let (tables, kinds): (Vec<&str>, Vec<&str>) = e.requires.iter().partition(|r| r.starts_with('['));
-            if let Some(t) = tables.iter().find(|t| !rf.sections.contains_key(t.trim_start_matches('[').trim_end_matches(']'))) {
-                return Err(format!("[[observe {}]] {}: needs {t}", i + 1, o.kind).into());
+            for t in tables {
+                let t = t.trim_start_matches('[').trim_end_matches(']');
+                let own = section_name(owner, t);
+                let t = if self.section_entry(&own).is_some() { own } else { t.to_string() };
+                if !rf.sections.contains_key(&t) {
+                    return Err(format!("[[observe {}]] {}: needs [{t}]", i + 1, o.kind).into());
+                }
             }
-            if !kinds.is_empty() && !kinds.contains(&d_kind(rf)) {
+            let kinds: Vec<String> = kinds
+                .into_iter()
+                .map(|k| Some(format!("{owner}:{k}")).filter(|own| self.initial_data.iter().any(|p| p.name == *own)).unwrap_or_else(|| k.to_string()))
+                .collect();
+            if !kinds.is_empty() && !kinds.iter().any(|k| k == d_kind(rf)) {
                 return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, kinds.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")).into());
             }
         }
         Ok(())
+    }
+}
+
+/// The table `table` of `owner` as a run file writes it.
+fn section_name(owner: &str, table: &str) -> String {
+    match owner {
+        BUILTIN => table.to_string(),
+        o if o == table => format!("{}.{o}", keys::EXTENSION),
+        o => format!("{}.{o}.{table}", keys::EXTENSION),
     }
 }
 

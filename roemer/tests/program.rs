@@ -22,6 +22,12 @@ fn folder(name: &str) -> PathBuf {
 
 const FLAT: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.3\n[evolution.damping]\nkappa1 = 0.02\n";
 
+/// The same in the generalized harmonic system.
+fn gh_flat() -> String {
+    let t = FLAT.replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "");
+    t.replace("[evolution]", "[evolution]\nformulation = \"gh\"")
+}
+
 #[test]
 fn help_and_version() {
     let d = std::env::temp_dir();
@@ -46,7 +52,7 @@ fn help_and_version() {
 #[test]
 fn outputs_of_one_path_are_refused() {
     let d = folder("one_path");
-    let gh = FLAT.replace("[evolution]", "[evolution]\nformulation = \"gh\"");
+    let gh = gh_flat();
     for (x, y) in [(FLAT, FLAT), (FLAT, gh.as_str()), (gh.as_str(), gh.as_str())] {
         std::fs::write(d.join("a/x.toml"), x).unwrap();
         std::fs::write(d.join("b/x.toml"), y).unwrap();
@@ -65,7 +71,7 @@ fn outputs_of_one_path_are_refused() {
 #[test]
 fn the_end_that_is_reached_is_said() {
     let d = folder("end");
-    let gh = FLAT.replace("[evolution]", "[evolution]\nformulation = \"gh\"");
+    let gh = gh_flat();
     let sgb = "format = 4\ndefaults = \"0.16\"\nsystem = \"scalar_gauss_bonnet\"\n[grid]\nspacing = 0.5\npoints = 17\n[scalar_gauss_bonnet]\nlambda = 0.0\nswitch_off = [1.4, 1.9]\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[evolution]\nt_end = 0.3\n[[excision]]\nbody = 1\nradius = 1.1\n";
     let end = "the run ends at t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125)";
     for (name, t) in [("main", FLAT), ("gh", &gh), ("sgb", sgb)] {
