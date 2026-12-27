@@ -59,7 +59,7 @@ on a wider stencil. With it a point needs three evolved points on every side, no
 `shift_term = false` switches it off; in the library (`GhGrid`) it is off unless set.
 
 The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
-region at an outflow surface; `cargo run --release -p numerical-relativity --example excision_1d`), the growth per step
+region at an outflow surface; `cargo run --release -p roemer-core --example excision_1d`), the growth per step
 with dissipation 0.1 on 256 points is
 
 | w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
@@ -139,7 +139,7 @@ excision mask is made on the processor and uploaded.
 The equations are validated against the constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767) and against
 exact solutions; excision passes for holes at rest and fails for moving holes. Results:
 [Generalized harmonic and excision](https://numericalsolution.com/verification/harmonic-excision.html). The tests are in
-`solver/src/spacetime/gh/tests.rs` (`cargo test --release -p numerical-relativity gh::`).
+`solver/src/spacetime/gh/tests.rs` (`cargo test --release -p roemer-core gh::`).
 
 ## Limits of excision
 

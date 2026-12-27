@@ -14,7 +14,7 @@
 //! Ignored: on the laptop (4 threads, under load) the M/8 run took 12 min and the M/12 run more than 50; the M/16 run
 //! takes some hours there, so the test is for a many-core machine.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_puncture -- --ignored --nocapture`
 
 use numerical_relativity::run::output::RunOutput;
 

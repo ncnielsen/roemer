@@ -82,7 +82,7 @@ test checks it); the redshift to infinity is not applied.
 ## Checks
 
 The leakage is checked against NRPyLeakage's tests, Ruffert et al.'s rates written out independently, and on
-LS220 (`NR_EOS_TABLE=… cargo test --release -p numerical-relativity leakage_with_a_real_table -- --ignored`); with every
+LS220 (`NR_EOS_TABLE=… cargo test --release -p roemer-core leakage_with_a_real_table -- --ignored`); with every
 process off a run is computationally equivalent (identical to the last bit) to the run without neutrinos. Results:
 [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
@@ -155,7 +155,7 @@ a step (on the GPU too).
 ### How it is checked
 
 The M1 transport is checked on the tests of Radice et al. 2022 (sec. 4), the homogeneous sphere of Smit et al. 1997,
-conservation and refluxing on refined grids, and on LS220 (`NR_EOS_TABLE=… cargo test --release -p numerical-relativity
+conservation and refluxing on refined grids, and on LS220 (`NR_EOS_TABLE=… cargo test --release -p roemer-core
 m1_hot_star_with_a_real_table -- --ignored`). Results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
 

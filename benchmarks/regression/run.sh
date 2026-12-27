@@ -5,7 +5,7 @@
 #   NR_REGRESSION_CASES=star benchmarks/regression/run.sh   # cases: r1 (with CCE), star, headon, sgb, sigw
 #   NR_REGRESSION_RECORD=1 benchmarks/regression/run.sh   # write the measured values as the new references
 #
-# Extra arguments go to cargo (e.g. --features hip on AMD). The outputs stay in target/release-regression/<time>/.
+# Extra arguments go to cargo (--features hip on AMD). The outputs stay in target/release-regression/<time>/.
 # Exit status: the test's (0 = every quantity within its tolerance). Put the table at the end of the log into the
 # release notes.
 set -euo pipefail

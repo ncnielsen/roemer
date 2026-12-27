@@ -127,7 +127,7 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 fn no_parallel_sums_of_floating_point_numbers() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
-    for d in ["solver", "gpu", "roemer", "cluster", "python", "research"] {
+    for d in ["solver", "gpu", "roemer", "python", "research"] {
         rust_files(&root.join(d), &mut files);
     }
     files.sort();

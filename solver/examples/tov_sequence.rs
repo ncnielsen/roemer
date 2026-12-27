@@ -2,7 +2,7 @@
 //! central density, the maximum mass (the onset of the radial instability), and the stable star with the
 //! same rest mass as a given unstable one (the target of the "migration test").
 //!
-//!     cargo run --release -p numerical-relativity --example tov_sequence -- [K] [Gamma] [rho_c of the unstable star]
+//!     cargo run --release -p roemer-core --example tov_sequence -- [K] [Gamma] [rho_c of the unstable star]
 use numerical_relativity::hydro::fluid3d::Tov;
 
 fn main() {

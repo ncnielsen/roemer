@@ -232,7 +232,7 @@ metric) and 35 shared by all boxes; `roemer check` adds them to its estimate.
 | GR24 | a magnetised run file on two levels, its box following the star, the `magnetic` observer: GPU and GPU stopped and resumed equal the processor |
 | GF21 | the field with a tabulated EOS: a magnetised star of a synthetic table on two levels coupled to Z4c with PPM, and a magnetised blob with its own Y_e crossing a refinement boundary (WENO-Z, positivity, refluxing): every value, D Y_e, Y_e, T, A_i and Φ̃ included |
 
-Without a card: `cargo test --release -p numerical-relativity-gpu --features emulate -- magnetised strongly`.
+Without a card: `cargo test --release -p roemer-gpu --features emulate -- magnetised strongly`.
 The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
 those are checked as well.
 

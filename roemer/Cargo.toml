@@ -1,6 +1,6 @@
 [package]
 name = "roemer"
-description = "Roemer: open-source numerical relativity in Rust (black holes, neutron stars, gravitational waves on CPU and NVIDIA/AMD GPUs). The `roemer` program (TOML run files, resumable queues, checks, format conversion) and a library facade re-exporting `numerical-relativity`, Roemer's core."
+description = "Roemer: open-source numerical relativity in Rust (black holes, neutron stars, gravitational waves on CPU and NVIDIA/AMD GPUs). The `roemer` program (TOML run files, resumable queues, checks, format conversion) and a library facade re-exporting `roemer-core`, Roemer's core."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,10 +22,12 @@ path = "src/main.rs"
 required-features = ["cli"]
 
 [dependencies]
-numerical-relativity = { path = "../solver", version = "0.16.0" }
-numerical-relativity-gpu = { path = "../gpu", version = "0.16.0", features = ["internals"], optional = true }
-# runs on several machines, `roemer cluster …` (feature `cluster`)
-numerical-relativity-cluster = { path = "../cluster", version = "0.16.0", optional = true }
+roemer-core = { path = "../solver", version = "0.16.1" }
+roemer-gpu = { path = "../gpu", version = "0.16.1", features = ["internals"], optional = true }
+# `roemer cluster …` (feature `cluster`): its job files, and the HDF5 outputs it compares (pure Rust, as in the core)
+serde = { version = "1", features = ["derive"], optional = true }
+toml = { version = "0.8", optional = true }
+hdf5-pure = { version = "=0.48.0", optional = true }
 # the pool for preparing the next run's initial data ahead (3w-a), as large as the caller's
 rayon = { version = "1", optional = true }
 
@@ -41,10 +43,11 @@ hdf5-pure = "=0.48.0"
 # library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
 default = ["cli", "cluster"]
 # as the core crate's (on with `cli`: the program uses them)
-internals = ["numerical-relativity/internals"]
-cli = ["internals", "dep:numerical-relativity-gpu", "dep:rayon"]
-# `roemer cluster …`: runs on several machines (crate `numerical-relativity-cluster`). On by
-# default.
-cluster = ["cli", "dep:numerical-relativity-cluster"]
+internals = ["roemer-core/internals"]
+cli = ["internals", "dep:roemer-gpu", "dep:rayon"]
+# The program for AMD cards (ROCm) instead of NVIDIA's: `cargo install roemer --features hip`.
+hip = ["cli", "roemer-gpu/hip"]
+# `roemer cluster …`: runs on several machines. On by default.
+cluster = ["cli", "dep:serde", "dep:toml", "dep:hdf5-pure"]
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.
-unstable-fluids = ["numerical-relativity/unstable-fluids"]
+unstable-fluids = ["roemer-core/unstable-fluids"]

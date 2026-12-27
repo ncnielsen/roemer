@@ -671,7 +671,7 @@ fn matter_at_the_tables_edge_of_ye_keeps_its_opacities() {
     assert!(rel(0) < 1e-12 && rel(1) < 1e-12 && (c1[4] + ft.m1_left[4] - c0[4]).abs() / c0[4].abs() < 1e-12);
 }
 
-/// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
+/// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p roemer-core --lib
 /// m1_hot_star_with_a_real_table -- --ignored --nocapture`): the hot neutron star of the leakage's test (the 1.5 M_☉
 /// star of the cold slice, 8 × 10¹⁴ g/cm³, heated to T = 10 MeV above 10¹⁰ g/cm³, Y_e of the cold slice), Cowling, M1
 /// from equilibrium radiation, on one level (h = 0.6) and on two (h = 0.6, 0.3), to t = 60 (0.30 ms): the

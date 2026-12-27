@@ -3,7 +3,7 @@
 //! not; a checkpoint of a run without the key is not resumed with it, nor the other way round, but may be branched. And what the two
 //! values are: the coarsest grid's `set_radpower` with 1 and with nothing.
 //!
-//! `cargo test --release -p numerical-relativity --test outer_edge_runs -- --nocapture`
+//! `cargo test --release -p roemer-core --test outer_edge_runs -- --nocapture`
 
 #[path = "common/equality.rs"]
 mod equality;

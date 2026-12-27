@@ -3,7 +3,7 @@
 #![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
 //! # Roemer
 //!
-//! Roemer is open numerical-relativity software in Rust; this crate, `numerical-relativity`, is its core (the
+//! Roemer is open numerical-relativity software in Rust; this crate, `roemer-core` (in code `numerical_relativity`), is its core (the
 //! facade crate `roemer` re-exports it). The name honours Ole Rømer, who first measured the speed of light.
 //!
 //! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (also CCZ4, Z4cc and BSSN; 1+log or
@@ -33,7 +33,7 @@
 //!   the Hamiltonian and momentum constraints (methods of [`spacetime::z4c_grid::Z4cGrid`]); 3D output
 //!   ([`analysis::fields_output`]).
 //! - **Running:** a run file ([`run::runfile`], TOML) run by [`run::runner`] (resumable from checkpoints; on the GPU through
-//! `numerical-relativity-gpu`, results computationally equivalent (identical to the last bit) to the processor's), or
+//! `roemer-gpu`, results computationally equivalent (identical to the last bit) to the processor's), or
 //! [`run::simulation::Simulation`]   advancing an [`run::simulation::Evolver`] with [`run::simulation::Observer`]s from
 //! your own code.
 //!
@@ -115,7 +115,7 @@ pub use error::{Error, Result};
 mod reference_points_tests;
 
 /// The guide's Rust examples, compiled (and the light ones run) by `cargo test --doc`: the chapters whose examples
-/// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the extension chapter in `roemer`).
+/// use this crate alone (those with the GPU crate are in `roemer-gpu`, the extension chapter in `roemer`).
 #[cfg(doctest)]
 mod guide_examples {
     #[doc = include_str!("../../docs/guide/src/black-holes.md")]

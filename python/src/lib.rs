@@ -6,7 +6,7 @@
 //! the arguments `(kind, message)`; the package raises the exception class of `kind` (`"run_file"`: RunFileError,
 //! `"initial_data"`: InitialDataError, …): the kind of the core's [`Error`] variant ([`kind_of`]). The pure-Rust parts
 //! ([`check_info`], [`kind_of`], [`resolve_device`], [`device_note`]) are tested with
-//! `cargo test -p numerical-relativity-python`.
+//! `cargo test -p roemer-python`.
 //!
 //! Run files are read with the registry of the built-in pieces and the built-in extensions'
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and

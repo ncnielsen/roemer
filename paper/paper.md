@@ -33,7 +33,7 @@ holes, and binary neutron-star mergers. It is written in Rust and runs on the pr
 or AMD (HIP) graphics card, and every GPU result equals the processor's bit for bit. A simulation is described by a
 short TOML run file and started with one command (`roemer run`); it checkpoints itself, and a resumed run equals an
 uninterrupted one bit for bit. Every output file carries the run file, the code version and its commit. The software
-is distributed as Rust crates (`roemer`, and the library crates named `numerical-relativity…`) and as a Python
+is distributed as Rust crates (`roemer`, `roemer-core` and `roemer-gpu`) and as a Python
 package, under the MIT or Apache-2.0 licence.
 
 # Statement of need
