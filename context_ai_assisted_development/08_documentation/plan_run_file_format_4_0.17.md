@@ -59,3 +59,19 @@ If criterion 1, 2 or 6 fails for a reason that is not a mistake of the conversio
 | 9 | Names inside the library (`PunctureSpec::mass` and others) | Stay. The format changes, not the library |
 | 10 | Branching of universes, `gh` and `sgb` | Decided in step 6: with a test if it is natural and cheap, else a refusal that names the system |
 | 11 | RUNL-4, RUNL-14, RUNL-15 | Not in the design: listed in the report, not changed |
+
+## 5. Outcome (27 December 2026)
+
+| Criterion | Result |
+|---|---|
+| 1 Same settings | 216 files read. 203 give the same settings. 11 differ only in `k` and `gamma` of stars with a table or a piecewise polytrope, which nothing reads (old defaults 100 and 2, now 0). In 1 `points = 4` of tracers is `[4, 4, 4]`. 1 (`every_key/star_leakage.toml`) was refused by the old reader |
+| 2 Nothing dropped | 5266 values changed one at a time; all show but 24 without effect: `mhd = true` (now the table itself), `exterior`, `placement`, `boundary` with words that did not exist, `radii` and `n_theta` with leakage |
+| 3 The full file | passes for every run file of the repository |
+| 4 Refusals, 5 versions of defaults | pass |
+| 6 Runs | 17 of 18 regression runs give the recorded digest. `branch_courant` differs by the attribute that holds the run file's text and by nothing else; not recorded. Old and new program: every file of `every_key/` that both run gives the same bits. `stars_piecewise` stops in both alike; the files that need data or a card were not run |
+| 7 Checkpoints, 8 finished runs | pass for every system |
+| 9 Paths and absent files | pass, after a repair: `roemer check` stopped with a panic at a table that was not there |
+| 10 No old names | pass, but for five comments in `solver/src/mesh`, left to the work on the step |
+| 11 All tests | the workspace compiles without a warning of the compiler. Here only the tests that read run files were run, on the processor and with the emulated card, the long ones up to a time limit; the whole suite runs on the large computer |
+
+An example is a program of its own: `gpu/examples/stationary_trumpet.rs` compiled and could not read its files, until its name followed format 4. The search for old names does not find that; running each program that reads run files does.
