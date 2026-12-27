@@ -75,6 +75,45 @@ The measuring program with `quick` (17³ and 25³) on the emulated card: 0 value
 | 193³ | printed, by output | 17.73 (17.71–17.78) | 1.23 | 16.58 | 1.27 | 0 |
 | 193³ | printed, few alive | 15.02 (15.00–15.06) | 1.45 | 13.58 | 1.56 | 0 |
 
-## Not in this piece
+**RTX 4090** (27 December, commit 525dcf00, 139 s, nothing else on the card):
 
-Matter, the kernels of several cards, refined boxes, removal of today's kernel.
+| grid | kernel | step, ns per point and stage (smallest–largest) | speed | right-hand side, ns per point | speed | values that differ |
+|---|---|---|---|---|---|---|
+| 65³ | by hand | 14.18 (14.17–14.61) | 1.00 | 13.48 | 1.00 | 0 |
+| 65³ | printed, by output | 14.99 (14.97–14.99) | 0.95 | 14.37 | 0.94 | 0 |
+| 65³ | printed, few alive | 12.23 (12.21–12.24) | 1.16 | 10.57 | 1.28 | 0 |
+| 129³ | by hand | 14.03 | 1.00 | 12.95 | 1.00 | 0 |
+| 129³ | printed, by output | 15.48 (15.42–15.50) | 0.91 | 14.34 | 0.90 | 0 |
+| 129³ | printed, few alive | 10.96 (10.94–10.98) | 1.28 | 9.33 | 1.39 | 0 |
+| 193³ | by hand | 13.43 (13.41–13.44) | 1.00 | 12.93 | 1.00 | 0 |
+| 193³ | printed, by output | 15.66 (15.65–15.68) | 0.86 | 15.19 | 0.85 | 0 |
+| 193³ | printed, few alive | 10.81 (10.79–10.82) | 1.24 | 9.29 | 1.39 | 0 |
+
+To compile took 25.1 s by hand, 17.0 s by output and 28.9 s few alive.
+
+**The verdict against the criteria:**
+
+- B2 is met on both cards by both orders: no value differs.
+- B3 is met on both cards by "few alive". "By output" misses it on the RTX 4090 at all three sizes (0.95, 0.91, 0.86), although it does 40 % fewer operations than the kernel by hand: it moves more numbers through memory.
+- B4 is met by "few alive", the same order on both cards.
+- B5 (two minutes) is met on the RX 9070 XT with 78 s and missed on the RTX 4090 with 139 s. It is about the measuring program, not about runs.
+
+So rule 3 of `plan_rebuild_0.17.md` is met, and the printed kernels in the order "few alive" replace those by hand. "By output" goes. The measuring program had both kernels and goes with the one by hand; it is at 525dcf00.
+
+## The replacement
+
+**What it must keep and may cost**, set by the task before the work:
+
+| | Criterion |
+|---|---|
+| R1 | No bit changes: 0 values differ between the kernel by hand and the printed one for all 960 sets of options, and no recorded digest changes. |
+| R2 | What a user waits for the compiler at the start of a run is at most 1.25 times what it was, for every set of options tried. |
+| R3 | No set of options is left on code written by hand without being named here. |
+
+**How.** The options are fixed in the printed text, and a run knows them only when it steps. So the program of a grid or a card no longer holds the kernels that need the rates. Each of these is a program of its own, compiled when a run first asks for it with its options, and
+kept with the grid, the other boxes on the card, or the card (`gpu/src/stages.rs`). There are eight: the right-hand side, the fused stage and the low-storage stage of one grid, the last one also in slabs (RAM expansion), the stage of a block with and without the outer boundary, and those of a
+universe's and a star's block. The kernels by hand were compiled for all options and for all these uses together. Cards that are timed at the start of a run are timed with its own equations, otherwise their stages would be compiled twice.
+
+**Matter.** The spacetime's part takes the stress-energy and the rates of the matter's own fields as numbers. Those come, as before, from the matter model's functions, written by hand; so does the metric they are given (`matter_at_point` in `z4c.cu`).
+
+**Still by hand**, for every set of options: the outer boundary, the Weyl scalars with the Ricci tensor they need, the matter models. None of them is part of the spacetime's rates inside the grid.
