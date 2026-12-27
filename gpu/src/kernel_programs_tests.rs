@@ -74,7 +74,6 @@ fn programs() -> Vec<(String, String)> {
     stage("maxwell", &maxwell, "z4c_rk4_interior", usual, 6);
     stage("proca", &with(&ProcaField::new(0.4, 1.0)), "z4c_rk4_interior", usual, ProcaField::new(0.4, 1.0).field_names().len());
     stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
-    stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block_inner", usual, 0);
     stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
     stage("sources", &blocks(crate::multi::star::z4c_source()), "star_block_stage", usual, crate::fluid::SourceFields.field_names().len());
     for name in crate::stages::NAMES {

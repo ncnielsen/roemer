@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 /// The kernels of `z4c.cu`, `multi/block.cu`, `multi/periodic.cu` and `multi/star.cu` that need the rates: each stands there behind
 /// `#ifdef STAGE_<its name>`.
 #[cfg(test)]
-pub(crate) const NAMES: [&str; 8] =
-    ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab", "z4c_rk4_block", "z4c_rk4_block_inner", "cosmo_block_stage", "star_block_stage"];
+pub(crate) const NAMES: [&str; 7] =
+    ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab", "z4c_rk4_block", "cosmo_block_stage", "star_block_stage"];
 
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {

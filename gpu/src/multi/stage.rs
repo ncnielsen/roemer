@@ -103,8 +103,7 @@ impl Launch<'_> {
         let kn = kernel_numbers(params);
         let (newrad, st) = (self.newrad as i32, s.stage as i32);
         let place = [place(self.stored), place(self.points)];
-        let inner = *self.points == self.points.common(&self.bx.interior());
-        let stage = card.stages.get(if inner { "z4c_rk4_block_inner" } else { "z4c_rk4_block" }, params, *eps_ko, self.nf)?;
+        let stage = card.stages.get("z4c_rk4_block", params, *eps_ko, self.nf)?;
         let mut k = card.gpu.stream.launch_builder(&stage);
         k.arg(x).arg(y).arg(out).arg(acc).arg(w);
         for v in place.iter().flatten() {

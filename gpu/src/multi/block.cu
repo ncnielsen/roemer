@@ -4,7 +4,8 @@
 #ifdef STAGE_z4c_rk4_block
 // One fused RK4 stage at every point the block owns, interior and outer band (as z4c_rk4_interior and
 // z4c_rk4_band; with NewRad the interior rhs at a band point's clamped neighbour is computed again, as
-// z4c_lsrk_stage does). s*, m*: first point and size of the stored brick; o*, p*: of the owned one. w: the
+// z4c_lsrk_stage does). Blocks without a point of the outer band take it too: a kernel of their own would be
+// compiled besides, which the start of a run waits for. s*, m*: first point and size of the stored brick; o*, p*: of the owned one. w: the
 // owned points' NewRad weights. acc holds the points o*, p* only.
 extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const double* __restrict__ y,
                                          double* __restrict__ out, double* __restrict__ acc,
@@ -20,29 +21,6 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
     const Stored b = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
     lsrk_rhs_point(x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, newrad, rv);
-    long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
-}
-
-#endif
-
-#ifdef STAGE_z4c_rk4_block_inner
-// As z4c_rk4_block, for points away from the outer band only (o* and p* inside it): refined boxes, whose band
-// block_fill_band fills, and inner blocks. The parameters are z4c_rk4_block's; w and newrad are not used.
-extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, const double* __restrict__ y,
-                                               double* __restrict__ out, double* __restrict__ acc,
-                                               const double* __restrict__ w,
-                                               int sx, int sy, int sz, int mx, int my, int mz,
-                                               int ox, int oy, int oz, int px, int py, int pz,
-                                               int n, int band, int nf, double h, double eps_ko, double ko_shift,
-                                               double kappa1, double kappa2, double eta, int newrad,
-                                               int stage, double c_out, double c_acc) {
-    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long long)px * py * pz) return;
-    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
-    const Stored b = {sx, sy, sz, mx, my, mz};
-    double rv[NF_MAX];
-    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv);
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
