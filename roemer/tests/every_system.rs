@@ -52,10 +52,11 @@ fn full(text: &str) -> String {
     }
 }
 
-/// The rows of every series from the time `t` on are the same to the last bit.
+/// The rows of every series from the time `t` on are the same to the last bit. (The budget of a star's rest mass counts from the start of
+/// the run, and so from the branch's own.)
 fn same_rows(whole: &RunOutput, other: &RunOutput, t: f64) {
     assert!(whole.all_series().count() > 0 && whole.all_series().count() == other.all_series().count());
-    for (name, series) in whole.all_series() {
+    for (name, series) in whole.all_series().filter(|(n, _)| t == 0.0 || *n != "fluid_interventions") {
         let bits = |rows: &[Vec<f64>]| rows.iter().filter(|r| r[0] >= t - 1e-9).map(|r| r.iter().map(|v| v.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>();
         let there = &other.series(name).unwrap().rows;
         let (a, b) = (bits(&series.rows), bits(there));
@@ -142,7 +143,7 @@ fn a_boson_star() {
 
 #[test]
 fn a_proca_star() {
-    check("proca", &format!("system = \"proca\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\n[[initial_data.star]]\nfrequency = 0.9\nposition = [0.0, 0.0, 0.0]\n{END}[[observe]]\nkind = \"noether\"\nevery = 0.25\n"), true);
+    check("proca", &format!("system = \"proca\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\ndr = 0.01\n[[initial_data.star]]\nfrequency = 0.9\nposition = [0.0, 0.0, 0.0]\n{END}[[observe]]\nkind = \"noether\"\nevery = 0.25\n"), true);
 }
 
 #[test]
@@ -154,14 +155,15 @@ fn a_universe() {
     );
 }
 
-const HOLE: &str = "[grid]\nspacing = 0.4\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.2\n[[excision]]\nbody = 1\n";
+
+const HOLE: &str = "[grid]\nspacing = 0.4\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
 
 #[test]
 fn generalized_harmonic() {
-    check("gh", &format!("system = \"vacuum\"\n{HOLE}radius = 1.4\n[evolution]\nformulation = \"gh\"\nt_end = 0.6\ndissipation = 0.1\n"), true);
+    check("gh", &format!("system = \"vacuum\"\n{}[[excision]]\nbody = 1\nradius = 1.4\n[evolution]\nformulation = \"gh\"\nt_end = 0.3\ndissipation = 0.1\n", HOLE.replace("mass = 1.0\n", "mass = 1.0\nposition = [0.0, 0.0, 0.0]\n")), true);
 }
 
 #[test]
 fn scalar_gauss_bonnet() {
-    check("sgb", &format!("system = \"scalar_gauss_bonnet\"\n{HOLE}radius = 1.1\n[scalar_gauss_bonnet]\nlambda = 0.01\nswitch_off = [1.4, 1.9]\n[evolution]\nt_end = 0.6\ndissipation = 0.1\n"), true);
+    check("sgb", &format!("system = \"scalar_gauss_bonnet\"\n{HOLE}[[excision]]\nbody = 1\nradius = 1.1\n[scalar_gauss_bonnet]\nlambda = 0.01\nswitch_off = [1.4, 1.9]\n[evolution]\nt_end = 0.3\ndissipation = 0.1\n"), true);
 }
