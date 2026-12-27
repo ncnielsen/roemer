@@ -93,16 +93,16 @@ def main():
         here_block = f'<strong class="toc-sub">On this page</strong><ol>{here}</ol>' if here else ""
         kicker = (f"User guide for version {version}" if i == 0 else f"User guide for {version}, chapter {i} of {len(chs) - 1}")
         page_title = "User guide" if i == 0 else title
-        h = re.sub(r"<title>.*?</title>", f"<title>{html.escape(page_title)} — numerical-relativity user guide — Numerical Solution</title>", head)
+        h = re.sub(r"<title>.*?</title>", f"<title>{html.escape(page_title)} — Roemer user guide — Numerical Solution</title>", head)
         h = re.sub(r'<meta name="description" content="[^"]*">',
-                   f'<meta name="description" content="numerical-relativity user guide: {html.escape(plain(title))}.">', h)
+                   f'<meta name="description" content="Roemer user guide: {html.escape(plain(title))}.">', h)
         prev = f'<a class="prev" href="{chs[i-1][1]}"><small>&larr; Previous</small>{chs[i-1][0]}</a>' if i > 0 else '<a class="prev" href="../licence.html"><small>&larr; Previous</small>Licence and citing</a>'
         nxt = f'<a class="next" href="{chs[i+1][1]}"><small>Next &rarr;</small>{chs[i+1][0]}</a>' if i + 1 < len(chs) else '<a class="next" href="../verification.html"><small>Next &rarr;</small>Verification</a>'
         page = f"""{h}<main>
 <section class="page-head">
 	<div class="wrap">
 		<div class="kicker">{kicker}</div>
-		<h1>{"The numerical-relativity user guide" if i == 0 else title}</h1>
+		<h1>{"Roemer user guide" if i == 0 else title}</h1>
 	</div>
 </section>
 <div class="wrap page-body">
