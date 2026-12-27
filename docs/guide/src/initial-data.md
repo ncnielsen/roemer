@@ -78,6 +78,8 @@ the solver finds the wrong one; with ψ⁸ρ there is one. A matter model of you
 
 ## In a run file
 
+For black holes, `system = "vacuum"`:
+
 ```toml
 [initial_data]
 kind = "xcts"
@@ -85,22 +87,26 @@ omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r 
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 tolerance = 1e-10        # Newton: largest update
 [[initial_data.puncture]]          # a black hole
-mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
+bare_mass = 0.5          # finest [grid] spacing at most 0.05: 10 cells per mass
 position = [3.0, 0.03, 0.03]       # not on a grid point of any level
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
 
 [gauge]
-initial = "from-data"    # the default here: lapse and shift from the solve; "one" or "pre-collapsed": that lapse, zero shift
+initial = "from_data"    # the default here: lapse and shift from the solve; "one" or "pre_collapsed": that lapse, zero shift
+eta = 2.0
 ```
 
-Instead of black holes, a star:
+Instead of black holes, a star, with `system = "fluid"`:
 
 ```toml
 [initial_data.star]      # a TOV star at the centre, the matter source; one level, evolved like kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 1.28e-3
+
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 
 [fluid.atmosphere]
 rho_atm = 1e-10          # the atmosphere's density

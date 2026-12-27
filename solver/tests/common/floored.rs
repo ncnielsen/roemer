@@ -8,7 +8,7 @@ use std::path::Path;
 #[allow(dead_code)] // (not every test that shares this file has a hole)
 pub fn hole(device: &str) -> String {
     format!(
-        "format = 3\n[grid]\nspacing = 0.16\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.002, 0.003, 0.004]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.16\n[[observe]]\nkind = \"adm\"\nevery = 0.04\nradius = 0.6\n[device]\nkind = \"{device}\"\n"
+        "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.16\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.002, 0.003, 0.004]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.16\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"adm\"\nevery = 0.04\nradius = 0.6\n[device]\nkind = \"{device}\"\n"
     )
 }
 

@@ -1,12 +1,17 @@
+# Converted from format 3; the file in format 3: commit d0e2e354
 # ../PLAN.md, run "near-plain": a hole that starts on its stationary 1+log slice, on six boxes, outer edge at 48M, finest spacing M/21.33 as in low.toml; the Sommerfeld condition alone at the edge.
 # Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.5
 points = 65
 levels = 6
+[boundary]
+kind = "sommerfeld"   # the only difference from near-default.toml
 [initial_data]
-kind = "stationary_trumpet"
+kind = "stationary_trumpet:hole"
 mass = 1.0
 coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
 position = [0.0234375, 0.0234375, 0.0234375]   # half a finest cell off the grid's points
@@ -14,7 +19,8 @@ position = [0.0234375, 0.0234375, 0.0234375]   # half a finest cell off the grid
 eta = 1.0                # as in check 7, and the value the coordinates are solved for; lapse and shift start as the slice's own
 [evolution]
 t_end = 400.125               # 1067 steps of 0.375M: the first step after 400M
-outer_edge = "sommerfeld"   # the only difference from near-default.toml
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

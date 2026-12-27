@@ -26,6 +26,7 @@ const FILES: &[(&str, &str)] = &[
     ("star_magnetic_amplitude", include_str!("every_key/star_magnetic_amplitude.toml")),
     ("star_magnetic_energy", include_str!("every_key/star_magnetic_energy.toml")),
     ("star_magnetised", include_str!("every_key/star_magnetised.toml")),
+    ("star_sly", include_str!("every_key/star_sly.toml")),
     ("star_table", include_str!("every_key/star_table.toml")),
     ("star_xcts", include_str!("every_key/star_xcts.toml")),
     ("stars_fuka", include_str!("every_key/stars_fuka.toml")),
@@ -57,6 +58,15 @@ fn read_as_far_as_the_table(e: &str) -> bool {
 fn place(reader: &str, path: &[String], kind: Option<&str>) -> String {
     let reader = if path.len() > 1 && path[1] == "machine" { "every" } else { reader };
     format!("{reader} [{}{}]", path.join("."), kind.map(|k| format!(" {k}")).unwrap_or_default())
+}
+
+/// The key's name in both lists: what every reader or every kind of observer has alike counts once.
+fn once(key: String) -> String {
+    match key.split_once(' ') {
+        Some((_, rest)) if rest.starts_with("[device] machine") => format!("every {rest}"),
+        Some((_, rest)) if rest.starts_with("[observe ") && rest.ends_with("] name") => "every [observe] name".into(),
+        _ => key,
+    }
 }
 
 /// The keys of `rows` and of the tables in them.
@@ -133,14 +143,15 @@ fn every_key_of_the_format_is_used_and_read() {
             bad.push(format!("{name}: {e}"));
         }
         let root: toml::Table = text.parse().unwrap();
-        let reader = match root["evolution"].get("formulation").and_then(|f| f.as_str()) {
-            Some(f @ ("gh" | "sgb")) => f,
+        let reader = match (root["system"].as_str(), root["evolution"].get("formulation").and_then(|f| f.as_str())) {
+            (_, Some("gh")) => "gh",
+            (Some("scalar_gauss_bonnet"), _) => "sgb",
             _ => "main",
         };
         let mut all = Vec::new();
         tables(reader, &root, &[], None, &mut all);
         for (path, place, keys) in all {
-            used.extend(keys.iter().map(|k| format!("{place} {k}")));
+            used.extend(keys.iter().map(|k| once(format!("{place} {k}"))));
             let kind = if path.first().is_some_and(|p| p == "observe") { place.rsplit([' ', ']']).nth(1).unwrap_or_default() } else { "" };
             let e = parse(&with_unknown_key(&root, &path, kind)).expect_err("an unknown key");
             if read_as_far_as_the_table(&e) {
@@ -152,7 +163,7 @@ fn every_key_of_the_format_is_used_and_read() {
         }
     }
     let readers = [("main", Registry::builtin()), ("gh", builtin::gh()), ("sgb", builtin::sgb())];
-    let known: BTreeSet<String> = readers.iter().flat_map(|(name, r)| known(name, r)).filter(|k| !ALWAYS_REFUSED.contains(&k.as_str())).collect();
+    let known: BTreeSet<String> = readers.iter().flat_map(|(name, r)| known(name, r)).map(once).filter(|k| !ALWAYS_REFUSED.contains(&k.as_str())).collect();
     let missing: Vec<_> = known.difference(&used).cloned().collect();
     assert!(bad.is_empty() && missing.is_empty(), "keys in no file of every_key/:\n{}\n\nfiles:\n{}", missing.join("\n"), bad.join("\n"));
     println!("{} files, {} keys", FILES.len(), known.len());

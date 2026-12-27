@@ -677,7 +677,7 @@ mod run_file_tests {
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
 
-    /// GF3: a star run file with `device = "gpu"` writes series computationally equivalent to the processor's,
+    /// GF3: a star run file with `[device] kind = "gpu"` writes series computationally equivalent to the processor's,
     /// coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
     /// (roadmap 5l): integrated on the processor from the state copied back at their steps, so their histories
     /// are computationally equivalent too, every step and every third.
@@ -688,15 +688,27 @@ mod run_file_tests {
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 41
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -706,19 +718,21 @@ every = 1.0
 r_out = 6.0
 [[observe]]
 kind = "tracers"
+name = "tracers_3"
 every = 0.5
 count = 12
 [[observe]]
 kind = "tracers"
+name = "tracers_4"
 every = 0.5
 count = 12
-integrate_every = 3
+integrate_every_steps = 3
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
-            let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true") } else { text.to_string() };
+            let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true").replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "") } else { text.to_string() };
             let cpu_rf = numerical_relativity::run::runfile::parse(&t).unwrap();
-            let gpu_rf = numerical_relativity::run::runfile::parse(&t.replace("t_end = 2.0", "t_end = 2.0\ndevice = \"gpu\"")).unwrap();
+            let gpu_rf = numerical_relativity::run::runfile::parse(&t.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
             let opts = crate::gpu_options();
             let (dc, dg, dr) = (base.join(format!("cpu{cowling}")), base.join(format!("gpu{cowling}")), base.join(format!("resume{cowling}")));
             run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

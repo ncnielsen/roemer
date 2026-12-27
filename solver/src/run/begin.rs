@@ -16,7 +16,7 @@ use super::masses::Mass;
 use super::output::RunOutput;
 use super::resume::{self, Opened, SavedIdentity};
 use super::system::{System, SystemKind};
-use super::{checkpoint, Clock, Controller, Env, ObserverSlot, Restore};
+use super::{Clock, Controller, Env, ObserverSlot, Restore};
 use crate::run::checkpoint::identity::Identity;
 use crate::run::runfile::RunFile;
 use crate::run::runner::RunOptions;
@@ -52,10 +52,9 @@ pub fn output_with(attrs: &[(&str, &str)]) -> RunOutput {
 
 /// Whose run it is: what a checkpoint must agree with for the run to go on from it, and what its own checkpoints say.
 pub enum Whose<'a> {
-    /// A run file's: its identity. `branch_from`: the checkpoint of another run to branch from.
-    File { rf: &'a RunFile, identity: &'a Identity, branch_from: Option<&'a Path> },
-    /// A run file's of a system that compares the text (all but `[device]`). `also`: what else its checkpoints' `[identity]` says.
-    Text { text: &'a str, also: toml::Table },
+    /// A run file's, of any system. `full_text`: the file with its defaults written out, for the output; `branch_from`: the checkpoint
+    /// of another run to branch from.
+    File { identity: &'a Identity, full_text: &'a str, keep_last: bool, branch_from: Option<&'a Path> },
     /// A library [`crate::run::simulation::Simulation`]'s: the caller's text, the number of steps and of observers.
     Library { config: &'a str, steps: usize, observers: usize },
 }
@@ -66,17 +65,16 @@ impl Whose<'_> {
         let refuse = |m: &str| Err(crate::Error::checkpoint(m));
         let at = op.path.display();
         match self {
-            Self::File { rf, identity, .. } => {
+            Self::File { identity, .. } => {
                 op.check_system(kind)?;
-                resume::check_resume(op, rf, identity)
-            }
-            Self::Text { text, .. } => {
-                op.check_system(kind)?;
-                if same_text(&op.ck.header, text) { Ok(()) } else { refuse(&format!("{at}: a checkpoint of another run file (remove it to start again)")) }
+                match &op.identity {
+                    SavedIdentity::File(saved) => identity.may_resume(saved, &at.to_string()).map_err(crate::Error::checkpoint),
+                    SavedIdentity::Config(_) => refuse(&format!("{at}: a checkpoint of a library Simulation, not of a run file")),
+                }
             }
             Self::Library { config, steps, observers } => match &op.identity {
-                SavedIdentity::V2(_) => refuse(&format!("{at}: a checkpoint of a run file, not of a Simulation")),
-                SavedIdentity::V1(t) | SavedIdentity::Config(t) if t != config => refuse(&format!("{at} was written by a different configuration")),
+                SavedIdentity::File(_) => refuse(&format!("{at}: a checkpoint of a run file, not of a Simulation")),
+                SavedIdentity::Config(t) if t != config => refuse(&format!("{at} was written by a different configuration")),
                 _ if op.clock.steps != *steps => refuse("checkpoint from a run with a different number of steps"),
                 _ if (0..).take_while(|i| op.ck.section(&format!("observer/{i}/simulation")).is_some()).count() != *observers => refuse("observer count differs"),
                 _ => Ok(()),
@@ -87,37 +85,18 @@ impl Whose<'_> {
     /// The header of its checkpoints.
     fn header(&self, kind: SystemKind, lineage: toml::Table, attrs: &[(&str, &str)]) -> toml::Table {
         match self {
-            Self::File { rf, identity, .. } => {
-                let v1 = kind.ran_in_0_9().then(|| checkpoint::identity_v1::forms(rf)[0].clone());
-                resume::run_file_header(kind, identity, v1, lineage, attrs)
-            }
-            Self::Text { text, also } => {
-                // the text as the state, in the tables the common reader expects
-                let whole = Identity { state: text.to_string(), numerics: String::new(), observers: Vec::new(), inputs: Vec::new() };
-                let mut id = whole.to_header().0;
-                id.extend(also.clone());
-                resume::header(kind, id, None, lineage, attrs)
+            Self::File { identity, .. } => {
+                let (id, inputs) = identity.to_header();
+                resume::header(kind, id, Some(inputs), lineage, attrs)
             }
             Self::Library { config, .. } => {
                 let mut id = toml::Table::new();
-                id.insert("version".into(), toml::Value::Integer(2));
+                id.insert("version".into(), crate::run::checkpoint::identity::VERSION.into());
                 id.insert("config".into(), toml::Value::String(config.to_string()));
                 resume::header(kind, id, None, lineage, attrs)
             }
         }
     }
-}
-
-/// Whether the checkpoint with this header was written by the run of the file `text`: the same file, whatever its `[device]`
-/// says (the device is not part of a run's identity: both compute the same).
-pub fn same_text(header: &toml::Table, text: &str) -> bool {
-    let Some(saved) = header.get("identity").and_then(|i| i.get("state")).and_then(|v| v.as_str()) else { return false };
-    let without_device = |t: &str| {
-        let mut t = t.parse::<toml::Table>().ok()?;
-        t.remove("device");
-        Some(t)
-    };
-    saved == text || without_device(saved).is_some_and(|s| Some(s) == without_device(text))
 }
 
 /// A run about to begin.
@@ -140,11 +119,11 @@ impl<'a> Begin<'a> {
     /// The run of a run file with the caller's options.
     pub fn of_file(rf: &'a RunFile, identity: &'a Identity, files: Files, attrs: &'a [(&'a str, &'a str)], opts: &'a RunOptions, masses: &'a [Mass]) -> Self {
         Self {
-            whose: Whose::File { rf, identity, branch_from: opts.branch_from.as_deref() },
+            whose: Whose::File { identity, full_text: &rf.full_text, keep_last: rf.evolution.keep_last_checkpoint, branch_from: opts.branch_from.as_deref() },
             attrs,
             output: Some(files.output),
             checkpoint: Some(files.checkpoint),
-            checkpoint_minutes: opts.checkpoint_minutes,
+            checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.evolution.checkpoint_minutes),
             stop_after: opts.stop_after_steps,
             t_end: rf.evolution.t_end,
             masses,
@@ -157,9 +136,9 @@ impl<'a> Begin<'a> {
         let lineage = match self.go_on(sys, slots, ctrls, env)? {
             Some((_, lineage)) => lineage,
             None => match &self.whose {
-                Whose::File { rf, identity, branch_from: Some(from) } => {
+                Whose::File { identity, branch_from: Some(from), .. } => {
                     // (the steps count from the checkpoint's time when the time step differs)
-                    let (t0, first, lineage) = resume::branch(sys.kind(), rf, from, identity, sys, slots, ctrls, env, self.attrs)?;
+                    let (t0, first, lineage) = resume::branch(from, identity, sys, slots, ctrls, env, self.attrs)?;
                     env.clock = self.clock(env.clock, t0, first);
                     lineage
                 }
@@ -175,8 +154,8 @@ impl<'a> Begin<'a> {
     /// Go on from the run's own checkpoint: the checkpoint read and the lineage with this program; `None`: there is none.
     pub fn go_on<S: System + ?Sized>(&self, sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env) -> crate::Result<Option<(Opened, toml::Table)>> {
         let Some(path) = &self.checkpoint else { return Ok(None) };
-        let (kind, rf) = (sys.kind(), if let Whose::File { rf, .. } = self.whose { Some(rf) } else { None });
-        let Some(op) = resume::open(path, rf, kind.ran_in_0_9(), env.logger())? else { return Ok(None) };
+        let kind = sys.kind();
+        let Some(op) = resume::open(path, env.logger())? else { return Ok(None) };
         self.whose.check(&op, kind)?;
         let first = op.clock.step;
         let clock = self.clock(env.clock, op.clock.t0.unwrap_or(0.0), first);
@@ -191,9 +170,6 @@ impl<'a> Begin<'a> {
         if self.output.is_some() {
             env.out = op.output()?;
             super::note_resume(&mut env.out, self.attrs, t);
-            if let Some(rf) = rf {
-                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t);
-            }
         }
         let line = match &self.whose {
             Whose::Library { steps, .. } => format!("resumed from checkpoint at step {first}/{steps}"),
@@ -206,8 +182,12 @@ impl<'a> Begin<'a> {
 
     /// Run from `env.clock.first` on, with checkpoints of this `lineage`.
     pub fn launch<S: System + ?Sized>(self, lineage: toml::Table, sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env) -> crate::Result<Ending> {
-        let keep_last = matches!(&self.whose, Whose::File { rf, .. } if rf.evolution.keep_last_checkpoint);
+        let keep_last = matches!(&self.whose, Whose::File { keep_last: true, .. });
         let header = self.whose.header(sys.kind(), lineage, self.attrs);
+        if let Whose::File { identity, full_text, .. } = &self.whose {
+            env.out.set_attr("run_file_full", full_text);
+            identity.note(&mut env.out);
+        }
         let spec = DriveSpec {
             checkpoint: self.checkpoint.map(|path| CkSpec { path, minutes: self.checkpoint_minutes, header, keep_last }),
             stop_after: self.stop_after,

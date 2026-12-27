@@ -1,4 +1,7 @@
-format = 3
+# Converted from format 3; the file in format 3: commit 4ff71e67
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.75
 points = 49
@@ -6,26 +9,32 @@ levels = 6
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.01171875, 0.01171875, 0.01171875]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 0.1875
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "cpu"
 [[observe]]
 kind = "horizon"
+name = "horizon_1"
 every = 0.1875
 level = 3
 r0 = 0.6
 [[observe]]
 kind = "horizon"
+name = "horizon_2"
 every = 0.1875
 level = 4
 r0 = 0.6
 [[observe]]
 kind = "horizon"
+name = "horizon_3"
 every = 0.1875
 level = 5
 r0 = 0.6

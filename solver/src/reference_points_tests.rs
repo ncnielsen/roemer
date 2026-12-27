@@ -38,7 +38,7 @@ mod z4_family {
             .with_damping_divided_by_lapse(c.text("by_lapse") == "1")
             .with_lapse(Lapse::parse(c.text("lapse")).unwrap())
             .with_shift(shift);
-        if formulation == Formulation::Z4c { p.with_ricci_gamma(RicciGamma::parse(c.text("ricci")).unwrap()) } else { p }
+        if formulation == Formulation::Z4c { p.with_ricci_gamma(RicciGamma::parse(&c.text("ricci").replace('-', "_")).unwrap()) } else { p }
     }
 
     fn matter(s: &Point) -> Z4cMatter {

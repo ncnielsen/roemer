@@ -323,7 +323,9 @@ mod tests {
     #[test]
     fn a_moving_star_across_a_box_edge_runs_with_the_default_prolongation() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 25
@@ -331,12 +333,19 @@ levels = 3
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.15
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.15
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 0.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -359,7 +368,9 @@ every = 0.25
     fn the_log_counts_the_fall_back() {
         use crate::run::runner::{run_with, RunOptions};
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.7
 points = 17
@@ -367,13 +378,20 @@ levels = 3
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.45
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.45
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 courant = 0.1
 t_end = 1.1
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -381,7 +399,7 @@ every = 0.5
         let rf = crate::run::runfile::parse(text).unwrap();
         let base = std::env::temp_dir().join(format!("nr_fall_back_log_{}", std::process::id()));
         let run = |dir: &str, stop: Option<usize>, log: &mut Vec<String>| {
-            run_with(&rf, "star", &base.join(dir), &[], &RunOptions { stop_after_steps: stop, checkpoint_minutes: 1e9, ..Default::default() }, |l| {
+            run_with(&rf, "star", &base.join(dir), &[], &RunOptions { stop_after_steps: stop, checkpoint_minutes: Some(1e9), ..Default::default() }, |l| {
                 if l.contains(": since t = ") || l.contains(": fall-back to t = ") {
                     log.push(l.to_string());
                 }

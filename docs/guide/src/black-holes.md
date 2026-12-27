@@ -4,7 +4,7 @@ A black-hole simulation has four parts, and this chapter takes them in order: in
 black holes on the grid, an evolution with a gauge that copes with them, mesh refinement so the grid is fine
 near the holes and coarse far away, and a horizon finder that tells you where the black holes are and how
 massive they are. Each section shows the library calls; in a run file the same things are a few keys (see
-[Format 3](run-files.md#format-3)).
+[Run files](run-files.md)).
 
 ## Initial data: punctures
 
@@ -84,7 +84,7 @@ tree.fill_from_adm(data.adm(InitialLapse::PreCollapsed)); // any grid or Refined
 In run files it is the default for one or two punctures with a momentum or a spin (`kind = "punctures"`);
 the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the preconditioner needs
 8 (n_a n_b)² (n_phi/2 + 1) bytes, 180 MB at the default). Three or more such punctures are solved with finite
-differences on the run's own boxes, and `solver = "finite-difference"` selects that for one or two as well.
+differences on the run's own boxes, and `solver = "finite_difference"` selects that for one or two as well.
 
 Finite differences need a fine coarsest level: it alone fixes the mass seen far away, because the finer boxes take their edge from it and
 give nothing back. On the grids of the R1 binary, with a coarsest spacing of 2, 5/3 and 4/3, the ADM mass comes out as 0.9913, 1.0014 and 0.9919 instead of
@@ -114,7 +114,7 @@ and with 5.7 or fewer they run away. Take more for long runs. The cure is more c
 ([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
-dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = "8/3"` weights it by the
+dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = 2.6666666666666665` (8/3) weights it by the
 shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for
 three dimensions), which adds dissipation where the shift is large, around the horizon, and leaves the far zone,
 where β falls off, as it was. It is off by default; see [Run files](run-files.md) for the details, and note there
@@ -124,7 +124,7 @@ that our upwinded advection already carries an equal amount of the same kind of 
 
 Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass), and look at its `track`. A hole with fewer can start to move by itself: in our tests with the
 default dissipation, spinning holes at rest with 8 cells drifted by 0.18 in t = 100, and with 5.7 or fewer they ran away. More dissipation makes it worse: with 0.5 a hole with 10 cells drifted by 0.22.
-The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt-chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
+The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt_chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
 hole with 8 cells then moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006. It weakens the
 drive and does not remove the instability: with 4 cells the hole still starts (0.07 at t = 40). So the advice of at least 10 cells stays, with the key too. What the key does to the waves, to the noise at the edges of the boxes and
 to a binary is not measured yet, so it is off by default. `roemer check`, and the log of a run at its start, warn of a hole with fewer than 10 cells per mass, and of a dissipation above 0.1 without the key.
@@ -140,7 +140,7 @@ BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev
 - There's no constraint damping, so a BSSN run file can't set `kappa1`, `kappa2` or `divide_by_lapse`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
-  (With Z4c, `[evolution] ricci_gamma = "from-metric"` does the same to that term, see [Run files](run-files.md).)
+  (With Z4c, `[evolution] ricci_gamma = "from_metric"` does the same to that term, see [Run files](run-files.md).)
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
 every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).
@@ -191,7 +191,7 @@ boxes merge copy the state to the processor and back. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
 
 **Adaptive refinement.** `RefinedTree::regrid` rebuilds the boxes of the finer levels from an error indicator and
-from tags (the table `[grid.adaptive]` in run files, see [Run files](run-files.md#format-3)):
+from tags (the table `[grid.adaptive]` in run files, see [Run files](run-files.md#a-run-file)):
 - **Indicator:** the undivided centred difference of χ or the lapse (first, h|∂u|, or second, h²|∂²u|, the
   largest over the axes) on every box of level l − 1; a point above `threshold` needs level l. χ marks black holes
   whatever the slicing; undivided differences scale with the spacing, so one threshold nests the levels. A

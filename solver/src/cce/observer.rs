@@ -64,7 +64,8 @@ impl Observer for CceWorldtube {
         };
         if self.grid.is_none() {
             cx.out.set_attr(&format!("{}.radius", cx.series), &format!("{}", self.radius));
-            let rings = crate::run::wave_marks::rings(cx, self.n_theta, default_worldtube_rings(self.l_max), self.l_max + 1);
+            let rings = self.n_theta.unwrap_or_else(|| default_worldtube_rings(self.l_max));
+            crate::run::wave_marks::keep(cx, rings);
             self.grid = Some(Grid::with_rings(self.l_max, rings));
         }
         let grid = self.grid.as_ref().expect("made above");

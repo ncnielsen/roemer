@@ -22,7 +22,9 @@ use numerical_relativity::run::output::RunOutput;
 fn run_file(h0: f64, points: usize) -> String {
     let offset = 0.4 * h0 / 16.0;
     format!(
-        r#"format = 2
+        r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = {h0}
 points = {points}
@@ -30,16 +32,19 @@ levels = 5
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [{offset}, {offset}, {offset}]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 15.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "horizon"
 every = 5.0
-puncture = 1
+body = 1
 level = 4
 r0 = 0.9
 "#

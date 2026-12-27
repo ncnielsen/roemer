@@ -1,5 +1,5 @@
 //! Verification by duplicates: the outputs of one job run on two workers, compared value by
-//! value. Compared are the HDF5 output files (`*.h5`, run-file format 2: one group per series, one float64
+//! value. Compared are the HDF5 output files (`*.h5`: one group per series, one float64
 //! dataset per column) and the CSV files (`*.csv`, `*.csv.partial`) anywhere in the two result folders, except in
 //! `checkpoints/` folders. Columns that hold wall-clock times (`seconds`, `*wall*`, `*elapsed*`) are skipped.
 //!

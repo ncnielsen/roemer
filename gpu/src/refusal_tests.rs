@@ -63,7 +63,7 @@ pub(crate) fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// `[grid] boundary = "periodic"` of a vacuum run (a moving black hole on one grid, about a centre of its own) on the GPU:
+/// `[boundary] kind = "periodic"` of a vacuum run (a moving black hole on one grid, about a centre of its own) on the GPU:
 /// the processor's values.
 #[test]
 fn a_periodic_run_file_equals_the_processors() {
@@ -72,22 +72,28 @@ fn a_periodic_run_file_equals_the_processors() {
         return;
     }
     let text = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.2
 points = 17
 centre = [1.0, -0.4, 0.2]
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.05, -0.35, 0.25]
 momentum = [0.1, 0.0, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.1
@@ -106,21 +112,29 @@ fn a_periodic_boson_star_equals_the_processors() {
         return;
     }
     let text = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 0.8
 points = 17
-boundary = "periodic"
+[boundary]
+kind = "periodic"
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 [[initial_data.star]]
 central_amplitude = 0.07
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.4
@@ -319,7 +333,7 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
     let p = Z4cParams::default();
     let refused = |what: &str, r: Result<(), String>| {
         let e = r.expect_err(what);
-        assert!(e.contains("[grid] boundary = \"periodic\""), "{what}: {e}");
+        assert!(e.contains("[boundary] kind = \"periodic\""), "{what}: {e}");
     };
     refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()).map_err(Into::into));
     refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()).map_err(Into::into));
@@ -351,7 +365,7 @@ fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
     }
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken).gpu(true))).unwrap();
-    let text = "format = 3\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"broken\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"ext:broken\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
     let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
     DAMAGED.store(true, Relaxed);
     let e = crate::multi::run::check(&rf, &r).unwrap_err();

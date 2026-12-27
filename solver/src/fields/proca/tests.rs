@@ -247,7 +247,7 @@ fn right_hand_side_rotates_the_star() {
 /// (Q is a Lorentz scalar).
 #[test]
 fn proca_star_run_file() {
-    let text = "format = 2\n[grid]\nspacing = 1.6\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\ndr = 0.002\n[[initial_data.star]]\ncentral_potential = 0.02\nvelocity = [0.05, 0.0, 0.0]\n[evolution]\nt_end = 0.8\n[[observe]]\nkind = \"noether\"\nevery = 0.4\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"proca\"\n[grid]\nspacing = 1.6\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\ndr = 0.002\n[[initial_data.star]]\ncentral_potential = 0.02\nvelocity = [0.05, 0.0, 0.0]\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.8\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"noether\"\nevery = 0.4\n";
     let rf = crate::run::runfile::parse(text).unwrap();
     match &rf.initial_data {
         crate::run::runfile::InitialDataSpec::Other { kind, table } => {
@@ -286,7 +286,7 @@ fn proca_star_run_file() {
 /// Evolve one star (two levels, `n` points, coarsest spacing `h0`) to `t_end`; returns (t, Q, max |Φ|, α at the
 /// centre, Gauss constraint rms on the fine level).
 fn evolve(phi_c: f64, n: usize, h0: f64, t_end: f64, every: usize) -> Vec<[f64; 5]> {
-    let text = format!("format = 2\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\ndr = 0.002\n[[initial_data.star]]\ncentral_potential = {phi_c}\n[evolution]\nt_end = {t_end}\n");
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"proca\"\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[initial_data]\nkind = \"proca_star\"\ndr = 0.002\n[[initial_data.star]]\ncentral_potential = {phi_c}\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\n");
     let rf = crate::run::runfile::parse(&text).unwrap();
     let mut r = crate::run::runner::build(&rf).unwrap();
     let (p, dt) = (Z4cParams::default(), 0.25 * h0);

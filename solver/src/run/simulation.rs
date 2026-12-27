@@ -385,8 +385,7 @@ impl Simulation {
     }
 
     /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the container of
-    /// [`crate::run::checkpoint`] (system `single_grid`); a version-3 checkpoint of roemer 0.9 is read
-    /// ([`crate::run::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
+    /// [`crate::run::checkpoint`] (system `single_grid`).
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
         self.go_on(&cfg, log)?;
         self.checkpoint = Some(cfg);
@@ -492,7 +491,7 @@ fn parts<'a>(
         masses: &[],
     };
     let (meta, path) = ck.map_or_else(Default::default, |c| (c.meta.clone(), c.path.display().to_string()));
-    let slots = observers.iter_mut().map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) }).collect();
+    let slots = observers.iter_mut().map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, from: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) }).collect();
     (begin, SingleGrid::new(evolver, spheres, sample_every, steps, meta, path), slots)
 }
 
@@ -536,7 +535,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("run.ckpt");
         let mut log = |l: &str| println!("{l}");
-        let step_of = |p: &Path| crate::run::resume::open(p, None, false, &mut |_| {}).unwrap().unwrap().clock.step;
+        let step_of = |p: &Path| crate::run::resume::open(p, &mut |_| {}).unwrap().unwrap().clock.step;
         assert!(!sim(flat_grid(13), &path, &mut log).run_until(&mut log, Some(3)).unwrap());
         let mut b = sim(flat_grid(13), &path, &mut log);
         assert_eq!(b.resumed_meta(), Some(&[1.0][..]));

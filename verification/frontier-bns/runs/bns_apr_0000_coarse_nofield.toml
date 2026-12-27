@@ -1,17 +1,20 @@
+# Converted from format 3; the file in format 3: commit 1170efdd
 # Frontier G2 stage A, the reference (laptop 21 Dec 00:27): bns_apr_0000_coarse.toml without the magnetic field and M1,
 # eos_tolerance 0.05, to t = 2400, with the same build as bns_apr_0000_g2_0p20.toml, so that the separations compare like with like.
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 32.0
 points = 65             # levels 1–6: half-width 32 × spacing (1024, 512, …, 32)
 levels = 8
 [grid.chains]
-from = 7         # level 8 (the finest) holds one box per star; level 7 is the common region
+first_level = 8         # level 8 (the finest) holds one box per star; level 7 is the common region
 common_points = 105     # half-width 26: the chains (centres ±15.24, half-width 8.5) and four parent cells
 points = 69       # half-width 8.5
 [initial_data]
 kind = "fuka"
-file = "data/fuka_apr_0000_coarse.values"
+file = "../data/fuka_apr_0000_coarse.values"
 eos_tolerance = 0.05
 # the stars' centres: replace with what `fuka-export-v3 --centres` prints for the res-11 solution (FUKA 3.0 puts the
 # centre of mass at the origin; 22.5 km = 15.2374 is the value before eccentricity reduction)
@@ -20,7 +23,7 @@ position = [-15.237452, 0.0, 0.0]   # fuka-export-v3 --centres, FUKA 3.0 res 11 
 [[initial_data.star_centre]]
 position = [15.237452, 0.0, 0.0]
 [gauge]
-initial = "from-data"  # FUKA's lapse and shift
+initial = "from_data"  # FUKA's lapse and shift
 eta = 0.2               # η·Δt = 1.6 on the coarsest level (Δt = 8; roemer check requires ≤ 2); the same in all three files
 [evolution]
 dissipation = 0.5       # Kreiss–Oliger as Study 4 (its coarse run failed with 0.1 after the merger)
@@ -36,9 +39,9 @@ riemann = "hlle"        # HLL (sec. II.1); the field needs HLLE
 excision_lapse = 0.2    # only if the remnant collapses, which it does not in the paper (sec. IV: long-lived to 63 ms)
 [fluid.eos]
 kind = "tabulated"
-table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
-cold_temperature = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
-atm_temperature = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
+table = "../data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature_mev = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
+atm_temperature_mev = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
 [fluid.atmosphere]
 rho_atm = 9.99e-14      # the paper's rho* = 6.17e4 g/cm³ (sec. II.3.1, eq. 4) in units of M☉/(G M☉/c²)³ = 6.176e17 g/cm³
 # The paper (sec. II.3.1): rho* within r* = 74 km (50.11), rho*(r*/r)^6 beyond, never below the table's lowest
@@ -73,11 +76,13 @@ count = 10000
 unbound = "bernoulli"
 [[observe]]
 kind = "fields"         # the orbital plane, for films
+name = "fields_7"
 every = 48.0
 fields = ["rho"]
 plane = "xy"
 [[observe]]
 kind = "fields"         # the meridional plane: the polar outflow, for films (cf. Figs. 1, 11)
+name = "fields_8"
 every = 48.0
 fields = ["rho"]
 plane = "xz"

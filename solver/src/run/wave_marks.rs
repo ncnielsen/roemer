@@ -15,40 +15,17 @@ use crate::analysis::waveforms::RINGS;
 /// The warning is given when the orders left out have more than this part (rms over a sphere) of the largest Ψ₄ so far.
 pub(crate) const LARGE_REST: f64 = 0.5;
 
-/// The rings of the spheres of observer `cx.index`: those given, else `default`; but a run started before that
-/// default (rows in its output and no attribute `<series>_rings`) goes on with the `before` it began with, so that a series
-/// is read in one way from its first row to its last. The attribute keeps the number.
-pub(crate) fn rings(cx: &mut ObserveCx, given: Option<usize>, default: usize, before: usize) -> usize {
-    let begun = cx.out.attr(&format!("{}_rings", cx.series)).and_then(|n| n.parse().ok());
-    let n = given.or(begun).unwrap_or_else(|| {
-        if cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
-            before
-        } else {
-            default
-        }
-    });
-    keep(cx, n);
-    n
-}
-
-/// The rings of the sphere of an `adm` observer: [`RINGS`] where none are given (16 before 0.16). The integrands are smooth far
-/// away, and a few rings hold them; the others are there for short waves, which J_z above all would otherwise take in.
+/// The rings of the sphere of an `adm` observer: [`RINGS`] where none are given. The integrands are smooth far away, and a few rings
+/// hold them; the others are there for short waves, which J_z above all would otherwise take in.
 pub(crate) fn adm_rings(cx: &mut ObserveCx, o: &ObserveSpec) -> usize {
-    rings(cx, o.integer("n_theta"), RINGS, 16)
+    let rings = o.integer("n_theta").unwrap_or(RINGS);
+    keep(cx, rings);
+    rings
 }
 
-/// Keep the number of rings in the attribute `<series>_rings`; where rows were written before there was one, the log
-/// says that few rings stay few.
+/// Keep the number of rings in the attribute `<series>_rings`.
 pub(crate) fn keep(cx: &mut ObserveCx, rings: usize) {
-    let name = format!("{}_rings", cx.series);
-    if cx.out.attr(&name).is_some() {
-        return;
-    }
-    cx.out.set_attr(&name, &rings.to_string());
-    if rings < RINGS && cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
-        let what = if cx.series.starts_with("adm") { "make J_z wrong" } else { "are partly taken for the modes" };
-        cx.shared.notes.push(format!("warning: observer {}: this run was begun with {rings} rings on its spheres and goes on with them, so that its rows are read in one way. They are few: short waves in the fields {what}. A run started anew takes {RINGS}", cx.series));
-    }
+    cx.out.set_attr(&format!("{}_rings", cx.series), &rings.to_string());
 }
 
 /// What one sphere of radius `radius` carried: the rms (times √4π) of all of Ψ₄, and of the part that the modes read do not hold.

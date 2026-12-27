@@ -36,6 +36,7 @@ numerical-relativity: enum   numerical_relativity::run::Need #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::Restore #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::SystemView #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::registry::KeyType #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::registry::Start #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::registry::SystemKind #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::runfile::DeviceKind #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::runfile::Follow #[non_exhaustive]
@@ -272,6 +273,7 @@ numerical-relativity: field  numerical_relativity::run::GridView.samples: &[(u64
 numerical-relativity: field  numerical_relativity::run::GridView.step: usize
 numerical-relativity: field  numerical_relativity::run::GridView.steps: usize
 numerical-relativity: field  numerical_relativity::run::ObserveCx.dt: f64
+numerical-relativity: field  numerical_relativity::run::ObserveCx.from: f64
 numerical-relativity: field  numerical_relativity::run::ObserveCx.index: usize
 numerical-relativity: field  numerical_relativity::run::ObserveCx.out: &mut RunOutput
 numerical-relativity: field  numerical_relativity::run::ObserveCx.s: usize
@@ -302,6 +304,7 @@ numerical-relativity: field  numerical_relativity::run::registry::InitialDataEnt
 numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.gpu: bool
 numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.keys: &[KeySpec]
 numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.kind: &str
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.start: Start
 numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.systems: &[SystemKind]
 numerical-relativity: field  numerical_relativity::run::registry::KeySpec.doc: &str
 numerical-relativity: field  numerical_relativity::run::registry::KeySpec.name: &str
@@ -338,6 +341,7 @@ numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.k0: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.name: String
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.table: Option<TableSpec>
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.atmosphere: Atmosphere
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.checkpoint_minutes: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.courant: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.cowling: bool
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.dissipation: f64
@@ -365,6 +369,8 @@ numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.levels
 numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.periodic: bool
 numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.points: usize
 numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.spacing: f64
+numerical-relativity: field  numerical_relativity::run::runfile::Input.key: String
+numerical-relativity: field  numerical_relativity::run::runfile::Input.path: String
 numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.file: String
 numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.fuka: Option<FukaSpec>
 numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.gauge_from_data: bool
@@ -373,15 +379,20 @@ numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.star
 numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.every: f64
 numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.keys: BTreeMap<String, Value>
 numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.kind: String
+numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.name: String
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.mass: f64
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.momentum: [f64; 3]
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.position: [f64; 3]
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.spin: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.cosmology: Option<CosmoTable>
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.device: DeviceSpec
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.evolution: EvolutionSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.full_text: String
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.gauge: GaugeSpec
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.grid: GridSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.identity: Identity
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.initial_data: InitialDataSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.inputs: Vec<Input>
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.observe: Vec<ObserveSpec>
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.sections: BTreeMap<String, Table>
 numerical-relativity: field  numerical_relativity::run::runfile::StarSpec.k: f64
@@ -405,7 +416,7 @@ numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.rh
 numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.rho_c: f64
 numerical-relativity: field  numerical_relativity::run::runner::RunOptions.backend: Option<Arc<dyn Backend>>
 numerical-relativity: field  numerical_relativity::run::runner::RunOptions.branch_from: Option<PathBuf>
-numerical-relativity: field  numerical_relativity::run::runner::RunOptions.checkpoint_minutes: f64
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.checkpoint_minutes: Option<f64>
 numerical-relativity: field  numerical_relativity::run::runner::RunOptions.registry: Option<Arc<Registry>>
 numerical-relativity: field  numerical_relativity::run::runner::RunOptions.stop_after_steps: Option<usize>
 numerical-relativity: field  numerical_relativity::run::runner::RunOptions.tagger: Option<SharedTagger>
@@ -715,6 +726,7 @@ numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEnt
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::gpu(self: Self, gpu: bool) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::keys(self: Self, keys: &[KeySpec]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::new(kind: &str, build: InitialDataBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::start(self: Self, start: Start) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::above(self: Self, lo: f64) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::below(self: Self, hi: f64) -> Self
@@ -768,14 +780,17 @@ numerical-relativity: fn     numerical_relativity::run::runfile::DeviceKind::nam
 numerical-relativity: fn     numerical_relativity::run::runfile::DeviceSpec::is_gpu(self: &Self) -> bool
 numerical-relativity: fn     numerical_relativity::run::runfile::EosSpec::build(self: &Self) -> Result<Eos>
 numerical-relativity: fn     numerical_relativity::run::runfile::GridSpec::points_of_level(self: &Self, l: usize) -> usize
+numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::body(self: &Self) -> Option<usize>
 numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::integer(self: &Self, key: &str) -> Option<usize>
 numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::number(self: &Self, key: &str) -> Option<f64>
 numerical-relativity: fn     numerical_relativity::run::runfile::RunFile::warnings(self: &Self) -> Vec<String>
-numerical-relativity: fn     numerical_relativity::run::runfile::format_of(text_in: &str) -> Option<i64>
-numerical-relativity: fn     numerical_relativity::run::runfile::is_run_file(text_in: &str) -> bool
-numerical-relativity: fn     numerical_relativity::run::runfile::notes(text_in: &str) -> Vec<String>
-numerical-relativity: fn     numerical_relativity::run::runfile::parse(text_in: &str) -> Result<RunFile>
-numerical-relativity: fn     numerical_relativity::run::runfile::parse_with(text_in: &str, reg: &Registry) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runfile::format_of(text: &str) -> Option<i64>
+numerical-relativity: fn     numerical_relativity::run::runfile::full_text(text: &str, reg: &Registry) -> Result<String>
+numerical-relativity: fn     numerical_relativity::run::runfile::is_run_file(text: &str) -> bool
+numerical-relativity: fn     numerical_relativity::run::runfile::notes(text: &str, folder: &Path, reg: &Registry) -> Vec<String>
+numerical-relativity: fn     numerical_relativity::run::runfile::parse(text: &str) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runfile::parse_in(text: &str, folder: &Path, reg: &Registry) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runfile::parse_with(text: &str, reg: &Registry) -> Result<RunFile>
 numerical-relativity: fn     numerical_relativity::run::runner::Backend::room_for(self: &Self, _rf: &RunFile, _reg: &Registry, _log: &mut dyn FnMut(&str)) -> Result<()> {default}
 numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::backend(self: Self, b: Arc<dyn Backend>) -> Self
 numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::branch_from(self: Self, p: Option<PathBuf>) -> Self
@@ -960,6 +975,7 @@ numerical-relativity: impl   Clone for numerical_relativity::run::registry::KeyT
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::ObserverEntry
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::Registry
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::Start
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::AdaptiveSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::DeviceKind
@@ -971,6 +987,7 @@ numerical-relativity: impl   Clone for numerical_relativity::run::runfile::FukaS
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::GaugeSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::GridSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::Input
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::LoreneSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::ObserveSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::PunctureSolver
@@ -1047,6 +1064,7 @@ numerical-relativity: impl   Copy for numerical_relativity::run::registry::KeySp
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::KeyType
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::ObserverEntry
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::Start
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Copy for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Copy for numerical_relativity::run::runfile::Follow
@@ -1128,6 +1146,7 @@ numerical-relativity: impl   Debug for numerical_relativity::run::registry::KeyT
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::ObserverEntry
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::Registry
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::Start
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::AdaptiveSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::DeviceKind
@@ -1139,6 +1158,7 @@ numerical-relativity: impl   Debug for numerical_relativity::run::runfile::FukaS
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::GaugeSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::GridSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::Input
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::LoreneSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::ObserveSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::PunctureSolver
@@ -1190,6 +1210,7 @@ numerical-relativity: impl   Default for numerical_relativity::mesh::join::JoinO
 numerical-relativity: impl   Default for numerical_relativity::run::Shared
 numerical-relativity: impl   Default for numerical_relativity::run::output::RunOutput
 numerical-relativity: impl   Default for numerical_relativity::run::output::Series
+numerical-relativity: impl   Default for numerical_relativity::run::registry::Start
 numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceSpec
 numerical-relativity: impl   Default for numerical_relativity::run::runfile::PunctureSolver
@@ -1227,6 +1248,7 @@ numerical-relativity: impl   Eq for numerical_relativity::run::Need
 numerical-relativity: impl   Eq for numerical_relativity::run::Restore
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeySpec
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   Eq for numerical_relativity::run::registry::Start
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Eq for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Eq for numerical_relativity::run::runfile::PunctureSolver
@@ -1287,6 +1309,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::run::output::Ru
 numerical-relativity: impl   PartialEq for numerical_relativity::run::output::Series
 numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::KeySpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::Start
 numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::AdaptiveSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::DeviceKind
@@ -1298,6 +1321,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::F
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::GaugeSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::GridSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::Input
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::LoreneSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::ObserveSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::PunctureSolver
@@ -1495,6 +1519,7 @@ numerical-relativity: struct numerical_relativity::run::runfile::EvolutionSpec #
 numerical-relativity: struct numerical_relativity::run::runfile::FukaSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::GaugeSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::GridSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::Input #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::LoreneSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::ObserveSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::PunctureSpec #[non_exhaustive]
@@ -1666,19 +1691,21 @@ numerical-relativity: variant numerical_relativity::run::SystemView::Tree(&Vacuu
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::AllOrIntegers
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Any
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Bool
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::File
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Integer
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::IntegerOrIntegers
-numerical-relativity: variant numerical_relativity::run::registry::KeyType::IntegerOrVec3
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Integers3
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Number
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Numbers
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Table
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Tables
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Text
-numerical-relativity: variant numerical_relativity::run::registry::KeyType::TextOrFalse
-numerical-relativity: variant numerical_relativity::run::registry::KeyType::TextOrTable
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Texts
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3s
+numerical-relativity: variant numerical_relativity::run::registry::Start::Chosen
+numerical-relativity: variant numerical_relativity::run::registry::Start::Data
+numerical-relativity: variant numerical_relativity::run::registry::Start::Own
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::Cosmology
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::Ext(&str)
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::FluidTree
@@ -1846,8 +1873,8 @@ roemer: fn     roemer::cli::gpu_usable() -> bool
 roemer: fn     roemer::cli::main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode
 roemer: fn     roemer::cli::run_file(rf: &RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
 roemer: fn     roemer::cli::run_file_with(rf: &RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<Arc<Registry>>, log: impl FnMut(&str)) -> Result<()>
-roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
-roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<()>
 roemer: mod    roemer
 roemer: mod    roemer::cli
 roemer: use    roemer::* = numerical_relativity

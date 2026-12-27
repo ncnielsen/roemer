@@ -1,12 +1,20 @@
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.0
 points = 33
+[complex_scalar]
+potential = "self_interacting"
+lambda = 10.0
 [initial_data]
 kind = "boson_star"
-potential = "self-interacting"
-lambda = 10.0
 [[initial_data.star]]
 central_amplitude = 0.05
+position = [0.0, 0.0, 0.0]  # the default of 0.16, written out
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

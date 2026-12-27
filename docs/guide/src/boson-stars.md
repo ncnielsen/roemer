@@ -28,7 +28,7 @@ Units: G = c = ħ = 1 and the boson mass μ = 1, so lengths are in 1/μ and mass
 | `potential` | V(\|φ\|²) | source |
 |---|---|---|
 | `"mini"` | \|φ\|² | L&P eq. 12 |
-| `"self-interacting"` (`lambda`) | \|φ\|² + ½ λ \|φ\|⁴ | L&P eq. 50, Colpi, Shapiro & Wasserman 1986 (their Λ = λ/4π) |
+| `"self_interacting"` (`lambda`) | \|φ\|² + ½ λ \|φ\|⁴ | L&P eq. 50, Colpi, Shapiro & Wasserman 1986 (their Λ = λ/4π) |
 | `"solitonic"` (`sigma0`) | \|φ\|² (1 − 2\|φ\|²/σ₀²)² | Helfer et al. eq. 2 (L&P eq. 52 with φ₀² = σ₀²/2) |
 
 The evolved fields (`complex_scalar::FIELD_NAMES`) are φ_R, φ_I, their momenta Π = (∂_t φ − β^i ∂_i φ)/α (Helfer
@@ -76,12 +76,15 @@ The stable branch lies at amplitudes below the maximum mass, the unstable branch
 
 ## Run files
 
+With `system = "complex_scalar"` at the top of the [run file](run-files.md):
+
 ```toml
-[initial_data]
-kind = "boson_star"
-potential = "mini"           # "mini", "self-interacting" (with lambda) or "solitonic" (with sigma0)
+[complex_scalar]
+potential = "mini"           # "mini", "self_interacting" (with lambda) or "solitonic" (with sigma0)
 # lambda = 40.0
 # sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 superposition = "adjusted"   # two stars: "adjusted" (Helfer et al. 2021 eq. 45, the default) or "plain" (eq. 43)
 dr = 0.001                   # radial step of the equilibrium solve
 [[initial_data.star]]

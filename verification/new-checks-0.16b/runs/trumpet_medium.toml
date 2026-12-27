@@ -1,6 +1,9 @@
+# Converted from format 3; the file in format 3: commit f0196c9c
 # Check 7 of ../PLAN.md: a hole without spin in the moving-puncture gauge until it is stationary, on the grid of the paper's run "medium"
 # (Hannam et al. 2008, arXiv:0804.0628, Sec. IV A): eight boxes, outer boundary at 192M, finest spacing M/32.0.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 4.0
 points = 97
@@ -8,13 +11,15 @@ levels = 8
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.015625, 0.015625, 0.015625]   # half a finest cell off the grid's points
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
 eta = 1.0                # 2 is refused with so large a coarsest spacing; the final slice does not depend on it
 [evolution]
 t_end = 100.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

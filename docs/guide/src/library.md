@@ -54,8 +54,7 @@ The program's commands (`roemer --help` shows their options, as does the documen
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a data set (a binary of neutron stars, or one black hole from FUKA) |
-| `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
-| `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
+| `roemer convert FILE...` | write a run file for each file an extension converts |
 | `roemer extensions` | list the extensions built in and the run-file pieces they add |
 | `roemer --version` | the version and the git commit it was built from |
 | `roemer cluster COMMAND` | runs on several machines ([Running on several machines](cluster.md)) |
@@ -239,8 +238,7 @@ checkpoint only after your results are on disk. Then a kill at any moment loses 
 loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
 header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,
 `simulation.meta` with your `meta` numbers, one per observer), each with a checksum. A damaged checkpoint falls back
-to `.prev`. Checkpoints written by 0.9 resume too; at the first resume such a file is copied to
-`<path>.v09`.
+to `.prev`.
 
 ### Run files from Rust
 
@@ -282,7 +280,7 @@ message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
 use numerical_relativity::Error;
-match numerical_relativity::run::runfile::parse("format = 3\n[grid]\npoints = \"many\"\n") {
+match numerical_relativity::run::runfile::parse("format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
     Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
     Err(e) => eprintln!("{e}"),
     Ok(_) => {}

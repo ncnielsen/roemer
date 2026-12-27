@@ -82,15 +82,15 @@ fn library(dir: &Path, config: &str, steps: usize, observers: usize, stop: Optio
 fn run(kind: Kind, text: &str, dir: &Path, from: Option<&Path>, stop: Option<usize>) {
     std::fs::create_dir_all(dir).unwrap();
     let mut log: Vec<String> = Vec::new();
-    let attrs = [("format", "3"), ("version", "0.0.0"), ("git_commit", "none"), ("run_file", text)];
+    let attrs = [("format", "4"), ("version", "0.0.0"), ("git_commit", "none"), ("run_file", text)];
     let mut say = |l: &str| log.push(l.to_string());
+    let opts = RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).branch_from(from.map(Path::to_path_buf));
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
         Kind::File => parse(text).map_err(|e| e.to_string()).and_then(|rf| {
-            let opts = RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).branch_from(from.map(Path::to_path_buf));
             run_with(&rf, NAME, dir, &attrs, &opts, &mut say).map_err(|e| format!("{e} ({})", variant(&e)))
         }),
-        Kind::Gh => gh::run::run_until(text, NAME, dir, &attrs, None, 1e9, stop, &mut say).map_err(|e| e.to_string()),
-        Kind::Sgb => sgb::run::run_until(text, NAME, dir, &attrs, None, 1e9, stop, &mut say).map_err(|e| e.to_string()),
+        Kind::Gh => gh::run::run(text, NAME, dir, &attrs, None, &opts, &mut say).map_err(|e| e.to_string()),
+        Kind::Sgb => sgb::run::run(text, NAME, dir, &attrs, None, &opts, &mut say).map_err(|e| e.to_string()),
         Kind::Library => {
             let word = |k: &str, d: usize| text.split_whitespace().find_map(|w| w.strip_prefix(k)).map_or(d, |v| v.parse().unwrap());
             library(dir, text, word("steps=", 8), word("observers=", 1), stop, &mut say)
@@ -162,17 +162,6 @@ fn make(out: &Path, checkpoints: Option<&Path>) {
         run(c.kind, &c.text, &dir("resumed_twice"), None, Some(stop + 1));
         std::fs::rename(dir("resumed_twice").join("log.txt"), dir("resumed_twice").join("log_first.txt")).unwrap();
         to_the_end(c, &c.text, &dir("resumed_twice"));
-        // gh: the checkpoint of a run begun with the other outer edge, which the file does not give
-        if c.kind == Kind::Gh {
-            let mut other = checkpoint::read(&ck(&stopped), &|_| true).unwrap();
-            let id = other.header.get_mut("identity").and_then(|i| i.as_table_mut()).unwrap();
-            let edge = if id.get("boundary").and_then(|b| b.as_str()) == Some("fixed") { "radiative" } else { "fixed" };
-            id.insert("boundary".into(), edge.into());
-            let d = dir("resumed_other_edge");
-            std::fs::create_dir_all(ck(&d).parent().unwrap()).unwrap();
-            checkpoint::save(&other, &ck(&d)).unwrap();
-            to_the_end(c, &c.text, &d);
-        }
         // branches: the same numerics, another time step, another observer, a later end; and one that is started again
         if c.kind == Kind::File {
             let t_end = c.text.parse::<toml::Table>().unwrap()["evolution"]["t_end"].as_float().unwrap();

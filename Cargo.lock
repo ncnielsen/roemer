@@ -305,7 +305,6 @@ dependencies = [
  "rayon",
  "rustfft",
  "toml",
- "toml_edit",
 ]
 
 [[package]]

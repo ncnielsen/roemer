@@ -187,7 +187,7 @@ pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
 /// The formulation of the Einstein equations (design note `02_design/ccz4_option.md`; run-file key
-/// `[evolution] formulation`, `[gauge] scheme` in run-file format 2). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
+/// `[evolution] formulation`). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
 /// Γ̂, α, β) and agree wherever the Z4 constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
 /// BSSN keeps the same 22 fields with Θ held at 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -292,11 +292,11 @@ pub enum RicciGamma {
 }
 
 impl RicciGamma {
-    /// The run-file name: "evolved", "from-metric".
+    /// The run-file name: "evolved", "from_metric".
     pub fn name(self) -> &'static str {
         match self {
             RicciGamma::Evolved => "evolved",
-            RicciGamma::FromMetric => "from-metric",
+            RicciGamma::FromMetric => "from_metric",
         }
     }
 
@@ -345,10 +345,10 @@ impl Shift {
         }
     }
 
-    /// The run-file name: "gamma-driver", "harmonic", "frozen" (the coefficient is not part of the name).
+    /// The run-file name: "gamma_driver", "harmonic", "frozen" (the coefficient is not part of the name).
     pub fn name(&self) -> &'static str {
         match self {
-            Shift::GammaDriver { .. } => "gamma-driver",
+            Shift::GammaDriver { .. } => "gamma_driver",
             Shift::Harmonic => "harmonic",
             Shift::Frozen => "frozen",
         }
@@ -390,9 +390,6 @@ impl Gauge {
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
 /// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no weights of the dissipation, the algebraic
 /// constraints not imposed.
-///
-/// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
-/// hand-written printers ([`crate::run::checkpoint::identity_v1`], [`crate::run::checkpoint::identity`]).
 #[derive(Clone, Copy, PartialEq, Default)]
 pub struct Z4cParams {
     /// Z4c (default), CCZ4, Z4cc or BSSN.

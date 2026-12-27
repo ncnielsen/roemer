@@ -143,7 +143,7 @@ fn recorded_worldtube_matches_analytic() {
 fn worldtube_observer_records_a_puncture() {
     let text = |spacing: f64, points: usize| {
         format!(
-            "format = 2\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.0, 0.0, 0.125]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]\nt_end = {}\n[[observe]]\nkind = \"cce_worldtube\"\nevery = {}\nradius = 6.0\nl_max = 8\ncentre = [0.0, 0.0, 0.125]\n",
+            "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [0.0, 0.0, 0.125]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = {}\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"cce_worldtube\"\nevery = {}\nradius = 6.0\nl_max = 8\ncentre = [0.0, 0.0, 0.125]\n",
             2.0 * spacing,
             spacing
         )

@@ -235,7 +235,7 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, measure
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
-/// Whether the outer boundary of the run `rf` has fall-off weights (`[evolution] outer_edge`), which the cards hold.
+/// Whether the outer boundary of the run `rf` has fall-off weights (`[boundary] kind`), which the cards hold.
 pub(super) fn fall_off(rf: &RunFile) -> bool {
     rf.evolution.outer_edge.radpower().is_some()
 }
