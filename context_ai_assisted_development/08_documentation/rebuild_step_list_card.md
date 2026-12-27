@@ -66,3 +66,28 @@ The timed step (`parts_of_a_step`) and `band_speed_vacuum`, left out by default,
 ## 6. The removal
 
 Branch `rebuild/step-list-card-remove-0.17`, one commit on top of this one: the order written by hand and the measuring program go. It is to be merged only when C1, C3 and C4 are met on both cards.
+
+## 7. The RX 9070 XT, 27 December 2026
+
+Commit `39e1e236`, nothing else on the card, 243 s. **C1 met, C3 met, C4 not met in one case.**
+
+| Case | Values compared | That differ | Held by hand, MB | From the list, MB | Step by hand, ms | Ratio list/by hand | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 125272848 | 0 | 3420 | 2496 | 3023.27 | 0.9950 | 0.9942–0.9963 | 6 |
+| Z4c nested boxes | 18125250 | 0 | 979 | 949 | not timed | | | |
+| Z4c, one grid | 91812182 | 0 | 3040 | 3041 | 369.29 | 1.0001 | 0.9997–1.0006 | 28 |
+| Z4c, one periodic grid | 46137344 | 0 | 1722 | 1689 | 209.03 | 1.0000 | 1.0000–1.0002 | 48 |
+| harmonic tree with a black hole | 63772920 | 0 | 2076 | **2108** | 627.83 | 0.9947 | 0.9941–0.9949 | 16 |
+| harmonic, one grid | 6591000 | 0 | 331 | 331 | not timed | | | |
+
+The miss: the harmonic tree holds 32 MB more from the list, by the driver's figure of the card's free memory. It stays on record as a miss of C4, whatever a later reading says.
+
+## 8. A second reading of the memory: its rule, committed before the program and before any run
+
+The driver's figure also counts what the driver sets aside for itself. The second reading counts what the program asks for.
+
+- **What is counted:** the length of every array on the card that the boxes hold after the second step, times the size of a value. Each evolver adds up its own arrays by a pattern that names every field, so that a new array cannot be forgotten: the program does not compile until it is counted.
+- **The count is itself tested:** on the emulated card it must equal, to the byte, what the emulated card has given out, in all six cases and in both ways.
+- **C4b:** the bytes counted for the list are not more than those counted by hand, in every case, without any tolerance.
+- **The driver's figure** is still printed, with C4 and its verdict as before. It is taken twice, in both orders (by hand first, then the list first), so that one sees how much it depends on what ran before.
+- C4b does not replace C4 by itself. If C4 is missed again and C4b is met, both are reported and the Author, or whoever decides for the Author, judges.
