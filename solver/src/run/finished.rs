@@ -78,3 +78,44 @@ pub fn kept_checkpoint(out: &Path, name: &str) -> Option<PathBuf> {
 fn checkpoint(out: &Path, name: &str) -> PathBuf {
     out.join(format!("checkpoints/{name}.ckpt"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A completed run is done with the same settings and the same content of its input files, wherever they lie; a changed file, an unfinished
+    /// output and one without its settings are told apart.
+    #[test]
+    fn a_run_is_done_only_with_the_same_settings_and_input_files() {
+        let d = std::env::temp_dir().join(format!("nr_finished_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = |name: &str, text: &str| {
+            std::fs::write(d.join(name), text).unwrap();
+            [Input { key: "initial_data.file".into(), path: d.join(name).display().to_string() }]
+        };
+        let identity = Identity::default();
+        let ask = |inputs: &[Input]| before(&d, "run", &identity, inputs, "1").unwrap();
+        let write = |inputs: Option<&[Input]>, result: &str| {
+            let mut o = RunOutput::default();
+            o.set_attr("version", "1");
+            if let Some(i) = inputs {
+                identity.clone().with_inputs(i).unwrap().note(&mut o);
+            }
+            o.set_attr("result", result);
+            o.write(&output(&d, "run")).unwrap();
+        };
+        let data = file("a.values", "1 2 3");
+        assert_eq!(ask(&data), Before::Nothing);
+        write(Some(&data), "completed to t = 1");
+        assert!(matches!(ask(&data), Before::Done(w) if w.contains("skipped")));
+        assert!(matches!(ask(&file("elsewhere.values", "1 2 3")), Before::Done(_)));
+        assert!(matches!(ask(&file("a.values", "1 2 4")), Before::Replaces(w) if w.contains("other settings or input files")));
+        assert!(ask(&[Input { key: "initial_data.file".into(), path: "gone.values".into() }]).is_err());
+        write(Some(&data), "failed at t = 0.5");
+        assert_eq!(ask(&data), Before::Nothing);
+        write(None, "completed to t = 1");
+        assert!(matches!(ask(&data), Before::Unknown(w) if w.contains("does not say its settings")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

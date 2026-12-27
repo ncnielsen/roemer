@@ -411,7 +411,7 @@ count = 6
     assert_eq!(os.attr("branch_time"), Some("0.75"));
     assert!(os.attr("branch_from").unwrap().ends_with("star_t0.75.ckpt"));
     assert_eq!(os.attr("branch_observers_continued"), Some("1, 2, 3"));
-    assert!(os.attr("branch_original_run_file").unwrap().contains("RunFile {"), "no run_file attribute in the original: its identity");
+    assert!(os.attr("branch_original_run_file").unwrap().contains("[initial_data] kind = "), "no run_file attribute in the original: its settings");
     assert!(os.attr("branch_t0").is_none());
     // other numerics: dissipation 0.3, Courant 0.2 (dt = 0.2: steps from t = 0.75), fluid observed every 0.75 (new: at the
     // multiples of 0.75 from the branch time on: 0.75 and the first step past 1.5),
