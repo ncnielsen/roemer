@@ -9,7 +9,7 @@
 //!
 //! Checkpoint sections: the tree's ([`super::tree`]); `controller/tracking` (x y z per puncture);
 //! `observer/<i>/<kind>`: `next, guess, f, [m, flux (m values), energy if f = 1], c, [k, coefficients (k values) if
-//! c = 1], search, separation` (the layout of NRCKPT05, read by [`crate::run::checkpoint::legacy`]).
+//! c = 1], search, separation`.
 
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
@@ -153,9 +153,7 @@ impl System for VacuumTree {
         Ok(tree::save(&self.r))
     }
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
-        let clock = crate::run::clock::SavedClock::of(&ck.header)?;
-        let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
-        tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
+        tree::restore(ck, &mut self.r)?;
         if mode == (Restore::Branch { same_step: false }) {
             tree::forget_older(&mut self.r);
         }
@@ -230,7 +228,7 @@ impl CommonSearch {
     }
 }
 
-/// The state every vacuum observer keeps in a checkpoint (the fields of NRCKPT05; only `horizon` and `psi4` use
+/// The state every vacuum observer keeps in a checkpoint (only `horizon` and `psi4` use
 /// theirs): the horizon search's radius guess, the Ψ₄ flux and radiated energy, the last common horizon's
 /// coefficients, the common search's state.
 #[derive(Clone, Debug, PartialEq)]

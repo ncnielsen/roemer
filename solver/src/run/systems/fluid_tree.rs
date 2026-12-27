@@ -14,12 +14,10 @@
 //! budget's counters, [`crate::hydro::fluid_budget::FluidBudget::to_text`]); `fluid.fall_back_told` (bytes: the time and counters
 //! of the log's last line of fall-backs, once there is one); `fluid.fall_back_uncounted` (until when they were not counted,
 //! after a time on several cards); `controller/tracking` (x y z per star);
-//! `controller/excision` (version 2: the radius and the centre; version 1, from a 0.9 file: the radius);
+//! `controller/excision` (the radius and the centre);
 //! `controller/horizon_centres` (x y z per observer); `controller/budget` (bytes: the counters and rest mass of the
 //! budget's last row); `observer/<i>/<kind>`: `next, horizon radius`, then a tracer observer's state.
-//! The control state that 0.9 checkpoints keep in output attributes (`horizon_centres`, `excision_radius`, `branch_t0`,
-//! `fluid_budget_pending`) is read from there; the attributes `horizon_centres` and
-//! `excision_radius` are written as well, for people.
+//! The output's attributes `horizon_centres` and `excision_radius` are written as well, for people.
 
 use super::point_star::Tracers;
 use super::star_tracking::Lost;
@@ -40,7 +38,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
-use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
+use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, point_source, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
 use crate::run::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
 use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
@@ -342,7 +340,7 @@ impl System for FluidTreeSystem {
     }
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
         let clock = crate::run::clock::SavedClock::of(&ck.header)?;
-        tree::restore(ck, &mut self.ft.tree, clock.t, false)?;
+        tree::restore(ck, &mut self.ft.tree)?;
         let template = self.ft.fluids[0][0].clone();
         let atm = template.atmosphere();
         let new_box = |nd: &crate::mesh::refinement_tree::Node| {
@@ -663,8 +661,8 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
 }
 
 /// The budget's last row (counters, rest mass), kept in [`crate::run::Shared::budget_rows`] by the first `fluid`
-/// observer: section `controller/budget`, bytes `<counters> | <bits of the mass, or ->`. From a 0.9 checkpoint: the
-/// output's `fluid_budget_pending`, whose run counters also go to the system. A branch counts from its start.
+/// observer: section `controller/budget`, bytes `<counters> | <bits of the mass, or ->`. A branch
+/// counts from its start.
 pub struct BudgetRows;
 
 /// The budget's last row as text (`controller/budget`).
@@ -689,21 +687,12 @@ impl Controller<FluidTreeSystem> for BudgetRows {
         let (l, m) = env.shared.budget_rows.clone().unwrap_or_default();
         vec![Section::bytes("controller/budget", 1, budget_text(&l, m).into_bytes())]
     }
-    fn restore(&mut self, ck: &Checkpoint, sys: &mut FluidTreeSystem, env: &mut Env, mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _sys: &mut FluidTreeSystem, env: &mut Env, mode: Restore) -> Result<(), String> {
         if mode != Restore::Resume {
             return Ok(());
         }
-        if let Some(b) = ck.section("controller/budget").and_then(|s| s.as_bytes()) {
-            env.shared.budget_rows = Some(parse_budget_text(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: controller/budget cannot be read")?);
-            return Ok(());
-        }
-        // a 0.9 checkpoint: the budget's state at the checkpoint (the run's counters, those of the last row and its
-        // rest mass) in the output's `fluid_budget_pending` (older ones lack it: their runs count from the resume)
-        let out = ck.section("output").and_then(|s| s.as_bytes()).map(|b| crate::run::output::RunOutput::from_bytes(b.to_vec())).transpose()?;
-        if let Some((cur, last, m)) = out.as_ref().and_then(|o| o.attr(BUDGET_PENDING)).and_then(parse_pending) {
-            sys.ft.budget = cur;
-            env.shared.budget_rows = Some((last, m));
-        }
+        let b = ck.section("controller/budget").and_then(|s| s.as_bytes()).ok_or("checkpoint: no section controller/budget")?;
+        env.shared.budget_rows = Some(parse_budget_text(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: controller/budget cannot be read")?);
         Ok(())
     }
 }
@@ -756,13 +745,6 @@ impl ExcisionLargest {
         }
         best
     }
-
-    /// The radius and centre from the horizons (and, for a 0.9 checkpoint, its kept radius `kept`).
-    pub fn from_horizons(&mut self, env: &Env, kept: Option<f64>) {
-        let (r, c) = self.of(&env.shared.horizon_r, &env.shared.horizon_centre);
-        self.r = resumed_excision_radius(r, kept);
-        self.c = c;
-    }
 }
 
 impl Controller<FluidTreeSystem> for ExcisionLargest {
@@ -814,19 +796,9 @@ impl Controller<FluidTreeSystem> for ExcisionLargest {
         {
             env.shared.horizon_centre = v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         }
-        const DAMAGED: &str = "checkpoint: controller/excision is damaged (the radius that is excised cannot be read)";
-        match ck.section("controller/excision") {
-            Some(s) if s.version == 2 => {
-                let v = s.as_f64().filter(|v| v.len() == 4 && v.iter().all(|v| v.is_finite())).ok_or(DAMAGED)?;
-                (self.r, self.c) = (v[0], [v[1], v[2], v[3]]);
-            }
-            // a 0.9 checkpoint: the largest radius it kept (none before 0.9: the last radius found, as 0.9 did)
-            None => self.from_horizons(env, None),
-            Some(s) => {
-                let kept = s.as_f64().and_then(|v| v.first().copied()).filter(|r| r.is_finite()).ok_or(DAMAGED)?;
-                self.from_horizons(env, Some(kept));
-            }
-        }
+        let kept = ck.section("controller/excision").and_then(|s| s.as_f64()).filter(|v| v.len() == 4 && v.iter().all(|v| v.is_finite()));
+        let v = kept.ok_or("checkpoint: controller/excision is missing or damaged (the radius that is excised cannot be read)")?;
+        (self.r, self.c) = (v[0], [v[1], v[2], v[3]]);
         if self.excision_lapse <= 0.0 {
             // (the excision is off in this run: nothing excised, as a run straight through)
             (self.r, self.c) = (0.0, self.centre);

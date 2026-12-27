@@ -560,20 +560,6 @@ fn the_ignored_tests_run_files_are_accepted() {
     }
 }
 
-/// The excised radius of a resumed run is the largest found so far (kept in `excision_radius`, written with `{:?}`
-/// so that it reads back to the same bits), not the last one found: a horizon whose coordinate radius shrank since
-/// (the coarse benchmark: 1.80 at most, 0.86 at the end) is excised as in the run straight through. Without a horizon
-/// or with nothing kept (checkpoints of earlier builds) the radius is the horizons'.
-#[test]
-fn the_excised_radius_survives_a_resume() {
-    let largest = 1.8000000000000003_f64;
-    let r = super::resumed_excision_radius(0.86, Some(largest));
-    assert_eq!(r.to_bits(), largest.to_bits());
-    assert_eq!(super::resumed_excision_radius(1.9, Some(largest)), 1.9);
-    assert_eq!(super::resumed_excision_radius(0.86, None), 0.86);
-    assert_eq!(super::resumed_excision_radius(0.0, Some(largest)), 0.0, "no horizon (or the excision off): nothing excised");
-}
-
 /// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints), computationally
 /// equivalent; a value of another length (an older checkpoint, other observers) is not used.
 #[test]
@@ -595,22 +581,6 @@ fn the_boxes_follow_the_horizon_once_there_is_one() {
     assert_eq!(follow_targets(&tracked, Some([1.0, 0.2, 0.0])), vec![[-3.0, 0.5, 0.0], [1.0, 0.2, 0.0]]);
     assert_eq!(follow_targets(&tracked[..1], Some([0.0; 3])), vec![[0.0; 3]]);
     assert!(follow_targets(&[], Some([0.0; 3])).is_empty());
-}
-
-/// The budget's state travels in the output attribute `fluid_budget_pending` (so in checkpoints), computationally
-/// equivalent.
-#[test]
-fn the_budget_pending_round_trip() {
-    let mut cur = crate::hydro::fluid_budget::FluidBudget::default();
-    cur.cells[2] = 5;
-    cur.mass[2] = -1.0 / 3.0;
-    cur.outflow = 2e-9;
-    let last = crate::hydro::fluid_budget::FluidBudget { zero_fluxes: 4, first_zero_flux: Some([1.0, 2.0, 3.0, 4.0]), ..Default::default() };
-    for m in [None, Some(1.0 / 7.0)] {
-        let (c, l, mm) = parse_pending(&pending_text(&cur, &last, m)).unwrap();
-        assert_eq!((c.to_text(), l.to_text(), mm.map(f64::to_bits)), (cur.to_text(), last.to_text(), m.map(f64::to_bits)));
-    }
-    assert!(parse_pending("garbage").is_none());
 }
 
 /// A TOV star from a tabulated EOS through a run file (roadmap 0.10): `[fluid.eos] kind = "tabulated"` with a

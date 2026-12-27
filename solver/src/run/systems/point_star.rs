@@ -8,7 +8,7 @@
 //! shrink; the refined runs keep the largest ever, a difference kept as it was).
 //!
 //! Checkpoint sections: `grid.fields`, `fluid.u`, `fluid.q`; `observer/<i>/<kind>`: `next, horizon radius`, then a
-//! tracer observer's state (the layout of NRCKFL01, read by [`crate::run::checkpoint::legacy`]).
+//! tracer observer's state.
 
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::run::state::{self, values_of, Saved};

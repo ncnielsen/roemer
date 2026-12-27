@@ -329,45 +329,13 @@ pub(crate) fn follow_targets(tracked: &[[f64; 3]], horizon: Option<[f64; 3]>) ->
 /// The series of the rest-mass budget ([`crate::hydro::fluid_budget`]), and at the end the attribute with its summary.
 pub(crate) const FLUID_INTERVENTIONS: &str = "fluid_interventions";
 
-/// The output attribute with the budget's state at a checkpoint: the run's counters, those of the last row and the
-/// last row's rest mass (`{bits}`, so that a resumed run reads back the same bits). Older checkpoints lack it: their
-/// runs count from the resume.
-pub(crate) const BUDGET_PENDING: &str = "fluid_budget_pending";
-
-#[cfg(test)]
-pub(crate) fn pending_text(cur: &crate::hydro::fluid_budget::FluidBudget, last: &crate::hydro::fluid_budget::FluidBudget, m_last: Option<f64>) -> String {
-    format!("{} | {} | {}", cur.to_text(), last.to_text(), m_last.map_or("-".to_string(), |m| m.to_bits().to_string()))
-}
-
-pub(crate) fn parse_pending(v: &str) -> Option<(crate::hydro::fluid_budget::FluidBudget, crate::hydro::fluid_budget::FluidBudget, Option<f64>)> {
-    let p: Vec<&str> = v.split('|').map(str::trim).collect();
-    if p.len() != 3 {
-        return None;
-    }
-    let m = match p[2] {
-        "-" => None,
-        b => Some(f64::from_bits(b.parse().ok()?)),
-    };
-    Some((crate::hydro::fluid_budget::FluidBudget::parse(p[0])?, crate::hydro::fluid_budget::FluidBudget::parse(p[1])?, m))
-}
-
 /// The output attribute with each observer's horizon centre ("x y z; x y z; …", one per observer, `{:?}` so that a
 /// resumed run reads back the same bits).
 pub(crate) const HORIZON_CENTRES: &str = "horizon_centres";
 
-/// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, so
-/// that a resumed run reads back the same bits). Checkpoints of roemer 0.8 and earlier lack it: they resume from
-/// the last radius found.
+/// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, for
+/// people; the checkpoints have a section for it).
 pub(crate) const EXCISION_RADIUS: &str = "excision_radius";
-
-/// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius
-/// `kept`; `from_horizons` alone when no horizon has been found (or the excision is off) or nothing was kept.
-pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<f64>) -> f64 {
-    match kept {
-        Some(r) if from_horizons > 0.0 => from_horizons.max(r),
-        _ => from_horizons,
-    }
-}
 
 /// The centres of [`HORIZON_CENTRES`], if there are `n` of three numbers each.
 #[cfg(test)]

@@ -78,15 +78,9 @@ pub fn save(r: &RefinedTree) -> Vec<Section> {
 }
 
 /// Give the tree the layout of `ck` and room for the earlier states it holds (see [`restore`]).
-fn shape(ck: &Checkpoint, r: &mut RefinedTree, origins_only: bool) -> Result<(), String> {
+fn shape(ck: &Checkpoint, r: &mut RefinedTree) -> Result<(), String> {
     let layout = layout_of(ck.section("tree.layout").ok_or("checkpoint: no section tree.layout")?).map_err(|e| e.to_string())?;
-    if origins_only {
-        for (l, lv) in layout.iter().enumerate() {
-            r.levels.get_mut(l).ok_or("checkpoint: the levels differ from the run file")?[0].origin = lv[0].1;
-        }
-    } else {
-        r.set_layout(&layout)?;
-    }
+    r.set_layout(&layout)?;
     let present = ck.section("tree.older.present").and_then(|s| s.as_bytes()).ok_or("checkpoint: no section tree.older.present")?;
     if present.len() != r.levels.iter().map(Vec::len).sum::<usize>() {
         return Err("checkpoint: the boxes differ from the layout".into());
@@ -106,16 +100,9 @@ fn shape(ck: &Checkpoint, r: &mut RefinedTree, origins_only: bool) -> Result<(),
     Ok(())
 }
 
-/// Restore the tree from `ck` (its layout, fields, earlier states and time; `clock_t`, the clock's `t`, when
-/// there is no `tree.time`). `origins_only`: the 0.9 formats with one box per level (NRCKPT02, 03), whose boxes
-/// are moved, not laid out again, as 0.9 did.
-pub fn restore(ck: &Checkpoint, r: &mut RefinedTree, clock_t: Option<f64>, origins_only: bool) -> Result<(), String> {
-    shape(ck, r, origins_only)?;
-    match clock_t {
-        Some(t) => r.t = t,
-        None if ck.section("tree.time").is_none() => return Err("checkpoint: no tree time".into()),
-        None => {}
-    }
+/// Restore the tree from `ck`: its layout, fields, earlier states and time.
+pub fn restore(ck: &Checkpoint, r: &mut RefinedTree) -> Result<(), String> {
+    shape(ck, r)?;
     state::restore(r, &saved(), ck)
 }
 

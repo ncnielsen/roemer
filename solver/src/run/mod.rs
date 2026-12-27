@@ -9,9 +9,7 @@
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
-//! - Checkpoints are one container format ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
-//!   [`crate::run::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
-//!   `<name>.ckpt.v09`.
+//! - Checkpoints are one container format ([`crate::run::checkpoint`]).
 //!
 //! The behaviours in which the systems differ are each system's [`Policy`].
 //!
