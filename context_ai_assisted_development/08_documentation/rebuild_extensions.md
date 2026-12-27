@@ -1,0 +1,182 @@
+# Extensions as point functions (RW-12)
+
+Part of [`plan_rebuild_0.17.md`](plan_rebuild_0.17.md), branch `rebuild/extensions-0.17`, planned on 28 December 2026 from
+`rebuild/equations-matter-0.17`. Sections 1 to 8 were written before any program of this step. Section 9 holds what comes out.
+
+## 1. How it is today
+
+An extension can bring a matter model (`Matter`): two functions of `f64` that are called at every grid point. On the processor that is slower
+than a built-in model, whose equations are carried out for many points at once. On a card it does not run from a run file at all: the author would write the
+same physics a second time in CUDA C (`GpuMatter`), and even then only a program of their own could use it, because `roemer` recognises the built-in models only.
+Only first derivatives are given, so a wave equation needs five fields where two would do, and nobody measures the constraint that this adds (FLD-4).
+
+The built-in models have since been written once over the number type `Real`, and their operations are recorded and printed for a card. An extension gets the same.
+
+## 2. What an author writes
+
+A trait `PointMatter`: the fields, the stress-energy at a point, the rates of the fields at a point. Everything a point knows comes in one argument, `Near`:
+
+| | |
+|---|---|
+| `at.f(i)`, `at.d(i)`, `at.dd(i, a, b)` | field i, its first derivatives, its second derivatives |
+| `at.alpha`, `at.beta`, `at.k`, `at.gamma(a, b)` | lapse, shift, K, γ_ab |
+| `at.dalpha`, `at.dbeta`, `at.dgamma` | their first derivatives |
+| `at.up(a, b)`, `at.sqrt_det()`, `at.christoffel(c, a, b)` | γ^ab, √γ, Γ^c_ab |
+| `at.dot(&v, &w)`, `at.along_shift(&v)`, `at.laplacian(i)` | γ^ab v_a w_b, β^a v_a, γ^ab D_aD_b of field i |
+| `at.stress_energy(rho, s_i, s_ij)` | the four sources of gravity, with the trace S worked out from S_ij |
+
+What is not used costs nothing: only recorded operations that a result needs are carried out.
+
+`T` has + − × ÷, `sqrt`, `abs`, `max`, `exp`, `ln`, comparisons, and `choose(mask, a, b)` in the place of `if`. An `if` on a field's value does not compile. The model's own parameters are ordinary `f64` and enter through `T::c`.
+
+The whole program, 49 lines without the empty ones (84 if `rustfmt` breaks the short functions into three lines each):
+
+```rust
+//! A real scalar field with mass, for ordinary run files, on the processor and on cards.
+use roemer::extension::*;
+use std::sync::Arc;
+
+/// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
+struct Scalar { m: f64 }
+
+impl PointMatter for Scalar {
+    fn name(&self) -> &str { "massive-scalar" }
+    fn field_names(&self) -> &[&'static str] { &["phi", "pi"] }
+
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        let (phi, pi, dphi) = (at.f(0), at.f(1), at.d(0));
+        let half = T::c(0.5);
+        let potential = T::c(self.m * self.m) * phi * phi;
+        let (kinetic, gradient) = (pi * pi, at.dot(&dphi, &dphi));
+        let l = half * (kinetic - gradient - potential);
+        let rho = half * (kinetic + gradient + potential);
+        at.stress_energy(rho, dphi.map(|d| -pi * d), |a, b| dphi[a] * dphi[b] + at.gamma(a, b) * l)
+    }
+
+    fn rates<T: Real>(&self, at: &Near<T>, out: &mut [T]) {
+        let (phi, pi, dphi, dpi) = (at.f(0), at.f(1), at.d(0), at.d(1));
+        out[0] = at.along_shift(&dphi) + at.alpha * pi;
+        out[1] = at.along_shift(&dpi)
+            + at.alpha * (at.k * pi + at.laplacian(0) - T::c(self.m * self.m) * phi)
+            + at.dot(&at.dalpha, &dphi);
+    }
+}
+
+/// φ = A exp(−r²), at rest, in flat space.
+struct Pulse { amplitude: f64 }
+
+impl InitialData for Pulse {
+    fn describe(&self) -> String { format!("a pulse of the scalar field, A = {}", self.amplitude) }
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<()> {
+        r.fill_flat();
+        r.fill_matter(|x, f| f[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp());
+        Ok(())
+    }
+}
+
+const MASS: &[KeySpec] = &[KeySpec::new("mass", KeyType::Number).from(0.0).required().doc("m, in 1/M")];
+const AMPLITUDE: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).or(1e-3).doc("A")];
+
+struct ScalarField;
+
+impl Extension for ScalarField {
+    fn name(&self) -> &'static str { "scalar" }
+    fn about(&self) -> &'static str { "a real scalar field with mass" }
+    fn register(&self, r: &mut Registry) -> Result<()> {
+        r.matter(MatterEntry::new("scalar", |t| Ok(Arc::new(Scalar { m: number(t, "mass") }))).keys(MASS))?;
+        r.initial_data(InitialDataEntry::new("pulse", |t| Ok(Box::new(Pulse { amplitude: number(t, "amplitude") }))).keys(AMPLITUDE))
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&ScalarField])
+}
+```
+
+and in the run file, with nothing said about the hardware beyond `[device]`, as in every run file:
+
+```toml
+system = "vacuum"
+[extension.scalar]
+mass = 0.5
+[initial_data]
+kind = "scalar:pulse"
+amplitude = 1e-3
+```
+
+**Before**, for the same field: a page of Rust for the model with five fields φ, Π, Ψ_a (98 lines in `solver/tests/user_matter_scalar_field.rs`, the inverse metric and its derivatives by hand),
+the same again in CUDA C (47 lines), a type for the table that only hands over the model, `.gpu(true)` on two entries, which would not be true, and no run on a card from a run file.
+
+**Names.** `PointMatter` is what people write. `Matter` stays what the grid holds; every `PointMatter` is a `Matter` by itself, so `Arc::new(Scalar { .. })` goes wherever a `Matter` goes today. `roemer::extension` gathers what an extension needs, for one `use`.
+
+## 3. How it works
+
+When a grid gets the model, the two functions are run once with the recorder. The result is a list of operations whose inputs are the numbers of `Near`. The list, not the type, is
+what the rest of the program sees: it is put into the list of the spacetime, carried out on the processor for many points at once, and printed for the card. Two consequences:
+
+- Two models are the same if their lists are the same. So another mass in one box is refused; today only names and fields are compared.
+- The list travels inside the kernels' source, to every card, with no need for the receiver to know the model. (Matter of an extension on two *computers* stays refused, as for the built-in models except Maxwell.)
+
+The outer edge (`radiative(i)`: value far away and speed, by default 0 and 1) becomes two numbers in the text.
+
+## 4. What needs more than a point
+
+An implementation of `Matter` itself, with functions of `f64` that may do anything, goes on as now, on the processor. The same for an extension that changes the tree or observes. When a card is asked for, the run is refused when the file is read:
+
+```text
+roemer: my.toml: [device] kind = "gpu": the matter "own-light" of [extension.light] is a `Matter` with functions of its own, which run on the
+processor only. Write it as a `PointMatter` to run on a card, or choose kind = "cpu".
+```
+
+**Not offered:** the place and the time in `Near`. No built-in model uses them; and `MatterPoint::x`, which exists today, counts from the centre of the *box*, not of the run, on refinement boxes,
+so a model that used it would be wrong there. Tables, loops that end by the data, stencils of one's own: not in this step.
+
+## 5. What changes for users (all Breaking entries say what to do)
+
+1. `GpuMatter`, `verify_matter`, `builtin_gpu_matter` and the `with_matter` functions of the card's evolvers that take one leave the public interface: write a `PointMatter`, nothing else. (FLD-6 goes with them.)
+2. `.gpu(true)` on an extension's `InitialDataEntry` and `SectionEntry` goes: the program sees itself whether the matter can run on a card. Delete the call.
+3. Everything else stays: a `Matter` written for 0.16 compiles unchanged; run files are the same.
+
+## 6. Parts, each to be merged alone
+
+| | Part | Waits for |
+|---|---|---|
+| A | `PointMatter`, `Near`, the recorded list, the processor; the stress-energy in the constraints, which now needs derivatives | nothing |
+| B | The card: one card, blocks, slabs, several cards | A |
+| C | `MatterEntry`, `roemer::extension`, `fill_flat`, `fill_matter`, `number`, the refusal; the guide's two chapters; the example as a program that the tests run | B |
+| D | `exp` and `ln` in the list, by the software's own functions, which are the same on both devices | A |
+| E | The built-in models through the same trait; the enum `Written` and their CUDA by hand go | the end of the work on `rebuild/equations-matter-0.17` and its measurement on real cards |
+| F | Constraints of a field (FLD-4): optional names and a point function; one observer kind that writes the root mean square and the largest value of each. Built-in models get theirs. No existing output changes | the sampler of `rebuild/observers-once-0.17` |
+
+## 7. What an extension's observers need from the sampler (nothing is changed there by this step)
+
+1. **Fields by name** on a sphere, a plane, a box or a level, in the coordinates of the run, in the place of `SystemView::Tree` and `raw()` with an offset. Then `SystemView` can leave the interface.
+2. **A point function of `Near<f64>`**, evaluated at the points that a place needs: this is part F, and an author's own energy density. The sampler has to supply the first and second derivatives, so the points around, too.
+3. **The matter's source by the same way.** ρ, S_a and S_ab of a `PointMatter` may contain derivatives. Where the sampler holds a source as a function of `MatterPoint`, it needs one of `Near`.
+4. Observers read the host's copy, so no kernel is needed.
+5. The last horizon handed to an observer belongs in the checkpoint (RUNL-16). That changes what the file contains and is decided there.
+
+## 8. Criteria, fixed on 28 December before any program of this step ran
+
+| | Question | Criterion |
+|---|---|---|
+| E1 | Same bits on all hardware? | the example, a copy of the built-in complex scalar and one of the Proca field written as an extension would: 0 values differ between the processor and the emulated card, on one card, in slabs, in blocks and on 2 and 4 cards, with the text for NVIDIA and the one for AMD; random fields with χ ≤ 0, zero shift and numbers of 10^−310 to 10^290 among them. Two NaN count as the same |
+| E2 | Does an extension see what a built-in model sees? | the two copies give the bits of the built-in models: 0 differ |
+| E3 | Is the example's physics right? | (a) flat space, frozen gauge, periodic box, a standing wave with ω² = k² + m²: the error falls with an order of at least 3.5 between 33, 49 and 65 points; (b) near a black hole, against the built-in complex scalar with the same mass and no imaginary part: the difference in φ falls with an order of at least 3 over three spacings |
+| E4 | Speed | processor, one core, 65³, in turns, medians: the example at least 1.25 times as fast as the same functions called at each point; the copy of the complex scalar at least 0.98 of the built-in one. Recording: at most 50 ms for each model of E1. Real cards (RTX 4090, RX 9070 XT): the copy at least 0.98 of the built-in one, 65³ and 129³ |
+| E5 | Recorded results | golden runs, the emulated card's and the checkpoints of old versions pass; nothing recorded anew |
+| E6 | From a run file | the example runs on the processor, on one emulated card and on two, is stopped and resumed, and gives the same series and final state in every bit; `roemer check` names the matter and counts its fields |
+| E7 | Refusals | a `Matter` of one's own on a card; two boxes with different masses; two pieces that both bring matter; more than 32 fields: each has a test and names the piece and what to do |
+| E8 | The example | at most 60 lines without the empty ones, short functions on one line as above; the guide shows the file that the tests compile and run |
+| E9 | Nothing silent | an `if` on a field's value does not compile (a test holds that) |
+| E10 | What exists | `registry_extension.rs` and `user_matter_scalar_field.rs` pass with no change but the deletion of `.gpu(..)`; the list of the interface changes only as in section 5 |
+| E11 | Cost for the source | no new exception of the layers; the build of the solver at most 5 % longer; after part E fewer lines than before, tests apart |
+
+Rules: a part that misses E1, E2 or E5 is not merged. A missed speed is reported and left to the Author. If a copy misses the processor's 0.98 because the operations stand in another order, that is said with the number and not tuned away in the test.
+
+**Tried beforehand** in a small program of its own outside the repository: the example's two functions compile over `Real` as they stand; every `PointMatter` can be a `Matter` beside types that implement `Matter` by hand; and with m = 0 the example agrees with the formulas of the built-in scalar field at 1,000 random points to 2 × 10^−16.
+Not tried yet: the rest of the example (`MatterEntry`, `fill_flat`, `fill_matter`, `number`), which does not exist.
+
+## 9. Results
+
+(filled in part by part)
