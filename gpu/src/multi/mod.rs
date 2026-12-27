@@ -53,6 +53,7 @@ pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
 use crate::refine_tree::of_order;
+use crate::stages::Stages;
 use crate::{Gpu, NamedKernels};
 use numerical_relativity::mesh::join::JoinOrder;
 use std::sync::Arc;
@@ -66,7 +67,7 @@ const BLOCK_SRC: &str = include_str!("block.cu");
 
 /// The kernel program of a run in blocks, whose Z4c kernels with their matter are `z4c`.
 pub(crate) fn blocks_source(z4c: &str) -> String {
-    format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
+    format!("#define Z4C_BLOCKS\n{z4c}\n#ifndef Z4C_STAGES\n{}\n#endif\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
 }
 
 /// A kernel that interpolates from the parent, for each order of the joins (`mesh::join`).
@@ -138,9 +139,8 @@ struct Card {
     copies: Arc<CudaStream>,
     number: usize,
     name: String,
-    /// A stage with the outer band, and without it.
-    stage: CudaFunction,
-    stage_inner: CudaFunction,
+    /// The kernels of a stage.
+    stages: Stages,
     fill_band: ByOrder,
     new_layer: ByOrder,
     pack: CudaFunction,
@@ -157,10 +157,10 @@ impl Card {
         Self::with(gpu, z4c, &[]).map(|c| c.0)
     }
 
-    /// The same with `more` kernels, which `z4c` holds too.
+    /// The same with `more` kernels, which `z4c` holds too (none of a stage: those are asked for from [`Card::stages`]).
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = blocks_source(z4c);
-        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
+        let own = ["block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
         let from_parent = ["block_fill_band", "block_new_layer"].map(ByOrder::names).concat();
         let from_parent: Vec<&str> = from_parent.iter().map(|n| &n[..]).collect();
         let k = gpu.load_named(&src, &[&own, &from_parent[..], more].concat())?;
@@ -169,8 +169,7 @@ impl Card {
             copies: device::copy_stream(&gpu.ctx).map_err(err)?,
             number,
             name,
-            stage: k.get("z4c_rk4_block")?,
-            stage_inner: k.get("z4c_rk4_block_inner")?,
+            stages: Stages::new(&gpu.ctx, &src),
             fill_band: ByOrder::get(&k, "block_fill_band")?,
             new_layer: ByOrder::get(&k, "block_new_layer")?,
             pack: k.get("block_pack")?,

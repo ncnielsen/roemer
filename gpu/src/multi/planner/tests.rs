@@ -103,7 +103,7 @@ fn measuring_frees_what_it_takes() {
     let cards = BlockedTree::ready(open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
     let before = crate::device::card_bytes(0).0;
     for _ in 0..2 {
-        measure::machine(&cards, &[(0, "x".into())], 22, None, None).unwrap();
+        measure::machine(&cards, &[(0, "x".into())], 22, &Default::default(), None, None).unwrap();
         assert_eq!(crate::device::card_bytes(0).0, before);
     }
 }
@@ -500,7 +500,7 @@ fn equal_cards_measured_many_times_both_work() {
     let (mut idle, mut warned, mut longest) = (0, 0, 0.0f64);
     for _ in 0..20 {
         let t = Instant::now();
-        let m = measure::machine(&cards, &names, 22, None, None).unwrap();
+        let m = measure::machine(&cards, &names, 22, &Default::default(), None, None).unwrap();
         longest = longest.max(t.elapsed().as_secs_f64());
         let p = plan(&boxes, &Options::default(), &m, true).unwrap();
         warned += m.notes.iter().any(|n| n.contains("of card")) as usize;
@@ -689,7 +689,7 @@ fn the_planners_marks_on_real_cards() {
             let mut all = Vec::new();
             for _ in 0..5 {
                 let t = Instant::now();
-                all.push(measure::machine(&made, &names, 22, None, None).unwrap());
+                all.push(measure::machine(&made, &names, 22, &Default::default(), None, None).unwrap());
                 let s = t.elapsed().as_secs_f64();
                 mark("P-c", s <= 5.0, format!("{who} measured in {s:.2} s"));
                 made.iter().next().unwrap().synchronize().unwrap();

@@ -6,6 +6,7 @@ use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
 use super::periodic::{self, PeriodicPlan};
+use super::stage::Equations;
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::error::ResultExt;
@@ -31,18 +32,24 @@ pub(super) fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
     numbers(cards)?.into_iter().map(Gpu::open).collect()
 }
 
-/// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
-/// the other computer if `cards` names one.
-pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>, String> {
+/// The spacetime's equations of a run file.
+fn equations(rf: &RunFile) -> Equations {
+    Equations::new(&rf.gauge.params, rf.evolution.dissipation)
+}
+
+/// The vacuum tree `r` on the cards of `rf`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
+/// the other computer if they name one.
+pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String> {
+    let cards = &rf.device.cards;
     if !cards.computers.is_empty() {
-        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r)?));
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r, &rf.gauge.params, rf.evolution.dissipation)?));
     }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
         return crate::refine_tree::tree_stepper(r);
     }
-    Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
+    Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, equations: Some(equations(rf)), ..Options::default() }, given(cards)?, None)?))
 }
 
 /// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`].
@@ -74,7 +81,7 @@ pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
 /// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them, for vacuum's 22 fields; and
 /// what there is to say against them.
 pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
-    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source())?;
+    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source(), &Equations::default())?;
     let notes = super::measure::judged(set.clone(), Z4C_FIELDS).1;
     Ok((set, notes))
 }
@@ -112,7 +119,7 @@ impl Backend for WithPartner {
     }
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedStepper>> {
         match self.0.lock().expect("the other computer").take() {
-            Some(p) => Ok(Box::new(p.tree(r).map_err(numerical_relativity::Error::device)?)),
+            Some(p) => Ok(Box::new(p.tree(r, &rf.gauge.params, rf.evolution.dissipation).map_err(numerical_relativity::Error::device)?)),
             None => crate::GpuBackend.tree(r, rf),
         }
     }
@@ -280,7 +287,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
-        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source()))?;
+        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source(), &equations(rf)))?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
@@ -302,7 +309,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
     }
-    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c))?;
+    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c, &equations(rf)))?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {

@@ -51,6 +51,8 @@ mod hip;
 #[cfg(feature = "emulate")]
 mod emulate;
 mod algebraic;
+mod stages;
+use stages::Stages;
 /// Modules without a promise: public with the feature `internals`, else for this crate alone.
 macro_rules! internals {
     ($(mod $m:ident;)*) => { $(
@@ -122,7 +124,7 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
     fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
-        multi::run::stepper(r, &rf.device.cards).map_err(numerical_relativity::Error::device)
+        multi::run::stepper(r, rf).map_err(numerical_relativity::Error::device)
     }
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
         multi::run::fluid_stepper(ft, rf).map_err(numerical_relativity::Error::device)
@@ -326,6 +328,36 @@ fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
 fn kernel_numbers(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [f64; 4] {
     [p.ko_shift_weight, p.damping.kappa1, p.damping.kappa2, p.eta_or_default()]
+}
+
+/// The parameters behind [`gauge_flags`] and [`kernel_numbers`], if there are any.
+fn params_of(flags: [i32; 3], [ko_shift, kappa1, kappa2, eta]: [f64; 4]) -> Option<numerical_relativity::spacetime::z4c::Z4cParams> {
+    use numerical_relativity::spacetime::z4c::{DissipationWeight, DriverCoefficient, Formulation, Lapse, RicciGamma, Shift, Z4cParams};
+    let word = flags[1];
+    let lapse = match (flags[0], word & 1) {
+        (1, 0) => Lapse::OnePlusLog,
+        (1, 1) => Lapse::Harmonic,
+        (0, 0) => Lapse::Frozen,
+        _ => return None,
+    };
+    let shift = match flags[2] {
+        0 => Shift::Frozen,
+        1 => Shift::GammaDriver { eta, coefficient: DriverCoefficient::ThreeQuarters },
+        2 => Shift::Harmonic,
+        3 => Shift::GammaDriver { eta, coefficient: DriverCoefficient::One },
+        _ => return None,
+    };
+    let formulation = [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn][(word >> 1 & 3) as usize];
+    let p = Z4cParams::default()
+        .with_formulation(formulation)
+        .with_lapse(lapse)
+        .with_shift(shift)
+        .with_damping(kappa1, kappa2)
+        .with_damping_divided_by_lapse(word >> 3 & 1 == 1)
+        .with_dissipation_weight(if word >> 4 & 1 == 1 { DissipationWeight::SqrtChi } else { DissipationWeight::One })
+        .with_ricci_gamma(if word >> 5 & 1 == 1 { RicciGamma::FromMetric } else { RicciGamma::Evolved })
+        .with_ko_shift_weight(ko_shift);
+    (gauge_flags(&p) == flags).then_some(p)
 }
 
 /// One thread per interior point of an n³ grid (the band excluded), 128 per block.
@@ -721,20 +753,15 @@ impl GpuMatter for numerical_relativity::spacetime::matter::MaxwellCleaning {
 }
 
 /// The Z4c kernel source for a matter model with `nm` fields and the given CUDA
-/// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`).
+/// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`). As it stands it is the program of the kernels that do not need
+/// the rates; [`stages`] makes those that do from it.
 pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
-    format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n{}\n{matter_cuda}\n", algebraic::ALGEBRAIC_SRC)
+    format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n#ifndef Z4C_STAGES\n{}\n#endif\n{matter_cuda}\n", algebraic::ALGEBRAIC_SRC)
 }
 
 /// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
 pub(crate) fn default_z4c_source() -> String {
     z4c_source(MAXWELL_CUDA, 6)
-}
-
-/// The default source with the function printed from the equations in place of `z4c_rhs_point` ([`GpuZ4c::with_printed_equations`]).
-pub(crate) fn printed_source(p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, order: numerical_relativity::spacetime::card::Order) -> String {
-    let point = numerical_relativity::spacetime::card::PointFunction::new(p, eps_ko, order);
-    format!("#define Z4C_PRINTED\n{}\n{}", default_z4c_source(), point.source)
 }
 
 /// A matter model that also runs on the GPU: CUDA C device functions with the fixed
@@ -862,7 +889,8 @@ pub(crate) fn to_point_major(data: &[f64], nf: usize) -> Vec<f64> {
 /// Z4c fields on the GPU and the right-hand-side kernel (interior points).
 pub struct GpuZ4c {
     gpu: Gpu,
-    rhs_fn: CudaFunction,
+    /// The kernels with the rates of the spacetime.
+    stages: Stages,
     n: usize,
     h: f64,
     nf: usize,
@@ -880,13 +908,11 @@ pub struct GpuZ4c {
     y0: Option<CudaSlice<f64>>,
     acc: Option<CudaSlice<f64>>,
     face: Option<CudaSlice<f64>>,
-    rk4_interior_fn: CudaFunction,
     rk4_band_fn: CudaFunction,
     kphys_fn: CudaFunction,
     weyl_fn: CudaFunction,
     sample_fn: CudaFunction,
     sample_metric_fn: CudaFunction,
-    lsrk_fn: CudaFunction,
     impose_fn: CudaFunction,
     /// Memory layout (see [`Storage`]).
     storage: Storage,
@@ -1036,29 +1062,11 @@ impl GpuZ4c {
         Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, z4c_source(&matter.cuda_source(), nm))
     }
 
-    /// For the comparison of `examples/equations_speed.rs` only: vacuum with `Storage::Rk4` whose right-hand side at a point is the function printed
-    /// from the equations' one text ([`numerical_relativity::spacetime::card`]) in place of the one written by hand; everything else is the same. The options of
-    /// `p` (all but its numbers), and whether `eps_ko` is zero, are fixed in it: use the grid with these only.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn with_printed_equations(n: usize, h: f64, point_major: &[f64], p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, order: numerical_relativity::spacetime::card::Order) -> Result<Self, String> {
-        // (the stage of the other storage is not compiled: its place is taken by a kernel that nothing calls here)
-        Self::with_kernels(n, h, solver_fields::Z4C, point_major, Storage::Rk4, printed_source(p, eps_ko, order), "z4c_rk4_interior")
-    }
-
-    /// Take the right-hand side of another grid of the same card and storage, so that both are timed on the same memory (`examples/equations_speed.rs`).
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn take_equations_of(&mut self, other: &Self) {
-        (self.rhs_fn, self.rk4_interior_fn) = (other.rhs_fn.clone(), other.rk4_interior_fn.clone());
-    }
-
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
-        Self::with_kernels(n, h, nf, point_major, storage, src, "z4c_lsrk_stage")
-    }
-
-    fn with_kernels(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String, lsrk_stage: &str) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", lsrk_stage, "z4c_rk4_interior", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
-        Self::build(gpu, f, n, h, nf, point_major, storage)
+        let f = gpu.load(&src, &["z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_rk4_band", "sample_metric", algebraic::KERNEL])?;
+        let stages = Stages::new(&gpu.ctx, &src);
+        Self::build(gpu, f, stages, n, h, nf, point_major, storage)
     }
 
     /// Another grid (e.g. a refined level) on the same context and stream as `self`, with the same
@@ -1066,23 +1074,21 @@ impl GpuZ4c {
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn sibling(&self, n: usize, h: f64, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         let f = vec![
-            self.rhs_fn.clone(),
             self.band_fn.clone(),
             self.axpy_to.clone(),
             self.axpy_inplace.clone(),
             self.kphys_fn.clone(),
             self.weyl_fn.clone(),
             self.sample_fn.clone(),
-            self.lsrk_fn.clone(),
-            self.rk4_interior_fn.clone(),
             self.rk4_band_fn.clone(),
             self.sample_metric_fn.clone(),
             self.impose_fn.clone(),
         ];
-        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)
+        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, self.stages.clone(), n, h, self.nf, point_major, storage)
     }
 
-    fn build(gpu: Gpu, f: Vec<CudaFunction>, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+    #[allow(clippy::too_many_arguments)]
+    fn build(gpu: Gpu, f: Vec<CudaFunction>, stages: Stages, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * nf);
         let npts = n * n * n;
         let e = |e: device::DriverError| format!("{e:?}");
@@ -1094,10 +1100,10 @@ impl GpuZ4c {
         };
         let w = gpu.stream.alloc_zeros::<f64>(n * n * n).map_err(e)?;
         Ok(Self {
-            rhs_fn: f[0].clone(),
-            band_fn: f[1].clone(),
-            axpy_to: f[2].clone(),
-            axpy_inplace: f[3].clone(),
+            stages,
+            band_fn: f[0].clone(),
+            axpy_to: f[1].clone(),
+            axpy_inplace: f[2].clone(),
             gpu,
             n,
             h,
@@ -1109,14 +1115,12 @@ impl GpuZ4c {
             y0: None,
             acc: None,
             face: None,
-            rk4_interior_fn: f[8].clone(),
-            rk4_band_fn: f[9].clone(),
-            kphys_fn: f[4].clone(),
-            weyl_fn: f[5].clone(),
-            sample_fn: f[6].clone(),
-            sample_metric_fn: f[10].clone(),
-            lsrk_fn: f[7].clone(),
-            impose_fn: f[11].clone(),
+            rk4_band_fn: f[6].clone(),
+            kphys_fn: f[3].clone(),
+            weyl_fn: f[4].clone(),
+            sample_fn: f[5].clone(),
+            sample_metric_fn: f[7].clone(),
+            impose_fn: f[8].clone(),
             storage,
             scratch: None,
             du,
@@ -1185,7 +1189,8 @@ impl GpuZ4c {
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
         let kn = kernel_numbers(p);
-        let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
+        let f = self.stages.get("z4c_rhs_interior", p, eps_ko, self.nf)?;
+        let mut b = self.gpu.stream.launch_builder(&f);
         b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
@@ -1241,7 +1246,8 @@ impl GpuZ4c {
         let (st, kf, newrad) = (stage as i32, keep_faces as i32, self.radpower.is_some() as i32);
         let y0 = if stage == RkStage::First { &self.u } else { self.y0.as_ref().unwrap() };
         {
-            let mut b = self.gpu.stream.launch_builder(&self.rk4_interior_fn);
+            let f = self.stages.get("z4c_rk4_interior", p, eps_ko, self.nf)?;
+            let mut b = self.gpu.stream.launch_builder(&f);
             b.arg(&self.u).arg(y0).arg(&mut self.r).arg(self.acc.as_mut().unwrap()).arg(self.face.as_mut().unwrap()).arg(&kf);
             b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
             b.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
@@ -1426,9 +1432,10 @@ impl GpuZ4c {
         let kn = kernel_numbers(p);
         let newrad = self.radpower.is_some() as i32;
         let l = (self.nf * npts) as i64;
+        let stage = self.stages.get("z4c_lsrk_stage", p, eps_ko, self.nf)?;
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
             let du = self.du.as_mut().unwrap();
-            let mut k = self.gpu.stream.launch_builder(&self.lsrk_fn);
+            let mut k = self.gpu.stream.launch_builder(&stage);
             k.arg(&self.u).arg(&mut *du).arg(&self.w);
             k.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
             k.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
@@ -1523,7 +1530,7 @@ pub struct RamExpansionZ4c {
     h: f64,
     nf: usize,
     slab: usize,
-    stage_fn: CudaFunction,
+    stages: Stages,
     update_fn: CudaFunction,
     kphys_fn: CudaFunction,
     weyl_fn: CudaFunction,
@@ -1594,7 +1601,7 @@ impl RamExpansionZ4c {
             Some(s) => s.clone(),
             None => default_z4c_source(),
         };
-        let f = gpu.load(&src, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab", algebraic::KERNEL])?;
+        let f = gpu.load(&src, &["lsrk_update_slab", "kphys_slab", "weyl_slab", algebraic::KERNEL])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
         let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
@@ -1617,11 +1624,11 @@ impl RamExpansionZ4c {
         }
         let du = Pinned::new(&gpu, nf * n * nn)?;
         Ok(Self {
-            stage_fn: f[0].clone(),
-            update_fn: f[1].clone(),
-            kphys_fn: f[2].clone(),
-            weyl_fn: f[3].clone(),
-            impose_fn: f[4].clone(),
+            stages: Stages::new(&gpu.ctx, &src),
+            update_fn: f[0].clone(),
+            kphys_fn: f[1].clone(),
+            weyl_fn: f[2].clone(),
+            impose_fn: f[3].clone(),
             gpu,
             n,
             h,
@@ -1717,6 +1724,7 @@ impl RamExpansionZ4c {
         let kn = kernel_numbers(p);
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
+        let stage_fn = self.stages.get("z4c_lsrk_stage_slab", p, eps_ko, nf)?;
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
         for (stage, (a, b)) in LSRK_A.iter().zip(LSRK_B.iter()).enumerate() {
             let mut pending: Option<(usize, usize, usize)> = None;
@@ -1735,7 +1743,7 @@ impl RamExpansionZ4c {
                     download_planes_on(&down, &self.outbuf[pk], self.u.as_mut(), n, nf, pa, pb)?;
                 }
                 let npd = (sb - sa) * nn;
-                let mut l = comp.launch_builder(&self.stage_fn);
+                let mut l = comp.launch_builder(&stage_fn);
                 l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&mut self.dubuf[kb]).arg(&dx0).arg(&dnx).arg(&self.w);
                 l.arg(&ni).arg(&band).arg(&nfi).arg(&self.h).arg(&eps_ko);
                 l.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);

@@ -10,26 +10,29 @@ use crate::{gauge_flags, kernel_numbers, RkStage, BAND};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-/// The equations' parameters as the kernels take them.
+/// The equations of a run.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Equations {
-    pub flags: [i32; 3],
-    pub numbers: [f64; 4],
+pub struct Equations {
+    pub params: Z4cParams,
     pub eps_ko: f64,
-    /// det γ̃ = 1 and tr Ã = 0 after every step ([`end_step`]).
-    pub impose: bool,
 }
 
 impl Equations {
     pub fn new(p: &Z4cParams, eps_ko: f64) -> Self {
-        Self { flags: gauge_flags(p), numbers: kernel_numbers(p), eps_ko, impose: p.impose_algebraic_constraints }
+        Self { params: *p, eps_ko }
+    }
+}
+
+impl Default for Equations {
+    fn default() -> Self {
+        Self::new(&Z4cParams::default(), 0.1)
     }
 }
 
 /// `Z4cGrid::end_step` at a block's own points of its state `u` (stored on `s.stored`), if the equations ask for it. Its halo
 /// is filled from the owners before every stage, so it is left alone and nothing is exchanged for this.
 pub(super) fn end_step(card: &Card, equations: &Equations, u: &mut CudaViewMut<f64>, s: &Spot) -> Result<(), String> {
-    if !equations.impose {
+    if !equations.params.impose_algebraic_constraints {
         return Ok(());
     }
     let stored = s.stored.size();
@@ -96,11 +99,13 @@ impl Launch<'_> {
     pub fn run(&self, card: &Card, s: &Numbers, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, acc: &mut CudaViewMut<f64>, w: &CudaView<f64>) -> Result<(), String> {
         reads_what_is_stored(self.stored, self.points, self.bx.n, self.newrad)?;
         let (n, band, nf) = (self.bx.n as i32, BAND as i32, self.nf as i32);
-        let Equations { flags, numbers: kn, eps_ko, .. } = &s.equations;
+        let Equations { params, eps_ko } = &s.equations;
+        let (flags, kn) = (gauge_flags(params), kernel_numbers(params));
         let (newrad, st) = (self.newrad as i32, s.stage as i32);
         let place = [place(self.stored), place(self.points)];
         let inner = *self.points == self.points.common(&self.bx.interior());
-        let mut k = card.gpu.stream.launch_builder(if inner { &card.stage_inner } else { &card.stage });
+        let stage = card.stages.get(if inner { "z4c_rk4_block_inner" } else { "z4c_rk4_block" }, params, *eps_ko, self.nf)?;
+        let mut k = card.gpu.stream.launch_builder(&stage);
         k.arg(x).arg(y).arg(out).arg(acc).arg(w);
         for v in place.iter().flatten() {
             k.arg(v);
@@ -144,6 +149,7 @@ pub(super) struct Sample {
     bx: BoxAt,
     nf: usize,
     whole: bool,
+    equations: Equations,
     x: CudaSlice<f64>,
     out: CudaSlice<f64>,
     acc: CudaSlice<f64>,
@@ -161,22 +167,22 @@ impl Sample {
         8 * (3 * nf + 1) * n.pow(3)
     }
 
-    pub fn new(card: &Card, nf: usize, side: usize) -> Result<Self, String> {
-        Self::with(card, nf, side + 2 * HALO, HALO)
+    pub fn new(card: &Card, equations: &Equations, nf: usize, side: usize) -> Result<Self, String> {
+        Self::with(card, equations, nf, side + 2 * HALO, HALO)
     }
 
     /// The coarsest level's kernel: a whole box, with the fall-off weights (NewRad) that run files have unless they say otherwise.
-    pub fn of_box(card: &Card, nf: usize, n: usize) -> Result<Self, String> {
-        Self::with(card, nf, n, 0)
+    pub fn of_box(card: &Card, equations: &Equations, nf: usize, n: usize) -> Result<Self, String> {
+        Self::with(card, equations, nf, n, 0)
     }
 
-    fn with(card: &Card, nf: usize, n: usize, halo: usize) -> Result<Self, String> {
+    fn with(card: &Card, equations: &Equations, nf: usize, n: usize, halo: usize) -> Result<Self, String> {
         let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [halo; 3], hi: [n - halo; 3] });
         let bx = BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 };
         let (state, npts) = (waves(nf, n), n.pow(3));
         let (what, whole) = ("the timing of the cards", halo == 0);
         let w = if whole { card.numbers(&vec![0.5; npts], what)? } else { card.zeros(1, what)? };
-        Ok(Self { points, stored, bx, nf, whole, x: card.numbers(&state, what)?, out: card.zeros(nf * npts, what)?, acc: card.zeros(nf * points.points(), what)?, w })
+        Ok(Self { points, stored, bx, nf, whole, equations: *equations, x: card.numbers(&state, what)?, out: card.zeros(nf * npts, what)?, acc: card.zeros(nf * points.points(), what)?, w })
     }
 
     /// One stage, in groups of `threads`.
@@ -186,7 +192,7 @@ impl Sample {
 
     /// One stage of `side` points per side of the block only.
     pub fn launch_part(&mut self, card: &Card, threads: u32, side: usize) -> Result<(), String> {
-        let numbers = Numbers { equations: Equations::new(&Z4cParams::default(), 0.1), stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
+        let numbers = Numbers { equations: self.equations, stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
         let points = Brick { lo: self.points.lo, hi: self.points.lo.map(|v| v + side) };
         let launch = Launch { stored: &self.stored, points: &points, bx: &self.bx, nf: self.nf, newrad: self.whole, threads };
         let x = self.x.as_view();
@@ -197,7 +203,7 @@ impl Sample {
 /// Seconds per stage of a block of `side` points per side, over `repeats` stages after one that is not counted.
 #[cfg(test)]
 pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repeats: usize) -> Result<f64, String> {
-    let mut sample = Sample::new(card, nf, side)?;
+    let mut sample = Sample::new(card, &Equations::default(), nf, side)?;
     sample.launch(card, threads)?;
     card.synchronize()?;
     let start = std::time::Instant::now();
@@ -341,12 +347,13 @@ mod tests {
         let cards = crate::multi::BlockedTree::ready(crate::multi::tests::open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
         let card = cards.iter().next().unwrap();
         for nf in [22, 24] {
-            let e = Sample::of_box(card, nf, 6).unwrap().launch(card, 128).unwrap_err();
+            let equations = &Equations::default();
+            let e = Sample::of_box(card, equations, nf, 6).unwrap().launch(card, 128).unwrap_err();
             println!("{e}");
             assert!(e.contains("a box of 6 points per side") && e.contains("0 to 5 are stored"), "{e}");
-            Sample::of_box(card, nf, 7).unwrap().launch(card, 128).unwrap();
-            Sample::new(card, nf, 1).unwrap().launch(card, 128).unwrap();
-            crate::multi::measure::first_launches(card, nf).unwrap();
+            Sample::of_box(card, equations, nf, 7).unwrap().launch(card, 128).unwrap();
+            Sample::new(card, equations, nf, 1).unwrap().launch(card, 128).unwrap();
+            crate::multi::measure::first_launches(card, equations, nf).unwrap();
         }
         card.synchronize().unwrap();
     }

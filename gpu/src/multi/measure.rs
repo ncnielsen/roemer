@@ -9,7 +9,7 @@ use super::link::{Kind, Link, Tag, What};
 use super::machine::{Layer, Machine};
 use super::outer::groups;
 use super::route::{List, Major, Slots};
-use super::stage::Sample;
+use super::stage::{Equations, Sample};
 use super::tree::{launch_band, FromParent};
 use super::{err, periodic, Card};
 use numerical_relativity::run::machine::{self as set, Between, Machine as Set};
@@ -86,8 +86,8 @@ impl CardTimings {
 
 /// Whose stages are timed.
 pub(super) enum Work<'a> {
-    /// The Z4c kernels of boxes in blocks. (Stars too: their fluid is not in it.)
-    Tree,
+    /// The Z4c kernels of boxes in blocks, with these equations. (Stars too: their fluid is not in it.)
+    Tree(Equations),
     /// A periodic box, whose stage has the fluid and its primitives; the kernels of every card.
     Universe(&'a [periodic::Kernels], periodic::Timed),
 }
@@ -102,7 +102,7 @@ impl<'a> Work<'a> {
     /// Bytes on the card of a block of `side` points per side.
     fn bytes(&self, nf: usize, side: usize) -> usize {
         match self {
-            Work::Tree => Sample::bytes(nf, side),
+            Work::Tree(_) => Sample::bytes(nf, side),
             Work::Universe(..) => periodic::Sample::bytes(nf, side),
         }
     }
@@ -110,7 +110,7 @@ impl<'a> Work<'a> {
     /// A block of `side` points per side on `card`, the `c`-th of this computer.
     fn block(&self, card: &Card, c: usize, nf: usize, side: usize) -> Result<Timed<'a>, String> {
         Ok(match self {
-            Work::Tree => Timed::Tree(Sample::new(card, nf, side)?),
+            Work::Tree(e) => Timed::Tree(Sample::new(card, e, nf, side)?),
             Work::Universe(kernels, timed) => Timed::Universe(periodic::Sample::new(card, &kernels[c], *timed, nf, side)?),
         })
     }
@@ -159,7 +159,7 @@ fn speed(card: &Card, c: usize, nf: usize, work: &Work, budget: f64) -> Result<C
     let mut found = CardTimings::default();
     found.large.0 = cube(side);
     found.small.0 = [SMALL_SIDES.len() as f64, SMALL_SIDES.iter().map(|s| cube(*s)).sum()];
-    found.whole = matches!(work, Work::Tree).then(|| (groups(&Brick { lo: [0; 3], hi: [n; 3] }, n), Timings::default()));
+    found.whole = matches!(work, Work::Tree(_)).then(|| (groups(&Brick { lo: [0; 3], hi: [n; 3] }, n), Timings::default()));
     let share = budget / PASSES as f64;
     for pass in 0..PASSES {
         // the largest first: an idle card needs a moment to reach its clock
@@ -171,8 +171,8 @@ fn speed(card: &Card, c: usize, nf: usize, work: &Work, budget: f64) -> Result<C
         time(card, 0.15 * share, &mut found.small.1, || SMALL_SIDES.iter().try_for_each(|s| block.launch(card, Some(*s))))?;
         drop(block);
         card.synchronize()?;
-        if let Some((_, timings)) = &mut found.whole {
-            let mut whole = Sample::of_box(card, nf, n)?;
+        if let (Some((_, timings)), Work::Tree(e)) = (&mut found.whole, work) {
+            let mut whole = Sample::of_box(card, e, nf, n)?;
             time(card, 0.15 * share, timings, || whole.launch(card, 128))?;
             drop(whole);
             card.synchronize()?;
@@ -187,10 +187,10 @@ fn speed(card: &Card, c: usize, nf: usize, work: &Work, budget: f64) -> Result<C
 
 /// Run both kernels of a stage once. The driver sets their stack aside at their first launch and keeps it: after this the card's free
 /// memory is what a run can have.
-pub(super) fn first_launches(card: &Card, nf: usize) -> Result<(), String> {
-    Sample::new(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+pub(super) fn first_launches(card: &Card, equations: &Equations, nf: usize) -> Result<(), String> {
+    Sample::new(card, equations, nf, SMALL_SIDES[0])?.launch(card, 128)?;
     // (a whole box needs more points than a block, which has a halo)
-    Sample::of_box(card, nf, SMALL_SIDES[0].max(MIN_POINTS))?.launch(card, 128)?;
+    Sample::of_box(card, equations, nf, SMALL_SIDES[0].max(MIN_POINTS))?.launch(card, 128)?;
     card.synchronize()
 }
 
@@ -311,7 +311,7 @@ pub(super) fn this_computer(cards: &Here<Card>, nf: usize, work: &Work, timed: b
     for (c, card) in all.iter().enumerate() {
         // (without memory even for that the plan is refused, and says what it needs)
         _ = match work {
-            Work::Tree => first_launches(card, nf),
+            Work::Tree(e) => first_launches(card, e, nf),
             Work::Universe(..) => work.block(card, c, nf, SMALL_SIDES[0]).and_then(|mut b| b.launch(card, None)).and_then(|_| card.synchronize()),
         };
         let free = free_memory(&card.gpu)? as f64 / 1e9;
@@ -377,11 +377,11 @@ pub(super) fn judged(found: Set, nf: usize) -> (Vec<Layer>, Vec<String>) {
 
 /// The run's numbers on the computer with the run: what is `given`, and the rest measured here and, over `link`, by the other
 /// computer. `names`: of every card of the run, first those of this one. If all that takes time is given nothing is timed.
-pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, given: Option<Layer>, link: Option<&Link>) -> Result<Machine, String> {
-    machine_of(cards, names, nf, &Work::Tree, given, link)
+pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, equations: &Equations, given: Option<Layer>, link: Option<&Link>) -> Result<Machine, String> {
+    machine_of(cards, names, nf, &Work::Tree(*equations), given, link)
 }
 
-/// The same for a run whose stages are those of `work` (the other computer times [`Work::Tree`]).
+/// The same for a run whose stages are those of `work` (the other computer times [`Work::Tree`] with the equations of its invitation).
 pub(super) fn machine_of(cards: &Here<Card>, names: &[(usize, String)], nf: usize, work: &Work, given: Option<Layer>, link: Option<&Link>) -> Result<Machine, String> {
     let own = cards.numbers().len();
     let names: Vec<(usize, String)> = names.iter().enumerate().map(|(c, n)| ((c >= own) as usize, n.1.clone())).collect();
@@ -407,17 +407,17 @@ pub(super) fn machine_of(cards: &Here<Card>, names: &[(usize, String)], nf: usiz
 }
 
 /// The second computer's side of [`machine`].
-pub(super) fn answer(link: &Link, cards: &Here<Card>, nf: usize) -> Result<(), String> {
+pub(super) fn answer(link: &Link, cards: &Here<Card>, nf: usize, equations: &Equations) -> Result<(), String> {
     let timed = link.hear(Kind::Command, false)? != [0];
-    link.say(Kind::Answer, this_computer(cards, nf, &Work::Tree, timed)?.to_text().into_bytes())?;
+    link.say(Kind::Answer, this_computer(cards, nf, &Work::Tree(*equations), timed)?.to_text().into_bytes())?;
     if timed {
         cable(link, cards.iter().next().ok_or("no card")?)?;
     }
     Ok(())
 }
 
-/// The numbers of these cards of this computer with the kernel `z4c` of `nf` fields, for `roemer check`.
-pub(super) fn here(cards: Vec<crate::Gpu>, nf: usize, z4c: &str) -> Result<Set, String> {
+/// The numbers of these cards of this computer with the kernel `z4c` of `nf` fields and these equations, for `roemer check`.
+pub(super) fn here(cards: Vec<crate::Gpu>, nf: usize, z4c: &str, equations: &Equations) -> Result<Set, String> {
     let cards = super::BlockedTree::ready(cards, z4c, 0)?;
-    this_computer(&cards, nf, &Work::Tree, true)
+    this_computer(&cards, nf, &Work::Tree(*equations), true)
 }

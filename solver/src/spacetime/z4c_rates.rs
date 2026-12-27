@@ -625,6 +625,11 @@ impl Options {
         Self { params, dissipation, sources, others }
     }
 
+    /// Fields after the spacetime's.
+    pub fn others(&self) -> usize {
+        self.others
+    }
+
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
         self.sources || self.others > 0

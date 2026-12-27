@@ -2,6 +2,7 @@
 // memory differs. Indices are those of the box padded by its 3 ghost layers, so no point a block owns needs a one-sided stencil.
 // s*, m*: first point and size of the stored brick; o*, p*: of the brick a launch computes.
 
+#ifndef Z4C_STAGES
 // The primitive states, stored as the state is.
 extern "C" __global__ void cosmo_block_prim(const double* __restrict__ u, double* __restrict__ q,
                                             int sx, int sy, int sz, int mx, int my, int mz,
@@ -13,6 +14,9 @@ extern "C" __global__ void cosmo_block_prim(const double* __restrict__ u, double
     rad_primitives(u, q, STORED_POINTS(b, 0), STORED_INDEX(ix, iy, iz, b, 0), chi_floor);
 }
 
+#endif
+
+#ifdef STAGE_cosmo_block_stage
 // One fused RK4 stage (rk4_update) of the full right-hand side, as GpuPeriodic's launches one after another: the Z4c rates with
 // their dissipation; over them the fluid's, if fluid != 0; to the lapse's, if lapse != 0, the cosmological term. acc holds the
 // points o*, p* only.
@@ -50,3 +54,4 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
 #endif
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
+#endif

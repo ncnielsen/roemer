@@ -1,6 +1,7 @@
 // One stage of a star's spacetime in a block (multi/star.rs): the rates are those of z4c.cu (compiled with Z4C_BLOCKS), the sum
 // fluid_lin's.
 
+#ifdef STAGE_star_block_stage
 // One stage of the star's TVD RK3 at every point the block owns: out = a·u0 + b·y + c·rate(x), as z4c_rhs_interior and
 // z4c_rhs_band followed by fluid_lin; the 22 spacetime fields only (the source fields of x are written before every stage).
 // s*, m*: first point and size of the stored brick; o*, p*: of the owned one. w: the owned points' NewRad weights.
@@ -24,3 +25,4 @@ extern "C" __global__ void star_block_stage(const double* __restrict__ x, const 
         out[q] = a * u0[q] + b * y[q] + c * rv[f];
     }
 }
+#endif

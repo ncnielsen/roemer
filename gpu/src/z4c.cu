@@ -671,7 +671,50 @@ __device__ __forceinline__ double ko_weight(int harmonic, double chi) {
     return chi > 0.0 ? sqrt(chi) : 0.0;
 }
 
-#ifdef Z4C_PRINTED  // the function printed from the equations as they are written once (numerical_relativity::spacetime::card), appended by the host
+#ifdef Z4C_STAGES  // a program with one of the kernels below that need the rates (stages.rs)
+// The metric and the matter at a point as the matter's functions take them; into x the stress-energy (rho, S_i, S_ij, S), and after it the
+// rates of the matter's fields. chi_floor as in z4c_rhs_point.
+__device__ void matter_at_point(const double* __restrict__ u, long long npts, long long p, const long long* S, int ix, int iy, int iz, int n, int nm, double h, double chi_floor, double* x) {
+#define Q(f) ((long long)(f) * npts + p)
+    double chi = chi_floor > 0.0 && u[Q(CHI)] < chi_floor ? chi_floor : u[Q(CHI)];
+    MatterPoint mp;
+    for (int c = 0; c < 6; c++) mp.gamma[c] = u[Q(GT + c)] / chi;
+    double mf[MATTER_NF_ARR];
+    for (int f = 0; f < nm; f++) mf[f] = u[Q(NZ4C + f)];
+    mp.f = mf;
+    mp.alpha = u[Q(ALPHA)];
+    for (int i = 0; i < 3; i++) mp.beta[i] = u[Q(BETA + i)];
+    mp.ktr = u[Q(KHAT)] + 2.0 * u[Q(THETA)];
+    const int at[3] = {ix, iy, iz};
+    for (int a = 0; a < 3; a++) mp.x[a] = ((double)at[a] - 0.5 * ((double)n - 1.0)) * h;
+    Matter m;
+    m.rho = 0.0; m.s = 0.0;
+    for (int i = 0; i < 3; i++) m.s_i[i] = 0.0;
+    for (int c = 0; c < 6; c++) m.s_ij[c] = 0.0;
+    matter_stress_energy(&mp, &m);
+    x[0] = m.rho;
+    for (int i = 0; i < 3; i++) x[1 + i] = m.s_i[i];
+    for (int c = 0; c < 6; c++) x[4 + c] = m.s_ij[c];
+    x[10] = m.s;
+    double df[MATTER_NF_ARR][3];
+    for (int f = 0; f < nm; f++)
+        for (int k = 0; k < 3; k++) df[f][k] = d1(u, Q(NZ4C + f), S[k], h);
+    MatterDerivs md;
+    for (int k = 0; k < 3; k++) {
+        double dchi = d1(u, Q(CHI), S[k], h);
+        for (int c = 0; c < 6; c++) md.dgamma[k][c] = d1(u, Q(GT + c), S[k], h) / chi - u[Q(GT + c)] * dchi / (chi * chi);
+        md.dalpha[k] = d1(u, Q(ALPHA), S[k], h);
+        for (int i = 0; i < 3; i++) md.dbeta[k][i] = d1(u, Q(BETA + i), S[k], h);
+    }
+    md.df = df;
+    matter_rhs(&mp, &md, x + 11);
+#undef Q
+}
+#endif  // Z4C_STAGES
+
+#ifndef Z4C_BY_HAND
+// The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
+// equations as they are written once (numerical_relativity::spacetime::card), which the host appends.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
@@ -792,9 +835,9 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     }
 #undef Q
 }
-#endif  // Z4C_PRINTED
+#endif  // Z4C_BY_HAND
 
-#ifndef Z4C_BLOCKS  // kernels of a whole grid
+#ifdef STAGE_z4c_rhs_interior
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
                                             int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta,
@@ -809,8 +852,7 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
     for (int f = 0; f < nf; f++) r[(long long)f * npts + p] = rv[f];
 }
-
-#endif  // Z4C_BLOCKS
+#endif
 
 // ---- boundary band (solver::boundary::{sommerfeld_rhs, sommerfeld_rhs_newrad}) ----
 
@@ -856,6 +898,7 @@ __device__ double somm_newrad(const double* u, long long fo, int ix, int iy, int
 }
 
 #ifndef Z4C_BLOCKS  // kernels of a whole grid
+#ifndef Z4C_STAGES
 // band points; newrad != 0 adds w[p]·(interior rhs − Sommerfeld) from the
 // nearest interior point (needs the interior rhs in r already).
 extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __restrict__ r, const double* __restrict__ w,
@@ -894,8 +937,6 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, asym, speed) + k * w[p];
     }
 }
-
-#endif  // Z4C_BLOCKS
 
 // ---- update helpers (the linear code's RK4 as linear_step_rk4, the low-storage update) ----
 // out = y + c·k
@@ -1108,6 +1149,9 @@ extern "C" __global__ void sample_metric(const double* __restrict__ u, const int
     out[t] = sum;
 }
 
+#endif  // Z4C_STAGES
+#endif  // Z4C_BLOCKS
+
 // ---- low-storage RK (Carpenter & Kennedy 1994, 2N storage) ----
 // One stage at every point: du = a·du + dt·rhs(u) (du = dt·rhs(u) if a == 0).
 // rhs as z4c_rhs_interior / z4c_rhs_band; with NewRad the band point needs the
@@ -1152,29 +1196,29 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Sto
     }
 }
 
+#ifdef Z4C_STAGES
 // The full rhs (interior or boundary band) at global point (ix, iy, iz); u holds the
 // x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
+// The interior rhs is computed at the point's nearest interior point, which is the point itself inside: one call for both.
 // Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
 // corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
 __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
                                int ix, int iy, int iz, long long gp, int n, int band, int nf, double h,
                                double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
-    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
-    if (!edge) {
-        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-        return;
-    }
+    int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
+    bool edge = ix != jx || iy != jy || iz != jz;
     double ri[NF_MAX];
-    if (newrad) {
-        int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
-        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+    if (!edge || newrad) z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+    if (edge) {
+        band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
+    } else {
+        for (int f = 0; f < nf; f++) rv[f] = ri[f];
     }
-    band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
 }
+#endif  // Z4C_STAGES
 
-#ifndef Z4C_BLOCKS  // kernels of a whole grid
-#ifndef Z4C_PRINTED  // (the printed function is measured in the other storage: fewer to compile)
+#ifdef STAGE_z4c_lsrk_stage
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, int nf, double h,
                                           double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
@@ -1192,8 +1236,7 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
     }
 }
 
-#endif  // Z4C_PRINTED
-#endif  // Z4C_BLOCKS
+#endif
 
 // ---- classical RK4 with the stage update fused into the right-hand side (roadmap 3v-d) ----
 // Z4cGrid::step_rk4 is k1 = rhs(y); y2 = y + (dt/2)k1; k2 = rhs(y2); y3 = y + (dt/2)k2; k3 = rhs(y3);
@@ -1234,6 +1277,7 @@ __device__ __forceinline__ long long face_entry(int a, int s, const int* j, int 
     return ((long long)(2 * a + s) * m + (j[b0] - band)) * m + (j[b1] - band);
 }
 
+#ifdef STAGE_z4c_rk4_interior
 // Interior points: the rhs of z4c_rhs_interior, then the stage update; with keep_faces the rhs on the faces
 // of the interior cube also goes to `face` (for z4c_rk4_band with NewRad).
 extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const double* __restrict__ y,
@@ -1263,6 +1307,9 @@ extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const 
             }
 }
 
+#endif
+
+#ifndef Z4C_STAGES
 // Band points: the rhs of z4c_rhs_band (NewRad: the interior rhs at the clamped neighbour from `face`,
 // written by z4c_rk4_interior of the same stage), then the stage update.
 extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const double* __restrict__ y,
@@ -1292,9 +1339,11 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
+#endif  // Z4C_STAGES
+
 // ---- slab versions, for RAM expansion ----
 // u: x-planes [ux0, ux0 + unx) with halo; du: the slab's own planes [dx0, dx0 + dnx).
-#ifndef Z4C_PRINTED
+#ifdef STAGE_z4c_lsrk_stage_slab
 extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
                                                double* __restrict__ du, int dx0, int dnx,
                                                const double* __restrict__ w, int n, int band, int nf, double h,
@@ -1315,6 +1364,9 @@ extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int
     }
 }
 
+#endif
+
+#ifndef Z4C_STAGES
 // out (slab planes [dx0, dx0 + dnx)) = u (planes from ux0) + c·du, the update of
 // axpy_inplace with the same operation, so steps with RAM expansion equal those without it bitwise.
 extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux0, int unx,
@@ -1328,5 +1380,5 @@ extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux
     long long pu = (long long)(dx0 - ux0) * nn + pd;
     out[t] = u[f * (long long)unx * nn + pu] + c * du[t];
 }
-#endif  // Z4C_PRINTED
+#endif  // Z4C_STAGES
 #endif  // Z4C_BLOCKS

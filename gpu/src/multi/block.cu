@@ -1,6 +1,7 @@
 // One block of a box on several cards: the arithmetic is z4c.cu's (compiled with Z4C_BLOCKS), only the place of
 // a value in memory differs. Indices are the box's, so coordinates and stencil choices are the whole grid's.
 
+#ifdef STAGE_z4c_rk4_block
 // One fused RK4 stage at every point the block owns, interior and outer band (as z4c_rk4_interior and
 // z4c_rk4_band; with NewRad the interior rhs at a band point's clamped neighbour is computed again, as
 // z4c_lsrk_stage does). s*, m*: first point and size of the stored brick; o*, p*: of the owned one. w: the
@@ -24,7 +25,10 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
 
-// The same for points away from the outer band only (o* and p* inside it): refined boxes, whose band
+#endif
+
+#ifdef STAGE_z4c_rk4_block_inner
+// As z4c_rk4_block, for points away from the outer band only (o* and p* inside it): refined boxes, whose band
 // block_fill_band fills, and inner blocks. The parameters are z4c_rk4_block's; w and newrad are not used.
 extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, const double* __restrict__ y,
                                                double* __restrict__ out, double* __restrict__ acc,
@@ -45,6 +49,9 @@ extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, con
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
 
+#endif
+
+#ifndef Z4C_STAGES
 // Point j of the list (m points): all fields of storage index at[j] to slot[j] of the card's outgoing mail. Field f of point p is
 // u[f·sf + p·sp]: one field after another (sp = 1), or a point's fields together (sf = 1).
 extern "C" __global__ void block_pack(double* __restrict__ mail, const double* __restrict__ u,
@@ -145,3 +152,4 @@ extern "C" __global__ void block_new_layer6(double* __restrict__ u, const double
         int qx, int qy, int qz, int rx, int ry, int rz) {
     block_new_layer_at<6>((long long)blockIdx.x * blockDim.x + threadIdx.x, u, parent, at, base, wt, m, nf, n, sx, sy, sz, mx, my, mz, qx, qy, qz, rx, ry, rz);
 }
+#endif  // Z4C_STAGES

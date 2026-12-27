@@ -16,7 +16,7 @@ use super::measure::Work;
 use super::{err, measure, model, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
-use crate::{Gpu, RkStage};
+use crate::{gauge_flags, kernel_numbers, Gpu, RkStage};
 use numerical_relativity::run::machine::Machine as Set;
 use rayon::prelude::*;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
@@ -205,15 +205,14 @@ struct Block {
 const READ: [usize; 4] = [0, 1, 2, 1];
 
 pub(super) struct Kernels {
-    stage: CudaFunction,
     primitives: CudaFunction,
 }
 
 impl Kernels {
     /// `gpu` with the kernels of a universe in blocks.
     fn on(gpu: Gpu, source: &str) -> Result<(Card, Self), String> {
-        let (card, k) = Card::with(gpu, source, &["cosmo_block_stage", "cosmo_block_prim"])?;
-        Ok((card, Self { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? }))
+        let (card, k) = Card::with(gpu, source, &["cosmo_block_prim"])?;
+        Ok((card, Self { primitives: k.get("cosmo_block_prim")? }))
     }
 
     /// The primitives at the points `brick` of a block that stores `stored` of the state `x`.
@@ -245,12 +244,14 @@ struct Launch<'a> {
 impl Launch<'_> {
     /// From the stage state x, the step's start state y and the primitives q to `out`; `sums` holds the piece's points only.
     #[allow(clippy::too_many_arguments)]
-    fn run(&self, card: &Card, kernels: &Kernels, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, sums: &mut CudaViewMut<f64>, q: &CudaView<f64>) -> Result<(), String> {
+    fn run(&self, card: &Card, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, sums: &mut CudaViewMut<f64>, q: &CudaView<f64>) -> Result<(), String> {
         let (stored, points, n, nf) = (place(self.stored), place(self.piece), (self.n + 2 * GHOST) as i32, self.nf as i32);
-        let stage::Equations { flags, numbers: kn, eps_ko, .. } = &self.numbers.equations;
+        let stage::Equations { params, eps_ko } = &self.numbers.equations;
+        let (flags, kn) = (gauge_flags(params), kernel_numbers(params));
         let (with_fluid, lapse, st) = ((self.nf > Z4C_FIELDS) as i32, self.lapse.is_some() as i32, self.numbers.stage as i32);
         let c = self.lapse.unwrap_or([0.0; 3]);
-        let mut l = card.gpu.stream.launch_builder(&kernels.stage);
+        let stage = card.stages.get("cosmo_block_stage", params, *eps_ko, self.nf)?;
+        let mut l = card.gpu.stream.launch_builder(&stage);
         l.arg(x).arg(y).arg(out).arg(sums).arg(q);
         stored.iter().chain(&points).for_each(|v| {
             l.arg(v);
@@ -337,7 +338,7 @@ impl<'a> Sample<'a> {
         let n = self.stored.size()[0] - 2 * GHOST;
         let launch = Launch { numbers: &numbers, stored: &self.stored, piece: &points, n, nf: self.nf, h: 0.1, lapse: self.timed.lapse.then_some([0.1, 0.4, -0.3]), floor: FLOOR };
         let x = self.x.as_view();
-        launch.run(card, self.kernels, &x, &x, &mut self.out.as_view_mut(), &mut self.sums.as_view_mut(), &self.q.as_view())
+        launch.run(card, &x, &x, &mut self.out.as_view_mut(), &mut self.sums.as_view_mut(), &self.q.as_view())
     }
 }
 
@@ -501,7 +502,7 @@ impl BlockedPeriodic {
                     continue;
                 }
                 let launch = Launch { numbers, stored: &b.spot.stored, piece, n: self.plan.n, nf: self.nf, h: self.h, lapse: self.gauge.map(|g| g.lapse_coefficients(tau)), floor };
-                launch.run(card, kernels, &x.as_view(), &start.as_view(), &mut out.as_view_mut(), sums, &b.q.as_view())?;
+                launch.run(card, &x.as_view(), &start.as_view(), &mut out.as_view_mut(), sums, &b.q.as_view())?;
             }
         }
         Ok(())
