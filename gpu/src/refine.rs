@@ -13,9 +13,12 @@
 //! `Refined::follow`, upload. Moves happen every few steps at most, and this keeps them identical.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
+use crate::refine_tree::{copy_state, fill_band, restrict_into, MISSING};
+use crate::step::{execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::{Refined, RESTRICT_MARGIN};
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::mesh::step::{BoxId, Plan};
 use numerical_relativity::run::runner::RefinedStepper;
 use numerical_relativity::analysis::sphere::axis_stencil;
 use numerical_relativity::spacetime::z4c::Z4cParams;
@@ -38,10 +41,9 @@ fn err(e: device::DriverError) -> String {
 /// A refined hierarchy on the GPU.
 pub struct GpuRefined {
     levels: Vec<GpuZ4c>,
-    /// Per level: copies of the level before and after its step (for its child's time interpolation);
-    /// the RK4 work buffers are the level's own (`GpuZ4c::rk4_stage`).
-    old: Vec<CudaSlice<f64>>,
-    new: Vec<CudaSlice<f64>>,
+    /// Per level: the states before and after its step ([`Self::step_by_hand`] only); the RK4 work buffers are the level's own (`GpuZ4c::rk4_stage`).
+    old: Vec<Option<CudaSlice<f64>>>,
+    new: Vec<Option<CudaSlice<f64>>>,
     /// Per level l ≥ 1: its parent's state at the previous parent time, and whether there is one.
     older: Vec<Option<CudaSlice<f64>>>,
     has_older: Vec<bool>,
@@ -51,6 +53,8 @@ pub struct GpuRefined {
     pub t: f64,
     f_fill: CudaFunction,
     f_restrict: CudaFunction,
+    /// What the last step did, in order.
+    plan: Option<Plan>,
 }
 
 impl GpuRefined {
@@ -72,8 +76,8 @@ impl GpuRefined {
         let s = levels[0].gpu.stream.clone();
         let size = |z: &GpuZ4c| z.nf * z.n * z.n * z.n;
         let mut me = Self {
-            old: levels.iter().map(|z| s.alloc_zeros::<f64>(size(z))).collect::<Result<_, _>>().map_err(err)?,
-            new: levels.iter().map(|z| s.alloc_zeros::<f64>(size(z))).collect::<Result<_, _>>().map_err(err)?,
+            old: levels.iter().map(|_| None).collect(),
+            new: levels.iter().map(|_| None).collect(),
             older: (0..levels.len()).map(|l| if l == 0 { Ok(None) } else { s.alloc_zeros::<f64>(size(&levels[l - 1])).map(Some) }).collect::<Result<_, _>>().map_err(err)?,
             has_older: vec![false; levels.len()],
             stencils: (0..levels.len()).map(|_| None).collect(),
@@ -81,6 +85,7 @@ impl GpuRefined {
             t: 0.0,
             f_fill: k[0].clone(),
             f_restrict: k[1].clone(),
+            plan: None,
             levels,
         };
         me.upload_from(r)?;
@@ -167,7 +172,7 @@ impl GpuRefined {
         let older = self.older[l].as_ref().unwrap();
         let points = band_points([c.n; 3], BAND);
         let mut b = c.gpu.stream.launch_builder(&self.f_fill);
-        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(&self.old[l - 1]).arg(&self.new[l - 1]).arg(older).arg(&has_i).arg(&np);
+        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(self.old[l - 1].as_ref().unwrap()).arg(self.new[l - 1].as_ref().unwrap()).arg(older).arg(&has_i).arg(&np);
         b.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
         unsafe { b.launch(blocks(c.nf * points)) }.map(|_| ()).map_err(err)
     }
@@ -193,14 +198,14 @@ impl GpuRefined {
     /// Refined::advance: level l and all finer levels by dt.
     fn advance(&mut self, l: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
         let s = self.levels[l].gpu.stream.clone();
-        s.memcpy_dtod(&self.levels[l].u, &mut self.old[l]).map_err(err)?;
+        copy_state(&self.levels[l], &mut self.old[l])?;
         self.rk4_level(l, dt, params, eps_ko, s0, ds)?;
         if l + 1 < self.levels.len() {
-            s.memcpy_dtod(&self.levels[l].u, &mut self.new[l]).map_err(err)?;
+            copy_state(&self.levels[l], &mut self.new[l])?;
             for half in 0..2 {
                 self.advance(l + 1, 0.5 * dt, params, eps_ko, 0.5 * half as f64, 0.5)?;
             }
-            s.memcpy_dtod(&self.old[l], self.older[l + 1].as_mut().unwrap()).map_err(err)?;
+            s.memcpy_dtod(self.old[l].as_ref().unwrap(), self.older[l + 1].as_mut().unwrap()).map_err(err)?;
             self.has_older[l + 1] = true;
             self.restrict(l)?;
         }
@@ -234,6 +239,16 @@ impl GpuRefined {
     }
 
     fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+        let mut plan = self.plan.take();
+        execute(Plan::kept(&mut plan, vec![vec![0]; self.levels.len()]), dt, &mut ChainStep { chain: self, params, eps_ko })?;
+        self.plan = plan;
+        self.t += dt;
+        Ok(())
+    }
+
+    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn step_by_hand(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, dt, params, eps_ko, 0.0, 0.0)?;
         self.t += dt;
         Ok(())
@@ -242,6 +257,46 @@ impl GpuRefined {
     /// Global position of level l's centre.
     pub fn origin(&self, l: usize) -> [f64; 3] {
         self.origins[l]
+    }
+}
+
+/// The levels for [`execute`], with what the equations need.
+struct ChainStep<'a> {
+    chain: &'a mut GpuRefined,
+    params: &'a Z4cParams,
+    eps_ko: f64,
+}
+
+/// As the tree's (`refine_tree.rs`): the states before and after the step in `y0` and in the memory of the sum.
+impl CardBoxes for ChainStep<'_> {
+    fn stage(&mut self, b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        let (kind, c_out, c_acc) = fused(stage, dt);
+        self.chain.levels[b.level].rk4_stage(kind, c_out, c_acc, b.level == 0, self.params, self.eps_ko)
+    }
+    fn finish(&mut self, b: BoxId) -> Result<(), String> {
+        self.chain.levels[b.level].end_step(self.params)
+    }
+    fn band(&mut self, b: BoxId, p: BoxId, at: f64) -> Result<(), String> {
+        let c = &mut *self.chain;
+        let (up, here) = c.levels.split_at_mut(b.level);
+        let parent = &up[p.level];
+        let older = (c.older[b.level].as_ref().ok_or(MISSING)?, c.has_older[b.level]);
+        fill_band(&c.f_fill, &mut here[0], parent.y0.as_ref().ok_or(MISSING)?, parent.acc.as_ref().ok_or(MISSING)?, older, parent.n, c.stencils[b.level].as_ref().ok_or(MISSING)?, at)
+    }
+    fn keep(&mut self, b: BoxId) -> Result<(), String> {
+        self.chain.levels[b.level].keep_in_sum()
+    }
+    fn hand(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let c = &mut *self.chain;
+        let parent = &c.levels[p.level];
+        parent.gpu.stream.memcpy_dtod(parent.y0.as_ref().ok_or(MISSING)?, c.older[b.level].as_mut().ok_or(MISSING)?).map_err(err)?;
+        c.has_older[b.level] = true;
+        Ok(())
+    }
+    fn inject(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let c = &mut *self.chain;
+        let (up, here) = c.levels.split_at_mut(b.level);
+        restrict_into(&c.f_restrict, &mut up[p.level], c.origins[p.level], &here[0], c.origins[b.level])
     }
 }
 

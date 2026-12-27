@@ -51,6 +51,7 @@ mod hip;
 #[cfg(feature = "emulate")]
 mod emulate;
 mod algebraic;
+mod step;
 /// Modules without a promise: public with the feature `internals`, else for this crate alone.
 macro_rules! internals {
     ($(mod $m:ident;)*) => { $(
@@ -1175,6 +1176,12 @@ impl GpuZ4c {
     }
 
     fn step_rk4_s(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        step::execute(numerical_relativity::mesh::step::Plan::one_box(), dt, &mut OneZ4c { z: self, p, eps_ko })
+    }
+
+    /// [`Self::step_rk4`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn step_by_hand(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
         self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
         self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
@@ -1234,6 +1241,12 @@ impl GpuZ4c {
         }
         std::mem::swap(&mut self.u, &mut self.r);
         Ok(())
+    }
+
+    /// Copy the state after a step into the memory of the Runge–Kutta sum, where it stays until the next step's first stage: for the children's bands.
+    pub(crate) fn keep_in_sum(&mut self) -> Result<(), String> {
+        let sum = self.acc.as_mut().ok_or("no step has been taken")?;
+        self.gpu.stream.memcpy_dtod(&self.u, sum).map_err(|e| format!("{e:?}"))
     }
 
     /// Replace the evolved fields by point-major data (e.g. from a checkpoint).
@@ -1426,6 +1439,23 @@ impl GpuZ4c {
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn synchronize(&self) -> Result<(), String> {
         self.gpu.stream.synchronize().map_err(|e| format!("{e:?}"))
+    }
+}
+
+/// One Z4c grid for [`step::execute`].
+struct OneZ4c<'a> {
+    z: &'a mut GpuZ4c,
+    p: &'a numerical_relativity::spacetime::z4c::Z4cParams,
+    eps_ko: f64,
+}
+
+impl step::CardBoxes for OneZ4c<'_> {
+    fn stage(&mut self, _b: numerical_relativity::mesh::step::BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        let (kind, c_out, c_acc) = step::fused(stage, dt);
+        self.z.rk4_stage(kind, c_out, c_acc, true, self.p, self.eps_ko)
+    }
+    fn finish(&mut self, _b: numerical_relativity::mesh::step::BoxId) -> Result<(), String> {
+        self.z.end_step(self.p)
     }
 }
 

@@ -11,7 +11,9 @@
 //! simpler to keep equal; the coalescing of the Z4c layout is left for later.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
+use crate::step::{execute, CardBoxes};
 use crate::Gpu;
+use numerical_relativity::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use numerical_relativity::spacetime::gh::equations::NF;
 use numerical_relativity::spacetime::gh::grid::BAND;
 use numerical_relativity::spacetime::gh::stencils::FULL;
@@ -218,7 +220,19 @@ impl DevGrid {
         unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
-    /// One RK4 step ([`GhGrid::step_rk4_with`]); `stage(self, frac)` after each stage.
+    /// Keep the state before a step in y0.
+    fn begin(&mut self, gpu: &Gpu) -> Result<(), String> {
+        std::mem::swap(&mut self.y, &mut self.y0);
+        gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)
+    }
+
+    /// The rates of y, those of `stage` of a step by dt, and the next stage's y (after the last: the new state).
+    fn rk4_stage(&mut self, gpu: &Gpu, kr: &Kernels, stage: usize, dt: f64, prm: &CudaSlice<f64>) -> Result<(), String> {
+        self.rhs(gpu, kr, stage, prm)?;
+        if stage + 1 < WEIGHTS.len() { self.stage(gpu, kr, stage, NODES[stage + 1] * dt) } else { self.finish(gpu, kr, dt) }
+    }
+
+    /// One RK4 step written by hand; `stage(self, frac)` after each stage.
     fn step(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64, prm: &CudaSlice<f64>, mut stage: impl FnMut(&mut DevGrid, f64) -> Result<(), String>) -> Result<(), String> {
         std::mem::swap(&mut self.y, &mut self.y0);
         gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)?;
@@ -269,6 +283,12 @@ impl GpuGhGrid {
 
     /// One RK4 step by dt (the parameters given at [`Self::new`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        execute(Plan::one_box(), dt, &mut OneGh(self))
+    }
+
+    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn step_by_hand(&mut self, dt: f64) -> Result<(), String> {
         self.g.step(&self.gpu, &self.kr, dt, &self.prm, |_, _| Ok(()))
     }
 
@@ -282,6 +302,22 @@ impl GpuGhGrid {
     pub fn download(&self, grid: &mut GhGrid) -> Result<(), String> {
         self.gpu.stream.memcpy_dtoh(&self.g.y, grid.raw_mut()).map_err(err)?;
         self.gpu.stream.synchronize().map_err(err)
+    }
+}
+
+/// One grid for [`execute`].
+struct OneGh<'a>(&'a mut GpuGhGrid);
+
+impl CardBoxes for OneGh<'_> {
+    fn begin(&mut self, _b: BoxId) -> Result<(), String> {
+        self.0.g.begin(&self.0.gpu)
+    }
+    fn stage(&mut self, _b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        let GpuGhGrid { gpu, kr, g, prm } = &mut *self.0;
+        g.rk4_stage(gpu, kr, stage, dt, prm)
+    }
+    fn finish(&mut self, _b: BoxId) -> Result<(), String> {
+        self.0.g.refill(&self.0.gpu, &self.0.kr)
     }
 }
 
@@ -316,6 +352,8 @@ pub struct GpuGhTree {
     nf: usize,
     nodes: Vec<Vec<DevNode>>,
     prm: CudaSlice<f64>,
+    /// What the last step did, in order.
+    plan: Option<Plan>,
     pub t: f64,
 }
 
@@ -372,7 +410,7 @@ impl GpuGhTree {
         let gpu = Gpu::new()?;
         let kr = kernels(&gpu, sys)?;
         let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
-        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, t: tree.t };
+        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, plan: None, t: tree.t };
         me.upload(tree)?;
         Ok(me)
     }
@@ -512,9 +550,66 @@ impl GpuGhTree {
 
     /// One step of level 0 by dt ([`GhTree::step`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        let mut plan = self.plan.take();
+        let parents = self.nodes.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect();
+        execute(Plan::kept(&mut plan, parents), dt, self)?;
+        self.plan = plan;
+        self.t += dt;
+        Ok(())
+    }
+
+    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn step_by_hand(&mut self, dt: f64) -> Result<(), String> {
         self.advance(0, 0, dt, None)?;
         self.t += dt;
         Ok(())
+    }
+
+    /// Wait until the card has finished.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.gpu.stream.synchronize().map_err(err)
+    }
+}
+
+/// While its children step, a box holds its state before the step in y0 and its state after it in k[0], which nothing needs until its next step.
+impl CardBoxes for GpuGhTree {
+    fn begin(&mut self, b: BoxId) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.begin(&self.gpu)
+    }
+    fn stage(&mut self, b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.rk4_stage(&self.gpu, &self.kr, stage, dt, &self.prm)
+    }
+    fn finish(&mut self, b: BoxId) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.refill(&self.gpu, &self.kr)
+    }
+    fn band(&mut self, b: BoxId, p: BoxId, at: f64) -> Result<(), String> {
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (p, DevNode { g, older, band, .. }) = (&up[p.level][p.index].g, &mut here[0][b.index]);
+        Self::fill_band(&self.gpu, &self.kr, g, band.as_ref().ok_or("a refined box has a band")?, &p.y0, &p.k[0], older.as_ref(), p.dims[0], at)
+    }
+    fn keep(&mut self, b: BoxId) -> Result<(), String> {
+        let DevGrid { y, k, .. } = &mut self.nodes[b.level][b.index].g;
+        self.gpu.stream.memcpy_dtod(&*y, &mut k[0]).map_err(err)
+    }
+    fn hand(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let s = self.gpu.stream.clone();
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (before, older) = (&up[p.level][p.index].g.y0, &mut here[0][b.index].older);
+        if older.is_none() {
+            *older = Some(s.alloc_zeros::<f64>(before.len()).map_err(err)?);
+        }
+        s.memcpy_dtod(before, older.as_mut().expect("allocated")).map_err(err)
+    }
+    fn inject(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (p, c) = (&mut up[p.level][p.index].g, &here[0][b.index]);
+        let r = c.restriction.as_ref().ok_or("a refined box restricts")?;
+        let count = r.count as i64;
+        let mut k = self.gpu.stream.launch_builder(&self.kr.restrict);
+        k.arg(&mut p.y).arg(&c.g.y).arg(&r.dst).arg(&r.src).arg(&count);
+        unsafe { k.launch(blocks(r.count * self.nf)) }.map(|_| ()).map_err(err)
     }
 }
 

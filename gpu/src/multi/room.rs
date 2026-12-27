@@ -39,15 +39,15 @@ pub(super) fn tree_bytes(boxes: &[Vec<BoxAt>], nf: usize) -> u64 {
     F64 * (nf * points) as u64
 }
 
-/// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum, the states before and
-/// after its step and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
+/// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum (between the
+/// steps of its children: its state after its step) and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
 fn one_card_tree(boxes: &[Vec<Cube>], nf: usize) -> u64 {
     let boxes = boxes_at(boxes, JoinOrder::Four);
     let mut values = nf * 6 * (boxes[0][0].n - 2 * BAND).pow(2);
     for (l, level) in boxes.iter().enumerate() {
         for b in level {
             let parent = l.checked_sub(1).map_or(0, |up| boxes[up][b.parent].n.pow(3));
-            values += (6 * nf + 1) * b.n.pow(3) + nf * parent;
+            values += (4 * nf + 1) * b.n.pow(3) + nf * parent;
         }
     }
     F64 * values as u64

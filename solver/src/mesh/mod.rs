@@ -5,7 +5,8 @@
 pub mod join;
 pub mod refinement;
 pub mod refinement_tree;
-pub(crate) mod step;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub mod step;
 
 #[cfg(test)]
 mod transfer_tests;

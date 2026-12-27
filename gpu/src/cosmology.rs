@@ -18,7 +18,9 @@
 
 use crate::algebraic::Region;
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
+use crate::step::{execute, CardBoxes};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
+use numerical_relativity::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -295,6 +297,11 @@ impl GpuPeriodic {
     /// One classical RK4 step from time τ, with the processor's arithmetic (`Z4cGrid::step_rk4`,
     /// `CosmoEvolver::step`).
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
+        execute(Plan::one_box(), dt, &mut OnePeriodic { g: self, tau })
+    }
+
+    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
+    pub fn step_by_hand(&mut self, dt: f64, tau: f64) -> Result<(), String> {
         self.copy(true)?;
         self.rhs(tau)?;
         self.copy(false)?;
@@ -308,10 +315,19 @@ impl GpuPeriodic {
         self.rhs(tau + dt)?;
         self.acc_add(1.0)?;
         self.axpy_to(true, dt / 6.0)?;
+        self.end_step()
+    }
+
+    fn end_step(&mut self) -> Result<(), String> {
         // (the ghost layers are filled before they are read)
         let np = self.n + 2 * GHOST;
         let own = Region { first: (GHOST * np + GHOST) * np + GHOST, across: [np; 2], points: np.pow(3), size: [self.n; 3] };
         self.z.end_step_in(&self.params, own)
+    }
+
+    /// Wait until the card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.z.gpu.stream.synchronize().map_err(err)
     }
 
     /// The state, point-major on the n³ box (as `Z4cGrid::raw`).
@@ -326,6 +342,26 @@ impl GpuPeriodic {
     /// Bytes on the GPU per padded point.
     pub fn bytes_per_point(nf: usize) -> usize {
         8 * (4 * nf + if nf > Z4C_FIELDS { 4 } else { 0 } + 1)
+    }
+}
+
+/// The grid for [`execute`], its step beginning at time `tau`.
+struct OnePeriodic<'a> {
+    g: &'a mut GpuPeriodic,
+    tau: f64,
+}
+
+impl CardBoxes for OnePeriodic<'_> {
+    fn begin(&mut self, _b: BoxId) -> Result<(), String> {
+        self.g.copy(true)
+    }
+    fn stage(&mut self, _b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        self.g.rhs(self.tau + NODES[stage] * dt)?;
+        if stage == 0 { self.g.copy(false)? } else { self.g.acc_add(WEIGHTS[stage])? }
+        if stage + 1 < WEIGHTS.len() { self.g.axpy_to(false, NODES[stage + 1] * dt) } else { self.g.axpy_to(true, dt / 6.0) }
+    }
+    fn finish(&mut self, _b: BoxId) -> Result<(), String> {
+        self.g.end_step()
     }
 }
 
