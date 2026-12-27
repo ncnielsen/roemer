@@ -43,6 +43,8 @@ All notable changes are recorded here. The format follows
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 
 ### Changed
+- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 39 known uses are on a list that may only shrink.
+  No public name, no run file and no result changes.
 - **A finished run is recognised by what it computed,** not by its file's text: comments, order, written-out defaults, `[device]` and `[checkpoint]` do not matter, and a changed input file does. That holds for every system.
   A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
 - **Observers act at the start of the run plus k times `every`.** The next time was a sum of many `every`, whose rounding could put a late output one step off.
@@ -62,9 +64,14 @@ All notable changes are recorded here. The format follows
   Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: 1.5 times as fast with Maxwell's field, 2.2 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
+- **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
+  They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
+  - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).
+  - *Tested:* the sweeps against closed formulas in two spheres, and, with a table, cells along the radius against an integral (`verification/neutrino-leakage-convergence/`).
 - **The processor computes the Weyl fields, from which Ψ₄ is taken, about ten times faster.** E_ij, B_ij and the Ricci tensor in them are carried out as the step is, for up to 64 neighbouring points at a time.
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit.
+    `analysis::psi4::weyl_eb` takes any number type of the core; calls with `f64` stay as they are.
 - **A card's kernels for the Weyl fields are printed from the same text,** and are compiled when a run first asks for waves. A run without waves starts a little sooner; one with waves waits up to 15 % longer for the compiler,
   and a run of the linear code less than before.
   - *What changes:* no value of any run; they are the same to the last bit.

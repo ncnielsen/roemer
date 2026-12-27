@@ -63,6 +63,12 @@ impl Stages {
         Self::new(&self.ctx, &format!("#define IN_PIECES\n{}", self.source))
     }
 
+    /// Bytes of stack per thread of each kernel compiled so far, as the driver says.
+    #[cfg(all(test, not(any(feature = "hip", feature = "emulate"))))]
+    pub fn stack(&self) -> Vec<(&'static str, Option<usize>)> {
+        self.compiled.lock().unwrap().iter().map(|c| (c.name, c.kernel.local_size_bytes().ok().map(|b| b as usize))).collect()
+    }
+
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
         let options = options(p, eps_ko, nf, self.matter);

@@ -101,6 +101,7 @@ internals! {
     /// Cauchy-characteristic extraction: the worldtube observer and the characteristic evolution to null infinity.
     mod cce;
     mod convergence;
+    mod flat;
 }
 pub mod initial_data;
 pub mod mesh;

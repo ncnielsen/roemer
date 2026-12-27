@@ -1,0 +1,64 @@
+# The layers of the crate, from bottom to top. A module may use its own layer and those below it.
+# A module without a line has the place of the module around it. Why each lies where it does: docs/guide/src/design.md.
+
+[base] numbers and files without physics
+error
+flat
+spacetime::real
+spacetime::oplist
+analysis::sphere
+cce::complex
+cce::swsh
+initial_data::multigrid
+run::output
+
+[point] physics at one point: equations, rates, equations of state
+spacetime::z4c
+spacetime::z4c_rates
+spacetime::matter_rates
+spacetime::weyl
+spacetime::card
+spacetime::damping
+spacetime::dissipation_weight
+spacetime::chi_floor
+spacetime::gh::equations
+spacetime::gh::data
+spacetime::gh::stencils
+spacetime::sgb::equations
+spacetime::sgb::linear
+hydro::fluid
+hydro::eos
+
+[mesh] boxes, transfer between them, the order of a step, outer boundaries
+mesh
+spacetime::boundary
+
+[systems] grids with fields, matter and fluids on them, initial data
+spacetime
+fields
+hydro
+initial_data
+
+[measure] what is read off a state
+analysis
+cce
+hydro::tracers
+spacetime::sgb::horizon
+spacetime::sgb::fields
+spacetime::cosmology::fields
+
+[run] run file, registry, start, loop, checkpoints, observers, and the whole runs of each system
+run
+spacetime::gh::run
+spacetime::gh::runfile
+spacetime::sgb::run
+spacetime::sgb::runfile
+spacetime::cosmology::run
+spacetime::cosmology::piece
+hydro::neutrinos::piece
+cce::cli
+cce::observer
+
+[front] what only collects the others
+prelude
+convergence

@@ -81,3 +81,25 @@ The coarse run had ended and been looked at: whether a horizon was found, its ra
    starts from a sphere 1.3 times as large as the horizon found last, 0.704, and with the four points that the search needs beyond it that does not fit into 0.768 (coarse grid). It then gives up
    instead of starting from a smaller sphere. In the fine run the same happens one output later. So it is a fault of the software, in the search only: the wave and H_rms of the two coarse runs are
    equal to the last digit.
+
+## 7. The hole at a finest spacing of 0.006, written on 27 December 2026 before any run
+
+**The run** (`runs-4/fine006.toml`): the same data (17 points) with the same filling, gauge and outer edge as the fine run. Ten levels, not nine: spacing 3.072 to 0.006. Levels 1 to 9 have boxes of 129 points per side, and
+the finest one has 225. It reaches 0.672 from the centre, so that the horizon, whose mean radius grows to 0.60, stays inside it. Every point has at least the resolution it had in the fine run (0.016).
+
+**What it takes.** Calculated by `roemer check` with the saved numbers of an RTX 4090: 30.7 million points, in blocks 19.5 of 24 GB; a coarsest step 414 s, that is 14.7 hours to t = 98.304 and 60 hours to
+t = 399.36. All boxes as fine as this one would need about 81 GB in blocks.
+
+**Before the judged run:** one trial to t = 0.768, for the memory, the time of a step and whether every output is written; its numbers for the criteria are not looked at.
+
+**Criteria**, for every output to t = 98.304, the horizon read on level 9 (levels count from 1; spacing 0.012, the box reaches 0.768), beside it on levels 10 and 8:
+
+- **e.** At the start M_irr within 0.05 % of 0.878233 and J within 0.1 % of 0.84.
+- **f.** J stays within 0.033 % of 0.84, the largest error of the fine run.
+- **g.** M_irr never falls by more than 0.003 %, as in the fine run, or by the finder's own scatter if that is larger: the difference between levels 9 and 10 at the same output.
+- **h.** H_rms in the shell 1.5 < r < 2.4 at t = 49.152 and 98.304 is smaller than in the fine run.
+
+**Passed** if all four are met. A horizon missing on level 9 is a miss. The fine run's numbers are known, this run's are not.
+
+**From t = 98.304 to 399.36: reported, not judged.** The constraint error rose there on both grids, and the reason is not known. Before this longer part, another code runs the same hole at two spacings
+(`verification/side-by-side`), and what it shows decides how far this run goes on. The run keeps its last checkpoint at t = 98.304 and can be continued from it.

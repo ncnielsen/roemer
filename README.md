@@ -52,3 +52,5 @@ See [`CITATION.cff`](https://github.com/ncnielsen/roemer/blob/main/CITATION.cff)
 Issues and pull requests are welcome. Unless you state otherwise, any contribution you
 intentionally submit for inclusion in this work, as defined in the Apache-2.0 licence, is
 dual licensed as above, without additional terms or conditions.
+
+How the code is divided, and the rules it is held to, is in the guide's page [Design](https://github.com/ncnielsen/roemer/blob/main/docs/guide/src/design.md).

@@ -25,6 +25,7 @@
 //! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. On the GPU an extension's
 //! initial data run only when their entry says so ([`InitialDataEntry::gpu`]: the GPU crate knows the matter).
 
+mod boson_star;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 pub(crate) mod keys;

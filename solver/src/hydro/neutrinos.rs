@@ -52,10 +52,15 @@
 //!   MeV cm, N_A = 6.02214076 × 10²³.
 //!
 //! **Effective rates** (B18–B23; NRPyLeakage eqs. 9–12): the free rates are damped by the diffusion time
-//! t_diff = D τ²/(c κ) (D = 6, the factor of NRPyLeakage, Siegel & Metzger 2018 and O'Connor & Ott's GR1D; Ruffert
-//! et al.'s A21 has 3 and is "to be calibrated"; run-file key `diffusion_factor`) against the emission time
+//! t_diff = D τ²/(c κ) (D = 6; run-file key `diffusion_factor`) against the emission time
 //! t_loss = n_ν/R (number, n_ν = 4π/(hc)³ T³ F₂(η_ν)) or ε_ν/Q (energy, ε_ν = 4π/(hc)³ T⁴ F₃(η_ν)):
 //! R_eff = R/(1 + t_diff/t_loss), number with τ_0, κ_0, energy with τ_1, κ_1.
+//! This is not Ruffert et al.'s diffusion time. Their A21 is t_diff = 3 (Δs/c) τ, with Δs the length of the path along which τ is
+//! taken; the 3 is "of order unity" and "must be adjusted" against transport calculations. Ours has τ/κ, with the cell's own κ, in place
+//! of Δs: the same only where κ is uniform along the path, much shorter where κ falls outwards (the layer that shines). The length
+//! τ/κ with the factor 3 is Rosswog & Liebendörfer's (2003, astro-ph/0302301); O'Connor & Ott (2010, arXiv:0912.2393) doubled that time
+//! "to obtain more reasonable neutrino luminosity predictions", which gives 6, and Siegel & Metzger (2018, arXiv:1711.00868) and
+//! NRPyLeakage took D = 6 and τ²/κ from there.
 //!
 //! **Optical depths** (Neilsen et al. 2014; NRPyLeakage sec. III.B, its eq. 21): per cell, species and moment,
 //! τ = min over the six face neighbours of (τ_neighbour + Δs κ_face), Δs = h [½(γ_aa + γ_aa,neighbour)]^½ the proper
@@ -67,7 +72,8 @@
 //! relative change E = [Σ ((τ_new − τ_old)/τ_new)²]^½ is below `initial_tolerance` (10⁻⁸) or `initial_sweeps`
 //! (2048) is reached; during the evolution each box does `sweeps` (1) per step, as Neilsen et al. ("no explicit
 //! iteration"). Only face neighbours: the path of least resistance on a cubic lattice is a city-block path, so off
-//! the axes τ is overestimated by up to √3 (the uniform sphere test shows it).
+//! the axes τ is overestimated by up to √3 at every spacing. In a sphere whose κ falls outwards the limit for zero spacing is the least
+//! depth along the axes, as Ruffert et al. take their directions (`star_tests`).
 //!
 //! **Coupling** (operator split, as THC: Radice et al. 2016, appendix B). Fluid-frame rates per volume and time:
 //! Q = −(Q_eff(ν_e) + Q_eff(ν̄_e) + 4 Q_eff(ν_x)) (energy) and R = m_u (R_eff(ν̄_e) − R_eff(ν_e)) (lepton number as
@@ -131,7 +137,7 @@ pub const TIME_UNIT_CGS: f64 = LENGTH_UNIT_CGS / C_CGS;
 pub struct Leakage {
     /// Optical-depth sweeps per box step (Neilsen et al.: 1).
     pub sweeps: usize,
-    /// D in t_diff = D τ²/(c κ).
+    /// D in t_diff = D τ²/(c κ) (not Ruffert et al.'s A21: the module's text on the effective rates).
     pub diffusion: f64,
     /// The processes (β-processes, pair annihilation, plasmon decay, bremsstrahlung).
     pub beta: bool,
@@ -609,3 +615,5 @@ pub mod piece;
 pub(crate) mod tests;
 #[cfg(test)]
 mod nucleons_tests;
+#[cfg(test)]
+mod star_tests;

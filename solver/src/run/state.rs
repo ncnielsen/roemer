@@ -11,45 +11,13 @@
 //! state) comes first and is the system's own; then [`restore`] fills the numbers; then follows what is computed from
 //! them.
 
+pub use crate::flat::Flat;
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
 use std::borrow::Cow;
 
 #[cfg(test)]
 #[path = "state_tests.rs"]
 mod tests;
-
-/// Numbers that lie in a row in memory: plain, or a few per cell.
-pub trait Flat {
-    fn flat(&self) -> &[f64];
-    fn flat_mut(&mut self) -> &mut [f64];
-}
-
-impl Flat for Vec<f64> {
-    fn flat(&self) -> &[f64] {
-        self
-    }
-    fn flat_mut(&mut self) -> &mut [f64] {
-        self
-    }
-}
-
-impl<const N: usize> Flat for Vec<[f64; N]> {
-    fn flat(&self) -> &[f64] {
-        self.as_flattened()
-    }
-    fn flat_mut(&mut self) -> &mut [f64] {
-        self.as_flattened_mut()
-    }
-}
-
-impl<const N: usize> Flat for [f64; N] {
-    fn flat(&self) -> &[f64] {
-        self
-    }
-    fn flat_mut(&mut self) -> &mut [f64] {
-        self
-    }
-}
 
 /// The pieces of a section: one per box (whose place says which), or one.
 type Pieces<'a> = Vec<(Place, &'a [f64])>;
