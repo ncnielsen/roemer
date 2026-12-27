@@ -377,7 +377,7 @@ impl<'a> Books<'a> {
             }
             Op::Cells { at, .. } => {
                 stepping?;
-                need(!a.cells && !a.begun == (a.stage == 0), "the ghost cells do not wait for values")?;
+                need(!a.cells && a.begun != (a.stage == 0), "the ghost cells do not wait for values")?;
                 need(a.neutrinos && (a.held || !parent), "it is too early for the ghost cells")?;
                 need(a.stage == 0 || !m.spacetime || a.band && (a.stage < STAGES || a.finished), "the spacetime of this stage is not complete")?;
                 if m.metric_for_cells {

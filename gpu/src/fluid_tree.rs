@@ -1737,7 +1737,7 @@ impl GpuFluidTree {
     /// What follows the last stage in box (l, i)'s spacetime.
     fn end_spacetime(&mut self, l: usize, i: usize) -> Result<(), String> {
         match self.boxes[l][i].space.as_mut() {
-            Some(sp) => sp.z.end_step(&self.params).map_err(Into::into),
+            Some(sp) => sp.z.end_step(&self.params),
             None => Ok(()),
         }
     }

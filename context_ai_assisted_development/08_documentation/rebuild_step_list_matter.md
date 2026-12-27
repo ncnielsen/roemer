@@ -36,7 +36,9 @@ No real card was used here. Several cards and two computers have not been begun:
 | star with transported neutrinos | 45 | 8.040 | 8.955 | 1.0259 | 0.945–1.268 | **missed** | 180 | 162 |
 | star on one grid | 39 | 1.081 | 1.016 | 0.9700 | 0.934–1.000 | met | 337 | 252 |
 
-**Second reading** (rule below), 45 pairs: star on a tree 3.623 s old, 4.209 s new, ratio **1.0290** (0.968–1.131), also above 1.02. The star with transport: still being measured. For a few pairs of the star the measuring program of the card ran on the same two processors.
+**Second reading** (rule below), 45 pairs: star on a tree 3.623 s old, 4.209 s new, ratio **1.0290** (0.968–1.131), also above 1.02. The star with transport 10.935 s old, 10.660 s new, ratio 1.0173 (0.791–1.124), below 1.02. Neither replaces the first reading, and all intervals are wide. For a few pairs of the star the measuring program of the card ran on the same two processors.
+
+**To repeat F6 on a quieter computer.** Old side: branch `measure/before-step-list-matter-0.17`, commit `e7aa190a` (the program before, with only the comparison program added). New side: `562186cb`. In both: `cargo build --release -p numerical-relativity --example matter_steps`, then `RAYON_NUM_THREADS=2 python3 solver/examples/matter_steps_pairs.py OLD NEW 45` with the paths of the two built programs (the script is in the old side). It prints one line per case.
 
 **The measuring program tried on the emulated card**, small grids, 784 s: 0 values differ in all four cases, equal bytes given out, ratios list/by hand 1.003, 0.951, 0.985 and 0.988.
 
