@@ -471,7 +471,7 @@ mod tests {
         }
         let bare = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
         let all = numerical_relativity::spacetime::cosmology::fields::FIELDS.map(|f| format!("\"{f}\"")).join(", ");
-        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nevery = 0.05\nfields = [{all}]\n");
+        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nname = \"fields_plane\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nname = \"fields_all\"\nevery = 0.05\nfields = [{all}]\n");
         let on = |t: &str, gpu: bool| numerical_relativity::run::runfile::parse(&format!("{t}[device]\nkind = \"{}\"\n", if gpu { "gpu" } else { "cpu" })).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf36_{}", std::process::id()));
         numerical_relativity::run::runner::run(&on(&text, false), "c", &dir.join("cpu"), &[], |_| {}).unwrap();

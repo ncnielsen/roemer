@@ -113,7 +113,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 /// Few rings given: said by `roemer check` and at the run's start, for each observer, and not for 48.
 #[test]
 fn few_rings_are_warned_of_before_the_run() {
-    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nevery = 0.25\n");
+    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nname = \"waves_12\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nname = \"waves_48\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nname = \"adm_16\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nname = \"adm_48\"\nevery = 0.25\n");
     let few = |l: &[String]| l.iter().filter(|w| w.contains("rings are few")).cloned().collect::<Vec<_>>();
     let said = few(&parse(&text).unwrap().warnings());
     println!("{said:#?}");

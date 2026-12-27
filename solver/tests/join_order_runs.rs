@@ -86,7 +86,7 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
     for (tag, first, then) in [("run", &off, &f.text), ("run_on", &f.text, &off)] {
         run(first, &dir.join(tag), RunOptions::default(), Some(2));
         let refused = run_with(&parse(then).unwrap(), equality::NAME, &dir.join(tag), &[], &RunOptions::default(), |_| {}).unwrap_err().to_string();
-        assert!(refused.contains("the numerics differ") && refused.contains("join_order"), "{refused}");
+        assert!(refused.contains("a checkpoint of another run") && refused.contains("[evolution] join_order was"), "{refused}");
     }
     let from = equality::checkpoint_path(&dir.join("run"));
     run(&f.text, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
