@@ -27,10 +27,19 @@ pub struct ObserveCx<'a> {
     pub dt: f64,
     pub out: &'a mut RunOutput,
     pub shared: &'a mut Shared,
+    /// The time from which its outputs are counted ([`ObserverSlot::from`]).
+    pub from: f64,
     /// This observer's series name.
     pub series: &'a str,
     /// This observer's index in the run file.
     pub index: usize,
+}
+
+/// The next time from + k · every after `after`, k a whole number: of every observer the k-th output is due then, however many went
+/// before it (a sum of `every` collects rounding errors).
+pub fn next_time(after: f64, every: f64, from: f64) -> f64 {
+    // (`after` is mostly such a time itself, to rounding)
+    from + (((after - from) / every + 1e-6).floor() + 1.0) * every
 }
 
 /// An observer.
@@ -52,17 +61,17 @@ pub trait Observer {
     }
     /// One observation: a row for its series, or `None` when it wrote its output itself.
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>>;
-    /// The next time after an observation (`next` already advanced by `every`).
+    /// The next time after an observation (`next`: the one that follows by `every`).
     fn next_after(&self, next: f64, _cx: &ObserveCx) -> f64 {
         next
     }
-    /// The step's work: observe when due. Returns whether it observed. The default advances `next` by `every`
-    /// before observing, as the 0.9 loops did.
+    /// The step's work: observe when due. Returns whether it observed. The default sets `next` to
+    /// the time after it ([`next_time`]) before it observes.
     fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         if cx.t + 1e-9 < *next {
             return Ok(false);
         }
-        *next += every;
+        *next = next_time(*next, every, cx.from);
         if let Some(row) = self.observe(cx)? {
             cx.out.push(cx.series, &row);
         }
@@ -113,6 +122,8 @@ pub struct ObserverSlot<'a> {
     /// Its series name: the kind, or `kind_i` when a kind repeats (i from 1).
     pub series: String,
     pub every: f64,
+    /// The time from which its outputs are counted: the start of the run (of a branch: of the run it began as).
+    pub from: f64,
     pub next: f64,
     pub layout: SlotLayout,
     pub obs: Box<dyn Observer + 'a>,
@@ -153,5 +164,26 @@ impl<'a> ObserverSlot<'a> {
             *r = v[1];
         }
         self.obs.restore(&v[need..], mode)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_time;
+
+    /// The k-th output is due at from + k · every to the last bit, however many went before it; a sum has long left it.
+    #[test]
+    fn output_times_are_counted_and_not_summed() {
+        for (every, from) in [(0.1, 0.0), (1.0 / 3.0, 0.7), (1e-3, 0.0)] {
+            let (mut next, mut sum) = (from, from);
+            for k in 1..=100_000 {
+                next = next_time(next, every, from);
+                sum += every;
+                assert_eq!(next, from + k as f64 * every);
+            }
+            assert_ne!(next, sum);
+        }
+        // from a time between two outputs (a search brought forward) back to the times counted
+        assert_eq!(next_time(1.3, 0.5, 0.0), 1.5);
     }
 }

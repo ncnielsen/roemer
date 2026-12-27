@@ -217,11 +217,7 @@ fn branch_s<S: super::System + ?Sized>(from: &Path, identity: &Identity, sys: &m
         } else {
             if sl.every > 0.0 {
                 // a new observer: its outputs at the multiples of `every` from the checkpoint's time on
-                let mut n = 0.0;
-                while n < t_ck - 1e-9 {
-                    n += sl.every;
-                }
-                sl.next = n;
+                sl.next = sl.from + ((t_ck - 1e-9 - sl.from) / sl.every).ceil().max(0.0) * sl.every;
             }
             // a changed horizon observer keeps the original's horizon of the same kind at its place (finding 1.13):
             // its radius (the next search's start, and the excision) and its centre

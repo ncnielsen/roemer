@@ -51,9 +51,9 @@ pub use observer::{ObserveCx, Observer, Shared};
 pub use system::{Need, Restore, SystemKind, SystemView};
 pub use systems::{fluid_tree::FluidTreeSystem, point_star::PointStar, single_grid::GridView, vacuum_tree::VacuumTree};
 #[cfg(not(feature = "internals"))]
-pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
+pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
 #[cfg(feature = "internals")]
-pub use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
+pub use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
 
 use crate::run::output::RunOutput;
 use std::path::PathBuf;

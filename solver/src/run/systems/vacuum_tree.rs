@@ -558,7 +558,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         .zip(ext.iter_mut())
         .map(|(((o, series), fields), x)| {
             if let Some(b) = x.take() {
-                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
+                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
             }
             let mut st = VacState::new(o);
             let flux = (o.kind == "psi4").then(|| {
@@ -566,7 +566,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
                 st.flux = Some((Vec::new(), 0.0));
                 (s.clone(), crate::analysis::psi4::Psi4Flux::new(s))
             });
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: Box::new(VacObserver { spec: o.clone(), st, flux, fields }) as Box<dyn Observer> }
+            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: Box::new(VacObserver { spec: o.clone(), st, flux, fields }) as Box<dyn Observer> }
         })
         .collect())
 }

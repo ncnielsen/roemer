@@ -405,7 +405,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
             _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "area", "irreducible_mass", "mean_radius", "x", "y", "z"]),
         };
         out.declare(&o.name, cols);
-        slots.push(ObserverSlot { kind: o.kind.clone(), series: o.name.clone(), every: o.every, next: 0.0, layout: SlotLayout::Next, obs });
+        slots.push(ObserverSlot { kind: o.kind.clone(), series: o.name.clone(), every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs });
     }
     let mut sys = GhSystem::new(&rf, tree, device);
     let mut ctrls: Vec<Box<dyn Controller<GhSystem>>> = Vec::new();

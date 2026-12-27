@@ -561,8 +561,8 @@ impl TracerObserver {
 
     /// The observer's work at coarse step `s` (time `t`): place the tracers at the first tracer step (step 0, or
     /// the first of a run branched from a checkpoint with new tracers), advance them at
-    /// every tracer step, and write them when their output (`next`, every `every`) is due.
-    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, out: &mut RunOutput) -> Result<(), String> {
+    /// every tracer step, and write them when their output (`next`, then every `every` counted from `from`) is due.
+    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, from: f64, out: &mut RunOutput) -> Result<(), String> {
         if !self.is_step(s) {
             return Ok(());
         }
@@ -573,7 +573,7 @@ impl TracerObserver {
             self.check_excision(field);
         }
         if t + 1e-9 >= *next {
-            *next += every;
+            *next = crate::run::next_time(*next, every, from);
             self.write(t, out);
         }
         Ok(())

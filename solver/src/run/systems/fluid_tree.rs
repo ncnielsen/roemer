@@ -655,7 +655,7 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
                 (None, Some(tb)) => Box::new(Tracers(tb)),
                 (None, None) => Box::new(FluidTreeObserver { spec: o.clone(), fields, budget: budget_obs == Some(i), about_a_star: crate::run::runner::reach::about_a_star(rf), dt }),
             };
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
+            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::NextRadius, obs }
         })
         .collect())
 }

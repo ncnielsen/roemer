@@ -43,7 +43,7 @@ fn integrate<F: Fn(f64, [f64; 3]) -> TracerSample>(field: &Analytic<F>, ob: &mut
     for s in 0..=n {
         field.t.set(s as f64 * dt);
         ob.dt = dt;
-        ob.at_step(field, s, s as f64 * dt, &mut next, 1e9, &mut out).unwrap();
+        ob.at_step(field, s, s as f64 * dt, &mut next, 1e9, 0.0, &mut out).unwrap();
     }
 }
 
@@ -91,7 +91,7 @@ fn entering_the_excised_region_stops_a_tracer() {
         if s == 30 {
             field.0.set(-10.0);
         }
-        ob.at_step(&field, s, s as f64 * 0.1, &mut next, 1.0, &mut out).unwrap();
+        ob.at_step(&field, s, s as f64 * 0.1, &mut next, 1.0, 0.0, &mut out).unwrap();
     }
     assert_eq!(ob.tracers[0].status, 2);
     assert!(ob.tracers[0].x[0] <= 5.0 && ob.tracers[0].x[0] > 4.9, "{:?}", ob.tracers[0].x);

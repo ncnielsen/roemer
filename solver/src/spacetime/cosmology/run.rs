@@ -496,7 +496,7 @@ pub(super) fn at_step_or_end(o: &mut dyn Observer, t_end: f64, next: &mut f64, e
         return Ok(false);
     }
     if due {
-        *next += every;
+        *next = crate::run::next_time(*next, every, cx.from);
     }
     if let Some(row) = o.observe(cx)? {
         cx.out.push(cx.series, &row);
@@ -618,13 +618,13 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
             ("fields", None) => {
                 let f = super::fields::Fields::new(o, &series, name, out_dir, rf)?;
                 f.declare(&mut out);
-                slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
+                slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: tau0, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
                 continue;
             }
             (k, None) => return Err(format!("[[observe]] {k}: not an observer of cosmological runs ({})", OBSERVERS.join(", ")).into()),
         };
         out.declare(&series, &columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());
-        slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs });
+        slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: tau0, next: tau0, layout: SlotLayout::Next, obs });
     }
     let steps = sys.steps();
     let clock = Clock { t0: tau0, dt: rf.evolution.courant * sys.ev.grid.h(), first: 0, steps };

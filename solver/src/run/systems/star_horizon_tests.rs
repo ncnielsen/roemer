@@ -16,7 +16,7 @@ fn a_horizon_is_searched_for_when_the_tracked_stars_are_no_punctures() {
     let mut shared = Shared { tracked: vec![[-0.3, 0.0, 0.0], [0.3, 0.0, 0.0]], ..Default::default() };
     let mut out = crate::run::output::RunOutput::new();
     let mut o = VacObserver { spec: rf.observe[0].clone(), st: VacState::new(&rf.observe[0]), flux: None, fields: None };
-    let mut cx = ObserveCx { view: SystemView::Tree(&sys), t: 0.0, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, series: "horizon", index: 0 };
+    let mut cx = ObserveCx { view: SystemView::Tree(&sys), t: 0.0, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, from: 0.0, series: "horizon", index: 0 };
     let row = o.horizon(&sys, &mut cx);
     assert!((row[1] - 1.0).abs() < 0.01, "irreducible mass {} (NaN: not found or not searched)", row[1]);
 }

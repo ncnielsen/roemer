@@ -226,7 +226,7 @@ pub struct Tracers(pub crate::hydro::tracers::TracerObserver);
 impl Tracers {
     /// The tracers' step on a fluid field.
     pub fn step_on(&mut self, field: &dyn crate::hydro::tracers::FluidField, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
-        self.0.at_step(field, cx.s, cx.t, next, every, cx.out)?;
+        self.0.at_step(field, cx.s, cx.t, next, every, cx.from, cx.out)?;
         Ok(false)
     }
 }
@@ -466,7 +466,7 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::run:
                 (None, Some(tb)) => Box::new(Tracers(tb)),
                 (None, None) => Box::new(StarObserver { spec: o.clone(), fields }),
             };
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
+            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::NextRadius, obs }
         })
         .collect())
 }
