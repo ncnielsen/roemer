@@ -170,7 +170,7 @@ pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> 
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
-            Some(up) => up.iter().position(|p| nearest(p.origin, c.origin, p.h).iter().all(|d| 2 * d.unsigned_abs() as usize <= p.n - 1)).unwrap_or(0),
+            Some(up) => up.iter().position(|p| nearest(p.origin, c.origin, p.h).iter().all(|d| 2 * (d.unsigned_abs() as usize) < p.n)).unwrap_or(0),
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
