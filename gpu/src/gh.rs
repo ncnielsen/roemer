@@ -11,7 +11,7 @@
 //! simpler to keep equal; the coalescing of the Z4c layout is left for later.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
-use crate::step::{bytes, bytes_of, execute, CardBoxes};
+use crate::step::{execute, CardBoxes};
 use crate::Gpu;
 use numerical_relativity::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use numerical_relativity::spacetime::gh::equations::NF;
@@ -220,13 +220,6 @@ impl DevGrid {
         unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
-    /// The bytes of its arrays on the card (every field named, so that a new array is not forgotten).
-    fn held(&self) -> u64 {
-        let Self { nf: _, dims: _, h: _, boundary: _, y, y0, k, codes, refill_pts, refill_src, refill_w, refills: _, copy_pts, copy_src, copy_w, copies: _ } = self;
-        let floats = [y, y0, &k[0], &k[1], &k[2], &k[3], refill_w, copy_w].map(bytes);
-        floats.iter().sum::<u64>() + bytes(codes) + [refill_pts, refill_src, copy_pts, copy_src].map(bytes).iter().sum::<u64>()
-    }
-
     /// Keep the state before a step in y0.
     fn begin(&mut self, gpu: &Gpu) -> Result<(), String> {
         std::mem::swap(&mut self.y, &mut self.y0);
@@ -237,25 +230,6 @@ impl DevGrid {
     fn rk4_stage(&mut self, gpu: &Gpu, kr: &Kernels, stage: usize, dt: f64, prm: &CudaSlice<f64>) -> Result<(), String> {
         self.rhs(gpu, kr, stage, prm)?;
         if stage + 1 < WEIGHTS.len() { self.stage(gpu, kr, stage, NODES[stage + 1] * dt) } else { self.finish(gpu, kr, dt) }
-    }
-
-    /// One RK4 step written by hand; `stage(self, frac)` after each stage.
-    fn step(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64, prm: &CudaSlice<f64>, mut stage: impl FnMut(&mut DevGrid, f64) -> Result<(), String>) -> Result<(), String> {
-        std::mem::swap(&mut self.y, &mut self.y0);
-        gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)?;
-        self.rhs(gpu, kr, 0, prm)?;
-        self.stage(gpu, kr, 0, 0.5 * dt)?;
-        stage(self, 0.5)?;
-        self.rhs(gpu, kr, 1, prm)?;
-        self.stage(gpu, kr, 1, 0.5 * dt)?;
-        stage(self, 0.5)?;
-        self.rhs(gpu, kr, 2, prm)?;
-        self.stage(gpu, kr, 2, dt)?;
-        stage(self, 1.0)?;
-        self.rhs(gpu, kr, 3, prm)?;
-        self.finish(gpu, kr, dt)?;
-        stage(self, 1.0)?;
-        self.refill(gpu, kr)
     }
 }
 
@@ -291,19 +265,6 @@ impl GpuGhGrid {
     /// One RK4 step by dt (the parameters given at [`Self::new`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         execute(Plan::one_box(), dt, &mut OneGh(self))
-    }
-
-    /// The bytes of its arrays on the card.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn held(&self) -> u64 {
-        let Self { gpu: _, kr: _, g, prm } = self;
-        g.held() + bytes(prm)
-    }
-
-    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64) -> Result<(), String> {
-        self.g.step(&self.gpu, &self.kr, dt, &self.prm, |_, _| Ok(()))
     }
 
     /// The right-hand side of the current state ([`GhGrid::rhs`]), copied to the host.
@@ -479,13 +440,6 @@ impl GpuGhTree {
         Ok(())
     }
 
-    fn children(&self, l: usize, i: usize) -> Vec<usize> {
-        match self.nodes.get(l + 1) {
-            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
-            None => Vec::new(),
-        }
-    }
-
     /// The band of `child` from the parent states at time fraction s.
     #[allow(clippy::too_many_arguments)]
     fn fill_band(gpu: &Gpu, kr: &Kernels, child: &mut DevGrid, band: &Band, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: Option<&CudaSlice<f64>>, pn: usize, s: f64) -> Result<(), String> {
@@ -512,83 +466,12 @@ impl GpuGhTree {
         unsafe { b.launch(blocks(band.count * child.nf)) }.map(|_| ()).map_err(err)
     }
 
-    #[allow(clippy::type_complexity)]
-    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<(&CudaSlice<f64>, &CudaSlice<f64>, Option<&CudaSlice<f64>>, f64, f64, usize)>) -> Result<(), String> {
-        let kids = self.children(l, i);
-        let s = self.gpu.stream.clone();
-        let old = if kids.is_empty() {
-            None
-        } else {
-            let mut o = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
-            s.memcpy_dtod(&self.nodes[l][i].g.y, &mut o).map_err(err)?;
-            Some(o)
-        };
-        {
-            let (gpu, kr, prm) = (&self.gpu, &self.kr, &self.prm);
-            let node = &mut self.nodes[l][i];
-            let band = node.band.as_ref();
-            match parent {
-                Some((pold, pnew, polder, s0, ds, pn)) => {
-                    let band = band.expect("a refined box has a band");
-                    node.g.step(gpu, kr, dt, prm, |g, frac| Self::fill_band(gpu, kr, g, band, pold, pnew, polder, pn, s0 + frac * ds))?;
-                }
-                None => node.g.step(gpu, kr, dt, prm, |_, _| Ok(()))?,
-            }
-        }
-        let Some(old) = old else { return Ok(()) };
-        let mut new = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
-        s.memcpy_dtod(&self.nodes[l][i].g.y, &mut new).map_err(err)?;
-        let pn = self.nodes[l][i].g.dims[0];
-        for &c in &kids {
-            let older = self.nodes[l + 1][c].older.take();
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, Some((&old, &new, older.as_ref(), 0.5 * half as f64, 0.5, pn)))?;
-            }
-            let mut keep = s.alloc_zeros::<f64>(old.len()).map_err(err)?;
-            s.memcpy_dtod(&old, &mut keep).map_err(err)?;
-            self.nodes[l + 1][c].older = Some(keep);
-            let (lo, hi) = self.nodes.split_at_mut(l + 1);
-            let (pnode, cnode) = (&mut lo[l][i], &hi[0][c]);
-            let r = cnode.restriction.as_ref().expect("a refined box restricts");
-            let count = r.count as i64;
-            let mut b = s.launch_builder(&self.kr.restrict);
-            b.arg(&mut pnode.g.y);
-            b.arg(&cnode.g.y);
-            b.arg(&r.dst);
-            b.arg(&r.src);
-            b.arg(&count);
-            unsafe { b.launch(blocks(r.count * self.nf)) }.map_err(err)?;
-        }
-        Ok(())
-    }
-
     /// One step of level 0 by dt ([`GhTree::step`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         let mut plan = self.plan.take();
         let parents = self.nodes.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect();
         execute(Plan::kept(&mut plan, parents), dt, self)?;
         self.plan = plan;
-        self.t += dt;
-        Ok(())
-    }
-
-    /// The bytes of its arrays on the card.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn held(&self) -> u64 {
-        let Self { gpu: _, kr: _, nf: _, nodes, prm, plan: _, t: _ } = self;
-        let one = |n: &DevNode| {
-            let DevNode { g, parent: _, older, band, restriction } = n;
-            let band = band.iter().map(|Band { pt, base, wt, count: _ }| bytes(pt) + bytes(base) + bytes(wt)).sum::<u64>();
-            let restriction = restriction.iter().map(|Restriction { dst, src, count: _ }| bytes(dst) + bytes(src)).sum::<u64>();
-            g.held() + bytes_of([older]) + band + restriction
-        };
-        bytes(prm) + nodes.iter().flatten().map(one).sum::<u64>()
-    }
-
-    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64) -> Result<(), String> {
-        self.advance(0, 0, dt, None)?;
         self.t += dt;
         Ok(())
     }

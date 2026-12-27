@@ -19,7 +19,7 @@
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::cosmology::GpuPeriodic;
 use crate::refine::{band_points, REFINE_SRC};
-use crate::step::{bytes, bytes_of, execute, fused, CardBoxes};
+use crate::step::{execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::step::{BoxId, Plan};
@@ -53,9 +53,6 @@ pub(crate) fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Resu
 /// One box on the GPU with its work buffers (those of the RK4 step are the box's own, `GpuZ4c::rk4_stage`).
 struct GBox {
     z: GpuZ4c,
-    /// The states before and after its step ([`GpuRefinedTree::step_by_hand`] only).
-    old: Option<CudaSlice<f64>>,
-    new: Option<CudaSlice<f64>>,
     /// The parent's state at the previous parent time (sized as the parent), and whether there is one.
     older: Option<CudaSlice<f64>>,
     has_older: bool,
@@ -125,8 +122,6 @@ impl GpuRefinedTree {
     fn gbox(z: GpuZ4c, parent_size: Option<usize>, origin: [f64; 3], parent: usize) -> Result<GBox, String> {
         let s = z.gpu.stream.clone();
         Ok(GBox {
-            old: None,
-            new: None,
             older: match parent_size {
                 Some(p) => Some(s.alloc_zeros::<f64>(p).map_err(err)?),
                 None => None,
@@ -314,73 +309,6 @@ impl GpuRefinedTree {
         b.z.nf * b.z.n * b.z.n * b.z.n
     }
 
-    /// `Refined::fill_band` of box (l, i) from its parent's old/new (and older) states at fraction s (by hand).
-    fn fill(&mut self, l: usize, i: usize, s: f64) -> Result<(), String> {
-        let (lo, hi) = self.levels.split_at_mut(l);
-        let c = &mut hi[0][i];
-        let p = &lo[l - 1][c.parent];
-        let older = (c.older.as_ref().unwrap(), c.has_older);
-        fill_band(&self.f_fill, &mut c.z, p.old.as_ref().unwrap(), p.new.as_ref().unwrap(), older, p.z.n, c.stencil.as_ref().unwrap(), s)
-    }
-
-    /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
-    /// The stages are fused (`GpuZ4c::rk4_stage`): the root with its outer boundary band, finer boxes on
-    /// the interior only, their band then filled.
-    fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
-        use crate::RkStage::{First, Last, Middle};
-        let with_band = l == 0;
-        let fill = |me: &mut Self, frac: f64| if l > 0 { me.fill(l, i, s0 + frac * ds).map_err(|e| format!("fill: {e}")) } else { Ok(()) };
-        let stage = |me: &mut Self, st, c_out, c_acc| me.levels[l][i].z.rk4_stage(st, c_out, c_acc, with_band, params, eps_ko).map_err(|e| format!("stage: {e}"));
-        stage(self, First, 0.5 * dt, 0.0)?;
-        fill(self, 0.5)?;
-        stage(self, Middle, 0.5 * dt, 2.0)?;
-        fill(self, 0.5)?;
-        stage(self, Middle, dt, 2.0)?;
-        fill(self, 1.0)?;
-        stage(self, Last, dt / 6.0, 1.0)?;
-        fill(self, 1.0)?;
-        self.levels[l][i].z.end_step(params)
-    }
-
-    /// `RefinedTree::advance`: box (l, i) and its subtree by dt.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
-        let s = self.levels[l][i].z.gpu.stream.clone();
-        {
-            let b = &mut self.levels[l][i];
-            copy_state(&b.z, &mut b.old)?;
-        }
-        self.rk4_box(l, i, dt, params, eps_ko, s0, ds).map_err(|e| format!("rk4 of box ({l}, {i}): {e}"))?;
-        let kids: Vec<usize> = match self.levels.get(l + 1) {
-            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
-            None => Vec::new(),
-        };
-        if kids.is_empty() {
-            return Ok(());
-        }
-        {
-            let b = &mut self.levels[l][i];
-            copy_state(&b.z, &mut b.new)?;
-        }
-        for c in kids {
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, params, eps_ko, 0.5 * half as f64, 0.5)?;
-            }
-            let (lo, hi) = self.levels.split_at_mut(l + 1);
-            let (p, ch) = (&lo[l][i], &mut hi[0][c]);
-            s.memcpy_dtod(p.old.as_ref().unwrap(), ch.older.as_mut().unwrap()).map_err(|e| format!("older of box ({}, {c}): {e:?}", l + 1))?;
-            ch.has_older = true;
-            self.restrict(l, i, c).map_err(|e| format!("restrict ({}, {c}) into ({l}, {i}): {e}", l + 1))?;
-        }
-        Ok(())
-    }
-
-    /// `Refined::restrict` of box (l + 1, c) into its parent (l, i).
-    fn restrict(&mut self, l: usize, i: usize, c: usize) -> Result<(), String> {
-        let (lo_l, hi_l) = self.levels.split_at_mut(l + 1);
-        let (p, ch) = (&mut lo_l[l][i], &hi_l[0][c]);
-        restrict_into(&self.f_restrict, &mut p.z, p.origin, &ch.z, ch.origin)
-    }
-
     /// Wait until the card has finished.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn synchronize(&self) -> Result<(), String> {
@@ -404,34 +332,6 @@ impl GpuRefinedTree {
     fn parents(&self) -> Vec<Vec<usize>> {
         self.levels.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect()
     }
-
-    /// The bytes of its arrays on the card (every field named, as in [`GpuZ4c::held`]).
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn held(&self) -> u64 {
-        let Self { levels, t: _, join: _, f_fill: _, f_restrict: _, f_shift: _, plan: _, transfers: _ } = self;
-        let one = |b: &GBox| {
-            let GBox { z, old, new, older, has_older: _, stencil, origin: _, parent: _ } = b;
-            z.held() + bytes_of([old, new, older]) + stencil.iter().map(|(base, wt)| bytes(base) + bytes(wt)).sum::<u64>()
-        };
-        levels.iter().flatten().map(one).sum()
-    }
-
-    /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;
-        self.t += dt;
-        Ok(())
-    }
-}
-
-/// Copy the state of `z` into `to`, allocated if it is not there yet.
-pub(crate) fn copy_state(z: &GpuZ4c, to: &mut Option<CudaSlice<f64>>) -> Result<(), String> {
-    let s = &z.gpu.stream;
-    if to.is_none() {
-        *to = Some(s.alloc_zeros::<f64>(z.nf * z.n * z.n * z.n).map_err(err)?);
-    }
-    s.memcpy_dtod(&z.u, to.as_mut().expect("allocated")).map_err(err)
 }
 
 /// The tree for [`execute`], with what the equations need.
