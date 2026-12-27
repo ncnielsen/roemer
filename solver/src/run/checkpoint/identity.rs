@@ -113,7 +113,7 @@ impl Identity {
             match saved.inputs.iter().find(|s| s.key == n.key) {
                 None => out.push(format!("{} = {} was not read by the checkpoint's run", n.key, n.path)),
                 Some(s) if s.sha256 != n.sha256 || s.bytes != n.bytes => {
-                    out.push(format!("the file of {} holds something else: {} ({} bytes, SHA-256 {}) then, {} ({} bytes, {}) now", n.key, s.path, s.bytes, s.sha256, n.path, n.bytes, n.sha256))
+                    out.push(format!("the file of {} holds something else: {} ({} bytes, SHA-256 {}) then, {} ({} bytes, SHA-256 {}) now", n.key, s.path, s.bytes, s.sha256, n.path, n.bytes, n.sha256))
                 }
                 _ => {}
             }

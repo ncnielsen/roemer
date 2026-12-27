@@ -283,7 +283,7 @@ fields = ["rho", "alpha", "H"]
 
 /// What a refined star's log and checkpoints must not leave unsaid: a run that was on several cards for a time says
 /// since when it counts the ghost cells that fall back; an excised radius that cannot be read is refused; a checkpoint
-/// written under an earlier default is recognised from its `.prev` when the newest file is damaged; a star in which no
+/// of another value is recognised from its `.prev` when the newest file is damaged; a star in which no
 /// matter is found is named.
 #[test]
 fn a_refined_star_leaves_nothing_unsaid() {
@@ -323,15 +323,15 @@ fn a_refined_star_leaves_nothing_unsaid() {
         std::fs::remove_dir_all(base.join("excision")).ok();
         with("excision", Section::f64("controller/excision", version, v));
         let e = go(&rf, "excision", None).0.unwrap_err();
-        assert!(e.contains("controller/excision is damaged"), "{e}");
+        assert!(e.contains("controller/excision is missing or damaged"), "{e}");
     }
-    // started with the earlier default, the newest checkpoint damaged
+    // the newest checkpoint damaged: the one before it is read, and refused with another value of a key, which is named
     go(&old, "default", Some(2)).0.unwrap();
     go(&old, "default", Some(3)).0.unwrap();
     std::fs::write(ck("default"), b"not a checkpoint").unwrap();
-    let (r, log) = go(&rf, "default", None);
-    r.unwrap();
-    assert!(log.iter().any(|l| l.contains("started with [fluid.atmosphere] failed_recovery = \"atmosphere\"")), "{log:?}");
+    let e = go(&rf, "default", None).0.unwrap_err().to_string();
+    assert!(e.contains("star.ckpt.prev") && e.contains("[fluid.atmosphere] failed_recovery was \"atmosphere\""), "{e}");
+    go(&old, "default", None).0.unwrap();
     // an atmosphere so dense that no matter counts as the star's
     let (r, log) = go(&file("", 2.56e-5), "lost", None);
     r.unwrap();
@@ -441,7 +441,7 @@ count = 6
     let grid = crate::run::runfile::parse(&text.replace("points = 25", "points = 29")).unwrap();
     let e = run_with(&grid, "star", &base.join("grid"), &[], &from, |_| {}).unwrap_err();
     println!("{e}");
-    assert!(e.contains("cannot branch from this checkpoint: [grid] differs (points"), "{e}");
+    assert!(e.contains("cannot branch from this checkpoint: [grid] points was 25 and is 29"), "{e}");
     println!("branch: {compared} rows equal the straight run's from t = 0.75; dissipation/Courant branch ran to t = 1.55");
     std::fs::remove_dir_all(&base).ok();
 }
@@ -684,14 +684,16 @@ every = 0.4
         (text.replace("rho_atm = 1e-10", "rho_atm = 1e-16"), "below the table's lowest density"),
         (text.replace("rho_c = 1.28e-3", "rho_c = 0.5"), "above the table's highest density"),
         (text.replace("cold_temperature_mev = 0.001", "cold_temperature_mev = 1000.0"), "outside the table"),
-        (text.replace("synthetic.h5", "missing.h5"), "missing.h5"),
         (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "kind = \"sly\": use \"gamma_law\", \"piecewise\""),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
     }
+    // (a table that is not here is no error of the run file: the run says so)
+    let missing = crate::run::runfile::parse(&text.replace("synthetic.h5", "missing.h5")).unwrap();
+    assert!(run(&missing, "star", &dir.join("missing"), &[], |_| {}).unwrap_err().to_string().contains("missing.h5"));
     let lorene = text.replace("kind = \"tov\"\nrho_c = 1.28e-3", "kind = \"lorene\"\nfile = \"x.values\"");
-    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("not supported with a table"));
+    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("is kind = \"from_data\""));
     let full = dir.join("full");
     run(&rf, "star", &full, &[], |_| {}).unwrap();
     let o = RunOutput::read(&full.join("star.h5")).unwrap();

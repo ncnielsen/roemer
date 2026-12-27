@@ -1106,7 +1106,7 @@ mod tests {
         let moved = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.31, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
         RawValues::synthetic_binary(&pp, &moved).unwrap().write(&values).unwrap();
         let e = crate::run::runner::run(&rf, "bns", &d2, &[], |_| {}).unwrap_err();
-        assert!(e.contains("changed since the checkpoint") && e.contains(&values.display().to_string()), "{e}");
+        assert!(e.contains("holds something else") && e.contains(&values.display().to_string()), "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }
 

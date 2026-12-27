@@ -670,7 +670,7 @@ fn keys_without_effect_are_refused_by_name() {
     refused(&GH_RUN_FILE.replace("levels = 2", "levels = 1"), "[grid.follow]");
     refused(&GH_RUN_FILE.replace("[evolution]\n", "[gauge]\nexponent = 0.4\n[evolution]\n"), "[gauge] exponent");
     refused(&GH_RUN_FILE.replace("from_horizon = true\n", ""), "[[excision 1]] buffer");
-    refused(&GH_RUN_FILE.replace("kind = \"horizon\"", "kind = \"constraints\""), "[[excision 1]] from_horizon");
+    refused(&GH_RUN_FILE.replace("[[observe]]\nkind = \"horizon\"\nevery = 0.5\n", ""), "[[excision 1]] from_horizon");
     super::runfile::parse(&GH_RUN_FILE.replace("[evolution]\n", "[gauge]\nmu_l = 0.3\nexponent = 0.4\n[evolution]\n")).unwrap();
 }
 
@@ -731,8 +731,9 @@ fn impossible_numbers_are_refused_by_name() {
         refused(&wave.replace("gauge_wave", "linear_wave"), "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-    // whole numbers written as 17.0, and the largest courant that ran, stay accepted
-    let rf = super::runfile::parse(&hole.replace("points = 33", "points = 33.0").replace("levels = 2", "levels = 2.0").replace("courant = 0.25", "courant = 0.75")).unwrap();
+    // 33.0 is not a whole number; the largest courant that ran is accepted
+    assert!(super::runfile::parse(&hole.replace("points = 33", "points = 33.0")).unwrap_err().contains("whole number"));
+    let rf = super::runfile::parse(&hole.replace("courant = 0.25", "courant = 0.75")).unwrap();
     assert_eq!((rf.points, rf.levels, rf.courant), (33, 2, 0.75));
 }
 
@@ -757,7 +758,7 @@ fn the_time_reached_is_reported() {
 /// From the defaults of 0.17 on, γ₀ is 1/mass of the black hole, and required without one; before, it was 0.
 #[test]
 fn gamma0_follows_the_mass_from_0_17_on() {
-    let hole = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.5\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 0.75\n";
+    let hole = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.5\nposition = [0.0, 0.0, 0.0]\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 0.75\n";
     let flat = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.1\n";
     let gamma0 = |text: &str| super::runfile::parse(text).unwrap().params.gamma0;
     let old = |text: &str| text.replace("\"0.17\"", "\"0.16\"");

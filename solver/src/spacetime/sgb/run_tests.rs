@@ -141,5 +141,5 @@ fn impossible_numbers_are_refused_by_name() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-    parse(&text.replace("points = 33", "points = 33.0")).unwrap();
+    assert!(parse(&text.replace("points = 33", "points = 33.0")).unwrap_err().contains("whole number"));
 }

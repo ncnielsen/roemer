@@ -228,7 +228,7 @@ mod tests {
     fn output_changes_nothing_and_resumes() {
         let dir = std::env::temp_dir().join(format!("nr_cosmo_fields_{}", std::process::id()));
         let all = FIELDS.map(|f| format!("\"{f}\"")).join(", ");
-        let text = format!("{RUN}[[observe]]\nkind = \"fields\"\nevery = 0.1\nplane = \"xz\"\n[[observe]]\nkind = \"fields\"\nevery = 0.1\nfields = [{all}]\n");
+        let text = format!("{RUN}[[observe]]\nkind = \"fields\"\nname = \"fields_plane\"\nevery = 0.1\nplane = \"xz\"\n[[observe]]\nkind = \"fields\"\nname = \"fields_volume\"\nevery = 0.1\nfields = [{all}]\n");
         let parse = |t: &str| crate::run::runfile::parse(t).unwrap();
         run(&parse(RUN), "u", &dir.join("without"), &[], |_| {}).unwrap();
         run(&parse(&text), "u", &dir.join("with"), &[], |_| {}).unwrap();

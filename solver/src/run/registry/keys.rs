@@ -1116,7 +1116,7 @@ impl<'a> File<'a> {
             for (k, v) in t.t.iter().filter(|(k, _)| !t.apart.contains(&k.as_str())) {
                 let row = t.row(k);
                 if let Some(n) = which(row).iter().find(|n| !(n.but_default && row.is_preset(v, self.reading.defaults)) && !self.holds(&n.when, &t)) {
-                    found.push(t.say(format!("{k} {}", n.say)));
+                    found.push(if v.is_table() { t.sub_or_empty(k).say(n.say) } else { t.say(format!("{k} {}", n.say)) });
                 }
             }
             open.extend(t.below(false).into_iter().rev());
