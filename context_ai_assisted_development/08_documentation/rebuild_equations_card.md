@@ -51,7 +51,7 @@ The two orders of the text that are measured: **by output**, each output with wh
 | 23 sets in which every two options occur together | 5,387,888 | 0 |
 | 84 of the 960 sets (every 23rd, from two starts) | 19,677,504 | 0 |
 
-B1 is met for these sets. All 960 are a test of their own (`…_for_every_set_of_options`, ignored in the usual run, in parts with `NR_PART` and `NR_PARTS`), which has not been run in full. Four sets are in the usual run.
+B1 is met for these sets. All 960 are a test of their own (`…_for_every_set_of_options`, ignored in the usual run, in parts with `NR_PART` and `NR_PARTS`), run in full on 27 December: section "R1, bits" below. Four sets are in the usual run.
 
 The measuring program with `quick` (17³ and 25³) on the emulated card: 0 values differ. Its times there say nothing about a card.
 
@@ -127,7 +127,7 @@ universe's and a star's block. The kernels by hand were compiled for all options
 | Processor and printed, 7 of the 960 sets | 994,896 | 0 |
 | Processor and printed, four other matter models, one set | 66,500 | 0 |
 
-All 960 sets are to be run on a larger computer. R1 is open until then.
+**All 960 sets** at abdb70f2, on a larger computer in 32 parts of 30 sets (27 December, 20:27 to 21:00): 32 × 11,499,840 = **367,994,880 values compared between the kernel by hand and the printed one, 0 differ**. With the recorded digests unchanged, R1 is met.
 
 **R2, compiling.** Processor seconds on the laptop, the smallest of one to four timings, without a card. Other work was running, so single numbers are uncertain by up to a factor of two, and the ratios are rough.
 
@@ -158,7 +158,8 @@ AMD (hipRTC of ROCm 10.2 for `gfx1201`, which runs without a card; the smallest 
 
 - NVIDIA: R2 is met for every set tried, as far as the compiler goes. A step that uses a second kernel of the seven waits for that one too.
 - AMD: met for all but one. **Blocks in vacuum miss it**: 15 s instead of 10.5, a ratio of 1.46 instead of 1.25.
-- hipRTC of ROCm 10.2 keeps what it compiled on disk (`~/.cache/comgr`; tried: the second time took 0.1 s), so on AMD the wait comes once for each set of options. NVIDIA's driver keeps its machine code, but the text is made anew at every start.
+- These numbers replace the first ratios for AMD (1.6, 1.7 and 1.3), which came from clang 19 in place of hipRTC and with other work on the computer.
+- hipRTC keeps what it compiled on disk (`~/.cache/comgr`): with ROCm 10.2 the same kernel took 35.8 s the first time and 0.1 s the second. AMD's documentation says that this is on from ROCm 7.0 and off in 6.4.1. So with ROCm 7 or newer the wait comes once on each computer for each set of options: for blocks in vacuum 4.8 s more than before. NVIDIA's driver keeps its machine code, but the text is made anew at every start.
 
 **The second copy on AMD.** It has to stand in the kernel, because AMD's compiler may leave no function separate, and it took two thirds of the time: the search for registers in one run of some thousand statements. It now stands in pieces of 200 statements, each behind a condition that is always true
 but unknown to the compiler, so that each piece is handled alone. The stack of a block's kernel falls from 5,072 to 3,184 bytes and the values without a register from 3,340 to 1,786; without a second copy at all it would be 3,104 bytes and 1,143. So the usual path should lose nothing; its speed is

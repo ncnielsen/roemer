@@ -22,7 +22,7 @@ Operations: instructions in double precision at a point in the machine code for 
 3. **Generalized harmonic.** The list begins at the differences: ψ, Q, H and their 132 derivatives are its inputs, and the stencils stay where they are, on both devices. The logarithm becomes an operation of the list that calls today's function on each device. *Gain:* the processor, by hand and point by point today, should gain most; the card some, because the sums over symmetric pairs repeat. *Risk:* medium.
 4. **Scalar Gauss–Bonnet up to its linear system.** The matrix and the source as one list; the solver with pivots stays by hand on both devices. *Risk:* large: sums over four indices make a long text, and the compilers' time grows faster than its length. So the list is recorded and counted **first**, on the processor only (rule S3).
 5. **Radiation fluid.** Not before the order of steps for matter is merged. Nearly no operation occurs twice there, so no gain in speed is expected, only one text instead of two.
-6. **Outer boundary: my advice is to leave it by hand.** Nothing occurs twice, its cost is small, and its stencils would need a list for every kind of point. Its two texts are compared bit for bit in the tests.
+6. **The outer boundary stays by hand** (decided on 27 December). No operation occurs twice, its cost is small, and its stencils would need a list for every kind of point. Its two texts are compared bit for bit in the tests.
 
 The linear code (`linear.cu`, about 150 lines at a point) is not in the task. It would be easy after 1, and few runs use it.
 
