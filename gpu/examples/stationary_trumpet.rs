@@ -13,7 +13,7 @@
 //!     coordinates = "driver"     # the default: those in which the shift is at rest for the Gamma driver with eta = 1/mass; or "isotropic"
 //!
 //! Lapse and shift are the slice's own: `[gauge] initial` has no effect. The formulas are in `shared/trumpet.rs`.
-//! Tests: `cargo test --release -p numerical-relativity-gpu --example stationary_trumpet`.
+//! Tests: `cargo test --release -p roemer-gpu --example stationary_trumpet`.
 #[path = "shared/trumpet.rs"]
 mod trumpet;
 

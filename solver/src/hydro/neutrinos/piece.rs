@@ -34,6 +34,10 @@ const M1: &[&str] = &["m1"];
 pub const KEYS: &[KeySpec] = &[
     k("scheme", KeyType::Text, "leakage, or the two-moment transport (M1)").required().words(&["leakage", "m1"]),
     k("processes", KeyType::Texts, "the reactions counted").or_computed("all four").words(&["beta", "pair", "plasmon", "bremsstrahlung"]).only("scheme", &["leakage", "m1"]),
+    k("nucleon_blocking", KeyType::Text, "the beta processes are slowed by the final states of one nucleon, or of both, as Ruffert et al. 1996 have it (A13, A14)")
+        .or_word("one")
+        .words(&["one", "both"])
+        .only("scheme", &["leakage", "m1"]),
     k("sweeps", KeyType::Integer, "optical-depth sweeps per box step").or_whole(1).from(1.0).only("scheme", LEAKAGE),
     k("initial_sweeps", KeyType::Integer, "at most this many sweeps at the start").or_whole(2048).only("scheme", LEAKAGE),
     k("initial_tolerance", KeyType::Number, "the sweeps at the start end when the relative change is below this").or(1e-8).above(0.0).only("scheme", LEAKAGE),
@@ -81,6 +85,10 @@ pub fn parse(n: &toml::Table) -> Result<NeutrinoSpec, String> {
         let has = |name| p.contains(&name);
         (rates.beta, rates.pair, rates.plasmon, rates.bremsstrahlung) = (has("beta"), has("pair"), has("plasmon"), has("bremsstrahlung"));
     }
+    if n.given("nucleon_blocking") && !rates.beta {
+        return Err(n.say("nucleon_blocking has no effect without \"beta\" among the processes: leave it out"));
+    }
+    rates.both_nucleons = n.word("nucleon_blocking") == "both";
     Ok(match n.word("scheme") {
         "leakage" => NeutrinoSpec::Leakage(Leakage {
             sweeps: n.int("sweeps"),
@@ -144,6 +152,7 @@ impl Physics for Neutrinos {
         let n = self.spec.rates();
         let procs: Vec<&str> = [(n.beta, "beta"), (n.pair, "pair"), (n.plasmon, "plasmon"), (n.bremsstrahlung, "bremsstrahlung")].iter().filter(|p| p.0).map(|p| p.1).collect();
         let procs = if procs.is_empty() { "none (zero rates)".to_string() } else { procs.join(", ") };
+        let procs = if n.both_nucleons { format!("{procs}, both nucleons' final states blocked") } else { procs };
         match &self.spec {
             NeutrinoSpec::Leakage(n) => format!(
                 "neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {procs}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell",

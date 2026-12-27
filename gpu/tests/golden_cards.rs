@@ -2,7 +2,7 @@
 //! trees give the digests recorded on the processor, a run continues on any other number of cards, and every error says what is wrong. Needs
 //! `--features emulate` (four emulated cards); on real cards the same cases run where the machine has enough of them.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test golden_cards`
+//! `cargo test --release -p roemer-gpu --features emulate --test golden_cards`
 
 #[path = "../../solver/tests/golden/mod.rs"]
 #[allow(dead_code)]

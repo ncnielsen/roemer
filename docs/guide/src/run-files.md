@@ -251,6 +251,7 @@ initial_sweeps = 2048    # at most this many sweeps at the start (default 2048) 
 initial_tolerance = 1e-8 # ... until the relative change is below this (default 1e-8)
 diffusion_factor = 6.0   # D in t_diff = D tau^2/(c kappa) (default 6)
 processes = ["beta", "pair", "plasmon", "bremsstrahlung"]   # default: all four
+nucleon_blocking = "one" # or "both": the final states of both nucleons slow the beta processes (default "one")
 
 [[observe]]
 kind = "neutrinos"       # t, L_nue, L_anue, L_nux (erg/s), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (MeV)
@@ -262,7 +263,7 @@ without it. `[neutrinos]` is a table of the
 [registry](extensions.md#pieces-of-run-files-the-registry) built into the program (`roemer extensions`
 lists it with its keys); its state, the optical depths, is the checkpoint section `leakage.tau`.
 Or the two-moment transport (`scheme = "m1"`, after THC_M1; [Neutrinos](neutrinos.md#the-m1-transport)), which
-takes `processes` and its own keys (the leakage's optical-depth keys are refused with it, and the other way round):
+takes `processes`, `nucleon_blocking` and its own keys (the leakage's optical-depth keys are refused with it, and the other way round):
 
 ```toml
 [neutrinos]

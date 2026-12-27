@@ -1,0 +1,5 @@
+star,quantity,printed,unit,ours,difference,half_step
+C2-star,centre,5,1e-6,6.3863080088,1386308.0088,-0.0089
+C2-star,omega,0.89,1e-4,0.8880340952,-19.6590,0.0000
+C2-star,light_ring,0.017,1e-3,0.0450548651,28.0549,-0.0001
+# returned,253,no_solution,0

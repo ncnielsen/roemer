@@ -15,7 +15,7 @@ state=$(git -C "$top" rev-parse HEAD:verification/new-checks-0.16 HEAD:solver HE
 if [ -f "$out/state" ]; then [ "$(cat "$out/state")" = "$state" ] || { echo "$out belongs to another state of the code or the criteria"; exit 2; }
 else echo "$state" > "$out/state"; git -C "$top" log -1 --format='%H %cI' > "$out/commit"; fi
 program() {                                    # builds the example of the solver
-  (cd "$top" && nice -n 19 cargo build --release -j 4 -p numerical-relativity --example new_checks >&2)
+  (cd "$top" && nice -n 19 cargo build --release -j 4 -p roemer-core --example new_checks >&2)
   bin=${CARGO_TARGET_DIR:-$top/target}/release/examples/new_checks
 }
 keep() { "${@:2}" > "$1.part" && mv "$1.part" "$1"; }        # a file appears only when its run has ended

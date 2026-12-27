@@ -1,7 +1,7 @@
 //! What a card needs for one launch, for blocks of different sizes and for a refinement tree: the numbers of step S0 of
 //! `plan_multi_gpu.md`. About 20 minutes on an RTX 4090.
 //!
-//! `cargo run --release -p numerical-relativity-gpu --example block_speed` (with `quick`: small grids, to try the program)
+//! `cargo run --release -p roemer-gpu --example block_speed` (with `quick`: small grids, to try the program)
 
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::run::runner::RefinedStepper;

@@ -2,7 +2,7 @@
 //! cards: short segments from which `benchmarks/tools/decomposition_time.py` works out whole runs (`plan_multi_gpu.md`, 4a, 4m).
 //!
 //! ```sh
-//! cargo run --release -p numerical-relativity-gpu --example decomposition_speed -- --layout R1 --phases all --out times.jsonl
+//! cargo run --release -p roemer-gpu --example decomposition_speed -- --layout R1 --phases all --out times.jsonl
 //! ```
 //!
 //! | Option | Meaning |

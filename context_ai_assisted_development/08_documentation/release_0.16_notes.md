@@ -1,4 +1,4 @@
-Draft of 26 December 2026, not published. `TO FILL` marks what only the release's tests can give. The text below the line goes to the release page and, shortened, to the website's news.
+The text below the line is that of the release page of 26 December 2026 and, shortened, of the website's news.
 
 ---
 
@@ -27,9 +27,10 @@ This version repairs faults that gave wrong numbers without a message. Please re
 
 **Known limitations**
 - A star at rest drifts when the outer edge of the grid is close to it, by 0.9 to 2 % of its central density at 2.6 star radii (measured with a development version). Keep the edge well away.
+- Boson stars with a thin wall: two solitonic stars that lie close together can be left out without an error (measured for `sigma0` = 0.0707). A repair is planned for 0.17.
 - Neutrino rates in very dense matter are partly too large. A repair is planned for 0.17.
-- **The tests on an AMD card are those of version 0.15.0** (Radeon RX 9070 XT, 377 tests, all passed). They have not been repeated with 0.16.0, because the card was not available. They will be; if they find a fault, it is told and repaired in 0.16.1.
+- **All GPU tests pass on an AMD card.** All 410 have run with 0.16.0 on a Radeon RX 9070 XT (finished on 27 December). 409 passed at once; one waited for a message that its run no longer sends, and passed after a correction of the test. The program is right.
 
-**Tested on an NVIDIA RTX 4090:** TO FILL (GPU tests, regression tests, run files on both devices, options, quantities of the integration test).
+**Tested on NVIDIA RTX 4090 cards, all passed:** 283 GPU tests, 23 regression tests, 6 whole run files on both devices, 48 tests of options and new parts, and the release integration test with 37 quantities within tolerance. One GPU test found a fault in the linear system's output for observers; it is repaired and the test passes.
 
 Everything in detail: [changelog](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md).

@@ -138,7 +138,7 @@ Seven rows of the website carry the verdict "Tested, no mark" or "Plausibility c
 
 ```
 python3 tools/read_paper_figures.py PAPERS TMP paper_numbers.json   # arXiv sources unpacked in PAPERS/src_<id>
-cargo run --release -p numerical-relativity --example shock_tube_shell > results/shock_tube_400.csv
+cargo run --release -p roemer-core --example shock_tube_shell > results/shock_tube_400.csv
 roemer run runs/head_on_d1274_n77.toml runs/head_on_d1274_n97.toml
 python3 tools/judge.py --roemer roemer --sxs sxs1132_lev4_n2_h22.txt --headon FINE.h5 COARSE.h5 --out results/judgement.json
 ```

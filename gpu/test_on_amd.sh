@@ -71,7 +71,7 @@ command -v cc >/dev/null || $SUDO apt-get install -y build-essential
 
 step "Build and test with the HIP backend (a missing GPU is an error, not a skip)"
 start=$(date +%s)
-NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --features hip -- --nocapture --test-threads=1
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --features hip -- --nocapture --test-threads=1
 status=$?
 echo "cargo test exit status $status after $(( $(date +%s) - start )) s"
 

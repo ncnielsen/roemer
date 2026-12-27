@@ -3,7 +3,7 @@
 //! Prints t, the smallest lapse, and the constraints in the shell 1.5 < r ≤ 4 (outside
 //! the horizon, which settles near r ≈ 0.8–1 in these coordinates).
 //!
-//!     cargo run --release -p numerical-relativity --example schwarzschild_puncture -- [n] [half] [t_end]
+//!     cargo run --release -p roemer-core --example schwarzschild_puncture -- [n] [half] [t_end]
 use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};

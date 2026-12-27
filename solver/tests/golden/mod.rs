@@ -14,7 +14,7 @@
 //! folder replaced). A second digest covers the other files the run wrote (3D output, failure snapshots), their relative
 //! paths and bytes.
 //!
-//! **Recording.** `ROEMER_GOLDEN_RECORD=1 cargo test --release -p numerical-relativity --test golden_runs` writes
+//! **Recording.** `ROEMER_GOLDEN_RECORD=1 cargo test --release -p roemer-core --test golden_runs` writes
 //! `tests/golden/digests/<case>.txt`. Record only on purpose (an intended change of results), check the summaries, commit
 //! them with the change that explains them.
 //!

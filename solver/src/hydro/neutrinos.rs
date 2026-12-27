@@ -19,8 +19,10 @@
 //! nucleons' mass fractions X_n, X_p ([`crate::hydro::eos::tabulated::Table::composition_at`]). Neutrino degeneracies
 //! (A3–A5): η_νe = η_νe^eq (1 − e^{−τ_νe,0}), η_ν̄e = −η_νe^eq (1 − e^{−τ_ν̄e,0}), η_νx = 0, with
 //! η_νe^eq = η_e − μ̂/T (β-equilibrium; the chemical potentials of the stellarcollapse tables are relative to the
-//! same mass, so μ̂ contains Q = m_n − m_p) and the transparent limit η⁰ = 0. Nucleon phase-space factors (A13,
-//! A14 with NRPyLeakage's guards) take the nucleons' degeneracies without the rest masses, η_n = μ_n/T and
+//! same mass, so μ̂ contains Q = m_n − m_p) and the transparent limit η⁰ = 0. Nucleon phase-space factors: Ruffert et
+//! al.'s A13 and A14 hold at every Y_e and block both nucleons' final states; `nucleon_blocking = "both"`
+//! ([`Leakage::both_nucleons`], module [`nucleons`]) does that, with the degeneracies of the ideal gas. The default,
+//! `"one"`, departs from the paper: it blocks one of them, with the table's degeneracies without the rest masses, η_n = μ_n/T and
 //! η_p = (μ_p + Q)/T, so η_n − η_p = (μ̂ − Q)/T: Y_np = (2Y_e − 1)/(e^{η_p − η_n} − 1) for Y_e < ½, else 1 − Y_e;
 //! Y_pn = e^{η_p − η_n} (2Y_e − 1)/(e^{η_p − η_n} − 1) for Y_e > ½, else Y_e; values below 0 or above the free
 //! fractions (not finite included) replaced by 1 − Y_e and Y_e. In dilute matter this gives Y_np = 1 − Y_e and
@@ -136,6 +138,8 @@ pub struct Leakage {
     pub pair: bool,
     pub plasmon: bool,
     pub bremsstrahlung: bool,
+    /// Both nucleons' final states slow the β-processes ([`nucleons`]); false: one of them (module documentation).
+    pub both_nucleons: bool,
     /// The sweeps at the start: until the relative change is below `initial_tolerance`, at most `initial_sweeps`.
     pub initial_tolerance: f64,
     pub initial_sweeps: usize,
@@ -143,7 +147,7 @@ pub struct Leakage {
 
 impl Default for Leakage {
     fn default() -> Self {
-        Self { sweeps: 1, diffusion: 6.0, beta: true, pair: true, plasmon: true, bremsstrahlung: true, initial_tolerance: 1e-8, initial_sweeps: 2048 }
+        Self { sweeps: 1, diffusion: 6.0, beta: true, pair: true, plasmon: true, bremsstrahlung: true, both_nucleons: false, initial_tolerance: 1e-8, initial_sweeps: 2048 }
     }
 }
 
@@ -182,8 +186,11 @@ pub const P_PI2: usize = 22;
 /// C₁ ζ and C₂/C₁ (bremsstrahlung).
 pub const P_BR1: usize = 23;
 pub const P_BR21: usize = 24;
+/// Both nucleons' final states block (1) or one's (0), and [`nucleons::per_state`].
+pub const P_BOTH: usize = 25;
+pub const P_PER_STATE: usize = 26;
 /// Length of [`Leakage::params`].
-pub const NP: usize = 25;
+pub const NP: usize = 27;
 
 impl Leakage {
     /// The constants of the rates, computed once (the GPU's kernels take this array, so both use the same bits).
@@ -223,6 +230,8 @@ impl Leakage {
         p[P_PI2] = pi * pi;
         p[P_BR1] = BREMS_C1 * BREMS_ZETA;
         p[P_BR21] = BREMS_C2 / BREMS_C1;
+        p[P_BOTH] = on(self.both_nucleons);
+        p[P_PER_STATE] = nucleons::per_state();
         p
     }
 }
@@ -315,7 +324,7 @@ pub fn cell_rates(p: &[f64; NP], rho: f64, y: f64, ye: f64, comp: &[f64; NC], ta
     let eta_e = comp[C_MU_E] / t;
     let eta_hat = (comp[C_MU_N] - comp[C_MU_P]) / t;
     // the nucleons' own degeneracies, without the rest masses: the table's μ_p is relative to the neutron's mass
-    // (it contains −Q), so η_p = (μ_p + Q)/T and η_n − η_p = (μ̂ − Q)/T (Ruffert et al. A3 keep Q apart)
+    // (it contains −Q), so η_p = (μ_p + Q)/T and η_n − η_p = (μ̂ − Q)/T (Ruffert et al.'s A5 keeps Q apart)
     let eta_n = comp[C_MU_N] / t;
     let eta_p = (comp[C_MU_P] + Q_NP) / t;
     // the neutrinos' degeneracies (Ruffert et al. A3–A5, η⁰ = 0)
@@ -323,19 +332,24 @@ pub fn cell_rates(p: &[f64; NP], rho: f64, y: f64, ye: f64, comp: &[f64; NC], ta
     let eta_nue = (1.0 - exp(-tau[0])) * eta_eq;
     let eta_anue = (1.0 - exp(-tau[1])) * -eta_eq;
     let etas = [eta_nue, eta_anue, 0.0];
-    // the nucleons' phase-space factors (A13, A14 with NRPyLeakage's guards)
+    // the nucleons' phase-space factors: A13 below Y_e = ½ and A14 above it, the other one left at the free fraction
+    // (a departure from the paper, which has both at every Y_e: below, `both_nucleons`)
     // (A13–A14 take e^{η_p − η_n}, the kinetic difference: with μ̂ itself, which contains Q, Y_np falls short of
     // 1 − Y_e in dilute matter, to 0.15 of it at T = 2 MeV, Y_e = 0.48)
     let em = exp(eta_p - eta_n);
     let mut y_np = if ye < 0.5 { (2.0 * ye - 1.0) / (em - 1.0) } else { 1.0 - ye };
     let mut y_pn = if ye > 0.5 { em * (2.0 * ye - 1.0) / (em - 1.0) } else { ye };
-    // blocking only reduces: at most the free fractions (NRPyLeakage caps the same way; also catches the 0/0 at
-    // η_n = η_p, now reachable with Y_e near ½)
+    // at most the free fractions: with the table's degeneracies, which hold the nucleons' interaction, the formulas can give
+    // more, or less than 0 (also catches the 0/0 at η_n = η_p)
     if !(y_np >= 0.0) || y_np > 1.0 - ye {
         y_np = 1.0 - ye;
     }
     if !(y_pn >= 0.0) || y_pn > ye {
         y_pn = ye;
+    }
+    // A13 and A14 as in the paper, with the ideal gas's degeneracies
+    if p[P_BOTH] != 0.0 {
+        [y_np, y_pn] = nucleons::factors(p[P_PER_STATE], rho_cgs, t, ye);
     }
     // opacities (A6–A19), cm⁻¹
     let kk = p[P_K0] * rho_cgs * t * t;
@@ -588,7 +602,10 @@ pub fn model_beta_ye(rho: f64, t: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
+pub mod nucleons;
 pub mod piece;
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod nucleons_tests;

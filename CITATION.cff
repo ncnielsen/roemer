@@ -1,14 +1,14 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "numerical-relativity: numerical relativity in Rust with GPU support"
+title: "Roemer: numerical relativity in Rust with GPU support"
 authors:
   - family-names: "Nielsen"
     given-names: "Niels Christian"
 repository-code: "https://github.com/ncnielsen/roemer"
 url: "https://numericalsolution.com"
 license: "MIT OR Apache-2.0"
-version: "0.16.0"
-date-released: "2026-12-XX"
+version: "0.16.1"
+date-released: "2026-12-27"
 keywords:
   - numerical relativity
   - general relativity

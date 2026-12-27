@@ -15,6 +15,7 @@ from the software. On the website: Verification
 | A magnetised merger with neutrinos | [`frontier-bns/`](frontier-bns/) | Does the software reproduce Wen et al. 2026 (model 0000: APRLDP table, FUKA data, GRMHD, M1 neutrinos): merger time, f₂, field amplification, neutrino luminosities, outflow? (0.10's release gate) | One check, failed: two of five criteria (late merger; growth and size of the magnetic energy), in the coarse run and in a rerun with the paper's peak field; a finer grid, run for the merger's time only, still misses narrowly (D99). See its README |
 | Scalar-induced gravitational waves | [`scalar-induced-gw/`](scalar-induced-gw/) | Does the software reproduce the gravitational waves that density waves make in the early universe? | In progress: one of two comparisons missed the first criterion; two new runs meet a new one, set with the first results known (D90) |
 | Boson and Proca stars; gauge waves and Gowdy | [`blind-checks-0.15/`](blind-checks-0.15/) | Do nine checks hold on cases that nobody here had computed? | Judged 24 Dec 2026: three passed, six failed |
+| Boson and Proca stars, once more | [`blind-stars-0.16/`](blind-stars-0.16/) | Do the repaired star solvers agree with six papers never compared before? | Judged 27 Dec 2026: three checks, all failed; 25 of 28 Proca stars of one paper agree |
 
 Original research is in [`../research/`](../research/).
 

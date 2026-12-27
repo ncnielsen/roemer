@@ -14,7 +14,7 @@
 //!   (1, 1, 0)/√2, at N = 64, 128 in 2D. Expected 2 asymptotically; the scheme's limiter takes the first-order flux at
 //!   the extremum, so the measured order approaches 2 slowly (1.5 at 3–6 cells per width, 1.8 at 25–50).
 //!
-//! `cargo test --release -p numerical-relativity --lib m1::convergence_tests -- --nocapture`
+//! `cargo test --release -p roemer-core --lib m1::convergence_tests -- --nocapture`
 
 use super::tests::flat_metric;
 use super::*;

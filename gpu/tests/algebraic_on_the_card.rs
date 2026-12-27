@@ -5,7 +5,7 @@
 //!
 //! In emulation, halos and bands that have not been filled are NaN, so a block that read one after the operation would show it.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test algebraic_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test algebraic_on_the_card`
 
 #[path = "../../solver/tests/common/equality.rs"]
 mod equality;

@@ -92,7 +92,7 @@ The same seven boxes to 9M, before and after the repair (`search/compare_first_s
 ## How to repeat it
 
 ```sh
-cargo build --release -p numerical-relativity-gpu --example first_step --example stationary_trumpet
+cargo build --release -p roemer-gpu --example first_step --example stationary_trumpet
 target/release/examples/first_step operations 2 zero-ends      # the table above; without zero-ends: with the repair
 target/release/examples/first_step step 3 zero-ends            # γ̃_xx on three boxes; results/first_step.txt
 target/release/examples/stationary_trumpet run verification/stationary-trumpet/search/first-step.toml FOLDER    # to 9M, over an hour with two threads

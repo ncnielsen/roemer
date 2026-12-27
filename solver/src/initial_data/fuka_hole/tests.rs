@@ -255,7 +255,7 @@ fn a_run_goes_through_and_resumes_bit_for_bit() {
 }
 
 /// A measurement (minutes): the same hole with fillings of order 3 and 6 evolved to t = 1 at two spacings; how far lapse, constraints and
-/// the horizon's mass differ outside. `cargo test --release -p numerical-relativity --lib two_fillings -- --ignored --nocapture`
+/// the horizon's mass differ outside. `cargo test --release -p roemer-core --lib two_fillings -- --ignored --nocapture`
 #[test]
 #[ignore = "a measurement"]
 fn two_fillings_evolved() {

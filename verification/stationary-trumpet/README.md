@@ -16,7 +16,7 @@ The hole starts in the coordinates in which Roemer's shift condition is at rest 
 All commands from the top of the repository, for one NVIDIA card with 24 GB (an AMD card: add `--features hip`). First the tests, which use the processor:
 
 ```sh
-cargo build --release -p numerical-relativity-gpu --example stationary_trumpet
+cargo build --release -p roemer-gpu --example stationary_trumpet
 program=target/release/examples/stationary_trumpet; here=verification/stationary-trumpet
 python3 $here/test_judge.py                 # needs numpy and h5py, as judge.py does
 $program accept                             # the plan's criteria for the initial data

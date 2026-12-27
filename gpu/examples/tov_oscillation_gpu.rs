@@ -1,8 +1,8 @@
-//! The TOV oscillation run of `numerical-relativity`'s example `tov_oscillation` on the GPU: the same
+//! The TOV oscillation run of `roemer-core`'s example `tov_oscillation` on the GPU: the same
 //! star, grid and output (t, ρ_c, α_c, rest mass), computationally equivalent to the processor's (identical to the last bit). Prints the
 //! wall-clock time per step (after setup) to stderr.
 //!
-//!     cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu -- \
+//!     cargo run --release -p roemer-gpu --example tov_oscillation_gpu -- \
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
 use numerical_relativity::hydro::eos::GammaLaw;
 use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};

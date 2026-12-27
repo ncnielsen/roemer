@@ -1,6 +1,6 @@
 //! What a run says of the floor of χ (`spacetime::chi_floor`) is the same text on the processor and on a card.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test chi_floor_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test chi_floor_on_the_card`
 
 #[path = "../../solver/tests/common/floored.rs"]
 mod floored;

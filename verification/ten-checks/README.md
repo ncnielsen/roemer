@@ -164,7 +164,7 @@ All six runs reach 1000; order 3.98 and 3.97 (paper 3.97, 3.96). The convergence
 Mark 1 % on every rate: **passed** (largest relative error 1.3·10⁻⁴, the driven root of C_t). The mark on the constant mode ("|Re s| ≤ 0.01 κ") **could not be judged**: the undamped root belongs to a homogeneous violation of the
 Einstein constraints, and these contain only spatial derivatives at linear order, so homogeneous data cannot have one; the constraint C_a = H_a that can be set decays with the other root. This part is "no mark possible", an oversight of the plan.
 A naming slip of the plan: it calls "time and longitudinal" the pair −κ ± √(κ² − ω²); in G05 eq. (19) with ρ = 0 only the time component has it, the longitudinal one shares the transverse pair, as measured.
-Command: `cargo run --release -p numerical-relativity --example ten_checks_gh_damping` (seconds; results/gh_damping.csv). The existing test
+Command: `cargo run --release -p roemer-core --example ten_checks_gh_damping` (seconds; results/gh_damping.csv). The existing test
 `constraint_damping_rates_of_gundlach_et_al` covers only the slow roots for κ = 20.
 
 ## Row 10: boson and Proca stars — failed (the printed digits are missed by two of five stars)
@@ -189,4 +189,4 @@ Relative size of the two failures: 0.05 % and 0.20 %. Half the radial step and t
 isotropic radius (S17 eqs. A1–A9). It agrees with our values to 1–2·10⁻⁶ for all eight stars, at two step sizes, and gives S17's central potentials √(4π)Φ_c = 0.0214, 0.0779, 0.2121 to every printed digit. So the
 papers' masses and charges differ from the solutions of these independent programs by up to 0.2 %; ours agrees with those programs. The verdict stays "failed": the mark was half a printed digit. (H21 eq. 25 prints the pressure term without the factor 1/(1 − 2m/r); solved as printed it gives M = 1.052 for S-170, another number than the paper's table; we use the equation with the factor.)
 A fair claim for the website: "agrees with the published values within 0.2 %, and with a second, independent solution to 2·10⁻⁶".
-Command: `cargo run --release -p numerical-relativity --example ten_checks_stars` (3 minutes; results/stars.csv), `python3 scripts/independent_stars.py`.
+Command: `cargo run --release -p roemer-core --example ten_checks_stars` (3 minutes; results/stars.csv), `python3 scripts/independent_stars.py`.

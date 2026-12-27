@@ -178,7 +178,7 @@ compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed55
 licence is CC BY-NC-SA 3.0.
 
 The tables are checked on synthetic tables with exact answers, on LS220 and on SFHo's hot stars against Cheong & Rosswog
-2026 (the real tables with `NR_EOS_TABLE=… cargo test --release -p numerical-relativity real_table sfho_hot_stars -- --ignored`;
+2026 (the real tables with `NR_EOS_TABLE=… cargo test --release -p roemer-core real_table sfho_hot_stars -- --ignored`;
 results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 
 ## Higher-order numerics
@@ -451,7 +451,7 @@ truncation error excites its radial modes, and their frequencies are a standard 
 `tov_oscillation` records the central density, and `benchmarks/tools/tov_frequency.py` takes the spectrum:
 
 ```sh
-cargo run --release -p numerical-relativity --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
+cargo run --release -p roemer-core --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
 python3 benchmarks/tools/tov_frequency.py cowling.txt 50
 ```
 
@@ -901,7 +901,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
-card, `cargo test --release -p numerical-relativity-gpu --features emulate -- schemes_match` runs both.
+card, `cargo test --release -p roemer-gpu --features emulate -- schemes_match` runs both.
 
 ## Tracer particles
 
@@ -989,7 +989,7 @@ The example `tov_oscillation_gpu` runs the oscillating star with the same argume
 `tov_oscillation`:
 
 ```sh
-cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
+cargo run --release -p roemer-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
 ```
 
 On an RTX 4090 a step of the coupled star at n = 49 takes 10.7 ms, about 40 times faster than eight

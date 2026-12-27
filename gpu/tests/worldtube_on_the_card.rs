@@ -1,6 +1,6 @@
 //! The record of the observer `cce_worldtube` is the same on the card as on the processor, in every bit, with the default rings.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test worldtube_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test worldtube_on_the_card`
 
 use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::runfile::parse;

@@ -173,7 +173,7 @@ if [ -z "$built" ]; then
     jobs=${CARGO_BUILD_JOBS:-$(awk '/MemTotal/{n=int($2/1048576/BUILD_GB); print n<1?1:n}' BUILD_GB=2 /proc/meminfo)}
     [ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
     echo; echo "== Build (the first time some minutes; $jobs at a time)"
-    ( exec 9>&-; cargo test -j "$jobs" --release -p numerical-relativity-gpu --features $feature --no-run > "$out/logs/build.log" 2>&1 ) & child=$!
+    ( exec 9>&-; cargo test -j "$jobs" --release -p roemer-gpu --features $feature --no-run > "$out/logs/build.log" 2>&1 ) & child=$!
     wait $child; status=$?; child=
     if [ $status -ne 0 ]; then tail -40 "$out/logs/build.log"; echo "The build failed: $out/logs/build.log"; exit 1; fi
 fi

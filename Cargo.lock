@@ -248,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "moving-excision"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "rayon",
 ]
@@ -293,51 +293,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
-]
-
-[[package]]
-name = "numerical-relativity"
-version = "0.16.0"
-dependencies = [
- "hdf5-pure",
- "mimalloc",
- "numerical-relativity",
- "rayon",
- "rustfft",
- "toml",
-]
-
-[[package]]
-name = "numerical-relativity-cluster"
-version = "0.16.0"
-dependencies = [
- "hdf5-pure",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "numerical-relativity-gpu"
-version = "0.16.0"
-dependencies = [
- "cudarc",
- "libloading 0.8.9",
- "numerical-relativity",
- "numerical-relativity-gpu",
- "rayon",
- "toml",
-]
-
-[[package]]
-name = "numerical-relativity-python"
-version = "0.16.0"
-dependencies = [
- "numerical-relativity",
- "numerical-relativity-gpu",
- "numpy",
- "pyo3",
- "roemer",
- "toml",
 ]
 
 [[package]]
@@ -489,13 +444,49 @@ dependencies = [
 
 [[package]]
 name = "roemer"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "hdf5-pure",
- "numerical-relativity",
- "numerical-relativity-cluster",
- "numerical-relativity-gpu",
  "rayon",
+ "roemer-core",
+ "roemer-gpu",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "roemer-core"
+version = "0.16.1"
+dependencies = [
+ "hdf5-pure",
+ "mimalloc",
+ "rayon",
+ "roemer-core",
+ "rustfft",
+ "toml",
+]
+
+[[package]]
+name = "roemer-gpu"
+version = "0.16.1"
+dependencies = [
+ "cudarc",
+ "libloading 0.8.9",
+ "rayon",
+ "roemer-core",
+ "roemer-gpu",
+ "toml",
+]
+
+[[package]]
+name = "roemer-python"
+version = "0.16.1"
+dependencies = [
+ "numpy",
+ "pyo3",
+ "roemer",
+ "roemer-core",
+ "roemer-gpu",
  "toml",
 ]
 

@@ -1,23 +1,24 @@
-# Release 0.16.0: draft of the test record
+# Release 0.16.0: the test record
 
-Drafted on 26 December 2026, before any suite had run on the release commit. **Nothing here is a result of 0.16** unless it says so; an empty place is written "open".
-The record itself will be `benchmarks/release_records/0.16.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs. The commands are in [`release_0.16_checklist.md`](release_0.16_checklist.md), step 4.
+Drafted on 26 December 2026 before any suite had run, and filled in the same day.
+**Two commits.** The suites ran on bcd4dea2, whose code is the release's. 239 GPU tests on the card, 13 of the 27 long tests and the integration test had run on 9118ed33 before it. Between the two lie the image of the linear system on the card (`gpu/src/linear.cu`, `gpu/src/lib.rs`), four stored digests (D134) and texts; every test of the linear system has run again on a card.
+The record itself is `benchmarks/release_records/0.16.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs. The commands are in [`release_0.16_checklist.md`](release_0.16_checklist.md), step 4.
 
 ## 1. The suites
 
 | Suite (its name in the record) | Command, or the part of [`card016.sh`](card016.sh) | Where | 0.15.0: passed / failed / ignored, time | 0.16.0 |
 |---|---|---|---|---|
-| Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D | 1101 / 0 / 96, 3511 s | open |
-| GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 372 / 0 / 39, 1616 s | open |
-| GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT` | the same | 367 / 0, 0 reports, 7066 s (after the release) | open |
-| GPU suite on the card | parts `gpu`, `timed` and `cost` | RTX 4090 | 265 of 265, one in its repeat | open |
-| Golden runs on the card (public name: regression tests) | part `golden` | RTX 4090 | 23 / 0, 1178 s | open |
-| Run files on both devices | part `runfiles` | RTX 4090 | 6 / 0, 344 s | open |
-| Options on the card | parts `new` and `options` | RTX 4090 | 32 of 32, ten in their repeat | open |
-| Release integration test | part `integration` | RTX 4090 | 37 of 37 quantities, 14654 s | open |
-| Long tests of the processor | part `long` | Ryzen 9 7950X3D | 22 of 22 | open |
-| Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | open |
-| GPU suite on an AMD card | – | RX 9070 XT | 377 / 0 / 0 | **not run for 0.16 (D124)** |
+| Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D | 1101 / 0 / 96, 3511 s | 1247 / 0 / 110, 4470 s |
+| GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 372 / 0 / 39, 1616 s | 407 / 0 / 44, 2063 s |
+| GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT` | the same | 367 / 0, 0 reports, 7066 s (after the release) | 402 / 0, 0 reports, 3218 s (before the release) |
+| GPU suite on the card | parts `gpu`, `timed` and `cost` | RTX 4090 | 265 of 265, one in its repeat | 283 of 283, one after a repair of the software |
+| Golden runs on the card (public name: regression tests) | part `golden` | RTX 4090 | 23 / 0, 1178 s | 23 / 0, 1840 s |
+| Run files on both devices | part `runfiles` | RTX 4090 | 6 / 0, 344 s | 6 / 0, 277 s |
+| Options on the card | parts `new` and `options` | RTX 4090 | 32 of 32, ten in their repeat | 48 of 48 (16 new, 32 older) |
+| Release integration test | part `integration` | RTX 4090 | 37 of 37 quantities, 14654 s | 37 of 37 quantities, 15504 s |
+| Long tests of the processor | part `long` | Ryzen 9 7950X3D | 22 of 22 | 27 of 27 |
+| Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | 20 / 0 / 0 |
+| GPU suite on an AMD card | – | RX 9070 XT | 377 / 0 / 0 | **410 / 0 / 0, finished on 27 December (D124); one test corrected and repeated** |
 
 For orientation only, not of the release commit: main before the merge ffcb6435 (00b6802d, 26 December) passed 1246 tests of the processor and 407 in emulation, 0 failed.
 
@@ -63,18 +64,18 @@ From the logs of 0.15 (RTX 4090, 24 and 25 December), and estimates where there 
 ## 4. The release integration test
 
 The references are those of D128: twelve new values, from the run of 2b363c1f on 26 December (`benchmarks/regression/logs/20261226_142444_2b363c1f.log`; its exit status is 101, because it compared with the old ones). They changed on purpose: the repaired path of the holes (D110), and waves and worldtubes read on 48 rings (D111, D113).
-The start data were repaired after that run (D129), and by rounding only. **Whether all quantities meet their references on the release commit: open.**
+The start data were repaired after that run (D129), and by rounding only. All 37 quantities meet their references on 9118ed33 (`benchmarks/regression/logs/release_0.16.0.log`).
 
 ## 5. The lists of the interface
 
 | Check | Command | Result |
 |---|---|---|
-| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` | open |
+| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` | as recorded (26 December, 23:33) |
 | The core and the facade without `internals` | the automatic checks | run on the tag |
 
 ## 6. What has not run with 0.16
 
-- **An AMD card** (D124), and so no run on two computers either.
+- **No run on two computers.** (The GPU tests on an AMD card, open at the release, finished on 27 December: D124.)
 - **Several real cards in one computer with the release commit.** The runs on up to four A100 cards (25 and 26 December: `benchmarks/runs/several_cards`, `covered_pair`, `direct_copies`) were made on commits before it.
 - `outer_edge` and `join_order` on several real cards: in emulation only.
 

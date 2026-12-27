@@ -35,6 +35,10 @@ All notable changes are recorded here. The format follows
 - **`roemer check --full FILE`** prints the run file with every default written out. The output of a run holds the same text (`run_file_full`), its settings (`settings`) and the checksums of the files it read (`inputs`).
 - **Every mistake of a run file is told at once,** each with its key.
 - **`roemer check` reads a file whose data or table are not on this computer,** checks the rest and names what it did not check. `roemer run` refuses such a file before anything is computed.
+- **`[neutrinos] nucleon_blocking = "both"`: both nucleons slow the beta processes in dense matter,** for the leakage and for M1, on the processor and on cards. The published formulas (Ruffert et al. 1996, A13 and A14) count the final
+  states of protons and neutrons; the program counted one of them, a known limitation since 0.10. The degeneracies are those of an ideal gas with the nucleons' densities (Ardevol-Pulpillo et al. 2019). The default is `"one"`, for every version of `defaults`.
+  - *What changes:* nothing without the key. With it, at 10¹⁴ g/cm³, 10 MeV and Y_e = 0.1, the emission of electron neutrinos and the absorption of electron antineutrinos fall to a third; the reverse two rise by 4 % with the SFHo table (`verification/neutrino-blocking`). It has not run in a merger.
+  - *Library:* `Leakage::both_nucleons`; code that lists every field of `Leakage` needs it.
 - **`[checkpoint] minutes`:** the time between two checkpoints, 15 by default, also for generalized harmonic and scalar–Gauss–Bonnet runs (they had 30).
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 
@@ -60,7 +64,36 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On AMD cards it takes about as long as before, for black holes on several of them up to one and a half times as long, but only once: the compiler keeps the result.
   - *Library:* a matter model for cards is written as before.
 
+## [0.16.1] — 2026-12-27
+
+**New names for the crates.** The libraries of Roemer are `roemer-core` and `roemer-gpu` on crates.io, and `roemer cluster` is part of the crate `roemer`. No result and no run file changes.
+
+### Changed
+- **Breaking, for Rust programs that use the library: new crate names.** In `Cargo.toml` write
+  - `roemer-core` for `numerical-relativity`,
+  - `roemer-gpu` for `numerical-relativity-gpu`.
+  The names in Rust code stay: `numerical_relativity::…` and `numerical_relativity_gpu::…`. A program that depends on `roemer` needs no change.
+- **The crate `numerical-relativity-cluster` is gone;** its code is in `roemer` (feature `cluster`, on by default). `roemer cluster` works as before. The scripts for a private network are in `tools/vpn/`.
+- The Python packages keep their names.
+
+### Added
+- **The program for AMD cards in one command:** `cargo install roemer --features hip`. Without the feature the program uses NVIDIA cards or the processor, as before. Until now only the library had this feature and the guide did not say how to build the program with it.
+
+## [0.16.0] — 2026-12-26
+
+**Repairs of silent faults, and waves read on enough points.** Faults that gave wrong numbers without a message are repaired: waves were read on too few points, the recorded path of a black hole ran ahead of it,
+some boson and Proca stars were wrong, and the start of a run was wrong at the edges of its boxes. NVIDIA cards joined by NVLink copy directly to each other, and a run can start from a spinning black hole of FUKA 3.0.
+All 410 GPU tests pass on an AMD card; one of them needed a correction of the test itself.
+
 ### Fixed
+- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
+  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
+  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
+    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
+  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
+  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
+    A solve takes as long as before.
+  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
   - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,
@@ -213,8 +246,8 @@ All notable changes are recorded here. The format follows
   - *What to do:* keep the edge well away from the star, if you can farther than a signal from it travels in the time that matters; refinement boxes make that cheap. Compare two sizes of the box.
   - *Where the numbers come from:* a development version that couples the fluid to the spacetime more accurately than 0.16 does. The conditions at the edge are the same in both; how large the drift is in 0.16 itself has not been measured.
 - **Several cards.** Black holes, stars of fluid, boson and Proca stars and cosmological runs have now run on up to four NVIDIA A100 cards in one computer (Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only.
-  One comparison, neutrino transport with a magnetic field on four cards, has not been completed. The time that `roemer check` predicts was 23 and 30 % too short for a single large box; for stars and universes there is no comparison to go by.
-- **Tests on an AMD card are those of 0.15.0** (RX 9070 XT, 377 tests, all passed). They have not been repeated with this version.
+  One comparison, neutrino transport with a magnetic field on four cards, has not been completed. The time that `roemer check` predicts was 23 and 30 % too short for a single large box; for a universe it is 5 % too long (192³ and 256³ points on one RTX 4090); for stars there is no comparison to go by.
+- **One GPU test of this version is wrong.** All 410 have run on an AMD card (RX 9070 XT, 26 and 27 December): 409 passed. `whoever_is_left_ends_within_15_seconds` waits for a message between two computers that its run no longer sends, since black holes are followed second order in time. With one hole started elsewhere it passes on that card too; the program is right, and the corrected test comes with 0.17.
 - **Head-on collisions of black holes read near the hole give too much energy.** Read from r = 25 to 45 M the radiated energy lies 2.8 to 4.4 % above the published one, from r = 40 to 60 M within 1 %, for equal holes and for a mass ratio of 1/2 (Sperhake et al. 2011).
   This replaces the entry of 0.15.0: both collisions now agree with the paper, and the excess belongs mostly to the near spheres.
 - **Gravitational waves of a universe with strong density waves need a fine grid, and the program does not warn.** At an amplitude of 0.01 the peak of the spectrum is 24 % too low with 256³ points; with 512³ it is 4.2 % above the published value and the total strength 0.9 % (Ning et al. 2026;
@@ -226,7 +259,9 @@ All notable changes are recorded here. The format follows
 - **What 0.15.0 lists as known limitations still holds,** except for its boson and Proca stars, the head-on collision, the waves of a universe and the several cards above. The repair of the drift of a star at rest that was planned for 0.16 is not in this version.
 - **Neutrino rates in very dense matter are partly too large, without a message**, in every release with neutrinos (0.10 to 0.15) and still. The beta processes count the degeneracy of one of the two nucleons where the published formulas (Ruffert et al. 1996, A13 and A14) count both.
   Estimated for two simplified merger remnants: total energy lost 2 to 4 % off, electron antineutrinos 1 to 8 % too low, net lepton number up to 28 % off. A repair is planned for 0.17 (guide, known limitations).
-- **What ran on a real card with this version:** TO FILL (RTX 4090). The whole record: `benchmarks/release_records/0.16.0.json`.
+- **What ran on a real card with this version:** on RTX 4090s, at git bcd4dea2: the regression tests (23), whole run files on both devices (6), the card tests of the options and of what is new (48), and the GPU tests that measure times or the planner (44).
+  At git 9118ed33, which differs only in the linear system's image for its observers: the rest of the GPU suite with its ignored tests (239 passed; one of them, the linear system beside the processor, found that last fault and passed with the repair) and the release integration test (37 quantities within tolerance; log `benchmarks/regression/logs/release_0.16.0.log`).
+  On an RX 9070 XT, after the release: all 410 GPU tests, one of them with the test itself corrected. The whole record: `benchmarks/release_records/0.16.0.json`.
 
 ## [0.15.0] — 2026-12-25
 

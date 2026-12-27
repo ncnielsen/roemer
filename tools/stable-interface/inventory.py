@@ -33,11 +33,11 @@ import sys
 from pathlib import Path
 
 CRATES = [
-    ("numerical-relativity", "solver", []),
-    ("numerical-relativity-gpu", "gpu", []),
+    ("roemer-core", "solver", []),
+    ("roemer-gpu", "gpu", []),
     ("roemer", "roemer", []),
-    ("numerical-relativity-cluster", "cluster", []),
 ]
+LIB = {"roemer-core": "numerical_relativity", "roemer-gpu": "numerical_relativity_gpu", "roemer": "roemer"}  # names in Rust code
 STR = r'"((?:[^"\\]|\\.)*)"'
 
 
@@ -77,8 +77,8 @@ def run_files(root):
 
 def program(root):
     lines = set()
-    for rel, text in sources(root, "roemer/src", "cluster/src", "solver/src/cce", "solver/src", "gpu/src"):
-        if rel in ("roemer/src/cli.rs", "cluster/src/lib.rs", "solver/src/cce/cli.rs"):
+    for rel, text in sources(root, "roemer/src", "solver/src/cce", "solver/src", "gpu/src"):
+        if rel in ("roemer/src/cli.rs", "roemer/src/cluster.rs", "solver/src/cce/cli.rs"):
             for o in re.findall(r'(?<![\w])"(--[a-z][\w-]*)"', text):
                 lines.add(f"option   {rel}: {o}")
             for c in re.findall(r'cmd == "([\w-]+)"', text) + re.findall(r'^        "([a-z]+)" => \{', text.split("match cmd.as_str()")[-1], re.M):
@@ -339,7 +339,7 @@ def rust(root, jobs):
             continue
         cmd = ["cargo", "rustdoc", "-q", "-j", str(jobs), "--lib", "-p", crate, *features, "--", "-Z", "unstable-options", "--output-format", "json", "--cap-lints", "allow"]
         subprocess.run(cmd, cwd=root, env=env, check=True)
-        doc = Doc(json.loads((target / "doc" / (crate.replace("-", "_") + ".json")).read_text()))
+        doc = Doc(json.loads((target / "doc" / (LIB[crate] + ".json")).read_text()))
         doc.walk(int(doc.root), "", frozenset())
         doc.shown_by_use()
         lines += [f"{crate}: {x}" for x in sorted(doc.lines)]

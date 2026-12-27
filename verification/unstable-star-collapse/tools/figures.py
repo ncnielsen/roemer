@@ -4,7 +4,7 @@
     python3 -I verification/unstable-star-collapse/tools/figures.py OUT_DIR
 
 Reads the HDF5 outputs in results/ through the package's `h5dump` example (build it first:
-`cargo build --release -p numerical-relativity --example h5dump`). Colours: the categorical slots 1-3 of the
+`cargo build --release -p roemer-core --example h5dump`). Colours: the categorical slots 1-3 of the
 dataviz reference palette (validated for colour-vision deficiency); every series is labelled directly.
 """
 import os

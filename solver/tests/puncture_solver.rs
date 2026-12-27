@@ -1,7 +1,7 @@
 //! Run files with one or two moving or spinning punctures that do not say how their data are solved: the solution is the spectral one, whatever
 //! the grid; a checkpoint begun with finite differences goes on, and is branched only when the file names them.
 //!
-//! `cargo test --release -p numerical-relativity --test puncture_solver -- --nocapture`
+//! `cargo test --release -p roemer-core --test puncture_solver -- --nocapture`
 
 #[path = "common/equality.rs"]
 mod equality;

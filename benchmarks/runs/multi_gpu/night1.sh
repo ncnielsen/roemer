@@ -38,7 +38,7 @@ fi
 program=${PROGRAM:-}
 if [ -z "$program" ]; then
     say "building"
-    if ! timeout -k 30 45m cargo build --offline --release -p numerical-relativity-gpu --example decomposition_speed > "$out/build.log" 2>&1; then
+    if ! timeout -k 30 45m cargo build --offline --release -p roemer-gpu --example decomposition_speed > "$out/build.log" 2>&1; then
         say "the build failed: $out/build.log"
         exit 2
     fi

@@ -301,6 +301,7 @@ key      main [neutrinos] initial: "zero" or "equilibrium"; default `"zero"`; on
 key      main [neutrinos] initial_sweeps: a whole number ≥ 0; default `2048`; only with `scheme` = `"leakage"`
 key      main [neutrinos] initial_tolerance: a number > 0; default `1e-8`; only with `scheme` = `"leakage"`
 key      main [neutrinos] iterations: a whole number ≥ 1; default `30`; only with `scheme` = `"m1"`
+key      main [neutrinos] nucleon_blocking: "one" or "both"; default `"one"`; only with `scheme` = `"leakage"` or `"m1"`
 key      main [neutrinos] opacity_correction: true or false; default `true`; only with `scheme` = `"m1"`
 key      main [neutrinos] processes: a list of "beta", "pair", "plasmon" or "bremsstrahlung"; default all four; only with `scheme` = `"leakage"` or `"m1"`
 key      main [neutrinos] scheme: "leakage" or "m1"; default required

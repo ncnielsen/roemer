@@ -1,5 +1,5 @@
 //! The long comparisons of stars in blocks with one card. They run before every merge that touches `gpu/src/multi` or a star's kernels,
-//! and before every release: `cargo test --release -p numerical-relativity-gpu --features emulate --lib star::tests::before_a_merge -- --ignored`.
+//! and before every release: `cargo test --release -p roemer-gpu --features emulate --lib star::tests::before_a_merge -- --ignored`.
 
 use super::*;
 

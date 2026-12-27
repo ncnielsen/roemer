@@ -2,7 +2,7 @@
 //! cases give the digests recorded on the processor (N-c of `plan_multi_gpu.md`, 4k), and when a side dies or the cable stops
 //! passing anything the other ends within 15 seconds and the last checkpoint resumes to the recorded digest (N-d).
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test golden_computers`
+//! `cargo test --release -p roemer-gpu --features emulate --test golden_computers`
 
 #[path = "../../solver/tests/golden/mod.rs"]
 #[allow(dead_code)]

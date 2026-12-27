@@ -3,7 +3,7 @@
 //! out does not; a checkpoint of a run without the key is not resumed with it, nor the other way round, but may be branched, unless a box
 //! has no room. And what is refused.
 //!
-//! `cargo test --release -p numerical-relativity --test join_order_runs -- --nocapture`
+//! `cargo test --release -p roemer-core --test join_order_runs -- --nocapture`
 
 #[path = "common/equality.rs"]
 mod equality;

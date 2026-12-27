@@ -26,6 +26,7 @@ sweeps = 1
 initial_sweeps = 2048
 initial_tolerance = 1e-8
 diffusion_factor = 6.0
+nucleon_blocking = "both"
 [gauge]
 eta = 2.0  # the default of 0.16, written out
 [evolution]

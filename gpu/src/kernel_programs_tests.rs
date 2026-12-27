@@ -2,7 +2,7 @@
 //! a named architecture on any computer that has AMD's run-time compiler. A change to a kernel that only AMD's
 //! compiler refuses, or that would run wrongly there without a message, shows here and not first on a card:
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features hip kernel_programs -- --nocapture`
+//! `cargo test --release -p roemer-gpu --features hip kernel_programs -- --nocapture`
 //!
 //! The compiler needs no installation: `gpu/amd/README.md` says how to unpack it into a folder. Without it the test says so
 //! and passes (`NR_REQUIRE_HIPRTC=1` makes that an error). `NR_HIP_ARCHS` names the architectures (default gfx1201, RDNA 4);

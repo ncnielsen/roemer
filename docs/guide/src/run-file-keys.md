@@ -633,6 +633,7 @@ Neutrinos: leakage or M1 transport (a tabulated equation of state).
 |---|---|---|---|---|
 | `scheme` | "leakage" or "m1" | required |  | leakage, or the two-moment transport (M1) |
 | `processes` | a list of "beta", "pair", "plasmon" or "bremsstrahlung" | all four |  | the reactions counted. Only with `scheme` = `"leakage"` or `"m1"` |
+| `nucleon_blocking` | "one" or "both" | `"one"` |  | the beta processes are slowed by the final states of one nucleon, or of both, as Ruffert et al. 1996 have it (A13, A14). Only with `scheme` = `"leakage"` or `"m1"` |
 | `sweeps` | a whole number ≥ 1 | `1` |  | optical-depth sweeps per box step. Only with `scheme` = `"leakage"` |
 | `initial_sweeps` | a whole number ≥ 0 | `2048` |  | at most this many sweeps at the start. Only with `scheme` = `"leakage"` |
 | `initial_tolerance` | a number > 0 | `1e-8` |  | the sweeps at the start end when the relative change is below this. Only with `scheme` = `"leakage"` |

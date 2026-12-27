@@ -104,7 +104,7 @@ these values once the scalar has settled.
 Validated against East & Ripley 2021 (Fig. 2: the scalar averaged over the horizon, λ = 0.07M², spins 0 and 0.7M),
 within the pass mark fixed before the runs but without an error bar. Results:
 [Beyond general relativity](https://numericalsolution.com/verification/beyond-gr.html). The tests are in
-`solver/src/spacetime/sgb/` (`cargo test --release -p numerical-relativity sgb::`).
+`solver/src/spacetime/sgb/` (`cargo test --release -p roemer-core sgb::`).
 
 ## What to check in your own run
 
