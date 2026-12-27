@@ -34,7 +34,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 #[test]
 fn a_run_says_once_which_horizon_is_too_coarse_also_after_a_resume() {
     let dir = scratch("once");
-    let text = hole(0.25, &format!("{}{}", observer("level = 2\n"), observer("")));
+    let text = hole(0.25, &format!("{}{}", observer("name = \"horizon_1\"\nlevel = 2\n"), observer("name = \"horizon_2\"\n")));
     let (straight, lines) = run(&text, "straight", &dir, None);
     println!("{lines:#?}\n{:?}", straight.attrs().filter(|a| a.0.starts_with("horizon")).collect::<Vec<_>>());
     let coarse: Vec<_> = lines.iter().filter(|l| l.contains("cells of level")).collect();

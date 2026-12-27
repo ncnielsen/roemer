@@ -1094,7 +1094,7 @@ mod tests {
         let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().device.cards;
         assert_eq!(cards(None).which, Which::Count(2));
         assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
-        let universe = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[device]\nkind = \"gpu\"\n";
+        let universe = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n";
         assert_eq!(with_cards(parse(universe).unwrap(), &gpus("2"), &None).unwrap().device.cards.which, Which::Count(2));
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
         assert!(with_cards(cpu.clone(), &gpus("2"), &None).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));

@@ -57,9 +57,12 @@ fn largest(v: &[f64]) -> f64 {
     departure(v, 0.0)
 }
 
-/// A black hole at rest in the Z4 family: the mass of its horizon stays that of the puncture, and the Hamiltonian constraint outside
+const TIME: &str = "t_end = 0.4\n";
+const DAMPING: &str = "[evolution.damping]\nkappa1 = 0.02\n";
+
+/// A black hole at rest: the mass of its horizon stays that of the puncture, and the Hamiltonian constraint outside
 /// stays small (the gauge starts with lapse 1 and moves fast on a grid of five cells per horizon radius).
-fn puncture(name: &str, formulation: &str) {
+fn puncture(name: &str, evolution: &str) {
     let out = run(
         System::Common,
         name,
@@ -79,10 +82,7 @@ position = [0.05, 0.05, 0.05]
 [gauge]
 eta = 2.0
 [evolution]
-{formulation}t_end = 0.4
-[evolution.damping]
-kappa1 = 0.02
-[[observe]]
+{evolution}[[observe]]
 kind = "horizon"
 every = 0.2
 body = 1
@@ -101,17 +101,17 @@ r_in = 1.2
 
 #[test]
 fn a_hole_at_rest_in_z4c() {
-    puncture("z4c", "");
+    puncture("z4c", &format!("{TIME}{DAMPING}"));
 }
 
 #[test]
 fn a_hole_at_rest_in_ccz4() {
-    puncture("ccz4", "formulation = \"ccz4\"\n");
+    puncture("ccz4", &format!("formulation = \"ccz4\"\n{TIME}{DAMPING}"));
 }
 
 #[test]
 fn a_hole_at_rest_in_bssn() {
-    puncture("bssn", "formulation = \"bssn\"\n");
+    puncture("bssn", &format!("formulation = \"bssn\"\n{TIME}"));
 }
 
 /// The hole's exact solution stands still: after 10 M the mass of its horizon has changed by less than 5e-4 and the gauge constraint stays
@@ -294,6 +294,8 @@ kind = "flrw"
 h0 = 5.0
 [evolution]
 t_end = 0.3
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "flrw"
 every = 0.05

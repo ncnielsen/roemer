@@ -437,7 +437,7 @@ mod tests {
             println!("GF33 skipped: no GPU device");
             return;
         }
-        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
         let cpu = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu = numerical_relativity::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf33_{}", std::process::id()));

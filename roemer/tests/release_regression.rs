@@ -731,7 +731,7 @@ fn plumbing_on_a_tiny_cpu_run() {
         system = \"vacuum\"\n\
         [grid]\n\
         spacing = 0.4\n\
-        points = 17\n\
+        points = 25\n\
         levels = 3\n\
         [initial_data]\n\
         kind = \"punctures\"\n\

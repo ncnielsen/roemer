@@ -110,7 +110,7 @@ every = 0.4
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 6.0
+radius = 4.5
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_boson_{}", std::process::id()));
     let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();

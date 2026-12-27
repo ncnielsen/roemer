@@ -15,7 +15,8 @@ const GAUGE: CosmoGauge = CosmoGauge { h0: 10.0, mu_l: 4.0 };
 
 /// h0 = 10 on 10³ points of a box of side 2π.
 fn flrw(c_h: f64, t_end: f64, formulation: &str) -> String {
-    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\nhubble_courant = {c_h}\n[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
+    let damping = if formulation == "bssn" { "" } else { "[evolution.damping]\nkappa1 = 0.02\n" };
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\nhubble_courant = {c_h}\n{damping}[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
 }
 
 /// Mark 1: the one point is the grid's homogeneous universe.

@@ -49,7 +49,7 @@ fn each_warning_names_its_numbers() {
     // the weight answers the second and not the first
     assert_only(&hole(0.8, &format!("dissipation = 0.5\n{WEIGHT}")), &[cells]);
     // adaptive boxes: the finest level there can be
-    assert_only(&file("points = 33\nlevels = 3\n[grid.adaptive]\nevery = 2\ncriterion = \"lapse_gradient\"\nthreshold = 0.05", 0.8, ""), &[&["at most 6.4"]]);
+    assert_only(&file("points = 33\nlevels = 3\n[grid.adaptive]\nevery_steps = 2\ncriterion = \"lapse_gradient\"\nthreshold = 0.05", 0.8, ""), &[&["at most 6.4"]]);
 }
 
 /// Two holes on one centred box per level: one lies outside the finest box, and its own spacing counts. The same for `xcts`.

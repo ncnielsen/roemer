@@ -161,7 +161,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
     go("b", None);
     let read = |d: &str| RunOutput::read(&dir.join(d).join("star.h5")).unwrap();
     let (a, b) = (read("a"), read("b"));
-    let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("direct").unwrap().rows);
+    let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("test:direct").unwrap().rows);
     println!("{tag}: {rows:?}\n{direct:?}");
     assert_eq!((rows.len(), direct.len()), (9, 9));
     for (r, d) in rows.iter().zip(direct) {

@@ -172,6 +172,8 @@ seed = 4
 t_end = 0.3
 dissipation = 0.02
 formulation = "z4c"
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]

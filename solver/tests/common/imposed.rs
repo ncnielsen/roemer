@@ -26,6 +26,9 @@ impl File {
     /// The same run in Z4c with the metric's Γ in the Ricci tensor (`[evolution] ricci_gamma`), and without the constraints imposed.
     pub fn with_the_metrics_gamma(mut self) -> File {
         self.text = self.text.replace(KEY, "ricci_gamma = \"from_metric\"\n").lines().filter(|l| !l.starts_with("formulation = ")).map(|l| format!("{l}\n")).collect();
+        if !self.text.contains(DAMPING) {
+            self.text += DAMPING;
+        }
         self
     }
 
@@ -40,7 +43,9 @@ impl File {
 const DAMPING: &str = "[evolution.damping]\nkappa1 = 0.02\n";
 
 fn file(name: &'static str, body: &str, state: &'static str, fields: usize) -> File {
-    let text = format!("format = 4\ndefaults = \"0.16\"\n{}\n{DAMPING}[checkpoint]\nkeep_last = true\n", body.trim().replace("KEY\n", KEY));
+    // (BSSN has no constraint damping)
+    let damping = if body.contains("\"bssn\"") { "" } else { DAMPING };
+    let text = format!("format = 4\ndefaults = \"0.16\"\n{}\n{damping}[checkpoint]\nkeep_last = true\n", body.trim().replace("KEY\n", KEY));
     assert!(text.contains(KEY));
     File { name, text, state, fields }
 }
@@ -225,7 +230,7 @@ spacing = 0.8
 points = 29
 levels = 3
 [grid.adaptive]
-every = 2
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
