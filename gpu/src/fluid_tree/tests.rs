@@ -1901,6 +1901,38 @@ pub(crate) fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, 
     f
 }
 
+/// Both nucleons' final states in the beta processes (`nucleon_blocking = "both"`): the hot star on two levels, coupled to
+/// Z4c, with leakage and with M1: every value equals the processor's after every coarse step, and Y_e is not that of a run
+/// with one nucleon blocked.
+#[test]
+fn gpu_neutrinos_with_both_nucleons_blocked_match_cpu() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::hydro::m1::{Initial, M1};
+    use numerical_relativity::hydro::neutrinos::Leakage;
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(25, 0.35, [0.0; 3])]];
+    for m1 in [false, true] {
+        let star = |both_nucleons: bool| {
+            let rates = Leakage { both_nucleons, ..Default::default() };
+            if m1 { hot_m1_star(&boxes, false, M1 { rates, initial: Initial::Equilibrium, ..Default::default() }) } else { hot_leaking_star(&boxes, false, rates) }
+        };
+        let (mut cpu, mut mirror, mut one) = (star(true), star(true), star(false));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..2 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            one.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let other = cpu.fluids.iter().flatten().zip(one.fluids.iter().flatten()).flat_map(|(a, b)| a.ye.iter().zip(&b.ye)).filter(|(a, b)| a != b).count();
+        println!("hot star, both nucleons blocked, {}, 2 levels, 2 coarse steps: 0 of {total} values differ; Y_e differs from the run with one in {other} cells", if m1 { "M1" } else { "leakage" });
+        assert!(other > 0);
+    }
+}
+
 /// GF25 (roadmap 0.10): the M1 transport on one level: the hot star on one box (h = 0.7), coupled to Z4c (the
 /// radiation's stress-energy in the source) and Cowling, from radiation in equilibrium (Minerbo) and from none
 /// (Eddington): after every step every value (spacetime, fluid, D Y_e, Y_e, T, the 15 radiation values and 3 χ of

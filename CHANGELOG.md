@@ -35,6 +35,10 @@ All notable changes are recorded here. The format follows
 - **`roemer check --full FILE`** prints the run file with every default written out. The output of a run holds the same text (`run_file_full`), its settings (`settings`) and the checksums of the files it read (`inputs`).
 - **Every mistake of a run file is told at once,** each with its key.
 - **`roemer check` reads a file whose data or table are not on this computer,** checks the rest and names what it did not check. `roemer run` refuses such a file before anything is computed.
+- **`[neutrinos] nucleon_blocking = "both"`: both nucleons slow the beta processes in dense matter,** for the leakage and for M1, on the processor and on cards. The published formulas (Ruffert et al. 1996, A13 and A14) count the final
+  states of protons and neutrons; the program counted one of them, a known limitation since 0.10. The degeneracies are those of an ideal gas with the nucleons' densities (Ardevol-Pulpillo et al. 2019). The default is `"one"`, for every version of `defaults`.
+  - *What changes:* nothing without the key. With it, at 10¹⁴ g/cm³, 10 MeV and Y_e = 0.1, the emission of electron neutrinos and the absorption of electron antineutrinos fall to a third; the reverse two rise by 4 % with the SFHo table (`verification/neutrino-blocking`). It has not run in a merger.
+  - *Library:* `Leakage::both_nucleons`; code that lists every field of `Leakage` needs it.
 - **`[checkpoint] minutes`:** the time between two checkpoints, 15 by default, also for generalized harmonic and scalar–Gauss–Bonnet runs (they had 30).
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 

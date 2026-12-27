@@ -150,9 +150,10 @@ EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
         v
     }
 
-    fn params(closure: ClosureKind) -> Vec<f64> {
+    fn params(closure: ClosureKind, both_nucleons: bool) -> Vec<f64> {
         let t = leak_table();
-        M1 { closure, ..Default::default() }.params((t.data[numerical_relativity::hydro::eos::tabulated::H_Z0], t.data[numerical_relativity::hydro::eos::tabulated::H_ZL]))
+        let rates = numerical_relativity::hydro::neutrinos::Leakage { both_nucleons, ..Default::default() };
+        M1 { closure, rates, ..Default::default() }.params((t.data[numerical_relativity::hydro::eos::tabulated::H_Z0], t.data[numerical_relativity::hydro::eos::tabulated::H_ZL]))
     }
 
     fn hex(v: f64) -> String {
@@ -219,8 +220,8 @@ int main() {
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         let xs = inputs();
         let (mut differ, mut total, mut fallbacks, mut failures) = (0, 0, 0, 0);
-        for closure in [ClosureKind::Minerbo, ClosureKind::Eddington] {
-            let p = params(closure);
+        for (closure, both) in [(ClosureKind::Minerbo, false), (ClosureKind::Eddington, false), (ClosureKind::Minerbo, true)] {
+            let p = params(closure, both);
             let tb = &leak_table().data;
             let mut stdin = format!("{} ", tb.len());
             stdin += &tb.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
@@ -251,8 +252,8 @@ int main() {
                 }
             }
         }
-        println!("GF24 (C++): {total} values of the M1 device functions compiled as C++ (-ffp-contract=off) at {} states, Minerbo and Eddington ({fallbacks} implicit solves fell back to chi = 1/3, {failures} failed with it too), {differ} differ from the Rust", xs.len());
-        assert_eq!(total, 2 * EVAL_OUT * xs.len());
+        println!("GF24 (C++): {total} values of the M1 device functions compiled as C++ (-ffp-contract=off) at {} states, Minerbo, Eddington, and Minerbo with both nucleons blocked ({fallbacks} implicit solves fell back to chi = 1/3, {failures} failed with it too), {differ} differ from the Rust", xs.len());
+        assert_eq!(total, 3 * EVAL_OUT * xs.len());
         assert_eq!(differ, 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -284,8 +285,8 @@ int main() {
         let flat: Vec<f64> = xs.iter().flatten().copied().collect();
         let din = gpu.stream.clone_htod(&flat).unwrap();
         let mut differ = 0;
-        for closure in [ClosureKind::Minerbo, ClosureKind::Eddington] {
-            let p = params(closure);
+        for (closure, both) in [(ClosureKind::Minerbo, false), (ClosureKind::Eddington, false), (ClosureKind::Minerbo, true)] {
+            let p = params(closure, both);
             let dp = upload_params(&gpu, &p).unwrap();
             let mut dout = gpu.stream.alloc_zeros::<f64>(EVAL_OUT * xs.len()).unwrap();
             let n = xs.len() as i32;
@@ -305,7 +306,7 @@ int main() {
                 }
             }
         }
-        println!("GF24: {} values of the M1 device functions on the GPU ({}), {differ} differ from the processor", 2 * EVAL_OUT * xs.len(), crate::device::BACKEND);
+        println!("GF24: {} values of the M1 device functions on the GPU ({}), {differ} differ from the processor", 3 * EVAL_OUT * xs.len(), crate::device::BACKEND);
         assert_eq!(differ, 0);
     }
 }

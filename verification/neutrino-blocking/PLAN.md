@@ -41,7 +41,7 @@ So the degeneracies of the neutrinos (A5) and the factors of scattering (A8) sta
 | 4 | Not degenerate | the factors tend to 1 − Y_e and Y_e. The missing part is n_p/(2^{3/2} n_Q) for neutrons and n_n/(2^{3/2} n_Q) for protons, n_Q = 4π Γ(3/2)/(hc)³ (2 m c² T)^{3/2}, to 1 % where it is below 10⁻³. All rates and opacities equal today's to twice that part |
 | 5 | Strongly degenerate | for Y_e < ½, Y_np → 1 − 2 Y_e and Y_pn → (1 − 2 Y_e) exp(η_p − η_n), to 10⁻⁶ where η_n − η_p > 20; for Y_e > ½ the reverse |
 | 6 | Bounds and symmetry | 0 ≤ Y_np ≤ 1 − Y_e, 0 ≤ Y_pn ≤ Y_e, and Y_np(Y_e) = Y_pn(1 − Y_e) to 10⁻⁹ |
-| 7 | Balance of emission and absorption | Y_pn/Y_np = exp(η_p − η_n) to 10⁻¹² (relation C11 of ILEAS), at every state of 3 above 10⁻²⁰⁰. Today it does not hold; by how much is told. With M1, η = κ_a B to the last bit, as before |
+| 7 | Balance of emission and absorption | Y_pn/Y_np = exp(η_p − η_n) to 10⁻¹² (the relation of ξ_np and ξ_pn in appendix C of ILEAS), at every state of 3 above 10⁻²⁰⁰. Today it does not hold; by how much is told. With M1, η = κ_a B to the last bit, as before |
 | 8 | A paper's formula with 50 digits | the stored reference points of the leakage in degenerate matter hold both factors, with degeneracies that are given. A13 and A14 as programmed, at those degeneracies, times today's rates: the opacities and rates that today are left out agree to 10⁻¹¹ |
 | 9 | All rates | against Ruffert et al. written out a second time, with both factors by the quadrature of 3: below 10⁻⁷ |
 | 10 | Processor and card | the device functions of the leakage and of M1 as C++ and as emulated kernels: no bit differs, for both values of the switch. Hot stars with leakage and with M1 on two levels, emulated, with `"both"`: no value differs |

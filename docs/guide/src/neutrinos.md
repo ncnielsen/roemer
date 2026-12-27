@@ -40,7 +40,7 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
 - **Species**: ν_e, ν̄_e, and ν_x standing for each of ν_μ, ν̄_μ, ν_τ, ν̄_τ (the matter loses four times ν_x's
   energy).
 - **Emission**: β-processes (electron capture on protons, positron capture on neutrons), e⁺e⁻ pair annihilation,
-  transverse plasmon decay (Ruffert et al. B1–B17), and bremsstrahlung, each with its Pauli blocking factors, except that the beta processes count the degeneracy of one nucleon only ([known limitations](validation.md#neutrino-blocking)).
+  transverse plasmon decay (Ruffert et al. B1–B17), and bremsstrahlung, each with its Pauli blocking factors. By default the beta processes count the degeneracy of one nucleon only ([known limitations](validation.md#neutrino-blocking)); `nucleon_blocking = "both"` counts [both](#both-nucleons-in-degenerate-matter).
   The neutrinos' degeneracy goes from β-equilibrium in opaque matter to zero in transparent matter as
   1 − e^{−τ} (Ruffert et al. A3–A5).
 - **Opacities**: scattering on free nucleons and absorption of ν_e on neutrons and ν̄_e on protons, averaged over
@@ -57,6 +57,28 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
 top of the source, `solver/src/hydro/neutrinos.rs`.
+
+## Both nucleons in degenerate matter
+
+In dense matter protons and neutrons are degenerate, and a reaction that turns one into the other finds many of the final states
+taken. Ruffert et al. slow the beta processes for both nucleons (A13 and A14):
+
+Y_np = (2Y_e − 1)/(e^{η_p − η_n} − 1) for the absorption of ν_e and the emission of ν̄_e,   Y_pn = e^{η_p − η_n} Y_np for the absorption of ν̄_e and the emission of ν_e.
+
+```toml
+[neutrinos]
+scheme = "leakage"           # or "m1"
+nucleon_blocking = "both"    # default "one"
+```
+
+- **`"one"`** uses A13 for Y_e < ½ and A14 for Y_e > ½, with the degeneracies of the table, and leaves the other factor at the free fraction (Y_e or 1 − Y_e). In dense matter with Y_e < ½
+  the emission of ν_e and the absorption of ν̄_e are then too large, and what the table's degeneracies slow is too small by some per cent.
+- **`"both"`** uses both at every Y_e. The degeneracies are those of an ideal gas with the nucleons' densities, after Ardevol-Pulpillo et al. 2019 (ILEAS, arXiv:1808.00006, B4 to B6): those of a table hold
+  the nucleons' interaction, and with them the factors can become negative or larger than the free fractions. In dilute matter both factors tend to the free fractions. Those of `"one"` do so only as far as the table's nucleons are an ideal gas there: with SFHo at 10¹⁰ g/cm³ and 2 MeV its Y_np is 6 % smaller.
+  Both nucleons have one mass, the mean of the two; the formulas hold for equal masses only.
+
+The key acts on the leakage and on M1, which takes its opacities from the same rates. The degeneracies of the neutrinos and the factors of scattering are the same with both choices. Without `"beta"` among the
+`processes` the key is refused. `"both"` has been tested against the formulas and in small runs, not in a merger. The numbers: `verification/neutrino-blocking` in the repository.
 
 ## How it couples to the fluid and the spacetime
 
