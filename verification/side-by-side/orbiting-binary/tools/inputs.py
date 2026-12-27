@@ -95,7 +95,7 @@ dt = 40.0
 
 
 if __name__ == "__main__":
-    folder, end = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 275.0
+    folder, end = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 300.0
     for run, n in RUNS.items():
         d = os.path.join(folder, run); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "t.inp"), "w").write(text(n, end))

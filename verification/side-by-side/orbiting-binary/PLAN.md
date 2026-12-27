@@ -48,3 +48,8 @@ Beside it: the phase against the catalogue over time for both (figure), the hole
 
 ## 8. Cost and order
 Estimated: coarse 2.6·10¹⁰ point updates, medium some 10¹¹, at 0.7 to 1·10⁶ a second on the quiet processor: **7 to 10 and 28 to 40 hours**. Coarse first and read at once. After the third spinning-hole runs and behind the suites, 16 threads, nice 19; checkpoints every 40 M. Watchdog of 60 hours a run. Each run once; no setting is tuned.
+
+## 9. A mistake of the plan, found with the coarse run, 27 December, 17:00, before the medium run
+The coarse run ended by itself at t = 275 after 9.9 hours. Read at r = 70 it seemed to miss the catalogue by 1.2·10⁻², at r = 50 by 2.7·10⁻³. **The record is too short for the reading at r = 70:** the judge fades the last 30 M of a record, here from 242 M on, and the window reaches to 269 M. Our own `fine`, cut at 275 and read in the same way, gives 1.24·10⁻² too, instead of 2.24·10⁻³. The end was my choice and I did not check it against the fading.
+**Repaired by longer records, not by another reading:** the coarse run goes on from its last state to t = 300, where ours ends, and the medium run (not started) goes to 300 from the outset. The judge and the rules are unchanged. The medium run gets about 9 % longer.
+**What r = 50 says already,** where the fading does not reach the peak (coarse grid alone, so no verdict): theirs misses the catalogue by 2.66·10⁻³, ours by 2.20·10⁻³, and the two codes differ from each other by 2.0·10⁻⁴.
