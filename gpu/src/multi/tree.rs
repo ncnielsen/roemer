@@ -947,7 +947,7 @@ impl BlockedTree {
 
     /// The bytes of all arrays it holds on each card of this computer, added up from their lengths.
     pub fn held(&self) -> Vec<u64> {
-        use crate::step::bytes;
+        use super::bytes;
         let block = |b: &Block| {
             let band = b.band.as_ref().map_or(0, |b| bytes(&b.from.at) + bytes(&b.from.base) + bytes(&b.from.weights) + bytes(&b.old) + bytes(&b.new) + bytes(&b.older));
             bytes(&b.u) + bytes(&b.old) + bytes(&b.w) + band

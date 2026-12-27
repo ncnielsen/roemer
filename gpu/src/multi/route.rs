@@ -5,10 +5,9 @@
 //! stay on their card are packed straight into its incoming mail; the others travel in one message per pair of cards, on a
 //! stream of their own, and are unpacked by themselves: what needs only the near points need not wait for the far ones.
 
-use crate::step::bytes;
 use super::here::Here;
 use super::link::{Link, Tag};
-use super::{err, Card, Copying, LeftOut};
+use super::{bytes, err, Card, Copying, LeftOut};
 use crate::device::{CudaEvent, CudaFunction, CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::{blocks, Gpu};
 use std::collections::VecDeque;

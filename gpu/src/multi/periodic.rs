@@ -580,7 +580,7 @@ impl BlockedPeriodic {
 
     /// The bytes of all arrays it holds on each card, added up from their lengths.
     pub fn held(&self) -> Vec<u64> {
-        use crate::step::bytes;
+        use super::bytes;
         let block = |b: &Block| b.states.iter().map(bytes).sum::<u64>() + bytes(&b.sums) + bytes(&b.q);
         self.cards.numbers().map(|c| self.blocks.iter().filter(|b| b.spot.card == c).map(block).sum::<u64>() + self.halos.held(c) + self.mail.held(c)).collect()
     }

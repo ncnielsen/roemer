@@ -124,6 +124,11 @@ impl Copies {
     }
 }
 
+/// The bytes of an array on a card.
+fn bytes<T>(a: &CudaSlice<T>) -> u64 {
+    std::mem::size_of::<T>() as u64 * a.len() as u64
+}
+
 /// The copies between the cards of this computer in some steps, each exchange waited for: longer than they hold up a run, which computes
 /// meanwhile.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

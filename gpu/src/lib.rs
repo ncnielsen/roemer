@@ -1179,17 +1179,6 @@ impl GpuZ4c {
         step::execute(numerical_relativity::mesh::step::Plan::one_box(), dt, &mut OneZ4c { z: self, p, eps_ko })
     }
 
-    /// [`Self::step_rk4`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        use RkStage::{First, Last, Middle};
-        self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
-        self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
-        self.rk4_stage(Middle, dt, 2.0, true, p, eps_ko)?;
-        self.rk4_stage(Last, dt / 6.0, 1.0, true, p, eps_ko)?;
-        self.end_step(p)
-    }
-
     /// One fused RK4 stage (kernels `z4c_rk4_interior` and `z4c_rk4_band`, roadmap 3v-d): with k = rhs(u)
     /// at each point, writes r = y0 + c_out·k and the sum acc as `stage` says ([`RkStage`]; the first
     /// stage reads u as y0), then swaps u and r, so that u holds the next stage (after the last, the new
@@ -1241,13 +1230,6 @@ impl GpuZ4c {
         }
         std::mem::swap(&mut self.u, &mut self.r);
         Ok(())
-    }
-
-    /// The bytes of its arrays on the card. (Every field is named, so that a new array is not forgotten.)
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn held(&self) -> u64 {
-        let Self { gpu: _, rhs_fn: _, n: _, h: _, nf: _, band_fn: _, radpower: _, w, axpy_to: _, axpy_inplace: _, u, r, y0, acc, face, rk4_interior_fn: _, rk4_band_fn: _, kphys_fn: _, weyl_fn: _, sample_fn: _, sample_metric_fn: _, lsrk_fn: _, impose_fn: _, storage: _, scratch, du, spheres } = self;
-        step::bytes(u) + step::bytes(r) + step::bytes(w) + step::bytes_of([y0, acc, face, scratch, du]) + spheres.iter().map(|(base, weights, out, _)| step::bytes(base) + step::bytes(weights) + step::bytes(out)).sum::<u64>()
     }
 
     /// Copy the state after a step into the memory of the Runge–Kutta sum, where it stays until the next step's first stage: for the children's bands.
