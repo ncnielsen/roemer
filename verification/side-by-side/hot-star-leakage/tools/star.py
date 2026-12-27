@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The hot star of ../PLAN.md, cell by cell: star.py TABLE.h5 FOLDER [HALVINGS]. One file per grid, named H_PHASE.txt; per cell: inner face, outer face, centre (areal, G = c = M_sun = 1), density (g/cm^3), T (MeV), Y_e, lapse, sqrt(g_rr).
-The first line: the number of cells, of which the last four are empty."""
+The first line: the number of cells, of which the last four stand for the empty outside (5000 g/cm^3, 0.1 MeV: GR1D stops at 10^4 and looks one cell into it)."""
 import os, sys
 import h5py, numpy as np
 from scipy.integrate import solve_ivp
@@ -36,6 +36,6 @@ for n in range(int(sys.argv[3]) if len(sys.argv) > 3 else 8):
     h0 = 0.6 / 2 ** n; k = round(edge / h0)
     for q in range(8):
         h = edge / (k + q / 8); i = np.arange(k + 1 + 4); a, b = i * h, (i + 1) * h; c = (a + b) / 2
-        X = np.interp(c, r, x); rho = np.where(c < edge, 10 ** X, 1.0); mm = np.interp(c, r, m)
-        rows = np.stack([a, b, c, rho, np.where(c < edge, 10.0, 0.02), np.interp(X, lr, Y), np.exp(np.interp(c, r, nu)), 1 / np.sqrt(1 - 2 * mm / c)], 1)
+        X = np.interp(c, r, x); rho = np.where(c < edge, 10 ** X, 5e3); mm = np.interp(c, r, m)
+        rows = np.stack([a, b, c, rho, np.where(c < edge, 10.0, 0.1), np.interp(X, lr, Y), np.exp(np.interp(c, r, nu)), 1 / np.sqrt(1 - 2 * mm / c)], 1)
         np.savetxt(f"{sys.argv[2]}/{h0:.6f}_{q}.txt", rows, fmt="%.16e", header=str(len(rows)), comments="")
