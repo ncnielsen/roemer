@@ -483,7 +483,7 @@ impl RefinedTree {
     }
 
     /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
-    /// `[grid] follow` in run files).
+    /// `[grid.follow]` in run files).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
         self.follow_to(from, FollowTarget::Point(target)).map_err(Into::into)

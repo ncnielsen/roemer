@@ -17,7 +17,7 @@
 //! - **fixed**: small buffers that stay on the card whatever the tier (the masks of covered cells, interpolation
 //!   stencils, NewRad weights).
 //!
-//! Without it every buffer of every box is allocated for the whole run. With RAM expansion (`[device] ram_expansion = "auto"`)
+//! Without it every buffer of every box is allocated for the whole run. With RAM expansion (`[device] ram_expansion = true`)
 //! the scratch and the windows come from one pool, so they exist once per level instead of once per box, and the
 //! planner keeps the boxes that step most often on the card: the finest level first (level l steps 2^(L−l) times
 //! per coarse step), then the next coarser, as long as the estimate fits the budget. The others live in pinned host
@@ -66,7 +66,7 @@ pub struct FluidPhysics {
     pub cowling: bool,
     /// Flux registers at the level interfaces.
     pub reflux: bool,
-    /// The magnetic field (`[fluid] mhd = true`).
+    /// The magnetic field (`[fluid.magnetic]`).
     pub mhd: bool,
     /// A tabulated equation of state (the fluid carries D Y_e).
     pub table: bool,
@@ -306,7 +306,7 @@ pub fn plan(boxes: &[Vec<BoxBytes>], shared: u64, budget: u64) -> Plan {
 /// How a run uses the card's memory (`[device] ram_expansion`, `memory_budget_gb`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GpuMemory {
-    /// `ram_expansion = "auto"`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
+    /// `ram_expansion = true`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
     /// in host memory.
     pub ram_expansion: bool,
     /// `memory_budget_gb`: the budget in bytes instead of the card's free memory less a margin (for tests, or to

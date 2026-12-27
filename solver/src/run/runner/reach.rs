@@ -57,8 +57,8 @@ fn spheres(rf: &RunFile) -> Vec<(usize, f64, f64)> {
     all
 }
 
-/// The spheres of `rf` nearer to the face of the coarsest level than their margin, one message each. A format-3 file is
-/// refused for the first; a run of a format-2 file, or of a run file built in code, says them in its log.
+/// The spheres of `rf` nearer to the face of the coarsest level than their margin, one message each. A file is
+/// refused for the first; the run of a run file changed in code says them in its log.
 pub(crate) fn too_near(rf: &RunFile) -> Vec<String> {
     let g = &rf.grid;
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -76,7 +76,7 @@ pub(crate) fn too_near(rf: &RunFile) -> Vec<String> {
         .collect()
 }
 
-/// What no format of run file may have: spheres that leave the coarsest level, no radius at all, and shells of
+/// What a run file may not have: spheres that leave the coarsest level, no radius at all, and shells of
 /// `constraints` without a grid point.
 pub(super) fn check(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
@@ -84,9 +84,9 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
     for (i, o) in rf.observe.iter().enumerate().filter(|_| periodic) {
         // (the horizon is a surface of its own neighbourhood; these stand for the field far from a lone source)
         if matches!(o.kind.as_str(), "adm" | "psi4" | "waves") {
-            return Err(format!("[[observe {}]] {}: a periodic box has no far field, its sources repeat in every direction: leave the observer out, or use boundary = \"radiative\"", i + 1, o.kind));
+            return Err(format!("[[observe {}]] {}: a periodic box has no far field, its sources repeat in every direction: leave the observer out, or give [boundary] another kind", i + 1, o.kind));
         }
-        if let Some(k) = ["r_in", "r_out"].iter().find(|k| o.kind == "constraints" && o.keys.contains_key(**k)) {
+        if let Some(k) = ["r_in", "r_out"].iter().find(|k| o.kind == "constraints" && o.number(k).is_some_and(|r| **k == "r_out" || r != 0.0)) {
             return Err(format!("[[observe {}]] constraints: {k} does nothing in a periodic box, where the norms are over every point: leave it out", i + 1));
         }
     }

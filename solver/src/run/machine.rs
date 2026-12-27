@@ -1,4 +1,4 @@
-//! `[device] machine`: numbers of the cards, connections and computers of a run, given instead of measured. They decide how
+//! `[device.machine]`: numbers of the cards, connections and computers of a run, given instead of measured. They decide how
 //! boxes are cut and shared (the GPU crate's planner), never a result, and are no part of a run's identity.
 //!
 //! In the run file any of them can be set, the others are measured:

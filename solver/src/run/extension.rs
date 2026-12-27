@@ -1,7 +1,7 @@
 //! Extensions: how a crate adds to `roemer` without changing it: a research project's experiment, new
 //! physics, an importer of initial data, observers, private research code.
 //!
-//! The software reads format-3 run files itself. A research project that needs more (its own run-file format, its own
+//! The software reads its own run files itself. A research project that needs more (its own run-file format, its own
 //! runner and measurements) implements [`Extension`] in its crate; a program is then built with the extensions
 //! it wants, so the general tool installs without any research project:
 //!
@@ -12,7 +12,7 @@
 //! }
 //! ```
 //!
-//! An extension can also add pieces to the software's own format-3 run files through the registry
+//! An extension can also add pieces to the software's own run files through the registry
 //! ([`Extension::register`], [`crate::run::registry`]): an initial-data kind, a top-level table that sets up physics (the
 //! matter on the boxes), an observer. `roemer extensions` lists them.
 //!
@@ -21,21 +21,21 @@
 //! (identical to the last bit).
 use std::path::Path;
 
-/// An extension of `roemer`: pieces of format-2 run files ([`Self::register`]: initial data, tables, observers) and
-/// whole run files the package does not read itself ([`Self::claims`], [`Self::check`], [`Self::run`]). An extension
+/// An extension of `roemer`: pieces of run files ([`Self::register`]: initial data, tables, observers) and
+/// whole run files the software does not read itself ([`Self::claims`], [`Self::check`], [`Self::run`]). An extension
 /// may do either or both.
 pub trait Extension: Sync {
     /// Short name (e.g. `"my_project"`).
     fn name(&self) -> &'static str;
     /// One line: what it adds (`roemer extensions`).
     fn about(&self) -> &'static str;
-    /// Add the extension's pieces of format-2 run files to the registry: initial-data kinds, top-level tables,
-    /// observers ([`crate::run::registry`]). A name another extension (or the package) already registered is an error.
+    /// Add the extension's pieces of run files to the registry: initial-data kinds, top-level tables,
+    /// observers ([`crate::run::registry`]). A name another extension (or the software) already registered is an error.
     /// Default: none.
     fn register(&self, _r: &mut crate::run::registry::Registry) -> crate::Result<()> {
         Ok(())
     }
-    /// Whether this extension reads a whole run file with this text. Called only for files that are not format 2;
+    /// Whether this extension reads a whole run file with this text. Called only for files of another format than the software's;
     /// a file two extensions claim is an error ([`claimant`]). Default: no file.
     fn claims(&self, _text: &str) -> bool {
         false
@@ -74,7 +74,7 @@ pub trait Extension: Sync {
 /// Initial data an extension prepared ahead ([`Extension::prepare`]); only the extension itself knows the type.
 pub type Prepared = Box<dyn std::any::Any + Send>;
 
-/// The extension that reads a (non-format-2) run file with this text: `None` when none claims it, an error naming
+/// The extension that reads a run file of another format with this text: `None` when none claims it, an error naming
 /// both when two do.
 pub fn claimant<'a>(extensions: &[&'a dyn Extension], text: &str) -> crate::Result<Option<&'a dyn Extension>> {
     let mut it = extensions.iter().filter(|e| e.claims(text));

@@ -13,7 +13,7 @@
 //! difference indicators need only the current fields, the same on the processor and the GPU.
 //!
 //! **Tags from users and matter models.** A [`RefinementTagger`] (a closure `(level, x, h) → bool` is one) tags
-//! points too; [`PunctureTags`] tags a cube around each puncture (the boxes of `chains_from` again, regridded),
+//! points too; [`PunctureTags`] tags a cube around each puncture (the boxes of `[grid.chains]` again, regridded),
 //! [`crate::hydro::fluid3d::Tov::surface_tags`] a star's surface.
 //!
 //! **Clustering.** The tags of a level are clustered into rectangles of the parent's lattice by the algorithm
@@ -98,7 +98,7 @@ impl<F: Fn(usize, [f64; 3], f64) -> bool + Send + Sync> RefinementTagger for F {
 }
 
 /// Every puncture asks for a box of `points` per side (at the finer level's spacing) around it on every level
-/// regridded: the neighbourhood the chains of boxes (`chains_from`, `chain_points`) give it.
+/// regridded: the neighbourhood the chains of boxes (`[grid.chains]`) give it.
 #[derive(Clone, Debug)]
 pub struct PunctureTags {
     pub positions: Vec<[f64; 3]>,

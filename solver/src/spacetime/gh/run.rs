@@ -328,7 +328,7 @@ impl Observer for HorizonObs {
 }
 
 /// The controller: after each step, the black hole's centre (the last horizon's centroid when the excision follows
-/// the horizon, else the initial data's uniform motion) moves the excised sphere and, with `[grid] follow`, the
+/// the horizon, else the initial data's uniform motion) moves the excised sphere and, with `[grid.follow]`, the
 /// boxes; with `from_horizon` a new horizon also sets the radius (buffer × its mean radius).
 struct Follow {
     spec: ExcisionSpec,

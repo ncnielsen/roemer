@@ -58,7 +58,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
     // the M1 neutrinos (roadmap 0.10): E of ν_e, ν̄_e, ν_x (code units) and their flux factors |F|/E
     ("nu_E", 3, true),
     ("nu_flux_factor", 3, true),
-    // the magnetic field (roadmap 0.10; runs with `[fluid] mhd = true`): B^i (Eulerian, code units of
+    // the magnetic field (roadmap 0.10; runs with `[fluid.magnetic]`): B^i (Eulerian, code units of
     // mhd::B_UNIT_GAUSS), the comoving b² = b^μ b_μ (twice the magnetic pressure), the discrete ∇·B̃ of the cells
     ("B", 3, true),
     ("b2", 1, true),
@@ -74,7 +74,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
 /// (for the message when a run file asks for one without it).
 pub const PHYSICS_FIELDS: [(&str, &str); 2] = [("nu_E", "the M1 transport ([neutrinos] scheme = \"m1\")"), ("nu_flux_factor", "the M1 transport ([neutrinos] scheme = \"m1\")")];
 
-/// The fields that need the magnetic field (`[fluid] mhd = true`).
+/// The fields that need the magnetic field (`[fluid.magnetic]`).
 pub const MAGNETIC_FIELDS: [&str; 3] = ["B", "b2", "divB"];
 
 fn field_info(name: &str) -> Option<(usize, bool)> {

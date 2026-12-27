@@ -1,5 +1,5 @@
 //! The registry's entries of cosmology: the initial-data kinds `curvature_perturbation`,
-//! `curvature_bump` and `flrw`, the table `[cosmology]` and the observers `flrw` and `gw_spectrum`, all on the system
+//! `curvature_bump` and `flrw`, and the observers `flrw` and `gw_spectrum`, all on the system
 //! [`SystemKind::Cosmology`] ([`super::run`]). Built in (as the fundamental fields): the radiation fluid and its GPU
 //! kernels live in the core crates, and every program reads these files without a list of extensions. The built-in
 //! observer `constraints` is measured on the periodic box by the cosmology system itself.

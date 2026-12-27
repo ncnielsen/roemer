@@ -175,9 +175,9 @@ impl std::fmt::Debug for XctsStarSpec {
     }
 }
 
-/// A star's equation of state other than the single polytrope: `[fluid] eos = "sly"` (a built-in table,
+/// A star's equation of state other than the single polytrope: `[fluid.eos] name = "sly"` (built in,
 /// [`crate::hydro::eos::builtin_names`]) or `[fluid.eos] kind = "piecewise", k0 = …, gammas = […], densities = […]` (explicit
-/// pieces, G = c = M_sun = 1), with the thermal index `[fluid] gamma_th` (default 1.75). Left out (or
+/// pieces, G = c = M_sun = 1), with the thermal index `[fluid.eos] gamma_th` (default 1.75). Left out (or
 /// `eos = "polytrope"`): the polytrope
 /// p = K ρ^Γ evolved as a Γ-law ideal gas.
 ///
@@ -415,7 +415,7 @@ impl std::fmt::Debug for LoreneSpec {
 
 /// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
 /// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
-/// gives the evolution's: a piecewise polytrope (`[fluid] eos`, `gamma_th`), or a single polytrope evolved as the
+/// gives the evolution's: a piecewise polytrope (`[fluid.eos]`), or a single polytrope evolved as the
 /// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -508,7 +508,7 @@ impl InitialDataSpec {
         }
     }
 
-    /// What refinement boxes follow (`[grid] follow`, `chains_from`): the punctures, else the stars.
+    /// What refinement boxes follow (`[grid.follow]`, `[grid.chains]`): the punctures, else the stars.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_positions(&self) -> Vec<[f64; 3]> {
         let p = self.puncture_positions();
@@ -611,7 +611,7 @@ pub struct DeviceSpec {
     pub kind: DeviceKind,
     /// The graphics cards of the run (`gpus`, `block_points`, `computers`, `machine`; [`crate::run::cards`]).
     pub cards: crate::run::cards::Cards,
-    /// GPU runs of stars on refinement trees (`ram_expansion = "auto"`, `memory_budget_gb`): the work arrays pooled and the coarse
+    /// GPU runs of stars on refinement trees (`ram_expansion = true`, `memory_budget_gb`): the work arrays pooled and the coarse
     /// boxes in host memory when the tree does not fit the card ([`crate::run::residency`]).
     pub memory: crate::run::residency::GpuMemory,
 }

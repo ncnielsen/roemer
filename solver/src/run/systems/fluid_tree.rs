@@ -901,7 +901,7 @@ impl Controller<FluidTreeSystem> for TrackStars {
     }
 }
 
-/// The boxes follow the stars (`follow`, or one chain per star with `chains_from`), merging when they meet; once a
+/// The boxes follow the stars (`[grid.follow]`, or one chain per star with `[grid.chains]`), merging when they meet; once a
 /// horizon exists they follow its centroid (of the largest horizon last found) instead of the centre of rest mass of
 /// the matter left (review 1.12): the star nearest to it is replaced by it.
 pub struct FollowStars {
@@ -961,7 +961,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
             return Err(crate::Error::other(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind)));
         }
         if o.kind == "magnetic" && rf.evolution.mhd.is_none() {
-            return Err(crate::Error::other("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)"));
+            return Err(crate::Error::other("observer 'magnetic' needs the magnetic field ([fluid.magnetic])"));
         }
     }
     crate::run::runner::validate_in(rf, reg).or_kind(crate::Error::run_file)?;

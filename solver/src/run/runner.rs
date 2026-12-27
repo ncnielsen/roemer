@@ -1,4 +1,4 @@
-//! Running a format-3 run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
+//! Running a run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
 //! ([`crate::run::output`]).
 //!
 //! The levels are nested boxes centred on `[grid] centre` (one level is a plain grid). Observers:
@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
 //! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
-//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
+//! | `horizon` | `body` (from 1, or "common") or `centre`, `level` (finest), `r0`, `l_max` (6); with "common": the horizon round all punctures, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (48) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (48, or 2 l_max + 4 if that is more) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
@@ -100,7 +100,7 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 }
 
 /// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, or a star with `[grid] levels > 1`,
-/// a magnetised star (`[fluid] mhd = true`: the field lives on the cell-centred fluid's boxes, one
+/// a magnetised star (`[fluid.magnetic]`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -134,7 +134,7 @@ fn build_fluid_tree_s(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::F
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
-/// `chains_from`, single boxes down to that level and one box per puncture below.
+/// `[grid.chains]`, single boxes down to that level and one box per puncture below.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build(rf: &RunFile) -> crate::Result<RefinedTree> {
     build_with(rf, None)
@@ -621,7 +621,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
             if rf.evolution.mhd.is_none()
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
             {
-                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1).into());
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid.magnetic])", i + 1).into());
             }
             // a plane that misses every chosen level would give outputs without a point (levels whose boxes move or are
             // adaptive are not looked at: only level 1 is known to stay)
@@ -656,7 +656,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
         let centre = match o.body() {
             Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
-            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len()).into()),
+            Some(k) => return Err(format!("[[observe {}]] body = {k}: there are {} punctures", i + 1, punctures.len()).into()),
             // a common horizon on a level of chains is searched once the chains have merged
             None if chain => continue,
             None => g.centre,
@@ -795,7 +795,7 @@ pub fn fluid_card_bytes(rf: &RunFile, reg: &Registry) -> Vec<(&'static str, u64)
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
 /// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box per
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
-/// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
+/// horizon exists; with `[device] ram_expansion = true` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     use crate::run::residency::{bytes_without_expansion, plan, CONTEXT_BYTES};
     let g = &rf.grid;
@@ -956,13 +956,13 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
     }
     if rf.gauge.params.ricci_gamma == crate::spacetime::z4c::RicciGamma::FromMetric {
-        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from-metric\")";
+        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from_metric\")";
     }
     if rf.gauge.params.dissipation_weight == crate::spacetime::dissipation_weight::DissipationWeight::SqrtChi {
         s += "; dissipation times sqrt(chi) at each point";
     }
     if rf.evolution.outer_edge == crate::spacetime::z4c_grid::OuterEdge::Sommerfeld {
-        s += "; the Sommerfeld condition alone at the outer edge (outer_edge = \"sommerfeld\")";
+        s += "; the Sommerfeld condition alone at the outer edge ([boundary] kind = \"sommerfeld\")";
     }
     if rf.evolution.join_order != Default::default() {
         s += &format!("; finer boxes filled from their parents with {} points per axis (join_order = {})", rf.evolution.join_order.points(), rf.evolution.join_order.points());
@@ -1295,7 +1295,7 @@ pub trait RefinedFluidStepper {
     fn take_note(&mut self) -> Option<String> {
         None
     }
-    /// With RAM expansion (`[device] ram_expansion = "auto"`, [`crate::run::residency`]): which boxes stay on the card, and with
+    /// With RAM expansion (`[device] ram_expansion = true`, [`crate::run::residency`]): which boxes stay on the card, and with
     /// `traffic` what was streamed so far, for the run's log; None without RAM expansion.
     fn memory_report(&self, _traffic: bool) -> Option<String> {
         None

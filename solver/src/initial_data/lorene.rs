@@ -142,7 +142,7 @@ pub(crate) fn key(x: [f64; 3]) -> [i64; 3] {
 /// centres of every box's cells (ghost cells included), where the fluid's primitives are taken
 /// ([`crate::hydro::fluid_cells::CellFluid::new`]). One-level runs: the points only, as before.
 ///
-/// Boxes that follow the stars (`chains_from`, `follow`) are laid out about the centres of the run file's
+/// Boxes that follow the stars (`[grid.chains]`, `[grid.follow]`) are laid out about the centres of the run file's
 /// `[[initial_data.star_centre]]` entries, as `kind = "stars"` lays them out about its stars.
 pub fn points_of(rf: &crate::run::runfile::RunFile) -> Result<Vec<[f64; 3]>, String> {
     if crate::run::runner::refined_fluid_run(rf) {

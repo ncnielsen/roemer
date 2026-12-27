@@ -74,7 +74,7 @@ pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&Imported>) -> Result<(Eos, 
 
 /// Checks of a refined fluid run that need the stars: each inside level 0 with a margin, none touching another.
 /// Imported LORENE data on refined levels: the boxes are laid out before the values are evaluated at their points,
-/// so boxes that follow the stars (`follow`, `chains_from`) and the `track` observer need the stars' centres in the
+/// so boxes that follow the stars (`[grid.follow]`, `[grid.chains]`) and the `track` observer need the stars' centres in the
 /// run file (`[[initial_data.star_centre]]`, checked against the data when they are read); adaptive refinement is
 /// not available (its boxes depend on the data); the half-width is checked when the data are read.
 pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
@@ -85,7 +85,7 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
         }
         if spec.star_centres.is_empty() {
             if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() {
-                return Err(format!("[grid] follow and [grid.chains] with kind = \"{kind}\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries ({cmd} prints them)"));
+                return Err(format!("[grid.follow] and [grid.chains] with kind = \"{kind}\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries ({cmd} prints them)"));
             }
             if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
                 return Err(format!("[[observe {}]] track with kind = \"{kind}\" needs the stars' centres: add two [[initial_data.star_centre]] entries ({cmd} prints them)", i + 1));
@@ -138,7 +138,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
-/// With `[fluid] mhd = true` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
+/// With `[fluid.magnetic]` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
 pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
     // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
@@ -148,7 +148,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
     let centres: Vec<[f64; 3]> = match lorene {
         Some(i) => {
             if i.spec.star_centres.is_empty() {
-                return Err(format!("[fluid] mhd = true with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()));
+                return Err(format!("[fluid.magnetic] with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()));
             }
             i.spec.star_centres.clone()
         }

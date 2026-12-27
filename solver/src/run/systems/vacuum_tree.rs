@@ -618,7 +618,7 @@ impl Controller<VacuumTree> for TrackPunctures {
     }
 }
 
-/// Moving boxes: the refined levels follow their target (`[grid] follow`), or with chains (`chains_from`) each box
+/// Moving boxes: the refined levels follow their target (`[grid.follow]`), or with chains (`[grid.chains]`) each box
 /// its punctures (whole parent cells at a time, merged when they meet). On the GPU the stepper moves its data
 /// ([`RefinedStepper::follow`]) and the processor tree keeps only the layout current.
 pub struct FollowPunctures {
@@ -668,7 +668,7 @@ impl Controller<VacuumTree> for FollowPunctures {
     }
 }
 
-/// Adaptive refinement: every `regrid_every` coarse steps the finer boxes are rebuilt from the criterion and the
+/// Adaptive refinement: every `every_steps` coarse steps the finer boxes are rebuilt from the criterion and the
 /// tags (on the GPU through the processor: download, regrid, upload if changed).
 pub struct Regrid {
     pub spec: crate::run::runfile::AdaptiveSpec,
