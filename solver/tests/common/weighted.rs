@@ -19,7 +19,7 @@ pub fn files() -> Vec<File> {
     }
     let hole = &all[0];
     assert_eq!(hole.name, "hole");
-    let both = File { name: "hole_with_the_shift_weight", text: hole.text.replace(KEY, &format!("{KEY}dissipation_shift_weight = \"8/3\"\n")), state: hole.state, fields: hole.fields };
+    let both = File { name: "hole_with_the_shift_weight", text: hole.text.replace(KEY, &format!("{KEY}dissipation_shift_weight = 2.6666666666666665\n")), state: hole.state, fields: hole.fields };
     let ricci = File { name: "hole_with_the_metrics_gamma", text: hole.text.replace(KEY, &format!("{KEY}ricci_gamma = \"from_metric\"\n")), state: hole.state, fields: hole.fields };
     all.extend([both, ricci]);
     all

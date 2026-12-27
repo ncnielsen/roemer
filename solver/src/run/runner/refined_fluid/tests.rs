@@ -977,7 +977,7 @@ fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
     }
 }
 
-/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid] mhd = true` without an
+/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid.magnetic]` without an
 /// amplitude) gives output computationally equivalent to the hydrodynamic run's (the field's code paths reduce to the
 /// hydrodynamic operations: the run of test 5, coupled to Z4c, its box following the star).
 #[test]

@@ -75,7 +75,7 @@ initial = "pre_collapsed"    # the default for punctures; or "one"; "from_data":
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it can start to move by itself (below)
-# dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); 0 when not given
+# dissipation_shift_weight = 2.6666666666666665   # (8/3) optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); 0 when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc", "bssn" or "gh"
 # dissipation_weight = "sqrt_chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
@@ -615,8 +615,8 @@ limit on the time step inside a hole is the same as far outside. The terms then 
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
 the `dissipation` and βⁱ the shift of that stage. It is the dissipation of Carroll, Garey, Hirschmann, Neilsen et
 al. 2026 (arXiv:2612.25040, Eq. 45 and Sec. V.5.3; Appendix C.3 for c_p), who use it to suppress noise near the
-horizon; in three dimensions it applies per direction, as there. The value is a number between 0 and 10 or the text
-`"8/3"`: c_p = 8/3 is the strength of the sixth-order dissipation hidden in a one-point upwinded fourth-order
+horizon; in three dimensions it applies per direction, as there. The value is a number between 0 and 10:
+c_p = 8/3, written 2.6666666666666665, is the strength of the sixth-order dissipation hidden in a one-point upwinded fourth-order
 advection stencil, which matches our operators (32/15 belongs to sixth order). There is no cap. Note that our
 advection terms are already upwinded in that way, so the weight adds the same amount again on top of what the
 stencil carries; the paper's runs with the weight used centred (compact) advection. On a single puncture (`benchmarks/shift_weighted_dissipation/`) the

@@ -114,7 +114,7 @@ and with 5.7 or fewer they run away. Take more for long runs. The cure is more c
 ([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
-dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = "8/3"` weights it by the
+dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = 2.6666666666666665` (8/3) weights it by the
 shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for
 three dimensions), which adds dissipation where the shift is large, around the horizon, and leaves the far zone,
 where β falls off, as it was. It is off by default; see [Run files](run-files.md) for the details, and note there
