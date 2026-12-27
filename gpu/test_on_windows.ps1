@@ -76,7 +76,7 @@ try {
     Step "Build and test with the CUDA backend (a missing GPU is an error, not a skip)"
     $env:NR_REQUIRE_GPU = "1"
     $start = Get-Date
-    Run { cargo test --release -p numerical-relativity-gpu -- --nocapture }
+    Run { cargo test --release -p roemer-gpu -- --nocapture }
     $status = $LASTEXITCODE
     "cargo test exit status $status after {0:N0} s" -f ((Get-Date) - $start).TotalSeconds
 } catch {

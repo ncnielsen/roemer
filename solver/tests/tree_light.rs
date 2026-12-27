@@ -5,7 +5,7 @@
 //!
 //! The quick test runs a narrower pulse in a smaller tree; the ignored ones hold the long version (a coarse
 //! grid to t = 14) and the convergence on two spacings:
-//! `cargo test --release -p numerical-relativity --test tree_light -- --ignored --nocapture`
+//! `cargo test --release -p roemer-core --test tree_light -- --ignored --nocapture`
 
 use numerical_relativity::spacetime::matter::Maxwell;
 use numerical_relativity::mesh::refinement::nested_cubes;

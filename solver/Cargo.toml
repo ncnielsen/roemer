@@ -1,6 +1,6 @@
 [package]
-name = "numerical-relativity"
-description = "Roemer: numerical relativity in Rust: black holes, neutron stars and gravitational waves; Z4c/CCZ4 with matter and Maxwell, mesh refinement, apparent horizons, relativistic fluids, TOML run files"
+name = "roemer-core"
+description = "The core of Roemer, the numerical-relativity software (cargo install roemer): black holes, neutron stars and gravitational waves; Z4c/CCZ4 with matter and Maxwell, mesh refinement, apparent horizons, relativistic fluids, TOML run files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,9 @@ keywords.workspace = true
 categories.workspace = true
 # the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
 exclude = ["tests/golden/", "tests/reference_points/", "tests/fixtures/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/legacy_fixtures.rs", "tests/identity_v1_golden.rs", "tests/identity_v2_golden.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs"]
+
+[lib]
+name = "numerical_relativity"
 
 [dependencies]
 rayon = "1"
@@ -28,7 +31,7 @@ rustfft = "6"
 [dev-dependencies]
 mimalloc = "0.1"
 # the crate's own tests and examples use its internals
-numerical-relativity = { path = ".", features = ["internals"] }
+roemer-core = { path = ".", features = ["internals"] }
 
 [[example]]
 name = "tov_oscillation"

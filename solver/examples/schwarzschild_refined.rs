@@ -3,7 +3,7 @@
 //! the constraints in the shell 1.2 < r ≤ 2.4 on the finest level, and the apparent horizon
 //! (irreducible mass and mean coordinate radius).
 //!
-//!     cargo run --release -p numerical-relativity --example schwarzschild_refined -- [n] [h0] [levels] [t_end] [every] [r_in] [r_out] [constraint level]
+//!     cargo run --release -p roemer-core --example schwarzschild_refined -- [n] [h0] [levels] [t_end] [every] [r_in] [r_out] [constraint level]
 //!
 //! The constraint shell defaults to 1.2 < r ≤ 2.4 on the finest level; the settled horizon sits near
 //! r ≈ 1.2, so use e.g. 1.6 3.0 and a level that contains the shell.

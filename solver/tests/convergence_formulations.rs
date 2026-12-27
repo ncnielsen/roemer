@@ -11,7 +11,7 @@
 //! CCZ4 and Z4cc differ from Z4c only where Θ ≠ 0 or Γ̂ ≠ Γ̃: on these exact solutions both vanish, so the extra
 //! terms act on the truncation error, which is what a convergence test sees.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_formulations -- --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_formulations -- --nocapture`
 
 use numerical_relativity::spacetime::testbeds::{run, run_with, Testbed, TestbedGauge, TestbedRun};
 use numerical_relativity::spacetime::z4c::{Formulation, Gauge, RicciGamma, Z4cParams, Z_CHI, Z_GT};

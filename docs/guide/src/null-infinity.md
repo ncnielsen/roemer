@@ -195,7 +195,7 @@ with exact answers: passed. The memory: passed at the worldtube r = 30 only. Bes
 From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
 Both programs use the same method, so this says nothing about the method. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
-`solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
+`solver/src/cce/tests.rs` (`cargo test --release -p roemer-core cce::`).
 
 ## Diagnostic options
 

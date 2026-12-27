@@ -7,7 +7,7 @@
 //! Note: `psi4_mode` uses `spin_weighted_ylm`, which has a known sign error (review item B8);
 //! only the amplitude of the (2,0) mode is printed until it is fixed.
 //!
-//!     cargo run --release -p numerical-relativity --example head_on -- [n] [h0] [levels] [separation] [t_end] [every] [R_extract]
+//!     cargo run --release -p roemer-core --example head_on -- [n] [h0] [levels] [separation] [t_end] [every] [R_extract]
 use numerical_relativity::analysis::horizon::{find_horizon, HorizonSettings};
 use numerical_relativity::analysis::psi4::{psi4_mode, sample_psi4, Psi4Flux};
 use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};

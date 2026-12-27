@@ -114,9 +114,9 @@ build() {
         cd "$root" || exit 1
         [ -s COMMIT ] && export ROEMER_GIT_COMMIT="$(cut -c1-12 COMMIT)"
         local jobs=; [ -n "$trial" ] && jobs="-j ${JOBS:-3}"
-        cargo test $jobs --release -p numerical-relativity-gpu $features --no-run --lib --test golden_cards 2>&1 | tee "$out/logs/tests_built" || exit 1
-        cargo build $jobs --release -p numerical-relativity-gpu $features --example matter_speed --example decomposition_speed || exit 1
-        cargo build $jobs --release -p roemer ${features:+--features numerical-relativity-gpu/emulate} || exit 1
+        cargo test $jobs --release -p roemer-gpu $features --no-run --lib --test golden_cards 2>&1 | tee "$out/logs/tests_built" || exit 1
+        cargo build $jobs --release -p roemer-gpu $features --example matter_speed --example decomposition_speed || exit 1
+        cargo build $jobs --release -p roemer ${features:+--features roemer-gpu/emulate} || exit 1
         # copies, so that nothing built later takes their place
         mkdir -p "$out/bin"
         target=${CARGO_TARGET_DIR:-$root/target}

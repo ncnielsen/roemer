@@ -281,7 +281,7 @@ fn state(ft: &mut FluidTree, cowling: bool) -> Vec<&mut [f64]> {
 /// EMS_LIVE = 1: four levels coupled to Z4c instead of one on the fixed spacetime; EMS_CKPT: a checkpoint file,
 /// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`.
 ///
-///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p numerical-relativity magnetised_star::experiment -- --ignored --nocapture
+///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p roemer-core magnetised_star::experiment -- --ignored --nocapture
 #[test]
 #[ignore = "an experiment of hours, run by hand"]
 fn experiment() {

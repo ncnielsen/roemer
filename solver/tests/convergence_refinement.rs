@@ -8,7 +8,7 @@
 //!
 //! The longer refinement tests (nested boxes, a moving box, two chains, adaptive regridding) stay `#[ignore]`d.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_refinement -- --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_refinement -- --nocapture`
 
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams, Z_CHI};

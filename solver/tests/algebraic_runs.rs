@@ -3,7 +3,7 @@
 //! stopped with a checkpoint and resumed ends in the bits of the straight one; the key changes the run; and a checkpoint of a
 //! run without the key is not resumed with it, but may be branched.
 //!
-//! `cargo test --release -p numerical-relativity --test algebraic_runs -- --nocapture`
+//! `cargo test --release -p roemer-core --test algebraic_runs -- --nocapture`
 
 #[path = "common/equality.rs"]
 mod equality;

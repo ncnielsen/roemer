@@ -13,8 +13,7 @@ rented graphics card, joined over SSH (and a VPN, if they are in different place
 cargo install roemer     # `roemer cluster …` is part of the program
 ```
 
-Its state folder is `~/.roemer-cluster` (or `$ROEMER_CLUSTER_DIR`), and its code is the library crate
-`numerical-relativity-cluster`.
+Its state folder is `~/.roemer-cluster` (or `$ROEMER_CLUSTER_DIR`). Its code is in the crate `roemer` (feature `cluster`, on by default).
 
 ## How it works
 
@@ -157,7 +156,7 @@ come out inconclusive).
 ## A private network
 
 The workers only need to be reachable by SSH. That's easy on one home network; for machines in different
-places, `cluster/vpn/` in the
+places, `tools/vpn/` in the
 repository sets up a self-hosted WireGuard network (Headscale) with SSH keys only:
 
 - `setup_server.sh` on the machine that coordinates the network: it needs one TCP port reachable from

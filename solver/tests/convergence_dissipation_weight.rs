@@ -2,7 +2,7 @@
 //! problems of `convergence_formulations.rs` with the same thresholds, here with dissipation (0.1, the default, and 0.5), each beside the
 //! run with the plain dissipation. The moving feature through a refined box is in `convergence_refinement.rs`.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_dissipation_weight -- --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_dissipation_weight -- --nocapture`
 
 use numerical_relativity::spacetime::dissipation_weight::DissipationWeight::{self, One, SqrtChi};
 use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};

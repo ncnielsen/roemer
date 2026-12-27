@@ -79,9 +79,9 @@ radiation-filled expanding universe. Every key: [Run files](https://numericalsol
 roemer = { version = "0.16", default-features = false }   # the library only, without the program
 ```
 
-This crate re-exports the core crate [`numerical-relativity`](https://crates.io/crates/numerical-relativity)
+This crate re-exports the core crate [`roemer-core`](https://crates.io/crates/roemer-core)
 unchanged, with the same version; the GPU backend is
-[`numerical-relativity-gpu`](https://crates.io/crates/numerical-relativity-gpu). API:
+[`roemer-gpu`](https://crates.io/crates/roemer-gpu). API:
 [docs.rs/roemer](https://docs.rs/roemer).
 
 ## From Python

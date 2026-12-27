@@ -274,7 +274,7 @@ rounding (what `fmad = false` does for NVRTC), and the rest of the crate is the 
 tests then run on any machine:
 
 ```sh
-cargo test --release -p numerical-relativity-gpu --features emulate
+cargo test --release -p roemer-gpu --features emulate
 ```
 
 That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, for computational equivalence.

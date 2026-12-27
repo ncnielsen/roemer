@@ -18,7 +18,7 @@
 //!   run here.
 //!
 //! Without a device (and without `--features emulate`) the tests say so and pass. On a card:
-//! `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib convergence_tests -- --nocapture --test-threads 1`
+//! `NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --lib convergence_tests -- --nocapture --test-threads 1`
 
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;

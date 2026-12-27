@@ -58,25 +58,25 @@ jobs:
       matrix:
         shard:
           - name: fluid
-            packages: --workspace --exclude numerical-relativity-python
+            packages: --workspace --exclude roemer-python
             filter: fluid
           - name: runner
-            packages: --workspace --exclude numerical-relativity-python
+            packages: --workspace --exclude roemer-python
             filter: runner --skip fluid
           - name: trees, horizons, xcts, z4c
-            packages: --workspace --exclude numerical-relativity-python
+            packages: --workspace --exclude roemer-python
             filter: tree horizon xcts z4c --skip fluid --skip runner
           - name: the rest
-            packages: --workspace --exclude numerical-relativity-python --lib --bins
+            packages: --workspace --exclude roemer-python --lib --bins
             filter: "--skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c --skip gh:: --skip sgb --skip testbeds"
           - name: generalized harmonic, sgb, testbeds
-            packages: --workspace --exclude numerical-relativity-python --lib --bins
+            packages: --workspace --exclude roemer-python --lib --bins
             filter: "gh:: sgb testbeds --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c"
           - name: the rest, integration tests
-            packages: --workspace --exclude numerical-relativity-python --test '*'
+            packages: --workspace --exclude roemer-python --test '*'
             filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
           - name: the rest, doc tests
-            packages: --workspace --exclude numerical-relativity-python --doc
+            packages: --workspace --exclude roemer-python --doc
             filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
     steps:
       - uses: actions/checkout@v4
@@ -117,12 +117,12 @@ jobs:
           shared-key: kernels
       - name: Build
         if: steps.touched.outputs.yes
-        run: cargo test --release -p numerical-relativity-gpu --features emulate --lib --no-run
+        run: cargo test --release -p roemer-gpu --features emulate --lib --no-run
       - name: Test
         if: steps.touched.outputs.yes
         run: |
           set -o pipefail
-          cargo test --release -p numerical-relativity-gpu --features emulate --lib -- --test-threads=2 \
+          cargo test --release -p roemer-gpu --features emulate --lib -- --test-threads=2 \
             reference_points linear_matches gh1_ gh2_ sg1_ eos::tests::eos_ eos::tests::gpu_eos algebraic::tests::a_grid algebraic::tests::the_kernel \
             fluid::tests:: complex_scalar_rhs proca_rhs gf31_ gpu_metrics_gamma gpu_einstein_maxwell gpu_z4c_rhs_matches gpu_fused_rk4 \
             kernel_programs emulate:: | tee log.txt
@@ -162,9 +162,9 @@ jobs:
           shared-key: kernels
           save-if: ${{ matrix.shard.name == 'run files' }}
       - name: Build
-        run: cargo test --release -p numerical-relativity-gpu --features emulate ${{ matrix.shard.targets }} --no-run
+        run: cargo test --release -p roemer-gpu --features emulate ${{ matrix.shard.targets }} --no-run
       - name: Test
-        run: cargo test --release -p numerical-relativity-gpu --features emulate ${{ matrix.shard.targets }} -- --test-threads=2 ${{ matrix.shard.filter }}
+        run: cargo test --release -p roemer-gpu --features emulate ${{ matrix.shard.targets }} -- --test-threads=2 ${{ matrix.shard.filter }}
 
   clippy:
     name: Clippy (report-only)
@@ -181,7 +181,7 @@ jobs:
       - name: Clippy
         run: |
           set -o pipefail
-          cargo clippy --workspace --exclude numerical-relativity-python --all-targets --message-format=short 2>&1 | tee clippy.log
+          cargo clippy --workspace --exclude roemer-python --all-targets --message-format=short 2>&1 | tee clippy.log
           n=$(grep -c ': warning: ' clippy.log || true)
           echo "clippy: $n warnings (report-only; errors fail this job)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -213,14 +213,14 @@ jobs:
         env:
           CARGO_TERM_COLOR: never # the names are searched for in the text
         run: |
-          for p in numerical-relativity roemer; do
+          for p in roemer-core roemer; do
             # without the development dependencies: the core's tests switch the feature on, `cargo check` of the library does not
             cargo tree -p $p --no-default-features -e normal,build -f '{p} [{f}]' > tree.txt
-            grep -q '^[^a-z]*numerical-relativity v' tree.txt
+            grep -q '^[^a-z]*roemer-core v' tree.txt
             if grep '\[.*internals.*\]' tree.txt; then echo "$p: internals is on"; exit 1; fi
           done
       - name: Core
-        run: cargo check -p numerical-relativity --no-default-features
+        run: cargo check -p roemer-core --no-default-features
       - name: Facade
         run: cargo check -p roemer --no-default-features
 

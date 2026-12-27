@@ -2,7 +2,7 @@
 //! states after the steps are the same in every bit. The black-hole binaries have a program of their own (`decomposition_speed`).
 //!
 //! ```sh
-//! cargo run --release -p numerical-relativity-gpu --example matter_speed -- FILE.toml --ways one,1,2,4 --steps 3 --out times.jsonl
+//! cargo run --release -p roemer-gpu --example matter_speed -- FILE.toml --ways one,1,2,4 --steps 3 --out times.jsonl
 //! ```
 //!
 //! | Option | Meaning |

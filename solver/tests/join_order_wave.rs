@@ -1,7 +1,7 @@
 //! `[evolution] join_order` on a wave with a known solution that runs out through the join of two boxes: the linear quadrupole wave regular
 //! at the origin (Teukolsky 1982), with the lapse and shift at rest, for which it solves the equations. Measured with 4 and with 6 points.
 //!
-//! `cargo test --release -p numerical-relativity --test join_order_wave -- --include-ignored --nocapture`
+//! `cargo test --release -p roemer-core --test join_order_wave -- --include-ignored --nocapture`
 
 use numerical_relativity::cce::analytic::teukolsky_metric;
 use numerical_relativity::mesh::join::JoinOrder;

@@ -2,7 +2,7 @@
 //! `hydro::fluid::tests::shock_tube_is_conservative_and_bounded` (MC limiter, HLLE, Δt = 0.25 Δx): prints the profile x, ρ, v, p for
 //! verification/soft-checks/tools/judge.py (check 4).
 //!
-//!     cargo run --release -p numerical-relativity --example shock_tube_shell -- [N, default 400]
+//!     cargo run --release -p roemer-core --example shock_tube_shell -- [N, default 400]
 use numerical_relativity::hydro::eos::GammaLaw;
 use numerical_relativity::hydro::fluid::{Fluid1d, Prim};
 
