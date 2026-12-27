@@ -60,3 +60,11 @@ R3 against R1 is reported: whether our own rise hangs on the choice between Z4c 
 
 ## 7. Cost, estimated
 From the trumpet's run of eight boxes on the free processor (33 M an hour at a finest step of 0.0117): E1 about 30 hours on 16 threads alone, up to 60 beside another large run; about 10 GB. E2 about 120 hours in full, 65 with the mirror symmetry; about 27 GB, 15 with it. Measured in the first ten minutes of E1 before it goes on. Watchdog three times the estimate; checkpoints every 6 hours. R1 about 1 hour, R3 1, R2 5, on the card.
+
+## 8. Changes before any run, 27 December, 18:50
+Found with the start fields alone and a trial of four of the finest steps (t = 0.024):
+- **The start fields arrive:** the Toolkit's finder gives M_irr = 0.8782325 (0.878233 in the data), the integral over the horizon J = 0.8400004.
+- **H is computed by one reader** (`tools/read.py`), from the metric and the curvature on the level of spacing 0.192, by fourth-order differences on that level's points. It gives 0.9861·10⁻⁴ at the start, Roemer's own number (0.986). The Toolkit's own H gives 1.046·10⁻⁴ there, 6 % more than the check of section 5 allows, and the reason is this: it is computed on the finer levels and brought down, and the start fields have 1.08·10⁻⁴ at the spacing 0.096. It is printed beside.
+- **J** comes from the integral of K over the horizon with the rotation about z, which is exact for this hole, since the Toolkit's program for it (QuasiLocalMeasures) is not in this build. The finder's M_irr stays.
+- CCZ4's third number, κ₃, is the Toolkit's default, 0.5; Roemer's CCZ4 is the covariant form (1). A further difference in R3.
+- The order of the runs on the card is R1, R3, R2.

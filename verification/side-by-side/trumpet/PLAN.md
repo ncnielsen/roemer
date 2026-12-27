@@ -121,6 +121,7 @@ Mean error of the smooth part from 4M to 20M, in 10⁻⁶ (`results/M10.txt`, `r
 
 ![The error by distance from the hole](results/trumpet.png)
 
+(Read with a mistake in our start data; half of our error came from it, which this verdict did not show: section 12.)
 **The slow error is the method's**, by the rule: with the joins made as in Roemer, theirs is 1.60 and 1.23 times ours (at least a half asked for). *Ours* is excluded.
 **The join in time is not the cause in their code** (0.99). **The order at the joins is not *the* cause at M/10.7**, where the rule is read (0.51, a third asked for); at M/21.3 it leaves 0.34. It is the largest effect that any setting had in their code. In Roemer six points left 0.89 on the coarse grid.
 Roemer's partner on the finer grid too is the check's own run: all 405 600 numbers at 21M are the same.
