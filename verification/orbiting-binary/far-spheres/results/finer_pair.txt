@@ -1,0 +1,115 @@
+== ours-fine
+r = 70: news peak at 238.96, 0.15948; shift 0.20 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0144
+   news (2,1): mismatch 0.996 at the shift of (2,2), its own phase; largest value 0.000968, catalogue 1.59e-10
+   news (3,3): mismatch 0.999 at the shift of (2,2), its own phase; largest value 0.00299, catalogue 1.59e-10
+   news (3,2): mismatch 0.21 at the shift of (2,2), its own phase; largest value 0.0141, catalogue 1.59e-10
+   news (4,4): mismatch 0.993 at the shift of (2,2), its own phase; largest value 0.019, catalogue 1.59e-10
+   memory: growth of h20 to +58 M: 0.0582, catalogue -0.0000
+r = 50: news peak at 218.41, 0.15998; shift 0.15 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0251
+   news (2,1): mismatch 0.999 at the shift of (2,2), its own phase; largest value 0.000632, catalogue 1.59e-10
+   news (3,3): mismatch 0.998 at the shift of (2,2), its own phase; largest value 0.00167, catalogue 1.59e-10
+   news (3,2): mismatch 0.206 at the shift of (2,2), its own phase; largest value 0.0139, catalogue 1.59e-10
+   news (4,4): mismatch 0.987 at the shift of (2,2), its own phase; largest value 0.0187, catalogue 1.59e-10
+   memory: growth of h20 to +79 M: 0.0575, catalogue -0.0000
+d news (2,2), mismatch: r = 70: 0.002833, r = 50: 0.002838 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: 0.00144, r = 50: 0.004537 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01169, r = 50: 0.01248 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.001295, r = 50: 0.0007397 (mark -0.005 .. 0.005) inside 
+h ringdown damping, ratio - 1: r = 70: -0.03478, r = 50: -0.02904 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== T2
+r = 70: news peak at 238.94, 0.15949; shift 0.18 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0161
+   news (2,1): mismatch 0.994 at the shift of (2,2), its own phase; largest value 0.00102, catalogue 1.59e-10
+   news (3,3): mismatch 0.976 at the shift of (2,2), its own phase; largest value 0.0115, catalogue 1.59e-10
+   news (3,2): mismatch 0.261 at the shift of (2,2), its own phase; largest value 0.0143, catalogue 1.59e-10
+   news (4,4): mismatch 0.989 at the shift of (2,2), its own phase; largest value 0.0191, catalogue 1.59e-10
+   memory: growth of h20 to +58 M: 0.0143, catalogue -0.0000
+r = 50: news peak at 218.41, 0.15993; shift 0.15 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0234
+   news (2,1): mismatch 0.981 at the shift of (2,2), its own phase; largest value 0.000629, catalogue 1.59e-10
+   news (3,3): mismatch 0.975 at the shift of (2,2), its own phase; largest value 0.00217, catalogue 1.59e-10
+   news (3,2): mismatch 0.21 at the shift of (2,2), its own phase; largest value 0.0138, catalogue 1.59e-10
+   news (4,4): mismatch 0.988 at the shift of (2,2), its own phase; largest value 0.0189, catalogue 1.59e-10
+   memory: growth of h20 to +78 M: 0.0097, catalogue -0.0000
+d news (2,2), mismatch: r = 70: 0.00286, r = 50: 0.002832 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: 0.001487, r = 50: 0.004232 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01163, r = 50: 0.01265 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.001221, r = 50: 0.0006364 (mark -0.005 .. 0.005) inside 
+h ringdown damping, ratio - 1: r = 70: -0.03409, r = 50: -0.0273 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== compare.py, r70
+from 20 to 298.8
+our own error: news 7.18e-03 (4, 0), strain 1.04e-01 (4, 4); growth of h20 0.04898 and 0.04656 (+5.20%)
+the other code's own error: news 1.16e-01 (4, -3), strain 1.02e+00 (4, 0); growth of h20 -0.00755 and -0.11269 (-93.30%)
+OURS AGAINST THEIRS: news 3.17e-02 (4, -3), strain 3.43e-01 (4, 0); growth of h20 0.04898 and -0.00755 (-748.47%)
+    OUTSIDE A MARK
+OURS AGAINST THEIRS, both finer: news 1.13e-01 (4, -3), strain 1.40e+00 (4, 0); growth of h20 0.04656 and -0.11269 (-141.32%)
+    OUTSIDE A MARK
+their own first hypersurface (not judged): news 3.16e-02 (4, 3), strain 3.43e-01 (4, 0); growth of h20 0.04898 and 0.00603 (+712.42%)
+ours: strain (2,2) at the end 0.01263+0.02660j, mean of the last 20 0.02005+0.02562j, of all 0.01387+0.02104j; largest 0.4134
+ours-fine: strain (2,2) at the end 0.01208+0.02640j, mean of the last 20 0.01957+0.02548j, of all 0.01347+0.02100j; largest 0.4127
+T1: strain (2,2) at the end 0.01624+0.02891j, mean of the last 20 0.02365+0.02780j, of all 0.01600+0.02194j; largest 0.4169
+T2: strain (2,2) at the end 0.01159+0.02549j, mean of the last 20 0.01951+0.02482j, of all 0.01727+0.02165j; largest 0.4171
+T3: strain (2,2) at the end -0.01444-0.05617j, mean of the last 20 -0.00690-0.05695j, of all -0.00930-0.04825j; largest 0.4573
+== compare.py, r50
+from 20 to 298.8
+our own error: news 1.72e-03 (4, 0), strain 1.38e-02 (4, 0); growth of h20 0.04215 and 0.04004 (+5.28%)
+the other code's own error: news 3.70e-02 (4, 0), strain 4.72e-01 (4, 0); growth of h20 0.01770 and -0.06035 (-129.33%)
+OURS AGAINST THEIRS: news 1.20e-02 (4, 0), strain 1.64e-01 (4, 0); growth of h20 0.04215 and 0.01770 (+138.15%)
+    OUTSIDE A MARK
+OURS AGAINST THEIRS, both finer: news 3.72e-02 (4, 0), strain 6.48e-01 (4, 0); growth of h20 0.04004 and -0.06035 (-166.34%)
+    OUTSIDE A MARK
+their own first hypersurface (not judged): news 1.24e-02 (4, 0), strain 3.12e-01 (2, -2); growth of h20 0.04215 and 0.04316 (-2.35%)
+ours: strain (2,2) at the end 0.03967+0.03835j, mean of the last 20 0.04081+0.03882j, of all 0.03272+0.03298j; largest 0.4392
+ours-fine: strain (2,2) at the end 0.03937+0.03831j, mean of the last 20 0.04052+0.03879j, of all 0.03268+0.03296j; largest 0.4392
+T1: strain (2,2) at the end 0.03673+0.03933j, mean of the last 20 0.03787+0.03965j, of all 0.03146+0.03336j; largest 0.4379
+T2: strain (2,2) at the end 0.02762+0.04099j, mean of the last 20 0.02914+0.04150j, of all 0.02770+0.03428j; largest 0.4333
+T3: strain (2,2) at the end -0.02546-0.08205j, mean of the last 20 -0.02435-0.08152j, of all -0.02273-0.07215j; largest 0.4839
+== finer_pair.py
+r70 news   mode: ours own | theirs own | coarse apart | fine apart | size ours-fine, T2
+  (2,2) 1.1e-03 1.2e-02 7.0e-03 1.2e-02  1.000 1.000
+  (2,0) 3.1e-03 2.9e-02 1.5e-02 3.2e-02  0.094 0.095
+  (3,3) 1.3e-03 7.3e-02 2.0e-02 7.3e-02  0.019 0.072
+  (4,4) 6.5e-03 2.2e-02 8.5e-03 2.0e-02  0.119 0.120
+  (4,3) 2.1e-03 1.2e-01 3.2e-02 1.1e-01  0.008 0.111
+  (4,0) 7.2e-03 6.3e-02 3.1e-02 6.5e-02  0.065 0.100
+  (3,2) 2.6e-03 3.2e-02 8.2e-03 3.1e-02  0.088 0.090
+  (4,2) 2.0e-03 1.7e-02 9.2e-03 1.8e-02  0.041 0.040
+r70 strain   mode: ours own | theirs own | coarse apart | fine apart | size ours-fine, T2
+  (2,2) 2.8e-03 1.9e-02 1.4e-02 3.0e-02  1.000 1.011
+  (2,0) 1.3e-02 2.6e-01 1.4e-01 3.9e-01  0.121 0.359
+  (3,3) 7.1e-03 9.0e-01 2.4e-01 1.1e+00  0.007 1.142
+  (4,4) 1.0e-01 1.9e-01 5.7e-02 5.9e-02  0.198 0.226
+  (4,3) 1.1e-02 8.9e-01 2.0e-01 1.1e+00  0.011 1.075
+  (4,0) 2.9e-02 1.0e+00 3.4e-01 1.4e+00  0.107 1.499
+  (3,2) 1.3e-02 1.9e-01 3.6e-02 2.1e-01  0.066 0.270
+  (4,2) 4.2e-03 3.8e-02 4.0e-02 6.6e-02  0.018 0.080
+r70 ours h20 growth 0.0492 h40 0.0517
+r70 ours-fine h20 growth 0.0469 h40 0.0409
+r70 T1 h20 growth -0.0069 h40 0.1907
+r70 T2 h20 growth -0.1108 h40 0.5989
+r50 news   mode: ours own | theirs own | coarse apart | fine apart | size ours-fine, T2
+  (2,2) 7.8e-04 4.8e-03 2.0e-03 5.3e-03  1.000 1.001
+  (2,0) 9.4e-04 2.0e-02 6.8e-03 2.2e-02  0.095 0.095
+  (3,3) 6.1e-04 1.1e-02 2.5e-03 1.1e-02  0.010 0.014
+  (4,4) 1.5e-03 4.8e-03 3.5e-03 5.5e-03  0.117 0.118
+  (4,3) 1.0e-03 1.8e-02 4.8e-03 1.8e-02  0.005 0.018
+  (4,0) 1.7e-03 3.7e-02 1.2e-02 3.7e-02  0.025 0.043
+  (3,2) 7.7e-04 2.1e-02 6.3e-03 2.3e-02  0.087 0.086
+  (4,2) 5.3e-04 5.5e-03 2.3e-03 6.3e-03  0.027 0.027
+r50 strain   mode: ours own | theirs own | coarse apart | fine apart | size ours-fine, T2
+  (2,2) 7.0e-04 2.1e-02 7.4e-03 2.7e-02  1.000 0.987
+  (2,0) 4.9e-03 1.8e-01 5.7e-02 2.3e-01  0.088 0.202
+  (3,3) 5.5e-03 4.8e-02 1.6e-02 6.0e-02  0.006 0.063
+  (4,4) 7.8e-03 3.4e-02 1.5e-02 4.7e-02  0.063 0.065
+  (4,3) 2.3e-03 3.5e-02 1.0e-02 4.3e-02  0.002 0.044
+  (4,0) 1.4e-02 4.7e-01 1.6e-01 6.5e-01  0.026 0.669
+  (3,2) 4.0e-03 1.2e-01 3.1e-02 1.4e-01  0.055 0.183
+  (4,2) 2.9e-03 1.7e-02 4.9e-03 1.7e-02  0.009 0.018
+r50 ours h20 growth 0.0409 h40 0.0146
+r50 ours-fine h20 growth 0.0388 h40 0.0095
+r50 T1 h20 growth 0.017 h40 0.0829
+r50 T2 h20 growth -0.0602 h40 0.2803

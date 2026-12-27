@@ -154,3 +154,26 @@ All four runs of the other code ended by themselves. `results/other_way.txt`; li
 **A second finding, not about d and f: in the modes (4,0), (3,3), (4,3) and (2,0) the two codes do not agree.** Largest difference of the strain, l = 2 to 4, over the largest (2,2): 0.34 from r = 70 and 0.16 from r = 50, both in (4,0); the news 3·10⁻² and 1.2·10⁻² (limit 10⁻³). In (2,2) itself: 1.4·10⁻² and 0.7·10⁻². In (4,0) theirs drifts to 0.20 from r = 70, ours to 0.05. Growth of h₂₀ from r = 70: ours +0.049, theirs −0.008.
 - Theirs ran with l to 20 on a record to l = 32, ours with l to 24; earlier such drifts came with too small an l. Neither code's own error is known here. The finer pair of both (T2, ours-fine: l to 24 and 28) runs now, **for information only**.
 - **Until then the memory and the m = 0 modes from this record should not be used.** The energy in l = 2 to 4 (section 9) is made of the news and is touched far less.
+
+## 13. The finer pair, 27 December, 02:49 (information only, no rule was set)
+Both codes once more on the same records: ours with l to 28 (24 before), theirs with l to 24 (20 before), both with smaller steps and more points along the rays. `results/finer_pair.txt`, `tools/finer_pair.py`.
+
+**Section 12 stands.** Finer, r = 70: d 2.83·10⁻³ ours, 2.86·10⁻³ theirs; f 1.17·10⁻² and 1.16·10⁻².
+
+**In the other modes ours hardly moves and theirs moves more than the two codes were apart.** Largest change of the strain from the coarser to the finer run, over the largest (2,2):
+
+| mode | r = 70: ours | theirs | the two finer runs apart | r = 50: ours | theirs | apart |
+|---|---|---|---|---|---|---|
+| (2,2) | 0.003 | 0.019 | 0.030 | 0.001 | 0.021 | 0.027 |
+| (2,0) | 0.013 | 0.26 | 0.39 | 0.005 | 0.18 | 0.23 |
+| (4,0) | 0.029 | 1.0 | 1.4 | 0.014 | 0.47 | 0.65 |
+| (3,3) | 0.007 | 0.90 | 1.1 | 0.006 | 0.048 | 0.060 |
+| (4,3) | 0.011 | 0.89 | 1.1 | 0.002 | 0.035 | 0.043 |
+| (4,4) | 0.10 | 0.19 | 0.06 | 0.008 | 0.034 | 0.047 |
+
+- **The finer runs lie farther apart than the coarser ones, because theirs moves away.** On these records it does not converge between these two settings.
+- **One test needs no code to be right:** two equal holes have no modes with odd m. The strain (3,3) from r = 70 reaches 0.007 in ours and 1.14 in theirs, (4,3) 0.011 and 1.08. There the error is theirs.
+- **Why is not known.** It may be their settings, our record or its conversion; the record holds l to 32. Two settings of one code on one record do not tell these apart.
+- **Growth of h₂₀** up to 58 M (r = 70) and 79 M (r = 50) after the peak: ours 0.058 and 0.058, theirs 0.014 and 0.010. Ours agrees with itself between spheres and settings. That is no confirmation: an error in the equations would do the same.
+
+**What may be used from these records:** the (2,2) mode. **The memory, the other m = 0 modes and (4,4) from r = 70 stay out** (ours moves by 0.10 in the last). No other code confirms them.
