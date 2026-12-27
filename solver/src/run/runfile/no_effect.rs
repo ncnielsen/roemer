@@ -71,7 +71,7 @@ mod tests {
             (&cowling, "", "[gauge]\nshift = \"frozen\"", "[gauge] shift"),
             (&cowling, "", "[gauge]\neta = 1.0", "[gauge] eta"),
             (&cowling, "evolution", "formulation = \"bssn\"", "[evolution] formulation"),
-            (&cowling, "", "[evolution.damping]\nkappa1 = 0.1", "[evolution.damping] kappa1"),
+            (&cowling, "", "[evolution.damping]\nkappa1 = 0.1", "[evolution] damping"),
             (&cowling, "evolution", "dissipation = 0.2", "[evolution] dissipation"),
             (&cowling, "evolution", "dissipation_shift_weight = 0.3", "[evolution] dissipation_shift_weight"),
             (&cowling, "evolution", "impose_algebraic_constraints = true", "[evolution] impose_algebraic_constraints"),

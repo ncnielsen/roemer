@@ -30,7 +30,7 @@ fn the_builtin_pieces() {
     }
     assert_eq!(r.observer_entry("noether").unwrap().requires, ["boson_star", "proca_star"]);
     assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka_hole", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
-    assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe", "neutrinos"]);
+    assert_eq!(r.section_tables(), ["grid", "initial_data", "boundary", "gauge", "evolution", "device", "checkpoint", "fluid", "complex_scalar", "observe", "neutrinos"]);
     for kind in crate::spacetime::cosmology::run::KINDS {
         assert_eq!(r.initial_data_entry(kind).unwrap().systems, [SystemKind::Cosmology], "{kind}");
     }
@@ -89,41 +89,56 @@ fn with_dust(owner: &'static str) -> Registry {
     r
 }
 
+/// A piece has its extension's name before its own, so that only an extension can take its own names twice.
 #[test]
-fn duplicates_name_both_owners() {
-    let mut r = with_dust("ext-a");
-    let e = r.as_owner("ext-b", |r| r.initial_data(DUST)).unwrap_err();
-    assert_eq!(e, "initial data kind 'dust' is registered twice: by ext-a and by ext-b");
-    let e = r.as_owner("ext-b", |r| r.initial_data(InitialDataEntry { kind: "punctures", ..DUST })).unwrap_err();
-    assert_eq!(e, "initial data kind 'punctures' is registered twice: by roemer and by ext-b");
-    let e = r.as_owner("ext-b", |r| r.observer(ObserverEntry { kind: "adm", keys: &[], systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: None })).unwrap_err();
-    assert!(e.contains("'adm' is registered twice: by roemer and by ext-b"), "{e}");
-    let e = r.as_owner("ext-b", |r| r.section(SectionEntry { table: "gauge", keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: None })).unwrap_err();
-    assert!(e.contains("run-file table 'gauge' is registered twice: by roemer and by ext-b"), "{e}");
+fn a_name_taken_twice_is_an_error() {
+    let mut r = with_dust("ext_a");
+    let e = r.as_owner("ext_a", |r| r.initial_data(DUST)).unwrap_err();
+    assert_eq!(e, "initial data kind 'ext_a:dust' is registered twice: by ext_a and by ext_a");
+    let e = r.as_owner(BUILTIN, |r| r.initial_data(InitialDataEntry { kind: "punctures", ..DUST })).unwrap_err();
+    assert_eq!(e, "initial data kind 'punctures' is registered twice: by roemer and by roemer");
+    fn none(_: &toml::Table) -> crate::Result<Box<dyn Physics>> {
+        Err("not built".into())
+    }
+    let light = |table: &'static str| SectionEntry { table, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(none) };
+    let watch = ObserverEntry { kind: "adm", keys: &[], systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(|_| Err("not built".into())) };
+    r.as_owner("ext_b", |r| {
+        r.initial_data(DUST)?;
+        r.initial_data(InitialDataEntry { kind: "punctures", ..DUST })?;
+        r.observer(watch)?;
+        r.section(light("ext_b"))?;
+        r.section(light("gauge"))
+    })
+    .unwrap();
+    assert_eq!(r.initial_data_kinds().last_chunk(), Some(&["ext_a:dust", "ext_b:dust", "ext_b:punctures"]));
+    assert_eq!(r.observer_kinds().last(), Some(&"ext_b:adm"));
+    assert_eq!(r.section_tables().last_chunk(), Some(&["extension.ext_b", "extension.ext_b.gauge"]));
+    let e = r.as_owner("ext_b", |r| r.section(light("gauge"))).unwrap_err();
+    assert!(e.contains("run-file table 'extension.ext_b.gauge' is registered twice: by ext_b and by ext_b"), "{e}");
     // an extension's entry has a builder; names are plain keys
-    let e = r.as_owner("ext-b", |r| r.initial_data(InitialDataEntry { kind: "ash", build: None, ..DUST })).unwrap_err();
+    let e = r.as_owner("ext_b", |r| r.initial_data(InitialDataEntry { kind: "ash", build: None, ..DUST })).unwrap_err();
     assert!(e.contains("needs a build function"), "{e}");
-    let e = r.as_owner("ext-b", |r| r.initial_data(InitialDataEntry { kind: "Ash Cloud", ..DUST })).unwrap_err();
+    let e = r.as_owner("ext_b", |r| r.initial_data(InitialDataEntry { kind: "Ash Cloud", ..DUST })).unwrap_err();
     assert!(e.contains("lower-case"), "{e}");
-    assert_eq!(r.pieces_of("ext-a"), ["initial data kind \"dust\": toy (keys: amount)"]);
+    assert_eq!(r.pieces_of("ext_a"), ["initial data kind \"ext_a:dust\": toy (keys: amount)"]);
 }
 
 #[test]
 fn an_extension_kind_parses_with_its_registry_only() {
-    let text = FLAT.replace("kind = \"flat\"", "kind = \"dust\"\namount = 2.0");
+    let text = FLAT.replace("kind = \"flat\"", "kind = \"ext_a:dust\"\namount = 2.0");
     // without the extension: not a kind
     let e = parse(&text).unwrap_err();
-    assert!(e.contains("[initial_data] kind = \"dust\": not a kind this program knows"), "{e}");
-    let r = with_dust("ext-a");
+    assert!(e.contains("[initial_data] kind = \"ext_a:dust\": not a kind this program knows"), "{e}");
+    let r = with_dust("ext_a");
     let rf = parse_with(&text, &r).unwrap();
-    assert!(matches!(&rf.initial_data, InitialDataSpec::Other { kind, table } if kind == "dust" && table.get("amount").and_then(|v| v.as_float()) == Some(2.0)));
+    assert!(matches!(&rf.initial_data, InitialDataSpec::Other { kind, table } if kind == "ext_a:dust" && table.get("amount").and_then(|v| v.as_float()) == Some(2.0)));
     // its keys and its own checks, when the file is read
     let e = parse_with(&text.replace("amount", "amont"), &r).unwrap_err();
-    assert!(e.contains("[initial_data] dust: unknown key 'amont'; did you mean 'amount'?"), "{e}");
+    assert!(e.contains("[initial_data] ext_a:dust: unknown key 'amont'; did you mean 'amount'?"), "{e}");
     let e = parse_with(&text.replace("amount = 2.0", "amount = \"lots\""), &r).unwrap_err();
     assert!(e.contains("amount must be a number"), "{e}");
     let e = parse_with(&text.replace("2.0", "-1.0"), &r).unwrap_err();
-    assert_eq!(e, "[initial_data] dust: amount = -1: use a non-negative amount");
+    assert_eq!(e, "[initial_data] ext_a:dust: amount = -1: use a non-negative amount");
     // no GPU unless the entry says so
     let e = parse_with(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), &r).unwrap_err();
     assert!(e.contains("run on the processor only"), "{e}");
@@ -137,8 +152,8 @@ fn an_extension_kind_parses_with_its_registry_only() {
 /// A file without pieces of extensions parses to the same values with or without them.
 #[test]
 fn files_without_extension_pieces_parse_the_same() {
-    let r = with_dust("ext-a");
-    for text in [FLAT.to_string(), format!("{FLAT}[[observe]]\nkind = \"adm\"\nevery = 1.0\nradius = 3.0\n")] {
+    let r = with_dust("ext_a");
+    for text in [FLAT.to_string(), format!("{FLAT}[[observe]]\nkind = \"adm\"\nevery = 1.0\nradius = 2.0\n")] {
         let a = parse(&text).unwrap();
         let b = parse_with(&text, &r).unwrap();
         assert_eq!(a, b);
@@ -308,14 +323,14 @@ fn an_extensions_errors_keep_their_kind() {
     let dir = std::env::temp_dir().join(format!("nr_registry_kinds_{}", std::process::id()));
     let run = |at: &str, named: bool, stop: Option<usize>| -> crate::Result<()> {
         let keys = format!("at = \"{at}\"\nnamed = {named}\n");
-        let text = format!("{}[[observe]]\nkind = \"watch\"\nevery = 0.25\n{keys}", FLAT.replace("kind = \"flat\"\n", &format!("kind = \"fails\"\n{keys}")));
+        let text = format!("{}[[observe]]\nkind = \"ext:watch\"\nevery = 0.25\n{keys}", FLAT.replace("kind = \"flat\"\n", &format!("kind = \"ext:fails\"\n{keys}")));
         let rf = parse_with(&text, &reg)?;
         crate::run::runner::run_with(&rf, "k", &dir, &[], &crate::run::runner::RunOptions::default().registry(reg.clone()).stop_after_steps(stop), |_| {})
     };
     for (at, text, place) in [
-        ("build", "[initial_data] fails: broken", Error::run_file as fn(String) -> Error),
-        ("fill", "[initial_data] fails: broken", Error::initial_data),
-        ("build observer", "[[observe 1]] watch: broken", Error::run_file),
+        ("build", "[initial_data] ext:fails: broken", Error::run_file as fn(String) -> Error),
+        ("fill", "[initial_data] ext:fails: broken", Error::initial_data),
+        ("build observer", "[[observe 1]] ext:watch: broken", Error::run_file),
         ("every_step", "broken", Error::numerics),
         ("observe", "broken", Error::numerics),
         ("restore", "broken", Error::checkpoint),
@@ -353,8 +368,8 @@ fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
     r.as_owner("ext", |r| r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })).unwrap();
     let reg = std::sync::Arc::new(r);
     let dir = std::env::temp_dir().join(format!("nr_registry_columns_{}", std::process::id()));
-    for (columns, says) in [("[\"t\", \"x,y\"]", "series 'watch': the column 'x,y'"), ("[\"t\", \"x/y\"]", "'x/y'"), ("[\"t\", \"x\", \"x\"]", "two columns are named 'x'")] {
-        let rf = parse_with(&format!("{FLAT}[[observe]]\nkind = \"watch\"\ncolumns = {columns}\n"), &reg).unwrap();
+    for (columns, says) in [("[\"t\", \"x,y\"]", "series 'ext:watch': the column 'x,y'"), ("[\"t\", \"x/y\"]", "'x/y'"), ("[\"t\", \"x\", \"x\"]", "two columns are named 'x'")] {
+        let rf = parse_with(&format!("{FLAT}[[observe]]\nkind = \"ext:watch\"\nevery = 1.0\ncolumns = {columns}\n"), &reg).unwrap();
         let e = crate::run::runner::run_with(&rf, "c", &dir, &[], &crate::run::runner::RunOptions::default().registry(reg.clone()), |_| {}).unwrap_err();
         assert!(matches!(&e, crate::Error::Output { message } if message.contains(says)), "{e}");
         assert!(!dir.join("c.h5").exists());
@@ -395,28 +410,30 @@ fn the_rows_of_the_table_agree_with_themselves() {
             rows(reg.observer_entry(k).unwrap().keys, k);
         }
     }
-    let words = |table: &str, key: &str| Registry::builtin().section_entry(table).unwrap().keys.iter().find(|r| r.name == key).unwrap().words;
-    let mut eos = crate::hydro::eos::builtin_names();
-    eos.insert(0, "polytrope");
-    assert_eq!(words("fluid", "eos"), eos);
+    // (the words of a key by the path of its table)
+    let words = |table: &str, key: &str| {
+        let mut parts = table.split('.');
+        let first = Registry::builtin().section_entry(parts.next().unwrap()).unwrap().keys;
+        let keys = parts.fold(first, |keys, p| keys.iter().find(|r| r.name == p).unwrap().keys);
+        keys.iter().find(|r| r.name == key).unwrap().words
+    };
+    assert_eq!(words("fluid.eos", "name"), crate::hydro::eos::builtin_names());
     use crate::hydro::{fluid3d::FailedRecovery, fluid_cells::Prolongation, fluid_scheme, mhd::OuterPotential};
-    use crate::spacetime::{dissipation_weight::DissipationWeight, z4c, z4c_grid::OuterEdge};
-    let known: [(&str, &str, fn(&str) -> bool); 10] = [
+    use crate::spacetime::{dissipation_weight::DissipationWeight, z4c};
+    let known: [(&str, &str, fn(&str) -> bool); 11] = [
         ("fluid", "reconstruction", |w| fluid_scheme::Reconstruction::parse(w).is_some()),
         ("fluid", "riemann", |w| fluid_scheme::Riemann::parse(w).is_some()),
         ("fluid", "prolongation", |w| Prolongation::parse(w).is_some()),
-        ("fluid", "a_outer", |w| OuterPotential::parse(w).is_some()),
+        ("fluid.magnetic", "outer_boundary", |w| OuterPotential::parse(w).is_some()),
+        ("fluid.eos", "name", |w| crate::hydro::eos::PiecewisePolytrope::builtin(w).is_ok()),
+        ("fluid.atmosphere", "failed_recovery", |w| FailedRecovery::parse(w).is_some()),
+        ("grid.adaptive", "criterion", |w| crate::mesh::refinement_tree::RefineCriterion::parse(w).is_ok()),
         ("gauge", "lapse", |w| z4c::Lapse::parse(w).is_some()),
-        ("evolution", "formulation", |w| z4c::Formulation::parse(w).is_some()),
+        ("evolution", "formulation", |w| w == "gh" || z4c::Formulation::parse(w).is_some()),
         ("evolution", "ricci_gamma", |w| z4c::RicciGamma::parse(w).is_some()),
         ("evolution", "dissipation_weight", |w| DissipationWeight::parse(w).is_some()),
-        ("evolution", "outer_edge", |w| OuterEdge::parse(w).is_some()),
-        ("fluid", "eos", |w| w == "polytrope" || crate::hydro::eos::PiecewisePolytrope::builtin(w).is_ok()),
     ];
     for (table, key, parse) in known {
         assert!(words(table, key).iter().all(|w| parse(w)) && !words(table, key).is_empty(), "[{table}] {key}");
     }
-    let nested = |table: &str, sub: &str, key: &str| Registry::builtin().section_entry(table).unwrap().keys.iter().find(|r| r.name == sub).unwrap().keys.iter().find(|r| r.name == key).unwrap().words;
-    assert!(nested("fluid", "atmosphere", "failed_recovery").iter().all(|w| FailedRecovery::parse(w).is_some()));
-    assert!(nested("grid", "adaptive", "criterion").iter().all(|w| crate::mesh::refinement_tree::RefineCriterion::parse(w).is_ok()));
 }

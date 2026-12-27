@@ -145,6 +145,8 @@ pub(crate) enum When {
     NotPointStar,
     /// Two punctures or more.
     SeveralHoles,
+    /// The constraint of the punctures is solved spectrally: `solver` says so, or, without it, one or two of them move or spin.
+    SpectralSolve,
     /// The tracers are placed in one of these ways.
     Placed(&'static [&'static str]),
     /// The lapse and shift at the start are the file's to choose, always or in the place of the data's.
@@ -465,6 +467,7 @@ fn phrase(w: &When) -> String {
         When::FluidOnBoxes => "for a fluid on refined levels".into(),
         When::NotPointStar => "with refined levels, for a star".into(),
         When::SeveralHoles => "with two or more punctures".into(),
+        When::SpectralSolve => "with the spectral solver".into(),
         When::Placed(ways) => format!("with {}", ways.iter().map(|w| format!("`{w}`")).collect::<Vec<_>>().join(" or ")),
         When::StartIsChosen => "for initial data whose lapse and shift are not fixed".into(),
     }
@@ -783,6 +786,13 @@ impl<'a> Keys<'a> {
     }
     pub fn opt_word(&self, key: &str) -> Option<&'a str> {
         self.value(key).and_then(|v| v.as_str())
+    }
+    /// Whether the constraint of `[initial_data]`'s punctures is solved spectrally: `solver` says so, or, without it, one or two of
+    /// them move or spin.
+    pub(crate) fn solved_spectrally(&self) -> bool {
+        let holes = || self.value("puncture").and_then(|v| v.as_array()).map_or(&[][..], |v| v);
+        let moves = |hole: &Value| ["momentum", "spin"].iter().any(|k| hole.get(k).and_then(|v| v.as_array()).is_some_and(|v| v.iter().any(|x| number(x) != Some(0.0))));
+        self.opt_word("solver").map_or_else(|| holes().len() <= 2 && holes().iter().any(moves), |s| s == "spectral")
     }
     pub fn word(&self, key: &str) -> &'a str {
         self.opt_word(key).unwrap_or_else(|| match self.preset(key) {
@@ -1153,6 +1163,7 @@ impl<'a> File<'a> {
             When::FluidOnBoxes => on_boxes(),
             When::NotPointStar => self.system() != "fluid" || on_boxes(),
             When::SeveralHoles => self.section("initial_data").t.get("puncture").and_then(|p| p.as_array()).is_some_and(|p| p.len() >= 2),
+            When::SpectralSolve => own.solved_spectrally(),
             When::Placed(ways) => ways.iter().any(|w| own.given(w)),
             When::StartIsChosen => self.reg.initial_data_entry(self.kind()).is_none_or(|e| e.start != super::Start::Own),
         }

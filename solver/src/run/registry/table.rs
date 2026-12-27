@@ -25,6 +25,7 @@ const ON_A_GPU_EVEN_DEFAULT: &[Need] = &[need(When::Is("device.kind", &["gpu"]),
 const FIELD_SHAPE: &[Need] = &[need(When::Given(&[".a_b", ".b_max", ".e_mag"]), "has no effect without an initial field (it is that field's shape): give a_b, b_max or e_mag, or leave it out")];
 const GAS_LAW: &[Need] = &[need(When::Is("fluid.eos.kind", &["gamma_law"]), "is K of a star of p = K ρ^Γ: leave it out with this [fluid.eos] kind, which gives the pressure itself")];
 const A_PROFILE: &[Need] = &[need(When::Given(&["fluid.atmosphere.profile"]), "bounds or extends the radial profile: it needs profile = { r0 = …, power = … }")];
+const SPECTRAL: &[Need] = &[need(When::SpectralSolve, "applies to solver = \"spectral\" only")];
 const DAMPED: &[Need] = &[need(When::Not("evolution.formulation", &["bssn"]), "is for the Z4 formulations: BSSN (formulation = \"bssn\") has no constraint damping")];
 const OWN_LAPSE: Need = need(When::StartIsChosen, "has no effect with this kind of initial data: the run starts with their lapse and shift; leave it out");
 const COMMON: &[Need] = &[need(When::Is(".body", &["common"]), "has no effect here: it belongs to the search for the common horizon of two or more black holes (body = \"common\")")];
@@ -290,9 +291,9 @@ const PUNCTURE: &[KeySpec] = &[
 pub(crate) const PUNCTURES: &[KeySpec] = &[
     k("puncture", Tables, "the black holes, one table each").required().keys(PUNCTURE),
     k("solver", Text, "how the constraint of holes with momentum or spin is solved").or_computed("\"spectral\" for one or two such holes, else \"finite_difference\"").words(&["finite_difference", "spectral"]),
-    k("n_a", Integer, "spectral: collocation points in A").or_whole(40).from(4.0).to(64.0),
-    k("n_b", Integer, "spectral: collocation points in B").or_whole(40).from(4.0).to(64.0),
-    k("n_phi", Integer, "spectral: collocation points in φ").or_whole(16).from(1.0).to(64.0),
+    k("n_a", Integer, "spectral: collocation points in A").or_whole(40).from(4.0).to(64.0).needs(SPECTRAL),
+    k("n_b", Integer, "spectral: collocation points in B").or_whole(40).from(4.0).to(64.0).needs(SPECTRAL),
+    k("n_phi", Integer, "spectral: collocation points in φ").or_whole(16).from(1.0).to(64.0).needs(SPECTRAL),
 ];
 pub(crate) const TOV: &[KeySpec] = &[
     POLYTROPE_K,

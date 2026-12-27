@@ -83,7 +83,7 @@ fn spread(name: &str, log: &[String], n: usize) {
 
 /// The run in `out` is the recorded one.
 fn is_the_recorded(name: &str, out: &Path, result: &str) {
-    let d = digest_dir(out, name, result, &[]);
+    let d = digest_dir(out, name, result);
     // (the card words a failure in its own way)
     let (output, files, expected) = recorded(&if the_case(name).gpu_own_digest { format!("{name}.gpu") } else { name.to_string() });
     let show = d.summary.join("\n  ");
@@ -177,7 +177,7 @@ fn the_path_of_a_hole_is_the_processors() {
                 result = run(name, &out, device, (!last).then_some(k + 1)).0;
                 assert_eq!(result, "completed", "{name}, leg {k} of {tag}");
             }
-            digest_dir(&out, name, &result, &[])
+            digest_dir(&out, name, &result)
         };
         let processor = on("processor", &["kind = \"cpu\""]);
         assert!(processor.summary.iter().any(|l| l.starts_with("series track")), "{name}");
@@ -210,21 +210,18 @@ fn a_star_from_the_processor_to_two_cards() {
     in_legs_of("refined_collapse", 104, "star_b", &["kind = \"cpu\"", &cards(2)]);
 }
 
-/// The fixture written on the processor continues on two cards.
+/// A checkpoint written on the processor continues on two cards.
 #[test]
 fn a_processors_checkpoint_on_two_cards() {
     if !present(2) {
         return;
     }
-    let (name, dir) = ("fx_vacuum", scratch("cards_fixture"));
-    std::fs::create_dir_all(dir.join("checkpoints")).unwrap();
-    std::fs::copy(fixture_path(name), dir.join(format!("checkpoints/{name}.ckpt"))).unwrap();
+    let (name, dir) = ("fx_vacuum", scratch("cards_from_the_processor"));
+    assert_eq!(run(name, &dir, "kind = \"cpu\"", Some(2)).0, "completed");
     let (result, log) = run(name, &dir, &two_alike(), None);
     spread(name, &log, 2);
-    assert!(log.iter().any(|l| l.contains("resuming")), "{log:?}");
-    let d = digest_dir(&dir, name, &result, &RESUME_ONLY_ATTRS);
-    let (output, _, expected) = recorded(&digests_of_fixture(name));
-    assert_eq!((d.output, d.result), (output, expected));
+    assert!(log.iter().any(|l| l.contains("resuming at step 2 ")), "{log:?}");
+    is_the_recorded(name, &dir, &result);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -561,7 +558,7 @@ fn through(tag: &str, text: &str, legs: &[(&str, Option<usize>)]) -> (String, Ve
         assert!(k == 0 || log.iter().any(|l| l.contains("resuming at step")), "leg {k} did not resume: {log:?}");
         logs.extend(log);
     }
-    let d = digest_dir(&dir, "star", "completed", &RESUME_ONLY_ATTRS);
+    let d = digest_dir(&dir, "star", "completed");
     let _ = std::fs::remove_dir_all(&dir);
     (d.output, logs)
 }
@@ -619,7 +616,7 @@ fn boxes_follow_a_boson_star_on_two_cards() {
     let rf = parse(&format!("{FOLLOWED}\n[device]\n{}\n", in_blocks(2, Some(8)))).unwrap();
     let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9);
     run_with(&rf, "star", &dir, &[], &opts, |_| ()).unwrap();
-    assert_eq!(digest_dir(&dir, "star", "completed", &RESUME_ONLY_ATTRS).output, expected, "2 cards");
+    assert_eq!(digest_dir(&dir, "star", "completed").output, expected, "2 cards");
     let _ = std::fs::remove_dir_all(&dir);
     let asked = seen.0.lock().unwrap().clone();
     let count = |what| asked.iter().filter(|a| **a == what).count();

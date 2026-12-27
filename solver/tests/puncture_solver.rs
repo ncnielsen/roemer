@@ -6,7 +6,7 @@
 #[path = "common/equality.rs"]
 mod equality;
 
-use equality::{assert_same, checkpoint_path, scratch, Ended, NAME};
+use equality::{checkpoint_path, scratch, NAME};
 use numerical_relativity::initial_data::punctures::BowenYork;
 use numerical_relativity::initial_data::two_punctures::{SpectralResolution, TwoPunctures};
 use numerical_relativity::run::runfile::parse;

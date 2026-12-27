@@ -135,9 +135,9 @@ fn the_first_lines_are_checked() {
 /// One refusal names everything that is wrong with the keys and values.
 #[test]
 fn a_file_with_three_mistakes_names_all_three() {
-    let text = changed(&with(&changed(HOLES, "grid", "points = 50"), "evolution", "disipation = 0.1"), "initial_data.puncture]", "bare_mass = -0.5");
+    let text = changed(&with(&changed(HOLES, "grid", "spacing = -0.5"), "evolution", "disipation = 0.1"), "initial_data.puncture]", "bare_mass = -0.5");
     let e = parse(&text).unwrap_err().to_string();
-    for part in ["[grid] points = 50", "[evolution] unknown key 'disipation'", "dissipation", "[[initial_data.puncture 1]] bare_mass = -0.5"] {
+    for part in ["[grid] spacing = -0.5", "[evolution] unknown key 'disipation'", "dissipation", "[[initial_data.puncture 1]] bare_mass = -0.5"] {
         assert!(e.contains(part), "{part}: {e}");
     }
 }
@@ -407,7 +407,7 @@ fn atmosphere_keys() {
     let on = |keys: &str| with(STAR, "fluid.atmosphere", keys);
     let keep = Atmosphere { failed_recovery: FailedRecovery::KeepDensity, ..Atmosphere::default() };
     assert_eq!(ok(STAR).evolution.atmosphere, keep);
-    assert_eq!(ok(&on("threshold = 100\nfailed_recovery = \"keep_density\"")).identity, ok(STAR).identity);
+    assert_eq!(ok(&on("threshold = 100\npressure_floor = 1e-16")).identity, ok(STAR).identity);
     let all = "threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = { r0 = 60.0, power = 3 }\npressure_floor = 1e-22";
     let r = ok(&on(all));
     let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), rho_floor: None, temperature_power: None, ..keep };
@@ -443,7 +443,7 @@ fn atmosphere_keys() {
 #[test]
 fn observer_keys_are_checked() {
     let obs = |keys: &str| format!("{HOLES}[[observe]]\nevery = 1.0\n{keys}\n");
-    ok(&obs("kind = \"waves\"\nradii = [10, 12.5]\nl_max = 4\nn_theta = 12"));
+    ok(&obs("kind = \"waves\"\nradii = [6, 8.5]\nl_max = 4\nn_theta = 12"));
     let named = HOLES.replace("kind = \"horizon\"", "kind = \"horizon\"\nname = \"common\"");
     let second = |name: &str| format!("{named}[[observe]]\nkind = \"horizon\"\nevery = 0.5\nr0 = 1\nbody = 2\nlevel = 3{name}\n");
     let r = ok(&second("\nname = \"of_the_second\""));
@@ -472,11 +472,11 @@ fn observer_keys_are_checked() {
 /// An extension's kind is checked against its entry and kept unparsed for the extension to build.
 #[test]
 fn an_extensions_kind_is_passed_through() {
-    let t = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"my_extension\"\namplitude = 0.04\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
-    refused(t, "kind = \"my_extension\"");
+    let t = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"test:my_extension\"\namplitude = 0.04\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    refused(t, "kind = \"test:my_extension\"");
     match parse_with(t, &crate::run::registry::for_tests()).unwrap().initial_data {
         InitialDataSpec::Other { kind, table } => {
-            assert_eq!(kind, "my_extension");
+            assert_eq!(kind, "test:my_extension");
             assert_eq!(table.get("amplitude").and_then(|v| v.as_float()), Some(0.04));
         }
         other => panic!("{other:?}"),

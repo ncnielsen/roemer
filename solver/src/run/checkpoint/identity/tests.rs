@@ -41,7 +41,7 @@ fn what_a_run_may_go_on_from() {
         (with("evolution", "dissipation_weight = \"sqrt_chi\""), "[evolution] dissipation_weight"),
         (with("boundary", "kind = \"sommerfeld\""), "[boundary] kind"),
         (with("fluid", "riemann = \"hllc\""), "[fluid] riemann"),
-        (with("fluid", "excision_lapse = 0.2"), "[fluid] excision_lapse"),
+        (with("fluid", "excision_lapse = 0.3"), "[fluid] excision_lapse"),
         (with("fluid.atmosphere", "threshold = 10.0"), "[fluid.atmosphere] threshold"),
         (STAR.replace("eta = 2.0", "eta = 1.0"), "[gauge] eta was 2.0 and is 1.0"),
         (STAR.replace("count = 4", "count = 5"), "[[observe 2]] was {"),

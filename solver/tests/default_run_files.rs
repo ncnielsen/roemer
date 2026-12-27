@@ -29,8 +29,8 @@ fn run(system: System, name: &str, text: &str) -> RunOutput {
             let file = runfile::parse(text).unwrap();
             run_with(&file, name, &dir, &[], &RunOptions::default(), &mut log).unwrap()
         }
-        System::Harmonic => numerical_relativity::spacetime::gh::run::run(text, name, &dir, &[], None, 30.0, &mut log).unwrap(),
-        System::GaussBonnet => numerical_relativity::spacetime::sgb::run::run(text, name, &dir, &[], None, 30.0, &mut log).unwrap(),
+        System::Harmonic => numerical_relativity::spacetime::gh::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
+        System::GaussBonnet => numerical_relativity::spacetime::sgb::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
     }
     let out = RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

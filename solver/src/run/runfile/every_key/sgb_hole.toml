@@ -13,6 +13,8 @@ switch_off = [1.4, 1.9]
 kind = "kerr_schild"
 mass = 1.0
 kerr_a = 0.1
+[boundary]
+kind = "sommerfeld"
 [gauge]
 a_tilde = 0.2
 a_hat = 0.4
@@ -26,6 +28,9 @@ kappa = 1.0
 [[excision]]
 body = 1
 radius = 1.1
+[checkpoint]
+keep_last = true
+minutes = 30.0
 [device]
 kind = "gpu"
 gpus = 1

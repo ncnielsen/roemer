@@ -76,6 +76,7 @@ cores = 8
 threads = 16
 [checkpoint]
 keep_last = true
+minutes = 30.0
 [[observe]]
 kind = "constraints"
 every = 0.5

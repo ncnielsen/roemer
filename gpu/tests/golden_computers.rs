@@ -147,7 +147,7 @@ fn the_second_process() {
 
 /// The run in `out` is the recorded one.
 fn is_the_recorded(name: &str, out: &Path, result: &str) {
-    let d = digest_dir(out, name, result, &[]);
+    let d = digest_dir(out, name, result);
     let (output, files, expected) = recorded(name);
     let show = d.summary.join("\n  ");
     assert_eq!(d.result, expected, "{name}: the outcome\n  {show}");
@@ -205,7 +205,7 @@ fn the_path_of_a_hole_is_the_processors() {
     let on = |device: &str, out: &str| {
         let out = dir.join(out);
         let (result, log) = run("moving", &out, device, None, 1e9);
-        (digest_dir(&out, "moving", &result, &[]), log)
+        (digest_dir(&out, "moving", &result), log)
     };
     let relay = Relay::new(&second.address, None, false);
     let (both, log) = on(&with_an_equal(&relay.address), "both");
@@ -254,7 +254,7 @@ fn acts_on_both(name: &str) {
     let on = |device: &str, name: &str| {
         let out = dir.join(format!("{name}_{}", device.contains("computers")));
         let (result, log) = run(name, &out, device, None, 1e9);
-        (digest_dir(&out, name, &result, &[]), log)
+        (digest_dir(&out, name, &result), log)
     };
     let (both, log) = on(&with_an_equal(&second.address), name);
     took_part(name, &log);
@@ -457,7 +457,7 @@ fn a_failure(case: &str, who: Fails, moment: &Moment, limit: Duration, whole: &D
     }
     let (result, log) = run(case, &dir, ONE, None, 1e9);
     assert!(log.iter().any(|l| l.contains("resuming at step ")), "{tag}: {log:?}");
-    let d = digest_dir(&dir, case, &result, &[]);
+    let d = digest_dir(&dir, case, &result);
     assert_eq!((&d.result, &d.output, &d.files), (&whole.result, &whole.output, &whole.files), "{tag}: {}", d.summary.join("\n  "));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -470,7 +470,7 @@ fn whole(case: &str) -> Digest {
     }
     let dir = scratch("computers_moving_whole");
     let result = run(case, &dir, ONE, None, 1e9).0;
-    let d = digest_dir(&dir, case, &result, &[]);
+    let d = digest_dir(&dir, case, &result);
     let _ = std::fs::remove_dir_all(&dir);
     d
 }

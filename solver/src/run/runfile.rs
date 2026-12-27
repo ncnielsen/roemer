@@ -998,16 +998,12 @@ fn initial_data_spec(id: &Keys, kind: &str, fluid: Option<&(f64, FluidEos)>, gau
             if ps.is_empty() {
                 return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into());
             }
-            // holes at rest are known in closed form: nothing is solved
-            let solved = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
-            let spectral = id.opt_word("solver").map_or(solved && ps.len() <= 2, |s| s == "spectral");
+            // (holes at rest are known in closed form: nothing is solved)
+            let spectral = id.solved_spectrally();
             if spectral && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
             }
             let resolution = crate::initial_data::two_punctures::SpectralResolution { n_a: id.int("n_a"), n_b: id.int("n_b"), n_phi: id.int("n_phi") };
-            if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| !spectral && id.given(k)) {
-                return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only"));
-            }
             InitialDataSpec::Punctures(ps, if spectral { PunctureSolver::Spectral(resolution) } else { PunctureSolver::FiniteDifference })
         }
         "tov" => {
@@ -1204,7 +1200,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         courant: ev.num("courant"),
         dissipation: ev.num("dissipation"),
         cowling: ev.flag("cowling"),
-        outer_edge: if boundary == "sommerfeld" { crate::spacetime::z4c_grid::OuterEdge::Sommerfeld } else { Default::default() },
+        outer_edge: crate::spacetime::z4c_grid::OuterEdge::parse(boundary).unwrap_or_default(),
         join_order: crate::mesh::join::JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?,
         fluid_excision_lapse: fl.opt_num("excision_lapse"),
         fluid_scheme,

@@ -101,7 +101,7 @@ impl Drop for Cluster {
 
 /// The step a checkpoint was written before.
 fn step_of(path: &Path) -> usize {
-    numerical_relativity::run::resume::open(path, None, false, &mut |_| {}).unwrap().unwrap().clock.step
+    numerical_relativity::run::resume::open(path, &mut |_| {}).unwrap().unwrap().clock.step
 }
 
 #[test]
