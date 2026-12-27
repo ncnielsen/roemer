@@ -58,6 +58,7 @@ use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{Atmosphere, Cons5, Prim5};
 use crate::hydro::fluid_budget::FluidBudget;
 use crate::hydro::fluid_options::FluidOptions;
+use crate::mesh::place;
 use crate::hydro::prolong_fallback::ParentCells;
 use crate::hydro::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe, Prolongation};
 use crate::hydro::fluid_scheme::FluidScheme;
@@ -166,11 +167,7 @@ struct Parent<'a> {
 /// The parent cell index of box `c`'s cell 0 (per axis), `c` lying in `p` with edges on `p`'s points.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
-    std::array::from_fn(|a| {
-        let lo_c = c.origin[a] - 0.5 * c.nc as f64 * c.h;
-        let lo_p = p.origin[a] - 0.5 * p.nc as f64 * p.h;
-        ((lo_c - lo_p) / p.h).round() as usize
-    })
+    place::first_point(p.nc + 1, c.nc + 1, place::nearest(p.origin, c.origin, p.h)).map(|v| v as usize)
 }
 
 /// Whether entry `c` of the vertex lattice holds component `k` of the magnetic state (0–2: A_k, 3: Φ̃) in a box of
@@ -852,7 +849,7 @@ impl FluidTree {
             }
             if !self.cowling {
                 self.tree.set_older(l + 1, c, Some(z_old.clone()));
-                let offset: [f64; 3] = std::array::from_fn(|a| self.tree.levels[l + 1][c].origin[a] - self.tree.levels[l][i].origin[a]);
+                let offset = self.tree.cells_from_parent(l + 1, c);
                 let (lo, hi) = self.tree.levels.split_at_mut(l + 1);
                 Refined::restrict(&mut lo[l][i].grid, &hi[0][c].grid, offset);
             }
@@ -1461,10 +1458,13 @@ impl FluidTree {
         let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
         for l in 1..self.tree.levels.len() {
             let mut level = Vec::new();
+            // where the old boxes of this level were, in whole cells of the level above
+            let (centre, hp) = (self.tree.levels[0][0].origin, self.tree.levels[l - 1][0].grid.h());
+            let old: Vec<(&CellFluid, place::Cells)> = old.get(l).into_iter().flatten().map(|f| (f, place::nearest(centre, f.origin, hp))).collect();
             for i in 0..self.tree.levels[l].len() {
                 let nd = &self.tree.levels[l][i];
-                if let Some(f) = old.get(l).and_then(|lv| lv.iter().find(|f| f.origin == nd.origin && f.nc + 1 == nd.grid.n())) {
-                    let mut f = f.clone();
+                if let Some((f, _)) = old.iter().find(|(f, at)| *at == nd.cells() && f.nc + 1 == nd.grid.n()) {
+                    let mut f = (*f).clone();
                     if self.cowling {
                         f.refresh_metric(&nd.grid);
                     }
@@ -1488,6 +1488,8 @@ impl FluidTree {
                 let off = cell_offset(pf, &f);
                 let pu = |q: usize| pf.u[q];
                 let nc = f.nc;
+                // the box's first cell and vertex in the old boxes'
+                let from_old: Vec<place::Cells> = old.iter().map(|(o, at)| place::between(nd.cells(), nc + 1, *at, o.nc + 1)).collect();
                 // the magnetic state first (the recovery of the prolonged cells needs their field): an entry held
                 // actively by an old box of this level keeps its value, the others are prolonged from the new parent
                 if let Some(params) = template.mhd {
@@ -1496,22 +1498,16 @@ impl FluidTree {
                     let (nv, pnv) = (n * n * n, pn * pn * pn);
                     let g = f.ghost();
                     for k in 0..4 {
-                        let half: [f64; 3] = std::array::from_fn(|a| if a == k { 1.0 } else { 0.0 });
                         for q in 0..nv {
                             let c = [q / (n * n), (q / n) % n, q % n];
                             if !mag_entry(nc, g, c, k).0 {
                                 continue;
                             }
-                            let x = f.vertex_at(c, half);
-                            let kept = old.get(l).and_then(|lv| {
-                                lv.iter().find_map(|o| {
-                                    let oc: [f64; 3] = std::array::from_fn(|a| (x[a] - o.origin[a]) / o.h + 0.5 * o.nc as f64 - 0.5 * half[a]);
-                                    let oi: [usize; 3] = std::array::from_fn(|a| oc[a].round().max(0.0) as usize);
-                                    let on = (0..3).all(|a| (oc[a] - oi[a] as f64).abs() < 1e-6 && oc[a] >= -1e-6);
-                                    (on && mag_entry(o.nc, o.ghost(), oi, k).1).then(|| {
-                                        let m = o.nc + 1;
-                                        o.mag[k * m * m * m + (oi[0] * m + oi[1]) * m + oi[2]]
-                                    })
+                            let kept = old.iter().zip(&from_old).find_map(|((o, _), from)| {
+                                let oi = place::point_in(c, *from, o.nc + 1)?;
+                                mag_entry(o.nc, o.ghost(), oi, k).1.then(|| {
+                                    let m = o.nc + 1;
+                                    o.mag[k * m * m * m + (oi[0] * m + oi[1]) * m + oi[2]]
                                 })
                             });
                             f.mag[k * nv + q] = kept.unwrap_or_else(|| prolong_mag(&pf.mag[k * pnv..(k + 1) * pnv], pn, off, c, k));
@@ -1522,13 +1518,10 @@ impl FluidTree {
                 let mut gained = Vec::new();
                 for q in 0..f.u.len() {
                     let c = [q / (nc * nc), (q / nc) % nc, q % nc];
-                    let x = f.centre_of(q);
-                    let kept = old.get(l).and_then(|lv| {
-                        lv.iter().find_map(|o| {
-                            let oq = o.cell_at(x)?;
-                            let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
+                    let kept = old.iter().zip(&from_old).find_map(|((o, _), from)| {
+                            let oc = place::point_in(c, *from, o.nc)?;
+                            let oq = (oc[0] * o.nc + oc[1]) * o.nc + oc[2];
                             (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }, o.tau.get(oq).copied(), o.rad.get(oq).copied().zip(o.chi.get(oq).copied())))
-                        })
                     });
                     match kept {
                         Some((u, qv, (dy, y, t), tau, rad)) => {

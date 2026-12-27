@@ -10,6 +10,7 @@ use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, Blo
 use crate::{device, Gpu};
 use numerical_relativity::error::ResultExt;
 use numerical_relativity::mesh::join::JoinOrder;
+use numerical_relativity::mesh::place::nearest;
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
@@ -169,7 +170,7 @@ pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> 
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
-            Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
+            Some(up) => up.iter().position(|p| nearest(p.origin, c.origin, p.h).iter().all(|d| 2 * d.unsigned_abs() as usize <= p.n - 1)).unwrap_or(0),
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();

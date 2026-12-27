@@ -20,6 +20,9 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
 
 ### Fixed
+- **Boxes far from the centre are placed without rounding.** Whether a box fits into its parent, meets another or shares its points is decided by whole numbers of cells; before, positions were compared within 10⁻¹².
+  - *What changes:* no value of any run that started before. With a coarsest box that reaches 30,000 or farther, boxes exactly at the smallest allowed margin were refused at random; they are accepted now.
+    A checkpoint whose boxes do not lie on the points of the level above is refused with the position.
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
   - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,

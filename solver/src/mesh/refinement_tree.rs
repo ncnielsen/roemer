@@ -29,6 +29,7 @@ pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport
 use crate::spacetime::matter::Matter;
 use crate::mesh::refinement::{mean_step, predicted};
 use crate::mesh::join::JoinOrder;
+use crate::mesh::place::{self, nearest, Cells};
 use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -39,6 +40,8 @@ pub struct Node {
     pub grid: Z4cGrid,
     /// Global position of the box's centre (its grid's coordinates are local, centred on it).
     pub origin: [f64; 3],
+    /// The same centre in whole cells ([`place::Cells`]): what is decided about boxes is decided with it. The two change together.
+    cells: Cells,
     /// Index of the parent box on the next coarser level (0 for level 0).
     pub parent: usize,
     /// The parent's state at the previous parent time (quadratic time interpolation of the band).
@@ -47,7 +50,7 @@ pub struct Node {
 
 impl Node {
     fn for_step(&mut self) -> Z4cBox<'_> {
-        Z4cBox { grid: &mut self.grid, origin: self.origin, parent: self.parent, older: &mut self.older }
+        Z4cBox { grid: &mut self.grid, origin: self.origin, cells: self.cells, parent: self.parent, older: &mut self.older }
     }
 
     /// The parent's state at its previous time ([`RefinedTree::older`]).
@@ -59,6 +62,12 @@ impl Node {
     }
     pub fn half_width(&self) -> f64 {
         half_width(&self.grid)
+    }
+
+    /// The centre in whole cells of the level above, from the centre of the coarsest box.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn cells(&self) -> Cells {
+        self.cells
     }
 
     /// Whether the global point `x` lies in the box (its closed cube).
@@ -125,12 +134,6 @@ pub fn merged_points_at_most(n: usize) -> usize {
     4 * parent_cells + 1
 }
 
-/// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
-/// `hp_half`, spacing `hp`) with the stencils' margin (for order 4 as [`Refined`](crate::mesh::refinement::Refined)).
-fn fits(join: JoinOrder, hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
-    d.iter().all(|x| x.abs() + hc <= hp_half - join.margin() as f64 * hp + 1e-12)
-}
-
 /// A box's size and place: points per side, spacing, centre.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cube {
@@ -150,7 +153,9 @@ impl Cube {
 
     /// Whether the two (closed) overlap.
     pub fn overlaps(&self, other: &Cube) -> bool {
-        cubes_overlap(self.origin, self.half_width(), other.origin, other.half_width())
+        // (with a tolerance: a cube need not lie on a grid; the boxes of a tree are compared in whole cells)
+        let reach = self.half_width() + other.half_width() + 1e-12;
+        (0..3).all(|k| (self.origin[k] - other.origin[k]).abs() <= reach)
     }
 
     /// The cube that replaces `self` and `other` when they merge, on the grid of their parent (spacing `hp`, centre
@@ -178,19 +183,9 @@ impl Cube {
     }
 }
 
-/// Whether two boxes (closed cubes) overlap.
-fn overlap(a: &Node, b: &Node) -> bool {
-    cubes_overlap(a.origin, a.half_width(), b.origin, b.half_width())
-}
-
-/// Whether the closed cubes with centres `a`, `b` and half-widths `ha`, `hb` overlap.
-fn cubes_overlap(a: [f64; 3], ha: f64, b: [f64; 3], hb: f64) -> bool {
-    (0..3).all(|k| (a[k] - b[k]).abs() <= ha + hb + 1e-12)
-}
-
-/// The whole parent cells (spacing `hp`) from `origin` toward `target`.
-fn cells_toward(origin: [f64; 3], target: [f64; 3], hp: f64) -> [i64; 3] {
-    std::array::from_fn(|a| ((target[a] - origin[a]) / hp).round() as i64)
+/// A box of level `l` whose centre is not on a point of the level above.
+fn off_the_points(l: usize, origin: [f64; 3]) -> String {
+    format!("level {l}: the box at {origin:?} is not centred on a point of its parent")
 }
 
 impl RefinedTree {
@@ -210,8 +205,8 @@ impl RefinedTree {
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
-                let parent = if l == 0 {
-                    0
+                let (parent, cells) = if l == 0 {
+                    (0, [0; 3])
                 } else {
                     let up = &tree.levels[l - 1];
                     let hp = up[0].grid.h();
@@ -220,16 +215,13 @@ impl RefinedTree {
                     }
                     let i = up
                         .iter()
-                        .position(|p| fits(JoinOrder::Four, half_width(&g), std::array::from_fn(|a| origin[a] - p.origin[a]), p.half_width(), hp))
+                        .position(|p| place::fits(g.n(), nearest(p.origin, origin, hp), p.grid.n(), JoinOrder::Four.margin()))
                         .ok_or(format!("level {l}: the box at {origin:?} lies in no box of level {}", l - 1))?;
-                    let d: [f64; 3] = std::array::from_fn(|a| (origin[a] - up[i].origin[a]) / hp);
-                    if d.iter().any(|v| (v - v.round()).abs() > 1e-9) {
-                        return Err(format!("level {l}: the box at {origin:?} is not centred on a point of its parent"));
-                    }
+                    let cells = place::read(origin, up[i].origin, up[i].cells, hp).ok_or_else(|| off_the_points(l, origin))?;
                     g.set_prescribed_boundary(true);
-                    i
+                    (i, cells)
                 };
-                nodes.push(Node { grid: g, origin, parent, older: None });
+                nodes.push(Node { grid: g, origin, cells, parent, older: None });
             }
             tree.levels.push(nodes);
         }
@@ -255,7 +247,7 @@ impl RefinedTree {
         for l in 1..self.levels.len() {
             for (i, b) in self.levels[l].iter().enumerate() {
                 let p = &self.levels[l - 1][b.parent];
-                if !fits(join, b.half_width(), self.offset(l, i), p.half_width(), p.grid.h()) {
+                if !place::fits(b.grid.n(), self.cells_from_parent(l, i), p.grid.n(), join.margin()) {
                     return Err(join.too_near(l, b.half_width(), b.origin, p.grid.h()));
                 }
             }
@@ -345,10 +337,20 @@ impl RefinedTree {
         }
     }
 
-    /// Offset of box (l, i)'s centre from its parent's, in the parent's local coordinates.
-    fn offset(&self, l: usize, i: usize) -> [f64; 3] {
-        let (c, p) = (self.levels[l][i].origin, self.levels[l - 1][self.levels[l][i].parent].origin);
-        std::array::from_fn(|a| c[a] - p[a])
+    /// Box (l, i)'s centre from its parent's, in whole cells of the parent.
+    pub(crate) fn cells_from_parent(&self, l: usize, i: usize) -> Cells {
+        let b = &self.levels[l][i];
+        place::offset(b.cells, self.levels[l - 1][b.parent].cells)
+    }
+
+    /// Whether every box's position is the one its whole cells say, to a thousandth of a cell.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn places_agree(&self) -> bool {
+        let centre = self.levels[0][0].origin;
+        self.levels.windows(2).all(|two| {
+            let h = two[0][0].grid.h();
+            two[1].iter().all(|b| (0..3).all(|a| (b.origin[a] - centre[a] - b.cells[a] as f64 * h).abs() <= 1e-3 * h))
+        })
     }
 
     fn children(&self, l: usize, i: usize) -> Vec<usize> {
@@ -463,7 +465,7 @@ impl RefinedTree {
     pub fn needs_follow_to(&self, from: usize, target: FollowTarget) -> bool {
         (from.max(1)..self.levels.len()).any(|l| {
             let hp = self.levels[l - 1][0].grid.h();
-            self.levels[l].iter().any(|n| target.of(n).is_some_and(|t| cells_toward(n.origin, t, hp) != [0; 3]))
+            self.levels[l].iter().any(|n| target.of(n).is_some_and(|t| nearest(n.origin, t, hp) != [0; 3]))
         })
     }
 
@@ -474,19 +476,19 @@ impl RefinedTree {
         let mut shifts = Vec::new();
         for l in from.max(1)..self.levels.len() {
             let level = &self.levels[l];
-            let mut origins: Vec<[f64; 3]> = level.iter().map(|n| n.origin).collect();
+            let mut places: Vec<Cells> = level.iter().map(|n| n.cells).collect();
             for (i, n) in level.iter().enumerate() {
                 let hp = self.levels[l - 1][0].grid.h();
                 let Some(t) = target.of(n) else { continue };
-                let cells = cells_toward(n.origin, t, hp);
+                let cells = nearest(n.origin, t, hp);
                 if cells != [0; 3] {
-                    origins[i] = self.moved_origin(l, i, cells);
+                    places[i] = place::moved(n.cells, cells);
                     shifts.push(BoxMove { level: l, index: i, cells });
                 }
             }
             for a in 0..level.len() {
                 for b in a + 1..level.len() {
-                    if cubes_overlap(origins[a], level[a].half_width(), origins[b], level[b].half_width()) {
+                    if place::overlap(places[a], level[a].grid.n(), places[b], level[b].grid.n()) {
                         return None;
                     }
                 }
@@ -545,7 +547,9 @@ impl RefinedTree {
             let h = self.levels[l][0].grid.h();
             let mut nodes = Vec::new();
             for &(n, origin, parent) in &layout[l] {
-                let keep = self.levels[l].iter().position(|nd| nd.grid.n() == n && nd.origin == origin);
+                let up = self.levels[l - 1].get(parent).ok_or("checkpoint: a box's parent is missing")?;
+                let cells = place::read(origin, up.origin, up.cells, up.grid.h()).ok_or_else(|| off_the_points(l, origin))?;
+                let keep = self.levels[l].iter().position(|nd| nd.grid.n() == n && nd.cells == cells);
                 let grid = match keep {
                     Some(k) => self.levels[l][k].grid.clone(),
                     None => {
@@ -554,7 +558,7 @@ impl RefinedTree {
                         g
                     }
                 };
-                nodes.push(Node { grid, origin, parent, older: None });
+                nodes.push(Node { grid, origin, cells, parent, older: None });
             }
             self.levels[l] = nodes;
         }
@@ -568,7 +572,7 @@ impl RefinedTree {
             let hp = self.levels[l - 1][0].grid.h();
             for i in 0..self.levels[l].len() {
                 let Some(target) = target_of(&self.levels[l][i]) else { continue };
-                let cells = cells_toward(self.levels[l][i].origin, target, hp);
+                let cells = nearest(self.levels[l][i].origin, target, hp);
                 if cells != [0; 3] {
                     self.shift_box(l, i, cells)?;
                     changed = true;
@@ -587,7 +591,7 @@ impl RefinedTree {
         for l in 1..self.levels.len() {
             for i in 0..self.levels[l].len() {
                 let p = &self.levels[l - 1][self.levels[l][i].parent];
-                if !fits(self.join, self.levels[l][i].half_width(), self.offset(l, i), p.half_width(), p.grid.h()) {
+                if !place::fits(self.levels[l][i].grid.n(), self.cells_from_parent(l, i), p.grid.n(), self.join.margin()) {
                     return Err(format!("a box of level {l} left its parent: enlarge level {} or follow from a finer level", l - 1));
                 }
             }
@@ -606,13 +610,13 @@ impl RefinedTree {
     /// parent's centre.
     fn move_box(&mut self, l: usize, i: usize, cells: [i64; 3]) -> Result<[f64; 3], String> {
         let p = self.levels[l][i].parent;
-        let (hp, hp_half) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].half_width());
-        let new_origin = self.moved_origin(l, i, cells);
-        let d: [f64; 3] = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
-        if !fits(self.join, self.levels[l][i].half_width(), d, hp_half, hp) {
+        let place = place::moved(self.levels[l][i].cells, cells);
+        if !place::fits(self.levels[l][i].grid.n(), place::offset(place, self.levels[l - 1][p].cells), self.levels[l - 1][p].grid.n(), self.join.margin()) {
             return Err(format!("a box of level {l} would leave its parent following the punctures: enlarge level {}", l - 1));
         }
-        self.levels[l][i].origin = new_origin;
+        let new_origin = self.moved_origin(l, i, cells);
+        let d = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
+        (self.levels[l][i].origin, self.levels[l][i].cells) = (new_origin, place);
         for c in self.children(l, i) {
             self.levels[l + 1][c].older = None;
         }
@@ -660,7 +664,7 @@ impl RefinedTree {
             let nodes = &self.levels[l];
             for a in 0..nodes.len() {
                 for b in a + 1..nodes.len() {
-                    if overlap(&nodes[a], &nodes[b]) {
+                    if place::overlap(nodes[a].cells, nodes[a].grid.n(), nodes[b].cells, nodes[b].grid.n()) {
                         self.merge(l, a, b)?;
                         merged = true;
                         continue 'again;
@@ -684,8 +688,9 @@ impl RefinedTree {
         let (n, origin) = (cube.n, cube.origin);
         // (as `merged` computes it: a multiple of 2 hc)
         let half = (n - 1) as f64 / 2.0 * hc;
-        let d: [f64; 3] = std::array::from_fn(|k| origin[k] - pnode.origin[k]);
-        if !fits(self.join, half, d, pnode.half_width(), hp) {
+        let d = nearest(pnode.origin, origin, hp);
+        let cells: Cells = std::array::from_fn(|k| 2 * pnode.cells[k] + d[k]);
+        if !place::fits(n, d, pnode.grid.n(), self.join.margin()) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));
         }
         let mut g = pnode.grid.empty_box(n, hc);
@@ -694,23 +699,18 @@ impl RefinedTree {
         let pn = pnode.grid.n();
         let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * hc;
         // the value at a point of an old box, if it covers it
-        let from_box = |node: &Node, x: [f64; 3]| -> Option<usize> {
+        let from_box = |node: &Node, i: [usize; 3]| -> Option<usize> {
             let m = node.grid.n();
-            let idx: Vec<i64> = (0..3).map(|k| ((x[k] - node.origin[k]) / hc + (m - 1) as f64 / 2.0).round() as i64).collect();
-            if idx.iter().all(|&v| v >= 0 && (v as usize) < m) {
-                Some(node.grid.index(idx[0] as usize, idx[1] as usize, idx[2] as usize))
-            } else {
-                None
-            }
+            place::point_in(i, place::between(cells, n, node.cells, m), m).map(|i| node.grid.index(i[0], i[1], i[2]))
         };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
                     let b = g.index(ix, iy, iz);
                     let x = [coord(ix) + origin[0], coord(iy) + origin[1], coord(iz) + origin[2]];
-                    if let Some(s) = from_box(na, x) {
+                    if let Some(s) = from_box(na, [ix, iy, iz]) {
                         g.raw_mut()[b..b + st].copy_from_slice(&na.grid.raw()[s..s + st]);
-                    } else if let Some(s) = from_box(nb, x) {
+                    } else if let Some(s) = from_box(nb, [ix, iy, iz]) {
                         g.raw_mut()[b..b + st].copy_from_slice(&nb.grid.raw()[s..s + st]);
                     } else {
                         let xl = [x[0] - pnode.origin[0], x[1] - pnode.origin[1], x[2] - pnode.origin[2]];
@@ -722,7 +722,7 @@ impl RefinedTree {
             }
         }
         let older = self.levels[l][a].older.take();
-        self.levels[l][a] = Node { grid: g, origin, parent: p, older };
+        self.levels[l][a] = Node { grid: g, origin, cells, parent: p, older };
         self.levels[l].remove(b);
         if let Some(next) = self.levels.get_mut(l + 1) {
             for c in next.iter_mut() {
@@ -848,6 +848,7 @@ mod tests {
             let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
             let before: Vec<(Vec<f64>, [f64; 3], usize)> = t.levels[2].iter().map(|nd| (nd.grid.raw().to_vec(), nd.origin, nd.grid.n())).collect();
             t.follow(1, &pts).unwrap();
+            assert!(t.places_agree(), "x = {x}");
             assert!(all_maxwell(&t), "x = {x}");
             if t.levels[2].len() == 1 && before.len() == 2 {
                 merges += 1;
@@ -866,7 +867,7 @@ mod tests {
         let s = RegridSettings { from: 1, criterion: RefineCriterion::LapseGradient, threshold: 1e9, buffer: 1, ..Default::default() };
         let tagger = |_l: usize, x: [f64; 3], _h: f64| (x[0] - 1.6).abs() < 0.7 && (x[1] - 0.8).abs() < 0.7 && x[2].abs() < 0.7;
         let rep = t.regrid(&s, Some(&tagger)).unwrap();
-        assert!(rep.changed);
+        assert!(rep.changed && t.places_agree());
         assert!(all_maxwell(&t));
         t.step(0.2, &params, 0.1);
         let e = t.levels.iter().flatten().flat_map(|nd| nd.grid.raw().chunks_exact(st).map(|v| v[Z_E].abs())).fold(0.0f64, f64::max);
@@ -875,7 +876,17 @@ mod tests {
         let mut lay: Vec<Vec<(usize, [f64; 3], usize)>> = t.levels.iter().map(|l| l.iter().map(|nd| (nd.grid.n(), nd.origin, nd.parent)).collect()).collect();
         lay[1][0].1[0] += 0.8;
         t.set_layout(&lay).unwrap();
-        assert!(all_maxwell(&t));
+        assert!(all_maxwell(&t) && t.places_agree());
+        // a place changed by one, or a position moved without its place, is noticed; a layout between the points is refused with its value
+        t.levels[2][0].cells[1] += 1;
+        assert!(!t.places_agree());
+        t.levels[2][0].cells[1] -= 1;
+        assert!(t.places_agree());
+        t.levels[1][0].origin[2] += 0.8;
+        assert!(!t.places_agree());
+        lay[1][0].1[0] += 0.3;
+        let e = t.set_layout(&lay).unwrap_err();
+        assert!(e.contains("not centred on a point") && e.contains(&format!("{:?}", lay[1][0].1)), "{e}");
     }
 
     /// Boxes that merge while their points orbit: the level-1 boxes meet with the points on a diagonal, and the
@@ -896,6 +907,7 @@ mod tests {
             let a = (deg as f64).to_radians();
             let pts = [[r * a.cos(), r * a.sin(), 0.0], [-r * a.cos(), -r * a.sin(), 0.0]];
             t.follow(1, &pts).unwrap_or_else(|e| panic!("at {deg}°: {e}"));
+            assert!(t.places_agree());
             if t.levels[1].len() == 1 && merged_at.is_none() {
                 merged_at = Some(deg);
             }
@@ -1001,6 +1013,7 @@ mod tests {
             match &plan {
                 Some(shifts) => {
                     split.move_layout(shifts).unwrap();
+                    assert!(split.places_agree());
                     moved += shifts.len();
                 }
                 None => {

@@ -13,7 +13,7 @@
 //! `Refined::follow`, upload. Moves happen every few steps at most, and this keeps them identical.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
-use crate::refine_tree::{copy_state, fill_band, restrict_into, MISSING};
+use crate::refine_tree::{copy_state, fill_band, restrict_into, restrict_offset, MISSING};
 use crate::step::{bytes, bytes_of, execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::{Refined, RESTRICT_MARGIN};
@@ -217,10 +217,7 @@ impl GpuRefined {
         let (lo_l, hi_l) = self.levels.split_at_mut(l + 1);
         let (p, c) = (&mut lo_l[l], &hi_l[0]);
         let (np, nc) = (p.n, c.n);
-        let off: [i32; 3] = std::array::from_fn(|a| {
-            let d = self.origins[l + 1][a] - self.origins[l][a];
-            (((np - 1) / 2) as i64 + (d / p.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
-        });
+        let off = restrict_offset(np, p.h, self.origins[l], nc, self.origins[l + 1]);
         let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
         // a box no wider than its margins has no interior to restrict (as on the processor)
         if nc <= 2 * lo {
