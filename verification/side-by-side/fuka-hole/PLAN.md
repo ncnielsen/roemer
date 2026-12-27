@@ -1,0 +1,62 @@
+# Side by side: a fast-spinning hole from FUKA, to t = 400
+
+27 December 2026, 18:27, before any run. The form is that of [the folder](../README.md).
+
+## 1. Question
+Roemer evolved FUKA's hole of spin 0.84 to t = 399 (`../../fuka-hole/runs-3`). In the shell 1.5 < r < 2.4 the Hamiltonian constraint rises on both grids after t = 250 to 300. Geometric means of H_rms over a stretch of time, 10⁻⁴:
+
+| Finest spacing | 50 to 100 | 200 to 250 | 300 to 350 | 350 to 400 |
+|---|---|---|---|---|
+| 0.024 | 2.03 | 2.36 | 3.16 | 4.69 |
+| 0.016 | 0.44 | 0.54 | 1.12 | 1.62 |
+
+**Does the same hole do this in another code?** Nothing is suspected here and nothing of ours is ruled out by runs before that is known.
+
+## 2. The code
+**Einstein Toolkit ET_2026_05,** McLachlan on Carpet's boxes, as in [the trumpet](../trumpet/PLAN.md). There, with 5th order at the joins of the boxes, its error was 0.8 times that of Roemer before the repair of its start data and 1.5 times that of 0.16.1 at M/10.7; at M/21.3 the same as that of 0.16.1. So it is about as accurate, and more accurate from 12 to 48 M.
+- Its own reader of FUKA's data is switched off in the official release list and not built here. It is not needed: the Toolkit starts from given fields, as it did for the trumpet.
+- GR-Athena++ has no reader for one hole of FUKA in its public source; a start would have to be written into its own restart file.
+- SpECTRE can read FUKA's hole but cuts out the inside and has other equations and coordinates: this shell would not be the same place.
+
+## 3. The common problem
+**Same data and same filling.** Roemer writes its own start fields on boxes with the same points but wider (97 points a side for 65; 145 for 97), from the same file of FUKA (17 points), exported at those points; metric, extrinsic curvature, lapse and shift go to the Toolkit as they are. So the inside is the same to rounding.
+Boxes about the origin with the same spacings and edges: 6.144/2ⁿ and 4.096/2ⁿ, nine levels, outer edge 196.6; step a quarter of the spacing on each level; 1+log and Gamma driver with advection, η = 1 (its 4/3); fourth order in space, Runge–Kutta 4; dissipation as in the trumpet.
+
+| Differences that remain | Toolkit | Roemer |
+|---|---|---|
+| equations | CCZ4, κ₁ = 0.02, κ₂ = 0 | Z4c, the same numbers; **and once CCZ4,** see section 4 |
+| conformal factor | W | χ |
+| joins of the boxes | 5th order in space, 2nd in time | ours |
+| evolved part of a box | 29 points to a side (45), 9 more filled | 32 (48), the last filled |
+| outer edge | radiative, each field | default |
+
+## 4. Runs
+| Run | Program | Finest spacing | Equations |
+|---|---|---|---|
+| E1 | Toolkit | 0.024 | CCZ4 |
+| E2 | Toolkit | 0.016 | CCZ4 |
+| R1, R2 | Roemer 0.16.1 | 0.024, 0.016 | Z4c: the old runs with today's program, with the lapse recorded |
+| R3 | Roemer 0.16.1 | 0.024 | CCZ4 |
+
+E1 first, then R1 and R3, then E2. All to t = 399.4, outputs every 3.072. E1 has no symmetry built in. **E2 may use the mirror symmetry about z = 0** (half the cost) only if E1's H at (x, y, z) and (x, y, −z) differ by less than 1 % of its size at the end; else it is run in full.
+Its own usual settings (BSSN) are a further run, only if E1 and E2 leave the question open.
+
+## 5. What is compared
+At the same times: H_rms over the points of the level with spacing 0.192 (0.128) in 1.5 < r < 2.4, H = R + K² − KᵢⱼKⁱʲ, no other factor; M_irr and J of the horizon; the lapse at the horizon, on the average, and at r = 2. The Toolkit's H, M_irr and J come from its own programs (ML_ADMConstraints, AHFinderDirect, QuasiLocalMeasures).
+**Check of the reading at t = 0:** H_rms the same within 5 % (Roemer 0.986 and 1.018·10⁻⁴), M_irr within 0.05 %, J within 0.1 %. Otherwise nothing is judged before the reason is found.
+
+## 6. Rules
+g = ln(H_rms, mean of 350 to 400 / mean of 200 to 250), geometric means. Roemer's old runs: 0.69 and 1.10.
+
+| | Outcome | Rule |
+|---|---|---|
+| 1 | **shared** | the Toolkit's g is at least half of Roemer's (R1, R2) on both grids |
+| 2 | **ours** | the Toolkit's g is below ln 1.25 = 0.22 on both grids while Roemer's is above 0.44 on both |
+| 3 | **not decided** | everything else, also if R1 or R2 no longer rises (g < 0.22): then the first thing to report is what the newer program changed |
+
+R3 against R1 is reported: whether our own rise hangs on the choice between Z4c and CCZ4. If *ours*, the place (radius, direction) and the time at which the two codes' H first differ by a factor 2 are reported; suspects come from there.
+**Beside it:** the level of H in both codes, the fall of M_irr and J with time, all curves in one figure.
+**Predictions:** none is offered for 1 to 3, since a guess would name a suspect. The reading at t = 0 agrees: 90 %.
+
+## 7. Cost, estimated
+From the trumpet's run of eight boxes on the free processor (33 M an hour at a finest step of 0.0117): E1 about 30 hours on 16 threads alone, up to 60 beside another large run; about 10 GB. E2 about 120 hours in full, 65 with the mirror symmetry; about 27 GB, 15 with it. Measured in the first ten minutes of E1 before it goes on. Watchdog three times the estimate; checkpoints every 6 hours. R1 about 1 hour, R3 1, R2 5, on the card.
