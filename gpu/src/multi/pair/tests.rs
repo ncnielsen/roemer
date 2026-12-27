@@ -451,3 +451,20 @@ fn the_second_computer_keeps_no_fields() {
     let (small, large) = (own(false), own(true));
     assert!(large < 1_000_000_000 && large as f64 <= 1.1 * small as f64);
 }
+
+/// Every set of options arrives at the other computer as it was sent, and an unknown one is refused.
+#[test]
+fn equations_arrive_as_they_were_sent() {
+    use crate::printed_equations_tests::{all, options};
+    for (p, eps) in all().map(options).flat_map(|(p, eps)| [(p, eps), (p.with_impose_algebraic_constraints(true), eps)]) {
+        let (mut w, sent) = (Writer(Vec::new()), Equations::new(&p, eps));
+        write_equations(&mut w, &sent);
+        let mut r = Reader(&w.0);
+        assert_eq!(read_equations(&mut r).unwrap(), sent);
+        assert!(r.0.is_empty());
+    }
+    let mut w = Writer(Vec::new());
+    write_equations(&mut w, &Equations::default());
+    w.0[0] = 9;
+    assert!(read_equations(&mut Reader(&w.0)).is_err());
+}

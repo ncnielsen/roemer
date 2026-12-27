@@ -16,8 +16,13 @@ All notable changes are recorded here. The format follows
     17.3 GB instead of 25.8 and so fits on a card of 24 GB; a binary with 62 million points takes 56.6 GB instead of 78.5 (calculated as `roemer check` does, which the tests compare with what an emulated card holds).
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
-    (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before, and so do cards.
+    (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
+- **Cards compute the spacetime faster, from the same equations.** The kernels no longer hold Z4c, CCZ4, Z4cc and BSSN a second time: their text is printed from the equations that the processor uses, for the options of the run.
+  - *Measured:* a step of Z4c in vacuum is 1.16, 1.28 and 1.24 times as fast on an RTX 4090 in a box of 65³, 129³ and 193³ points, and 1.31, 1.41 and 1.45 times on an RX 9070 XT
+    (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
+  - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away.
+  - *Library:* a matter model for cards is written as before.
 
 ### Fixed
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.

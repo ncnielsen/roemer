@@ -12,15 +12,14 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
                                          int sx, int sy, int sz, int mx, int my, int mz,
                                          int ox, int oy, int oz, int px, int py, int pz,
                                          int n, int band, int nf, double h, double eps_ko, double ko_shift,
-                                         double kappa1, double kappa2, double eta,
-                                         int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                         double kappa1, double kappa2, double eta, int newrad,
                                          int stage, double c_out, double c_acc) {
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long long)px * py * pz) return;
     int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
-    lsrk_rhs_point(x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
+    lsrk_rhs_point(x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, newrad, rv);
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
@@ -36,15 +35,14 @@ extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, con
                                                int sx, int sy, int sz, int mx, int my, int mz,
                                                int ox, int oy, int oz, int px, int py, int pz,
                                                int n, int band, int nf, double h, double eps_ko, double ko_shift,
-                                               double kappa1, double kappa2, double eta,
-                                               int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                               double kappa1, double kappa2, double eta, int newrad,
                                                int stage, double c_out, double c_acc) {
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long long)px * py * pz) return;
     int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
-    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv);
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }

@@ -1,12 +1,12 @@
-//! The right-hand side printed from the equations' one text ([`numerical_relativity::spacetime::card`]) against the kernel written by hand:
-//! the same bits, for every kind of option, in vacuum and with matter.
+//! The card's right-hand side, printed from the equations as they are written once ([`numerical_relativity::spacetime::card`]), against the
+//! processor's: the same bits, for every kind of option, in vacuum and with matter.
 
 use super::*;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::spacetime::cosmology::fluid::Radiation;
 use numerical_relativity::spacetime::matter::{Maxwell, MaxwellCleaning, ScalarField};
 use numerical_relativity::spacetime::z4c::*;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 struct Random(u64);
 
@@ -68,7 +68,7 @@ fn different(a: &[f64], b: &[f64]) -> (usize, usize) {
 /// The kinds of options: formulation (with Γ̃ from the metric in the Ricci tensor as the fifth), lapse, shift, damping, dissipation, its weight.
 const KINDS: [usize; 6] = [5, 3, 4, 2, 4, 2];
 
-fn options(c: [usize; 6]) -> (Z4cParams, f64) {
+pub(crate) fn options(c: [usize; 6]) -> (Z4cParams, f64) {
     use numerical_relativity::spacetime::dissipation_weight::DissipationWeight;
     let p = Z4cParams::default()
         .with_formulation([Formulation::Z4c, Formulation::Bssn, Formulation::Ccz4, Formulation::Z4cc, Formulation::Z4c][c[0]])
@@ -91,82 +91,68 @@ fn options(c: [usize; 6]) -> (Z4cParams, f64) {
     }
 }
 
-/// The grid with the function by hand, and the one with the printed function.
-fn both(n: usize, h: f64, data: &[f64], matter: Option<&dyn GpuMatter>) -> [GpuZ4c; 2] {
-    let printed = match matter {
-        None => GpuZ4c::new(n, h, Z4C_FIELDS, data).unwrap(),
-        Some(m) => GpuZ4c::with_matter(n, h, data, Storage::Rk4, m).unwrap(),
+/// The values of the points inside, where the printed function is used.
+fn inside(n: usize, all: &[f64]) -> Vec<f64> {
+    let nf = all.len() / (n * n * n);
+    let r = || BAND..n - BAND;
+    r().flat_map(|x| r().flat_map(move |y| r().map(move |z| ((x * n + y) * n + z) * nf))).flat_map(|p| &all[p..p + nf]).copied().collect()
+}
+
+/// (values that differ, values compared) for one set of options and the matter of `cpu`: the right-hand side with and without a floor of χ, and, if
+/// asked for, two whole steps with each outer boundary; on both sets of fields.
+fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
+    let (p, eps) = options(c);
+    let (n, h, nf) = (cpu.n(), cpu.h(), cpu.raw().len() / cpu.n().pow(3));
+    let mut r = Random(0x2545_f491_4f6c_dd1d);
+    let data = [("usual", fields(&mut r, n, nf, false)), ("far", fields(&mut r, n, nf, true))];
+    let mut card = match matter {
+        None => GpuZ4c::new(n, h, nf, &data[0].1).unwrap(),
+        Some(m) => GpuZ4c::with_matter(n, h, &data[0].1, Storage::Rk4, m).unwrap(),
     };
-    let mut hand = printed.sibling(n, h, data, Storage::Rk4).unwrap();
-    hand.stages = printed.stages.by_hand();
-    [hand, printed]
-}
-
-/// (values that differ, values compared): the right-hand side with `matter`, with and without a floor of χ, on both sets of fields.
-fn compare_matter(c: [usize; 6], matter: &dyn GpuMatter) -> (usize, usize) {
-    let (p, eps) = options(c);
-    let (n, h, nf) = (11, 0.37, Z4C_FIELDS + matter.field_names().len());
-    let mut r = Random(0x2545_f491_4f6c_dd1d);
-    let data = [false, true].map(|far| fields(&mut r, n, nf, far));
-    let mut grids = both(n, h, &data[0], Some(matter));
     let mut sum = (0, 0);
-    for d in &data {
-        for floor in [None, Some(1e-4)] {
-            let [a, b] = grids.each_mut().map(|g| {
-                g.upload_state(d).unwrap();
-                g.rhs_interior_with_floor(&p, eps, floor).unwrap();
-                g.download_rhs().unwrap()
-            });
-            let (d, all) = different(&a, &b);
-            sum = (sum.0 + d, sum.1 + all);
-        }
-    }
-    if sum.0 > 0 {
-        println!("{c:?} with {}: {} of {} differ", matter.name(), sum.0, sum.1);
-    }
-    sum
-}
-
-/// (values that differ, values compared) for one set of options: the right-hand side with and without a floor of χ on both sets of fields, and two
-/// whole steps with each outer boundary; the right-hand side with Maxwell's field too.
-fn compare(c: [usize; 6]) -> (usize, usize) {
-    let (p, eps) = options(c);
-    let (n, h) = (11, 0.37);
-    let mut r = Random(0x2545_f491_4f6c_dd1d);
-    let [usual, far] = [false, true].map(|far| fields(&mut r, n, Z4C_FIELDS, far));
-    let [mut hand, mut printed] = both(n, h, &usual, None);
-    let mut sum = compare_matter(c, &Maxwell);
-    let mut add = |what: &str, a: &[f64], b: &[f64]| {
+    let mut add = |what: String, a: &[f64], b: &[f64]| {
         let (d, all) = different(a, b);
         if d > 0 {
             let first = a.iter().zip(b).position(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).unwrap();
-            println!("{c:?} {what}: {d} of {all} differ, first {first}: {:e} {:e}", a[first], b[first]);
+            println!("{c:?} {} {what}: {d} of {all} differ, first {first}: {:e} {:e}", matter.map_or("vacuum", |m| m.name()), a[first], b[first]);
         }
         sum = (sum.0 + d, sum.1 + all);
     };
-    for (name, data) in [("usual", &usual), ("far", &far)] {
+    for (name, data) in &data {
         for floor in [None, Some(1e-4)] {
-            let [a, b] = [&mut hand, &mut printed].map(|g| {
-                g.upload_state(data).unwrap();
-                g.rhs_interior_with_floor(&p, eps, floor).unwrap();
-                g.download_rhs().unwrap()
-            });
-            add(&format!("rhs, {name}, floor {floor:?}"), &a, &b);
+            cpu.raw_mut().copy_from_slice(data);
+            card.upload_state(data).unwrap();
+            card.rhs_interior_with_floor(&p, eps, floor).unwrap();
+            add(format!("rhs, {name}, floor {floor:?}"), &inside(n, &cpu.rhs_with_floor(&p, eps, floor)), &inside(n, &card.download_rhs().unwrap()));
         }
-        for power in [None, Some(4.0)] {
-            let [a, b] = [&mut hand, &mut printed].map(|g| {
-                g.set_radpower(power).unwrap();
-                g.upload_state(data).unwrap();
-                g.step_rk4(1e-3, &p, eps).unwrap();
-                g.step_rk4(1e-3, &p, eps).unwrap();
-                let mut s = vec![0.0; data.len()];
-                g.download_state(&mut s).unwrap();
-                s
-            });
-            add(&format!("two steps, {name}, boundary {power:?}"), &a, &b);
+        for power in [None, Some(4.0)].into_iter().filter(|_| steps) {
+            cpu.raw_mut().copy_from_slice(data);
+            cpu.set_radpower(power);
+            card.set_radpower(power).unwrap();
+            card.upload_state(data).unwrap();
+            for _ in 0..2 {
+                cpu.step_rk4(1e-3, &p, eps);
+                card.step_rk4(1e-3, &p, eps).unwrap();
+            }
+            let mut s = vec![0.0; data.len()];
+            card.download_state(&mut s).unwrap();
+            add(format!("two steps, {name}, boundary {power:?}"), cpu.raw(), &s);
         }
     }
     sum
+}
+
+const SIZE: (usize, f64) = (11, 0.37);
+
+fn compare_matter<M: GpuMatter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
+    let m = std::sync::Arc::new(m);
+    compare_grids(c, Z4cGrid::new_with_matter(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld, m.clone()), Some(&*m), false)
+}
+
+/// In vacuum with steps, and with Maxwell's field.
+fn compare(c: [usize; 6]) -> (usize, usize) {
+    let (a, b) = (compare_grids(c, Z4cGrid::new(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld), None, true), compare_matter(c, Maxwell));
+    (a.0 + b.0, a.1 + b.1)
 }
 
 /// Sets of options in which every two options of different kinds occur together.
@@ -185,7 +171,7 @@ fn pairs() -> Vec<[usize; 6]> {
     sets
 }
 
-fn all() -> impl Iterator<Item = [usize; 6]> {
+pub(crate) fn all() -> impl Iterator<Item = [usize; 6]> {
     (0..KINDS.iter().product()).map(|mut k: usize| {
         KINDS.map(|n| {
             let i = k % n;
@@ -210,34 +196,30 @@ fn compare_sets(sets: &[[usize; 6]]) {
 }
 
 #[test]
-fn printed_equations_give_the_bits_of_the_kernel_by_hand() {
-    // (a compilation each: a few seconds in a build of the tests, so that only some sets are tried there)
+fn printed_equations_give_the_bits_of_the_processor() {
+    // (compilations for each: a few seconds in a build of the tests, so that only some sets are tried there)
     compare_sets(&pairs()[..4]);
 }
 
-/// Every kind of matter that has kernels, with one set of options.
+/// The matter models that both devices have, with one set of options. (A fluid's sources and radiation: tests of the fluid and of cosmology.)
 #[test]
-fn printed_equations_give_the_bits_of_the_kernel_by_hand_with_matter() {
+fn printed_equations_give_the_bits_of_the_processor_with_matter() {
     if !gpu_available() {
         println!("skipped: no GPU device");
         return;
     }
-    let models: [&dyn GpuMatter; 6] = [
-        &ScalarField,
-        &MaxwellCleaning::new(0.1),
-        &ProcaField::new(0.4, 1.0),
-        &ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } },
-        &crate::fluid::SourceFields,
-        &Radiation,
+    let set = [0; 6];
+    let all = [
+        ("scalar field", compare_matter(set, ScalarField)),
+        ("Maxwell with cleaning", compare_matter(set, MaxwellCleaning::new(0.1))),
+        ("Proca", compare_matter(set, ProcaField::new(0.4, 1.0))),
+        ("complex scalar field", compare_matter(set, ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } })),
     ];
-    for m in models {
-        let (differ, all) = compare_matter([0; 6], m);
-        println!("{}: {all} values, {differ} differ", m.name());
-        assert_eq!(differ, 0);
-    }
+    println!("(values that differ, values compared): {all:?}");
+    assert!(all.iter().all(|(_, (differ, _))| *differ == 0));
 }
 
-/// Every two options together (some 20 sets, five compilations each).
+/// Every two options together (some 20 sets).
 #[test]
 #[ignore = "about ten minutes on the emulated card"]
 fn printed_equations_give_the_same_bits_for_every_pair_of_options() {

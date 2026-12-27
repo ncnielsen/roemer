@@ -10,15 +10,14 @@ extern "C" __global__ void star_block_stage(const double* __restrict__ x, const 
                                             int sx, int sy, int sz, int mx, int my, int mz,
                                             int ox, int oy, int oz, int px, int py, int pz,
                                             int n, int band, int nf, double h, double eps_ko, double ko_shift,
-                                            double kappa1, double kappa2, double eta,
-                                            int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                            double kappa1, double kappa2, double eta, int newrad,
                                             double a, double b, double c) {
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long long)px * py * pz) return;
     int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored s = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
-    lsrk_rhs_point(x, s, s, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
+    lsrk_rhs_point(x, s, s, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, newrad, rv);
     long long npts = STORED_POINTS(s, n), p = STORED_INDEX(ix, iy, iz, s, n);
     for (int f = 0; f < NZ4C; f++) {
         long long q = (long long)f * npts + p;

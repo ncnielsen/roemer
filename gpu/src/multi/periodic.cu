@@ -27,7 +27,6 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
                                              int ox, int oy, int oz, int px, int py, int pz,
                                              int n, int nf, double h, double eps_ko, double ko_shift,
                                              double kappa1, double kappa2, double eta,
-                                             int evolve_lapse, int harmonic, int evolve_shift,
                                              int fluid, int lapse, double hc, double mua, double kref, double chi_floor,
                                              int stage, double c_out, double c_acc) {
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -37,14 +36,14 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
     const long long S[3] = STORED_STRIDES(b, n);
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     double rv[NF_MAX];
-    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
+    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv, chi_floor);
     if (fluid) rad_rates(x, q, npts, p, S, h, chi_floor, rv + NZ4C);
 #ifndef LAPSE_FIRST
     if (lapse) rv[ALPHA] = rv[ALPHA] + lapse_rate(x, npts, p, hc, mua, kref);
 #else  // a test's mistake: the same term before the dissipation
     if (lapse) {
         double bare[NF_MAX];
-        z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, 0.0, 0.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, bare, chi_floor);
+        z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, 0.0, 0.0, kappa1, kappa2, eta, bare, chi_floor);
         const double* a = x + (long long)ALPHA * npts + p;
         double s = 0.0;
         for (int k = 0; k < 3; k++)

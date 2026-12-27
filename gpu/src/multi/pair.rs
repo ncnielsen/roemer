@@ -10,14 +10,14 @@ use super::machine::Layer;
 use super::room::Free;
 use super::stage::Equations;
 use super::tree::{BlockedTree, Shape, Stencil, Values};
-use crate::{default_z4c_source, gauge_flags, kernel_numbers, Gpu};
+use crate::{default_z4c_source, kernel_numbers, Gpu};
 use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::BoxMove;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::run::cards::Cards;
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use numerical_relativity::spacetime::z4c::{DissipationWeight, DriverCoefficient, Formulation, Lapse, RicciGamma, Shift, Z4cParams, Z4C_FIELDS};
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::ops::Range;
@@ -119,17 +119,45 @@ fn read_plan(r: &mut Reader) -> Result<LevelPlan, String> {
     Ok(plan)
 }
 
+const FORMULATIONS: [Formulation; 4] = [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn];
+const LAPSES: [Lapse; 3] = [Lapse::OnePlusLog, Lapse::Harmonic, Lapse::Frozen];
+const WEIGHTS: [DissipationWeight; 2] = [DissipationWeight::One, DissipationWeight::SqrtChi];
+const RICCI_GAMMAS: [RicciGamma; 2] = [RicciGamma::Evolved, RicciGamma::FromMetric];
+/// With this η.
+fn shifts(eta: f64) -> [Shift; 4] {
+    let driver = |coefficient| Shift::GammaDriver { eta, coefficient };
+    [driver(DriverCoefficient::ThreeQuarters), driver(DriverCoefficient::One), Shift::Harmonic, Shift::Frozen]
+}
+
 fn write_equations(w: &mut Writer, e: &Equations) {
+    fn place<T: PartialEq>(all: &[T], one: &T) -> usize {
+        all.iter().position(|v| v == one).expect("every option is in its list")
+    }
     let p = &e.params;
-    w.real(e.eps_ko).int(p.impose_algebraic_constraints as usize);
-    gauge_flags(p).iter().for_each(|v| _ = w.int(*v as usize));
+    w.int(place(&FORMULATIONS, &p.formulation)).int(place(&LAPSES, &p.gauge.lapse)).int(place(&shifts(p.eta_or_default()), &p.gauge.shift));
+    w.int(p.damping.divide_by_lapse as usize).int(place(&WEIGHTS, &p.dissipation_weight)).int(place(&RICCI_GAMMAS, &p.ricci_gamma)).int(p.impose_algebraic_constraints as usize);
     kernel_numbers(p).iter().for_each(|v| _ = w.real(*v));
+    w.real(e.eps_ko);
 }
 
 fn read_equations(r: &mut Reader) -> Result<Equations, String> {
-    let (eps_ko, impose, flags) = (r.real()?, r.int()? != 0, r.three(|r| Ok(r.int()? as i32))?);
-    let params = crate::params_of(flags, [r.real()?, r.real()?, r.real()?, r.real()?]).ok_or("equations with unknown options")?;
-    Ok(Equations { params: params.with_impose_algebraic_constraints(impose), eps_ko })
+    fn of<T: Copy>(all: &[T], k: usize) -> Result<T, String> {
+        all.get(k).copied().ok_or("equations with an unknown option".into())
+    }
+    let (formulation, lapse, shift) = (of(&FORMULATIONS, r.int()?)?, of(&LAPSES, r.int()?)?, r.int()?);
+    let (by_lapse, weight, ricci, impose) = (r.int()? != 0, of(&WEIGHTS, r.int()?)?, of(&RICCI_GAMMAS, r.int()?)?, r.int()? != 0);
+    let [ko_shift, kappa1, kappa2, eta] = [r.real()?, r.real()?, r.real()?, r.real()?];
+    let params = Z4cParams::default()
+        .with_formulation(formulation)
+        .with_lapse(lapse)
+        .with_shift(of(&shifts(eta), shift)?)
+        .with_damping(kappa1, kappa2)
+        .with_damping_divided_by_lapse(by_lapse)
+        .with_dissipation_weight(weight)
+        .with_ricci_gamma(ricci)
+        .with_ko_shift_weight(ko_shift)
+        .with_impose_algebraic_constraints(impose);
+    Ok(Equations::new(&params, r.real()?))
 }
 
 impl Order {

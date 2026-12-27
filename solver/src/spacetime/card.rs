@@ -1,7 +1,6 @@
 //! The spacetime's equations as a function for a graphics card, printed from the one text of them that the processor uses too
 //! (`z4c_rates`).
 
-pub use super::oplist::card_text::Order;
 use super::oplist::card_text::{Names, HELPERS};
 use super::z4c::Z4C_FIELDS;
 pub use super::z4c_rates::Options;
@@ -22,8 +21,8 @@ pub struct PointFunction {
 const NUMBERS: [&str; 7] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta"];
 
 impl PointFunction {
-    pub fn new(o: &Options, how: Order) -> Self {
-        let text = write_down(o).card_text(&Names { params: &NUMBERS }, how);
+    pub fn new(o: &Options) -> Self {
+        let text = write_down(o).card_text(&Names { params: &NUMBERS });
         let all = Z4C_FIELDS + o.others();
         let (matter, given, given_type) = match o.others() {
             0 => (String::new(), "", ""),
@@ -37,7 +36,7 @@ impl PointFunction {
 APART __device__ void z4c_point_exact(const double* __restrict__ u, long long npts, long long p, int sx, int sy, {numbers}, {given_type}double* rv) {{
 {fields}{}}}
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz, int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
-                              double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* rv_out, double chi_floor) {{
+                              double kappa1, double kappa2, double eta, double* rv_out, double chi_floor) {{
 const long long npts = STORED_POINTS(nxl, n);
 const long long p = STORED_INDEX(ix, iy, iz, x0, n);
 const long long S[3] = STORED_STRIDES(x0, n);

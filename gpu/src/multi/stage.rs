@@ -6,7 +6,7 @@ use super::tree::place;
 use super::{err, Card};
 use crate::algebraic::{impose, Region};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
-use crate::{gauge_flags, kernel_numbers, RkStage, BAND};
+use crate::{kernel_numbers, RkStage, BAND};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -100,7 +100,7 @@ impl Launch<'_> {
         reads_what_is_stored(self.stored, self.points, self.bx.n, self.newrad)?;
         let (n, band, nf) = (self.bx.n as i32, BAND as i32, self.nf as i32);
         let Equations { params, eps_ko } = &s.equations;
-        let (flags, kn) = (gauge_flags(params), kernel_numbers(params));
+        let kn = kernel_numbers(params);
         let (newrad, st) = (self.newrad as i32, s.stage as i32);
         let place = [place(self.stored), place(self.points)];
         let inner = *self.points == self.points.common(&self.bx.interior());
@@ -112,7 +112,7 @@ impl Launch<'_> {
         }
         k.arg(&n).arg(&band).arg(&nf).arg(&self.bx.h).arg(eps_ko);
         k.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
-        k.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad);
+        k.arg(&newrad);
         k.arg(&st).arg(&s.c_out).arg(&s.c_acc);
         let cfg = LaunchConfig { grid_dim: (self.points.points().div_ceil(self.threads as usize) as u32, 1, 1), block_dim: (self.threads, 1, 1), shared_mem_bytes: 0 };
         unsafe { k.launch(cfg) }.map(|_| ()).map_err(err)
@@ -220,7 +220,7 @@ mod tests {
     /// A card divides in line only if the numerator is larger than this (read from the machine code of the kernels, NVIDIA's compiler).
     const IN_LINE: f64 = 2.004168360008973e-292;
 
-    /// Of the 180 divisions per point for the derivatives and the advection of z4c.cu, how many call the separate routine: the mean over
+    /// Of the 180 divisions per point for the derivatives and the advection as the equations have them (the printed kernels replace most by products), how many call the separate routine: the mean over
     /// all groups of 32 threads, where one thread's call holds up the group. `u`: a cube of `n` points per side, of which `points` are computed.
     fn slow_divisions(u: &[f64], n: usize, points: &Brick) -> f64 {
         use rayon::prelude::*;

@@ -288,14 +288,14 @@ impl On<'_> {
         let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, NF as i32, (p.newrad && !self.refined) as i32);
         stage::reads_what_is_stored(&b.spot.stored, &b.region, self.bx.n, newrad != 0)?;
         let stage::Equations { params, eps_ko } = &p.equations;
-        let (gauge, numbers) = (crate::gauge_flags(params), crate::kernel_numbers(params));
+        let numbers = crate::kernel_numbers(params);
         let stage = self.card.stages.get("star_block_stage", params, *eps_ko, NF)?;
         let mut l = s.launch_builder(&stage);
         l.arg(x).arg(start).arg(x).arg(out).arg(&b.w);
         brick!(l, b.at_region);
         l.arg(&n).arg(&band).arg(&nf).arg(&h).arg(eps_ko);
         l.arg(&numbers[0]).arg(&numbers[1]).arg(&numbers[2]).arg(&numbers[3]);
-        l.arg(&gauge[0]).arg(&gauge[1]).arg(&gauge[2]).arg(&newrad).arg(&c.0).arg(&c.1).arg(&c.2);
+        l.arg(&newrad).arg(&c.0).arg(&c.1).arg(&c.2);
         unsafe { l.launch(blocks(b.region.points())) }.map(|_| ()).map_err(err)
     }
 

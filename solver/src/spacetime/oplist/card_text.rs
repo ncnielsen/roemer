@@ -250,13 +250,16 @@ impl Lines {
 
 /// How the lines are put in order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Order {
+enum Order {
     /// Each output with all that it still needs, one after the other.
     ByOutput,
     /// From the last line to the first, always the one whose operands add the fewest numbers to those alive. A field's value that was not
     /// used for this many of the [`Lines::kept`] is read again.
     FewAlive { read_again_after: usize },
 }
+
+/// The order of the text that every point computes: the quickest measured, on an RTX 4090 and an RX 9070 XT (`rebuild_equations_card.md`).
+const FAST: Order = Order::FewAlive { read_again_after: 30 };
 
 /// The lines in order; one that comes twice is a field read again.
 type Sequence = Vec<u32>;
@@ -479,10 +482,10 @@ __device__ __forceinline__ double quotient(double x, double y, double z) {
 impl OpList {
     /// The record as statements that read the fields at `f<number>[offset]`, with the offsets of the neighbours along x and y in `sx`, `sy`, and
     /// write `rv[number of the output]`.
-    pub fn card_text(&self, names: &Names, how: Order) -> CardText {
+    pub fn card_text(&self, names: &Names) -> CardText {
         let plain = Lines::plain(self);
         let fast = plain.choose_early().scale_in_sums().divide_by_inverse();
-        let [a, b] = [(&fast, how), (&plain, Order::ByOutput)].map(|(l, how)| {
+        let [a, b] = [(&fast, FAST), (&plain, Order::ByOutput)].map(|(l, how)| {
             let o = order(l, how);
             (print(l, &o, names), (l.cost(), alive(l, &o)))
         });
@@ -597,7 +600,7 @@ mod tests {
             let d = |f: usize| advect_upwind4(|k| Rec::field(f, [k, 0, 0]), Rec::param(1), Rec::param(0));
             vec![d(0), Rec::c(2.0) * d(1) + Rec::field(0, [0, -1, 2])]
         });
-        let text = list.card_text(&Names { params: &["h", "beta"] }, Order::ByOutput);
+        let text = list.card_text(&Names { params: &["h", "beta"] });
         assert_eq!(text.sizes, [(35, 8), (52, 8)], "{}", text.fast);
         for part in ["const bool t0 = beta >= 0.0;\n", " ? ", "f0[1 * sx]", "f0[- 1 * sx]", "f0[- 1 * sy + 2]", "outside |= far_divisor(", "quotient(", "fma(0x1p+1, "] {
             assert!(text.fast.contains(part), "{part} is not in\n{}", text.fast);
@@ -643,7 +646,7 @@ mod tests {
         use crate::spacetime::{z4c::Z4cParams, z4c_rates::{write_down, Options}};
         let l = Lines::plain(&write_down(&Options::new(&Z4cParams::default(), 0.1, false, 0))).choose_early().scale_in_sums().divide_by_inverse();
         let mut most = Vec::new();
-        for how in [Order::ByOutput, Order::FewAlive { read_again_after: usize::MAX }, Order::FewAlive { read_again_after: 30 }] {
+        for how in [Order::ByOutput, Order::FewAlive { read_again_after: usize::MAX }, FAST] {
             let o = order(&l, how);
             let mut have = vec![false; l.all.len()];
             for &i in &o {

@@ -16,7 +16,7 @@ use super::measure::Work;
 use super::{err, measure, model, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
-use crate::{gauge_flags, kernel_numbers, Gpu, RkStage};
+use crate::{kernel_numbers, Gpu, RkStage};
 use numerical_relativity::run::machine::Machine as Set;
 use rayon::prelude::*;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
@@ -247,7 +247,7 @@ impl Launch<'_> {
     fn run(&self, card: &Card, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, sums: &mut CudaViewMut<f64>, q: &CudaView<f64>) -> Result<(), String> {
         let (stored, points, n, nf) = (place(self.stored), place(self.piece), (self.n + 2 * GHOST) as i32, self.nf as i32);
         let stage::Equations { params, eps_ko } = &self.numbers.equations;
-        let (flags, kn) = (gauge_flags(params), kernel_numbers(params));
+        let kn = kernel_numbers(params);
         let (with_fluid, lapse, st) = ((self.nf > Z4C_FIELDS) as i32, self.lapse.is_some() as i32, self.numbers.stage as i32);
         let c = self.lapse.unwrap_or([0.0; 3]);
         let stage = card.stages.get("cosmo_block_stage", params, *eps_ko, self.nf)?;
@@ -258,7 +258,6 @@ impl Launch<'_> {
         });
         l.arg(&n).arg(&nf).arg(&self.h).arg(eps_ko);
         l.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
-        l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
         l.arg(&with_fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]).arg(&self.floor);
         l.arg(&st).arg(&self.numbers.c_out).arg(&self.numbers.c_acc);
         unsafe { l.launch(threads(self.piece)) }.map(|_| ()).map_err(err)
