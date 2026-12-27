@@ -67,7 +67,7 @@ Run on 27 December 2026, after the plan (commit 05d94da3). All numbers: `other-c
 
 | Table | Outcome | In one line |
 |---|---|---|
-| **A1** | **agrees with Roemer**, all 14 stars of σ = 0.03 to 0.09 (σ = 0.02: still running) | at our frequency the other code has our M, Q, R₉₉ and φ₀ to 8·10⁻⁷ or better; its best fit to the printed numbers misses by 1000 to 10 600 units, as ours did |
+| **A1** | **agrees with Roemer**, all 16 stars | at our frequency the other code has our M, Q, R₉₉ and φ₀ to 8·10⁻⁷ or better; its best fit to the printed numbers misses by 1000 to 12 100 units, as ours did |
 | **B2** | **agrees with Roemer**, all 3 stars | at our frequency M, Q and both radii are ours to 10⁻⁷; a second solver of the same author agrees |
 | **C2** | **agrees with Roemer** | a₀(0) = 5 gives ω = 0.9001 and no light ring |
 | **A2**, 0.03 | **agrees with Roemer** | R_N = 1.3554, printed 1.380; the other five numbers fit the paper too |
@@ -93,6 +93,8 @@ Relative to the printed numbers, at the star that the definition picks (maximum 
 
 | Star | ω | M | Q | R₉₉ | M/R₉₉ |
 |---|---|---|---|---|---|
+| 0.02, massive | -3.25 % | +0.0027 % | +0.0042 % | +0.114 % | -0.1115 % |
+| 0.02, compact | -2.98 % | -0.1332 % | -0.2155 % | -0.134 % | +0.0005 % |
 | 0.03, massive | -2.21 % | +0.0007 % | +0.0012 % | -0.062 % | +0.0628 % |
 | 0.03, compact | -1.87 % | -0.2986 % | -0.4815 % | -0.300 % | +0.0015 % |
 | 0.04, massive | -1.66 % | +0.0029 % | +0.0043 % | -0.118 % | +0.1211 % |
@@ -108,8 +110,8 @@ Relative to the printed numbers, at the star that the definition picks (maximum 
 | 0.09, massive | -0.61 % | -0.0006 % | -0.0007 % | -0.003 % | +0.0024 % |
 | 0.09, compact | -0.77 % | +0.5170 % | +0.8250 % | +0.481 % | +0.0354 % |
 
-- The definition uses no printed number. The maximum **mass** of the other code is the printed one, to 7·10⁻⁵ or better (σ = 0.07: 5·10⁻⁴), but the **frequency** of that star is lower than printed, by 0.6 to 2.2 %. The stars of maximum M/R₉₉ are 0.8 to 1.9 % low in the same way.
-- At Roemer's frequency, for all 14 stars, every other number is within 0.4 units of ours.
+- The definition uses no printed number. The maximum **mass** of the other code is the printed one, to 7·10⁻⁵ or better (σ = 0.07: 5·10⁻⁴), but the **frequency** of that star is lower than printed, by 0.6 to 3.3 %. The stars of maximum M/R₉₉ are 0.8 to 3.0 % low in the same way.
+- At Roemer's frequency, for all 16 stars, every other number is within 0.4 units of ours.
 - The stars of maximum compactness differ from the printed ones in M by up to 0.8 %, but M/R₉₉ itself agrees to 4·10⁻⁴: the maximum is flat, so the definition fixes this star badly. Only the comparison at one frequency and the fit decide there.
 
 Printed, Roemer's and the other code's numbers, σ = 0.05 (all stars in `other-code/stars.csv` and `other-code/A1.md`):
@@ -185,6 +187,7 @@ For 0.18 and 0.22 our solver had returned another star of the family. At the fre
 ## Changes and faults on the way
 
 - **Interpolation.** Code R prints a family star by star; the stars in question lie between. A cubic spline was first used and was too coarse near the largest mass (solitonic I missed by 9 units there, with 200 stars in the family). A spline of degree 7 on more closely spaced stars replaced it. This was decided on the undisputed star, but A1 had been seen by then. It changed the outcome of one star, σ = 0.08 massive (R₉₉ 5.0 units from ours before, 1.3 after). That star was therefore run again with a family about twice as dense: with either spline it is then within 0.03 units of ours, so the outcome does not hang on the spline.
+- **Length of the families.** For σ = 0.02 and 0.03 the first runs ended before the star of maximum M/R₉₉ and were repeated with more steps. The σ = 0.02 runs were stopped by hand once that star was passed.
 - **Charge.** Code R gives it twice. The integral over the star is used; the value read off at large radius loses digits on fine grids (10⁻⁴ at 0.03).
 - **Radii** are not printed by code R. They are computed here from its profiles (`other-code/reader.py`), with the mass from the metric. Code S prints R₉₉ itself, for B2: the same within 10⁻⁶.
 - **Unit of mass:** B2, μ = 10; the solitonic stars, μ = 15 to 30. The check with two values of μ asked for by the plan: B2 I with μ = 10 and 20 and B2 II with 10 and 5 agree to 10⁻⁷; σ = 0.09 with 15 and 25, at our frequency, within 0.9 units (massive) and 0.02 units (compact).
@@ -196,4 +199,3 @@ For 0.18 and 0.22 our solver had returned another star of the family. At the fre
 - Why the printed ω of A1, r₉₉ of B2 and a₀(0) of C2 differ. Not looked into, by the plan.
 - Codes R and S are by one author, with no licence and no publication for these solvers found here. A second author's code was not run.
 - A2's star 0.22: its printed ω and radii do not belong to its printed φ_c, M and Q in the other code.
-- σ = 0.02 of A1.
