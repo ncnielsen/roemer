@@ -609,10 +609,10 @@ fn call(address: &str) -> std::net::TcpStream {
     }
 }
 
-/// Bytes of stack per thread of the two stage kernels, as the driver says; an RTX 4090 holds 196 608 threads.
+/// Bytes of stack per thread of the kernels compiled so far, as the driver says; an RTX 4090 holds 196 608 threads.
 #[cfg(not(any(feature = "hip", feature = "emulate")))]
 fn stack(card: &super::super::Card) -> String {
-    format!("{:?} and {:?} bytes per thread", card.stage.local_size_bytes(), card.stage_inner.local_size_bytes())
+    format!("{:?} bytes per thread", card.stages.stack())
 }
 
 #[cfg(any(feature = "hip", feature = "emulate"))]
