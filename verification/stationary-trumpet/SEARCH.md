@@ -68,4 +68,4 @@ The error does not grow with time (`search/times.py`): from the first output at 
 from −1.5 to 2.6, and the order 1.2 of the check is one draw of these. What makes the waves is not found. Left: what the finer box hands back to the coarser one, and that each box has its own time step. The Einstein Toolkit
 can start from the same slice and take one step for all boxes; that run is planned (`verification/side-by-side/trumpet/PLAN.md`).
 
-**27 December 2026:** with the repair of the start data (`FIRST_STEP.md`) the check passes at order 4.13 and these waves are gone (`results/README.md`).
+**27 December 2026:** with the repair of the start data (`FIRST_STEP.md`) the check passes at order 4.13, and this error shrinks on finer grids at every output (`results/README.md`).

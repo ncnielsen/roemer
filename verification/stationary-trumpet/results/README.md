@@ -7,7 +7,7 @@
 | a | run low, 50M: largest error of γ̃_xx on the axis, horizon to 100M, at most 0.12 % | 0.00266 % | 0.00244 %, **met** |
 | b | the same number falls from low to high at order 3 or more | order 1.21, missed (0.00266, 0.00171, 0.00115 %) | order 4.13, **met** (0.00244, 0.00049, 0.00014 %) |
 
-Between the two lies the repair of the start data (617e4018: Γ̃ⁱ on the outer two layers of every open box from one-sided differences, not 0; `../FIRST_STEP.md`). The waves that `../SEARCH.md` saw pass by on every grid are gone.
+Between the two lies the repair of the start data (617e4018: Γ̃ⁱ on the outer two layers of every open box from one-sided differences, not 0; `../FIRST_STEP.md`). The smooth error that `../SEARCH.md` found at 2 to 18·10⁻⁶ on every grid now shrinks at every output from 10M to 50M: at order 2.6 to 4.2 between neighbouring grids, to 0.2 to 0.7·10⁻⁶ on the grid high (rms from 2M to 24M, measured as in `../search/times.py`).
 **That repair alone does it.** The runs low and medium were made with the version just before it and with the repair itself, one commit apart:
 
 | Version | low | medium | order from low to medium |
