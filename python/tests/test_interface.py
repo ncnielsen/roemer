@@ -172,8 +172,10 @@ def test_registry_pieces_parse():
     tov = BASE + ATMOSPHERE + '[initial_data]\nkind = "tov"\nrho_c = 1.28e-3\n'
     with pytest.raises(nr.RunFileError, match="needs a tabulated equation of state"):
         nr.check(text=STAR + '[neutrinos]\nscheme = "leakage"\n[[observe]]\nkind = "neutrinos"\nevery = 1.0\n')
-    with pytest.raises(nr.RunFileError, match="missing_table.h5"):
-        nr.check(text=tov + '[fluid.eos]\nkind = "tabulated"\ntable = "missing_table.h5"\n')
+    said = nr.check(text=tov + '[fluid.eos]\nkind = "tabulated"\ntable = "missing_table.h5"\n').notes
+    assert any("[fluid.eos] table = missing_table.h5: not here, not checked" in n for n in said), said
+    with pytest.raises(nr.InitialDataError, match="missing_table.h5: there is no such file"):
+        nr.check(text=tov + '[fluid.eos]\nkind = "tabulated"\ntable = "missing_table.h5"\n', data=True)
 
 
 def test_run_text_and_errors(tmp_path):
@@ -186,8 +188,11 @@ def test_run_text_and_errors(tmp_path):
         nr.run(text=STAR.replace("points = 21", 'points = "many"'), out=tmp_path)
     with pytest.raises(nr.DeviceError, match="device"):
         nr.run(text=STAR, out=tmp_path, device="tpu")
-    # initial data that cannot be set up: a FUKA values file that is not there
+    # a file that is not there is refused before anything is computed; one that is not what it should be, when it is read
     fuka = BASE + '[initial_data]\nkind = "fuka"\nfile = "' + str(tmp_path / "none.values") + '"\n' + SLY
+    with pytest.raises(nr.RunFileError, match="there is no such file"):
+        nr.run(text=fuka, out=tmp_path / "f", name="fuka", progress=lines.append)
+    (tmp_path / "none.values").write_bytes(b"not a values file")
     with pytest.raises(nr.InitialDataError):
         nr.run(text=fuka, out=tmp_path / "f", name="fuka", progress=lines.append)
     # a checkpoint that cannot be read

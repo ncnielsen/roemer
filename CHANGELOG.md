@@ -28,10 +28,13 @@ All notable changes are recorded here. The format follows
 - **`roemer upgrade` is gone.**
 - **Python:** `Grid.chains_first_level` (counted from 1) replaces `chains_from`; `Check.format` is `"format 4"`.
 - **Library:** `RunOptions::checkpoint_minutes` is an `Option`: `None` takes the run file's `[checkpoint] minutes`. `gh::run::run` and `sgb::run::run` take `RunOptions`. `run::runfile::upgrade` is gone.
+  `runfile::notes` takes the file's folder and the registry, and `runfile::parse_in` reads a text whose paths count from a folder. `KeyType` has `File` and `Integers3`; `TextOrFalse`, `TextOrTable` and `IntegerOrVec3` are gone.
+  `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
 
 ### Added
 - **`roemer check --full FILE`** prints the run file with every default written out. The output of a run holds the same text (`run_file_full`), its settings (`settings`) and the checksums of the files it read (`inputs`).
 - **Every mistake of a run file is told at once,** each with its key.
+- **`roemer check` reads a file whose data or table are not on this computer,** checks the rest and names what it did not check. `roemer run` refuses such a file before anything is computed.
 - **`[checkpoint] minutes`:** the time between two checkpoints, 15 by default, also for generalized harmonic and scalar–Gauss–Bonnet runs (they had 30).
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 

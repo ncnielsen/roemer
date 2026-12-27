@@ -503,6 +503,22 @@ fn paths_count_from_the_files_folder() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A star whose equation of state is a table that is not here is checked but for what needs the table, and is not built.
+#[test]
+fn a_file_is_checked_without_its_table() {
+    let (table, reg) = ("kind = \"tabulated\"\ntable = \"none.h5\"", Registry::builtin());
+    let one = STAR.replace("k = 100.0\n", "").replace("kind = \"gamma_law\"\ngamma = 2.0", table);
+    let two = one.replace("kind = \"tov\"\nrho_c = 1.28e-3\n", "kind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\n");
+    assert_ne!(one, two);
+    for text in [&one, &two] {
+        let rf = parse_in(text, Path::new("runs"), reg).unwrap();
+        assert!(reg.describe(&rf).contains("a table that is not here"), "{text}");
+        reg.check_layout(&rf).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        let e = crate::run::runner::initial_masses(&rf, reg).map(|_| ()).unwrap_err();
+        assert!(matches!(e, crate::Error::InitialData { .. }) && e.to_string().contains("[fluid.eos] table = runs/none.h5: there is no such file"), "{e}");
+    }
+}
+
 /// The run files of the repository, by path. None outside it (in the crate published on crates.io).
 fn repository_files() -> Vec<(std::path::PathBuf, String)> {
     fn walk(d: &Path, out: &mut Vec<std::path::PathBuf>) {

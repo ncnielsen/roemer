@@ -206,6 +206,16 @@ pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::hydro::eos::Eos {
 }
 
 impl InitialDataSpec {
+    /// The table of the stars' equation of state is on this computer (true without a table): `roemer check` leaves out what needs it.
+    pub(crate) fn eos_is_here(&self) -> bool {
+        let eos = match self {
+            Self::Tov { eos, .. } | Self::Stars { eos, .. } => eos.as_ref(),
+            Self::Xcts(x) => x.star.as_ref().and_then(|s| s.eos.as_ref()),
+            _ => None,
+        };
+        eos.is_none_or(|e| e.is_here())
+    }
+
     /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star); None for other kinds.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_eos(&self) -> Option<crate::hydro::eos::Eos> {

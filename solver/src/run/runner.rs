@@ -162,6 +162,7 @@ pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg:
 /// [`build_in`], and the masses of the holes and stars whose fields it set ([`crate::run::masses`]; a star with a fluid is
 /// weighed on the grid by its own system, which has the fluid).
 pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<(RefinedTree, Vec<Mass>)> {
+    inputs_are_here(rf).map_err(crate::Error::initial_data)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
@@ -933,7 +934,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             if a.puncture_points > 0 { format!(", {}³ around each puncture", a.puncture_points) } else { String::new() }
         );
     }
-    if let Some(eos) = rf.initial_data.fluid_eos() {
+    if !rf.initial_data.eos_is_here() {
+        s += "; equation of state: a table that is not here";
+    } else if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
     }
     if let Some(m) = &rf.evolution.mhd {
@@ -1318,6 +1321,12 @@ fn vacuum_tree_run(rf: &RunFile) -> bool {
     !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
 }
 
+/// The files that `rf` names are on this computer; else every one that is not, with its key.
+fn inputs_are_here(rf: &RunFile) -> Result<(), String> {
+    let absent = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
+    crate::run::registry::keys::one_message(absent).map_or(Ok(()), Err)
+}
+
 /// The masses of `rf`'s holes and stars as its run would say them ([`crate::run::masses`]): the initial data are set up for it, the
 /// fluid of stars too. For `roemer check --data`; empty for a cosmological run and for data that name no bodies.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -1364,10 +1373,7 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
 /// when the run is complete. The error says its kind ([`crate::Error`]): the initial data, the checkpoint, the GPU,
 /// the output, or a failure while evolving ([`crate::Error::Numerics`]).
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
-    let absent: Vec<String> = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
-    if let Some(e) = crate::run::registry::keys::one_message(absent) {
-        return Err(crate::Error::run_file(e));
-    }
+    inputs_are_here(rf).map_err(crate::Error::run_file)?;
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }

@@ -93,6 +93,9 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
         }
         return Ok(());
     }
+    if !rf.initial_data.eos_is_here() {
+        return Ok(());
+    }
     let (_, _, stars, _, _) = stars_of(rf, None)?;
     let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
     for (i, s) in stars.iter().enumerate() {
