@@ -2,8 +2,9 @@
 //!
 //! [`Plan`] writes down what a step of the coarsest box does: which box computes what, at which stage, from which values, in which order.
 //! It is plain data and depends only on which box lies in which. [`Plan::check`] goes through it without any fields and refuses a list in
-//! which something is missing, comes twice, or is out of order or for the wrong time. [`execute`] carries it out on the processor for
-//! whatever implements [`Boxes`]: the vacuum systems of Z4c, CCZ4 and BSSN, and those of the generalized harmonic code.
+//! which something is missing, comes twice, or is out of order or for the wrong time. `execute` carries it out on the processor for
+//! whatever implements `Boxes`: the vacuum systems of Z4c, CCZ4 and BSSN, and those of the generalized harmonic code. A card goes through
+//! the same list with its own kernels (`step.rs` of `numerical-relativity-gpu`).
 //!
 //! The scheme: a box takes two steps per step of its parent. Its band is filled from the parent at every stage, between the parent's values
 //! before and after the parent's step (and those one step earlier, once there are any). When it has caught up, the parent takes its values
@@ -13,20 +14,20 @@ use rayon::prelude::*;
 use std::sync::LazyLock;
 
 /// Where the stages lie in the step (the last entry: the new values).
-const NODES: [f64; 5] = [0.0, 0.5, 0.5, 1.0, 1.0];
+pub const NODES: [f64; 5] = [0.0, 0.5, 0.5, 1.0, 1.0];
 /// The weights of the stages' rates, over 6.
-const WEIGHTS: [f64; 4] = [1.0, 2.0, 2.0, 1.0];
+pub const WEIGHTS: [f64; 4] = [1.0, 2.0, 2.0, 1.0];
 
 /// A box: its level, and its place among the boxes of that level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct BoxId {
+pub struct BoxId {
     pub level: usize,
     pub index: usize,
 }
 
 /// One operation of a step.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Op {
+pub enum Op {
     /// Remember the box's values before its step.
     Begin { b: BoxId },
     /// The rates of the values the box holds, those of `stage` (0 to 3).
@@ -51,7 +52,7 @@ pub(crate) enum Op {
 
 /// The list of one step of the coarsest box.
 #[derive(Clone, Debug)]
-pub(crate) struct Plan {
+pub struct Plan {
     /// For every level and box the index of the parent on the level above; level 0 is one box.
     parents: Vec<Vec<usize>>,
     ops: Vec<Op>,
@@ -81,7 +82,13 @@ impl Plan {
         slot.get_or_insert_with(|| Self::new(parents))
     }
 
-    fn parent(&self, b: BoxId) -> BoxId {
+    /// The operations in their order.
+    pub fn ops(&self) -> &[Op] {
+        &self.ops
+    }
+
+    /// The box on the level above that `b` lies in (not for level 0).
+    pub fn parent(&self, b: BoxId) -> BoxId {
         BoxId { level: b.level - 1, index: self.parents[b.level][b.index] }
     }
 
@@ -207,7 +214,8 @@ impl Plan {
 }
 
 impl Op {
-    fn of(&self) -> BoxId {
+    /// The box it is for.
+    pub fn of(&self) -> BoxId {
         match *self {
             Op::Begin { b } | Op::Rates { b, .. } | Op::Combine { b, .. } | Op::Band { b, .. } | Op::Edge { b, .. } => b,
             Op::Finish { b } | Op::Keep { b } | Op::Hand { b } | Op::Inject { b } | Op::Release { b } => b,
