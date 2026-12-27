@@ -7,7 +7,8 @@ Neither needs a GPU or anything beyond stable Rust; the GPU and nightly parts be
 ## The program
 
 ```sh
-cargo install roemer
+cargo install roemer                   # for NVIDIA cards and for computers without a card
+cargo install roemer --features hip    # for AMD cards
 ```
 
 You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the

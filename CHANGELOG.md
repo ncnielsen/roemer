@@ -18,6 +18,9 @@ All notable changes are recorded here. The format follows
 - **The crate `numerical-relativity-cluster` is gone;** its code is in `roemer` (feature `cluster`, on by default). `roemer cluster` works as before. The scripts for a private network are in `tools/vpn/`.
 - The Python packages keep their names.
 
+### Added
+- **The program for AMD cards in one command:** `cargo install roemer --features hip`. Without the feature the program uses NVIDIA cards or the processor, as before. Until now only the library had this feature and the guide did not say how to build the program with it.
+
 ## [0.16.0] — 2026-12-26
 
 **Repairs of silent faults, and waves read on enough points.** Faults that gave wrong numbers without a message are repaired: waves were read on too few points, the recorded path of a black hole ran ahead of it,

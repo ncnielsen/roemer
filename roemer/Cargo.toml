@@ -45,6 +45,8 @@ default = ["cli", "cluster"]
 # as the core crate's (on with `cli`: the program uses them)
 internals = ["roemer-core/internals"]
 cli = ["internals", "dep:roemer-gpu", "dep:rayon"]
+# The program for AMD cards (ROCm) instead of NVIDIA's: `cargo install roemer --features hip`.
+hip = ["cli", "roemer-gpu/hip"]
 # `roemer cluster …`: runs on several machines. On by default.
 cluster = ["cli", "dep:serde", "dep:toml", "dep:hdf5-pure"]
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.
