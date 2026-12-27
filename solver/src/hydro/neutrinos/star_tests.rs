@@ -29,6 +29,8 @@ struct Star {
     p: [f64; NP],
     /// The radius at which ρ = 10¹⁰ g/cm³: hot within, cold outside.
     surface: f64,
+    /// Energies redshifted to infinity (one more lapse than [`emission`]).
+    far: bool,
 }
 
 /// What the leakage needs at a radius.
@@ -41,6 +43,7 @@ struct State {
     /// ψ² (proper length over coordinate length) and α√γ.
     psi2: f64,
     vol: f64,
+    alpha: f64,
 }
 
 /// [L_νe, L_ν̄e, L_νx, N_νe, N_ν̄e, N_νx] as [`emission`], per shell.
@@ -68,14 +71,14 @@ impl Star {
             let m = 0.5 * (a + b);
             if tov.at([m, 0.0, 0.0]).1[0] > 1e10 / DENSITY_UNIT_CGS { a = m } else { b = m }
         }
-        Self { t, eos, tov, p: Leakage::default().params(), surface: 0.5 * (a + b) }
+        Self { t, eos, tov, p: Leakage::default().params(), surface: 0.5 * (a + b), far: false }
     }
 
     fn state(&self, r: f64, hot: bool) -> State {
         let (m, q) = self.tov.at([r, 0.0, 0.0]);
         let (rho, psi4) = (q[0].max(RHO_ATM), m.0[0]);
         let (y, ye) = (ln(if hot { 10.0 } else { 0.01 }), self.t.cold_ye(rho));
-        State { rho, y, ye, comp: self.t.composition_at(rho, y, ye), psi2: psi4.sqrt(), vol: m.2 * psi4 * psi4.sqrt() }
+        State { rho, y, ye, comp: self.t.composition_at(rho, y, ye), psi2: psi4.sqrt(), vol: m.2 * psi4 * psi4.sqrt(), alpha: m.2 }
     }
 
     fn kappa(&self, s: &State, tau: &[f64; NTAU]) -> [f64; NTAU] {
@@ -91,7 +94,7 @@ impl Star {
         let r = cell_rates(&self.p, s.rho, s.y, s.ye, &s.comp, tau, false);
         let a = s.vol * LENGTH_UNIT_CGS.powi(3);
         let k = [1.0, 1.0, 4.0];
-        std::array::from_fn(|i| if i < 3 { a * r.q_eff[i] * k[i] * MEV_ERG } else { a * r.r_eff[i - 3] * k[i - 3] })
+        std::array::from_fn(|i| if i < 3 { a * r.q_eff[i] * k[i] * MEV_ERG * if self.far { s.alpha } else { 1.0 } } else { a * r.r_eff[i - 3] * k[i - 3] })
     }
 
     fn shell(&self, r: f64, hot: bool) -> usize {
@@ -374,7 +377,7 @@ fn line_of(name: &str, s: &Shares, a: Option<&[f64; 6]>) {
 #[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path; minutes"]
 fn the_hot_star_s_convergence() {
     let Ok(path) = std::env::var("NR_EOS_TABLE") else { return };
-    let s = Star::new(&path);
+    let mut s = Star::new(&path);
     let clock = std::time::Instant::now();
     println!("surface of the hot matter r = {:.6}, star's r = {:.6}; shells end at {SHELLS:?}, the surface, {OUT}", s.surface, s.tov.radius_isotropic);
     println!("depth's length, density by radius:");
@@ -390,6 +393,11 @@ fn the_hot_star_s_convergence() {
     let at = total(&a);
     line_of("A, steps 0.01, 0.001", &a, None);
     line_of("R against A", &s.along_the_radius(5e-4), Some(&at));
+    s.far = true;
+    for (name, l) in [("R", total(&s.along_the_radius(5e-4))), ("A, steps 0.02, 0.002", total(&s.along_the_axes(0.02, 2e-3))), ("A", total(&s.along_the_axes(0.01, 1e-3)))] {
+        println!("at infinity, {name}: L {:.4e} {:.4e} {:.4e}", l[0], l[1], l[2]);
+    }
+    s.far = false;
     let r = total(&s.along_the_radius(5e-4));
     println!("cells along the radius: spacing, L/R - 1; the average over 16 positions of the surface in its cell and the largest");
     for h in [0.6, 0.3, 0.15, 0.075, 0.0375, 0.01875, 0.009375, 0.0046875] {

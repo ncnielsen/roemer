@@ -15,7 +15,8 @@ Luminosities in erg/s as the program defines them (energy per coordinate time, w
 | R: depths along the radius | 1.4596e53 | 1.1141e53 | 2.7658e52 | 30.98, 38.18, 21.58 |
 | R by the second program (`radius.py`) | 1.4591e53 | 1.1139e53 | 2.7654e52 | 30.97, 38.18, 21.58 |
 | A: depths along the nearest axis | 1.2032e53 | 9.8963e52 | 2.2790e52 | 30.81, 37.35, 21.81 |
-| R, redshifted to infinity (`radius.py`) | 1.164e53 | 8.88e52 | 2.20e52 | |
+| R, redshifted to infinity (one more lapse) | 1.165e53 | 8.88e52 | 2.20e52 | |
+| A, redshifted to infinity | 9.60e52 | 7.89e52 | 1.81e52 | |
 
 Half the steps change R by at most 2 × 10⁻⁴ and A by at most 3 × 10⁻⁴.
 
@@ -120,9 +121,17 @@ by calibration with a transport scheme. O'Connor & Ott (2010, arXiv:0912.2393) u
 factor of 2 to obtain more reasonable neutrino luminosity predictions": 3 × 2 = 6. Siegel & Metzger (2018, arXiv:1711.00868) and Werneck et al. (2023, arXiv:2208.14487)
 write D_diff τ²/κ with D_diff = 6 and cite them. So the 6 was chosen for core-collapse stars, not derived and not calibrated on a star like this one.
 
-**Beside a full transport calculation** of the same star, made separately (10⁵² erg/s for ν_e, ν̄_e, ν_x; its details are not in this study): 4.8, 5.7, 3.1.
-Our leakage at zero spacing along the radius, redshifted to infinity: 11.6, 8.9, 2.2. That is 2.4, 1.6 and 0.7 times the transport. So the finer the grid, the farther ν_e and ν̄_e move
-above it; on the coarse grids of the old test they lay below. Whether the method changes is for the Author to decide.
+**Beside a full transport calculation** of the same star, made separately (its details are not in this study), all at infinity, in 10⁵² erg/s:
+
+| | ν_e | ν̄_e | ν_x (four species) |
+|---|---|---|---|
+| Transport | 4.75 | 5.63 | 2.96 |
+| Leakage, depth along the nearest axis (A), the limit of the program's grids | 9.60 | 7.89 | 1.81 |
+| over the transport | 2.02 | 1.40 | 0.61 |
+| Leakage, depth along the radius (R) | 11.65 | 8.88 | 2.20 |
+| over the transport | 2.45 | 1.58 | 0.74 |
+
+On the coarse grids of the old test the leakage lies below the transport for every species; as the grid is refined, ν_e and ν̄_e pass it. Whether the method changes is for the Author to decide.
 
 ## The tests now
 
