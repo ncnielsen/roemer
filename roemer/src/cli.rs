@@ -1042,13 +1042,13 @@ fn waves(args: &[String]) -> Result<(), Failed> {
 mod tests {
     use super::*;
 
-    /// The message about a file that nothing reads names the older formats for their files only.
+    /// The message about a file that nothing reads names 0.16 for the formats that it reads (2 and 3), and for no other file.
     #[test]
     fn older_formats_are_named() {
-        for old in ["h = 0.2\nhalf = 11.0\n", "format = 1\n[grid]\nh = 0.2\n", "format=3 # old\n"] {
+        for old in ["format = 2\n[grid]\nspacing = 0.2\n", "format=3 # old\n"] {
             assert!(super::not_a_run_file(old).contains("roemer 0.16"), "{old}");
         }
-        for other in ["format = 11\n", "some text\n", ""] {
+        for other in ["format = 1\n[grid]\nh = 0.2\n", "format = 11\n", "h = 0.2\n", "some text\n", ""] {
             assert!(!super::not_a_run_file(other).contains("roemer 0.16"), "{other}");
         }
     }
