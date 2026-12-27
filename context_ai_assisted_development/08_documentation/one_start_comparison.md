@@ -40,3 +40,10 @@ A branch counts its rest-mass budget and its observers' rows from its own start,
 
 Branches of cosmological, gh and sgb runs, and RUNL-3, -4, -12, -13, -14, -15: each would change behaviour. Their places now: RUNL-4 `begin::Files`, RUNL-13 `begin::Whose::check`,
 RUNL-14 `Simulation::run_until`, RUNL-15 `begin::Whose::check` (`Library`), RUNL-3 and RUNL-12 `roemer/src/cli.rs`.
+
+## The criteria of the plan
+
+1 to 5: met, the table above. 6: met; no recorded file changed. 7: met. 8: met for the code (70,258 to 70,251 lines without comments and blank ones), not with the comments (55 lines more).
+
+Tests passed: `run_loop`, `golden_runs`, identity v1 and v2, `legacy_fixtures`, `psi4_vectors_resumed`, `puncture_solver`, `thread_counts`, `stable_interface`, `default_run_files`, `join_order_runs`,
+`outer_edge_runs`, 59 library tests (all that stop, resume, branch or read a checkpoint), all of `roemer`; `cargo check` of the workspace with every target without a warning.
