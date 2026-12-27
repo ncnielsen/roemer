@@ -58,3 +58,142 @@ Error of the other code: the change from coarse to fine. A number can decide onl
 Stars 0.18 and 0.22 of A2, where our solver returned another star, are compared with the paper only.
 
 Two threads at most, no graphics card.
+
+---
+
+# Results
+
+Run on 27 December 2026, after the plan (commit 05d94da3). All numbers: `other-code/stars.csv` (A1, A2, undisputed solitonic stars), `other-code/massive.csv`, `other-code/B2.csv`, `other-code/C2.txt`.
+
+| Table | Outcome | In one line |
+|---|---|---|
+| **A1** | **agrees with Roemer**, all 14 stars of σ = 0.03 to 0.09 (σ = 0.02: still running) | at our frequency the other code has our M, Q, R₉₉ and φ₀ to 8·10⁻⁷ or better; its best fit to the printed numbers misses by 1000 to 10 600 units, as ours did |
+| **B2** | **agrees with Roemer**, all 3 stars | at our frequency M, Q and both radii are ours to 10⁻⁷; a second solver of the same author agrees |
+| **C2** | **agrees with Roemer** | a₀(0) = 5 gives ω = 0.9001 and no light ring |
+| **A2**, 0.03 | **agrees with Roemer** | R_N = 1.3554, printed 1.380; the other five numbers fit the paper too |
+| **A2**, 0.18 | **agrees with the paper** | all six printed numbers within 0.94 units; our solver had returned another star |
+| **A2**, 0.22 | **not the paper** | φ_c fits; ω (0.14 %) and both radii (2 %) do not, M and Q miss by 3 and 6 units; our solver had returned another star |
+
+"Agrees with Roemer" means that two codes get the same numbers from the same equations. It does not say why the papers differ.
+
+## Is the other code fit for use? Yes
+
+Every undisputed star is within one unit of the last printed digit:
+
+| Star | Largest difference (units) |
+|---|---|
+| 1307.4812 solitonic I and II | 0.81 (M) and 0.60 (R) |
+| 1307.4812 massive I and II | 0.20 (R) and 0.47 (R) |
+| 2201.06113, 0.06 and 0.12 | 0.41 (R_N) and 0.39 (N) |
+| 1709.06118 PS1 | 0.4 (M); its light rings, 0.0418 and 0.0659 M, are printed 0.042 and 0.065: 0.9 |
+
+## A1
+
+Relative to the printed numbers, at the star that the definition picks (maximum mass, maximum M/R₉₉), fine resolution:
+
+| Star | ω | M | Q | R₉₉ | M/R₉₉ |
+|---|---|---|---|---|---|
+| 0.03, massive | -2.21 % | +0.0007 % | +0.0012 % | -0.062 % | +0.0628 % |
+| 0.03, compact | -1.87 % | -0.2986 % | -0.4815 % | -0.300 % | +0.0015 % |
+| 0.04, massive | -1.66 % | +0.0029 % | +0.0043 % | -0.118 % | +0.1211 % |
+| 0.04, compact | -1.56 % | +0.2177 % | +0.3506 % | +0.217 % | +0.0008 % |
+| 0.05, massive | -1.22 % | +0.0003 % | +0.0003 % | +0.037 % | -0.0363 % |
+| 0.05, compact | -1.08 % | -0.1800 % | -0.2886 % | -0.190 % | +0.0104 % |
+| 0.06, massive | -1.10 % | +0.0053 % | +0.0085 % | -0.167 % | +0.1722 % |
+| 0.06, compact | -0.95 % | +0.0329 % | +0.0526 % | +0.026 % | +0.0064 % |
+| 0.07, massive | -1.13 % | +0.0507 % | +0.0786 % | -0.478 % | +0.5316 % |
+| 0.07, compact | -0.99 % | +0.5179 % | +0.8276 % | +0.499 % | +0.0188 % |
+| 0.08, massive | -0.66 % | +0.0022 % | +0.0030 % | +0.091 % | -0.0882 % |
+| 0.08, compact | -0.96 % | +0.7549 % | +1.2068 % | +0.728 % | +0.0271 % |
+| 0.09, massive | -0.61 % | -0.0006 % | -0.0007 % | -0.003 % | +0.0024 % |
+| 0.09, compact | -0.77 % | +0.5170 % | +0.8250 % | +0.481 % | +0.0354 % |
+
+- The definition uses no printed number. The maximum **mass** of the other code is the printed one, to 7·10⁻⁵ or better (σ = 0.07: 5·10⁻⁴), but the **frequency** of that star is lower than printed, by 0.6 to 2.2 %. The stars of maximum M/R₉₉ are 0.8 to 1.9 % low in the same way.
+- At Roemer's frequency, for all 14 stars, every other number is within 0.4 units of ours.
+- The stars of maximum compactness differ from the printed ones in M by up to 0.8 %, but M/R₉₉ itself agrees to 4·10⁻⁴: the maximum is flat, so the definition fixes this star badly. Only the comparison at one frequency and the fit decide there.
+
+Printed, Roemer's and the other code's numbers, σ = 0.05 (all stars in `other-code/stars.csv` and `other-code/A1.md`):
+
+| Star | | ω | M | Q | R₉₉ | φ̃₀ |
+|---|---|---|---|---|---|---|
+| 0.05-massive | printed | 0.123197 | 1.84796 | 2.45223 | 5.70489 | 1.052 |
+| | Roemer | 0.1218528 | 1.847807 | 2.451911 | 5.718332 | 1.050933 |
+| | other code, same ω, coarse | 0.1218528 | 1.847806 | 2.451909 | 5.718327 | 1.050933 |
+| | the same, fine | 0.1218528 | 1.847807 | 2.451911 | 5.718332 | 1.050933 |
+| | other code, by definition, coarse | 0.1216972 | 1.847964 | 2.452235 | 5.70696 | 1.051833 |
+| | the same, fine | 0.1216973 | 1.847965 | 2.452236 | 5.706977 | 1.051832 |
+| 0.05-compact | printed | 0.124466 | 1.71751 | 2.18327 | 5.14299 | 1.095 |
+| | Roemer | 0.1231589 | 1.713323 | 2.174741 | 5.129919 | 1.096104 |
+| | other code, same ω, coarse | 0.1231589 | 1.713323 | 2.174741 | 5.129919 | 1.096104 |
+| | the same, fine | 0.1231589 | 1.713323 | 2.174741 | 5.129919 | 1.096104 |
+| | other code, by definition, coarse | 0.1231257 | 1.714418 | 2.17697 | 5.133195 | 1.095815 |
+| | the same, fine | 0.1231257 | 1.714418 | 2.17697 | 5.133196 | 1.095815 |
+
+## B2, at the printed frequency
+
+| Star | | M | r₉₉ (isotropic) | R₉₉ (areal) |
+|---|---|---|---|---|
+| I, ω = 0.90 | printed | 0.968 | 12.664 | |
+| | other code, coarse | 0.968818 | 12.950098 | 13.936023 |
+| | fine | 0.968818 | 12.950099 | 13.936023 |
+| II, ω = 0.90 | printed | 1.659 | 21.658 | |
+| | other code, coarse | 1.993630 | 21.743340 | 23.781046 |
+| | fine | 1.993630 | 21.743341 | 23.781046 |
+| VII, ω = 0.98 | printed | 0.335 | 26.942 | |
+| | other code, coarse | 0.334085 | 27.091395 | 27.426168 |
+| | fine | 0.334085 | 27.091397 | 27.426170 |
+
+At the frequencies of our own best fits:
+
+| Star, ω | | M | r₉₉ | R₉₉ |
+|---|---|---|---|---|
+| I, 0.8997354047 | Roemer | 0.97006775 | 12.928595 | 13.915845 |
+| | other code, coarse / fine | 0.97006775 / 0.97006775 | 12.928595 / 12.928596 | 13.915845 / 13.915845 |
+| II, 0.9003304948 | Roemer | 1.98949479 | 21.779885 | 23.813194 |
+| | other code, coarse / fine | 1.98949479 / 1.98949479 | 21.779885 / 21.779885 | 23.813194 / 23.813194 |
+| VII, 0.9799140547 | Roemer | 0.33473190 | 27.027945 | 27.363370 |
+| | other code, coarse / fine | 0.33473190 / 0.33473190 | 27.027945 / 27.027947 | 27.363370 / 27.363372 |
+
+Code S (shooting, areal radius), given the central amplitude of code R, returns the printed ω to 10⁻⁹ and the same M: 0.96881821, 1.99362977, 0.33408512. So M = 1.994 for star II comes from both of the other author's solvers.
+
+## C2
+
+| | a₀(0) | ω | Light ring (first minimum) |
+|---|---|---|---|
+| printed | 5 | 0.8900 | 0.017 |
+| other code at a₀(0) = 5, coarse / fine | 5 | 0.900084 / 0.900084 | none / none |
+| other code at ω = 0.8900, coarse / fine | 7.140 / 7.141 | 0.8900 | 0.0164 / 0.0164 |
+| Roemer's best fit | 6.3863 | 0.8880341 | 0.04505 |
+| other code there, coarse / fine | 6.3863 / 6.3863 | 0.8880341 / 0.8880341 | 0.0450 / 0.0451 |
+
+With ω = 0.8900 ± 0.00005 the ring lies between 0.0161 and 0.0168, just inside or beside the printed 0.017 ± 0.0005, and a₀(0) between 7.12 and 7.16. So the printed ω and ring belong together in the other code too, with another a₀(0) than printed.
+
+## A2
+
+| Star | | φ_c | ω | M | N | R_M | R_N |
+|---|---|---|---|---|---|---|---|
+| 0.03 | printed | 1.065 | 2.129620 | 0.0463 | 0.01653 | 1.507 | 1.380 |
+| | Roemer | 1.06593 | 2.129596 | 0.046365 | 0.016540 | 1.50719 | 1.35535 |
+| | other code (fit), coarse / fine | 1.06593 / 1.06593 | 2.129596 / 2.129596 | 0.046365 / 0.046365 | 0.016540 / 0.016540 | 1.50719 / 1.50719 | 1.35535 / 1.35535 |
+| 0.18 | printed | 1.025 | 0.790449 | 0.7835 | 0.7193 | 4.2572 | 3.9960 |
+| | other code (fit), coarse / fine | 1.02500 / 1.02500 | 0.790450 / 0.790450 | 0.783497 / 0.783497 | 0.719266 / 0.719266 | 4.25721 / 4.25721 | 3.99609 / 3.99609 |
+| 0.22 | printed | 1.025 | 0.685760 | 1.0736 | 1.1147 | 4.9647 | 4.7068 |
+| | other code (fit), coarse / fine | 1.02484 / 1.02484 | 0.684779 / 0.684779 | 1.073924 / 1.073924 | 1.115283 / 1.115283 | 4.86832 / 4.86832 | 4.60869 / 4.60869 |
+
+For 0.18 and 0.22 our solver had returned another star of the family. At the frequency of that star the other code has its numbers too, so it was a true star, only not the one asked for.
+
+## Changes and faults on the way
+
+- **Interpolation.** Code R prints a family star by star; the stars in question lie between. A cubic spline was first used and was too coarse near the largest mass (solitonic I missed by 9 units there, with 200 stars in the family). A spline of degree 7 on more closely spaced stars replaced it. This was decided on the undisputed star, but A1 had been seen by then. It changed the outcome of one star, σ = 0.08 massive (R₉₉ 5.0 units from ours before, 1.3 after). That star was therefore run again with a family about twice as dense: with either spline it is then within 0.03 units of ours, so the outcome does not hang on the spline.
+- **Charge.** Code R gives it twice. The integral over the star is used; the value read off at large radius loses digits on fine grids (10⁻⁴ at 0.03).
+- **Radii** are not printed by code R. They are computed here from its profiles (`other-code/reader.py`), with the mass from the metric. Code S prints R₉₉ itself, for B2: the same within 10⁻⁶.
+- **Unit of mass:** B2, μ = 10; the solitonic stars, μ = 15 to 30. The check with two values of μ asked for by the plan: B2 I with μ = 10 and 20 and B2 II with 10 and 5 agree to 10⁻⁷; σ = 0.09 with 15 and 25, at our frequency, within 0.9 units (massive) and 0.02 units (compact).
+- The cross-check of C2 with `tools/proca_spherical.py` gave nothing within its time limit of 15 minutes. C2 therefore rests on one solver of the other author.
+- **Read in addition to the list above:** more of `solver.cpp` (continuation, output) of R; `ProcaStar.cpp` (integration, matching, output), and from `BosonStar.cpp` of S its potential and right-hand sides. The latter gave the conversion for the scalar solver of S, which has our action: A = φ, λ_S = λ/2.
+
+## What stays open
+
+- Why the printed ω of A1, r₉₉ of B2 and a₀(0) of C2 differ. Not looked into, by the plan.
+- Codes R and S are by one author, with no licence and no publication for these solvers found here. A second author's code was not run.
+- A2's star 0.22: its printed ω and radii do not belong to its printed φ_c, M and Q in the other code.
+- σ = 0.02 of A1.
