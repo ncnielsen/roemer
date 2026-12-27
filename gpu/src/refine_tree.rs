@@ -1137,7 +1137,8 @@ mod tests {
         let mut fills = 0;
         for l in 1..7 {
             for _ in 0..4 << l {
-                gpu.fill(l, 0, 0.5).unwrap();
+                let (b, parent) = (BoxId { level: l, index: 0 }, BoxId { level: l - 1, index: 0 });
+                TreeStep { tree: &mut gpu, params: &params, eps_ko: 0.1 }.band(b, parent, 0.5).unwrap();
                 fills += 1;
             }
         }
