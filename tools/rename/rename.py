@@ -2,6 +2,7 @@
 """Give Roemer's code and Python package their new names (D141, D142), on any state of the branch.
 
     python3 tools/rename/rename.py [--check] [--root DIR]
+    python3 tools/rename/rename.py --report WEBSITE     where that folder's texts hold an old name; changes nothing
 
 numerical_relativity:: -> roemer_core::, numerical_relativity_gpu:: -> roemer_gpu::, the Python package -> roemer.
 Applies edits.patch, moves the Python package, replaces by rules and puts changelog.md under Breaking. It stops and writes nothing if
@@ -46,9 +47,8 @@ RULES = [
 # (files, a pattern that covers the old name where it may stay)
 STAYS = [
     # the ordinary word, as in "a numerical-relativity code"
-    (r".*", r"\bnumerical-relativity\s+(software|codes?|run files|research|user guide)\b"),
+    (r".*", r"\bnumerical-relativity\s+(software|codes?|run files|research)\b"),
     (r"(.*/)?(Cargo|pyproject)\.toml", r'^keywords = \[.*"numerical-relativity".*\]'),
-    (r"LICENSE", r"^numerical-relativity — licence$"),
     # what a user of the old Python package has to know
     (r"docs/guide/src/python\.md|python/README\.md", r"[Ii]f the package `numerical-relativity` is installed too|pip uninstall numerical-relativity"),
     (r"python/python/roemer/__init__\.py", r"[Tt]he package numerical-relativity|pip uninstall numerical-relativity|version\(\"numerical-relativity\"\)"),
@@ -105,15 +105,47 @@ def replace(path, text):
 
 def left(path, text):
     """The lines with an old name that nothing covers."""
+    return [text.count("\n", 0, m.start()) + 1 for m in left_spans(path, text)]
+
+
+def left_spans(path, text):
     covered = [m.span() for files, what in STAYS if re.fullmatch(files, path) for m in re.finditer(what, text, re.M)]
-    return [text.count("\n", 0, m.start()) + 1 for m in OLD.finditer(text) if not any(a <= m.start() and m.end() <= b for a, b in covered)]
+    return [m for m in OLD.finditer(text) if not any(a <= m.start() and m.end() <= b for a, b in covered)]
+
+
+def report(site):
+    """The places of a website's folder that hold an old name, for changing by hand."""
+    if not site.is_dir():
+        sys.exit(f"{site}: no such folder")
+    tracked = git(site, "ls-files", "-z")
+    files = [site / x for x in tracked.stdout.split("\0")[:-1]] if tracked.returncode == 0 else sorted(site.rglob("*"))
+    lines, guide = 0, 0
+    for p in files:
+        if p.is_symlink() or not p.is_file():
+            continue
+        try:
+            text = p.read_text()
+        except UnicodeDecodeError:
+            continue
+        name = p.relative_to(site).as_posix()
+        for m in left_spans(name, text):
+            if name.startswith("docs/"):
+                guide += 1
+                continue
+            lines += 1
+            start = text.rfind("\n", 0, m.start()) + 1
+            print(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: …{text[max(start, m.start() - 60):m.end() + 60].splitlines()[0]}…")
+    print(f"{lines} places; {guide} more in docs/, which is built from the guide")
 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--check", action="store_true", help="only look, write nothing")
     a.add_argument("--root", type=Path, default=HERE.parents[1])
+    a.add_argument("--report", type=Path, metavar="WEBSITE", help="only list the places of a website's folder that hold an old name")
     o = a.parse_args()
+    if o.report:
+        return report(o.report.resolve())
     root = o.root.resolve()
     if dirty := [x for x in git(root, "status", "--porcelain").stdout.splitlines() if "tools/rename/" not in x]:
         sys.exit("uncommitted changes: commit them first\n" + "\n".join(dirty[:10]))

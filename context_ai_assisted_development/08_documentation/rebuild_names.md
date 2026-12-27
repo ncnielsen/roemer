@@ -70,10 +70,5 @@ Changing a mark would cost new exporters, every stored data file, or a reader fo
 
 - One wheel and one source distribution, `roemer-0.17.0*`, built from `python/`; nothing from `packaging/`. One upload, with the token of the project `roemer`; the login in `~/.pypirc` belongs to the old project.
 - The crates' order is unchanged.
-- The website names the old names in `features.html`, `software.html`, `get-started.html` and `data/capabilities.json`; `data/news.json` is history.
+- The website names the old names in `features.html`, `software.html`, `get-started.html` and `data/capabilities.json`; `data/news.json` is history. `rename.py --report FOLDER` lists the places.
 - After the release: archive `numerical-relativity` on PyPI (D142).
-
-## 7. Left for a decision
-
-- `LICENSE` begins with "numerical-relativity — licence".
-- The guide's page titles say "numerical-relativity user guide" (`docs/guide/site_build.py`).
