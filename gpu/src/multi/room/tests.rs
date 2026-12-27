@@ -71,7 +71,7 @@ fn check_says_what_is_needed_and_free() {
 fn one_card_holds_what_is_estimated() {
     use crate::device::{card_bytes, reset_device_peak};
     const EVOLVED: &str = "[evolution.damping]\nkappa1 = 0.02\n";
-    let holes = |x: f64| format!("system = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 3\n[grid.chains]\nfirst_level = 2\npoints = 21\ncommon_points = 41\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.4\n", hole(-x, 0.5), hole(x, 0.5)) + EVOLVED;
+    let holes = |x: f64| format!("system = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 21\ncommon_points = 41\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.4\n", hole(-x, 0.5), hole(x, 0.5)) + EVOLVED;
     let star = |rest: &str| format!("system = \"fluid\"\n[grid]\nspacing = 0.8\npoints = 33\n[initial_data]\nkind = \"tov\"\nk = 100.0\nrho_c = 1.28e-3\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[evolution]\nt_end = 0.4\n{rest}");
     let cases = [
         ("a tree with its boxes apart", holes(2.4)),
