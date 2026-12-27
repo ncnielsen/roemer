@@ -140,4 +140,32 @@ The driver's figure in MB, in both orders of running:
 The harmonic tree, which was the miss of the first reading, is not one now; the periodic grid, which was none, is. The figure went negative for boxes that hold 1.7 GB, and read 36 and 2 MB for boxes that hold 3 and 2 GB. It does not measure what the program holds.
 Both misses of C4 stay on record. By the rule of section 8 C4b does not replace C4 by itself: that is for the Author, or whoever decides for the Author.
 
-The RTX 4090 has not been measured yet.
+## 11. The RTX 4090, 27 December 2026
+
+Commit `2f713c1a`, 12:03 to 12:18, nothing else on the card, 878 s. **C1, C3, C4 and C4b are all met.** The bytes of the arrays are those of section 10, in every case and both ways.
+
+| Case | Values compared | That differ | Step by hand, ms | Ratio list/by hand | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 125272848 | 0 | 1898.41 | 0.9957 | 0.9956–0.9959 | 6 |
+| Z4c nested boxes | 18125250 | 0 | not timed | | | |
+| Z4c, one grid | 91812182 | 0 | 249.33 | 1.0000 | 1.0000–1.0001 | 42 |
+| Z4c, one periodic grid | 46137344 | 0 | 138.46 | 1.0000 | 0.9996–1.0002 | 74 |
+| harmonic tree with a black hole | 63772920 | 0 | 353.36 | 0.9708 | 0.9697–0.9716 | 30 |
+| harmonic, one grid | 6591000 | 0 | not timed | | | |
+
+The driver's figure in MB, in both orders of running:
+
+| Case | By hand first: by hand | From the list | List first: by hand | From the list |
+|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 3735 | 2452 | 3358 | 2452 |
+| Z4c nested boxes | 942 | 707 | 942 | 707 |
+| Z4c, one grid | 3022 | 3022 | 3022 | 3022 |
+| Z4c, one periodic grid | 1749 | 1749 | 1749 | 1749 |
+| harmonic tree with a black hole | 2535 | 2082 | 2082 | 2082 |
+| harmonic, one grid | 338 | 338 | 338 | 338 |
+
+On this card the driver's figure follows the arrays, a few per cent above them, except for two readings by hand (3735 and 2535 MB) that were higher when the order by hand ran first.
+
+## 12. Both cards together
+
+C1, C3 and C4b are met on both cards. C4 by the driver's figure is met on the RTX 4090 and missed in one case in each of the two readings on the RX 9070 XT, a different case each time. After these readings the coordinator decided to merge the removal of section 6 (`cfad5517`) into `integration/0.17`.

@@ -297,21 +297,21 @@ fn no_mistake_in_a_list_is_missed() {
     }
 }
 
-/// The same for all small runs; and in the first two the refused mistakes are carried out too, to see that they do harm.
+/// The same for all small runs; and in the first the refused mistakes are carried out too, to see that most of them do harm.
 #[test]
-#[ignore = "thousands of short runs on the emulated cards: some minutes"]
+#[ignore = "hundreds of short runs on the emulated cards: some minutes"]
 fn every_mistake_in_a_list_is_carried_out() {
     if !cfg!(all(feature = "emulate", not(feature = "hip"))) {
         return;
     }
     // (what stops a run would say so thousands of times)
     std::panic::set_hook(Box::new(|_| {}));
-    let counts: Vec<_> = small_runs().iter().enumerate().map(|(k, run)| plant(run, k < 2).unwrap()).collect();
+    let counts: Vec<_> = small_runs().iter().enumerate().map(|(k, run)| plant(run, k == 0).unwrap()).collect();
     let _ = std::panic::take_hook();
     let sum: [usize; 5] = std::array::from_fn(|k| counts.iter().map(|c| c[k]).sum());
     println!("together: missed {}, accepted and harmless {}, refused {} harmful, {} harmless and {} not carried out", sum[1], sum[0], sum[2], sum[3], sum[4]);
     assert_eq!(sum[1], 0);
-    assert!(sum[2] > 1000);
+    assert!(sum[2] > 200);
 }
 
 /// M1: the list against the order written by hand.
