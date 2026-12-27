@@ -22,12 +22,25 @@ No real card was used here. Several cards and two computers have not been begun:
 | F3 | met, nothing recorded anew. Processor: all 32 tests of recorded runs, options, defaults and tracking pass. Emulated card: 23 of 23 golden runs |
 | F4 | met. 200 random layouts, each with 24 combinations of the physics, are accepted. In 5 small layouts with all 24 combinations 1,543,996 faults were planted: 71,469 of these change nothing in the list, 1,542,792 faults were refused, 1,204 accepted, all of them harmless in the model, 0 missed |
 | F5 | met. A lapse that is not a number in one of the finest boxes: the text, the box and the state left behind are the same in the program before and in the new one (4 cases), and on the emulated card by hand and from the list. A card refuses a star's list it cannot carry out before a kernel starts |
-| F6 | @F6 |
+| F6 | **missed in two of four cases**, by medians within the noise; table below. The Author decides |
 | F7 | open: needs both real cards, see section 4 |
-| F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. @F8 |
+| F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. Processor: the largest memory is 7 to 25 % smaller in all four cases, table below. On real cards open |
 | F9 | told, tests and measuring programs apart. Processor: 1,178 lines new, 578 gone; 614 of the new ones are the list, its checker and what they need (`mesh/step.rs`, `mesh/step/matter.rs`). Card, with the order by hand removed: 656 new, 476 gone. The program is not shorter; what is gained is one order instead of several and a check of it |
 
-**Library tests.** Processor: 295 passed, none failed, 26 long ones left out by default (hydro, spacetime and mesh, before run-file format 4 was merged in); after the merge the 88 that concern this step again, all passed. Stars in blocks on emulated cards, which still use their own order: @G5.
+**Processor, old and new program in turns**, 2 threads, a busy laptop, processor time per step without the start; 45 pairs, or fewer where the interval had left 1.02:
+
+| Case | Pairs | Old, s | New, s | Ratio new/old | 95 % interval | F6 | Largest memory old, MB | New, MB |
+|---|---|---|---|---|---|---|---|---|
+| star on a tree | 45 | 4.518 | 4.607 | 1.0223 | 0.915–1.146 | **missed** | 251 | 235 |
+| magnetised star on a tree | 45 | 5.440 | 5.375 | 0.9917 | 0.949–1.148 | met | 280 | 261 |
+| star with transported neutrinos | 45 | 8.040 | 8.955 | 1.0259 | 0.945–1.268 | **missed** | 180 | 162 |
+| star on one grid | 39 | 1.081 | 1.016 | 0.9700 | 0.934–1.000 | met | 337 | 252 |
+
+**Second reading** (rule below), 45 pairs: star on a tree 3.623 s old, 4.209 s new, ratio **1.0290** (0.968–1.131), also above 1.02. The star with transport: still being measured. For a few pairs of the star the measuring program of the card ran on the same two processors.
+
+**The measuring program tried on the emulated card**, small grids, 784 s: 0 values differ in all four cases, equal bytes given out, ratios list/by hand 1.003, 0.951, 0.985 and 0.988.
+
+**Library tests.** Processor: 295 passed, none failed, 26 long ones left out by default (hydro, spacetime and mesh, before run-file format 4 was merged in); after the merge the 88 that concern this step again, all passed. Stars in blocks on emulated cards, which still use their own order: 5 tests passed.
 
 **A second reading of F6 for the star on a tree: its rule, written before it was run.** The first reading missed the criterion by 0.0023 with an interval of 0.92 to 1.15, on a laptop that others used too: it says little either way. The star is therefore measured once more with the same two programs and the same case.
 

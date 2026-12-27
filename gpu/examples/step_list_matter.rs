@@ -77,10 +77,10 @@ impl Star {
 
 /// A star's coarse boxes, and one around each of two places in it.
 fn on_boxes(quick: bool, table: bool, field: bool, transport: bool) -> Res<Star> {
-    let (n, chain, h) = if quick { (25, 13, 1.0) } else { (81, 45, 0.4) };
+    let (n, middle, chain, h) = if quick { (25, 33, 13, 1.0) } else { (81, 81, 45, 0.4) };
     let o = [0.0; 3];
     let side = 3.0;
-    let boxes = [vec![(n, h, o)], vec![(n, 0.5 * h, o)], vec![(chain, 0.25 * h, [-side, 0.0, 0.0]), (chain, 0.25 * h, [side, 0.0, 0.0])]];
+    let boxes = [vec![(n, h, o)], vec![(middle, 0.5 * h, o)], vec![(chain, 0.25 * h, [-side, 0.0, 0.0]), (chain, 0.25 * h, [side, 0.0, 0.0])]];
     let eos = if table {
         let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 61, 25], 1e-3);
         t.set_composition(model_composition);
