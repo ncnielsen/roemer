@@ -216,11 +216,11 @@ Initial data can take minutes or hours, so `roemer run` first works out from the
 compares it with what is free. If the run cannot fit, it stops there, and the error names the bytes needed and the bytes free:
 
 ```text
-not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about 17.19 GB
+not enough GPU memory: the run needs 25.62 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 181 it needs about 13.85 GB
 ```
 
-As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
-are the same to the last bit. This one then ran on the RTX 4090; 17.19 GB is calculated, its use was not measured.
+As here (two holes on seven levels, 181 points per side in the common boxes and 109 around each hole), the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
+are the same to the last bit. The 13.85 GB are calculated and hold for the boxes at the start; once the holes' boxes merge, more is needed.
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first

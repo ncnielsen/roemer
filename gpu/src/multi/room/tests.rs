@@ -11,7 +11,12 @@ fn hole(x: f64, mass: f64) -> String {
 
 /// The binary that was refused: 62.3 M points.
 fn large(device: &str) -> RunFile {
-    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 233\nlevels = 7\n[grid.chains]\nfirst_level = 4\npoints = 145\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n{device}", hole(-20.0, 0.5), hole(20.0, 0.5));
+    binary(233, 145, device)
+}
+
+/// Its boxes with so many points per side: the common ones, those around each hole.
+fn binary(points: usize, chain: usize, device: &str) -> RunFile {
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = {points}\nlevels = 7\n[grid.chains]\nfirst_level = 4\npoints = {chain}\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n{device}", hole(-20.0, 0.5), hole(20.0, 0.5));
     parse(&text).unwrap()
 }
 
@@ -37,8 +42,8 @@ fn the_second_computer_needs_its_buffers_only() {
     assert!(all[1] < 500_000_000 && all[1] >= link::most_buffered() && all[0] == first + none[0]);
 }
 
-/// V-e: `roemer check` says for the refused binary and for a grid of 289³ points what is needed and what is free, on one card and on two
-/// computers, and warns where that is too little.
+/// V-e: `roemer check` says for the refused binary, for a smaller one that fits in blocks only and for a grid of 289³ points what is needed and
+/// what is free, on one card and on two computers, and warns where that is too little.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn check_says_what_is_needed_and_free() {
@@ -50,11 +55,15 @@ fn check_says_what_is_needed_and_free() {
     let has = |lines: &[String], parts: &[&str]| assert!(lines.iter().any(|l| parts.iter().all(|p| l.contains(p))), "no line with {parts:?}");
     println!("the binary on one card:");
     let lines = check(&large(""));
-    has(&lines, &["memory of the card: 78.5", "at the start", "once the boxes have merged", "24.00 GB are free (measured)"]);
-    has(&lines, &["warning: not enough GPU memory: the run needs 78.5", "at the start", "stops before the initial data"]);
+    has(&lines, &["memory of the card: 56.56 GB", "at the start", "once the boxes have merged", "24.00 GB are free (measured)"]);
+    has(&lines, &["warning: not enough GPU memory: the run needs 56.56 GB", "at the start", "stops before the initial data"]);
+    println!("a smaller one on one card:");
+    has(&check(&binary(181, 109, "")), &["warning: not enough GPU memory: the run needs 25.62 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 181 it needs about 13.85 GB", "roemer run stops before the initial data"]);
     println!("289³ on one card:");
     let grid = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 289\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n", hole(0.05, 1.0))).unwrap();
-    has(&check(&grid), &["warning: not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about ", "roemer run stops before the initial data"]);
+    let lines = check(&grid);
+    has(&lines, &["memory of the card: 17.27 GB", "24.00 GB are free (measured)"]);
+    assert!(!lines.iter().any(|l| l.contains("not enough")));
     println!("the binary on two computers:");
     let mut rf = large("computers = [\"192.168.1.2:4040\"]\n");
     let mut lines = check(&rf);

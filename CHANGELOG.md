@@ -46,7 +46,10 @@ All notable changes are recorded here. The format follows
 - **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
   program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
   - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.
-  - *Not yet:* fluids on refined boxes, universes and cards go through their own versions.
+  - *Not yet:* fluids on refined boxes, universes on the processor and runs on several cards go through their own versions.
+- **One card carries out the same list of operations.** A step of the spacetime on refined boxes, on one grid and on a periodic grid follows the list that the processor follows, with the same kernels as before.
+  - *What changes:* no value of any run; they are the same to the last bit. Runs of Z4c, CCZ4 and BSSN hold two copies of the state less on a card, between a quarter and a third of its memory, periodic grids excepted. One grid of 289³ points takes
+    17.3 GB instead of 25.8 and so fits on a card of 24 GB; a binary with 62 million points takes 56.6 GB instead of 78.5 (calculated as `roemer check` does, which the tests compare with what an emulated card holds).
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before, and so do cards.
