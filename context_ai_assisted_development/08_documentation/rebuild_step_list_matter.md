@@ -1,7 +1,7 @@
 # A star's step from the list, on the processor and on one card (RW-6d)
 
 Results of the first two pieces of [`plan_step_list_matter_0.17.md`](plan_step_list_matter_0.17.md), 27 December 2026, branch `rebuild/step-list-matter-0.17`. The plan holds the criteria F1 to F9, written before the program.
-No real card was used here. Several cards and two computers have not been begun: a star in blocks still uses its own order.
+The measurement on the RX 9070 XT is in section 4; the RTX 4090 is open. Several cards and two computers have not been begun: a star in blocks still uses its own order.
 
 ## 1. What is built
 
@@ -18,13 +18,13 @@ No real card was used here. Several cards and two computers have not been begun:
 | | Result |
 |---|---|
 | F1 | met. No bit differs from the program before, in 70 cases, compared by digests over every array the state holds, the counts and the budgets (more than 128 million values): trees with two boxes on a level, a table's gas with all 48 combinations of neutrinos (none, leakage, transport), fixed or evolving spacetime, both prolongations, field and correction (48 cases), and an ideal gas (3 cases); boxes that move towards each other and merge (12 cases); one grid with its spacetime and then without (1); universes with and without the exact outside (2); failures (4). Five runs from run files (star, magnetised star, leakage, transport, universe): the state in the checkpoints is the same to the byte, and each program goes on from the other's checkpoint to the same end. Only times of day and durations differ, in the header and in the copy of the results file. The program before is `integration/0.17` at `9101cb8b` merged with `ab5e6bb2`, so that both read run files of format 4 |
-| F2 | On the emulated card met: 0 of 135.1 million values differ between the order by hand and the list, in 40 comparisons on trees: gases with and without a field, both prolongations, fixed and evolving spacetime, corrected or not; leakage; transport; a table's gas; and all physics together with two boxes on a level. 24 of the 40 run with RAM expansion (no box, some boxes, or as few as possible on the card). One grid, on a fixed and an evolving spacetime: no bit differs. The tests card against processor pass: 51 passed, 3 long ones are left out by default. On real cards open, see section 4 |
+| F2 | On the emulated card met: 0 of 135.1 million values differ between the order by hand and the list, in 40 comparisons on trees: gases with and without a field, both prolongations, fixed and evolving spacetime, corrected or not; leakage; transport; a table's gas; and all physics together with two boxes on a level. 24 of the 40 run with RAM expansion (no box, some boxes, or as few as possible on the card). One grid, on a fixed and an evolving spacetime: no bit differs. The tests card against processor pass: 51 passed, 3 long ones are left out by default. RX 9070 XT: met, 0 of 322 million values differ. RTX 4090: open |
 | F3 | met, nothing recorded anew. Processor: all 32 tests of recorded runs, options, defaults and tracking pass. Emulated card: 23 of 23 golden runs |
 | F4 | met. 200 random layouts, each with 24 combinations of the physics, are accepted. In 5 small layouts with all 24 combinations 1,543,996 faults were planted: 71,469 of these change nothing in the list, 1,542,792 faults were refused, 1,204 accepted, all of them harmless in the model, 0 missed |
 | F5 | met. A lapse that is not a number in one of the finest boxes: the text, the box and the state left behind are the same in the program before and in the new one (4 cases), and on the emulated card by hand and from the list. A card refuses a star's list it cannot carry out before a kernel starts |
 | F6 | **missed in two of four cases**, by medians within the noise; table below. The Author decides |
-| F7 | open: needs both real cards, see section 4 |
-| F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. Processor: the largest memory is 7 to 25 % smaller in all four cases, table below. On real cards open |
+| F7 | RX 9070 XT: met in all four cases, section 4. RTX 4090: open |
+| F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. Processor: the largest memory is 7 to 25 % smaller in all four cases, table below. On the RX 9070 XT the driver's figure is told in section 4, without a verdict |
 | F9 | told, tests and measuring programs apart. Processor: 1,178 lines new, 578 gone; 614 of the new ones are the list, its checker and what they need (`mesh/step.rs`, `mesh/step/matter.rs`). Card, with the order by hand removed: 656 new, 476 gone. The program is not shorter; what is gained is one order instead of several and a check of it |
 
 **Processor, old and new program in turns**, 2 threads, a busy laptop, processor time per step without the start; 45 pairs, or fewer where the interval had left 1.02:
@@ -54,7 +54,18 @@ No real card was used here. Several cards and two computers have not been begun:
 
 Branch `rebuild/step-list-matter-remove-0.17`, one commit on top of this branch: the star's order by hand on one card goes, with the tests that compare it and the measuring program. It is to be merged only when F2, F7 and F8 are met on both real cards. Tested on the emulated card: 37 tests card against processor and 7 of the list and of stars in blocks pass.
 
-## 4. What is open: F7 on real cards
+## 4. The real cards
 
-`cargo run --release -p numerical-relativity-gpu --example step_list_matter -- 20` (AMD: with `--features hip`), nothing else on the card. It compares every value after four steps (F2), then times both orders in turns for the four cases (F7), measuring three times longer once if the interval contains 1.02. By its settings the timing takes at most 80 s for each case; how long the whole program takes on a real card is not known.
+`cargo run --release -p numerical-relativity-gpu --example step_list_matter -- 20` (AMD: with `--features hip`), nothing else on the card. It compares every value after four steps (F2), then times both orders in turns for the four cases (F7), measuring three times longer once if the interval contains 1.02. By its settings the timing takes at most 80 s for each case; on the RX 9070 XT the whole program took 331 s.
 The driver's figure of the memory is printed without a verdict, as the plan says.
+
+**RX 9070 XT, 28 December 2026, 00:34, commit `562186cb`, 331 s: F2 and F7 met.**
+
+| Case | Values compared | That differ | Driver's figure by hand, MB | From the list, MB | Step by hand, ms | Ratio list/by hand | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|---|---|
+| star on boxes | 74411696 | 0 | 3703 | 3699 | 392.96 | 1.0000 | 0.9982–1.0015 | 26 |
+| star with a magnetic field on boxes | 79392224 | 0 | 4170 | 4178 | 481.31 | 0.9979 | 0.9967–1.0011 | 22 |
+| star with a table and transport of neutrinos on boxes | 99493424 | 0 | 5422 | 5421 | 1364.55 | 0.9859 | 0.9852–0.9874 | 16 |
+| star on one grid | 68694048 | 0 | 3634 | 3634 | 287.78 | 0.9996 | 0.9993–1.0004 | 36 |
+
+**RTX 4090:** open.
