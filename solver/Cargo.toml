@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
-exclude = ["tests/golden/", "tests/reference_points/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs"]
+exclude = ["tests/golden/", "tests/reference_points/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs", "tests/layers.rs", "tests/layers/"]
 
 [lib]
 name = "numerical_relativity"

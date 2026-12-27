@@ -1,5 +1,5 @@
 use super::*;
-use crate::fields::complex_scalar::{max_amplitude_tree, noether_charge_tree};
+use crate::fields::complex_scalar::{max_amplitude_tree, noether_charge_tree, ComplexScalarField};
 use crate::spacetime::z4c::{Z4cParams, Z_ALPHA};
 use crate::spacetime::z4c_grid::Z4cBoundary;
 

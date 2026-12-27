@@ -68,6 +68,12 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+impl From<Error> for crate::Error {
+    fn from(e: Error) -> Self {
+        crate::Error::Checkpoint { message: e.to_string() }
+    }
+}
+
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
         if e.kind() == std::io::ErrorKind::UnexpectedEof { Error::Corrupt("the file ends early (truncated)".into()) } else { Error::Io(e) }
