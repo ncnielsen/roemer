@@ -61,7 +61,19 @@ The measuring program with `quick` (17³ and 25³) on the emulated card: 0 value
 
 ## Results on the cards
 
-Open.
+**RX 9070 XT** (27 December, commit 525dcf00, 78 s, nothing else on the card): B2 and B3 met by both orders. `kernel_programs_compile_for_amd` passes with the printed source, so hipRTC takes it.
+
+| grid | kernel | step, ns per point and stage (smallest–largest) | speed | right-hand side, ns per point | speed | values that differ |
+|---|---|---|---|---|---|---|
+| 65³ | by hand | 24.56 (24.34–24.57) | 1.00 | 22.57 | 1.00 | 0 |
+| 65³ | printed, by output | 19.50 (19.22–20.37) | 1.26 | 16.21 | 1.39 | 0 |
+| 65³ | printed, few alive | 18.73 (17.84–18.77) | 1.31 | 14.74 | 1.53 | 0 |
+| 129³ | by hand | 22.67 (22.61–23.04) | 1.00 | 21.20 | 1.00 | 0 |
+| 129³ | printed, by output | 18.30 (18.13–18.35) | 1.24 | 16.01 | 1.32 | 0 |
+| 129³ | printed, few alive | 16.11 (16.06–16.17) | 1.41 | 13.55 | 1.56 | 0 |
+| 193³ | by hand | 21.79 (21.78–21.80) | 1.00 | 21.12 | 1.00 | 0 |
+| 193³ | printed, by output | 17.73 (17.71–17.78) | 1.23 | 16.58 | 1.27 | 0 |
+| 193³ | printed, few alive | 15.02 (15.00–15.06) | 1.45 | 13.58 | 1.56 | 0 |
 
 ## Not in this piece
 
