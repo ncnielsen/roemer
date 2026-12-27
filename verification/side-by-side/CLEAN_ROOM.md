@@ -26,6 +26,7 @@ Taken from the session's own record of its commands on 24 December (local time),
 | 25 Dec, 21:50–22:20 | for the head-on collision: `src/z4c/z4c_amr.cpp` in part (where the refined boxes go); the end of `src/pgen/z4c_two_punctures.cpp` and part of `src/z4c/two_punctures_z4c.cpp` (start data of two holes); `puncture_tracker.cpp`, lines 25–110 (its set-up and the beginning of the reading of the shift) | **read in part** |
 | 25 Dec, 22:15 | `src/z4c/calculate_weyl_scalars.cpp`: some ten single lines of a search (a constant, the norms of the tetrad, two sums); `wave_extract.cpp`: single lines and lines 20–40 | **a few lines of search results** |
 | 26 Dec, 17:40 | **`src/z4c/boundary_conditions.cpp`, the whole file; `src/comm/physical_bcs.cpp`: the extrapolation into the ghost cells and which kind of edge uses which; the call in the task list**, for [notes/outer-edge.md](notes/outer-edge.md) | **read** |
+| 27 Dec, 01:07 | for [the orbiting binary](orbiting-binary/PLAN.md): `src/z4c/z4c_amr.cpp`, lines 1–330 and 440–747 (which blocks are refined, by distance from a hole or by an estimate of the error); a few lines of `z4c_two_punctures.cpp` and `mesh_standard_refinement.cpp` that call it; settings of its two-hole examples | **read** |
 | 25 Dec, 22:15 | names of the settings of `ahf.cpp`, the triggers and the kinds of edge | names |
 
 TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
