@@ -1243,6 +1243,13 @@ impl GpuZ4c {
         Ok(())
     }
 
+    /// The bytes of its arrays on the card. (Every field is named, so that a new array is not forgotten.)
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn held(&self) -> u64 {
+        let Self { gpu: _, rhs_fn: _, n: _, h: _, nf: _, band_fn: _, radpower: _, w, axpy_to: _, axpy_inplace: _, u, r, y0, acc, face, rk4_interior_fn: _, rk4_band_fn: _, kphys_fn: _, weyl_fn: _, sample_fn: _, sample_metric_fn: _, lsrk_fn: _, impose_fn: _, storage: _, scratch, du, spheres } = self;
+        step::bytes(u) + step::bytes(r) + step::bytes(w) + step::bytes_of([y0, acc, face, scratch, du]) + spheres.iter().map(|(base, weights, out, _)| step::bytes(base) + step::bytes(weights) + step::bytes(out)).sum::<u64>()
+    }
+
     /// Copy the state after a step into the memory of the Runge–Kutta sum, where it stays until the next step's first stage: for the children's bands.
     pub(crate) fn keep_in_sum(&mut self) -> Result<(), String> {
         let sum = self.acc.as_mut().ok_or("no step has been taken")?;

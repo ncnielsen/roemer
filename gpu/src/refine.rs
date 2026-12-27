@@ -14,7 +14,7 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine_tree::{copy_state, fill_band, restrict_into, MISSING};
-use crate::step::{execute, fused, CardBoxes};
+use crate::step::{bytes, bytes_of, execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::{Refined, RESTRICT_MARGIN};
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
@@ -244,6 +244,13 @@ impl GpuRefined {
         self.plan = plan;
         self.t += dt;
         Ok(())
+    }
+
+    /// The bytes of its arrays on the card (every field named, as in [`GpuZ4c::held`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn held(&self) -> u64 {
+        let Self { levels, old, new, older, has_older: _, stencils, origins: _, t: _, f_fill: _, f_restrict: _, plan: _ } = self;
+        levels.iter().map(GpuZ4c::held).sum::<u64>() + bytes_of(old) + bytes_of(new) + bytes_of(older) + stencils.iter().flatten().map(|(base, wt)| bytes(base) + bytes(wt)).sum::<u64>()
     }
 
     /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.

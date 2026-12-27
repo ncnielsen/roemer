@@ -91,3 +91,23 @@ The driver's figure also counts what the driver sets aside for itself. The secon
 - **C4b:** the bytes counted for the list are not more than those counted by hand, in every case, without any tolerance.
 - **The driver's figure** is still printed, with C4 and its verdict as before. It is taken twice, in both orders (by hand first, then the list first), so that one sees how much it depends on what ran before.
 - C4b does not replace C4 by itself. If C4 is missed again and C4b is met, both are reported and the Author, or whoever decides for the Author, judges.
+
+## 9. Where the 32 MB come from
+
+**Not from arrays of the list.** By reading: after a step both ways hold the same arrays for each box of the harmonic tree: the state, the start of the step, four rates, the parent's earlier values, and the lists of points. By hand, three more arrays per parent are made and given back within every step; the list makes none.
+By counting, on the emulated card, after two steps (bytes; the sum of the arrays equals to the byte what the emulated card has given out, in every row and both ways):
+
+| Case | Arrays by hand | Arrays from the list | Difference |
+|---|---|---|---|
+| Z4c tree (small) | 72,573,720 | 54,735,768 | −17,837,952 |
+| Z4c nested boxes (small) | 53,011,632 | 39,261,632 | −13,750,000 |
+| Z4c nested boxes (full size) | 928,626,992 | 686,956,992 | −241,670,000 |
+| Z4c, one grid (small) | 26,356,968 | 26,356,968 | 0 |
+| Z4c, one periodic grid (small) | 19,224,008 | 19,224,008 | 0 |
+| harmonic tree (small) | 142,785,580 | 142,785,580 | 0 |
+| harmonic, one grid (small) | 18,098,284 | 18,098,284 | 0 |
+
+**The driver's figure does not follow the arrays.** The nested boxes show it best: the full-size arrays are 929 and 687 MB, and the driver of the RX 9070 XT said 979 and 949. So 50 MB came on top one way and 262 MB the other, in a case where the list surely holds less.
+The 32 MB of the harmonic tree and the 1 MB of the single grid are therefore the driver's, not the program's. Why the driver sets aside so different amounts is not known: it may be what earlier cases left, the order in which arrays are made and given back, or the size of its blocks. The second reading in the opposite order is there to show whether the order matters.
+
+**Nothing in the list was changed.** `examples/step_list_speed.rs` now prints both figures (rule in section 8). C4b has been met on the emulated card; on real cards it has not run yet. The program took 243 s on the RX 9070 XT, not the one to two minutes intended, and is a little longer now.

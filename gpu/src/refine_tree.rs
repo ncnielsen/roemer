@@ -19,7 +19,7 @@
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::cosmology::GpuPeriodic;
 use crate::refine::{band_points, REFINE_SRC};
-use crate::step::{execute, fused, CardBoxes};
+use crate::step::{bytes, bytes_of, execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::step::{BoxId, Plan};
@@ -403,6 +403,17 @@ impl GpuRefinedTree {
     /// Which box lies in which, as [`Plan`] takes it.
     fn parents(&self) -> Vec<Vec<usize>> {
         self.levels.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect()
+    }
+
+    /// The bytes of its arrays on the card (every field named, as in [`GpuZ4c::held`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn held(&self) -> u64 {
+        let Self { levels, t: _, join: _, f_fill: _, f_restrict: _, f_shift: _, plan: _, transfers: _ } = self;
+        let one = |b: &GBox| {
+            let GBox { z, old, new, older, has_older: _, stencil, origin: _, parent: _ } = b;
+            z.held() + bytes_of([old, new, older]) + stencil.iter().map(|(base, wt)| bytes(base) + bytes(wt)).sum::<u64>()
+        };
+        levels.iter().flatten().map(one).sum()
     }
 
     /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.

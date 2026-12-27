@@ -3,6 +3,7 @@
 //! What a list says of the rates and of the next stage's values is one kernel on the card, so the two operations are joined: the first is noted,
 //! the second starts the kernel. A list in which they do not follow each other is refused.
 
+use crate::device::CudaSlice;
 use crate::RkStage;
 use numerical_relativity::mesh::step::{BoxId, Op, Plan, NODES, WEIGHTS};
 
@@ -38,6 +39,16 @@ pub(crate) trait CardBoxes {
     fn release(&mut self, _b: BoxId) -> Done {
         Ok(())
     }
+}
+
+/// The bytes of an array on the card.
+pub(crate) fn bytes<T>(a: &CudaSlice<T>) -> u64 {
+    std::mem::size_of::<T>() as u64 * a.len() as u64
+}
+
+/// The bytes of arrays that may not be there.
+pub(crate) fn bytes_of<'a, T: 'a>(a: impl IntoIterator<Item = &'a Option<CudaSlice<T>>>) -> u64 {
+    a.into_iter().flatten().map(bytes).sum()
 }
 
 const ONE_GRID: &str = "one grid has no parent and no children";

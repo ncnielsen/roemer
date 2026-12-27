@@ -11,7 +11,7 @@
 //! simpler to keep equal; the coalescing of the Z4c layout is left for later.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
-use crate::step::{execute, CardBoxes};
+use crate::step::{bytes, bytes_of, execute, CardBoxes};
 use crate::Gpu;
 use numerical_relativity::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use numerical_relativity::spacetime::gh::equations::NF;
@@ -220,6 +220,13 @@ impl DevGrid {
         unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
+    /// The bytes of its arrays on the card (every field named, so that a new array is not forgotten).
+    fn held(&self) -> u64 {
+        let Self { nf: _, dims: _, h: _, boundary: _, y, y0, k, codes, refill_pts, refill_src, refill_w, refills: _, copy_pts, copy_src, copy_w, copies: _ } = self;
+        let floats = [y, y0, &k[0], &k[1], &k[2], &k[3], refill_w, copy_w].map(bytes);
+        floats.iter().sum::<u64>() + bytes(codes) + [refill_pts, refill_src, copy_pts, copy_src].map(bytes).iter().sum::<u64>()
+    }
+
     /// Keep the state before a step in y0.
     fn begin(&mut self, gpu: &Gpu) -> Result<(), String> {
         std::mem::swap(&mut self.y, &mut self.y0);
@@ -284,6 +291,13 @@ impl GpuGhGrid {
     /// One RK4 step by dt (the parameters given at [`Self::new`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         execute(Plan::one_box(), dt, &mut OneGh(self))
+    }
+
+    /// The bytes of its arrays on the card.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn held(&self) -> u64 {
+        let Self { gpu: _, kr: _, g, prm } = self;
+        g.held() + bytes(prm)
     }
 
     /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.
@@ -556,6 +570,19 @@ impl GpuGhTree {
         self.plan = plan;
         self.t += dt;
         Ok(())
+    }
+
+    /// The bytes of its arrays on the card.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn held(&self) -> u64 {
+        let Self { gpu: _, kr: _, nf: _, nodes, prm, plan: _, t: _ } = self;
+        let one = |n: &DevNode| {
+            let DevNode { g, parent: _, older, band, restriction } = n;
+            let band = band.iter().map(|Band { pt, base, wt, count: _ }| bytes(pt) + bytes(base) + bytes(wt)).sum::<u64>();
+            let restriction = restriction.iter().map(|Restriction { dst, src, count: _ }| bytes(dst) + bytes(src)).sum::<u64>();
+            g.held() + bytes_of([older]) + band + restriction
+        };
+        bytes(prm) + nodes.iter().flatten().map(one).sum::<u64>()
     }
 
     /// [`Self::step`] in the order written by hand, for the comparison of `examples/step_list_speed.rs` only.

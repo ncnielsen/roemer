@@ -18,7 +18,7 @@
 
 use crate::algebraic::Region;
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
-use crate::step::{execute, CardBoxes};
+use crate::step::{bytes, execute, CardBoxes};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
@@ -323,6 +323,12 @@ impl GpuPeriodic {
         let np = self.n + 2 * GHOST;
         let own = Region { first: (GHOST * np + GHOST) * np + GHOST, across: [np; 2], points: np.pow(3), size: [self.n; 3] };
         self.z.end_step_in(&self.params, own)
+    }
+
+    /// The bytes of its arrays on the card (every field named, as in [`GpuZ4c::held`]).
+    pub fn held(&self) -> u64 {
+        let Self { z, n: _, h: _, nf: _, params: _, eps_ko: _, gauge: _, fluid: _, q, y0, acc, f_fill: _, f_prim: _, f_rhs: _, f_copy: _ } = self;
+        z.held() + bytes(q) + bytes(y0) + bytes(acc)
     }
 
     /// Wait until the card has finished.
