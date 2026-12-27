@@ -50,10 +50,13 @@ All notable changes are recorded here. The format follows
 - **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
   program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
   - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.
-  - *Not yet:* fluids on refined boxes, universes on the processor and runs on several cards go through their own versions.
+  - *Not yet:* fluids on refined boxes and universes on the processor go through their own versions.
 - **One card carries out the same list of operations.** A step of the spacetime on refined boxes, on one grid and on a periodic grid follows the list that the processor follows, with the same kernels as before.
   - *What changes:* no value of any run; they are the same to the last bit. Runs of Z4c, CCZ4 and BSSN hold two copies of the state less on a card, between a quarter and a third of its memory, periodic grids excepted. One grid of 289³ points takes
     17.3 GB instead of 25.8 and so fits on a card of 24 GB; a binary with 62 million points takes 56.6 GB instead of 78.5 (calculated as `roemer check` does, which the tests compare with what an emulated card holds).
+- **Several cards, and two computers, carry out the same list of operations too.** The copies between blocks and cards are put into the list where they may run while other points are computed, and the whole list is checked
+  before the first step: no point is computed before the values it reads have come, and nothing that was sent is left lying. Stars with matter in motion keep their own order.
+  - *What changes:* no value of any run; they are the same to the last bit, and the memory on the cards is the same to the byte.
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before.
@@ -73,6 +76,19 @@ All notable changes are recorded here. The format follows
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On AMD cards it takes about as long as before, for black holes on several of them up to one and a half times as long, but only once: the compiler keeps the result.
   - *Library:* a matter model for cards is written as before.
+
+### Fixed
+- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
+  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
+  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
+    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
+  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
+  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
+    A solve takes as long as before.
+  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
+- **Boxes far from the centre are placed without rounding.** Whether a box fits into its parent, meets another or shares its points is decided by whole numbers of cells; before, positions were compared within 10⁻¹².
+  - *What changes:* no value of any run that started before. With a coarsest box that reaches 30,000 or farther, boxes exactly at the smallest allowed margin were refused at random; they are accepted now.
+    A checkpoint whose boxes do not lie on the points of the level above is refused with the position.
 
 ## [0.16.1] — 2026-12-27
 
@@ -96,14 +112,6 @@ some boson and Proca stars were wrong, and the start of a run was wrong at the e
 All 410 GPU tests pass on an AMD card; one of them needed a correction of the test itself.
 
 ### Fixed
-- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
-  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
-  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
-    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
-  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
-  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
-    A solve takes as long as before.
-  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
   - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,

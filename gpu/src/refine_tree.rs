@@ -26,6 +26,7 @@ use numerical_relativity::mesh::step::{BoxId, Plan};
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
 use numerical_relativity::run::runner::RefinedStepper;
 use numerical_relativity::mesh::join::JoinOrder;
+use numerical_relativity::mesh::place;
 use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
@@ -451,10 +452,7 @@ pub(crate) const RESTRICT_FROM: usize = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
 
 /// The parent index (np points, spacing `h`) that coincides with the child's index 0 (nc points), per axis.
 pub(crate) fn restrict_offset(np: usize, h: f64, porigin: [f64; 3], nc: usize, corigin: [f64; 3]) -> [i32; 3] {
-    std::array::from_fn(|a| {
-        let d = corigin[a] - porigin[a];
-        (((np - 1) / 2) as i64 + (d / h).round() as i64 - ((nc - 1) / 4) as i64) as i32
-    })
+    place::first_point(np, nc, place::nearest(porigin, corigin, h)).map(|v| v as i32)
 }
 
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
