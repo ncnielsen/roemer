@@ -19,7 +19,7 @@ still to 0.005 % on the fine grid, and at the end J is 0.839981.
 
 **Four times as long, a look and not judged** (`../runs-3/`, the same program and grids, to t = 399.4, horizon on level 8; the fine run took 4.9 hours, 27 December):
 
-| From t = 28 (coarse) or 25 (fine) to the end | Coarse, 0.024 | Fine, 0.016 |
+| At t = 399 (the largest values are those of t = 22 to 52) | Coarse, 0.024 | Fine, 0.016 |
 |---|---|---|
 | Mass of the hole, against its largest value | −0.22 % | −0.008 % |
 | M_irr, against its largest value | −0.18 % | −0.024 % |
