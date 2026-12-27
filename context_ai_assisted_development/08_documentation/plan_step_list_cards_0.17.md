@@ -126,6 +126,7 @@ It measures the boxes of a binary, one grid of 193³ points and a universe with 
 | Driver's figure | the memory that the driver counts on each card, both ways | told, without a criterion |
 
 - **How long:** 20 to 80 s of timing for each case and number of cards, so 1 to 4 minutes with two cards and 2 to 8 with two and four, besides building and setting up. The rental is ended when the program has ended.
+  **As measured on 27 December:** 17 minutes with two and four cards. The estimate left out setting up, comparing the values and measuring the cards; plan 20 minutes.
 - **Stop early:** if a value differs in the first case, nothing else on that computer matters; the output is kept and the rental ended.
 - **If two cards of the kind wanted are not to be had:** any two equal cards will do, since the question is a ratio on the same cards.
 - The same program answers M5: `cards=1` on each of our two cards, and `cards=1 computers=ADDRESS:PORT` with `roemer assist --again` of the same commit on the other computer.

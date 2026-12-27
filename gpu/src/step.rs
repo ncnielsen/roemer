@@ -68,6 +68,7 @@ pub(crate) fn carry_out(op: &Op, plan: &Plan, dt: f64, boxes: &mut impl CardBoxe
         Op::Hand { b } => boxes.hand(b, plan.parent(b)),
         Op::Inject { b } => boxes.inject(b, plan.parent(b)),
         Op::Release { b } => boxes.release(b),
+        _ => Err("this belongs to a star's step, which has an executor of its own".into()),
     };
     done.map_err(|e| format!("{op:?}: {e}"))
 }
@@ -97,6 +98,14 @@ mod tests {
         fn finish(&mut self, _b: BoxId) -> Done {
             Ok(())
         }
+    }
+
+    /// A star's list has operations that a vacuum's boxes do not know: refused at the first of them.
+    #[test]
+    fn a_stars_list_is_refused() {
+        let star = Plan::of_matter(vec![vec![0]], Default::default());
+        let told = execute(&star, 0.5, &mut Notes::default()).unwrap_err();
+        assert!(told.contains("Enter") && told.contains("a star's step"), "{told}");
     }
 
     /// Rates and next values start one kernel; apart, with another operation between them or for different stages, they are refused.

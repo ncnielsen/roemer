@@ -1,7 +1,7 @@
 # Several cards and two computers carry out the same list; places of boxes in whole cells
 
 Step 4 of [`plan_rebuild_0.17.md`](plan_rebuild_0.17.md), carried out on 27 December 2026 after [`plan_step_list_cards_0.17.md`](plan_step_list_cards_0.17.md), where the criteria M1 to M8 and P1 to P6 were fixed beforehand.
-Everything here was run on the processor and on emulated cards. **Speed is not measured yet (M5, M6)**; until then the order written by hand stays in the program for the comparison, and its removal is a separate commit.
+The values were tested on the processor, on emulated cards and on a rented computer with four RTX 4090s. **The speed on two and four cards is met (M6, section 3a); on our own two cards and over the cable it is not measured yet (M5)**; until then the order written by hand stays in the program for the comparison, and its removal is a separate commit.
 
 ## 1. Several cards
 
@@ -14,9 +14,9 @@ whether it restricts into blocks of another card, whether it has earlier values 
 | M2 | without its copies, the list is the scheme's | **met**: the first thing the checker compares, operation by operation, in every list |
 | M3 | the recorded results on several cards and on two computers; faults of the cable | **met on emulated cards**: 30 recorded runs on several cards, 18 on two computers, 23 on one card pass, nothing recorded anew. A partner that dies, a silent or strange partner, a bad connection and an upload not waited for are noticed. The test with a limit of 15 seconds on the clock needs an idle computer and was not run |
 | M4 | 1000 random layouts accepted, no planted mistake missed | **met**: 1000 layouts of 1 to 5 levels on 1 to 8 cards, three lists each. In six small runs 47,059 mistakes were planted (an operation left out, doubled, exchanged with each later one, given another level, stage, state or time). The checker accepts 190 of them, and every one of these was carried out: none changes a value. In the smallest run the refused ones were carried out too: 287 of 350 change values or stop the run, 63 do no harm |
-| M5 | at most 1.02 of the time by hand, on one card of each kind and over the cable | **not measured** (needs the cards) |
-| M6 | the same on two cards in one computer | **not measured** (needs a rented computer) |
-| M7 | not more bytes on any card | **met on emulated cards**: equal to the byte in every case of M1. The program's own sum of its arrays is what the emulated cards have given out |
+| M5 | at most 1.02 of the time by hand, on one card of each kind and over the cable | **not measured yet**: one card of each kind is queued behind the release tests; the cable after that |
+| M6 | the same on two cards in one computer | **met** on 2 and on 4 cards: the median ratios lie between 0.9999 and 1.0002, no interval goes above 1.0006 (section 3a) |
+| M7 | not more bytes on any card | **met on emulated cards and on 2 and 4 real ones** (section 3a): equal to the byte in every case of M1. The program's own sum of its arrays is what the emulated cards have given out |
 | M8 | lines | the GPU crate without tests and measuring program, once the removal is merged: 461 lines more, of which the list with its checker are 441. Three hand-written orders and seven kinds of planted faults are gone from the program |
 
 **What the checker knows.** For each level the time and stage of its values, whether their bands are filled and which part of a stage is computed; the time and stage of the halos from the same card and from others, and whether restricted points were in them; the times in the three patches; and what lies in each of the four rooms of the mail.
@@ -57,13 +57,31 @@ On a busy laptop, the cards emulated, no test failed at the end.
 **Before that merge**, on the same list and executors: M1, M2, M4 and M7; the tests of blocks, periodic boxes, the planner, the cable, the memory and all everyday tests of refined grids on a card.
 On the processor, which the merge does not touch: 231 tests of the grids, trees, fluid trees, run files, checkpoints and the harmonic trees, and the recorded runs of P5.
 
-**Not run:** the other tests of stars and neutrinos on several cards, the tests of single grids and equations on a card, the rest of the harmonic system's tests on single grids, and the long tests that are left out by default. No real card was used.
+**Not run:** the other tests of stars and neutrinos on several cards, the tests of single grids and equations on a card, the rest of the harmonic system's tests on single grids, and the long tests that are left out by default. None of the tests in this section used a real card.
 
 **The removal** (section 4): compiles for all targets; its tests of blocks, periodic boxes, two computers and planted mistakes in lists pass.
 
+## 3a. Measured on a rented computer with four cards
+
+27 December 2026, 13:35 to 13:52, commit ab5e6bb2, `step_list_cards cards=2,4`: four RTX 4090s in one computer, driver 595.112.13. The driver knows no direct way between the cards, so all copies went through the processor's memory; direct copies are therefore not measured.
+Both orders took whole steps in turns on the same blocks. The ratio is list/by hand, the median of the pairs with its 95 % interval.
+
+| Case | Cards | A step by hand | Ratio | Pairs |
+|---|---|---|---|---|
+| A binary's boxes | 2 | 1025.92 ms | 0.9999 [0.9997 to 1.0001] | 16 |
+| One grid | 2 | 299.42 ms | 0.9999 [0.9998 to 1.0002] | 34 |
+| A universe with radiation | 2 | 258.90 ms | 1.0000 [0.9999 to 1.0000] | 40 |
+| A binary's boxes | 4 | 601.72 ms | 1.0002 [0.9999 to 1.0006] | 18 |
+| One grid | 4 | 154.92 ms | 0.9999 [0.9996 to 1.0003] | 66 |
+| A universe with radiation | 4 | 137.65 ms | 1.0000 [0.9998 to 1.0001] | 74 |
+
+In all six cases 0 values differ after four steps (106 to 158 million compared), the program's own arrays have the same bytes on every card, the driver's figure is the same too, and the same messages with the same bytes go between the cards.
+
+The program took 1049 s (17 minutes), not the 2 to 8 minutes of the plan. That estimate counted only the 20 to 80 s of timing for each case and not the setting up of the blocks both ways, the comparison of the values, or the measurement of the cards.
+
 ## 4. What is open
 
-1. M5 on the two cards at hand and over the cable, M6 on a rented computer with two cards: `examples/step_list_cards.rs`; what it must show is in section 8a of the plan.
+1. M5 on the two cards at hand and over the cable: `examples/step_list_cards.rs`.
 2. Then the removal, branch `rebuild/step-list-cards-remove-0.17`: the hand-written orders, the sign on the cable which way to step, the measuring program, and the faults `BorderEarly`, `RestrictedEarly`, `Mending`, `PatchesStay`, `Halos`, `PatchAfter`, `EarlyRestriction`.
    They are mistakes in lists there; all of them change values and are refused by the checker (`what_is_wrong_in_the_order_of_the_copies_is_noticed`).
 3. Positions computed from the whole numbers (RW-7b) wait for a change that needs new references anyway.

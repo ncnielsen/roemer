@@ -18,7 +18,17 @@
 use super::{FluidTree, Parent};
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid_cells::{prolong_scalar, CellFluid};
-use crate::hydro::m1::{self, Coef, Frame, Moments, Rad, M1, NCOEF, NR, NS, NV};
+use crate::hydro::m1::{self, Coef, Frame, Moments, Rad, RadFaces, M1, NCOEF, NR, NS, NV};
+use crate::mesh::step::BoxId;
+pub(super) use crate::hydro::m1::Transport;
+
+fn velocities(f: &CellFluid) -> Vec<[f64; 3]> {
+    f.q.iter().map(|q| [q[1], q[2], q[3]]).collect()
+}
+
+fn cells<'a>(f: &'a CellFluid, vel: &'a [[f64; 3]]) -> m1::Cells<'a> {
+    m1::Cells { dims: [f.nc; 3], h: f.h, ghost: f.ghost(), metric: &f.metric, vel }
+}
 
 impl FluidTree {
     /// Switch on the M1 transport ([`crate::hydro::m1`]; a tabulated EOS): every cell gets radiation, zero or in
@@ -53,7 +63,6 @@ impl FluidTree {
             }
         }
         self.m1 = Some((settings, prm));
-        self.reset_registers();
         for l in (1..self.fluids.len()).rev() {
             for c in 0..self.fluids[l].len() {
                 self.restrict(l, c)?;
@@ -79,43 +88,41 @@ impl FluidTree {
         }
     }
 
-    /// The radiation's step of box (l, i) over `dt` and the exchange with its fluid; the face fluxes into the
-    /// registers.
-    pub(super) fn m1_box(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
-        let Some((_, prm)) = &self.m1 else { return Ok(()) };
-        let prm = prm.clone();
-        if !self.cowling {
-            self.fluids[l][i].refresh_metric(&self.tree.levels[l][i].grid);
+    /// The ghost cells of a box's radiation `u`, from its parent at the fraction `at` of the parent's step, or by the outer boundary.
+    pub(super) fn radiation_ghosts(&self, b: BoxId, parent: Option<&Parent>, u: &mut [Rad], at: f64) {
+        let f = &self.fluids[b.level][b.index];
+        match parent {
+            Some(p) => Self::fill_rad_ghosts(f, u, p, at),
+            None => m1::outflow(&cells(f, &velocities(f)), u),
         }
-        if self.fluids[l][i].mhd.is_some() {
-            // the cells' field from the magnetic state on the metric just taken: the field's part of τ, left out of
-            // the exchange's limit (review 4.5)
-            self.fluids[l][i].refresh_fields();
-        }
-        let f = &self.fluids[l][i];
+    }
+
+    /// The first substep of the radiation's step of box `b` over `dt`.
+    pub(super) fn first_substep(&self, b: BoxId, dt: f64) -> Result<Transport, String> {
+        let (_, prm) = self.m1.as_ref().ok_or("there are no neutrinos to transport")?;
+        let f = &self.fluids[b.level][b.index];
         let Eos::Tabulated(t) = &f.eos else { return Err("M1 needs a tabulated equation of state".into()) };
         let table = t.table;
-        let vel: Vec<[f64; 3]> = f.q.iter().map(|q| [q[1], q[2], q[3]]).collect();
-        let cells = m1::Cells { dims: [f.nc; 3], h: f.h, ghost: f.ghost(), metric: &f.metric, vel: &vel };
         let coef = |p: usize, r: &Rad, mo: &[Moments; NS], _: &Frame| -> Coef {
             let rho = f.q[p][0];
             if !(rho > f.rho_atm_at(p)) {
                 return [0.0; NCOEF];
             }
             let comp = table.composition_at(rho, f.temp[p], f.ye[p]);
-            m1::coefficients(&prm, rho, f.temp[p], f.ye[p], &comp, &m1::number_and_energy(r, mo, f.metric[p].sqrtg), dt, Some(table))
+            m1::coefficients(prm, rho, f.temp[p], f.ye[p], &comp, &m1::number_and_energy(r, mo, f.metric[p].sqrtg), dt, Some(table))
         };
+        Ok(Transport::first(prm, &cells(f, &velocities(f)), &f.rad, &coef, dt))
+    }
+
+    /// The second substep, and what the radiation exchanged with the fluid.
+    pub(super) fn second_substep(&mut self, b: BoxId, t: &mut Transport, dt: f64) -> Result<(), String> {
+        let (_, prm) = self.m1.as_ref().ok_or("there are no neutrinos to transport")?;
+        let f = &self.fluids[b.level][b.index];
         let fluid = |p: usize| [f.tau_fluid(p), f.u[p][0], f.dye[p]];
-        let mut fill = |u: &mut [Rad], frac: f64| match parent {
-            Some(p) => Self::fill_rad_ghosts(f, u, p, p.s0 + frac * p.ds),
-            None => m1::outflow(&cells, u),
-        };
-        let (mut rad, mut chi) = (f.rad.clone(), f.chi.clone());
-        let res = m1::step(&prm, &cells, &mut rad, &mut chi, &coef, Some(&fluid), dt, &mut fill);
-        let f = &mut self.fluids[l][i];
+        let (rad, exchange) = t.second(prm, &cells(f, &velocities(f)), &f.rad, Some(&fluid), dt);
+        let f = &mut self.fluids[b.level][b.index];
         f.rad = rad;
-        f.chi = chi;
-        for (p, ex) in res.exchange.iter().enumerate() {
+        for (p, ex) in exchange.iter().enumerate() {
             if ex.iter().all(|x| *x == 0.0) {
                 continue;
             }
@@ -125,9 +132,17 @@ impl FluidTree {
             }
             f.dye[p] += ex[4];
         }
-        self.m1_fallbacks += res.fallbacks;
-        self.m1_failures += res.failures;
-        if l == 0 {
+        Ok(())
+    }
+
+    /// The closure of box `b`'s new radiation, what left the grid and the counts; the time integral of the face fluxes over the step.
+    pub(super) fn close_radiation(&mut self, b: BoxId, t: Transport) -> RadFaces {
+        let f = &mut self.fluids[b.level][b.index];
+        let chi = t.closure(&cells(f, &velocities(f)), &f.rad);
+        f.chi = chi;
+        self.m1_fallbacks += t.fallbacks;
+        self.m1_failures += t.failures;
+        if b.level == 0 {
             // what leaves through the outer boundary (the faces of the outermost active cells)
             let (nc, g, area) = (f.nc, f.ghost(), f.h * f.h);
             for a in 0..3 {
@@ -143,7 +158,7 @@ impl FluidTree {
                     if !(0..3).all(|b| b == a || f.active(c[b])) {
                         continue;
                     }
-                    let fx = &res.faces[a][q];
+                    let fx = &t.faces[a][q];
                     for s in 0..NS {
                         self.m1_left[0] += sign * area * fx[s * NV + 1];
                         for k in 0..3 {
@@ -154,9 +169,7 @@ impl FluidTree {
                 }
             }
         }
-        super::accumulate_rad(&mut self.own_rad[l][i], &res.faces);
-        super::accumulate_rad(&mut self.up_rad[l][i], &res.faces);
-        Ok(())
+        t.faces
     }
 
     /// Variable `v` of the radiation (species s: 5s = √γ N, 5s + 1 = √γ E, 5s + 2.. = √γ F_i) integrated over the
