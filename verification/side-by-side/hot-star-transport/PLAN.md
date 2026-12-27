@@ -45,3 +45,46 @@ S is finished, M runs. Changed since the plan:
 Said openly: some of M's early values (5.96, 4.40, 3.85·10⁵² at 0.16 ms on the coarsest grid, not brought to infinity) were seen in the trials before section 6 was written. No rule was changed then or now.
 
 **Corrected 18:19:** the paragraph above was wrong about the light. The program prints the flux's component along r, which is the local observer's flux over √g_rr; the light at infinity is therefore the print times the lapse, and that is the same at every radius, as it must be. **The light needs no correction in the runs without the coupling;** only the mean energies do (30.6 without and 26.3 MeV with it, for νₑ). The coupled run on the coarsest grid ended by itself at 0.47 ms, in the lowest energy group near the centre, after its light stood still; its light is the uncoupled run's within 0.3 %. The rules are read from the uncoupled runs, as first planned.
+
+## 7. The answer, 27 December, 19:24 (antineutrinos not settled)
+`results/slab.txt`, `two_moment.txt`, `variants.txt`. Light at infinity, 10⁵² erg/s:
+
+![Two leakages against two transports](results/light.png)
+
+| | νₑ | ν̄ₑ | four ν_x |
+|---|---|---|---|
+| **S:** transport with the leakage's opacities | 4.84 | 5.74 | 3.06 |
+| **M:** GR1D's two-moment transport, 0.04 / 0.02 / 0.01 | 4.77 / 4.49 / **4.58** | 3.53 / 3.93 / **3.69** | 3.10 / 3.00 / **2.99** |
+| Roemer's leakage | 11.6 | 8.9 | 2.2 |
+| – over S, over M | 2.4, 2.5 | 1.5, 2.4 | 0.72, 0.73 |
+| GR1D's leakage | 26.3 | 13.9 | 6.4 |
+| – over S, over M | 5.4, 5.8 | 2.4, 3.8 | 2.1, 2.1 |
+
+| Rule | |
+|---|---|
+| M counts | νₑ and ν_x **yes** (2.0 and 0.3 % between the two finest grids; 0.3 and 0.4 % over the last fifth). ν̄ₑ **no**: 6.3 % between the grids, 5 allowed. The values go up and down with the grid, not one way |
+| S counts | **yes**: checks to 0.02 %, half the cells 0.1 % at most |
+| Nearer | **νₑ: Roemer. ν_x: Roemer.** ν̄ₑ: no answer by the rule yet, since M does not count; both transports name Roemer, by more than the margin asked for |
+| Good enough | Roemer: ν_x fair (within 1.5), νₑ neither fair nor poor (2.4, 2.5). GR1D: νₑ poor (beyond 3), ν_x neither |
+
+One more grid of 0.005 runs, to 0.3 ms, for ν̄ₑ alone. It was not in the plan; the rule stays at 5 %, read between 0.01 and 0.005, and both readings will stand here.
+S and M differ by a factor 1.55 for ν̄ₑ. Their opacities differ; that this is the reason is not shown.
+
+### Formula against formula (question 1)
+Written as rate = energy density of the neutrinos over a time t, with κ the opacity and τ the optical depth:
+
+| | t | Opacity | Length |
+|---|---|---|---|
+| Ruffert et al. 1996, A21 | 3 (Δs/c) τ | mean | Δs, the length of the path to the outside |
+| Rosswog & Liebendörfer 2003 | 3 τ²/(κc) | each energy, then integrated: F₁ | τ/κ |
+| O'Connor & Ott 2010, as published | 6 τ²/(κc) | the same | τ/κ, τ over the **proper** length |
+| GR1D, as it is | the same | the same | the integral in the diffusion runs over the coordinate r: 1.56 times the rate |
+| **Roemer** | 6 τ²/(κc) | mean, as Ruffert | τ/κ, as Rosswog |
+
+- **Neither program follows its source in everything.** Roemer has Ruffert's mean opacity with Rosswog's length and O'Connor & Ott's 6. The program's text says where the 6 comes from (three later codes, and that Ruffert has 3, "to be calibrated"); it does not say that the length is not Ruffert's.
+- **O'Connor & Ott doubled the 3 for a rate that integrates the spectrum,** which is 3.0 times ours at the same length. Taking the 6 together with the mean opacity lowers the rate twice.
+- **With one choice changed,** Roemer's light over S (νₑ, ν̄ₑ, ν_x): as it is 2.4, 1.5, 0.72; 3 for 6: 3.5, 1.9, 1.05; the spectrum integrated: 4.3, 2.1, 1.31; **A21 as printed: 1.55, 1.04, 0.38.** No single one is best for all three. GR1D with the proper length: 4.4, 2.2, 1.6.
+- A leakage has no limit at a black body's light: one at 10 MeV with this edge gives about 7.5 for νₑ. Both leakages are above it.
+
+**Not concluded:** that any of these is best in a merger. This star's hot rim is thinner than any real one, and the transports hold the matter still.
+**Predictions:** νₑ right; ν̄ₑ right by both transports, not by the rule yet; **ν_x wrong** (I expected GR1D nearer).

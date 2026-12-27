@@ -1,0 +1,20 @@
+z600: end 1.000 ms; lapse at r = 22: 0.9290, vacuum 0.9293; at 8.43: 0.8018
+  nue   L at infinity 4.773, change over the last fifth 1.79%, half against half +0.08%; at 9, 10, 12, 16, 22: 4.821 4.725 4.804 4.765 4.808; mean energy at infinity 30.6 MeV
+  anue  L at infinity 3.530, change over the last fifth 1.49%, half against half +0.00%; at 9, 10, 12, 16, 22: 3.490 3.491 3.508 3.521 3.523; mean energy at infinity 35.4 MeV
+  nux   L at infinity 3.103, change over the last fifth 2.33%, half against half -0.22%; at 9, 10, 12, 16, 22: 3.124 3.148 3.126 3.108 3.114; mean energy at infinity 20.0 MeV
+z1200: end 1.000 ms; lapse at r = 22: 0.9290, vacuum 0.9293; at 8.43: 0.8018
+  nue   L at infinity 4.489, change over the last fifth 0.76%, half against half -0.25%; at 9, 10, 12, 16, 22: 4.502 4.506 4.516 4.482 4.477; mean energy at infinity 31.2 MeV
+  anue  L at infinity 3.931, change over the last fifth 0.31%, half against half -0.00%; at 9, 10, 12, 16, 22: 3.947 3.904 3.917 3.934 3.934; mean energy at infinity 35.6 MeV
+  nux   L at infinity 3.000, change over the last fifth 0.81%, half against half +0.01%; at 9, 10, 12, 16, 22: 3.006 3.011 2.995 2.996 2.998; mean energy at infinity 19.7 MeV
+z2400: end 1.000 ms; lapse at r = 22: 0.9290, vacuum 0.9293; at 8.43: 0.8018
+  nue   L at infinity 4.577, change over the last fifth 0.34%, half against half +0.01%; at 9, 10, 12, 16, 22: 4.592 4.576 4.578 4.580 4.576; mean energy at infinity 31.0 MeV
+  anue  L at infinity 3.693, change over the last fifth 0.29%, half against half +0.00%; at 9, 10, 12, 16, 22: 3.699 3.688 3.702 3.697 3.696; mean energy at infinity 35.5 MeV
+  nux   L at infinity 2.992, change over the last fifth 0.42%, half against half -0.00%; at 9, 10, 12, 16, 22: 2.981 2.992 2.995 2.992 2.989; mean energy at infinity 19.6 MeV
+c600: end 0.465 ms; lapse at r = 22: 0.9290, vacuum 0.9293; at 8.43: 0.8018
+  nue   L at infinity 4.785, change over the last fifth 0.92%, half against half -0.10%; at 9, 10, 12, 16, 22: 4.761 4.776 4.803 4.770 4.781; mean energy at infinity 26.3 MeV
+  anue  L at infinity 3.533, change over the last fifth 0.51%, half against half -0.05%; at 9, 10, 12, 16, 22: 3.513 3.534 3.539 3.538 3.539; mean energy at infinity 30.4 MeV
+  nux   L at infinity 3.098, change over the last fifth 1.93%, half against half -0.59%; at 9, 10, 12, 16, 22: 3.130 3.097 3.103 3.131 3.089; mean energy at infinity 17.0 MeV
+c1200: end 0.475 ms; lapse at r = 22: 0.9290, vacuum 0.9293; at 8.43: 0.8018
+  nue   L at infinity 4.492, change over the last fifth 0.71%, half against half -0.06%; at 9, 10, 12, 16, 22: 4.469 4.499 4.487 4.506 4.496; mean energy at infinity 26.7 MeV
+  anue  L at infinity 3.934, change over the last fifth 0.29%, half against half +0.03%; at 9, 10, 12, 16, 22: 3.910 3.943 3.942 3.934 3.936; mean energy at infinity 30.5 MeV
+  nux   L at infinity 3.005, change over the last fifth 0.84%, half against half -0.01%; at 9, 10, 12, 16, 22: 2.994 3.005 3.031 2.996 3.000; mean energy at infinity 16.8 MeV
