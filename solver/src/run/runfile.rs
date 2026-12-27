@@ -68,7 +68,7 @@ pub struct GridSpec {
     /// With `chains_from`: the points per side of the last single box (level `chains_from − 1`, counted from 0),
     /// the common region that holds the chains and in which they merge; the coarser single boxes have `points`.
     pub common_points: usize,
-    /// Adaptive refinement (`adaptive = true`): the boxes of the finer levels are rebuilt from an error
+    /// Adaptive refinement (`[grid.adaptive]`): the boxes of the finer levels are rebuilt from an error
     /// criterion and tags ([`crate::mesh::refinement_tree::adaptive`]).
     pub adaptive: Option<AdaptiveSpec>,
 }
@@ -354,7 +354,7 @@ impl LoreneSpec {
 /// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
 /// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
 /// gives the evolution's: a piecewise polytrope (`[fluid.eos]`), or a single polytrope evolved as the
-/// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
+/// Γ-law gas of `[fluid.eos] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct FukaSpec {

@@ -17,17 +17,17 @@
 //! takes its metric from the points (the mean of the eight corners, [`crate::hydro::fluid_cells`]).
 //!
 //! **Time integration.** Heun's method (second-order Runge–Kutta) on the states at the evolution's own steps,
-//! every `integrate_every` coarse steps (default 1), with Δ = `integrate_every` × dt:
+//! every `integrate_every_steps` coarse steps (default 1), with Δ = `integrate_every` × dt:
 //! k₁ = V(tₙ, xₙ), x* = xₙ + Δ k₁, k₂ = V(tₙ₊₁, x*), xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2. Each tracer step needs only the
 //! state at its own time (k₁ is kept from the step before), so no fields are stored or interpolated in time and
 //! the stages of the fluid's Runge–Kutta scheme are not touched: tracers sit outside the evolution. The error is
-//! second order in Δ; with `integrate_every` = k it grows as k² (measured in the tests: a circular flow,
+//! second order in Δ; with `integrate_every_steps` = k it grows as k² (measured in the tests: a circular flow,
 //! 4.00 × per doubling of Δ).
 //!
 //! **Processor and graphics card.** The tracers are integrated on the processor, by the same code, from the
 //! state at the tracer steps; a GPU run copies the state back at those steps (as it does for any observer), and
 //! since the GPU's evolution is computationally equivalent (identical to the last bit) to the processor's, so are the
-//! tracer histories. A coarser `integrate_every` trades accuracy for fewer copies on the GPU; the histories still equal
+//! tracer histories. A coarser `integrate_every_steps` trades accuracy for fewer copies on the GPU; the histories still equal
 //! the processor run's with the same run file.
 //!
 //! **Unbound matter.** Two criteria, both from the time component of the four-velocity

@@ -61,7 +61,8 @@ runs!(hole, chains, adaptive, boson_star);
 #[test]
 fn the_key_is_the_trees_order() {
     let f = file("hole");
-    let text = f.text.replace("follow = 1\n", "");
+    let text = f.text.replace("[grid.follow]\nbody = 1\n", "");
+    assert_ne!(text, f.text);
     let dir = scratch("join_order_by_hand");
     run(&text, &dir, RunOptions::default(), None);
     let rf = parse(&text).unwrap();
@@ -105,7 +106,7 @@ fn what_is_refused() {
     let e = check_layout(&parse(six).unwrap()).unwrap_err().to_string();
     println!("{e}");
     assert!(e.contains("[evolution] join_order = 6") && e.contains("must lie 5 cells") && e.contains("join_order = 4"), "{e}");
-    let one = |t: &str| t.replace("levels = 3\n[grid.chains]\nfrom = 2\npoints = 13\n", "");
+    let one = |t: &str| t.replace("levels = 3\n[grid.chains]\nfirst_level = 3\npoints = 13\n", "");
     parse(&one(near)).unwrap();
     for key in [KEY, "join_order = 4\n"] {
         let e = parse(&one(six).replace(KEY, key)).map(|_| ()).unwrap_err().to_string();

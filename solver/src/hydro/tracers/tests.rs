@@ -188,7 +188,8 @@ fn run_file_keys() {
     assert!(spec("points = [3, 3, 3]").unwrap_err().contains("box_min"));
     // tracers need a fluid
     let vac = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 21\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"tracers\"\nevery = 1.0\ncount = 3\n";
-    assert!(crate::run::runfile::parse(vac).unwrap_err().contains("tracers"));
+    let rf = crate::run::runfile::parse(vac).unwrap();
+    assert!(run(&rf, "x", &std::env::temp_dir(), &[], |_| {}).unwrap_err().contains("ride on a fluid"));
 }
 
 fn bits(s: &crate::run::output::Series) -> Vec<u64> {
@@ -248,7 +249,7 @@ count = 20
 fn tracers_in_a_static_star_stay_put() {
     let base = std::env::temp_dir().join(format!("nr_tracers_star_{}", std::process::id()));
     for cowling in [true, false] {
-        let text = if cowling { STAR.to_string() } else { STAR.replace("cowling = true", "cowling = false") };
+        let text = if cowling { STAR.to_string() } else { STAR.replace("cowling = true\n", "[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n") };
         let rf = crate::run::runfile::parse(&text).unwrap();
         let (a, b) = (base.join(format!("a{cowling}")), base.join(format!("b{cowling}")));
         run(&rf, "star", &a, &[], |_| {}).unwrap();

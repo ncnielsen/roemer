@@ -1658,7 +1658,7 @@ fields = ["rho", "press", "vel", "alpha", "H"]
 "#;
         let base = std::env::temp_dir().join(format!("nr_star_{}", std::process::id()));
         for cowling in [false, true] {
-            let t = if cowling { text.replace("t_end = 1.5", "t_end = 1.5\ncowling = true") } else { text.to_string() };
+            let t = if cowling { text.replace("t_end = 1.5", "t_end = 1.5\ncowling = true").replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "") } else { text.to_string() };
             let rf = crate::run::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
@@ -2220,7 +2220,7 @@ r0 = 0.9
         assert!(o.attr("star").unwrap().contains("XCTS"));
         std::fs::remove_dir_all(&base).ok();
         // cowling is allowed with a star, refinement is not
-        assert!(crate::run::runfile::parse(&xcts.replace("t_end = 1.0", "t_end = 1.0\ncowling = true")).is_ok());
+        assert!(crate::run::runfile::parse(&xcts.replace("t_end = 1.0", "t_end = 1.0\ncowling = true").replace("eta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "")).is_ok());
         assert!(crate::run::runfile::parse(&xcts.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
     }
 }

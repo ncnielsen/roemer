@@ -730,7 +730,7 @@ integrate_every_steps = 3
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
-            let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true") } else { text.to_string() };
+            let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true").replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "") } else { text.to_string() };
             let cpu_rf = numerical_relativity::run::runfile::parse(&t).unwrap();
             let gpu_rf = numerical_relativity::run::runfile::parse(&t.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
             let opts = crate::gpu_options();

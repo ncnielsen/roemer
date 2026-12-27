@@ -443,7 +443,7 @@ mod tests {
             assert_eq!(g.spacing / (1u64 << (g.levels - 1)) as f64, finest, "{name}");
             assert_eq!(g.spacing * (g.points - 1) as f64 / 2.0, edge, "{name}");
             assert_eq!(reg.initial_data_of(&rf).unwrap().unwrap().positions(), vec![[0.5 * finest; 3]], "{name}");
-            assert_eq!(rf.evolution.outer_edge.name(), if name == "near-plain" { "sommerfeld" } else { "interior-rate" }, "{name}");
+            assert_eq!(rf.evolution.outer_edge.name(), if name == "near-plain" { "sommerfeld" } else { "interior_rate" }, "{name}");
         }
     }
 }

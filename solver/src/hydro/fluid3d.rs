@@ -750,7 +750,7 @@ impl<'a> Valencia<'a> {
     ///
     /// With a tabulated EOS at the cell's Y_e (`self.ye`, so that D Y_e is kept with D): ε(ρ, T_atm, Y_e) and
     /// p(ρ, T_atm, Y_e), the atmosphere's temperature that the cold recovery takes ([`Eos::cold_recovery_enthalpy_y`],
-    /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature`, clamped to the table, default
+    /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature_mev`, clamped to the table, default
     /// 0.01 MeV); the cell's ln T is then T_atm's ([`crate::hydro::fluid_cells`]). For the others the same operations as
     /// before (their Y_e unused).
     pub(crate) fn kept_density(self, d: f64, smag: f64) -> (f64, f64, f64) {

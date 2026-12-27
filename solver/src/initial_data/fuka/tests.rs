@@ -277,7 +277,7 @@ fn fuka_run_file_keys() {
         let e = parse(text).unwrap_err();
         assert!(e.contains(says), "{says}: {e}");
     };
-    refused(&gas.replace(GAS, "[fluid.eos]\nkind = \"from_data\"\n"), "give the evolution's equation of state");
+    refused(&gas.replace(GAS, "[fluid.eos]\nkind = \"from_data\"\n"), "which bring their equation of state");
     let rf = parse(&gas).unwrap();
     let InitialDataSpec::Other { kind, table } = &rf.initial_data else { panic!("{:?}", rf.initial_data) };
     assert_eq!(kind, "fuka");
@@ -376,7 +376,7 @@ fn a_fuka_run_equals_superposed_stars() {
     let id = crate::run::checkpoint::identity::Identity::of(&rf).unwrap();
     assert!(id.inputs.len() == 1 && id.inputs[0].path == values.display().to_string());
     let has = |line: &str| id.text().lines().any(|l| l == line);
-    assert!(has("[initial_data] kind = \"fuka\"") && has("[fluid.eos] name = \"sly\""), "{}", id.text());
+    assert!(has("[initial_data] fuka: kind = \"fuka\"") && has("[fluid.eos] name = \"sly\""), "{}", id.text());
     let st = format!(
         "{GRID}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{SLY}{REST}"
     );

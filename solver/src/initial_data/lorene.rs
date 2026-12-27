@@ -1029,7 +1029,7 @@ mod tests {
         let tov = Tov::solve(100.0, 2.0, 1.28e-3);
         let stars = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
         let grid = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n";
-        let rest = "[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"track\"\nevery = 0.5\n[[observe]]\nkind = \"waves\"\nevery = 1.0\nradii = [15.0]\nl_max = 2\n";
+        let rest = "[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"track\"\nevery = 0.5\n[[observe]]\nkind = \"waves\"\nevery = 1.0\nradii = [14.0]\nl_max = 2\n";
         let lorene = |c1: f64| {
             format!(
                 "{grid}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [{c1}, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n[fluid.eos]\nkind = \"from_data\"\n{rest}",

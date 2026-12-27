@@ -53,7 +53,7 @@ fn check_counts_the_merged_box_the_tree_makes() {
     use crate::mesh::refinement_tree::RefinedTree;
     use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     for (chain, common, hc) in [(57usize, 81usize, 0.375), (81, 113, 0.25), (109, 145, 0.1875)] {
-        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = {}\npoints = {common}\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = {chain}\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n{}", 2.0 * hc, &TWO_STARS[TWO_STARS.find("[initial_data]").unwrap()..TWO_STARS.find("[evolution]").unwrap()]);
+        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = {}\npoints = {common}\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = {chain}\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n{}", 2.0 * hc, &TWO_STARS[TWO_STARS.find("[initial_data]").unwrap()..TWO_STARS.find("[evolution]").unwrap()]);
         let rf = crate::run::runfile::parse(&(text + "[evolution]\nt_end = 1.0\n")).unwrap();
         let said = crate::run::runner::grid_layout(&rf, 2, true)[1][0].0;
         // small boxes of the same shape: the size in cells is what counts, so the spacing is the only field that matters
@@ -152,7 +152,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
     assert!(about.is_none_or(|c| c == ABOUT));
     reg.as_owner("test", |r| r.observer(if about.is_some() { ObserverEntry::new("direct", |_| built(Some(ABOUT))) } else { ObserverEntry::new("direct", |_| built(None)) }.systems(&[crate::run::SystemKind::FluidTree]))).unwrap();
     let reg = std::sync::Arc::new(reg);
-    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"direct\"\nevery = 0.5\n"), &reg).unwrap();
+    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"test:direct\"\nevery = 0.5\n"), &reg).unwrap();
     let dir = std::env::temp_dir().join(format!("nr_shell_{tag}_{}", std::process::id()));
     let mut log = Vec::new();
     let mut go = |d: &str, stop: Option<usize>| run_with(&rf, "star", &dir.join(d), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).registry(reg.clone()), |l| log.push(l.to_string())).unwrap();
@@ -176,7 +176,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
 /// centre, where neither box has a point).
 #[test]
 fn the_constraint_shell_of_two_stars_moves_with_the_first() {
-    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "").replace("t_end = 1.0", "t_end = 4.0");
+    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "[evolution.damping]\nkappa1 = 0.02\n[gauge]\neta = 2.0\n").replace("t_end = 1.0", "t_end = 4.0");
     let (moved, log) = shell_against_direct("two", &text, None);
     assert!(log.iter().any(|l| l.contains("the shell lies about the middle of star 1's box")) && !log.iter().any(|l| l.contains("NaN")), "{log:?}");
     assert!(moved.abs() >= 1.0, "the box did not move");
@@ -187,10 +187,10 @@ fn the_constraint_shell_of_two_stars_moves_with_the_first() {
 #[test]
 fn the_constraint_shell_of_one_star_moves_with_its_box() {
     let one = |grid: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\ncentre = [1.0, 0.0, 0.0]\n{grid}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 4.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n");
-    let (moved, log) = shell_against_direct("follow", &one("follow = 1"), None);
+    let (moved, log) = shell_against_direct("follow", &one("[grid.follow]\nbody = 1"), None);
     assert!(log.iter().any(|l| l.contains("the box of level 2 follows the star")), "{log:?}");
     assert!(moved.abs() >= 1.0, "the box did not move");
-    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfrom = 1\npoints = 41"), None);
+    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfirst_level = 2\npoints = 41"), None);
     assert!(moved.abs() >= 1.0, "the box did not move");
     let (moved, log) = shell_against_direct("still", &one(""), Some(ABOUT));
     assert!(moved == 0.0 && !log.iter().any(|l| l.contains("follows the star")), "{log:?}");
@@ -289,7 +289,7 @@ fields = ["rho", "alpha", "H"]
 fn a_refined_star_leaves_nothing_unsaid() {
     use crate::run::checkpoint::{read, save, Section};
     let file = |more: &str, atm: f64| {
-        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.atmosphere]\nrho_atm = {atm:e}\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n{more}[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
+        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.atmosphere]\nrho_atm = {atm:e}\n{more}[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
         crate::run::runfile::parse(&text).unwrap()
     };
     let (rf, old) = (file("", 1e-10), file("failed_recovery = \"atmosphere\"\n", 1e-10));
@@ -411,7 +411,7 @@ count = 6
     assert_eq!(os.attr("branch_time"), Some("0.75"));
     assert!(os.attr("branch_from").unwrap().ends_with("star_t0.75.ckpt"));
     assert_eq!(os.attr("branch_observers_continued"), Some("1, 2, 3"));
-    assert!(os.attr("branch_original_run_file").unwrap().contains("[initial_data] kind = "), "no run_file attribute in the original: its settings");
+    assert!(os.attr("branch_original_run_file").unwrap().contains("[grid] spacing = 1.0"), "no run_file attribute in the original: its settings");
     assert!(os.attr("branch_t0").is_none());
     // other numerics: dissipation 0.3, Courant 0.2 (dt = 0.2: steps from t = 0.75), fluid observed every 0.75 (new: at the
     // multiples of 0.75 from the branch time on: 0.75 and the first step past 1.5),
@@ -680,12 +680,12 @@ every = 0.4
     assert!(eos.is_tabulated());
     println!("{}", eos.describe());
     for (bad, want) in [
-        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "k describes the single polytrope: leave it out with [fluid] eos or [fluid.eos]"),
+        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "[initial_data] k is K of a star of p = K ρ^Γ: leave it out"),
         (text.replace("rho_atm = 1e-10", "rho_atm = 1e-16"), "below the table's lowest density"),
         (text.replace("rho_c = 1.28e-3", "rho_c = 0.5"), "above the table's highest density"),
         (text.replace("cold_temperature_mev = 0.001", "cold_temperature_mev = 1000.0"), "outside the table"),
         (text.replace("synthetic.h5", "missing.h5"), "missing.h5"),
-        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "kind = \"sly\": use \"piecewise\" or \"tabulated\""),
+        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "kind = \"sly\": use \"gamma_law\", \"piecewise\""),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
@@ -761,7 +761,7 @@ every = 0.4
     assert!(d.contains("neutrinos: leakage") && d.contains("processes: beta, pair, plasmon, bremsstrahlung"), "{d}");
     for (bad, want) in [
         (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "sweeps belongs to scheme = \"leakage\" only"),
-        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\", \"m1\" or \"none\""),
+        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "use \"leakage\" or \"m1\""),
         (text.replace("sweeps = 1", "closure = \"minerbo\""), "closure belongs to scheme = \"m1\" only"),
         (text.replace("sweeps = 1", "sweeps = 0"), "sweeps = 0: use a whole number ≥ 1"),
         (text.replace("sweeps = 1", "processes = [\"urca\"]"), "processes: 'urca' is not known"),

@@ -923,7 +923,7 @@ Tracers step with **Heun's method** (second-order Runge–Kutta) on the states t
 coarse steps: k₁ = V(tₙ, xₙ), a trial position xₙ + Δ k₁, k₂ = V(tₙ₊₁, trial), then xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2.
 Each step needs only the state at its own time, so nothing is stored between steps and nothing reaches into the
 Runge–Kutta stages of the evolution: the tracers sit entirely outside it and never change it. By default they
-step with every coarse step; `integrate_every = k` makes it every k-th step, and the error then grows as k²
+step with every coarse step; `integrate_every_steps = k` makes it every k-th step, and the error then grows as k²
 (the tests measure exactly 4 per doubling).
 
 **Unbound matter.** Both usual criteria are computed from u_t = W(−α + β^i v_i), following the review of Foucart
@@ -958,7 +958,7 @@ in later rows.
 GPU run copies the state back at those steps, as it does for any observer. The GPU evolution equals the processor's
 computationally equivalent, so the tracer histories are too, for the same run file, on one level and on refined levels (tests GF3
 and GR11). With every step that is one copy per step; a
-larger `integrate_every` makes the copies rarer at the cost of the accuracy above.
+larger `integrate_every_steps` makes the copies rarer at the cost of the accuracy above.
 
 The integration is checked against exact flows (second order in the step) and on static and boosted stars (`tracers`
 tests; results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).

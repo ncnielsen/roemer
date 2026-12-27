@@ -2217,7 +2217,7 @@ every = 0.25
 
 /// GR24: a magnetised refined run from a run file with `[device] kind = "gpu"` (roadmap 0.10): a TOV star on two levels
 /// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
-/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
+/// the processor between download and upload), `[fluid.magnetic]` with `b_max`, the `magnetic` observer: the GPU
 /// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
 #[test]
 fn gpu_magnetised_run_file_matches_cpu() {

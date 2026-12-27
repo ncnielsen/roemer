@@ -31,7 +31,7 @@ fn made(dir: &Path, rf: &RunFile, spin: f64) -> RawHole {
 fn values_outside_are_the_files_and_what_does_not_fit_is_refused() {
     let dir = scratch("read");
     let values = dir.join("hole.values");
-    let rf = parse(&text(&values, 0.1, 33, "mass = 1.0\nspin = 0.3\n", END)).unwrap();
+    let rf = parse(&text(&values, 0.1, 33, "mass = 1.0\ndimensionless_spin = 0.3\n", END)).unwrap();
     let spec = HoleSpec::of(&rf).unwrap();
     let raw = made(&dir, &rf, 0.3);
     raw.write(&values).unwrap();
@@ -233,7 +233,7 @@ fn a_run_goes_through_and_resumes_bit_for_bit() {
     other.scalars[7] = 1.5;
     other.write(&values).unwrap();
     let e = run(&rf, "hole", &b, &[], |_| {}).unwrap_err().to_string();
-    assert!(e.contains("changed since the checkpoint"), "{e}");
+    assert!(e.contains("holds something else"), "{e}");
     raw.write(&values).unwrap();
     run(&rf, "hole", &b, &[], |_| {}).unwrap();
     let (oa, ob) = (read(&a), read(&b));
