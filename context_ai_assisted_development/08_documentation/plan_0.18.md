@@ -18,18 +18,19 @@ Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decis
 | A1 | Cosmology on two computers in one run | emulation, then two computers | nothing |
 | A2 | Neutron stars on two computers, with magnetic fields and neutrinos | emulation, then two computers | A1 |
 | A3 | The uneven work inside a star shared by the measured cost of matter; first an answer to the cost test that 0.17 missed (D153) | the RTX 4090 | the card |
-| B1 | The metric that the fluid feels, from the grid points (D125, D140): the same star at rest in GR-Athena++ on the same spacings, then the decision, then the code on processor and cards | iconia's processor | the Toolkit run, about the evening of 29 December |
-| B2 | The leakage's diffusion formula: both versions on more stars (D149) | processor | B1's runs |
+| B1 | The metric that the fluid feels, from the grid points (D125, D140). **The comparison that D125 asked for is done** (26 December, branch `verify/side-by-side-0.16`, side-by-side/star-two-levels/PLAN.md, sections 7 to 10): GR-Athena++'s drift does not fall between the finest grids either, so it does not count against the new way; the rise in ours came from the outer edge. Next, by D125: the code, on the processor and on cards, off unless a run file asks for it | laptop, then the card | C1 on the laptop |
+| B2 | The leakage's diffusion formula: both versions on more stars (D149) | iconia's processor | the Toolkit run, about the evening of 29 December |
 | B3 | The merger of two neutron stars: another code's result on the problem first, then our series again | B1; the card for days, perhaps rented | B1 |
 | B4 | The three magnetised mergers | rented cards, price first | B3 |
 | C1 | The list of 37 known uses of an upper layer made shorter (D143) | laptop | nothing |
 | C2 | A command that compares the card programs of two commits (D154), before 0.17.1 | laptop | nothing |
+| B5 | The outer edge: with the edge at 21 to 22 neither of our two conditions holds a star at rest (−0.85 % with the default one at spacing 0.5, −0.30 % with the edge at 44). Written by someone who has not read the other codes' edge | a third reader of the note, a writer | the trumpet and the orbiting pair with both conditions, before any default changes |
 | C3 | Less memory on the card (further steps of plan_card_memory_0.17.md); harmonic equations: the determinant that is not positive gives an error | laptop, then the card | A1, C1 |
 
 A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, the postponed measurements of 0.17, A3.
 
 ## Open, for the Author when it is their turn
 
-- B1: whether the new way becomes the usual one, after the comparison.
+- B1: whether the new way becomes the usual one. To be asked with the numbers still missing: the speed on a card, magnetic fields, and a star falling into a hole (near a puncture the new way's volume element is worse by 30 to 57 per cent).
 - B3 and B4: which runs, and what a rental may cost.
 - The test of A1 and A2 on two real computers: the second one of 0.15 is given back.
