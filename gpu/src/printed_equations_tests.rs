@@ -100,7 +100,7 @@ fn inside(n: usize, all: &[f64]) -> Vec<f64> {
 
 /// (values that differ, values compared) for one set of options and the matter of `cpu`: the right-hand side with and without a floor of χ, and, if
 /// asked for, two whole steps with each outer boundary; on both sets of fields, with the text for NVIDIA's compiler and with the one for AMD's.
-fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, asked: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
+pub(crate) fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, asked: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
     let (p, eps) = options(c);
     let (n, h, nf) = (cpu.n(), cpu.h(), cpu.raw().len() / cpu.n().pow(3));
     let mut r = Random(0x2545_f491_4f6c_dd1d);
