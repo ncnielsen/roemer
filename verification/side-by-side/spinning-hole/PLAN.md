@@ -191,7 +191,7 @@ In no case is a mark changed or a row removed.
 **Known when this is written:** all of `B_third` to 1000M. From it: the error rises by e in about 80M over 800M to 980M; the constraint has just begun to turn up; at the hole it grows by 0.1 %. **Prediction: case 2** (75 %); case 1 (20 %).
 **Not separated by this:** the exact edge, the gauge and the start data. Setup C, with another edge, grew faster still.
 
-## 15. B at 1500M: case 1 by the rules, 28 December, 06:20
+## 15. B at 1500M: case 1 by the rules, 28 December, 06:07
 `results/spectre_B_third_long.txt`; 13.1 hours. **Control:** up to 1000M the same numbers as `B_third`, to every digit compared. The rules of section 14 were not touched.
 
 | | Measured | Word |
