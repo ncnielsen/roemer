@@ -76,5 +76,5 @@ SphericalSurface::nghostsphi[0] = 2
 
 
 if __name__ == "__main__":
-    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN"), "C1": put(make(6.144, 32, 29, 16896), "ML_CCZ4::minimumLapse", "1e-4")}.items():
+    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN"), "C1": put(put(make(6.144, 32, 29, 16896), "ML_CCZ4::minimumLapse", "1e-4"), "IOBasic::outInfo_every", 256)}.items():
         open(os.path.join(sys.argv[1], n + ".par"), "w").write(t)
