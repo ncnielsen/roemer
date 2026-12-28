@@ -1,6 +1,6 @@
-# 0.18: merging neutron stars, and stars and cosmology on two computers
+# 0.18: neutron stars and cosmology on two computers
 
-Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decisions gave to 0.18 (D106, D107, D125, D140, D143, D149); it decides nothing new.
+Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decisions gave to 0.18 (D106, D107, D125, D140, D143, D149); it decides nothing new. **The mergers (B3, B4) moved to 0.19 on 28 December, 23:39 (D155);** 0.18 is not held for them.
 
 ## Rules
 
@@ -20,8 +20,8 @@ Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decis
 | A3 | The uneven work inside a star shared by the measured cost of matter; first an answer to the cost test that 0.17 missed (D153) | the RTX 4090 | the card |
 | B1 | The metric that the fluid feels, from the grid points (D125, D140). **The comparison that D125 asked for is done** (26 December, branch `verify/side-by-side-0.16`, side-by-side/star-two-levels/PLAN.md, sections 7 to 10): GR-Athena++'s drift does not fall between the finest grids either, so it does not count against the new way; the rise in ours came from the outer edge. Next, by D125: the code, on the processor and on cards, off unless a run file asks for it | laptop, then the card | C1 on the laptop |
 | B2 | The leakage's diffusion formula: both versions on more stars (D149) | iconia's processor | the Toolkit run, about the evening of 29 December |
-| B3 | The merger of two neutron stars: another code's result on the problem first, then our series again | B1; the card for days, perhaps rented | B1 |
-| B4 | The three magnetised mergers | rented cards, price first | B3 |
+| B3 (0.19) | The merger of two neutron stars: another code's result on the problem first, then our series again | B1; the card for days, perhaps rented | B1 |
+| B4 (0.19) | The three magnetised mergers | rented cards, price first | B3 |
 | C1 | The list of 37 known uses of an upper layer made shorter (D143) | laptop | nothing |
 | C2 | A command that compares the card programs of two commits (D154), before 0.17.1 | laptop | nothing |
 | B5 | The outer edge: with the edge at 21 to 22 neither of our two conditions holds a star at rest (−0.85 % with the default one at spacing 0.5, −0.30 % with the edge at 44). Written by someone who has not read the other codes' edge | a third reader of the note, a writer | the trumpet and the orbiting pair with both conditions, before any default changes |
