@@ -44,61 +44,6 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 
 pub use crate::run::{note_resume, RESUMED_BY};
 
-/// Half-width of the first box of level `l`.
-pub(crate) fn half_width(r: &RefinedTree, l: usize) -> f64 {
-    r.levels[l][0].half_width()
-}
-
-/// The extraction radii of a `waves` observer: `radii`, else [`reach::psi4_radius`] of the coarsest level.
-pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
-    match o.keys.get("radii").and_then(|v| v.as_array()) {
-        Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
-        None => vec![reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())],
-    }
-}
-
-/// The columns of a `waves` observer: t, then the real and imaginary parts of Ψ₄'s modes (l, m) up to `l_max` at
-/// each radius.
-pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
-    let mut c = vec!["t".to_string()];
-    for rad in wave_radii(o, r) {
-        for (l, m) in crate::analysis::waveforms::mode_list(o.integer_or_default("l_max") as i64) {
-            c.push(format!("r{rad}_l{l}m{m}_re"));
-            c.push(format!("r{rad}_l{l}m{m}_im"));
-        }
-    }
-    c
-}
-
-/// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
-/// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
-/// outside the matter (the atmosphere's contribution is negligible).
-pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
-    let l_max = o.integer_or_default("l_max");
-    let nt = o.integer("n_theta").unwrap_or_else(|| crate::analysis::waveforms::default_rings(l_max));
-    crate::run::wave_marks::keep(cx, nt);
-    let mut row = vec![cx.t];
-    let mut carried = Vec::new();
-    // (a box computes once what neighbouring spheres share)
-    let radii = wave_radii(o, r);
-    for radii in radii.chunk_by(|a, b| reach::waves_level(r, *a) == reach::waves_level(r, *b)) {
-        let spheres: Vec<_> = radii.iter().map(|rad| crate::analysis::sphere::SphereQuadrature::new(*rad, nt)).collect();
-        for (sphere, psi4) in spheres.iter().zip(crate::analysis::psi4::psi4_on(&r.levels[reach::waves_level(r, radii[0])][0].grid, &spheres)) {
-            let modes = crate::analysis::waveforms::modes(sphere, &psi4, l_max as i64);
-            carried.push(crate::run::wave_marks::carried(sphere, &psi4, &modes));
-            row.extend(modes.iter().flatten());
-        }
-    }
-    let per = (row.len() - 1) / carried.len();
-    crate::run::wave_marks::look_at(cx, &carried, nt, l_max, |r, k| r[1 + k * per..][..per].iter().map(|v| v * v).sum::<f64>().sqrt());
-    row
-}
-
-/// The box of level `l` that contains `x`, else the first.
-pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
-    r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
-}
-
 /// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, or a star with `[grid] levels > 1`,
 /// a magnetised star (`[fluid.magnetic]`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
@@ -1409,7 +1354,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
 
 #[cfg(test)]
 mod tests {
-    use crate::run::systems::vacuum_tree::CommonSearch;
+    use crate::run::observers::holes::CommonSearch;
     use super::*;
 
     /// The check of an XCTS star: every solution with the rescaled sources passes, also with about four points to the radius; the other solution,
@@ -1748,7 +1693,7 @@ kappa1 = 0.02
             let rf = crate::run::runfile::parse(&text(chain_points)).unwrap();
             let t = build(&rf).unwrap();
             let l = t.levels.len() - 1;
-            let b = box_at(&t, l, [1.53, 0.03, 0.03]);
+            let b = t.levels[l].iter().position(|n| n.contains([1.53, 0.03, 0.03])).unwrap();
             let node = &t.levels[l][b];
             let (n, h) = (node.grid.n(), node.grid.h());
             let c = (n - 1) / 2;

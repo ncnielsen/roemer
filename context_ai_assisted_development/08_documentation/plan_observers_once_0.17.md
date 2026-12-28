@@ -18,7 +18,7 @@ are computed in the whole box first: 2.1 million points for the 17,000 that the 
 
 **Added on 28 December, after decision D144 on extensions** (`rebuild_extensions.md`, branch `rebuild/extensions-0.17`, section 7). Nothing is built for extensions in this step, but three things are kept possible: the matter's source is asked for
 through one function of the sampler, so that a function of the fields and their derivatives at a point can take the place of today's `MatterPoint`; the sampler always knows the box and the grid points around a place, so that it can supply first and second
-derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct `Near` of part A is renamed in part B, because the
+derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct of part A that was called `Near` is `StencilPoints` from part B on, because the
 extensions' argument has that name.
 
 ## 3. The parts, each to be merged alone, the smallest risk first
@@ -57,7 +57,7 @@ extensions' argument has that name.
 
 ### Part A, quantities on spheres (28 December)
 
-`solver/src/analysis/near.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
+`solver/src/analysis/stencil_points.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
 use it for all systems that have them. Three functions of a point moved from `analysis/psi4` below the grid, where the layers want them; two known exceptions of the layers are gone (39 to 37).
 
 | | Result | |
@@ -83,3 +83,30 @@ The first version failed on the small box: 1.56 for five spheres of 48 rings and
 Both were measured again from the start; the table shows only the last measurement.
 
 **Found on the way, not changed.** `komar_angular_momentum_z` (library only, no run uses it) gives a meaningless number on a periodic grid whose coordinates begin at a corner, because the sphere is taken about the middle. It gives the same number as before.
+
+### Part B, the sampler's boxes, places and planes (28 December)
+
+`solver/src/analysis/sampler.rs`, in the layer `measure`: a box with its level and its place (`Place`), the boxes of a run (`Sampler`), the finest box in which derivatives can be interpolated to given points, and the points that a plane or a thinned box keeps
+(`Cut`). `SystemView::sampler` hands over the boxes, the only `match` for it. Users: `cce_worldtube` and `noether` for their boxes, the search for a horizon for its places, and the 3D output of all systems for its points, which three files chose before.
+`track` reads no box, so that nothing of it changes before part C.
+
+| | Result | |
+|---|---|---|
+| O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit | **passed**, but for the continued run (part C) |
+| O2 | processor: 100 tests of the library (3D output, worldtube, horizon, Ψ₄, scalar Gauss-Bonnet, cosmology), wave spheres, extensions. Another 15 of the same filter (four long worldtube evolutions, scalar Gauss-Bonnet) had not ended after 50 minutes and were stopped. Not run for this part alone, but with part C on top: these 15, golden runs, resumed runs, emulated card | **passed** so far |
+| O4 | measured with part C | open |
+| O6 | 49 lines more, 20 of them a test | told |
+| O7 | the extension test passes unchanged | **passed** |
+
+### Part C, one observer of each kind for the Z4c family (28 December)
+
+`solver/src/run/observers/` holds one table of kinds with their columns and one observer for each: `constraints`, `adm`, `waves`, `horizon`, `track`, `psi4`, `fluid`, `magnetic` and the 3D output, for black holes on a tree, a star on one grid and a fluid on a tree. They ask the sampler for boxes, the fluid's values
+and the matter's source (`Place::source`, the one place for it). The three systems hold no observers any more.
+
+| | Result | |
+|---|---|---|
+| O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte. Eight runs (holes, boxes that adapt, boson star, vector field, three of stars, cosmology) stopped half-way by the old program and continued by the new one, against the old program's runs without a stop: 0 of 44,527,590 values differ, 42 files the same; the attributes and the checkpoint's header differ only in what names the program and the stop. Generalized harmonic, scalar Gauss-Bonnet and the wave spectrum are not among the continued runs: their observers change in part D | **passed** |
+| O2 | processor: 268 of 270 tests of the library's runs, observers and data; the other two compared the bits of Ψ₄ where it is 0/0 and the compiler had chosen another sign of "not a number" in the test's own copy. They now accept either sign, and pass; the files that the two programs write for the same run file are the same byte for byte. 19 other test programs, among them the golden runs, resumed runs, thread counts, extensions and the release regression. No digest recorded anew | **passed**; emulated card: with the merge below |
+| O6 | 152 lines more, tests included: 279 and 766 new, 893 gone | told |
+| O7 | the extension test passes unchanged; the list of the Rust interface is unchanged. In the list of the formats the attribute `horizon_centres` stands under another source file, no name changes | **passed** |
+| O4, O9 | being measured | open |

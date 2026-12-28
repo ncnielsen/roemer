@@ -14,7 +14,8 @@ use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
 use crate::run::state::{self, Saved};
 use crate::run::horizon_marks::{look_at, ReadFrom};
-use crate::run::horizon_search::{find, report, Before, Place};
+use crate::analysis::sampler::Place;
+use crate::run::horizon_search::{find, report, Before};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::runner::RunOptions;
@@ -296,7 +297,7 @@ impl Observer for HorizonObs {
         let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 3.0 * ks.mass }).min(fit);
         let z = g.to_z4c();
         // (the box is the excision's own: no other could be read)
-        let only = [Place { level: sys.observed().0, origin: g.origin, grid: &z }];
+        let only = [Place { level: sys.observed().0, index: 0, origin: g.origin, grid: &z, fluid: None }];
         let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
         let found = find(&only[0], centre, (r0, (3.0 * ks.mass).min(fit)), &before, &hs);
         if let Err(why) = found {

@@ -20,7 +20,7 @@ use crate::spacetime::oplist::{Strides, LANES, PART};
 use crate::spacetime::weyl;
 use crate::spacetime::matter_rates::{seen_by_matter, Point, Slopes, Written};
 use crate::spacetime::z4c_rates::{self, Numbers, Options, RowRates, Sources, SOURCES};
-use crate::analysis::near::Near;
+use crate::analysis::stencil_points::StencilPoints;
 use crate::analysis::sphere::SphereQuadrature;
 use rayon::prelude::*;
 
@@ -972,17 +972,17 @@ impl Z4cGrid {
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
-        self.weyl_near(&Near::cube(self.cube(), self.weyl_range()))
+        self.weyl_on(&StencilPoints::cube(self.cube(), self.weyl_range()))
     }
 
-    /// [`Self::weyl_fields`] at the points `near`; the others are not to be read.
-    pub(crate) fn weyl_near(&self, near: &Near) -> Vec<f64> {
-        weyl::of_cube(&self.data, self.stride, self.h, near, self.weyl_range())
+    /// [`Self::weyl_fields`] at `points`; the others are not to be read.
+    pub(crate) fn weyl_on(&self, points: &StencilPoints) -> Vec<f64> {
+        weyl::of_cube(&self.data, self.stride, self.h, points, self.weyl_range())
     }
 
     /// The grid points that the interpolation to `spheres` reads.
-    pub(crate) fn near(&self, spheres: &[SphereQuadrature]) -> Near {
-        Near::places(spheres.iter().flat_map(|s| s.nodes.iter().map(|q| q.x)), self.cube(), self.h).expect("sphere outside the grid")
+    pub(crate) fn stencil_points(&self, spheres: &[SphereQuadrature]) -> StencilPoints {
+        StencilPoints::places(spheres.iter().flat_map(|s| s.nodes.iter().map(|q| q.x)), self.cube(), self.h).expect("sphere outside the grid")
     }
 
     /// Where the metric lies in [`Self::raw`], for `analysis::psi4::sample_psi4`.
@@ -1044,7 +1044,7 @@ impl Z4cGrid {
     /// ∮ v_i n^i dΩ on the sphere of radius `radius` with `n_theta` rings, v from the derivatives ∂_kγ_ij (`[k][ij]`) of the physical metric.
     fn flux_through(&self, radius: f64, n_theta: usize, v: impl Fn(&[[f64; 6]; 3]) -> [f64; 3] + Sync) -> f64 {
         let sphere = [SphereQuadrature::new(radius, n_theta)];
-        let v = self.near(&sphere).values(self.interior(), |ix, iy, iz| {
+        let v = self.stencil_points(&sphere).values(self.interior(), |ix, iy, iz| {
             let b = self.base(ix, iy, iz);
             let chi = self.data[b + Z_CHI];
             // ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ²
@@ -1090,7 +1090,7 @@ impl Z4cGrid {
     /// (1/8π) ∮ f dS on the sphere of radius `radius` with `n_theta` rings; `f(point, x, |x|)` at grid points off the centre.
     fn moment_z(&self, radius: f64, n_theta: usize, f: impl Fn([usize; 3], [f64; 3], f64) -> f64 + Sync) -> f64 {
         let sphere = [SphereQuadrature::new(radius, n_theta)];
-        let f = self.near(&sphere).values(0..self.cube(), |ix, iy, iz| {
+        let f = self.stencil_points(&sphere).values(0..self.cube(), |ix, iy, iz| {
             let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
             let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
             [if r == 0.0 { 0.0 } else { f([ix, iy, iz], x, r) }]

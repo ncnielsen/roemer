@@ -1,6 +1,7 @@
 //! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
 
 use super::Env;
+use crate::analysis::sampler::Sampler;
 use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
@@ -153,6 +154,31 @@ pub enum SystemView<'a> {
     /// A system defined outside `run/` (the GH system of 0.11, `crate::spacetime::gh::run`): observers downcast it.
     Ext(&'a dyn std::any::Any),
     Cosmology(&'a crate::spacetime::cosmology::run::CosmoSystem),
+}
+
+impl<'a> SystemView<'a> {
+    /// The system's boxes; `None` for a system whose observers are its own.
+    pub(crate) fn sampler(&self) -> Option<Sampler<'a>> {
+        match *self {
+            SystemView::Tree(v) => Some(Sampler::of_tree(&v.r, v.grid_centre).with_holes(v.total_mass, v.far_metric)),
+            SystemView::Star(v) => Some(Sampler::of_star(&v.fz)),
+            SystemView::FluidTree(v) => Some(Sampler::of_stars(&v.ft, v.centre)),
+            _ => None,
+        }
+    }
+
+    /// [`Self::sampler`] of a system whose observers [`super::observers`] makes.
+    pub(crate) fn boxes(&self) -> Sampler<'a> {
+        self.sampler().expect("an observer of boxes on a system that has them")
+    }
+
+    /// The rest-mass budget's counters, of stars on refinement boxes.
+    pub(crate) fn budget(&self) -> Option<crate::hydro::fluid_budget::FluidBudget> {
+        match self {
+            SystemView::FluidTree(v) => Some(v.budget()),
+            _ => None,
+        }
+    }
 }
 
 /// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).
