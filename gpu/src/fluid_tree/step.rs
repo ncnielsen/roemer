@@ -1,5 +1,4 @@
-//! A star's step on one card: the list of [`numerical_relativity::mesh::step::matter`] carried out on the boxes of a [`GpuFluidTree`], and
-//! the order written by hand beside it as long as the two are compared. Both call the same functions.
+//! A star's step on one card: the list of [`numerical_relativity::mesh::step::matter`] carried out on the boxes of a [`GpuFluidTree`].
 //! With RAM expansion a box's arrays are on the card from `Enter` to `Leave`; a child's and its parent's while the parent takes from the child.
 
 use super::*;
@@ -96,56 +95,6 @@ impl GpuFluidTree {
             }
             Op::Release { .. } => self.let_go(l, i),
         }
-    }
-
-    /// The step of box (l, i) and all that lies in it, in the order written by hand; s0, ds: its place in the parent's step.
-    pub(super) fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> numerical_relativity::Result<()> {
-        let kids = self.children(l, i);
-        self.enter(l, i)?;
-        if self.reflux && !kids.is_empty() {
-            self.start_own(l, i)?;
-        }
-        if self.leak.is_some() {
-            let depths = if l > 0 { self.fill_depths(l, i) } else { Ok(()) };
-            depths.and_then(|_| self.take_metric(l, i)).and_then(|_| self.leak_box(l, i, dt)).map_err(|e| Error::numerics_in(l, i, format!("box ({l}, {i}), leakage: {e}")))?;
-        }
-        if self.m1.is_some() {
-            if !kids.is_empty() {
-                self.hold_radiation(l, i)?;
-            }
-            self.m1_box(l, i, dt, s0, ds).map_err(|e| Error::numerics_in(l, i, format!("box ({l}, {i}), M1: {e}")))?;
-        }
-        if !kids.is_empty() {
-            self.hold(l, i)?;
-        }
-        self.rk3_box(l, i, dt, s0, ds).map_err(|e| Error::in_box(l, i, e))?;
-        if l + 1 == self.boxes.len() {
-            self.keep_in_ring(l, i, dt)?;
-        }
-        if !kids.is_empty() {
-            self.keep(l, i)?;
-        }
-        self.leave(l, i)?;
-        for &c in &kids {
-            self.start_over(l + 1, c)?;
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, 0.5 * half as f64, 0.5)?;
-            }
-            self.couple(l + 1, c)?;
-            if !self.cowling {
-                self.hand(l + 1, c)?;
-                self.inject(l + 1, c)?;
-            }
-            self.average(l + 1, c)?;
-            if self.reflux {
-                self.correct(l + 1, c)?;
-            }
-            self.close(l + 1, c)?;
-        }
-        if !kids.is_empty() {
-            self.recover_again(l, i).map_err(|e| Error::in_box(l, i, e))?;
-        }
-        self.let_go(l, i).map_err(Into::into)
     }
 
     fn is_parent(&self, l: usize, i: usize) -> bool {
@@ -440,6 +389,3 @@ fn in_words(op: &Op, e: String) -> Error {
         _ => e.into(),
     }
 }
-
-#[cfg(all(test, feature = "emulate", not(feature = "hip")))]
-mod hand;
