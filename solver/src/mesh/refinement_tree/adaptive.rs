@@ -358,16 +358,15 @@ impl RefinedTree {
         self.levels[l][0].grid.h()
     }
 
-    /// Box (l, i)'s centre as an index of level l's lattice (the points c₀ + I·h_l, c₀ the coarsest centre).
-    fn centre_index(&self, l: usize, node: &Node) -> [i64; 3] {
-        let (c0, h) = (self.levels[0][0].origin, self.spacing(l));
-        std::array::from_fn(|a| ((node.origin[a] - c0[a]) / h).round() as i64)
+    /// `node`'s centre as an index of its level's lattice (the points c₀ + I·h_l, c₀ the coarsest centre).
+    fn centre_index(&self, node: &Node) -> [i64; 3] {
+        // (whole cells of the level above, each two of this one's)
+        node.cells.map(|c| 2 * c)
     }
 
-    /// Box `node` of level l as a cube of level l − 1's lattice.
-    fn cube_of(&self, l: usize, node: &Node) -> Cube {
-        let ci = self.centre_index(l, node);
-        Cube { c: ci.map(|v| v.div_euclid(2)), k: ((node.grid.n() - 1) / 4) as i64 }
+    /// `node` as a cube of the lattice of the level above.
+    fn cube_of(&self, node: &Node) -> Cube {
+        Cube { c: node.cells, k: ((node.grid.n() - 1) / 4) as i64 }
     }
 
     /// The points of level l − 1 that need level l over them (lattice of level l − 1): the indicator above the
@@ -382,7 +381,7 @@ impl RefinedTree {
             let g = &node.grid;
             let (n, h) = (g.n(), g.h());
             let st = g.raw().len() / n.pow(3);
-            let ci = self.centre_index(l - 1, node);
+            let ci = self.centre_index(node);
             let half = ((n - 1) / 2) as i64;
             let raw = g.raw();
             let at = |i: usize, j: usize, k: usize, f: usize| raw[((i * n + j) * n + k) * st + f];
@@ -435,7 +434,7 @@ impl RefinedTree {
         let mut cubes: Vec<Vec<Cube>> = vec![Vec::new(); n_levels];
         for l in (s.from..n_levels).rev() {
             let tags = self.tags(l, s, tagger);
-            let mut level: Vec<Cube> = if tags.is_empty() { self.levels[l].iter().map(|nd| self.cube_of(l, nd)).collect() } else { cubes_from_tags(&tags, s) };
+            let mut level: Vec<Cube> = if tags.is_empty() { self.levels[l].iter().map(|nd| self.cube_of(nd)).collect() } else { cubes_from_tags(&tags, s) };
             if l + 1 < n_levels {
                 for ch in &cubes[l + 1] {
                     let r = coarsen(needed(ch, margin));
@@ -457,7 +456,7 @@ impl RefinedTree {
                 self.levels[l - 1]
                     .iter()
                     .map(|nd| {
-                        let ci = self.centre_index(l - 1, nd);
+                        let ci = self.centre_index(nd);
                         let half = ((nd.grid.n() - 1) / 2) as i64;
                         (ci.map(|v| v - half), ci.map(|v| v + half))
                     })
@@ -504,7 +503,7 @@ impl RefinedTree {
         let (plan, clipped) = self.plan_regrid(s, tagger)?;
         let n_levels = self.levels.len();
         // the layout as lattice indices: (points, centre index, parent) per box, before and after
-        let old: Vec<Vec<(usize, [i64; 3], usize)>> = (0..n_levels).map(|l| self.levels[l].iter().map(|nd| (nd.grid.n(), self.centre_index(l, nd), nd.parent)).collect()).collect();
+        let old: Vec<Vec<(usize, [i64; 3], usize)>> = (0..n_levels).map(|l| self.levels[l].iter().map(|nd| (nd.grid.n(), self.centre_index(nd), nd.parent)).collect()).collect();
         let new: Vec<Vec<(usize, [i64; 3], usize)>> = plan.iter().map(|lv| lv.iter().map(|(c, p)| (c.points(), c.c.map(|v| 2 * v), *p)).collect()).collect();
         let boxes = |t: &Self| t.levels.iter().map(|l| l.len()).collect::<Vec<_>>();
         if old[s.from..] == new[..] {
@@ -517,12 +516,13 @@ impl RefinedTree {
             for &(n, ci, parent) in &new[l - s.from] {
                 // the parent: already rebuilt, or fixed
                 let pnode = &self.levels[l - 1][parent];
-                let pci = self.centre_index(l - 1, pnode);
+                let pci = self.centre_index(pnode);
                 if let Some(k) = old[l].iter().position(|o| o.0 == n && o.1 == ci) {
                     // an unchanged box keeps its fields, and its time history when its parent is the same box
                     let op = &old[l - 1][old[l][k].2];
                     let older = if op.0 == pnode.grid.n() && op.1 == pci { self.levels[l][k].older.clone() } else { None };
-                    nodes.push(Node { grid: self.levels[l][k].grid.clone(), origin: self.levels[l][k].origin, parent, older });
+                    let kept = &self.levels[l][k];
+                    nodes.push(Node::new(kept.grid.clone(), kept.origin, kept.cells, parent, older));
                     continue;
                 }
                 let mut g = pnode.grid.empty_box(n, h);
@@ -557,7 +557,7 @@ impl RefinedTree {
                     }
                 }
                 let origin = [c0[0] + ci[0] as f64 * h, c0[1] + ci[1] as f64 * h, c0[2] + ci[2] as f64 * h];
-                nodes.push(Node { grid: g, origin, parent, older: None });
+                nodes.push(Node::new(g, origin, ci.map(|v| v / 2), parent, None));
             }
             self.levels[l] = nodes;
         }
@@ -690,6 +690,7 @@ mod tests {
     /// stencils' margin, not overlapping on a level; every tag of level l covered by a box of level l.
     fn check_layout(t: &RefinedTree, tags: &[Vec<[i64; 3]>], from: usize) {
         t.check_fits().unwrap();
+        assert!(t.places_agree());
         for l in 1..t.levels.len() {
             let hp = t.spacing(l - 1);
             for (i, nd) in t.levels[l].iter().enumerate() {
@@ -700,7 +701,7 @@ mod tests {
                     assert!((d - d.round()).abs() < 1e-9, "level {l} box {i}: not on a parent point ({d})");
                 }
                 for (j, o) in t.levels[l].iter().enumerate().skip(i + 1) {
-                    assert!(!super::super::overlap(nd, o), "level {l}: boxes {i} and {j} overlap");
+                    assert!(!crate::mesh::place::overlap(nd.cells, nd.grid.n(), o.cells, o.grid.n()), "level {l}: boxes {i} and {j} overlap");
                 }
             }
             if l >= from {

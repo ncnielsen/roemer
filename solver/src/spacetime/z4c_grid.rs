@@ -89,6 +89,8 @@ pub struct Z4cGrid {
     boundary: Z4cBoundary,
     /// A periodic box whose coordinates count from its middle ([`Z4cGrid::set_centred`]).
     centred: bool,
+    /// Where the point 0 of the grid's coordinates lies in the run's ([`Z4cGrid::set_origin`]): for matter, which is given the place in the run's.
+    origin: [f64; 3],
     /// Fields per point: 22, or 28 with Maxwell.
     stride: usize,
     data: Vec<f64>,
@@ -109,7 +111,7 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -120,7 +122,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// Fields per point: the 22 of Z4c and the matter's.
@@ -152,7 +154,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::spacetime::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::spacetime::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
     /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
@@ -166,6 +168,7 @@ impl Z4cGrid {
         g.radpower = self.radpower;
         g.prescribed = self.prescribed;
         g.centred = self.centred;
+        g.origin = self.origin;
         g
     }
 
@@ -461,7 +464,7 @@ impl Z4cGrid {
                         alpha: u[Z_ALPHA],
                         beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
                         ktr,
-                        x,
+                        x: self.place(ix, iy, iz),
                     };
                     let se = m.stress_energy(&p);
                     (se.rho, se.s_i)
@@ -607,6 +610,18 @@ impl Z4cGrid {
 
     pub fn point(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
         [self.coord(ix), self.coord(iy), self.coord(iz)]
+    }
+
+    /// Of a box on a refinement tree: its centre in the coordinates of the run. The tree sets it wherever it places a box. The grid's own
+    /// coordinates ([`Self::point`]) stay as they are.
+    pub(crate) fn set_origin(&mut self, origin: [f64; 3]) {
+        self.origin = origin;
+    }
+
+    /// A point in the coordinates of the run.
+    fn place(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
+        let x = self.point(ix, iy, iz);
+        std::array::from_fn(|a| x[a] + self.origin[a])
     }
 
     #[inline]
@@ -901,7 +916,7 @@ impl Z4cGrid {
                 alpha: point.alpha,
                 beta: point.beta,
                 ktr: point.ktr,
-                x: [self.coord(ix), self.coord(iy), self.coord(iz)],
+                x: self.place(ix, iy, iz),
             };
             matter = m.stress_energy(&p);
             m.rhs(&p, &md, out);
@@ -1314,7 +1329,7 @@ impl Z4cGrid {
 
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        let one = Z4cBox { grid: self, origin: [0.0; 3], parent: 0, older: &mut None };
+        let one = Z4cBox { grid: self, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
         execute(Plan::one_box(), dt, &mut Z4cBoxes { levels: vec![vec![one]], join: JoinOrder::Four, params, eps_ko });
     }
 }

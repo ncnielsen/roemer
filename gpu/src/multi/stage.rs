@@ -48,6 +48,14 @@ pub(super) struct Numbers {
     pub c_acc: f64,
 }
 
+impl Numbers {
+    /// Those of stage k (0 to 3) of a step by `dt`.
+    pub fn of(equations: Equations, k: usize, dt: f64) -> Self {
+        let (stage, c_out, c_acc) = [(RkStage::First, 0.5 * dt, 0.0), (RkStage::Middle, 0.5 * dt, 2.0), (RkStage::Middle, dt, 2.0), (RkStage::Last, dt / 6.0, 1.0)][k];
+        Self { equations, stage, c_out, c_acc }
+    }
+}
+
 /// An error if a stage at `points` of a box of `n` points per side would read outside `stored`, which no card reports: inside the box
 /// the stencils reach [`HALO`] points; in its outer band (z4c.cu, `d1_axis`) 2, or the first or last five; with `newrad` a band point
 /// also takes the rate at its nearest inner point. Axis by axis, so that it costs nothing beside a launch.

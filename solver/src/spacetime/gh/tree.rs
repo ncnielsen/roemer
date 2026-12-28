@@ -11,13 +11,16 @@ use super::equations::{GhParams, NF};
 use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
 use super::grid::{GhBoundary, GhGrid, BAND};
-use crate::mesh::refinement::RESTRICT_MARGIN;
+use crate::mesh::place::{self, nearest, Cells};
+use crate::mesh::refinement::{MARGIN, RESTRICT_MARGIN};
 use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
 use crate::analysis::sphere::interpolate;
 
 /// One box.
 pub struct GhNode {
     pub grid: GhGrid,
+    /// Its centre in whole cells ([`place::Cells`]); changes together with the grid's `origin`.
+    cells: Cells,
     /// The box's parent on the next coarser level (0 on level 0).
     pub parent: usize,
     /// The parent's state at the previous parent time (quadratic time interpolation of the band).
@@ -35,6 +38,10 @@ impl GhNode {
     pub fn contains(&self, x: [f64; 3]) -> bool {
         let hw = self.half_width();
         (0..3).all(|a| (x[a] - self.grid.origin[a]).abs() <= hw + 1e-12)
+    }
+    /// The place of a child centred on `origin`, if that is a point of this box's lattice.
+    fn place_below(&self, origin: [f64; 3]) -> Option<Cells> {
+        place::read(origin, self.grid.origin, self.cells, self.grid.h())
     }
     pub fn older(&self) -> Option<&[f64]> {
         self.older.as_deref()
@@ -110,12 +117,6 @@ impl Boxes for GhBoxes<'_> {
     }
 }
 
-/// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
-/// `hp_half`, spacing `hp`) with the interpolation's margin (as `RefinedTree`).
-fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
-    d.iter().all(|x| x.abs() + hc <= hp_half - 4.0 * hp + 1e-12)
-}
-
 impl GhTree {
     /// The tree from boxes per level, coarsest first, each a cubic grid centred on its `origin`. Level 0 is one box
     /// (its boundary as given: radiative, or fixed with values set by [`Self::step_with`]); finer boxes need
@@ -132,27 +133,23 @@ impl GhTree {
                 if g.boundary() == GhBoundary::Periodic || g.dims() != [g.n(); 3] {
                     return Err("GH refinement needs cubic, non-periodic boxes".into());
                 }
-                let parent = if l == 0 {
-                    0
+                let (parent, cells) = if l == 0 {
+                    (0, [0; 3])
                 } else {
                     let up = &tree.levels[l - 1];
                     let hp = up[0].grid.h();
                     if g.n() % 4 != 1 || (g.h() * 2.0 - hp).abs() > 1e-12 * hp {
                         return Err(format!("level {l}: a box needs n ≡ 1 (mod 4) and half the spacing of level {}", l - 1));
                     }
-                    let hw = (g.n() - 1) as f64 / 2.0 * g.h();
                     let i = up
                         .iter()
-                        .position(|p| fits(hw, std::array::from_fn(|a| g.origin[a] - p.grid.origin[a]), p.half_width(), hp))
+                        .position(|p| place::fits(g.n(), nearest(p.grid.origin, g.origin, hp), p.grid.n(), MARGIN))
                         .ok_or(format!("level {l}: the box at {:?} lies in no box of level {}", g.origin, l - 1))?;
-                    let d: [f64; 3] = std::array::from_fn(|a| (g.origin[a] - up[i].grid.origin[a]) / hp);
-                    if d.iter().any(|v| (v - v.round()).abs() > 1e-9) {
-                        return Err(format!("level {l}: the box at {:?} is not centred on a point of its parent", g.origin));
-                    }
+                    let cells = up[i].place_below(g.origin).ok_or_else(|| format!("level {l}: the box at {:?} is not centred on a point of its parent", g.origin))?;
                     g.set_boundary(GhBoundary::Fixed);
-                    i
+                    (i, cells)
                 };
-                nodes.push(GhNode { grid: g, parent, older: None });
+                nodes.push(GhNode { grid: g, cells, parent, older: None });
             }
             tree.levels.push(nodes);
         }
@@ -230,6 +227,28 @@ impl GhTree {
         Ok(())
     }
 
+    /// Put box (l, i) at `origin` (a saved state's); an error if that is no point of its parent.
+    pub(crate) fn put(&mut self, l: usize, i: usize, origin: [f64; 3]) -> Result<(), String> {
+        let at = self.levels.get(l).and_then(|v| v.get(i)).ok_or("checkpoint: another layout of boxes")?;
+        let cells = match l {
+            0 => [0; 3],
+            _ => self.levels[l - 1][at.parent].place_below(origin).ok_or_else(|| format!("level {l}: the box at {origin:?} is not centred on a point of its parent"))?,
+        };
+        let node = &mut self.levels[l][i];
+        (node.grid.origin, node.cells) = (origin, cells);
+        Ok(())
+    }
+
+    /// As [`RefinedTree::places_agree`](crate::mesh::refinement_tree::RefinedTree::places_agree).
+    #[cfg(test)]
+    pub(crate) fn places_agree(&self) -> bool {
+        let centre = self.levels[0][0].grid.origin;
+        self.levels.windows(2).all(|two| {
+            let h = two[0][0].grid.h();
+            two[1].iter().all(|b| (0..3).all(|a| (b.grid.origin[a] - centre[a] - b.cells[a] as f64 * h).abs() <= 1e-3 * h))
+        })
+    }
+
     fn children(&self, l: usize, i: usize) -> Vec<usize> {
         match self.levels.get(l + 1) {
             Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
@@ -273,7 +292,7 @@ impl GhTree {
     /// Inject the child's values into the coincident parent points of the child's interior.
     pub fn restrict(parent: &mut GhGrid, child: &GhGrid) {
         let (nc, np) = (child.n(), parent.n());
-        let off: [usize; 3] = std::array::from_fn(|a| (((np - 1) / 2) as i64 + ((child.origin[a] - parent.origin[a]) / parent.h()).round() as i64 - ((nc - 1) / 4) as i64) as usize);
+        let off: [usize; 3] = place::first_point(np, nc, nearest(parent.origin, child.origin, parent.h())).map(|v| v as usize);
         let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
         for cx in (lo..nc - lo).step_by(2) {
             for cy in (lo..nc - lo).step_by(2) {
@@ -324,7 +343,7 @@ impl GhTree {
             for i in 0..self.levels[l].len() {
                 let hp = self.levels[l - 1][self.levels[l][i].parent].grid.h();
                 let o = self.levels[l][i].grid.origin;
-                let cells: [i64; 3] = std::array::from_fn(|a| ((target[a] - o[a]) / hp).round() as i64);
+                let cells = nearest(o, target, hp);
                 if cells.iter().any(|&c| c != 0) {
                     self.shift_box(l, i, cells)?;
                     moved = true;
@@ -343,17 +362,16 @@ impl GhTree {
     fn shift_box(&mut self, l: usize, i: usize, cells: [i64; 3]) -> Result<(), String> {
         let p = self.levels[l][i].parent;
         let (hp, pn, porigin) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].grid.n(), self.levels[l - 1][p].grid.origin);
-        let hp_half = self.levels[l - 1][p].half_width();
         let node = &self.levels[l][i];
         let new_origin: [f64; 3] = std::array::from_fn(|a| node.grid.origin[a] + cells[a] as f64 * hp);
-        let d: [f64; 3] = std::array::from_fn(|a| new_origin[a] - porigin[a]);
-        if !fits(node.half_width(), d, hp_half, hp) {
+        let place = place::moved(node.cells, cells);
+        if !place::fits(node.grid.n(), place::offset(place, self.levels[l - 1][p].cells), pn, MARGIN) {
             return Err(format!("a box of level {l} would leave its parent following the black hole: enlarge level {}", l - 1));
         }
         let parent = self.levels[l - 1][p].grid.raw().to_vec();
         let node = &mut self.levels[l][i];
         let old = node.grid.raw().to_vec();
-        node.grid.origin = new_origin;
+        (node.grid.origin, node.cells) = (new_origin, place);
         let n = node.grid.n();
         for ix in 0..n {
             for iy in 0..n {
@@ -383,5 +401,30 @@ impl GhTree {
     /// Whether every box is finite.
     pub fn finite(&self) -> bool {
         self.levels.iter().flatten().all(|n| n.grid.finite())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Boxes that follow a target keep their place in whole cells together with their position; a move out of the parent is refused and
+    /// changes neither; a saved position between the parent's points is refused.
+    #[test]
+    fn places_and_positions_move_together() {
+        let mut t = GhTree::nested(33, 0.8, 3, [0.3, 0.0, 0.0], GhBoundary::Radiative).unwrap();
+        for k in 1..6 {
+            assert!(t.follow_target(1, [0.3 + 0.27 * k as f64, -0.13 * k as f64, 0.0]).unwrap());
+            assert!(t.places_agree());
+        }
+        let place = (t.levels[2][0].cells, t.levels[2][0].grid.origin);
+        assert!(t.shift_box(2, 0, [9, 0, 0]).unwrap_err().contains("would leave its parent"));
+        assert_eq!(place, (t.levels[2][0].cells, t.levels[2][0].grid.origin));
+        let mut off = place.1;
+        t.put(2, 0, off).unwrap();
+        off[1] += 0.1;
+        assert!(t.put(2, 0, off).unwrap_err().contains("not centred on a point"));
+        t.levels[1][0].cells[2] += 1;
+        assert!(!t.places_agree());
     }
 }

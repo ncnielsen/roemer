@@ -620,7 +620,7 @@ fn m1_exchange_leaves_the_magnetic_energy_alone() {
     let mut f = magnetised_hot_box(10.0, |f| f.enable_m1(M1 { initial: Initial::Zero, ..Default::default() }).unwrap());
     cut_fluid_tau(&mut f, 1e-6);
     let before = min_fluid_tau(&f);
-    f.m1_box(0, 0, 0.05, None).unwrap();
+    f.neutrinos_alone(0.05);
     let after = min_fluid_tau(&f);
     let e_rad = f.radiation_total(1) + f.radiation_total(6) + f.radiation_total(11);
     println!("M1 exchange in a magnetised cell (b^2/2p = 10): min fluid tau / field tau {before:.3e} before the step, {after:.3e} after; radiation energy {e_rad:.3e}");
@@ -639,7 +639,7 @@ fn leakage_cooling_leaves_the_magnetic_energy_alone() {
     });
     cut_fluid_tau(&mut f, 1e-9);
     let before = min_fluid_tau(&f);
-    f.leak_box(0, 0, 1.0);
+    f.neutrinos_alone(1.0);
     let after = min_fluid_tau(&f);
     println!("leakage cooling in a magnetised cell (b^2/2p = 10): min fluid tau / field tau {before:.3e} before the step, {after:.3e} after");
     assert!(after >= 0.0, "{after}");
@@ -772,8 +772,7 @@ fn the_magnetised_recovery_after_the_neutrino_exchange_fails_no_more_often() {
         assert_eq!(cells.len(), 64);
         let tau0: Vec<f64> = cells.iter().map(|&p| f.fluids[0][0].u[p][4]).collect();
         match nu {
-            1 => f.m1_box(0, 0, dt, None).unwrap(),
-            2 => f.leak_box(0, 0, dt),
+            1 | 2 => f.neutrinos_alone(dt),
             _ => {}
         }
         let b = f.fluids[0][0].clone();

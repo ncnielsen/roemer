@@ -79,7 +79,7 @@ fn plans_of_random_layouts_are_right() {
         let rates = plan.ops.iter().filter(|o| matches!(o, Op::Rates { .. })).count();
         assert_eq!(rates, parents.iter().enumerate().map(|(l, p)| 4 * p.len() << l).sum::<usize>());
         // kept while the boxes lie as they did, made anew when they do not
-        let mut slot = Some(Plan { parents: parents.clone(), ops: Vec::new() });
+        let mut slot = Some(Plan { parents: parents.clone(), matter: None, ops: Vec::new() });
         assert!(Plan::kept(&mut slot, parents).ops.is_empty());
         assert_eq!(Plan::kept(&mut slot, vec![vec![0], vec![0; 4]]).ops, Plan::new(vec![vec![0], vec![0; 4]]).ops);
     }
@@ -98,7 +98,7 @@ fn every_harmful_fault_is_found() {
             if ops == right.ops {
                 return;
             }
-            let plan = Plan { parents: right.parents.clone(), ops };
+            let plan = Plan { parents: right.parents.clone(), matter: None, ops };
             planted += 1;
             let same = result(&plan).is_some_and(|r| r == expected);
             harmless += same as usize;
@@ -138,6 +138,7 @@ fn every_harmful_fault_is_found() {
                     Op::Hand { .. } => Op::Hand { b },
                     Op::Inject { .. } => Op::Inject { b },
                     Op::Release { .. } => Op::Release { b },
+                    _ => unreachable!(),
                 }));
             }
             for stage in 0..5 {

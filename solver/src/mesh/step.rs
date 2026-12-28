@@ -1,10 +1,12 @@
-//! One time step as a list of operations: Berger–Oliger with the classical Runge–Kutta scheme, on a tree of boxes or on one grid.
+//! One time step as a list of operations: Berger–Oliger on a tree of boxes or on one grid, with the classical Runge–Kutta scheme, or for a star
+//! with that of order 3 and all that matter needs besides ([`matter`]).
 //!
 //! [`Plan`] writes down what a step of the coarsest box does: which box computes what, at which stage, from which values, in which order.
 //! It is plain data and depends only on which box lies in which. [`Plan::check`] goes through it without any fields and refuses a list in
 //! which something is missing, comes twice, or is out of order or for the wrong time. `execute` carries it out on the processor for
-//! whatever implements `Boxes`: the vacuum systems of Z4c, CCZ4 and BSSN, and those of the generalized harmonic code. A card goes through
-//! the same list with its own kernels (`step.rs` of `numerical-relativity-gpu`).
+//! whatever implements `Boxes`: the vacuum systems of Z4c, CCZ4 and BSSN, those of the generalized harmonic code, and a universe. A star goes
+//! through its list in [`crate::hydro::fluid_tree`] and [`crate::hydro::fluid3d`]. A card goes through the same lists with its own kernels
+//! (`step.rs` and `fluid_tree.rs` of `numerical-relativity-gpu`).
 //!
 //! The scheme: a box takes two steps per step of its parent. Its band is filled from the parent at every stage, between the parent's values
 //! before and after the parent's step (and those one step earlier, once there are any). When it has caught up, the parent takes its values
@@ -12,6 +14,9 @@
 
 use rayon::prelude::*;
 use std::sync::LazyLock;
+
+pub mod matter;
+use matter::Matter;
 
 /// Where the stages lie in the step (the last entry: the new values).
 pub const NODES: [f64; 5] = [0.0, 0.5, 0.5, 1.0, 1.0];
@@ -48,22 +53,77 @@ pub enum Op {
     Inject { b: BoxId },
     /// Let go of what was remembered of the box.
     Release { b: BoxId },
+
+    // for matter only, in the order of a step ([`matter`])
+    /// The box's own step begins.
+    Enter { b: BoxId },
+    /// The sums of the fluxes over the box's own step start at zero.
+    Sums { b: BoxId },
+    /// The cells' metric from the spacetime.
+    Metric { b: BoxId },
+    /// The optical depths in the ghost cells, from the parent as it is now.
+    Depths { b: BoxId },
+    /// The neutrinos' leakage over the whole step: the depths, then what the matter loses.
+    Leak { b: BoxId },
+    /// Remember the neutrinos before the step, for the children.
+    HoldRadiation { b: BoxId },
+    /// The neutrinos' ghost cells for `substep` (after the last one: of the new values), at the fraction `at` of the parent's step (coarsest box: of its own).
+    RadiationGhosts { b: BoxId, substep: usize, at: f64 },
+    /// One substep of the neutrinos' transport; the last one gives the matter what they exchange.
+    Radiation { b: BoxId, substep: usize },
+    /// The closure of the new neutrinos, and their fluxes into the sums.
+    RadiationDone { b: BoxId },
+    /// Remember the values before the step, for the children.
+    Hold { b: BoxId },
+    /// The ghost cells from the parent, at the fraction `at` of the parent's step.
+    Cells { b: BoxId, at: f64 },
+    /// The fluxes of `stage` into the sums, and from the coarsest box what flows out.
+    Fluxes { b: BoxId, stage: usize },
+    /// The primitives of the new values; cells reset to the atmosphere change them.
+    Recover { b: BoxId },
+    /// A copy of a finest box, for a failure's snapshot.
+    Record { b: BoxId },
+    /// The box's own step ends.
+    Leave { b: BoxId },
+    /// The two steps of a child begin: the sums of its fluxes over them start at zero.
+    Open { b: BoxId },
+    /// The parent's cells under the box take the means of its cells.
+    Average { b: BoxId },
+    /// The parent's cells beside the box are corrected by the difference of the fluxes.
+    Correct { b: BoxId },
+    /// The parent has taken all it needs from the child.
+    Close { b: BoxId },
 }
 
 /// The list of one step of the coarsest box.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
     /// For every level and box the index of the parent on the level above; level 0 is one box.
     parents: Vec<Vec<usize>>,
+    /// The list is for a star.
+    matter: Option<Matter>,
     ops: Vec<Op>,
 }
 
 impl Plan {
     /// The list for boxes with these parents, checked.
     pub fn new(parents: Vec<Vec<usize>>) -> Self {
+        Self::of(parents, None)
+    }
+
+    /// The list for a star on boxes with these parents, checked.
+    pub fn of_matter(parents: Vec<Vec<usize>>, matter: Matter) -> Self {
+        Self::of(parents, Some(matter))
+    }
+
+    fn of(parents: Vec<Vec<usize>>, matter: Option<Matter>) -> Self {
         assert!(parents.first().is_some_and(|l| l.len() == 1), "level 0 must be exactly one box");
-        let mut plan = Self { parents, ops: Vec::new() };
-        plan.advance(BoxId { level: 0, index: 0 }, None);
+        let mut plan = Self { parents, matter, ops: Vec::new() };
+        let coarsest = BoxId { level: 0, index: 0 };
+        match matter {
+            None => plan.advance(coarsest, None),
+            Some(m) => plan.matter_step(m, coarsest, None),
+        }
         plan.check().unwrap_or_else(|e| panic!("the plan of a step is wrong: {e}"));
         plan
     }
@@ -76,10 +136,19 @@ impl Plan {
 
     /// The list in `slot` if it is for boxes that lie as `parents` say, else a new one, kept there.
     pub fn kept(slot: &mut Option<Self>, parents: Vec<Vec<usize>>) -> &Self {
-        if slot.as_ref().is_some_and(|p| p.parents != parents) {
+        Self::kept_of(slot, parents, None)
+    }
+
+    /// [`Self::kept`] for a star.
+    pub fn kept_matter(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, matter: Matter) -> &Self {
+        Self::kept_of(slot, parents, Some(matter))
+    }
+
+    fn kept_of(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, matter: Option<Matter>) -> &Self {
+        if slot.as_ref().is_some_and(|p| p.parents != parents || p.matter != matter) {
             *slot = None;
         }
-        slot.get_or_insert_with(|| Self::new(parents))
+        slot.get_or_insert_with(|| Self::of(parents, matter))
     }
 
     /// The operations in their order.
@@ -122,6 +191,9 @@ impl Plan {
     /// Go through the list and keep account of what every box holds. Err: the first operation that has not what it needs, or what the
     /// list leaves undone.
     pub fn check(&self) -> Result<(), String> {
+        if let Some(m) = self.matter {
+            return self.check_matter(m);
+        }
         // times in whole numbers: the finest box's step is 2
         let step = |level: usize| 1i64 << (self.parents.len() - level);
         let first = |level: usize| Account { earlier: if level > 0 { -step(level - 1) } else { 0 }, ..Account::default() };
@@ -207,6 +279,7 @@ impl Plan {
                 }
                 a = Account { time: a.time, earlier: a.earlier, ..Account::default() };
             }
+            _ => return Err("this belongs to a star's step"),
         }
         books[b.level][b.index] = a;
         Ok(())
@@ -219,6 +292,10 @@ impl Op {
         match *self {
             Op::Begin { b } | Op::Rates { b, .. } | Op::Combine { b, .. } | Op::Band { b, .. } | Op::Edge { b, .. } => b,
             Op::Finish { b } | Op::Keep { b } | Op::Hand { b } | Op::Inject { b } | Op::Release { b } => b,
+            Op::Enter { b } | Op::Sums { b } | Op::Metric { b } | Op::Depths { b } | Op::Leak { b } | Op::HoldRadiation { b } => b,
+            Op::RadiationGhosts { b, .. } | Op::Radiation { b, .. } | Op::RadiationDone { b } | Op::Hold { b } | Op::Cells { b, .. } => b,
+            Op::Fluxes { b, .. } | Op::Recover { b } | Op::Record { b } | Op::Leave { b } => b,
+            Op::Open { b } | Op::Average { b } | Op::Correct { b } | Op::Close { b } => b,
         }
     }
 }
@@ -298,6 +375,7 @@ pub(crate) fn execute(plan: &Plan, dt: f64, boxes: &mut impl Boxes) {
             }
             Op::Inject { .. } => boxes.inject(b),
             Op::Release { .. } => memory[b.level][b.index] = Memory::default(),
+            _ => unreachable!("the check refuses what belongs to a star's step"),
         }
     }
 }

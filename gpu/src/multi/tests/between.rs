@@ -341,12 +341,10 @@ fn what_is_left_out_between_levels_is_noticed() {
     for _ in 0..2 {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
-    let scattered = Options { pieces: Some(true), ..about(8, 2) };
-    let whole = Options { assign: by_level, ..about(41, 0) };
-    let cases = [(scattered, 3, [Nothing, RestrictedEarly, Mending, PatchesStay]), (whole, 2, [Nothing, ArrivalIn(Room::Before), ArrivalIn(Room::After), ArrivalIn(Room::Restricted)])];
-    for (options, cards, left_out) in cases.into_iter().flat_map(|(o, k, l)| l.map(|l| (o, k, l))) {
+    let options = Options { assign: by_level, ..about(41, 0) };
+    for left_out in [Nothing, ArrivalIn(Room::Before), ArrivalIn(Room::After), ArrivalIn(Room::Restricted)] {
         let mut out = two_chains(None);
-        let Some(mut b) = blocked_tree(&out, cards, options) else { return };
+        let Some(mut b) = blocked_tree(&out, 2, options) else { return };
         b.left_out = left_out;
         for _ in 0..2 {
             b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
