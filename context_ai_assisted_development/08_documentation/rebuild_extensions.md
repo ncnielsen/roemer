@@ -194,7 +194,7 @@ leaves, no place and no time in `Near` for now.
 | E8 | 49 lines; a test compares the guide's text with the file |
 | E9 | a comparison gives a mask, which `if` does not take |
 | E10 | `registry_extension.rs` and `user_matter_scalar_field.rs` pass, with the deletion of `.gpu(..)` only. The interface's list: 129 differences, recorded; what leaves is in the changelog under Breaking |
-| E11 | layers and build time: after the join with the matter equations |
+| E11 | no new exception of the layers. Build of the core crate alone, release without link-time optimisation, two threads, before (commit 40fcf4c0) and after (3c0631da) in turn on a laptop with other work on it: 115.8, 115.7, 111.9 s and 117.0, 121.4, 129.5 s; medians 115.7 and 121.4 s, **4.96 % longer, met with nothing to spare**. The compiler's own processor time: medians 199.1 and 206.1 s, 3.5 % longer. The runs of one state differ by up to 11 %, so three runs do not tell 4 % from 6 % |
 
 Part D: `exp` and `ln` are the two functions that the equation of state had, moved to the number type, so the list, the kernels and the fluid use the same. They differ from the standard library's by at most 1 unit in the last place (for ln: of the larger of 1 and |ln x|) between 10^−307 and 10^307.
 
