@@ -280,3 +280,14 @@ compares the copy with kernels by hand, and `point_functions_speed` says in each
 
 - *The criterion is not read anew.* It asks for 0.98 of the built-in model, and that is the model as the release has it. The measurements above, with both printed, answer another question: an extension's list costs nothing beside a built-in model's list.
 - *What is to be expected*, from `matter_speed` with the built-in field printed and by hand: RX 9070 XT 1.10 and 1.13, met; RTX 4090 1.045 at 65³ and 0.943 at 129³, so at 129³ **missed**. It is entered as such if the copy's own measurement says so.
+
+RX 9070 XT, commit d06e3426, 28 December: the built-in models by hand, the extension models in one text, as agreed:
+
+| | built in, by hand, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 90.049 | 81.656 | 1.103, met | 13.82 s, 16.91 s |
+| solitonic, 129³ | 82.508 | 73.073 | 1.129, met | 13.83 s, 17.17 s |
+| Proca, 65³ | 116.737 | 102.814 | 1.135, met | 14.06 s, 28.75 s |
+| Proca, 129³ | 108.584 | 94.992 | 1.143, met | 14.76 s, 29.01 s |
+
+0 of 184 million values differ, and `point_functions_give` passes there at the same commit. So E4 is met on this card by both models against the kernels by hand. The RTX 4090 is not measured at this commit yet.
