@@ -400,6 +400,8 @@ fn a_universes_step_is_the_sum_of_its_parts() {
     let by_hand = 4.0 * (m.launch(0) + m.point(0) * (n as f64).powi(3) + m.halo(0) * halo);
     assert!((one.seconds(&m) / by_hand - 1.0).abs() < 1e-12, "{} and {by_hand}", one.seconds(&m));
     m = Machine::of_saved(COSMO_FIELDS, 2);
+    // (so dear a border that two halves are the quickest cut)
+    m.cards.iter_mut().for_each(|c| c.values[3].value = 2.2);
     let two = PeriodicPlan::new(n, &Options { pieces: Some(false), ..Options::default() }, &m).unwrap();
     assert_eq!(two.spots.len(), 2);
     // (computed whole, a block waits for everything)

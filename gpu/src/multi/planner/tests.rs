@@ -38,7 +38,7 @@ fn with(cards: usize, text: &str) -> Machine {
 
 /// Two cards in two computers, 1 : 0.6, with a cable of `gb` GB/s.
 fn two_computers(gb: f64) -> Machine {
-    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 138\npoint_ns = 22.8\nhalo_point_ns = 3.7\nband_point_ns = 34.3\nouter_point_ns = 43\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
+    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 172\npoint_ns = 15.97\nhalo_point_ns = 1.3\nband_point_ns = 31.2\nouter_point_ns = 13.3\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
 }
 
 fn cards_used(levels: &[LevelPlan]) -> Vec<usize> {
@@ -415,12 +415,25 @@ fn disturbed_timings_are_right_or_distrusted() {
     }
 }
 
+/// The saved set against an RTX 4090's steps, measured on 28 December 2026 by `the_planners_marks_on_real_cards` (P-a, 1cf1c0b0).
+#[test]
+fn the_saved_set_predicts_a_real_cards_steps() {
+    let [apart, merged] = r1();
+    let one = |n: usize| boxes((1, n), (0, &[]), 1.0);
+    for (name, boxes, measured) in [("R1 apart", apart.1, 1.5093), ("R1 merged", merged.1, 4.9499), ("97³", one(97), 0.0441), ("193³", one(193), 0.3207)] {
+        let m = Machine::of_saved(22, 1);
+        let predicted = step_time(&plan(&boxes, &Options::default(), &m, true).unwrap().levels, &m);
+        println!("{name}: measured {measured:.4} s, predicted {predicted:.4} s ({:+.1} %)", 100.0 * (predicted / measured - 1.0));
+        assert!((predicted / measured - 1.0f64).abs() <= 0.15);
+    }
+}
+
 /// P-j: whose numbers a card with scattered timings gets, here or in the other computer.
 #[test]
 fn a_distrusted_card_gets_saved_numbers_or_its_smallest() {
     let card = |name: &str, scatter: f64| Set::from_text(&format!("fields = 22\n[[computer]]\n[[card]]\nname = \"{name}\"\nscatter = {scatter}\nfree_memory_gb = 7\nlaunch_us = 1000\npoint_ns = 500\nhalo_point_ns = 90\nband_point_ns = 800\nouter_point_ns = 900\n"), "x").unwrap();
     let known = "NVIDIA GeForce RTX 4090";
-    for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 13.7), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
+    for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 9.581), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
         // the second card is the other computer's: its numbers come as text
         let mut found = card("another", 1.0);
         measure::join(&mut found, Set::from_text(&card(name, scatter).to_text(), "y").unwrap());

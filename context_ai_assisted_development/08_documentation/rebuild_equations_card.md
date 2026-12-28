@@ -218,11 +218,24 @@ on it, nothing else on the card:
 | 97³ | 0.0441 s | 0.0445 s | +0.9 % |
 | 193³ | 0.3207 s | 0.3144 s | -2.0 % |
 
-The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says; until then the old ones stay.
+The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds are below.
 
-**P-c's test after that miss.** It is brought back to the criterion's words: the kernel of the timed blocks is compiled before the clock starts, as in 0.16.1, and the test checks that none is compiled while it runs. The 5 s stay. Today's miss stays on record, and P-c is **open** until the changed test has run on a real card.
+**P-c's test after that miss.** It is brought back to the criterion's words: the kernel of the timed blocks is compiled before the clock starts, as in 0.16.1, and the test checks that none is compiled while it runs. The 5 s stay. The miss of 1cf1c0b0 stays on record. **Met** on the RTX 4090 with the changed test (28 December, afternoon): 2.98 to 3.03 s in all five; P-a (+0.1, +1.1, +1.0, -1.9 %), P-d, P-h, O-d and O-e are met in the same run.
 
-**On the RX 9070 XT** (d06e3426, which contains the repair and P-c's corrected test, 28 December): P-a is met in all four cases (-0.3, +4.2, +2.7 and +3.2 %), and P-c with 2.83 to 2.84 s; P-h, O-d and O-e are met. On an RTX 4090 the corrected P-c is still open.
+**On the RX 9070 XT** (d06e3426, which contains the repair and P-c's corrected test, 28 December): P-a is met in all four cases (-0.3, +4.2, +2.7 and +3.2 %), and P-c with 2.83 to 2.84 s; P-h, O-d and O-e are met.
 
 P-d is **missed** by one number: the time of a band's point was 27.673, 27.749, 27.772, 30.613 and 30.668 ns, up to 10.4 % from the median where 10 % is allowed. The two groups are not new: d1cd073c, a version of 0.16, gave 27.791, 30.601, 30.631, 30.645 and 30.693 ns on this card on 26 December. There the median lay in the upper group, 9.3 % from the lowest number, so P-d was met. The
 values are the same; how the five fall into the two groups decides. Why there are two is not known. For the four cases of the test it does not matter: the five plans are predicted within 0.0 % of each other.
+
+**The saved speeds of the RTX 4090** (28 December, three runs of `roemer check --measure` at 8cb92dd4, nothing else on the card, the processor about half loaded). The middle value of each number is in `gpu/src/multi/machine/rtx-4090.toml`:
+
+| | Before, kernel by hand | Three measurements | Saved | Furthest from it |
+|---|---|---|---|---|
+| µs per launch | 83.0 | 103.26, 103.07, 102.74 | 103.07 | 0.32 % |
+| ns per point and stage | 13.7 | 9.581, 9.575, 9.588 | 9.581 | 0.08 % |
+| ns per border point | 2.2 | 0.7805, 0.7809, 0.7808 | 0.7808 | 0.03 % |
+| ns per band point | 20.6 | 18.705, 18.701, 18.706 | 18.705 | 0.02 % |
+| ns more at the outer boundary | 25.8 | 7.959, 7.979, 7.937 | 7.959 | 0.27 % |
+
+The numbers before came from a fit to the times of whole steps, not from the timing of a block, so the two columns do not differ by the kernel alone. What the planner's tests expect follows the file: the saved numbers in two tests, and the second card of `two_computers`, which is 0.6 times as fast. The step times of the kernel by hand (R-a in `model.rs`) are compared with the constants of that time as before; no stored time is changed. A border point now costs about a third, so the planner cuts a universe of 96³ on two cards into eight blocks instead of two halves; the test that works out two halves by hand sets the former cost of a border itself. In the guide, a universe of 512³ on six cards takes 21.2 GB on the fullest instead of 21.3.
+`the_saved_set_predicts_a_real_cards_steps` is new: with the saved set the four steps of P-a above are predicted within +0.2, +1.0, +1.0 and -2.0 %; it allows the 15 % of P-a.

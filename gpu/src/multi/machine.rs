@@ -274,12 +274,12 @@ mod tests {
         let given = Layer::new("from the run file", Set::from_text("[[card]]\n[[card]]\npoint_ns = 137\n[[link]]\nbetween = \"cards\"\ngb_per_s = 1.5\n[[computer]]\nfree_memory_gb = 8\n", "x").unwrap());
         let cards = [(0, "a".to_string()), (0, "b".to_string())];
         let m = Machine::complete(22, &cards, &[given.clone(), measured]).unwrap();
-        assert_eq!((m.point(0), m.point(1)), (13.7 * 1e-9, 137.0 * 1e-9));
+        assert_eq!((m.point(0), m.point(1)), (9.581 * 1e-9, 137.0 * 1e-9));
         assert_eq!(m.between(1, 0), (40.0 * 1e-6, 1.5e9));
-        assert_eq!((m.free_ram(0), m.launch(1)), (Some(8e9), 83.0 * 1e-6));
+        assert_eq!((m.free_ram(0), m.launch(1)), (Some(8e9), 103.07 * 1e-6));
         let lines = m.describe();
         println!("{}", lines.join("\n"));
-        assert!(lines[1].contains("137 ns per point and stage (from the run file)") && lines[1].contains("83 µs per launch (measured)"), "{lines:?}");
+        assert!(lines[1].contains("137 ns per point and stage (from the run file)") && lines[1].contains("103 µs per launch (measured)"), "{lines:?}");
         assert_eq!(Machine::complete(22, &cards, &[given]).unwrap_err(), "the planner needs free_memory_gb of card 0 (a), which is neither measured nor given in [device] machine");
     }
 }
