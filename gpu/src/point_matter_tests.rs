@@ -38,7 +38,7 @@ impl<const N: usize> PointMatter for Decaying<N> {
 
 /// Random numbers, among them χ ≤ 0, no shift, 10^−310 and 10^290. The right-hand side at every point, with both texts, against the processor; then a
 /// whole step on one card with both texts, in slabs, and in blocks on 1, 2 and 4 cards. In a step such numbers would spread over the box and leave
-/// nothing to compare: there the largest and χ < 0.1 stand in one corner only.
+/// nothing to compare: there the largest, χ < 0.1 and a metric without an inverse stand in one corner only.
 #[test]
 fn point_functions_give_the_bits_of_the_processor_everywhere() {
     if !gpu_available() {
@@ -59,6 +59,8 @@ fn point_functions_give_the_bits_of_the_processor_everywhere() {
             if [i / (n * n), (i / n) % n, i % n].iter().any(|&k| k >= 4) {
                 u[Z_CHI] = u[Z_CHI].max(0.1);
                 u.iter_mut().filter(|v| v.abs() > 1e10).for_each(|v| *v = 0.0);
+                // (else the determinant is below 0 at some points, and its root not a number)
+                [Z_GT, Z_GT + 3, Z_GT + 5].into_iter().for_each(|f| u[f] = u[f].max(0.5));
             }
         }
         start.set_radpower(Some(1.0));
