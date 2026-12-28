@@ -2639,19 +2639,20 @@ fn work_arrays_go_from_box_to_box() {
     assert_eq!((buffers_taken(), device_bytes().0), before, "a step took memory");
     assert!(gpu.boxes.iter_mut().flatten().all(|b| b.work().into_iter().flatten().all(|f| f.len() == 1)), "a box kept work arrays");
     assert_equal_mhd("two steps", &cpu, &gpu, &mut mirror);
-    // a recovery that fails on level 1, in the middle of the coarse step
+    // a lapse that is not finite on the finest level: the step stops after the coarser boxes have taken theirs
     let mut bad = frontier_tree();
-    let (n, middle) = (bad.fluids[1][0].u.len(), bad.fluids[1][0].u.len() / 2);
-    assert!(middle < n);
-    bad.fluids[1][0].u[middle] = [f64::NAN; 5];
+    let (finest, n) = (bad.tree.levels.len() - 1, bad.tree.levels[bad.tree.levels.len() - 1][0].grid.n());
+    let grid = &mut bad.tree.levels[finest][0].grid;
+    let fields = grid.raw().len() / n.pow(3);
+    grid.raw_mut()[((n / 2 * n + n / 2) * n + n / 2) * fields + numerical_relativity::spacetime::z4c::Z_ALPHA] = f64::NAN;
+    bad.fluids[finest][0].refresh_metric(&bad.tree.levels[finest][0].grid);
     gpu.upload_from(&bad).unwrap();
-    assert!(gpu.step(0.175).is_err(), "the step with a state that is not finite went on");
-    let held = device_bytes().0;
+    assert!(gpu.step(0.175).is_err(), "the step with a lapse that is not finite went on");
     gpu.upload_from(&cpu).unwrap();
     gpu.step(0.175).unwrap();
     cpu.step(0.175).unwrap();
     assert_equal_mhd("after a step that stopped", &cpu, &gpu, &mut mirror);
-    assert_eq!(device_bytes().0, held);
+    assert_eq!(device_bytes().0, before.1, "the memory is not what it was before the step that stopped");
 }
 
 /// A magnetised star on a fixed spacetime whose lapse is NaN at a point inside the excised sphere: the processor and the card
