@@ -41,9 +41,9 @@ The table was measured on RW-14 alone (`95b15c71` against `8cb11842`). After the
 
 | | State |
 |---|---|
-| M1, no bit differs | met on the emulated card for the cases above; its golden runs pass, nothing recorded anew. RX 9070 XT: met, 0 of 546 million values differ, seven cases. RTX 4090: open |
+| M1, no bit differs | met on the emulated card for the cases above; its golden runs pass, nothing recorded anew. RX 9070 XT: met, 0 of 546 million values differ, seven cases. RTX 4090: met, 0 of 546 million, seven cases |
 | M2, the bytes fall by the calculated amounts | met on the emulated card, but for the placeholders above |
-| M3, a step takes at most 1/0.98 of the time | RX 9070 XT: met in all cases. RTX 4090: open |
+| M3, a step takes at most 1/0.98 of the time | RX 9070 XT: met in all cases. RTX 4090: met in all cases, at most 1.0008 of the time |
 | M4, `roemer check` tells the need | met on the emulated card. A star with a field, a table and transported neutrinos on three levels: 253,616,056 bytes held, 253,615,156 estimated; after a merger 262,980,884 and 262,980,072. The remainder is placeholders. The test for blocks on several cards passes |
 | M5, RAM expansion | met for the case above: same bits, fewer bytes copied. At most 251.3 MB held where the plan with its table says 245.1 MB: one box is made on the card before it moves away, as before, and the test allows for one box's state |
 | M6, nothing taken during a step | met: in a coarse step after every box has stepped once, no buffer is taken, and no box keeps work arrays (`work_arrays_go_from_box_to_box`). After a step that stopped at a lapse that is not finite, the run goes on from another state with the processor's bits |
@@ -59,6 +59,18 @@ Two builds of one program take turns, both with their star on the card. OLD is `
 cargo build --release -p roemer-gpu --example star_memory        # in both worktrees
 python3 gpu/examples/star_memory.py OLD_TARGET/release/examples/star_memory NEW_TARGET/release/examples/star_memory 20
 ```
+
+**RTX 4090, 28 December 2026, 15:49, `8cb11842` against `95b15c71`: M1 and M3 met.** Memory is the driver's figure, in MB; the processor had other work, old and new steps in turn:
+
+| Case | Memory, old and new | Step, new/old | 95 % interval | Pairs |
+|---|---|---|---|---|
+| star | 4490, 3362 | 0.8691 | 0.8685-0.8700 | 50 |
+| magnetic field | 4928, 3733 | 0.8957 | 0.8941-0.8962 | 40 |
+| leakage | 4758, 3597 | 0.9191 | 0.9180-0.9199 | 32 |
+| transported neutrinos | 6201, 5039 | 0.9655 | 0.9648-0.9658 | 16 |
+| fixed | 1382, 1348 | 1.0008 | 1.0003-1.0014 | 106 |
+| one grid | 4454, 3930 | 0.8477 | 0.8467-0.8491 | 66 |
+| RAM expansion | 1845, 1923 | 0.8839 | 0.8834-0.8840 | 16 |
 
 **RX 9070 XT, 28 December 2026, 08:32, `8cb11842` against `95b15c71`: M1 and M3 met.** Memory is the driver's figure after four steps, in MB:
 
