@@ -1,0 +1,120 @@
+# The merger of two neutron stars beside another code: draft plan for 0.18 (B3)
+
+28 December 2026. **A draft on paper: nothing has run, nothing is queued, nothing is rented.** It becomes binding when the Author agrees; its criteria are then not changed. Rules: a failed result is first compared with another code on two spacings (D121), coarse first; criteria before runs; no mark of check 7 moves.
+
+## 1. In short
+- **The problem stays the same:** LORENE's binary `G2_I14vs14_D4R33_45km`, the one of check 7. We have its start data, and two other codes have published it.
+- **Step 1, ours against the published curves:** two spacings that differ in nothing else, 0.5 and 0.375, with today's program and with the new way of the fluid's metric (D125). About 11 hours of the RTX 4090, no rental.
+- **Step 2, only if step 1 says so:** GR-Athena++ run by ourselves on the same two spacings, about 3 to 10 days of iconia's processor.
+- **Why not the other code first?** It is published on this very problem at three spacings (Cook et al. 2023, arXiv:2311.04989), beside a second code. What the papers do not hold is where in space two runs part. That needs our own run, and only if ours is found to be wrong.
+
+## 2. What is known
+| Merger time, ms | 0.375 (N = 64) | 0.25 (N = 96) | 0.1875 (N = 128) | limit |
+|---|---|---|---|---|
+| GR-Athena++, published | 7.285 | 7.643 | 7.732 | 7.80 (3rd order) to 7.85 (2nd) |
+| Roemer 0.9, grids that differ in more than the spacing | 7.98 to 8.01 | 8.07 | 7.92 | none: no order |
+
+- BAM, published at one spacing near ours: 7.827 ms with WENO-Z, but 8.479 with its entropy-limited scheme. So codes scatter by more than a millisecond at such spacings, and 7.83 is the best guess, not a certainty.
+- **At 0.375 the published GR-Athena++ is 0.54 ms from its own limit, ours about 0.16.** So at equal spacing it is no more accurate than we are here. It can show whether an error falls, not what the right time is; that comes from its limit and from BAM.
+- The clean series of `plan_series.md` **was never run**: N = 64 was started by accident on 24 December and stopped after five minutes. E6 and E7 (D83, `miss/PLAN.md`, amendment 6) were approved and never run either.
+- Refuted: that the outer levels' spacing makes the scatter (E1, E2). Found at 0.75: the merger comes 0.26 ms later with the shift's damping η = 0.25 than with 0.05, though η is a choice of coordinates.
+
+## 3. Step 1: ours, on the RTX 4090
+**Four runs**, one program (one commit of 0.18, noted), LORENE's data, WENO-Z, HLLC, dissipation 0.5, κ₁ = 0.02, η = 0.25, atmosphere with `keep_density`, to t = 2808; as `runs/series_014_n64.toml`.
+
+| | S48 | S64 |
+|---|---|---|
+| finest spacing / outermost | 0.5 / 32 | 0.375 / 24 |
+| levels | 7 | 7 |
+| points: outer levels, common region, star box | 65³, 61³, 45³ | 89³, 81³, 57³ |
+| half-widths of the same | 1024, 30, 11.0 | 1056, 30, 10.5 |
+| fluid's metric | today's; from the points | today's; from the points |
+| hours each | about 1.3 | 4.0 |
+
+- The number of points must be 1 more than a multiple of 4, so S48's outer edge and star boxes differ from S64's by 3 and 5 per cent. This is said beside every result.
+- **Why not 0.75 or 0.25:** at 0.75 the coarsest step gives η Δt = 3, which is refused (at most 2); 0.25 needs 45.9 GB. S64 needs 13.7 GB, S48 less.
+- Order: S48 with both ways, read; then S64 with both ways.
+- Beside them, unchanged and with their own rules: **E6 and E7**, 6 to 8 hours. They say whether the 0.26 ms from η fall with the spacing.
+
+**Read** by `tools/merger_marks.py` as it stands: r = 400, record cut at t = 2800, its last 150 faded. Beside it r = 200, the phase of the wave against the published curves (`miss/cook_curves.json`), aligned at 1.5 ms, and the rest mass.
+
+**The reference** is 7.83 ms, with 7.78 and 7.88 as its ends: it covers both limits and BAM with WENO-Z, not BAM's other scheme. e = our time less the reference. F = |e(0.5)| / |e(0.375)|. A second-order error gives F = 1.78, order 1.5 gives 1.54, order 0.5 gives 1.15.
+
+| Word, for each of the two ways | If, with all three references |
+|---|---|
+| **approaches** | F ≥ 1.54, and e has the same sign on both spacings; or \|e\| ≤ 0.10 ms on both |
+| **does not approach** | F ≤ 1.15 |
+| **not decided** | anything else; or r = 200 and r = 400 give another word; or the time moves by more than 0.05 ms between record ends at 2600, 2700 and 2800 |
+
+**The new way helps** if it approaches and |e(0.375)| is smaller than today's by more than 0.05 ms; **harms** if larger by more than 0.05 ms; else **no difference shown**.
+
+**What follows**
+
+| Word | Next |
+|---|---|
+| approaches | the old scatter came from the old grids and builds. N = 96 and 128 on a rented card are proposed to the Author with a price. Step 2 is not needed |
+| does not approach | step 2. No suspect is named before it |
+| not decided | the Author gets both choices, step 2 or a rented N = 96, with their costs |
+
+Two spacings give one order and no proof that it holds. A pass here is not a pass of check 7: its marks need N = 128.
+
+## 4. Step 2: GR-Athena++ on iconia's processor
+**Why this code:** it reads LORENE's data itself, it is published on this binary, and it is built and known here (f534ca0f). It is also the code of the comparison for the fluid's metric.
+Not chosen: the Einstein Toolkit (our build has no reader of LORENE's data; as slow), AthenaK (has a reader and runs on cards; would need the RTX 4090 and a build and trial first. **It is the way to turn to if the processor's time is too long**).
+
+**Grid:** finest boxes fixed, over both stars; 7 levels of refinement; edge at 1536; half of space (mirror); blocks of 6 on a side, so every spacing has the same blocks. Cell centres (`-z_cx`): with vertices, as in its paper, stars lost rest mass in our trials. So **this is not exactly the published program.**
+
+| Run | Settings | Spacing | Blocks × cells | Cell updates to t = 2496 | Hours at 5·10⁵ a second (7 to 3.5) |
+|---|---|---|---|---|---|
+| A1 | ours: η = 0.25, HLLE, our floor | 0.5 | 2132 × 12³ | 7.4·10¹⁰ | 41 (29 to 58) |
+| A2 | its own: η = 0.667, LLF, its floor | 0.5 | 2132 × 12³ | 7.4·10¹⁰ | 41 (29 to 58) |
+| A3 | its own | 0.375 | 2132 × 16³ | 2.3·10¹¹ | 129 (92 to 185) |
+| A4 | ours, **only if** A1 and A2 differ by more than 0.10 ms, and after a new question | 0.375 | 2132 × 16³ | 2.3·10¹¹ | 129 (92 to 185) |
+
+The number of blocks is counted on paper from its rules of refinement. The speeds are guessed from our earlier runs: 7·10⁵ a second for two holes, 2.8 to 4.3·10⁵ for the star on two levels with small blocks, scaled from 8 threads to 16. Memory perhaps 50 GB for A3, a guess.
+**First a trial of a few steps** (under an hour): is the grid accepted, are masses those of the data (rest mass 3.250, M_ADM 2.998), what are speed and memory? If A1 to A3 then need more than 10 days, nothing starts and the Author is asked.
+
+**Read** as in step 1, but at r = 200 and with the record cut at 2496. Shorter records do not do: on our old runs the time moves by up to 0.4 ms at r = 200 if they end at 2000 to 2100, by up to 0.03 ms between 2300 and 2800. The three ends of section 3 are here 2300, 2400 and 2496. Ours is read again in the same way. For the place: density, lapse and χ in the orbital plane every 24, in both.
+
+**Rules**
+1. **Control:** A3 within 0.15 ms of the published 7.285. If not, it is a different program from the published one, and its numbers stand for themselves; this is reported first.
+2. **Does its error fall?** The words of section 3.
+
+| Theirs (A2, A3) | It means |
+|---|---|
+| approaches | the fault is ours. Where and when the two part is read next |
+| does not approach | on these grids neither does; ours is not shown to be wrong, and a finer pair on a card is needed |
+| not decided | no conclusion |
+
+3. **When they part:** the first retarded time after 1.5 ms from which the two waves' phases differ, for 0.5 ms or longer, by more than 0.05 rad **and** more than twice the difference between A2 and A3. **Where:** by a rule of its own, written and committed before the planes are compared. Only then may a suspect be named (D121).
+
+## 5. Stopping rules
+- Each run once. No setting is tuned after a result is seen. A run that stops with an error is reported so; only a failure of the machine allows going on from a saved state.
+- After S48: if the merger is not between 7.0 and 9.5 ms, S64 waits and the run is looked at.
+- After A1 and A2: if either merges before 5.5 ms or not at all by the end, 0.5 is too coarse for that code. A3 is not started, and the Author is asked.
+- Watchdogs: S48 4 h, S64 10 h, A1 and A2 80 h, A3 220 h. Saved states every 2 hours.
+
+## 6. Predictions
+- **Ours, today's way:** S64 7.98 ± 0.05 ms. S48 I do not know; my earlier predictions about these runs were wrong three times. 8.1 to 8.25 would be orders 2 to 3.
+- **The new way:** later or earlier by less than 0.1 ms at 0.375.
+- **Theirs:** A3 7.2 to 7.4 ms; at 0.5 about 6.6 (3rd order) to 6.9 (2nd), so *approaches*.
+
+## 7. Cost
+| | RTX 4090 | iconia's processor | Rental |
+|---|---|---|---|
+| Step 1 | about 11 h (E6, E7: 6 to 8 h more) | under an hour (LORENE's values for S48) | none |
+| Step 2 | none | about 9 days for A1 to A3 (6 to 13) | none |
+| A4, if asked for | none | about 5 days (4 to 8) | none |
+| N = 96 and 128 (not in this plan) | not possible | – | `plan_series.md`: 48 GB and 141 GB cards; price asked first |
+
+Hours of the card are measured on program 0.9 (S64) or scaled from it (S48) and will be measured again.
+
+## 8. Before the first run
+- The run files, a judge for the words of section 3 and a figure (D40) are committed, the judge tried on the old runs, whose answers are known.
+- The new way of the fluid's metric is in the program, on the card too.
+- Step 2: its LORENE reader is built against the LORENE we have. Reading that part of the code is entered in the clean-room list; who reads it writes none of ours.
+- The published waveform BAM:0027 of the CoRe database is tried again; on 16 December the server did not answer. If it comes, it stands beside the digitised curve and changes no rule.
+
+## 9. For the Author
+1. Step 1 before step 2, as recommended here, or both at once?
+2. Step 2 takes the processor for more than a week. If it is needed: iconia, or AthenaK on the card?
