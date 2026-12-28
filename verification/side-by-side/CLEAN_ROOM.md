@@ -27,6 +27,7 @@ Taken from the session's own record of its commands on 24 December (local time),
 | 25 Dec, 22:15 | `src/z4c/calculate_weyl_scalars.cpp`: some ten single lines of a search (a constant, the norms of the tetrad, two sums); `wave_extract.cpp`: single lines and lines 20–40 | **a few lines of search results** |
 | 26 Dec, 17:40 | **`src/z4c/boundary_conditions.cpp`, the whole file; `src/comm/physical_bcs.cpp`: the extrapolation into the ghost cells and which kind of edge uses which; the call in the task list**, for [notes/outer-edge.md](notes/outer-edge.md) | **read** |
 | 27 Dec, 01:07 | for [the orbiting binary](orbiting-binary/PLAN.md): `src/z4c/z4c_amr.cpp`, lines 1–330 and 440–747 (which blocks are refined, by distance from a hole or by an estimate of the error); a few lines of `z4c_two_punctures.cpp` and `mesh_standard_refinement.cpp` that call it; settings of its two-hole examples | **read** |
+| 28 Dec, 23:29 | `src/pgen/gr_Lorene_bns.cpp`, for the draft plan of the neutron-star merger: names of its settings and build switches, lines 125–150 (units of the start data, a comment on the seed field); options of `configure.py` | names, and some 25 lines **read** |
 | 25 Dec, 22:15 | names of the settings of `ahf.cpp`, the triggers and the kinds of edge | names |
 
 TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
