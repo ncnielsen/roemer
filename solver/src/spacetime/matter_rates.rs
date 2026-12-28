@@ -111,10 +111,10 @@ impl Written {
         (name, [a.to_bits(), b.to_bits()])
     }
 
-    /// Whether a card's kernels are printed with this model in the spacetime's equations. Proca's 44 fields in one text make AMD's compiler take
-    /// twice as long, and in two texts a step is slower than with the functions by hand; those are used.
+    /// Whether a card's kernels are printed with this model in the spacetime's equations. The others keep their functions by hand: with a printed
+    /// kernel a step was slower on at least one kind of card, or the compiler took too long, or (the scalar field) it was not timed.
     pub fn printed_on_cards(&self) -> bool {
-        !matches!(self, Self::ProcaField { .. })
+        !matches!(self, Self::MaxwellCleaning { .. } | Self::ScalarField | Self::ComplexScalarField(_) | Self::ProcaField { .. })
     }
 
     /// Name and parameters in one line, for the text of a card's kernels.
