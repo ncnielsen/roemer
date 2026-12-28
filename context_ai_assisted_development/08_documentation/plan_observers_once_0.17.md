@@ -94,7 +94,7 @@ Both were measured again from the start; the table shows only the last measureme
 |---|---|---|
 | O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit | **passed**, but for the continued run (part C) |
 | O2 | processor: 100 tests of the library (3D output, worldtube, horizon, Ψ₄, scalar Gauss-Bonnet, cosmology), wave spheres, extensions. Another 15 of the same filter (four long worldtube evolutions, scalar Gauss-Bonnet) had not ended after 50 minutes and were stopped. Not run for this part alone, but with part C on top: these 15, golden runs, resumed runs, emulated card | **passed** so far |
-| O4 | measured with part C | open |
+| O4 | `cce_worldtube` and the 3D output are measured with part C. `noether` is not measured: it asks another function for the same boxes | see there |
 | O6 | 49 lines more, 20 of them a test | told |
 | O7 | the extension test passes unchanged | **passed** |
 
@@ -109,4 +109,28 @@ and the matter's source (`Place::source`, the one place for it). The three syste
 | O2 | processor: 268 of 270 tests of the library's runs, observers and data; the other two compared the bits of Ψ₄ where it is 0/0 and the compiler had chosen another sign of "not a number" in the test's own copy. They now accept either sign, and pass; the files that the two programs write for the same run file are the same byte for byte. 19 other test programs, among them the golden runs, resumed runs, thread counts, extensions and the release regression. No digest recorded anew | **passed**; emulated card: with the merge below |
 | O6 | 152 lines more, tests included: 279 and 766 new, 893 gone | told |
 | O7 | the extension test passes unchanged; the list of the Rust interface is unchanged. In the list of the formats the attribute `horizon_centres` stands under another source file, no name changes | **passed** |
-| O4, O9 | being measured | open |
+| O4 | see below: of 40 medians (20 series, two sizes; `track` apart) 38 are at most 1.02 at the first measurement, one more when repeated (`cce_worldtube`), and one is not: the plane of a star's density and velocity, 1.037. `track` is slower by about 0.02 µs | **not met** for the plane and `track`, met for the rest |
+| O9 | three levels of 97 points, part B against part C in turns, 3 pairs: medians 1770.0 and 1770.9 MB, single runs 1769 to 1776 MB | 0.05 % more, less than runs of one program differ among themselves; **as written, not met** |
+
+**Speed.** Laptop, 2 threads, load 5 to 9 from other work, builds without link-time optimization. A first measurement, whole programs in turns, scattered by up to a factor of 2 and was given up after 9 pairs; its values are not used. In the second both programs stay in memory and are asked for one observation of one kind in turns, old
+and new alternately first, so that the two values of a pair lie at most seconds apart; processor time, 15 pairs, up to 45 while the 95 % interval of the median contains 1.02. At 97 points the 3D output was asked without the norm of the constraints, which `constraints` measures. Ratios new/old, for an output of every kind of `constraints`, `adm`, `waves`, `psi4`, `horizon`, `fluid`,
+`cce_worldtube` and the 3D output:
+
+| Kind | Holes, three levels, 33 / 97 | One star, 33 / 97 | Star on two levels, 33 / 97 |
+|---|---|---|---|
+| `constraints` | 0.998 / 1.003 | 0.989 / 0.990 | 1.000 / 1.000 |
+| `adm` | 0.38 / 0.06 | 0.40 / 0.06 | 0.40 / 0.06 |
+| `waves` | 0.94 / 0.36 | | 0.94 / 0.36 |
+| `psi4` | 0.91 / 0.38 | | |
+| `horizon` | 1.003 / 0.997 | 0.999 / 1.012 | 1.001 / 1.018 |
+| `cce_worldtube` | 0.981 / 1.058, see below | | |
+| `fluid` | | 1.006 / 0.994 | 0.90 / 0.93 |
+| 3D output, a plane: lapse, χ, H, Ψ₄ | 1.002 / 0.990 | 1.001 / 0.986 | 0.988 / 0.43 |
+| 3D output, a plane: ρ, velocity, H | | 0.991 / **1.037** | 0.994 / 0.495 |
+
+`cce_worldtube` at 97 points gave 1.058 [1.040, 1.069] in one pair of processes. The function that takes this time is the same text in both programs, so it was repeated with new processes, eight pairs of old and new and eight of a program against itself: old against new 0.994 to 1.004 and, with the roles exchanged, 0.981 to 1.005; a program against itself 0.973 to 1.008. Where a process's memory
+lies changes the time by some per cent.
+
+The plane of a star's density and velocity was repeated in new processes: 1.06, 1.05 and 0.71, and with the fluid's values read without asking each time whether they are borrowed 1.01, 1.03, 1.07 and 1.06. That change made no difference (0.988 [0.974, 1.014] against the program without it) and was taken back. So it is slower by about 0.1 to 0.4 ms of 3 to 8 ms for each file. The cause is not found.
+
+`track` copies the positions twice, 0.05 µs before and about 0.07 µs now, below what the clock resolves well.
