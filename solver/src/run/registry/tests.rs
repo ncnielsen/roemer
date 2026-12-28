@@ -26,7 +26,7 @@ fn the_builtin_pieces() {
     assert_eq!(r.observer_kinds(), ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether", "neutrinos", "flrw", "gw_spectrum", "cce_worldtube"]);
     for kind in ["boson_star", "proca_star"] {
         let e = r.initial_data_entry(kind).unwrap();
-        assert!(e.build.is_some() && e.gpu, "{kind}");
+        assert!(e.build.is_some(), "{kind}");
     }
     assert_eq!(r.observer_entry("noether").unwrap().requires, ["boson_star", "proca_star"]);
     assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka_hole", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
@@ -35,7 +35,7 @@ fn the_builtin_pieces() {
         assert_eq!(r.initial_data_entry(kind).unwrap().systems, [SystemKind::Cosmology], "{kind}");
     }
     let n = r.section_entry("neutrinos").unwrap();
-    assert!(n.build.is_some() && n.gpu && n.systems == [SystemKind::FluidTree]);
+    assert!(n.build.is_some() && n.systems == [SystemKind::FluidTree]);
     assert_eq!(r.observer_entry("neutrinos").unwrap().requires, ["[neutrinos]"]);
 }
 
@@ -81,7 +81,7 @@ fn dust(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
     }
 }
 const DUST_KEYS: &[KeySpec] = &[KeySpec::new("amount", KeyType::Number).doc("how much")];
-const DUST: InitialDataEntry = InitialDataEntry { kind: "dust", keys: DUST_KEYS, systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "toy", build: Some(dust) };
+const DUST: InitialDataEntry = InitialDataEntry { kind: "dust", keys: DUST_KEYS, systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "toy", build: Some(dust) };
 
 fn with_dust(owner: &'static str) -> Registry {
     let mut r = Registry::builtin().clone();
@@ -100,7 +100,7 @@ fn a_name_taken_twice_is_an_error() {
     fn none(_: &toml::Table) -> crate::Result<Box<dyn Physics>> {
         Err("not built".into())
     }
-    let light = |table: &'static str| SectionEntry { table, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(none) };
+    let light = |table: &'static str| SectionEntry { table, keys: &[], systems: &[SystemKind::VacuumTree], doc: "", build: Some(none), matter: None };
     let watch = ObserverEntry { kind: "adm", keys: &[], systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(|_| Err("not built".into())) };
     r.as_owner("ext_b", |r| {
         r.initial_data(DUST)?;
@@ -139,9 +139,8 @@ fn an_extension_kind_parses_with_its_registry_only() {
     assert!(e.contains("amount must be a number"), "{e}");
     let e = parse_with(&text.replace("2.0", "-1.0"), &r).unwrap_err();
     assert_eq!(e, "[initial_data] ext_a:dust: amount = -1: use a non-negative amount");
-    // no GPU unless the entry says so
-    let e = parse_with(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), &r).unwrap_err();
-    assert!(e.contains("run on the processor only"), "{e}");
+    // data are made on the processor, whatever evolves them
+    assert!(parse_with(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), &r).unwrap().device.is_gpu());
     // the description and the boxes (chains around its objects)
     assert!(r.describe(&rf).contains("; initial data: flat space, by an extension"), "{}", r.describe(&rf));
     let chains = parse_with(&text.replace("points = 17", "points = 17\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 17"), &r).unwrap();
@@ -315,7 +314,7 @@ fn an_extensions_errors_keep_their_kind() {
     }
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| {
-        r.initial_data(InitialDataEntry { kind: "fails", keys: KEYS, systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "", build: Some(data) })?;
+        r.initial_data(InitialDataEntry { kind: "fails", keys: KEYS, systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "", build: Some(data) })?;
         r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })
     })
     .unwrap();

@@ -131,7 +131,7 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // including KO dissipation, written to rv[0..nf)
 // ---- matter interface (the Rust trait numerical_relativity::matter::Matter) ----
 // The host prepends `#define MATTER_NF k` and appends the matter model's device
-// functions (Maxwell's by default; see gpu::GpuMatter).
+// functions (Maxwell's by default; see GpuMatter in lib.rs), or, with MATTER_LISTED, its matter_radiative alone.
 #ifndef MATTER_NF
 #define MATTER_NF 6
 #endif
@@ -158,6 +158,7 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 #define STORED_STRIDES(b, n) {(long long)b.ny * b.nz, (long long)b.nz, 1}
 #endif
 #ifdef Z4C_STAGES  // a program with one of the kernels below that need the rates (stages.rs)
+#ifndef MATTER_LISTED  // (a model of point functions is printed, and has none here)
 // The metric and the matter at a point as the matter's functions take them; into x the stress-energy (rho, S_i, S_ij, S), and after it the
 // rates of the matter's fields. chi_floor as in z4c_rhs_point.
 __device__ void matter_at_point(const double* __restrict__ u, long long npts, long long p, const long long* S, int ix, int iy, int iz, int n, int nm, double h, double chi_floor, double* x) {
@@ -196,6 +197,7 @@ __device__ void matter_at_point(const double* __restrict__ u, long long npts, lo
     matter_rhs(&mp, &md, x + 11);
 #undef Q
 }
+#endif
 
 // The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
 // equations as they are written once (numerical_relativity::spacetime::card), which the host appends. The options of the run are fixed in it.

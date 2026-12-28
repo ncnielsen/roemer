@@ -106,6 +106,8 @@ impl Lines {
                     Node::Neg(a) => Node::Neg(to(a)),
                     Node::Sqrt(a) => Node::Sqrt(to(a)),
                     Node::Abs(a) => Node::Abs(to(a)),
+                    Node::Exp(a) => Node::Exp(to(a)),
+                    Node::Ln(a) => Node::Ln(to(a)),
                     Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
                     n => n,
                 }),
@@ -239,6 +241,7 @@ impl Lines {
         let uses = self.uses();
         let cost = |l: &Line| match l {
             Line::Node(Node::Bin(Bin::Div, ..) | Node::Sqrt(_)) | Line::Inverse(_) => 8,
+            Line::Node(Node::Exp(_) | Node::Ln(_)) => 60,
             Line::Node(Node::Bin(Bin::Or, ..)) => 0,
             Line::Node(Node::Bin(..)) | Line::Scaled(..) => 1,
             Line::Quotient(..) => 3,
@@ -489,6 +492,38 @@ __device__ __forceinline__ double quotient(double x, double y, double z) {
 }
 "#;
 
+/// [`exp`](crate::spacetime::real::exp) and [`ln_of_any`](crate::spacetime::real::ln_of_any) for cards, line by line: for a text that calls them.
+pub const OWN_FUNCTIONS: &str = r#"
+__device__ __forceinline__ double own_exp(double y) {
+    if (y < -708.0) return 0.0;
+    if (y > 709.0) return __longlong_as_double(0x7ff0000000000000LL);
+    double k = round(y * 1.4426950408889634);
+    double r = (y - k * 0.6931471803691238) - k * 1.9082149292705877e-10;
+    double acc = 1.0;
+    for (int i = 17; i >= 1; i--) acc = 1.0 + r * acc / (double)i;
+    return acc * __longlong_as_double(((long long)k + 1023) << 52);
+}
+__device__ __forceinline__ double own_ln(double x) {
+    if (!(x >= 2.2250738585072014e-308 && x < __longlong_as_double(0x7ff0000000000000LL))) {
+        if (x >= 0.0) return __longlong_as_double(x > 1.0 ? 0x7ff0000000000000LL : (long long)0xfff0000000000000ULL);
+        return __longlong_as_double(0x7ff8000000000000LL);
+    }
+    long long bits = __double_as_longlong(x);
+    long long e = ((bits >> 52) & 0x7ff) - 1023;
+    double m = __longlong_as_double((bits & 0x000fffffffffffffLL) | 0x3ff0000000000000LL);
+    if (m > 1.4142135623730951) {
+        m *= 0.5;
+        e += 1;
+    }
+    double s = (m - 1.0) / (m + 1.0);
+    double t = s * s;
+    double poly = 1.0 / 25.0;
+    for (int k = 11; k >= 0; k--) poly = poly * t + 1.0 / (double)(2 * k + 1);
+    double ef = (double)e;
+    return ef * 0.6931471803691238 + (2.0 * s * poly + ef * 1.9082149292705877e-10);
+}
+"#;
+
 impl OpList {
     /// The record as statements that read the fields at `f<number>[offset]`, with the offsets of the neighbours along x and y in `sx`, `sy`, and
     /// write `rv[number of the output]`.
@@ -550,6 +585,8 @@ fn expression(l: &Lines, i: u32, name: &dyn Fn(u32) -> String, again: &str) -> S
             }
             Node::Sqrt(a) => format!("sqrt({})", name(a)),
             Node::Abs(a) => format!("fabs({})", name(a)),
+            Node::Exp(a) => format!("own_exp({})", name(a)),
+            Node::Ln(a) => format!("own_ln({})", name(a)),
             Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
             Node::Const(_) | Node::Param(_) | Node::Neg(_) => unreachable!("written where it is used"),
         },

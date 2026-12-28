@@ -9,7 +9,7 @@
 //! The fundamental fields ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
 //! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
 //! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
-//! their matter lives in the core crates, where the GPU crate's `builtin_gpu_matter` knows it, and every program, the
+//! every program, the
 //! Python module and `roemer cluster` should read these files without a list of extensions.
 
 use super::table::*;
@@ -22,7 +22,7 @@ const VACUUM: &[SystemKind] = &[VacuumTree];
 const FLUIDS: &[SystemKind] = &[PointStar, FluidTree];
 
 fn sections(r: &mut Registry) -> Result<(), String> {
-    let s = |table, keys, systems, doc| SectionEntry { table, keys, systems, gpu: true, doc, build: None };
+    let s = |table, keys, systems, doc| SectionEntry { table, keys, systems, doc, build: None, matter: None };
     r.section(s("grid", GRID, ALL, "the boxes"))?;
     r.section(s("initial_data", ID_TABLE, ALL, "the initial data (kind and its keys)"))?;
     r.section(s("boundary", BOUNDARY, ALL, "the outer edge"))?;
@@ -36,38 +36,34 @@ fn sections(r: &mut Registry) -> Result<(), String> {
 }
 
 fn initial_data(r: &mut Registry) -> Result<(), String> {
-    let d = |kind, keys, systems, gpu, doc| {
+    let d = |kind, keys, systems, doc| {
         let start = if kind == "xcts" || kind == "lorene" { Start::Data } else if systems == VACUUM { Start::Chosen } else { Start::Own };
-        InitialDataEntry { kind, keys, systems, gpu, start, doc, build: None }
+        InitialDataEntry { kind, keys, systems, start, doc, build: None }
     };
-    r.initial_data(d("flat", &[], VACUUM, true, "flat space"))?;
+    r.initial_data(d("flat", &[], VACUUM, "flat space"))?;
     r.initial_data(d(
         "punctures",
         PUNCTURES,
         VACUUM,
-        true,
         "black holes as punctures (Brill–Lindquist or Bowen–York)",
     ))?;
     r.initial_data(d(
         "tov",
         TOV,
         FLUIDS,
-        true,
         "a TOV star",
     ))?;
-    r.initial_data(d("stars", STARS, &[FluidTree], true, "moving TOV stars, superposed"))?;
+    r.initial_data(d("stars", STARS, &[FluidTree], "moving TOV stars, superposed"))?;
     r.initial_data(d(
         "xcts",
         XCTS,
         ALL,
-        true,
         "extended conformal thin sandwich: black holes or a star",
     ))?;
     Ok(r.initial_data(d(
         "lorene",
         LORENE,
         FLUIDS,
-        true,
         "a binary neutron star imported from LORENE",
     ))?)
 }
@@ -98,10 +94,10 @@ fn of_system(system: &'static [SystemKind], tables: &Pieces, data: &Pieces, obse
     let mut r = Registry::empty();
     let mut all = || {
         for &(table, keys, doc) in tables {
-            r.section(SectionEntry { table, keys, systems: system, gpu: true, doc, build: None })?;
+            r.section(SectionEntry { table, keys, systems: system, doc, build: None, matter: None })?;
         }
         for &(kind, keys, doc) in data {
-            r.initial_data(InitialDataEntry { kind, keys, systems: system, gpu: true, start: Start::Own, doc, build: None })?;
+            r.initial_data(InitialDataEntry { kind, keys, systems: system, start: Start::Own, doc, build: None })?;
         }
         for &(kind, keys, doc) in observers {
             r.observer(ObserverEntry { kind, keys, systems: system, requires: &[], doc, build: None })?;
@@ -188,14 +184,12 @@ pub(super) fn registry() -> Registry {
 /// The fundamental fields: `kind = "boson_star"` (the complex scalar field of
 /// [`crate::fields::complex_scalar`] on every box, [`crate::initial_data::boson_star::BosonStarSpec`]), `kind = "proca_star"` (the Proca
 /// field of [`crate::fields::proca`], [`crate::fields::proca::star::ProcaStarSpec`]) and the observer `noether` of either. On refinement
-/// boxes of vacuum spacetime, on the processor and the GPU (`numerical_relativity_gpu::builtin_gpu_matter` knows both
-/// fields).
+/// boxes of vacuum spacetime, on the processor and the GPU.
 fn fields(r: &mut Registry) -> Result<(), String> {
     r.initial_data(InitialDataEntry {
         kind: "boson_star",
         keys: BOSON_STAR,
         systems: VACUUM,
-        gpu: true,
         start: Start::Own,
         doc: "boson stars of a complex scalar field: solved, boosted and superposed",
         build: Some(|t| Ok(Box::new(crate::initial_data::boson_star::BosonStarSpec::from_table(t)?))),
@@ -204,7 +198,6 @@ fn fields(r: &mut Registry) -> Result<(), String> {
         kind: "proca_star",
         keys: PROCA_STAR,
         systems: VACUUM,
-        gpu: true,
         start: Start::Own,
         doc: "Proca stars of a complex massive vector field: solved, boosted and superposed",
         build: Some(|t| Ok(Box::new(crate::fields::proca::star::ProcaStarSpec::from_table(t)?))),
@@ -251,7 +244,6 @@ fn imported(r: &mut Registry) -> Result<(), String> {
         kind: crate::initial_data::fuka_hole::FUKA_HOLE,
         keys: crate::initial_data::fuka_hole::KEYS,
         systems: VACUUM,
-        gpu: true,
         start: Start::Data,
         doc: "a single black hole imported from FUKA (evaluated by fuka-export), its inside filled smoothly",
         build: Some(|t| Ok(Box::new(crate::initial_data::fuka_hole::HoleSpec::from_table(t)?))),
@@ -260,7 +252,6 @@ fn imported(r: &mut Registry) -> Result<(), String> {
         kind: crate::initial_data::fuka::KIND,
         keys: crate::initial_data::fuka::KEYS,
         systems: FLUIDS,
-        gpu: true,
         start: Start::Data,
         doc: "a binary neutron star imported from FUKA (evaluated by fuka-export), checked against the evolution's equation of state",
         build: Some(|t| Ok(Box::new(crate::initial_data::fuka::FukaImport::from_table(t)?))),

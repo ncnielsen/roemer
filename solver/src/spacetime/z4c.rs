@@ -24,7 +24,7 @@
 //! stable; see [`advect_upwind4`].
 
 use super::real::Real;
-use super::z4c_rates::{self, RateParams, Sources};
+use super::z4c_rates::{self, RateParams};
 
 /// Index pairs of the 6 stored components of a symmetric 3×3 tensor.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -500,13 +500,7 @@ impl Z4cParams {
 }
 
 /// Matter terms (ADM projections ρ, S_i, S_ij, S = γ^ij S_ij).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Z4cMatter {
-    pub rho: f64,
-    pub s_i: [f64; 3],
-    pub s_ij: [f64; 6],
-    pub s: f64,
-}
+pub type Z4cMatter = super::z4c_rates::StressEnergy;
 
 /// Spatial derivatives needed by the Z4c right-hand side at one point.
 /// Conventions: `d*[k]` = ∂_k, `dd*[k*3+l]` = ∂_k∂_l, `dgam[j][i]` = ∂_j Γ̃^i,
@@ -564,7 +558,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 /// [`crate::spacetime::cosmology::CosmoGauge::chi_floor`]).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn z4c_rhs_with_floor(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, chi_floor: f64) -> [f64; Z4C_FIELDS] {
-    z4c_rates::rates(u, d, adv, &Sources::of(m), &RateParams::of(p), chi_floor)
+    z4c_rates::rates(u, d, adv, m, &RateParams::of(p), chi_floor)
 }
 
 /// The CCZ4 / Z4cc right-hand side at one point, from the (s, c) system of Daverio,
@@ -586,7 +580,7 @@ pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], 
         Formulation::Z4c => (1.0, 0.0),
         Formulation::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
     };
-    z4c_rates::z4_sc_rates(u, d, adv, &Sources::of(m), &RateParams::of(p), CHI_FLOOR, s, c)
+    z4c_rates::z4_sc_rates(u, d, adv, m, &RateParams::of(p), CHI_FLOOR, s, c)
 }
 
 #[cfg(test)]

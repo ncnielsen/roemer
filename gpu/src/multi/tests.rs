@@ -32,7 +32,7 @@ pub(super) fn differing(a: &[f64], b: &[f64]) -> usize {
 }
 
 /// The cards 0..k, if the machine has them.
-pub(super) fn open(k: usize) -> Option<Vec<Gpu>> {
+pub(crate) fn open(k: usize) -> Option<Vec<Gpu>> {
     let cards = (0..k).map(Gpu::open).collect::<Result<Vec<_>, _>>();
     if let Err(e) = &cards {
         println!("skipped on {k} cards: {e}");

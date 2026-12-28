@@ -13,7 +13,7 @@ use super::machine::{Layer, Machine};
 use super::{bricks, err, measure, pair, planner, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::{band_weights, one_matter};
-use crate::{blocks, grid_source, newrad_weights, Gpu, GpuMatter};
+use crate::{blocks, grid_source, newrad_weights, Gpu};
 use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
@@ -287,27 +287,22 @@ pub struct BlockedTree {
     pub(super) left_out: LeftOut,
 }
 
-/// The number of fields and the kernel source of the run `r`, whose matter is built in or `given`.
-fn kernels_of(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(usize, String), String> {
+/// The number of fields and the kernel source of the run `r`, with its matter.
+fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     let g0 = &r.levels[0][0].grid;
     let nf = g0.raw().len() / g0.n().pow(3);
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
     }
-    one_matter(r, given)?;
-    Ok((nf, grid_source(g0, given)?))
+    one_matter(r)?;
+    Ok((nf, grid_source(g0)?))
 }
 
 impl BlockedTree {
-    /// The tree `r` (fields, time, layout, time history) on `cards`: vacuum, or a built-in matter model on its boxes (another is
-    /// refused by its name).
+    /// The tree `r` (fields, time, layout, time history) on `cards`: vacuum, or a matter model on its boxes, as
+    /// [`crate::GpuZ4c::for_grid`] takes it.
     pub fn new(r: &RefinedTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
         Self::on(r, cards, options, None, None)
-    }
-
-    /// As [`BlockedTree::new`] for boxes with a matter model of your own, given with its device functions.
-    pub fn with_matter(r: &RefinedTree, cards: Vec<Gpu>, options: Options, matter: &dyn GpuMatter) -> Result<Self, String> {
-        Self::of(r, Some(matter), cards, options, None, None)
     }
 
     /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
@@ -321,12 +316,7 @@ impl BlockedTree {
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind
     /// `link` (numbered after these).
     pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        Self::of(r, None, cards, options, given, link)
-    }
-
-    /// [`BlockedTree::on`] with a `matter` model of the caller's.
-    pub(super) fn of(r: &RefinedTree, matter: Option<&dyn GpuMatter>, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        let (nf, z4c) = kernels_of(r, matter)?;
+        let (nf, z4c) = kernels_of(r)?;
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();

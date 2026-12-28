@@ -302,10 +302,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     let nf = super::room::fields(rf, registry)?;
     let matter = registry.matter_of(rf)?;
     // (the kernel the run will use)
-    let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
-        Some(m) => crate::matter_source(&*m),
-        None => crate::default_z4c_source(),
-    };
+    let z4c = matter.as_deref().map_or_else(|| Ok(crate::default_z4c_source()), crate::model_source)?;
     let mut lines = Vec::new();
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));

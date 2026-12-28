@@ -1119,11 +1119,12 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
     // the tables with a build function: built (checks only), kept with their defaults
     let mut sections = BTreeMap::new();
     for name in reg.section_tables() {
-        if let Some(build) = reg.section_entry(name).and_then(|e| e.build)
+        if let Some(entry) = reg.section_entry(name).filter(|e| e.is_built())
             && file.has(name)
         {
             let t = file.filled(&file.section(name));
-            build(&t).map_err(|e| e.map_message(|m| if m.starts_with('[') { m.to_string() } else { format!("[{name}] {m}") }))?;
+            let Some(built) = entry.built(&t) else { continue };
+            built.map_err(|e| e.map_message(|m| if m.starts_with('[') { m.to_string() } else { format!("[{name}] {m}") }))?;
             sections.insert(name.to_string(), t);
         }
     }

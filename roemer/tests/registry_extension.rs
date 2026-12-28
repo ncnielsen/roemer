@@ -264,7 +264,7 @@ fn the_registry_lists_and_refuses() {
         (text.replace("kind = \"light_test:toroidal_pulse\"", "kind = \"light_test:toroidal_puls\""), "did you mean 'light_test:toroidal_pulse'?"),
         (text.replace("radius = 3.0", "radius = \"far\""), "[[observe 1]] light_test:em_budget: radius must be a number"),
         (text.replace("kind = \"light_test:toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "kind = \"flat\""), "[[observe 1]] light_test:em_budget: needs [initial_data] kind = \"light_test:toroidal_pulse\""),
-        (text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "initial data kind \"light_test:toroidal_pulse\" run on the processor only"),
+        (text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "[device] kind = \"gpu\": the matter \"own-light\" of [extension.light_test.light] is a `Matter` with functions of its own, which run on the processor only"),
     ] {
         let e = roemer::run::runfile::parse_with(&bad, &reg).unwrap_err();
         assert!(e.contains(msg), "{e}\n  expected: {msg}");
