@@ -251,3 +251,9 @@ RX 9070 XT, the alternative with the copy itself, 28 December, after the miss wa
 
 0 of 184 million values differ. With this change the criterion would be met by both models on this card; the first step of the model with 22 fields is about 13 s longer than with a text of its own. On the RTX 4090 the same pair of measurements, the limit as it is and raised, is still to come. The Author decides between the two
 with both cards' numbers.
+
+**When the built-in complex scalar field goes by hand too** (written on 28 December, before it is measured against the copy). After the RTX 4090's measurement of the built-in models, only Maxwell's equations and the models of extensions stay printed on cards. The ratio of the solitonic field then
+compares the copy with kernels by hand, and `point_functions_speed` says in each line which form the built-in model has.
+
+- *The criterion is not read anew.* It asks for 0.98 of the built-in model, and that is the model as the release has it. The measurements above, with both printed, answer another question: an extension's list costs nothing beside a built-in model's list.
+- *What is to be expected*, from `matter_speed` with the built-in field printed and by hand: RX 9070 XT 1.10 and 1.13, met; RTX 4090 1.045 at 65³ and 0.943 at 129³, so at 129³ **missed**. It is entered as such if the copy's own measurement says so.

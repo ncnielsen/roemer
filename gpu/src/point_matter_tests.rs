@@ -105,7 +105,8 @@ fn point_functions_give_the_bits_of_the_processor_everywhere() {
 }
 
 /// On a real card: the time of a step with a built-in model and with its copy written as an extension's, in turns, and of the first step, which
-/// compiles the kernels. (Criteria: `rebuild_extensions.md`, E4.)
+/// compiles the kernels. The copy is always printed from its list; each line says whether the built-in model is, or has its kernels by hand
+/// (`Written::printed_on_cards`), as the ratio means something else then. (Criteria: `rebuild_extensions.md`, E4.)
 #[test]
 #[ignore = "a measurement on a real card, some minutes"]
 fn point_functions_speed() {
@@ -116,6 +117,7 @@ fn point_functions_speed() {
     let (h, dt, eps, p) = (0.37, 1e-9, 0.1, Z4cParams::default());
     let sizes: &[usize] = if cfg!(feature = "emulate") { &[33] } else { &[65, 129] };
     for pair in pairs {
+        let form = if pair[0].written().is_some_and(|w| w.printed_on_cards()) { "printed" } else { "by hand" };
         for &n in sizes {
             let mut cards = pair.each_ref().map(|m| {
                 let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone());
@@ -149,7 +151,7 @@ fn point_functions_speed() {
                 t[t.len() / 2] / (n * n * n) as f64 * 1e9
             });
             println!(
-                "{} {n}³: built in {built_in:.3} ns, copy {copy:.3} ns a point and step: the copy is {:.3} times as fast; first step {:.2} s, {:.2} s; {differ} of {all} values differ",
+                "{} {n}³: built in, {form}, {built_in:.3} ns, copy {copy:.3} ns a point and step: the copy is {:.3} times as fast; first step {:.2} s, {:.2} s; {differ} of {all} values differ",
                 pair[1].name(),
                 built_in / copy,
                 first[0],
