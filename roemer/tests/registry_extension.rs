@@ -315,3 +315,104 @@ fn an_extension_runs_in_an_ordinary_file() {
     let e = roemer::run::runner::run(&rf, "own", &dir.join("bare"), &[], |_| {}).unwrap_err();
     assert!(e.contains("needs the extension `light_test`"), "{e}");
 }
+
+/// Matter whose three fields grow at the rate x, y, z: what they hold tells the place that it is given.
+struct Place;
+impl Matter for Place {
+    fn name(&self) -> &str {
+        "place"
+    }
+    fn field_names(&self) -> &[&'static str] {
+        &["x", "y", "z"]
+    }
+    fn stress_energy(&self, _: &MatterPoint) -> StressEnergy {
+        StressEnergy::default()
+    }
+    fn rhs(&self, p: &MatterPoint, _: &MatterDerivs, out: &mut [f64]) {
+        out.copy_from_slice(&p.x);
+    }
+}
+impl Physics for Place {
+    fn describe(&self) -> String {
+        "the place".into()
+    }
+    fn matter(&self) -> Option<Arc<dyn Matter>> {
+        Some(Arc::new(Place))
+    }
+}
+
+/// The largest difference between the fields and the time multiplied by the place in the run's coordinates, inside the boxes' bands.
+struct Off;
+impl Observer for Off {
+    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
+        let SystemView::Tree(v) = cx.view else { return Err("refinement boxes only".into()) };
+        let mut off = 0.0f64;
+        for node in v.r.levels.iter().flatten() {
+            let g = &node.grid;
+            let (n, stride) = (g.n(), g.raw().len() / g.n().pow(3));
+            // (next to the edge the outer boundary comes in)
+            for i in 10..n - 10 {
+                let (x, at) = (g.point(i, n / 2, n / 2), g.index(i, n / 2, n / 2) + stride - 3);
+                off = (0..3).map(|a| (g.raw()[at + a] - cx.t * (x[a] + node.origin[a])).abs()).fold(off, f64::max);
+            }
+        }
+        Ok(Some(vec![cx.t, off]))
+    }
+}
+
+struct PlaceTest;
+impl Extension for PlaceTest {
+    fn name(&self) -> &'static str {
+        "place_test"
+    }
+    fn about(&self) -> &'static str {
+        "test: the place that matter is given"
+    }
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
+        r.section(SectionEntry::new("place_test", |_| Ok(Box::new(Place))))?;
+        r.observer(ObserverEntry::new("off", |_| Ok(BuiltObserver::new(["t", "off"], Off))))
+    }
+}
+
+/// A run whose boxes are not about (0, 0, 0): its matter is given the run's coordinates, also when the run goes on from a checkpoint.
+#[test]
+fn matter_is_given_the_place_in_the_run() {
+    let file = r#"format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 0.5
+points = 25
+levels = 2
+centre = [10.0, 0.0, -2.0]
+[initial_data]
+kind = "flat"
+[extension.place_test]
+[gauge]
+lapse = "frozen"
+shift = "frozen"
+[evolution]
+t_end = 0.5
+courant = 0.25
+dissipation = 0.0
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "place_test:off"
+every = 0.125
+"#;
+    let dir = scratch("place");
+    let reg = Arc::new(Registry::with(&[&PlaceTest]).unwrap());
+    let rf = roemer::run::runfile::parse_with(file, &reg).unwrap();
+    let opts = roemer::run::runner::RunOptions::default().registry(reg.clone());
+    let run = |out: &str, opts: &roemer::run::runner::RunOptions| roemer::run::runner::run_with(&rf, "place", &dir.join(out), &[], opts, |_| {}).unwrap();
+    run("straight", &opts);
+    run("split", &opts.clone().stop_after_steps(Some(2)));
+    assert!(dir.join("split/checkpoints/place.ckpt").exists());
+    run("split", &opts);
+    let [a, b] = ["straight", "split"].map(|out| series(&dir.join(out), "place", "place_test:off"));
+    println!("{a:?}");
+    assert_eq!(a.len(), 5);
+    assert!(a.iter().all(|r| r[1] < 1e-13), "{a:?}");
+    assert_eq!(bits(&a), bits(&b));
+}

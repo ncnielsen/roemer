@@ -109,6 +109,14 @@ All notable changes are recorded here. The format follows
   - *Library:* a matter model for cards is written as before.
 
 ### Fixed
+- **Matter of your own is given the right place on every box.** `MatterPoint::x` counted from the middle of the box, not in the coordinates of the run. On a box whose middle is not (0, 0, 0) a `Matter` that reads `x` got a wrong place, without a message,
+  in its rates and in the stress-energy of the constraints; and since the values of a finer box are copied to the coarser one, wrong values reached there too. Now `x` is the point in the run's coordinates everywhere: on refinement boxes, with `[grid] centre`,
+  after a box has moved or merged, and after a checkpoint.
+  - *Who is affected:* only programs with a `Matter` of their own that reads `x`, on boxes away from (0, 0, 0): with refinement boxes about another centre since 0.2.0, with trees of boxes and run files since 0.10.0, up to 0.16.1.
+    No built-in matter reads `x`, so no run of `roemer` or of the Python package without an extension is affected.
+  - *In those releases:* do not read `x` on such boxes. The matter is not told which box it is in, so it cannot correct the place itself.
+  - *On cards:* the `x` of a `GpuMatter`'s CUDA C counts from the middle of the box too, since 0.1.0. That is not repaired.
+  - *What changes:* nothing on a box about (0, 0, 0), to the last bit.
 - **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
   states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
   Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.

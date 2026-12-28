@@ -521,7 +521,8 @@ impl RefinedTree {
                     // an unchanged box keeps its fields, and its time history when its parent is the same box
                     let op = &old[l - 1][old[l][k].2];
                     let older = if op.0 == pnode.grid.n() && op.1 == pci { self.levels[l][k].older.clone() } else { None };
-                    nodes.push(Node { grid: self.levels[l][k].grid.clone(), origin: self.levels[l][k].origin, cells: self.levels[l][k].cells, parent, older });
+                    let kept = &self.levels[l][k];
+                    nodes.push(Node::new(kept.grid.clone(), kept.origin, kept.cells, parent, older));
                     continue;
                 }
                 let mut g = pnode.grid.empty_box(n, h);
@@ -556,7 +557,7 @@ impl RefinedTree {
                     }
                 }
                 let origin = [c0[0] + ci[0] as f64 * h, c0[1] + ci[1] as f64 * h, c0[2] + ci[2] as f64 * h];
-                nodes.push(Node { grid: g, origin, cells: ci.map(|v| v / 2), parent, older: None });
+                nodes.push(Node::new(g, origin, ci.map(|v| v / 2), parent, None));
             }
             self.levels[l] = nodes;
         }

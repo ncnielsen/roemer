@@ -33,7 +33,7 @@ pub struct MatterPoint<'a> {
     pub beta: [f64; 3],
     /// Trace of the extrinsic curvature, K = K̂ + 2Θ.
     pub ktr: f64,
-    /// Coordinates of the point.
+    /// The point in the coordinates of the run, on every box of a refinement tree too.
     pub x: [f64; 3],
 }
 
