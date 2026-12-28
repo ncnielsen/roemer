@@ -699,9 +699,16 @@ pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
     format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n#ifndef Z4C_STAGES\n{}\n#endif\n{matter_cuda}\n", algebraic::ALGEBRAIC_SRC)
 }
 
+/// The kernel source for this model. A built-in model whose equations are printed with the spacetime's is named in its first line, which
+/// [`stages`] reads: so it is known wherever the text goes, also on another computer.
+pub(crate) fn matter_source(m: &dyn GpuMatter) -> String {
+    let named = m.written().filter(|w| w.printed_on_cards()).map_or_else(String::new, |w| format!("{}{}\n", stages::MATTER, w.line()));
+    named + &z4c_source(&m.cuda_source(), m.field_names().len())
+}
+
 /// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
 pub(crate) fn default_z4c_source() -> String {
-    z4c_source(MAXWELL_CUDA, 6)
+    matter_source(&numerical_relativity::spacetime::matter::Maxwell)
 }
 
 /// A matter model that also runs on the GPU: CUDA C device functions with the fixed
@@ -758,7 +765,6 @@ pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matte
 /// model is asked what it is; the number of its fields says nothing about its equations.
 /// (Of a model that is not built in only the name and the fields can be compared; its parameters are the caller's care.)
 pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, given: Option<&dyn GpuMatter>) -> Result<String, String> {
-    let of = |m: &dyn GpuMatter| z4c_source(&m.cuda_source(), m.field_names().len());
     match (g.matter(), given) {
         (None, None) => Ok(default_z4c_source()),
         (None, Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid without matter", d.name())),
@@ -767,11 +773,11 @@ pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid
             if builtin_gpu_matter(m).is_some_and(|own| own.cuda_source() != d.cuda_source()) {
                 return Err(format!("the GpuMatter given for the matter '{}' has other device functions than the grid's own model: other parameters?", m.name()));
             }
-            Ok(of(d))
+            Ok(matter_source(d))
         }
         (Some(m), Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid with the matter '{}'", d.name(), m.name())),
         (Some(m), None) => match builtin_gpu_matter(m) {
-            Some(d) => Ok(of(&*d)),
+            Some(d) => Ok(matter_source(&*d)),
             None if m.as_any().is_some_and(|a| a.is::<numerical_relativity::spacetime::matter::Maxwell>()) => Ok(default_z4c_source()),
             None => Err(format!("the matter model '{}' has no device functions here: give its GpuMatter, or run on the processor", m.name())),
         },
@@ -999,7 +1005,7 @@ impl GpuZ4c {
 
     fn with_matter_s(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self, String> {
         let nm = matter.field_names().len();
-        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, z4c_source(&matter.cuda_source(), nm))
+        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, matter_source(matter))
     }
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
@@ -1536,7 +1542,7 @@ impl RamExpansionZ4c {
     /// As [`Self::new`] for Z4c coupled to a user matter model.
     pub fn with_matter(n: usize, h: f64, point_major: &[f64], slab: usize, matter: &dyn GpuMatter) -> Result<Self, String> {
         let nm = matter.field_names().len();
-        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, slab, Some(z4c_source(&matter.cuda_source(), nm)))
+        Self::with_source(n, h, solver_fields::Z4C + nm, point_major, slab, Some(matter_source(matter)))
     }
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], slab: usize, matter_src: Option<String>) -> Result<Self, String> {

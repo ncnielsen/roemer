@@ -4,11 +4,12 @@
 use super::oplist::card_text::{Names, HELPERS};
 use super::weyl;
 use super::z4c::Z4C_FIELDS;
+pub use super::matter_rates::Written;
 pub use super::z4c_rates::Options;
 use super::z4c_rates::{write_down, SOURCES};
 
-/// `z4c_rhs_point` of the kernels (`gpu/src/z4c.cu`) for the options of a run. With matter its stress-energy and the rates of its own fields come
-/// from `matter_at_point` there, which calls the model's functions.
+/// `z4c_rhs_point` of the kernels (`gpu/src/z4c.cu`) for the options of a run. Of matter that is not [`Written`] the
+/// stress-energy and the rates of its own fields come from `matter_at_point` there, which calls the model's functions.
 pub struct PointFunction {
     /// CUDA C, to stand after the kernels.
     pub source: String,
@@ -19,14 +20,14 @@ pub struct PointFunction {
 }
 
 /// The numbers a point needs; their order is that of `z4c_rates::write_down`.
-const NUMBERS: [&str; 7] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta"];
+const NUMBERS: [&str; 8] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta", "matter_floor"];
 
 impl PointFunction {
     pub fn new(o: &Options) -> Self {
         let text = write_down(o).card_text(&Names { params: &NUMBERS });
         let all = Z4C_FIELDS + o.others();
         let (matter, given, given_type) = match o.others() {
-            0 => (String::new(), "", ""),
+            _ if !o.has_inputs() => (String::new(), "", ""),
             m => (format!("double x[{}];\nmatter_at_point(u, npts, p, S, ix, iy, iz, n, {m}, h, chi_floor, x);\n", SOURCES + m), "x, ", "const double* x, "),
         };
         let fields: String = (0..all).map(|f| format!("const double* __restrict__ f{f} = u + {f} * npts + p;\n")).collect();
@@ -45,7 +46,7 @@ const long long npts = STORED_POINTS(nxl, n);
 const long long p = STORED_INDEX(ix, iy, iz, x0, n);
 const long long S[3] = STORED_STRIDES(x0, n);
 const int sx = (int)S[0], sy = (int)S[1];
-const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR;
+const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR, matter_floor = chi_floor > 0.0 ? chi_floor : __longlong_as_double({}LL);
 {matter}unsigned outside = 0;
 double rv[{all}];
 {{
@@ -61,6 +62,7 @@ for (int f = 0; f < {all}; f++) rv_out[f] = rv[f];
 ",
             text.exact_in_pieces,
             text.exact,
+            f64::NEG_INFINITY.to_bits() as i64,
             text.fast,
             NUMBERS.join(", ")
         );

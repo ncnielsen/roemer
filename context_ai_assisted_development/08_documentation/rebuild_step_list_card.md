@@ -112,3 +112,60 @@ By counting, on the emulated card, after two steps (bytes; the sum of the arrays
 The 32 MB of the harmonic tree and the 1 MB of the single grid are therefore the driver's, not the program's. Why the driver sets aside so different amounts is not known: it may be what earlier cases left, the order in which arrays are made and given back, or the size of its blocks. The second reading in the opposite order is there to show whether the order matters.
 
 **Nothing in the list was changed.** `examples/step_list_speed.rs` now prints both figures (rule in section 8). C4b has been met on the emulated card; on real cards it has not run yet. The program took 243 s on the RX 9070 XT, not the one to two minutes intended, and is a little longer now.
+
+## 10. The second reading on the RX 9070 XT, 27 December 2026
+
+Commit `2f713c1a`, 11:23 to 11:28, nothing else on the card, 325 s. **C1, C3 and C4b met; C4 by the driver's figure missed again, this time for the periodic grid.**
+
+| Case | Values compared | That differ | Arrays by hand, bytes | From the list, bytes | Step by hand, ms | Ratio list/by hand | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 125272848 | 0 | 3349294452 | 2440645524 | 3015.35 | 0.9957 | 0.9945–0.9972 | 6 |
+| Z4c nested boxes | 18125250 | 0 | 928626992 | 686956992 | not timed | | | |
+| Z4c, one grid | 91812182 | 0 | 2996746472 | 2996746472 | 368.91 | 1.0001 | 0.9993–1.0009 | 28 |
+| Z4c, one periodic grid | 46137344 | 0 | 1713146056 | 1713146056 | 208.58 | 1.0000 | 0.9998–1.0003 | 48 |
+| harmonic tree with a black hole | 63772920 | 0 | 2077421444 | 2077421444 | 625.69 | 0.9946 | 0.9941–0.9952 | 18 |
+| harmonic, one grid | 6591000 | 0 | 317851772 | 317851772 | not timed | | | |
+
+The driver's figure in MB, in both orders of running:
+
+| Case | By hand first: by hand | From the list | List first: by hand | From the list |
+|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 3420 | 2496 | 3416 | 2494 |
+| Z4c nested boxes | 979 | 949 | 979 | 949 |
+| Z4c, one grid | 3040 | 3041 | **36** | 3041 |
+| Z4c, one periodic grid | **−1316** | 1689 | **−28** | 1689 |
+| harmonic tree with a black hole | 2109 | 2108 | **2** | 2108 |
+| harmonic, one grid | 331 | 331 | 331 | 331 |
+
+The harmonic tree, which was the miss of the first reading, is not one now; the periodic grid, which was none, is. The figure went negative for boxes that hold 1.7 GB, and read 36 and 2 MB for boxes that hold 3 and 2 GB. It does not measure what the program holds.
+Both misses of C4 stay on record. By the rule of section 8 C4b does not replace C4 by itself: that is for the Author, or whoever decides for the Author.
+
+## 11. The RTX 4090, 27 December 2026
+
+Commit `2f713c1a`, 12:03 to 12:18, nothing else on the card, 878 s. **C1, C3, C4 and C4b are all met.** The bytes of the arrays are those of section 10, in every case and both ways.
+
+| Case | Values compared | That differ | Step by hand, ms | Ratio list/by hand | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 125272848 | 0 | 1898.41 | 0.9957 | 0.9956–0.9959 | 6 |
+| Z4c nested boxes | 18125250 | 0 | not timed | | | |
+| Z4c, one grid | 91812182 | 0 | 249.33 | 1.0000 | 1.0000–1.0001 | 42 |
+| Z4c, one periodic grid | 46137344 | 0 | 138.46 | 1.0000 | 0.9996–1.0002 | 74 |
+| harmonic tree with a black hole | 63772920 | 0 | 353.36 | 0.9708 | 0.9697–0.9716 | 30 |
+| harmonic, one grid | 6591000 | 0 | not timed | | | |
+
+The driver's figure in MB, in both orders of running:
+
+| Case | By hand first: by hand | From the list | List first: by hand | From the list |
+|---|---|---|---|---|
+| Z4c tree, two chains of boxes | 3735 | 2452 | 3358 | 2452 |
+| Z4c nested boxes | 942 | 707 | 942 | 707 |
+| Z4c, one grid | 3022 | 3022 | 3022 | 3022 |
+| Z4c, one periodic grid | 1749 | 1749 | 1749 | 1749 |
+| harmonic tree with a black hole | 2535 | 2082 | 2082 | 2082 |
+| harmonic, one grid | 338 | 338 | 338 | 338 |
+
+On this card the driver's figure follows the arrays, a few per cent above them, except for two readings by hand (3735 and 2535 MB) that were higher when the order by hand ran first.
+
+## 12. Both cards together
+
+C1, C3 and C4b are met on both cards. C4 by the driver's figure is met on the RTX 4090 and missed in one case in each of the two readings on the RX 9070 XT, a different case each time. After these readings the coordinator decided to merge the removal of section 6 (`cfad5517`) into `integration/0.17`.

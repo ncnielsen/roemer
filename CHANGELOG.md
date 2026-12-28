@@ -32,6 +32,15 @@ All notable changes are recorded here. The format follows
   `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
 
 ### Added
+- **A run warns when a black hole shrinks.** If the irreducible mass of a horizon falls more than 1 % below the largest that its observer has written, the log says so once, and the attribute
+  `<series>_shrinks` of the output counts the rows. A black hole's area does not fall, so the run is then wrong. With `formulation = "ccz4"` a hole of spin 0.84 was lost in this way without a message for the first 138 M.
+  - *What changes:* no value of any run. Horizons on fewer than 5 cells and surfaces with a large expansion have warnings of their own and are left out. Not in scalar–Gauss–Bonnet runs, where an area may fall.
+- **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
+  `roemer check --data` prints the same lines.
+  - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
+  - *Punctures:* the bare mass of the run file, and beside it the mass of the hole's own end, which is another quantity; so no difference is given. A black hole's mass by its horizon is the `horizon` observer's.
+  - *A warning:* a star whose rest mass on the grid differs from the one asked for by more than 1 % gives a warning in both places, with the reason where the program knows it (stars that were added together, not solved as a pair).
+  - *What changes:* only the log. Nothing is refused, and no output changes.
 - **`roemer check --full FILE`** prints the run file with every default written out. The output of a run holds the same text (`run_file_full`), its settings (`settings`) and the checksums of the files it read (`inputs`).
 - **Every mistake of a run file is told at once,** each with its key.
 - **`roemer check` reads a file whose data or table are not on this computer,** checks the rest and names what it did not check. `roemer run` refuses such a file before anything is computed.
@@ -43,7 +52,16 @@ All notable changes are recorded here. The format follows
 - **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
 
 ### Changed
-- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 39 known uses are on a list that may only shrink.
+- **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
+  and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
+  - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
+  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`, which was read as if the key were not given;
+    `dissipation_shift_weight = "8/3"` with blanks around the fraction; and, when the file is read instead of at the start of the run, a `cce_worldtube` without `radius`, with a radius of 0 or less, or with `l_max` below 4.
+  - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
+  - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
+    build function is called.
+  - *Library:* `KeyType` has the new kind `IntegerOrIntegers`.
+- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 37 known uses are on a list that may only shrink.
   No public name, no run file and no result changes.
 - **A finished run is recognised by what it computed,** not by its file's text: comments, order, written-out defaults, `[device]` and `[checkpoint]` do not matter, and a changed input file does. That holds for every system.
   A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
@@ -52,14 +70,26 @@ All notable changes are recorded here. The format follows
 - **A step of the spacetime on the processor is one list of operations.** What each refinement box computes, at which stage, from which values and in which order is written down as data, checked before the first step, and carried out by one
   program for black holes on nested or following boxes, for the generalized harmonic system with scalar Gauss-Bonnet gravity, and for one grid. Four hand-written versions of the scheme are gone.
   - *What changes:* no value of any run; they are the same to the last bit. The runs take less memory: in the tests by a third for one grid, by a fifth for refined boxes.
-  - *Not yet:* fluids on refined boxes, universes on the processor and runs on several cards go through their own versions.
 - **One card carries out the same list of operations.** A step of the spacetime on refined boxes, on one grid and on a periodic grid follows the list that the processor follows, with the same kernels as before.
   - *What changes:* no value of any run; they are the same to the last bit. Runs of Z4c, CCZ4 and BSSN hold two copies of the state less on a card, between a quarter and a third of its memory, periodic grids excepted. One grid of 289³ points takes
     17.3 GB instead of 25.8 and so fits on a card of 24 GB; a binary with 62 million points takes 56.6 GB instead of 78.5 (calculated as `roemer check` does, which the tests compare with what an emulated card holds).
+- **Several cards, and two computers, carry out the same list of operations too.** The copies between blocks and cards are put into the list where they may run while other points are computed, and the whole list is checked
+  before the first step: no point is computed before the values it reads have come, and nothing that was sent is left lying. Stars with matter in motion keep their own order.
+  - *What changes:* no value of any run; they are the same to the last bit, and the memory on the cards is the same to the byte.
+- **Stars, with magnetic fields and neutrinos, follow such a list as well, on the processor and on one card,** and universes on the processor. The check before the first step also covers the flux corrections between boxes, the recovery with its resets to
+  the atmosphere, and the neutrinos' substeps.
+  - *What changes:* no value of any run; they are the same to the last bit. On the processor a star takes between 7 and 25 % less memory in the cases measured (`context_ai_assisted_development/08_documentation/rebuild_step_list_matter.md`).
 - **The processor computes the spacetime about three times faster.** Z4c, CCZ4, Z4cc and BSSN are written once, and their operations are carried out for up to 64 neighbouring points at a time, an operation that occurs twice only once.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
+- **The processor computes a spacetime with a field in it faster, between 1.2 and 2.6 times.** The equations of Maxwell's field, with and without divergence cleaning, of the scalar and the complex scalar field and of the
+  Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
+  - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: between 1.2 and 1.7 times as fast with Maxwell's field, 1.8 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
+  - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
+- **A card computes a spacetime with Maxwell's field in it from the same equations as the processor.** The kernels are printed from them.
+  - *Measured:* a step takes 9 and 11 % less time on an RX 9070 XT, 8 and 14 % less on an RTX 4090 (65³ and 129³ points).
+  - *What changes:* no value of any run; they are the same to the last bit. With divergence cleaning, and with the scalar, complex scalar and Proca fields and a model of your own, a card takes as long as before.
 - **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
   They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
   - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).
@@ -76,6 +106,31 @@ All notable changes are recorded here. The format follows
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On AMD cards it takes about as long as before, for black holes on several of them up to one and a half times as long, but only once: the compiler keeps the result.
   - *Library:* a matter model for cards is written as before.
+
+### Fixed
+- **Matter of your own is given the right place on every box.** `MatterPoint::x` counted from the middle of the box, not in the coordinates of the run. On a box whose middle is not (0, 0, 0) a `Matter` that reads `x` got a wrong place, without a message,
+  in its rates and in the stress-energy of the constraints; and since the values of a finer box are copied to the coarser one, wrong values reached there too. Now `x` is the point in the run's coordinates everywhere: on refinement boxes, with `[grid] centre`,
+  after a box has moved or merged, and after a checkpoint.
+  - *Who is affected:* only programs with a `Matter` of their own that reads `x`, on boxes away from (0, 0, 0): with refinement boxes about another centre since 0.2.0, with trees of boxes and run files since 0.10.0, up to 0.16.1.
+    No built-in matter reads `x`, so no run of `roemer` or of the Python package without an extension is affected.
+  - *In those releases:* do not read `x` on such boxes. The matter is not told which box it is in, so it cannot correct the place itself.
+  - *On cards:* the `x` of a `GpuMatter`'s CUDA C counts from the middle of the box too, since 0.1.0. That is not repaired.
+  - *What changes:* nothing on a box about (0, 0, 0), to the last bit.
+- **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
+  states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
+  Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.
+  - *What changes:* no value of any run. Checkpoints keep their format, and those written before resume as they did.
+- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
+  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
+  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
+    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
+  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
+  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
+    A solve takes as long as before.
+  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
+- **Boxes far from the centre are placed without rounding.** Whether a box fits into its parent, meets another or shares its points is decided by whole numbers of cells; before, positions were compared within 10⁻¹².
+  - *What changes:* no value of any run that started before. With a coarsest box that reaches 30,000 or farther, boxes exactly at the smallest allowed margin were refused at random; they are accepted now.
+    A checkpoint whose boxes do not lie on the points of the level above is refused with the position.
 
 ## [0.16.1] — 2026-12-27
 
@@ -99,14 +154,6 @@ some boson and Proca stars were wrong, and the start of a run was wrong at the e
 All 410 GPU tests pass on an AMD card; one of them needed a correction of the test itself.
 
 ### Fixed
-- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
-  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
-  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
-    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
-  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
-  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
-    A solve takes as long as before.
-  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
   - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,
@@ -209,30 +256,8 @@ All 410 GPU tests pass on an AMD card; one of them needed a correction of the te
 - **A Python package built from source on a recent Linux no longer needs version 2.35 of the C library.** The reason was one function in the analysis of the waves. The published packages of 0.15.0 did not need it.
   - *What changes:* at most the last digits of what `roemer waves` prints about a mode's size.
 - **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
-- **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
-  states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
-  Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.
-  - *What changes:* no value of any run. Checkpoints keep their format, and those written before resume as they did.
-
-### Changed
-- **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
-  and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
-  - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
-  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`, which was read as if the key were not given;
-    `dissipation_shift_weight = "8/3"` with blanks around the fraction; and, when the file is read instead of at the start of the run, a `cce_worldtube` without `radius`, with a radius of 0 or less, or with `l_max` below 4.
-  - *Format 2:* a key without effect gets one note instead of two.
-  - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
-  - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
-    build function is called.
-  - *Library:* `KeyType` has the new kinds `IntegerOrIntegers`, `TextOrFalse` and `TextOrTable`.
 
 ### Added
-- **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
-  `roemer check --data` prints the same lines.
-  - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
-  - *Punctures:* the bare mass of the run file, and beside it the mass of the hole's own end, which is another quantity; so no difference is given. A black hole's mass by its horizon is the `horizon` observer's.
-  - *A warning:* a star whose rest mass on the grid differs from the one asked for by more than 1 % gives a warning in both places, with the reason where the program knows it (stars that were added together, not solved as a pair).
-  - *What changes:* only the log. Nothing is refused, and no output changes.
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
   `"sommerfeld"` is Sommerfeld's condition alone. With the default the lapse near the edge can drift in long runs; which of the two is better for black holes is not known.

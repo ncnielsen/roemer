@@ -17,6 +17,7 @@ use crate::spacetime::z4c::{
 use crate::spacetime::matter::MAX_MATTER_FIELDS;
 use crate::spacetime::oplist::{Strides, LANES, PART};
 use crate::spacetime::weyl;
+use crate::spacetime::matter_rates::seen_by_matter;
 use crate::spacetime::z4c_rates::{self, Numbers, Options, RowRates, Sources, SOURCES};
 use crate::analysis::stencil_points::StencilPoints;
 use crate::analysis::sphere::SphereQuadrature;
@@ -90,6 +91,8 @@ pub struct Z4cGrid {
     boundary: Z4cBoundary,
     /// A periodic box whose coordinates count from its middle ([`Z4cGrid::set_centred`]).
     centred: bool,
+    /// Where the point 0 of the grid's coordinates lies in the run's ([`Z4cGrid::set_origin`]): for matter, which is given the place in the run's.
+    origin: [f64; 3],
     /// Fields per point: 22, or 28 with Maxwell.
     stride: usize,
     data: Vec<f64>,
@@ -110,7 +113,7 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -121,7 +124,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// Fields per point: the 22 of Z4c and the matter's.
@@ -153,7 +156,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::spacetime::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::spacetime::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
     /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
@@ -167,6 +170,7 @@ impl Z4cGrid {
         g.radpower = self.radpower;
         g.prescribed = self.prescribed;
         g.centred = self.centred;
+        g.origin = self.origin;
         g
     }
 
@@ -462,7 +466,7 @@ impl Z4cGrid {
                         alpha: u[Z_ALPHA],
                         beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
                         ktr,
-                        x,
+                        x: self.place(ix, iy, iz),
                     };
                     let se = m.stress_energy(&p);
                     (se.rho, se.s_i)
@@ -608,6 +612,18 @@ impl Z4cGrid {
 
     pub fn point(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
         [self.coord(ix), self.coord(iy), self.coord(iz)]
+    }
+
+    /// Of a box on a refinement tree: its centre in the coordinates of the run. The tree sets it wherever it places a box. The grid's own
+    /// coordinates ([`Self::point`]) stay as they are.
+    pub(crate) fn set_origin(&mut self, origin: [f64; 3]) {
+        self.origin = origin;
+    }
+
+    /// A point in the coordinates of the run.
+    fn place(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
+        let x = self.point(ix, iy, iz);
+        std::array::from_fn(|a| x[a] + self.origin[a])
     }
 
     #[inline]
@@ -775,7 +791,10 @@ impl Z4cGrid {
         let st = self.stride;
         let [_, ny, nz] = self.dims;
         let active = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
-        let options = Options::new(params, eps_ko, self.matter.is_some() || self.source.is_some(), st - F);
+        // a built-in matter model is in the list of operations, another one is asked at each point
+        let written = self.matter.as_deref().and_then(|m| m.written());
+        let asked = self.matter.as_deref().filter(|_| written.is_none());
+        let options = Options::new(params, eps_ko, asked.is_some() || self.source.is_some(), st - F, written);
         let numbers = Numbers {
             h: self.h,
             eps_ko,
@@ -784,6 +803,7 @@ impl Z4cGrid {
             kappa1: params.damping.kappa1,
             kappa2: params.damping.kappa2,
             eta: params.eta_or_default(),
+            matter_floor: chi_floor.unwrap_or(f64::NEG_INFINITY),
         };
         // The points are taken in tiles, columns along z: a tile's fields, with the points its stencils reach, are copied to an array
         // that holds the values of each field along z side by side. Few planes make small tiles (which copy more), so that every thread has some.
@@ -813,7 +833,7 @@ impl Z4cGrid {
                             if options.has_inputs() {
                                 for i in 0..count {
                                     let own = &mut out[(z0 + i) * st + F..(z0 + i + 1) * st];
-                                    let matter = self.matter_at(ix, iy, z0 + i, chi_floor, own);
+                                    let matter = self.matter_at(asked, ix, iy, z0 + i, chi_floor, own);
                                     for (g, v) in given.iter_mut().zip(Sources::numbers(&matter).iter().chain(own.iter())) {
                                         g[i] = *v;
                                     }
@@ -876,40 +896,29 @@ impl Z4cGrid {
         }
     }
 
-    /// The matter at a point: what it sources, with the source from outside; `out` gets the rates of its own fields, without the
+    /// What `matter` sources at a point, with the source from outside; `out` gets the rates of its own fields, without the
     /// dissipation. The metric it sees takes χ no smaller than `chi_floor`.
-    fn matter_at(&self, ix: usize, iy: usize, iz: usize, chi_floor: Option<f64>, out: &mut [f64]) -> Z4cMatter {
+    fn matter_at(&self, model: Option<&dyn crate::spacetime::matter::Matter>, ix: usize, iy: usize, iz: usize, chi_floor: Option<f64>, out: &mut [f64]) -> Z4cMatter {
         use crate::spacetime::matter::{MatterDerivs, MatterPoint};
         let mut matter = Z4cMatter::default();
-        if let Some(m) = self.matter.as_deref() {
+        if let Some(m) = model {
             let (b, st) = (self.base(ix, iy, iz), self.stride);
             let u = &self.data[b..b + F];
-            // Physical metric and its derivatives from the conformal variables:
-            // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
             let chi = chi_floor.map_or(u[Z_CHI], |f| at_least(u[Z_CHI], f));
-            let gamma = std::array::from_fn(|c| u[Z_GT + c] / chi);
             let d = |k: usize, f: usize| self.d1(ix, iy, iz, k, f);
             let mut dfields = [[0.0; 3]; MAX_MATTER_FIELDS];
             for (f, df) in dfields.iter_mut().take(st - F).enumerate() {
                 *df = std::array::from_fn(|k| d(k, F + f));
             }
-            let dgamma = std::array::from_fn(|k| {
-                let dchi = d(k, Z_CHI);
-                std::array::from_fn(|c| d(k, Z_GT + c) / chi - u[Z_GT + c] * dchi / (chi * chi))
-            });
-            let md = MatterDerivs {
-                dgamma,
-                dalpha: std::array::from_fn(|k| d(k, Z_ALPHA)),
-                dbeta: std::array::from_fn(|k| std::array::from_fn(|i| d(k, Z_BETA + i))),
-                dfields: &dfields[..st - F],
-            };
+            let (point, near) = seen_by_matter(|f| u[f], d, chi);
+            let md = MatterDerivs { dgamma: near.dgamma, dalpha: near.dalpha, dbeta: near.dbeta, dfields: &dfields[..st - F] };
             let p = MatterPoint {
                 fields: &self.data[b + F..b + st],
-                gamma,
-                alpha: u[Z_ALPHA],
-                beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
-                ktr: u[Z_KHAT] + 2.0 * u[crate::spacetime::z4c::Z_THETA],
-                x: [self.coord(ix), self.coord(iy), self.coord(iz)],
+                gamma: point.gamma,
+                alpha: point.alpha,
+                beta: point.beta,
+                ktr: point.ktr,
+                x: self.place(ix, iy, iz),
             };
             matter = m.stress_energy(&p);
             m.rhs(&p, &md, out);
@@ -1310,7 +1319,7 @@ impl Z4cGrid {
 
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        let one = Z4cBox { grid: self, origin: [0.0; 3], parent: 0, older: &mut None };
+        let one = Z4cBox { grid: self, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
         execute(Plan::one_box(), dt, &mut Z4cBoxes { levels: vec![vec![one]], join: JoinOrder::Four, params, eps_ko });
     }
 }

@@ -162,6 +162,5 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
 
 /// [`numerical_relativity::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
 fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
-    let low = |x: &BoxAt, a: usize| x.origin[a] - 0.5 * (x.n - 1) as f64 * x.h;
-    std::array::from_fn(|a| ((low(b, a) - low(p, a)) / p.h).round() as usize)
+    crate::refine_tree::restrict_offset(p.n, p.h, p.origin, b.n, b.origin).map(|v| v as usize)
 }

@@ -54,6 +54,8 @@ Then hand it to the grid:
 let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
 
+`p.x` is the point in the coordinates of the run, the same on every box: with `[grid] centre`, on refinement boxes, and after a box has moved. (A grid's own `point(ix, iy, iz)` counts from the middle of its box.)
+
 The matter fields are stored after the 22 Z4c fields at every point. Only first
 derivatives are provided, so you'll need to write second-order equations in first-order form.
 `radiative(f)` sets a field's outer-boundary data (asymptotic value and speed; by default
@@ -61,6 +63,8 @@ it falls off to 0 at the speed of light).
 
 You don't have to start from a blank page: a complete, tested example is in the repository:
 [`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/roemer/blob/main/solver/tests/user_matter_scalar_field.rs).
+Your two functions are called at every point. The equations of the built-in models are carried out together with
+the spacetime's for many points at a time, so a built-in model takes less time than the same model written by you, with the same values.
 At weak amplitude the scalar field reproduces the exact spherical wave
 φ = [F(t − r) − F(t + r)]/r, converging at 4th order.
 

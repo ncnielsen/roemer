@@ -2,14 +2,16 @@
 
 use super::{BoxId, Boxes, Interval};
 use crate::mesh::join::JoinOrder;
+use crate::mesh::place::{offset, Cells};
 use crate::mesh::refinement::Refined;
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::Z4cGrid;
 
-/// One box: its grid, its centre, and where its parent's earlier values are kept.
+/// One box: its grid, its centre (also in whole cells), and where its parent's earlier values are kept.
 pub(crate) struct Z4cBox<'a> {
     pub grid: &'a mut Z4cGrid,
     pub origin: [f64; 3],
+    pub cells: Cells,
     pub parent: usize,
     pub older: &'a mut Option<Vec<f64>>,
 }
@@ -56,7 +58,9 @@ impl Boxes for Z4cBoxes<'_> {
         *self.levels[b.level][b.index].older = Some(earlier);
     }
     fn inject(&mut self, b: BoxId) {
-        let (child, parent, offset) = self.with_parent(b);
-        Refined::restrict(parent, child.grid, offset);
+        let (up, down) = self.levels.split_at_mut(b.level);
+        let child = &down[0][b.index];
+        let parent = &mut up[b.level - 1][child.parent];
+        Refined::restrict(parent.grid, child.grid, offset(child.cells, parent.cells));
     }
 }

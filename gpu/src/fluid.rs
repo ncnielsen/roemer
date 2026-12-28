@@ -265,18 +265,7 @@ impl GpuFluid {
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
-        let c = &mut self.core;
-        let len = 5 * c.npts();
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u0).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0, &c.u0, 0.0, &c.k, dt, len)?;
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 0.75, &c.u1, 0.25, &c.k, 0.25 * dt, len)?;
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0 / 3.0, &c.u1, 2.0 / 3.0, &c.k, 2.0 / 3.0 * dt, len)?;
-        c.update_primitives()
+        step_by_list(&mut self.core, None, dt)
     }
 
     /// (u, q), point-major, as `Fluid3d::u` and `Fluid3d::q`.
@@ -323,45 +312,13 @@ impl GpuFluidZ4c {
         Ok(Self { core, z, z0, z1, params: fz.params, eps_ko: fz.eps_ko })
     }
 
-    /// The right-hand sides of both at the current stage (FluidZ4c::rates): the metric of the
-    /// Z4c state, the fluid's, its stress-energy into the source fields, then Z4c's (into z.r).
-    fn rates(&mut self, dt: f64) -> Result<(), String> {
-        self.core.metric(&self.z.u)?;
-        self.core.rhs(dt)?;
-        self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
-        self.z.rhs(&self.params, self.eps_ko).map_err(Into::into)
-    }
-
     /// One TVD RK3 step of both (FluidZ4c::step).
     pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         self.step_s(dt).map_err(numerical_relativity::Error::numerics)
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
-        let zlen = self.z.nf * self.core.npts();
-        let flen = 5 * self.core.npts();
-        let s = self.z.gpu.stream.clone();
-        s.memcpy_dtod(&self.z.u, &mut self.z0).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u0).map_err(err)?;
-        self.rates(dt)?;
-        let (g, fl) = (&self.core.gpu, self.core.f_lin.clone());
-        lin(g, &fl, &mut self.z.u, &self.z0, 1.0, &self.z0, 0.0, &self.z.r, dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0, &self.core.u0, 0.0, &self.core.k, dt, flen)?;
-        s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates(dt)?;
-        let g = &self.core.gpu;
-        lin(g, &fl, &mut self.z.u, &self.z0, 0.75, &self.z1, 0.25, &self.z.r, 0.25 * dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 0.75, &self.core.u1, 0.25, &self.core.k, 0.25 * dt, flen)?;
-        s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates(dt)?;
-        let g = &self.core.gpu;
-        lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
-        self.z.end_step(&self.params)?;
-        self.core.metric(&self.z.u)?;
-        self.core.update_primitives()
+        step_by_list(&mut self.core, Some(Spacetime { z: &mut self.z, z0: &mut self.z0, z1: &mut self.z1, params: &self.params, eps_ko: self.eps_ko }), dt)
     }
 
     /// The fluid's (u, q), point-major.
@@ -384,6 +341,69 @@ impl GpuFluidZ4c {
         self.z.download_state(&mut all)?;
         Ok(all.chunks_exact(nf).flat_map(|c| c[..Z4C_FIELDS].to_vec()).collect())
     }
+}
+
+/// The spacetime that evolves with a star on one grid; z0, z1: its values before the step and of the stage.
+struct Spacetime<'a> {
+    z: &'a mut GpuZ4c,
+    z0: &'a mut CudaSlice<f64>,
+    z1: &'a mut CudaSlice<f64>,
+    params: &'a Z4cParams,
+    eps_ko: f64,
+}
+
+/// One TVD RK3 step of a star on one grid: the list of [`numerical_relativity::mesh::step::matter`] for one box.
+fn step_by_list(core: &mut FluidCore, mut spacetime: Option<Spacetime>, dt: f64) -> Result<(), String> {
+    use numerical_relativity::mesh::step::{matter, Op, Plan};
+    let plan = Plan::of_matter(vec![vec![0]], matter::Matter { spacetime: spacetime.is_some(), ..Default::default() });
+    let (s, flen) = (core.gpu.stream.clone(), 5 * core.npts());
+    for op in plan.ops() {
+        match *op {
+            // (the outer points stay fixed, and nothing is summed or kept)
+            Op::Enter { .. } | Op::Fluxes { .. } | Op::Edge { .. } | Op::Record { .. } | Op::Leave { .. } | Op::Release { .. } => {}
+            Op::Metric { .. } => {
+                if let Some(sp) = &spacetime {
+                    core.metric(&sp.z.u)?;
+                }
+            }
+            Op::Begin { .. } => {
+                if let Some(sp) = &mut spacetime {
+                    s.memcpy_dtod(&sp.z.u, sp.z0).map_err(err)?;
+                }
+                s.memcpy_dtod(&core.u, &mut core.u0).map_err(err)?;
+            }
+            Op::Rates { stage, .. } => {
+                if stage > 0 {
+                    if let Some(sp) = &mut spacetime {
+                        s.memcpy_dtod(&sp.z.u, sp.z1).map_err(err)?;
+                    }
+                    s.memcpy_dtod(&core.u, &mut core.u1).map_err(err)?;
+                }
+                core.rhs(dt)?;
+                if let Some(sp) = &mut spacetime {
+                    core.stress_into(&mut sp.z.u, Z4C_FIELDS)?;
+                    sp.z.rhs(sp.params, sp.eps_ko)?;
+                }
+            }
+            Op::Combine { stage, .. } => {
+                let (a, b, c) = matter::mean(stage, dt);
+                if let Some(sp) = &mut spacetime {
+                    let y = if stage == 0 { &*sp.z0 } else { &*sp.z1 };
+                    lin(&core.gpu, &core.f_lin, &mut sp.z.u, sp.z0, a, y, b, &sp.z.r, c, sp.z.nf * core.n.pow(3))?;
+                }
+                let y = if stage == 0 { &core.u0 } else { &core.u1 };
+                lin(&core.gpu, &core.f_lin, &mut core.u, &core.u0, a, y, b, &core.k, c, flen)?;
+            }
+            Op::Finish { .. } => {
+                if let Some(sp) = &mut spacetime {
+                    sp.z.end_step(sp.params)?;
+                }
+            }
+            Op::Recover { .. } => core.update_primitives()?,
+            _ => return Err(format!("one box without neutrinos has no such operation: {op:?}")),
+        }
+    }
+    Ok(())
 }
 
 /// The GPU stepper of the run-file runner (`[device] kind = "gpu"`): the fluid alone on the
