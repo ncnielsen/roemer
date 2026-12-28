@@ -32,9 +32,9 @@ The table was measured on RW-14 alone (`95b15c71` against `8cb11842`). After the
 
 | | State |
 |---|---|
-| M1, no bit differs | met on the emulated card for the cases above; its golden runs pass, nothing recorded anew. RTX 4090 and RX 9070 XT: open |
+| M1, no bit differs | met on the emulated card for the cases above; its golden runs pass, nothing recorded anew. RX 9070 XT: met, 0 of 546 million values differ, seven cases. RTX 4090: open |
 | M2, the bytes fall by the calculated amounts | met on the emulated card, but for the placeholders above |
-| M3, a step takes at most 1/0.98 of the time | open: needs both real cards |
+| M3, a step takes at most 1/0.98 of the time | RX 9070 XT: met in all cases. RTX 4090: open |
 | M4, `roemer check` tells the need | met on the emulated card. A star with a field, a table and transported neutrinos on three levels: 253,616,056 bytes held, 253,615,156 estimated; after a merger 262,980,884 and 262,980,072. The remainder is placeholders. The test for blocks on several cards passes |
 | M5, RAM expansion | met for the case above: same bits, fewer bytes copied. At most 251.3 MB held where the plan with its table says 245.1 MB: one box is made on the card before it moves away, as before, and the test allows for one box's state |
 | M6, nothing taken during a step | met: in a coarse step after every box has stepped once, no buffer is taken, and no box keeps work arrays (`work_arrays_go_from_box_to_box`). After a step that stopped at a lapse that is not finite, the run goes on from another state with the processor's bits |
@@ -50,6 +50,25 @@ Two builds of one program take turns, both with their star on the card. OLD is `
 cargo build --release -p roemer-gpu --example star_memory        # in both worktrees
 python3 gpu/examples/star_memory.py OLD_TARGET/release/examples/star_memory NEW_TARGET/release/examples/star_memory 20
 ```
+
+**RX 9070 XT, 28 December 2026, 08:32, `8cb11842` against `95b15c71`: M1 and M3 met.** Memory is the driver's figure after four steps, in MB:
+
+| Case | Values | That differ | Before | After | Fell by | Calculated | Step before, ms | Ratio new/old | 95 % interval | Pairs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| star | 74,411,696 | 0 | 3,704 | 2,681 | 1,023 | 1,150 | 346.45 | 0.8491 | 0.8487–0.8499 | 32 |
+| field | 79,392,224 | 0 | 4,184 | 3,107 | 1,077 | 1,196 | 434.85 | 0.8798 | 0.8790–0.8814 | 26 |
+| leakage | 85,161,008 | 0 | 3,987 | 2,954 | 1,033 | 1,161 | 651.98 | 0.9201 | 0.9188–0.9205 | 18 |
+| transport | 99,493,424 | 0 | 5,438 | 4,404 | 1,034 | 1,161 | 1297.14 | 0.9590 | 0.9580–0.9604 | 16 |
+| fixed | 39,336,590 | 0 | 1,413 | 1,355 | 58 | 55 | 77.68 | 1.0007 | 1.0003–1.0013 | 130 |
+| grid | 68,694,048 | 0 | 3,649 | 3,222 | 427 | 567 | 238.65 | 0.9294 | 0.9288–0.9299 | 44 |
+| streamed | 99,493,424 | 0 | 975 | 1,153 | -178 | – | 1701.56 | 1.0170 | 1.0150–1.0176 | 16 |
+
+With every box in main memory (`streamed`) 40,216 MB instead of 48,551 are copied to the card and 23,631 instead of 27,442 back, but after the steps the card holds 178 MB more:
+
+- 47 MB of it are the stress-energy for the largest box, 81³ points of 11 numbers. It stays on the card between the steps. Before, it was part of the spacetime's arrays, which leave the card with their box.
+- The other 131 MB are not in the arrays that the program asks for: on the emulated card the difference is the stress-energy and nothing else. The other cases show the same: where the spacetime evolves, the driver's figure fell by 119 to 140 MB less than calculated; on a fixed spacetime it did not. So the driver holds that much more for the new program, about the same in each case. Why is not known.
+
+The numbers of RAM expansion in the guide still hold. They are the planner's, which counts the stress-energy as held on the card all the time, and the emulated card confirms its count (M4 and M5). The 131 MB are in none of them; they fit in the 1 GB that the planner leaves free.
 
 ## What the other four steps would bring
 
