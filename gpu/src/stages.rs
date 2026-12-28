@@ -4,7 +4,7 @@
 //! The rates are printed from the equations as they are written once ([`numerical_relativity::spacetime::card`]); the options are fixed in the text.
 
 use crate::device::{self, CudaContext, CudaFunction};
-use numerical_relativity::spacetime::card::{Options, PointFunction};
+use numerical_relativity::spacetime::card::{Options, PointFunction, Written};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::{Arc, Mutex};
 
@@ -17,13 +17,24 @@ pub(crate) const NAMES: [&str; 7] =
 /// The line in the program of a star's spacetime, whose stress-energy is an array of its own.
 pub(crate) const STRESS_GIVEN: &str = "#define STRESS_GIVEN\n";
 
-fn options(source: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Options {
-    Options::new(p, eps_ko, nf > Z4C_FIELDS || source.contains(STRESS_GIVEN), nf - Z4C_FIELDS)
+/// So begins the line of a source that names its matter model ([`crate::matter_source`]).
+pub(crate) const MATTER: &str = "#define MATTER_WRITTEN ";
+
+/// The model that `source` names.
+fn matter_of(source: &str) -> Option<Written> {
+    source.lines().find_map(|l| Written::from_line(l.strip_prefix(MATTER)?))
+}
+
+/// The options that decide the text for `nf` fields per point; `stress`: a star's stress-energy is given; `matter` is printed only if they are its fields: else its functions are asked at each point.
+fn options(p: &Z4cParams, eps_ko: f64, nf: usize, matter: Option<Written>, stress: bool) -> Options {
+    let others = nf - Z4C_FIELDS;
+    let matter = matter.filter(|m| m.fields() == others);
+    Options::new(p, eps_ko, stress || others > 0 && matter.is_none(), others, matter)
 }
 
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
-    let point = PointFunction::new(&options(source, p, eps_ko, nf));
+    let point = PointFunction::new(&options(p, eps_ko, nf, matter_of(source), source.contains(STRESS_GIVEN)));
     format!("#define Z4C_STAGES\n#define STAGE_{name}\n{source}\n{}", point.source)
 }
 
@@ -38,18 +49,22 @@ struct Compiled {
 pub(crate) struct Stages {
     ctx: Arc<CudaContext>,
     source: Arc<str>,
+    /// The model that it names.
+    matter: Option<Written>,
+    /// Whether a star's stress-energy is given.
+    stress: bool,
     compiled: Arc<Mutex<Vec<Compiled>>>,
 }
 
 impl Stages {
     /// `source`: as in [`program`].
     pub fn new(ctx: &Arc<CudaContext>, source: &str) -> Self {
-        Self { ctx: ctx.clone(), source: source.into(), compiled: Default::default() }
+        Self { ctx: ctx.clone(), source: source.into(), matter: matter_of(source), stress: source.contains(STRESS_GIVEN), compiled: Default::default() }
     }
 
     /// Whether the kernels take a star's stress-energy as an array of its own.
     pub fn stress_given(&self) -> bool {
-        self.source.contains(STRESS_GIVEN)
+        self.stress
     }
 
     /// The same with the text that AMD's compiler is given.
@@ -64,9 +79,24 @@ impl Stages {
         self.compiled.lock().unwrap().iter().map(|c| (c.name, c.kernel.local_size_bytes().ok().map(|b| b as usize))).collect()
     }
 
+    /// How many programs of kernel `name` there are so far.
+    #[cfg(test)]
+    pub fn count(&self, name: &str) -> usize {
+        self.compiled.lock().unwrap().iter().filter(|c| c.name == name).count()
+    }
+
+    /// From now on this text for kernel `name` with these options.
+    #[cfg(test)]
+    pub fn put(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize, text: &str) {
+        let (options, kernel) = (options(p, eps_ko, nf, self.matter, self.stress), device::compile(&self.ctx, text, &[name]).unwrap().remove(0));
+        let mut compiled = self.compiled.lock().unwrap();
+        compiled.retain(|c| c.name != name || c.options != options);
+        compiled.push(Compiled { name, options, kernel });
+    }
+
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
-        let options = options(&self.source, p, eps_ko, nf);
+        let options = options(p, eps_ko, nf, self.matter, self.stress);
         let mut compiled = self.compiled.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = compiled.iter().find(|c| c.name == name && c.options == options) {
             return Ok(c.kernel.clone());

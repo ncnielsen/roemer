@@ -24,7 +24,7 @@ use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
 fn programs() -> Vec<(String, String)> {
     let mut p: Vec<(String, String)> = Vec::new();
     let mut add = |name: &str, src: String| p.push((name.to_string(), src));
-    let with = |m: &dyn GpuMatter| crate::z4c_source(&m.cuda_source(), m.field_names().len());
+    let with = crate::matter_source;
     add("wave", crate::WAVE_SRC.to_string());
     add("z4c_maxwell", crate::default_z4c_source());
     add("z4c_scalar", with(&ScalarField));
@@ -75,7 +75,10 @@ fn programs() -> Vec<(String, String)> {
         stage(name, &maxwell, "z4c_rk4_interior", usual.with_formulation(f), 0);
     }
     stage("maxwell", &maxwell, "z4c_rk4_interior", usual, 6);
-    stage("proca", &with(&ProcaField::new(0.4, 1.0)), "z4c_rk4_interior", usual, ProcaField::new(0.4, 1.0).field_names().len());
+    let mut with_matter = |from: &str, m: &dyn GpuMatter| stage(from, &with(m), "z4c_rk4_interior", usual, m.field_names().len());
+    with_matter("cleaning", &MaxwellCleaning::new(0.1));
+    with_matter("complex_scalar", &ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
+    with_matter("proca", &ProcaField::new(0.4, 1.0));
     stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
     stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
     stage("star", &crate::star_z4c_source(), "z4c_rhs_interior", usual, 0);

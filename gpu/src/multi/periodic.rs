@@ -22,7 +22,7 @@ use numerical_relativity::run::machine::Machine as Set;
 use numerical_relativity::mesh::step::NODES;
 use rayon::prelude::*;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT, Z_THETA};
+use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS, Z_BETA, Z_THETA};
 
 use std::sync::LazyLock;
 
@@ -310,9 +310,10 @@ impl<'a> Sample<'a> {
         let (n, what) = (side + 2 * HALO, "the timing of the cards");
         let (stored, points, npts) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [HALO; 3], hi: [n - HALO; 3] }, n.pow(3));
         let mut state = stage::waves(nf, n);
-        // (the waves are about 0: with these flat space, and a fluid with little momentum beside its energy)
-        let one = [Z_CHI, Z_GT, Z_GT + 3, Z_GT + 5, Z_ALPHA].into_iter().chain((nf > Z4C_FIELDS).then_some(Z4C_FIELDS));
-        one.for_each(|f| state[f * npts..(f + 1) * npts].iter_mut().for_each(|v| *v += 1.0));
+        if nf > Z4C_FIELDS {
+            // (a fluid with little momentum beside its energy)
+            state[Z4C_FIELDS * npts..(Z4C_FIELDS + 1) * npts].iter_mut().for_each(|v| *v += 1.0);
+        }
         if timed.at_rest {
             state[Z_BETA * npts..(Z_BETA + 3) * npts].fill(0.0);
             if timed.bssn {

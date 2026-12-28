@@ -61,7 +61,7 @@ All notable changes are recorded here. The format follows
   - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
     build function is called.
   - *Library:* `KeyType` has the new kind `IntegerOrIntegers`.
-- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 39 known uses are on a list that may only shrink.
+- **The modules of `roemer-core` lie in layers, and a test refuses a use of an upper layer** (`solver/tests/layers.rs`; the guide's page [Design](docs/guide/src/design.md) has the layers). 37 known uses are on a list that may only shrink.
   No public name, no run file and no result changes.
 - **A finished run is recognised by what it computed,** not by its file's text: comments, order, written-out defaults, `[device]` and `[checkpoint]` do not matter, and a changed input file does. That holds for every system.
   A checkpoint is continued by the same rule; the refusal names the key or the file that differs and the command that works.
@@ -87,6 +87,13 @@ All notable changes are recorded here. The format follows
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
+- **The processor computes a spacetime with a field in it faster, between 1.2 and 2.6 times.** The equations of Maxwell's field, with and without divergence cleaning, of the scalar and the complex scalar field and of the
+  Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
+  - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: between 1.2 and 1.7 times as fast with Maxwell's field, 1.8 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
+  - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
+- **A card computes a spacetime with Maxwell's field in it from the same equations as the processor.** The kernels are printed from them.
+  - *Measured:* a step takes 9 and 11 % less time on an RX 9070 XT, 8 and 14 % less on an RTX 4090 (65³ and 129³ points).
+  - *What changes:* no value of any run; they are the same to the last bit. With divergence cleaning, and with the scalar, complex scalar and Proca fields and a model of your own, a card takes as long as before.
 - **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
   They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
   - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).

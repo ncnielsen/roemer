@@ -2,6 +2,7 @@
 //! are the functions of [`super::z4c`], with [`Rec`] the list of operations that [`super::z4c_grid::Z4cGrid`] carries out
 //! ([`RowRates`]).
 
+use super::matter_rates::{seen_by_matter, Written};
 use super::oplist::{OpList, Placed, Rec, Strides, Work};
 use super::real::Real;
 use super::z4c::*;
@@ -23,6 +24,10 @@ impl<T: Real> Sources<T> {
     pub fn vacuum() -> Self {
         let z = T::c(0.0);
         Self { rho: z, s_i: [z; 3], s_ij: [z; 6], s: z }
+    }
+    /// With another source of matter beside it.
+    pub fn and(self, o: &Self) -> Self {
+        Self { rho: self.rho + o.rho, s_i: std::array::from_fn(|i| self.s_i[i] + o.s_i[i]), s_ij: std::array::from_fn(|c| self.s_ij[c] + o.s_ij[c]), s: self.s + o.s }
     }
     /// From the numbers of [`Self::numbers`].
     pub fn from_numbers(v: impl Fn(usize) -> T) -> Self {
@@ -603,13 +608,18 @@ pub struct Options {
     /// With its numbers set to 0.
     params: Z4cParams,
     dissipation: Dissipation,
+    /// Whether the caller gives a stress-energy at each point.
     sources: bool,
-    /// Fields after the spacetime's, which get only the dissipation here.
+    /// Fields after the spacetime's: those of `matter`, or fields whose rates the caller gives at each point, without the dissipation.
     others: usize,
+    matter: Option<Written>,
 }
 
 impl Options {
-    pub fn new(p: &Z4cParams, eps_ko: f64, sources: bool, others: usize) -> Self {
+    /// `sources`: the caller gives a stress-energy at each point. `others`: the number of fields after the spacetime's; the caller gives their rates,
+    /// if they are not those of `matter`.
+    pub fn new(p: &Z4cParams, eps_ko: f64, sources: bool, others: usize, matter: Option<Written>) -> Self {
+        assert!(matter.is_none_or(|m| m.fields() == others), "{matter:?} has not {others} fields");
         let shift = match p.gauge.shift {
             Shift::GammaDriver { coefficient, .. } => Shift::GammaDriver { eta: 0.0, coefficient },
             s => s,
@@ -622,7 +632,7 @@ impl Options {
             Dissipation::None
         };
         let params = p.with_damping(0.0, 0.0).with_shift(shift).with_ko_shift_weight(0.0).with_impose_algebraic_constraints(false);
-        Self { params, dissipation, sources, others }
+        Self { params, dissipation, sources, others, matter }
     }
 
     /// Fields after the spacetime's.
@@ -637,7 +647,7 @@ impl Options {
 
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
-        self.sources || self.others > 0
+        self.sources || (self.others > 0 && self.matter.is_none())
     }
 }
 
@@ -651,17 +661,19 @@ pub struct Numbers<T> {
     pub kappa1: T,
     pub kappa2: T,
     pub eta: T,
+    /// The floor of χ in the metric that `matter` is given; −∞: χ as it is.
+    pub matter_floor: T,
 }
 
 impl Numbers<f64> {
-    const COUNT: usize = 7;
+    const COUNT: usize = 8;
     fn list(&self) -> [f64; Self::COUNT] {
-        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta]
+        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta, self.matter_floor]
     }
 }
 
-/// The rates at an interior point: `at(f, offset)` is a field near it, `sources` the matter, `other(f)` the rate that the matter gave
-/// its own field f, to which the dissipation is added.
+/// The rates at an interior point: `at(f, offset)` is a field near it, `sources` the stress-energy that the caller gives (beside that of the
+/// options' own matter), `other(f)` the rate that the caller gives field f after the spacetime's, to which the dissipation is added.
 pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize; 3]) -> T, sources: &Sources<T>, other: impl Fn(usize) -> T) -> Vec<T> {
     let (n, h) = (T::c, q.h);
     let along = |f: usize, a: usize, k: isize| at(f, std::array::from_fn(|b| if a == b { k } else { 0 }));
@@ -695,8 +707,25 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
     let moving = T::or(T::or(beta[0].ne(n(0.0)), beta[1].ne(n(0.0))), beta[2].ne(n(0.0)));
     let adv: [T; Z4C_FIELDS] = std::array::from_fn(|f| T::choose(moving, (0..3).map(|k| advect_upwind4(|s| along(f, k, s), beta[k], h)).sum(), n(0.0)));
     let p = RateParams::with_numbers(&o.params, q.kappa1, q.kappa2, q.eta);
-    let mut r = rates(&u, &d, &adv, sources, &p, q.chi_floor).to_vec();
-    r.extend((0..o.others).map(other));
+    let spacetime = |s: &Sources<T>| rates(&u, &d, &adv, s, &p, q.chi_floor).to_vec();
+    let mut r = match &o.matter {
+        None => {
+            let mut r = spacetime(sources);
+            r.extend((0..o.others).map(other));
+            r
+        }
+        Some(m) => {
+            let chi = T::choose(q.matter_floor.gt(u[Z_CHI]), q.matter_floor, u[Z_CHI]);
+            let (point, slopes) = seen_by_matter(|f| u[f], first, chi);
+            let own: Vec<T> = (0..o.others).map(|f| at(Z4C_FIELDS + f, [0; 3])).collect();
+            let near: Vec<[T; 3]> = (0..o.others).map(|f| std::array::from_fn(|k| first(k, Z4C_FIELDS + f))).collect();
+            let stress = m.stress_energy(&own, &point);
+            let mut r = spacetime(&if o.sources { stress.and(sources) } else { stress });
+            r.resize(Z4C_FIELDS + o.others, n(0.0));
+            m.rates(&own, &near, &point, &slopes, &mut r[Z4C_FIELDS..]);
+            r
+        }
+    };
     // Kreiss–Oliger dissipation, Σ_a σ_a h⁵ (D₊D₋)³_a / 64, of every field.
     // Its weight ([`DissipationWeight`]) is that of the whole σ; where it is zero nothing is added
     let weight = o.params.dissipation_weight.at(u[Z_CHI]);
@@ -730,11 +759,11 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
 }
 
 /// [`interior`] written down for these options: the numbers are its parameters; its inputs are [`Sources::numbers`], if there are
-/// sources, and after them the rates of the other fields.
+/// sources, and after them the rates of the other fields, if the caller gives them.
 pub fn write_down(o: &Options) -> OpList {
     OpList::record(|| {
         let p = Rec::param;
-        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6) };
+        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6), matter_floor: p(7) };
         let sources = if o.sources { Sources::from_numbers(Rec::input) } else { Sources::vacuum() };
         interior(o, &q, Rec::field, &sources, |f| Rec::input(SOURCES + f))
     })

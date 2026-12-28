@@ -19,6 +19,7 @@
 
 mod oplist;
 pub(crate) mod real;
+pub(crate) mod matter_rates;
 pub(crate) mod weyl;
 mod z4c_rates;
 pub mod hyperboloidal;

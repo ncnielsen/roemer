@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn orders_are_complete() {
         use crate::spacetime::{z4c::Z4cParams, z4c_rates::{write_down, Options}};
-        let l = Lines::plain(&write_down(&Options::new(&Z4cParams::default(), 0.1, false, 0))).choose_early().scale_in_sums().divide_by_inverse();
+        let l = Lines::plain(&write_down(&Options::new(&Z4cParams::default(), 0.1, false, 0, None))).choose_early().scale_in_sums().divide_by_inverse();
         let mut most = Vec::new();
         for how in [Order::ByOutput, Order::FewAlive { read_again_after: usize::MAX }, FAST] {
             let o = order(&l, how);

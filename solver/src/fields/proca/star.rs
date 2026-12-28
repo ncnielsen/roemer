@@ -515,7 +515,7 @@ fn s6(i: usize, j: usize) -> usize {
     [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
 }
 fn inv3(g: &[f64; 6]) -> [f64; 6] {
-    super::pinv(g).0
+    crate::spacetime::z4c::inverse(g)
 }
 
 impl PlacedStar {

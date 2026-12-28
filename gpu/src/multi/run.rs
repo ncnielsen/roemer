@@ -303,7 +303,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     let matter = registry.matter_of(rf)?;
     // (the kernel the run will use)
     let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
-        Some(m) => crate::z4c_source(&m.cuda_source(), m.field_names().len()),
+        Some(m) => crate::matter_source(&*m),
         None => crate::default_z4c_source(),
     };
     let mut lines = Vec::new();
