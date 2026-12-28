@@ -239,6 +239,10 @@ pages.
   merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is inside its mark, but the number of
   orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
+- <a id="field-beside-a-puncture"></a>**A field and a black hole made as a puncture: the run can break beside the puncture.** This concerns Maxwell's field, the
+  scalar, complex scalar and Proca field, also where the field is 0. χ can fall below 0 there; the spacetime's equations take a lower limit then, but the
+  field is given χ as it is, and the run ends in values that are not numbers. In five tests with 10 and 16 cells per mass, four broke within t = 0.4. Black
+  holes without a field and stars of fluid are not affected, and a run that ended with finite values is not wrong because of this. No setting avoids it. The repair is planned for 0.17.
 - **Collisions of boson stars: the published test has not been made.** With `[grid.chains]` the boxes follow each boson star (its
   centroid of |φ|²). A head-on collision at half the resolution of the published run merges, forms a horizon
   and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
