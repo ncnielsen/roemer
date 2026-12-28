@@ -6,7 +6,7 @@ use models::{Proca, Scalar, Solitonic};
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Near, PointMatter, Real, StressEnergy};
 use numerical_relativity::spacetime::z4c::{Gauge, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_CHI, Z_GT};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
@@ -201,6 +201,27 @@ fn boxes_with_other_parameters_are_refused() {
     assert!(boxes(1.0).is_ok());
     let e = boxes(1.5).map(|_| ()).unwrap_err().to_string();
     assert!(e.contains("massive-scalar") && e.contains("level 1"), "{e}");
+}
+
+/// One field too many.
+struct Many;
+impl PointMatter for Many {
+    fn name(&self) -> &str {
+        "many-fields"
+    }
+    fn field_names(&self) -> &[&'static str] {
+        &["f"; 33]
+    }
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        at.stress_energy(T::c(0.0), [T::c(0.0); 3], |_, _| T::c(0.0))
+    }
+    fn rates<T: Real>(&self, _: &Near<T>, _: &mut [T]) {}
+}
+
+#[test]
+#[should_panic(expected = "the matter 'many-fields' has 33 fields, and at most 32 can be evolved")]
+fn more_fields_than_a_grid_holds_are_refused() {
+    Z4cGrid::new_with_matter(9, 0.3, Z4cBoundary::Sommerfeld, Arc::new(Many));
 }
 
 /// `cargo test --release -p roemer-core --test point_matter speed -- --ignored --nocapture`, on one thread.

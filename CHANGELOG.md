@@ -32,6 +32,10 @@ All notable changes are recorded here. The format follows
   `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
 
 ### Added
+- **A matter model can be written as functions of a point, once for all hardware** (`spacetime::matter::PointMatter`, with `Near` and `Real`). The model gives its stress-energy and the rates of its fields over a number type `T`; `Near` holds
+  the spacetime and the fields at the point, with first and second derivatives, and has the inverse metric, Γ^c_ab, D_aD_b and the like as functions. So a wave equation needs two fields, not five. The operations are written down once, when a grid gets the
+  model, and carried out for many points at once: a scalar field with mass runs 1.8 times as fast as with the same functions called at each point. A `PointMatter` is a `Matter`, and is given to a grid or a tree as one. A `Matter` with functions of its own goes on as before.
+  - *Refused:* boxes of a refinement tree whose models differ, also if only a parameter does. The message names the level.
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
   `roemer check --data` prints the same lines.
   - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.

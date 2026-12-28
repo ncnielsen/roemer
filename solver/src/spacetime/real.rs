@@ -8,9 +8,15 @@
 use std::iter::Sum;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
-/// A number of the equations.
+pub(crate) mod sealed {
+    /// Only this crate's number types are a [`super::Real`], so that it can get more functions.
+    pub trait Sealed {}
+    impl Sealed for f64 {}
+}
+
+/// A number of the equations. Only this crate implements it.
 pub trait Real:
-    Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> + AddAssign + SubAssign + Sum<Self>
+    sealed::Sealed + Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> + AddAssign + SubAssign + Sum<Self>
 {
     /// The answer to a comparison.
     type Mask: Copy;

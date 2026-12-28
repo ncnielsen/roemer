@@ -153,7 +153,7 @@ impl Z4cGrid {
     pub fn new_with_matter(n: usize, h: f64, boundary: Z4cBoundary, matter: std::sync::Arc<dyn crate::spacetime::matter::Matter>) -> Self {
         assert!(n > 2 * BAND);
         let nm = matter.field_names().len();
-        assert!(nm <= crate::spacetime::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::spacetime::matter::MAX_MATTER_FIELDS);
+        assert!(nm <= MAX_MATTER_FIELDS, "the matter '{}' has {nm} fields, and at most {MAX_MATTER_FIELDS} can be evolved", matter.name());
         let stride = F + nm;
         Self { n, dims: [n; 3], h, boundary, centred: false, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, written: matter.written(), matter: Some(matter), source: None }
     }

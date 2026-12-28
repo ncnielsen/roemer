@@ -177,6 +177,7 @@ impl std::iter::Sum for Rec {
     }
 }
 
+impl super::real::sealed::Sealed for Rec {}
 impl Real for Rec {
     type Mask = Rec;
     fn c(x: f64) -> Rec {
