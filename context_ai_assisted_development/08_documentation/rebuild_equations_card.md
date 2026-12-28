@@ -221,3 +221,8 @@ on it, nothing else on the card:
 The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says; until then the old ones stay.
 
 **P-c's test after that miss.** It is brought back to the criterion's words: the kernel of the timed blocks is compiled before the clock starts, as in 0.16.1, and the test checks that none is compiled while it runs. The 5 s stay. Today's miss stays on record, and P-c is **open** until the changed test has run on a real card.
+
+**On the RX 9070 XT** (d06e3426, which contains the repair and P-c's corrected test, 28 December): P-a is met in all four cases (-0.3, +4.2, +2.7 and +3.2 %), and P-c with 2.83 to 2.84 s; P-h, O-d and O-e are met. On an RTX 4090 the corrected P-c is still open.
+
+P-d is **missed** by one number: the time of a band's point was 27.673, 27.749, 27.772, 30.613 and 30.668 ns, up to 10.4 % from the median where 10 % is allowed. The two groups are not new: d1cd073c, a version of 0.16, gave 27.791, 30.601, 30.631, 30.645 and 30.693 ns on this card on 26 December. There the median lay in the upper group, 9.3 % from the lowest number, so P-d was met. The
+values are the same; how the five fall into the two groups decides. Why there are two is not known. For the four cases of the test it does not matter: the five plans are predicted within 0.0 % of each other.
