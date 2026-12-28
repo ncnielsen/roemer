@@ -70,3 +70,22 @@ Found with the start fields alone and a trial of four of the finest steps (t = 0
 - The order of the runs on the card is R1, R3, R2.
 
 **Measured after the start, 27 December, 21:48:** E1 does 3.9 M an hour in its first 256 steps, beside another run of 16 threads, and takes 8.3 GB: about 100 hours to the end, not 30 to 60. Section 7's figures for E2 are too low by about the same factor. Nothing in the run was changed.
+
+## 9. Our runs, as they end
+**R1, 27 December, 23:37:** the old coarse run again: H_rms (10⁻⁴) 2.03, 2.36, 3.16, 4.69 over 50–100, 200–250, 300–350, 350–400, **g = 0.69, as before.** The horizon keeps its mass to 0.1 % and its J to 0.4 % between t = 200 and the end.
+
+**R3, 28 December, 00:34: FAILED.** With CCZ4 and nothing else changed, Roemer loses this hole:
+
+| t | M_irr, R1 (Z4c) | M_irr, R3 (CCZ4) | J, R3 | H_rms, R1, R3 (10⁻⁴) |
+|---|---|---|---|---|
+| 0 | 0.878 | 0.878 | 0.840 | 0.99, 0.99 |
+| 74 | | 0.882 | 0.824 | 2.1, 2.7 |
+| 98 | 0.887 | 0.862 | 0.778 | 1.9, 3.2 |
+| 200 | 0.886 | 0.580 | 0.334 | 2.8, 3.4 |
+| 258 | | 0.286 | 0.075 | |
+| 270 | | no horizon | | 2.4, 112 |
+| 366 | | values not finite, the run ends | | |
+
+A horizon's area cannot shrink. It shrinks on two levels alike (0.096 and 0.048), with small residuals: the finder is not at fault. **The program gave no warning of it:** the first message about this horizon came at t = 172, and spoke of too few cells. H_rms alone shows it late.
+**What R3 was for** (whether our late rise hangs on Z4c or CCZ4) it does not answer.
+**No cause is named.** E1 runs CCZ4 in the Toolkit from the same start fields at the same spacing: whether its hole keeps its mass, and where and when the two part, comes first. Known difference between the two: κ₃ = 1 in ours, 0.5 in theirs (section 8). Up to t = 9.2 theirs has 0.8865.
