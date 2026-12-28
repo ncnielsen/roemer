@@ -23,11 +23,13 @@ pub struct PointFunction {
 const NUMBERS: [&str; 8] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta", "matter_floor"];
 
 impl PointFunction {
-    pub fn new(o: &Options) -> Self {
+    /// `one_text`: every model that is printed stands in the spacetime's equations. Else one with many fields gets a text of its own before them
+    /// ([`Written::apart_on_cards`]).
+    pub fn new(o: &Options, one_text: bool) -> Self {
         let names = Names { params: &NUMBERS };
         let all = Z4C_FIELDS + o.others();
         // what matter gives: nothing or part of the text; or its own text, every division one; or a user's functions
-        let apart = o.apart();
+        let apart = if one_text { None } else { o.apart() };
         let o = &apart.map_or(*o, |(_, rest)| rest);
         let text = write_down(o).card_text(&names);
         let count = SOURCES + o.others();

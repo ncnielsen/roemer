@@ -378,11 +378,15 @@ fn every_macro_is_defined_for_both_compilers() {
     for (what, m) in models {
         let nf = Z4C_FIELDS + m.as_ref().map_or(0, |m| m.field_names().len());
         let grid = m.map_or_else(|| Z4cGrid::new(9, 0.3, Z4cBoundary::Sommerfeld), |m| Z4cGrid::new_with_matter(9, 0.3, Z4cBoundary::Sommerfeld, m));
-        let program = stages::program(&crate::grid_source(&grid).unwrap(), "z4c_rk4_interior", &p, 0.1, nf);
-        for compiler in [nvidia, amd] {
-            assert_eq!(left(&program, compiler), [""; 0], "{what}, {compiler}");
+        let source = crate::grid_source(&grid).unwrap();
+        let [for_nvidia, for_amd] = [source.clone(), format!("#define IN_PIECES\n{source}")].map(|s| stages::program(&s, "z4c_rk4_interior", &p, 0.1, nf));
+        // a model of many fields has a text of its own for NVIDIA only
+        let own = |program: &str| program.contains(&format!("double x[{}];\n{{\ndouble rv[", 11 + nf - Z4C_FIELDS));
+        assert_eq!([own(&for_nvidia), own(&for_amd)], [what == "a list with 22 fields", false], "{what}");
+        for (program, compiler) in [(&for_nvidia, nvidia), (&for_amd, amd)] {
+            assert_eq!(left(program, compiler), [""; 0], "{what}, {compiler}");
         }
         // the check sees a missing one: the text in pieces is AMD's alone
-        assert!(left(&format!("#define IN_PIECES\n{program}"), nvidia).contains(&"PIECE".to_string()), "{what}");
+        assert!(left(&for_amd, nvidia).contains(&"PIECE".to_string()), "{what}");
     }
 }

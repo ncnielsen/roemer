@@ -180,8 +180,8 @@ impl Written {
         }
     }
 
-    /// Whether a card computes it, an extension's, in a text of its own before the spacetime's: one text with both would need so many numbers at a time that
-    /// AMD's compiler takes twice as long.
+    /// Whether an NVIDIA card computes it, an extension's, in a text of its own before the spacetime's: with Proca's 22 fields a step in one text takes 1.2
+    /// times as long there. On an AMD card one text is the faster one, by 1.3 times, and takes 30 s to compile instead of 17; it is used there.
     pub fn apart_on_cards(&self) -> bool {
         // (the complex scalar, with 10 fields, is just quick enough in one text)
         matches!(self, Self::Listed(l) if l.fields() > 10)
