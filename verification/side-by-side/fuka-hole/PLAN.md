@@ -89,3 +89,17 @@ Found with the start fields alone and a trial of four of the finest steps (t = 0
 A horizon's area cannot shrink. It shrinks on two levels alike (0.096 and 0.048), with small residuals: the finder is not at fault. **The program gave no warning of it:** the first message about this horizon came at t = 172, and spoke of too few cells. H_rms alone shows it late.
 **What R3 was for** (whether our late rise hangs on Z4c or CCZ4) it does not answer.
 **No cause is named.** E1 runs CCZ4 in the Toolkit from the same start fields at the same spacing: whether its hole keeps its mass, and where and when the two part, comes first. Known difference between the two: κ₃ = 1 in ours, 0.5 in theirs (section 8). Up to t = 9.2 theirs has 0.8865.
+
+**E1, 28 December, 03:33: STOPPED, its values are not finite.** The Toolkit's CCZ4 run, with this plan's settings, broke down between t = 9.2 and 12.3:
+
+| t | Lapse at the centre | M_irr | |
+|---|---|---|---|
+| 0 | 0.506 | 0.87823 | |
+| 3.1 | 0.0176 | 0.88201 | |
+| 6.1 | 0.0011 | 0.88602 | R3 has 0.88601 |
+| 9.2 | 0.000019 | 0.88645 | R3 has 0.88642 |
+| 12.3 | – | – | nothing finite on any level |
+
+The place of the first bad value is not known: the outputs are 3 apart. The last good one has its extremes at the centre, where the lapse still falls. The program did not stop by itself; its progress lines showed a smallest lapse of 0.0000000 and nothing else. The state saved at t = 12.5 is broken too and is not used.
+**So E1 says nothing yet:** neither about the late rise of H nor about the shrinking hole of R3, which shows only at t = 60 to 74. That both programs have trouble with CCZ4 here does not show that it is the same trouble.
+**The speeds** measured after t = 9.2 (101 minutes and 6.5 minutes for 256 steps) belong to a broken run and may not hold for a sound one. Withdrawn: "14 M an hour alone" and the end that follows from it.
