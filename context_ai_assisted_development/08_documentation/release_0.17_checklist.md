@@ -40,7 +40,8 @@ It goes out as soon as the tests have passed, at any hour, without asking again 
 export MAIN=/home/ncn/git/tensor.new GUIDE=/home/ncn/git/tensor-guide.new WWW=/home/ncn/git/live/NumericalSolutionWWW      # never /home/ncn/git/tensor: that is the old history
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.17.0-core]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export SUITE=$(git -C $REL rev-parse d716b43e)      # the commit of all suites; everything after it is text
+export SUITE=$(git -C $REL rev-parse 10b0a1e7)      # the final code; everything after it is text
+export FIRST=$(git -C $REL rev-parse 3f30d1d4)      # the first part of the card's tests, see below
 export DAY=TO_FILL                  # the day of the release, YYYY-MM-DD
 export THREADS=12                   # the two processor suites: RAYON_NUM_THREADS=12, NR_EMULATE_THREADS=12, cargo test -j 24, nice 19, on 32 threads
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
@@ -71,6 +72,10 @@ The suites load the processor. The parts `timed` and `cost` of `card017.sh` wait
 The script waits as long as another program is on the card.
 After `cost`, when the card has nothing else to do: `card017.sh $SUITE sets` (all 960 sets of options, some hours). The release does not wait for it.
 **If a fault is mended, `SUITE` is the new commit, and everything that ran on the old one runs again,** unless only texts changed.
+
+**What ran at which commit (28 December).** On 3f30d1d4: the parts `new`, `options`, `golden`, `runfiles`, `gpu` and `long`. On 10b0a1e7, the final code: both processor suites, the address checker, every test of a universe in blocks, the printed harmonic equations, `integration`, `timed` and `cost`.
+Between the two only `gpu/src/multi/periodic.cu` changed outside tests, the text of the kernels of a universe in blocks, and no other program contains it. So the tests of the first part keep their results. The record gives each suite its own commit.
+The logs of the second part are in `~/runs/card017b`; the four tests that failed on 3f30d1d4 are in `again/` there.
 
 ## 2. The logs
 
