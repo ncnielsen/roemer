@@ -19,6 +19,7 @@ use numerical_relativity::spacetime::gh::grid::BAND;
 use numerical_relativity::spacetime::gh::stencils::FULL;
 use numerical_relativity::spacetime::gh::tree::GhTree;
 use numerical_relativity::spacetime::gh::{GhBoundary, GhGrid, GhParams};
+use numerical_relativity::mesh::place;
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::analysis::sphere::axis_stencil;
 
@@ -361,7 +362,7 @@ fn band_tables(child: &GhGrid, parent: &GhGrid) -> (Vec<i64>, Vec<i64>, Vec<f64>
 /// The restriction of a child into its parent (as [`GhTree::restrict`]).
 fn restriction_tables(parent: &GhGrid, child: &GhGrid) -> (Vec<i64>, Vec<i64>) {
     let (nc, np) = (child.n(), parent.n());
-    let off: [usize; 3] = std::array::from_fn(|a| (((np - 1) / 2) as i64 + ((child.origin[a] - parent.origin[a]) / parent.h()).round() as i64 - ((nc - 1) / 4) as i64) as usize);
+    let off: [usize; 3] = place::first_point(np, nc, place::nearest(parent.origin, child.origin, parent.h())).map(|v| v as usize);
     let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
     let (mut dst, mut src) = (Vec::new(), Vec::new());
     for cx in (lo..nc - lo).step_by(2) {

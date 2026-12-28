@@ -159,8 +159,8 @@ pub(crate) fn restore_tree(tree: &mut GhTree, ck: &Checkpoint) -> Result<(), Str
     // the boxes' places, room for the earlier states there are, and the excision
     for row in numbers(LAYOUT)?.chunks(6) {
         let (l, i) = (row[0] as usize, row[1] as usize);
-        let node = tree.levels.get_mut(l).and_then(|v| v.get_mut(i)).ok_or("checkpoint: another layout of boxes")?;
-        node.grid.origin = [row[2], row[3], row[4]];
+        tree.put(l, i, [row[2], row[3], row[4]])?;
+        let node = &mut tree.levels[l][i];
         let len = ck.section(&format!("gh.older/{l}/{i}")).and_then(|s| s.as_f64()).map_or(0, <[f64]>::len);
         node.set_older((row[5] != 0.0).then(|| vec![0.0; len]));
     }

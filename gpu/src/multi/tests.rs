@@ -8,6 +8,7 @@ mod damping;
 mod dissipation_weight;
 mod join_order;
 mod outer_edge;
+mod step_list;
 
 use super::cuts::Cuts;
 use super::*;
@@ -163,7 +164,7 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
     let run = |left_out| blocked(&g, 2, options, 2, left_out);
     let Some(good) = run(LeftOut::Nothing) else { return };
     let emulated = cfg!(all(feature = "emulate", not(feature = "hip")));
-    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent, LeftOut::Arrival, LeftOut::BorderEarly] } else { &[LeftOut::Message] };
+    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent, LeftOut::Arrival] } else { &[LeftOut::Message] };
     for &l in left {
         let bad = run(l).unwrap();
         let (d, nan) = (differing(&good, &bad), bad.iter().filter(|v| v.is_nan()).count());
@@ -321,7 +322,7 @@ fn what_is_wrong_between_levels_is_noticed() {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
     use LeftOut::*;
-    for left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction] {
+    for left_out in [Nothing, PatchesExchanged] {
         let mut out = two_chains(None);
         let Some(mut b) = blocked_tree(&out, 2, about(8, 0)) else { return };
         b.left_out = left_out;

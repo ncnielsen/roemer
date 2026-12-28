@@ -75,11 +75,6 @@ fn ghost_errors(h: f64, how: Prolongation, s: f64, dt: f64, g: &dyn Fn(f64) -> f
     let own = |q: usize| (q / n.pow(3), index(n, q % n.pow(3)));
     c.mag = (0..4 * n.pow(3)).map(|q| own(q)).map(|(k, at)| if mag_entry(c.nc, c.ghost(), at, k).1 { now * magnetic(c, at, k) } else { f64::NAN }).collect();
     let parent = Parent {
-        z_old: &[],
-        z_new: &[],
-        z_older: None,
-        pn: 25,
-        ph: h,
         u_old: &u0,
         u_new: &u1,
         m_old: &m0,
@@ -90,8 +85,6 @@ fn ghost_errors(h: f64, how: Prolongation, s: f64, dt: f64, g: &dyn Fn(f64) -> f
         rad_new: &[],
         pnc: p.nc,
         off: cell_offset(p, c),
-        s0: 0.0,
-        ds: 1.0,
     };
     FluidTree::fill_ghosts(c, &parent, s).unwrap();
     assert_eq!(c.budget.fell_back, 0);

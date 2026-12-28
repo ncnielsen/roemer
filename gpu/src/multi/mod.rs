@@ -10,6 +10,7 @@
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`between`]: the points that travel between two levels;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
+//! - `step`: a step as one list of what is computed and what travels, and its checker;
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
 //! - `room`: what a run needs and what is free, said before its initial data;
@@ -42,6 +43,7 @@ pub mod route;
 pub mod run;
 mod stage;
 pub mod star;
+mod step;
 #[cfg(test)]
 mod tests;
 pub mod tree;
@@ -121,6 +123,11 @@ impl Copies {
             Self::Refused => "refused",
         }
     }
+}
+
+/// The bytes of an array on a card.
+fn bytes<T>(a: &CudaSlice<T>) -> u64 {
+    std::mem::size_of::<T>() as u64 * a.len() as u64
 }
 
 /// The copies between the cards of this computer in some steps, each exchange waited for: longer than they hold up a run, which computes
@@ -253,24 +260,10 @@ enum LeftOut {
     Arrival,
     /// The same in one room of the mail.
     ArrivalIn(route::Room),
-    /// What needs the mail is computed with the inner points.
-    BorderEarly,
-    /// What reads restricted points of another card is computed before they are there.
-    RestrictedEarly,
-    /// The halos that were sent before those points had come are not mended.
-    Mending,
-    /// The patches of the parents' states before and before last do not change places.
-    PatchesStay,
-    /// The halos of one level.
-    Halos(usize),
     /// The matter fields in the halos of one level; the metric's travel.
     MatterHalos(usize),
-    /// The parent patches of the state after its step.
-    PatchAfter,
     /// The parent's states before and after its step taken for each other.
     PatchesExchanged,
-    /// The restriction after the children's first half step, not their second.
-    EarlyRestriction,
     /// The new layers of a box that has moved.
     NewLayer,
     /// One brick of kept points of a move.

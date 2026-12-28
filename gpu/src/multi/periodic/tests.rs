@@ -253,7 +253,7 @@ fn what_is_wrong_in_a_periodic_box_is_noticed() {
     let u = universe(16, Formulation::Z4c, 0.05, Lapse::Frozen, 2);
     let options = about(Some(8), 0, Some(true));
     let of = 2 * u.after[0].2.len();
-    let events: &[LeftOut] = if EMULATED { &[PackEvent, CopyEvent, Arrival, BorderEarly, FarPrimitives] } else { &[] };
+    let events: &[LeftOut] = if EMULATED { &[PackEvent, CopyEvent, Arrival, FarPrimitives] } else { &[] };
     for &left_out in [Nothing, Wrapped, Message].iter().chain(events) {
         let Some(d) = u.differing(2, options, left_out) else { return };
         println!("GM11 {left_out:?}: {d} of {of} values differ");

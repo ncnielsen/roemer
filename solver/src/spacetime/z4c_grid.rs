@@ -1337,7 +1337,7 @@ impl Z4cGrid {
 
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        let one = Z4cBox { grid: self, origin: [0.0; 3], parent: 0, older: &mut None };
+        let one = Z4cBox { grid: self, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
         execute(Plan::one_box(), dt, &mut Z4cBoxes { levels: vec![vec![one]], join: JoinOrder::Four, params, eps_ko });
     }
 }

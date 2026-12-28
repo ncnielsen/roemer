@@ -2470,7 +2470,7 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
 /// The frontier reproduction's physics on a small tree with chains (roadmap 0.10, RAM expansion): a hot star with a tabulated
 /// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
 /// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
-fn frontier_tree() -> FluidTree {
+pub(crate) fn frontier_tree() -> FluidTree {
     let mut f = hot_star(&[vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]], Prolongation::default());
     let pc = Tov::solve_eos(&crate::leakage::tests::leak_eos(), 0.0, 1.28e-3).at([0.0; 3]).1[4];
     f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
@@ -2704,13 +2704,13 @@ fn band_speed_stars() {
         };
         let minmod = time(&mut |g| {
             g.prolong_mode = 0;
-            g.fill(1, 0, 0.5, false, false).unwrap();
+            g.fill_cells(1, 0, 0.5).unwrap();
         });
         let mc = time(&mut |g| {
             g.prolong_mode = 1;
-            g.fill(1, 0, 0.5, false, false).unwrap();
+            g.take_metric(1, 0).and_then(|_| g.fill_cells(1, 0, 0.5)).unwrap();
         });
-        let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5, 0.0, 1.0).unwrap()) } else { 0.0 };
+        let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5).unwrap()) } else { 0.0 };
         println!("band speed, star, {name}, {n0} and {n1} points: a coarse step {step:.2} ms; one fill of level 1: minmod {minmod:.3} ms, MC with its fall-back {mc:.3} ms, radiation {rad:.3} ms; digest {digest:016x}");
     }
 }
