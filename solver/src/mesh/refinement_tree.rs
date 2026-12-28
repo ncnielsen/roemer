@@ -349,6 +349,20 @@ impl RefinedTree {
         }
     }
 
+    /// Flat space on every box: lapse 1, no shift. The matter's fields stay as they are, 0 on a new tree.
+    pub fn fill_flat(&mut self) {
+        self.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+    }
+
+    /// Set the matter's fields on every box: `fill` gets each point (global coordinates) and the fields there, in the order of the model's
+    /// [`field_names`](crate::spacetime::matter::Matter::field_names).
+    pub fn fill_matter(&mut self, fill: impl Fn([f64; 3], &mut [f64]) + Sync) {
+        for node in self.levels.iter_mut().flatten() {
+            let o = node.origin;
+            node.grid.fill_matter(|x, f| fill([x[0] + o[0], x[1] + o[1], x[2] + o[2]], f));
+        }
+    }
+
     /// Box (l, i)'s centre from its parent's, in whole cells of the parent.
     pub(crate) fn cells_from_parent(&self, l: usize, i: usize) -> Cells {
         let b = &self.levels[l][i];

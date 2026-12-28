@@ -602,7 +602,7 @@ fn every_run_file_of_the_guide_is_read() {
             if block.lines().any(|l| l.starts_with("format = ")) {
                 whole += 1;
                 match settings(block, Path::new("")) {
-                    Err(e) if !e.contains("No such file or directory") && !e.contains("my_light") => bad.push(say(&e)),
+                    Err(e) if !e.contains("No such file or directory") && !e.contains("my_light") && !e.contains("needs the extension `scalar`") => bad.push(say(&e)),
                     _ => {}
                 }
                 continue;
@@ -660,7 +660,7 @@ fn defaults_and_repairs_have_versions() {
     const OLD: &[(Version, Preset)] = &[(Version(0, 17), Preset::Number(1.0))];
     const KEYS: &[KeySpec] = &[KeySpec::new("weight", KeyType::Number).doc("a weight").or(2.0).before(OLD, When::NotZero("gauge.eta"))];
     let mut reg = Registry::builtin().clone();
-    reg.as_owner("toy", |r| r.section(SectionEntry { table: "toy", keys: KEYS, systems: &[crate::run::SystemKind::VacuumTree], gpu: false, doc: "", build: Some(|_| Err("not built".into())) })).unwrap();
+    reg.as_owner("toy", |r| r.section(SectionEntry::new("toy", |_| Err("not built".into())).keys(KEYS))).unwrap();
     let text = |version: &str| format!("{}[extension.toy]\n", HOLES.replace("\"0.16\"", &format!("\"{version}\"")));
     let weight = |text: &str| {
         let root = root(text).unwrap();

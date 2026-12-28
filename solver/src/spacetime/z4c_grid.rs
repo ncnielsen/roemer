@@ -590,6 +590,13 @@ impl Z4cGrid {
         });
     }
 
+    /// Set the matter's fields everywhere: `fill` gets each point (from the middle of the grid) and the fields there.
+    pub fn fill_matter(&mut self, fill: impl Fn([f64; 3], &mut [f64]) + Sync) {
+        let (n, st) = (self.cube(), self.stride);
+        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
+        self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| fill([pts[p / (n * n)], pts[(p / n) % n], pts[p % n]], &mut row[F..]));
+    }
+
     /// Points per side of a cubic grid (for a box: along x; see [`Self::dims`]).
     pub fn n(&self) -> usize { self.n }
     pub fn h(&self) -> f64 { self.h }

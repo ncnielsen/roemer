@@ -3,7 +3,7 @@
 Sooner or later a research project outgrows what a run file can say. When that happens, you shouldn't have to fork the
 software to carry on: it's built to be extended without changing it. Two extension points cover most needs:
 
-- **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
+- **Your own matter** plugs into the evolution as functions of a point, `PointMatter`, on the processor and the GPU
   ([Your own matter](matter.md)).
 - **Your own code** plugs into the `roemer` program as an *extension*. An extension can add **pieces
   to ordinary run files** (an initial-data kind, a table that puts matter on the boxes, an
@@ -23,7 +23,7 @@ Before you write one, check whether you need to. Often you don't:
 |---|---|
 | Grids, black holes, stars, the built-in observers | a run file; no extension |
 | Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of run files ([below](#pieces-of-run-files-the-registry)) |
-| A new kind of matter in your own program | the `Matter` trait ([Your own matter](matter.md)) |
+| A new kind of matter in your own program | the `PointMatter` trait ([Your own matter](matter.md)) |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension that claims its files |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
 
@@ -147,15 +147,16 @@ A piece that one extension registers twice stops the program at start:
 roemer: extension pulses: initial data kind 'pulses:light_pulse' is registered twice: by pulses and by pulses
 ```
 
-Three kinds of entry:
+Four kinds of entry:
 
 | Entry | Names | Built into | Does |
 |---|---|---|---|
 | `InitialDataEntry` | `[initial_data] kind = "…"` | `InitialData` | fills the boxes (`fill_tree`), may say which matter they carry (`matter`) and where its objects are (`positions`, for chains of boxes), describes itself for `roemer check` |
+| `MatterEntry` | a table `[extension.…]` | `Matter` | gives every box its matter |
 | `SectionEntry` | a table `[extension.…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
 | `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
 
-An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`, `gpu` (default: not on the GPU),
+An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`,
 `systems` (default: vacuum spacetime on refinement boxes) and, for observers, `requires`. Entries can therefore gain settings without breaking an extension. The
 methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
 [carry no promise](library.md#what-you-can-rely-on).
@@ -171,7 +172,114 @@ systems it observes and, if it needs them, the initial-data kinds it requires (`
 needs is written there as `"[name]"`, as the built-in `neutrinos` observer requires `"[neutrinos]"`).
 A required name that your extension has registered means its own piece, without the extension's name before it; any other name means a built-in one.
 
-Here is a complete extension that registers a table, an initial-data kind and an observer:
+### Matter of your own in run files
+
+This is a whole program: a scalar field with mass, a table that puts it on the boxes, and initial data for it. `roemer::extension` holds what an extension needs. The model's two functions are
+explained in [Your own matter](matter.md).
+
+```rust,no_run
+//! A real scalar field with mass, for ordinary run files, on the processor and on cards.
+use roemer::extension::*;
+use std::sync::Arc;
+
+/// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
+struct Scalar { m: f64 }
+
+impl PointMatter for Scalar {
+    fn name(&self) -> &str { "massive-scalar" }
+    fn field_names(&self) -> &[&'static str] { &["phi", "pi"] }
+
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        let (phi, pi, dphi) = (at.f(0), at.f(1), at.d(0));
+        let half = T::c(0.5);
+        let potential = T::c(self.m * self.m) * phi * phi;
+        let (kinetic, gradient) = (pi * pi, at.dot(&dphi, &dphi));
+        let l = half * (kinetic - gradient - potential);
+        let rho = half * (kinetic + gradient + potential);
+        at.stress_energy(rho, dphi.map(|d| -pi * d), |a, b| dphi[a] * dphi[b] + at.gamma(a, b) * l)
+    }
+
+    fn rates<T: Real>(&self, at: &Near<T>, out: &mut [T]) {
+        let (phi, pi, dphi, dpi) = (at.f(0), at.f(1), at.d(0), at.d(1));
+        out[0] = at.along_shift(&dphi) + at.alpha * pi;
+        out[1] = at.along_shift(&dpi)
+            + at.alpha * (at.k * pi + at.laplacian(0) - T::c(self.m * self.m) * phi)
+            + at.dot(&at.dalpha, &dphi);
+    }
+}
+
+/// φ = A exp(−r²), at rest, in flat space.
+struct Pulse { amplitude: f64 }
+
+impl InitialData for Pulse {
+    fn describe(&self) -> String { format!("a pulse of the scalar field, A = {}", self.amplitude) }
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<()> {
+        r.fill_flat();
+        r.fill_matter(|x, f| f[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp());
+        Ok(())
+    }
+}
+
+const MASS: &[KeySpec] = &[KeySpec::new("mass", KeyType::Number).from(0.0).required().doc("m, in 1/M")];
+const AMPLITUDE: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).or(1e-3).doc("A")];
+
+pub struct ScalarField;
+
+impl Extension for ScalarField {
+    fn name(&self) -> &'static str { "scalar" }
+    fn about(&self) -> &'static str { "a real scalar field with mass" }
+    fn register(&self, r: &mut Registry) -> Result<()> {
+        r.matter(MatterEntry::new("scalar", |t| Ok(Arc::new(Scalar { m: number(t, "mass") }))).keys(MASS))?;
+        r.initial_data(InitialDataEntry::new("pulse", |t| Ok(Box::new(Pulse { amplitude: number(t, "amplitude") }))).keys(AMPLITUDE))
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&ScalarField])
+}
+```
+
+Its `Cargo.toml` needs `roemer` and nothing else. A run file says which matter the boxes carry, and nothing about the hardware beyond `[device]`, as every run file:
+
+```toml
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 0.5
+points = 49
+levels = 2
+[extension.scalar]
+mass = 0.5
+[initial_data]
+kind = "scalar:pulse"
+amplitude = 1e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 10.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[[observe]]
+kind = "constraints"
+every = 0.5
+```
+
+`fill_flat` makes the spacetime flat on every box, and `fill_matter` sets the matter's fields, with the place in the coordinates of the run. For other spacetimes there is `fill_from_adm`. `number(t, "mass")` takes a number from the table that a build
+function gets; the key's row makes sure that it is there. The matter can stand beside built-in initial data too, for example `kind = "punctures"`: its fields are then 0 at the start. One piece of a run file brings matter; two are refused.
+
+A run on a card needs matter that is built in or a `PointMatter`. A `Matter` with functions of its own runs on the processor, and `roemer check` says so if the file asks for a card:
+
+```text
+roemer: my.toml: [device] kind = "gpu": the matter "own-light" of [extension.light] is a `Matter` with functions of its own, which run on the
+processor only. Write it as a `PointMatter` to run on a card, or choose kind = "cpu"
+```
+
+### A table, initial data and an observer
+
+Here is an extension that registers one of each:
 
 ```rust,no_run
 use numerical_relativity::run::extension::Extension;
@@ -229,7 +337,7 @@ impl Extension for MyLight {
     fn name(&self) -> &'static str { "my_light" }
     fn about(&self) -> &'static str { "light on the boxes" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        r.section(SectionEntry::new("my_light", |_t| Ok(Box::new(Light))).gpu(true).doc("Maxwell on every box"))?;
+        r.section(SectionEntry::new("my_light", |_t| Ok(Box::new(Light))).doc("Maxwell on every box"))?;
         r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
         r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
     }

@@ -312,9 +312,9 @@ pub fn register(r: &mut Registry) -> Result<(), String> {
         table: "neutrinos",
         keys: KEYS,
         systems: FLUID_TREE,
-        gpu: true,
         doc: "neutrinos: leakage or M1 transport (a tabulated equation of state)",
         build: Some(|t| Ok(Box::new(Neutrinos { spec: parse(t)? }))),
+        matter: None,
     })?;
     Ok(r.observer(ObserverEntry {
         kind: "neutrinos",

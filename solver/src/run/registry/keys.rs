@@ -1036,7 +1036,7 @@ impl<'a> File<'a> {
 
     /// Every table of the file, those in others not counted; with `always` also those whose keys count without being there.
     fn tables(&self, always: bool) -> Vec<Keys<'a>> {
-        let counts = |name: &str| systems_with(name).is_none_or(|s| s.contains(&self.system())) && self.reg.section_entry(name).is_some_and(|e| e.build.is_none());
+        let counts = |name: &str| systems_with(name).is_none_or(|s| s.contains(&self.system())) && self.reg.section_entry(name).is_some_and(|e| !e.is_built());
         let names = self.reg.section_tables().into_iter().filter(|n| !LISTS.contains(n) && (self.has(n) || (always && counts(n))));
         names.map(|n| self.section(n)).chain(LISTS.iter().flat_map(|n| self.list(n))).collect()
     }

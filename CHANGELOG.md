@@ -11,6 +11,8 @@ All notable changes are recorded here. The format follows
   `RamExpansionZ4cEvolver::new` have lost their last argument.
   - *What to do:* write the model as a `PointMatter` ([Your own matter](docs/guide/src/matter.md)), delete its CUDA C, and give the grid or the tree with this matter to `GpuZ4c::for_grid`, `GpuRefinedTree::new` or an evolver. There is nothing to check any more: the card
     runs the same operations. A `Matter` with functions of its own runs on the processor as before.
+- **An extension no longer says whether its pieces run on a card.** `InitialDataEntry::gpu` and `SectionEntry::gpu`, the fields and the functions, are gone. *What to do:* delete the calls `.gpu(true)` and `.gpu(false)`. The program looks at the matter itself: built-in matter and a
+  `PointMatter` run on a card; a run with a `Matter` that has functions of its own is refused when the file asks for a card, with the name of the matter and of the table.
 - **Run files are in format 4, and no other format is read.** A file of format 3 or 2 is refused, and the message names 0.16 as the last release that reads it. There is no program that rewrites a file: the guide's
   [run-file reference](docs/guide/src/run-files.md) and its page of [every key](docs/guide/src/run-file-keys.md) say what a file looks like, and the messages of `roemer check` name every key that is missing or unknown, all at once.
   - *The first lines:* `format = 4`, `defaults = "0.17"` (the version whose defaults hold for what the file leaves out: a file keeps its meaning when a later version changes one) and
@@ -40,6 +42,9 @@ All notable changes are recorded here. The format follows
   the spacetime and the fields at the point, with first and second derivatives, and has the inverse metric, Γ^c_ab, D_aD_b and the like as functions. So a wave equation needs two fields, not five. The operations are written down once, when a grid gets the
   model, and carried out for many points at once: a scalar field with mass runs 1.8 times as fast as with the same functions called at each point. A `PointMatter` is a `Matter`, and is given to a grid or a tree as one. A `Matter` with functions of its own goes on as before.
   - *Refused:* boxes of a refinement tree whose models differ, also if only a parameter does. The message names the level.
+- **An extension brings matter to run files with one entry,** `MatterEntry`: a table whose build function returns the model. New beside it: the module `roemer::extension` with what an extension needs, `RefinedTree::fill_flat` and `fill_matter`, and `number` for a number from a table.
+  The guide's chapter on [extensions](docs/guide/src/extensions.md) has a whole program with matter of its own, which is `roemer/examples/scalar_field.rs`.
+- **Matter with too many fields, and two pieces of a run file that both bring matter, are refused when the file is read.**
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
   `roemer check --data` prints the same lines.
   - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
