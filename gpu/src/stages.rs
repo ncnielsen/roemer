@@ -69,6 +69,21 @@ impl Stages {
         self.compiled.lock().unwrap().iter().map(|c| (c.name, c.kernel.local_size_bytes().ok().map(|b| b as usize))).collect()
     }
 
+    /// How many programs of kernel `name` there are so far.
+    #[cfg(test)]
+    pub fn count(&self, name: &str) -> usize {
+        self.compiled.lock().unwrap().iter().filter(|c| c.name == name).count()
+    }
+
+    /// From now on this text for kernel `name` with these options.
+    #[cfg(test)]
+    pub fn put(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize, text: &str) {
+        let (options, kernel) = (options(p, eps_ko, nf, self.matter), device::compile(&self.ctx, text, &[name]).unwrap().remove(0));
+        let mut compiled = self.compiled.lock().unwrap();
+        compiled.retain(|c| c.name != name || c.options != options);
+        compiled.push(Compiled { name, options, kernel });
+    }
+
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
         let options = options(p, eps_ko, nf, self.matter);
