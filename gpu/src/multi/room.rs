@@ -5,7 +5,7 @@
 use super::layout::{BoxAt, Options};
 use super::machine::{Layer, Machine};
 use super::pair::ONE_COMPUTER;
-use super::periodic::PeriodicPlan;
+use super::periodic::{self, PeriodicPlan};
 use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
@@ -172,10 +172,13 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
     let mut may = |when: &str, e: String| log(&format!("warning: {when}: {e}; the run may stop there"));
     if is_cosmological(rf) {
         let m = Machine::complete(COSMO_FIELDS, &names, &layers)?;
-        let bytes = |options: &Options, m: &Machine| Ok::<_, String>(PeriodicPlan::new(rf.grid.points, options, m)?.bytes(COSMO_FIELDS, m.cards.len()));
-        if let Err(e) = planner::check_cards(&bytes(&options, &m)?, &m) {
+        let n = rf.grid.points;
+        let plan = PeriodicPlan::new(n, &options, &m)?;
+        // (blocks are cut anew once the speeds are known, which changes what the processors need by little)
+        planner::check_processors(&plan.processor_bytes(&m, periodic::state_bytes(n, COSMO_FIELDS)), &m)?;
+        if let Err(e) = planner::check_cards(&plan.bytes(COSMO_FIELDS, m.cards.len()), &m) {
             // (whole on one card it takes least)
-            let least = bytes(&Options { block_points: Some(rf.grid.points), ..Options::default() }, &Machine::of_saved(COSMO_FIELDS, 1))?[0];
+            let least = PeriodicPlan::new(n, &Options { block_points: Some(n), ..Options::default() }, &Machine::of_saved(COSMO_FIELDS, 1))?.bytes(COSMO_FIELDS, 1)[0];
             if least as f64 > planner::usable(&m) {
                 return Err(e.into());
             }

@@ -144,7 +144,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 ```
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
-runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
+runs with black holes, Maxwell fields and in [cosmological runs](cosmology.md) only. Stars of fluid on refined grids use the cards of one computer. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
 first card, and a file that asks for more is refused.
 
 For two computers, start the helper on the second one first:
@@ -167,7 +167,7 @@ was waiting for. The last checkpoint stays; start the run again, on one computer
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
 Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
-went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only. A cosmological run on two computers is tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
 
 ### What the program measures, and what limits a run
 
@@ -224,7 +224,7 @@ are the same to the last bit. The 13.85 GB are calculated and hold for the boxes
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
-holds the whole grid, the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+holds the whole grid (in a cosmological run the spectra and averages take more on top), the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
 is free there.
 
 The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.

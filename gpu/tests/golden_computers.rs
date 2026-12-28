@@ -1,5 +1,5 @@
-//! Runs on two computers from run files (`[device] computers`), here two processes that talk over 127.0.0.1: the golden vacuum
-//! cases give the digests recorded on the processor (N-c of `plan_multi_gpu.md`, 4k), and when a side dies or the cable stops
+//! Runs on two computers from run files (`[device] computers`), here two processes that talk over 127.0.0.1: the golden cases of vacuum and
+//! cosmology give the digests recorded on the processor (N-c of `plan_multi_gpu.md`, 4k), and when a side dies or the cable stops
 //! passing anything the other ends within 15 seconds and the last checkpoint resumes to the recorded digest (N-d).
 //!
 //! `cargo test --release -p roemer-gpu --features emulate --test golden_computers`
@@ -187,7 +187,7 @@ fn on_two_computers(name: &str) {
 macro_rules! golden_on_two_computers {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_computers(stringify!($name)); } )* };
 }
-golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum);
+golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology);
 
 /// The order for a step tells the other computer to impose the algebraic constraints: boxes that move, on two processes and on the processor.
 #[test]
@@ -207,7 +207,7 @@ fn the_path_of_a_hole_is_the_processors() {
         let (result, log) = run("moving", &out, device, None, 1e9);
         (digest_dir(&out, "moving", &result), log)
     };
-    let relay = Relay::new(&second.address, None, false);
+    let relay = Relay::new(&second.address, None, Does::Nothing);
     let (both, log) = on(&with_an_equal(&relay.address), "both");
     took_part("moving", &log);
     // (`whoever_is_left_ends_within_15_seconds` waits for this message)
@@ -264,8 +264,8 @@ fn acts_on_both(name: &str) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// N-c: one step on each in turn, a checkpoint between them; the last goes to the end.
-fn in_legs(tag: &str, legs: &[&str]) {
+/// N-c: `steps` steps of case `name` on each in turn, a checkpoint between them; the last goes to the end.
+fn in_legs(name: &str, steps: usize, tag: &str, legs: &[&str]) {
     if no_card() {
         return;
     }
@@ -274,12 +274,12 @@ fn in_legs(tag: &str, legs: &[&str]) {
     for (k, leg) in legs.iter().enumerate() {
         let last = k + 1 == legs.len();
         let device = if *leg == "two" { with_the_other(&second.address) } else { leg.to_string() };
-        let (r, log) = run("fx_vacuum", &dir, &device, (!last).then_some(k + 1), 1e9);
-        assert!(k == 0 || log.iter().any(|l| l.contains(&format!("resuming at step {k} "))), "leg {k} did not resume: {log:?}");
+        let (r, log) = run(name, &dir, &device, (!last).then_some(steps * (k + 1)), 1e9);
+        assert!(k == 0 || log.iter().any(|l| l.contains(&format!("resuming at step {} ", steps * k))), "leg {k} did not resume: {log:?}");
         assert_eq!(r, "completed", "leg {k}: {log:?}");
         result = r;
     }
-    is_the_recorded("fx_vacuum", &dir, &result);
+    is_the_recorded(name, &dir, &result);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -292,10 +292,10 @@ const ONE: &str = "kind = \"gpu\"";
 fn memory_is_asked_before_the_initial_data() {
     use roemer_gpu::device::set_card_limit;
     let little = "\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n";
-    for (limit, given, says) in [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])] {
+    for (name, (limit, given, says)) in ["fx_vacuum", "cosmology"].into_iter().flat_map(|n| [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])].map(|c| (n, c))) {
         let (dir, second) = (scratch("computers_before"), Second::limited(false, limit));
         set_card_limit(limit.parse().ok());
-        let (result, _) = run("fx_vacuum", &dir, &format!("{}{given}", with_the_other(&second.address)), None, 1e9);
+        let (result, _) = run(name, &dir, &format!("{}{given}", with_the_other(&second.address)), None, 1e9);
         set_card_limit(None);
         let end = std::iter::from_fn(|| second.lines.recv_timeout(Duration::from_secs(20)).ok()).find(|l| l.starts_with("ended: ")).unwrap_or_default();
         println!("{result}\nthe other: {end}");
@@ -308,12 +308,23 @@ fn memory_is_asked_before_the_initial_data() {
 
 #[test]
 fn from_one_computer_to_two_and_back() {
-    in_legs("a", &[ONE, "two", ONE, "two"]);
+    in_legs("fx_vacuum", 1, "a", &[ONE, "two", ONE, "two"]);
 }
 
 #[test]
 fn from_two_computers_to_the_processor_and_back() {
-    in_legs("b", &["two", "kind = \"cpu\"", "two", "kind = \"cpu\""]);
+    in_legs("fx_vacuum", 1, "b", &["two", "kind = \"cpu\"", "two", "kind = \"cpu\""]);
+}
+
+/// U2-d of `plan_stars_many_gpus.md`, section 18.
+#[test]
+fn a_universe_from_one_computer_to_two_and_back() {
+    in_legs("cosmology", 5, "c", &[ONE, "two", ONE]);
+}
+
+#[test]
+fn a_universe_from_two_computers_to_the_processor_and_back() {
+    in_legs("cosmology", 5, "d", &["two", "kind = \"cpu\"", "two"]);
 }
 
 /// What the messages are for, as numbered in `gpu/src/multi/link.rs`.
@@ -327,6 +338,19 @@ struct Moment {
     count: usize,
 }
 
+/// What the cable does at its moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Does {
+    /// It only says so.
+    Nothing,
+    /// It stops passing anything, for good.
+    Stop,
+    Lose,
+    Double,
+    /// One bit is flipped, of the message's values or of its header.
+    Flip { header: bool },
+}
+
 /// A cable between the two processes that knows the messages' headers.
 struct Relay {
     address: String,
@@ -337,8 +361,8 @@ struct Relay {
 }
 
 impl Relay {
-    /// To `to`; at `moment` it stops passing anything (`stops`), or only says so.
-    fn new(to: &str, moment: Option<Moment>, stops: bool) -> Self {
+    /// To `to`; `does`: what happens at `moment`.
+    fn new(to: &str, moment: Option<Moment>, does: Does) -> Self {
         let (listener, to) = (TcpListener::bind("127.0.0.1:0").unwrap(), to.to_string());
         let address = listener.local_addr().unwrap().to_string();
         let (tell, touched) = channel();
@@ -350,7 +374,7 @@ impl Relay {
             let stopped = Arc::new(Mutex::new(false));
             for (from, to, is_first) in [(first.try_clone().unwrap(), second.try_clone().unwrap(), true), (second, first, false)] {
                 let (moment, tell, all, stopped) = (moment.clone().filter(|m| m.from_the_first == is_first), tell.clone(), all.clone(), stopped.clone());
-                std::thread::spawn(move || pass(from, to, is_first, moment, stops, &tell, &all, &stopped));
+                std::thread::spawn(move || pass(from, to, is_first, moment, does, &tell, &all, &stopped));
             }
         });
         Self { address, touched, seen }
@@ -358,13 +382,14 @@ impl Relay {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn pass(mut from: TcpStream, mut to: TcpStream, is_first: bool, moment: Option<Moment>, stops: bool, tell: &Sender<Instant>, all: &Mutex<Vec<(bool, &'static str)>>, stopped: &Mutex<bool>) {
+fn pass(mut from: TcpStream, mut to: TcpStream, is_first: bool, moment: Option<Moment>, does: Does, tell: &Sender<Instant>, all: &Mutex<Vec<(bool, &'static str)>>, stopped: &Mutex<bool>) {
     let (mut header, mut count) = ([0u8; 32], 0);
     while from.read_exact(&mut header).is_ok() {
         let mut load = vec![0; u32::from_le_bytes(header[20..24].try_into().unwrap()) as usize];
         if from.read_exact(&mut load).is_err() {
             break;
         }
+        let mut times = 1;
         // (orders, answers and values have the kinds 1 to 3; the others are signs of life and receipts)
         if (1..=3).contains(&header[6]) {
             // (a box's time history, on its way to a checkpoint, is a state of stage 1)
@@ -373,8 +398,13 @@ fn pass(mut from: TcpStream, mut to: TcpStream, is_first: bool, moment: Option<M
             if moment.as_ref().is_some_and(|m| m.what == what) {
                 count += 1;
                 if count == moment.as_ref().unwrap().count {
-                    if stops {
-                        *stopped.lock().unwrap() = true;
+                    match does {
+                        Does::Nothing => {}
+                        Does::Stop => *stopped.lock().unwrap() = true,
+                        Does::Lose => times = 0,
+                        Does::Double => times = 2,
+                        Does::Flip { header: true } => header[17] ^= 4,
+                        Does::Flip { header: false } => load[5] ^= 64,
                     }
                     let _ = tell.send(Instant::now());
                     // (time to kill a process before the message arrives)
@@ -383,14 +413,14 @@ fn pass(mut from: TcpStream, mut to: TcpStream, is_first: bool, moment: Option<M
             }
         }
         // a stopped cable takes everything and passes nothing
-        if !*stopped.lock().unwrap() && to.write_all(&header).and_then(|_| to.write_all(&load)).is_err() {
+        if !*stopped.lock().unwrap() && (0..times).try_for_each(|_| to.write_all(&header).and_then(|_| to.write_all(&load))).is_err() {
             break;
         }
     }
     if !*stopped.lock().unwrap() {
         let _ = to.shutdown(Shutdown::Write);
     }
-    if stops {
+    if does == Does::Stop {
         // (a cable that is pulled does not close the connection)
         std::thread::sleep(Duration::from_secs(60));
     }
@@ -422,7 +452,7 @@ fn a_failure(case: &str, who: Fails, moment: &Moment, limit: Duration, whole: &D
     let dir = scratch(&format!("computers_failure_{tag}"));
     assert_eq!(run(case, &dir, ONE, Some(1), 1e9).0, "completed");
     let mut second = Second::start(false);
-    let relay = Relay::new(&second.address, Some(moment.clone()), who == Fails::Cable);
+    let relay = Relay::new(&second.address, Some(moment.clone()), if who == Fails::Cable { Does::Stop } else { Does::Nothing });
     let mut first = process("the_first_process", &[("ROEMER_TEST_OUT", dir.to_str().unwrap()), ("ROEMER_TEST_CASE", case), ("ROEMER_TEST_COMPUTER", &relay.address)]);
     let said = first.stdout.take().unwrap();
     let reader = std::thread::spawn(move || BufReader::new(said).lines().map_while(Result::ok).collect::<Vec<_>>());
@@ -487,6 +517,43 @@ fn the_second_computer_dies() {
     }
 }
 
+/// U2-k of `plan_stars_many_gpus.md`, section 18: the same in a universe.
+#[test]
+fn the_second_computer_of_a_universe_dies() {
+    if !no_card() {
+        a_failure("cosmology", Fails::Second, &at(false, "halos", 6), Duration::from_secs(300), &whole("cosmology"));
+    }
+}
+
+/// U2-b (1): a universe's halo message that is damaged, lost or doubled on its way, in either direction, is an error on both sides.
+#[test]
+fn a_universes_bad_message_is_an_error() {
+    if no_card() {
+        return;
+    }
+    for (does, says) in [
+        (Does::Nothing, ""),
+        (Does::Flip { header: false }, "arrived damaged"),
+        (Does::Flip { header: true }, "damaged (its header"),
+        (Does::Lose, "was due"),
+        (Does::Double, "was due"),
+    ] {
+        for from_the_first in [true, false] {
+            let (dir, second) = (scratch("computers_bad_message"), Second::start(false));
+            let relay = Relay::new(&second.address, Some(at(from_the_first, "halos", 6)), does);
+            let start = Instant::now();
+            let (result, _) = run("cosmology", &dir, &with_an_equal(&relay.address), None, 1e9);
+            let end = std::iter::from_fn(|| second.lines.recv_timeout(Duration::from_secs(60)).ok()).find(|l| l.starts_with("ended: ")).unwrap_or_default();
+            println!("{does:?}, from the first: {from_the_first}, after {:.1} s: {result}\n    the second: {end}", start.elapsed().as_secs_f64());
+            assert!(relay.touched.try_recv().is_ok(), "the moment never came");
+            assert_eq!(result == "completed" && end == "ended: Ok(())", does == Does::Nothing);
+            assert_eq!(result.starts_with("error: ") && end.contains("Err("), does != Does::Nothing);
+            assert!([&result, &end].iter().any(|s| s.contains(says)), "{says}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+}
+
 /// N-d: at the greeting, in the initial data, within a stage, between levels both ways, in a move, in a download and in a
 /// checkpoint.
 #[test]
@@ -505,6 +572,9 @@ fn whoever_is_left_ends_within_15_seconds() {
         ("moving", at(false, "layers", 1)),
         ("fx_vacuum", at(false, "state", 2)),
         ("fx_vacuum", at(false, "history", 1)),
+        ("cosmology", at(true, "state", 1)),
+        ("cosmology", at(false, "halos", 6)),
+        ("cosmology", at(false, "state", 2)),
     ];
     let only = std::env::var("ROEMER_TEST_MOMENT").ok();
     for (case, moment) in moments.iter().filter(|m| only.as_deref().is_none_or(|o| o == m.1.what)) {
@@ -520,9 +590,9 @@ fn whoever_is_left_ends_within_15_seconds() {
 #[ignore = "prints, checks nothing"]
 fn what_travels() {
     let only = std::env::var("ROEMER_TEST_CASE").ok();
-    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "moving"].into_iter().filter(|c| only.as_deref().is_none_or(|o| o == *c)) {
+    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "moving", "cosmology"].into_iter().filter(|c| only.as_deref().is_none_or(|o| o == *c)) {
         let (dir, second) = (scratch(&format!("computers_travel_{case}")), Second::start(false));
-        let relay = Relay::new(&second.address, None, false);
+        let relay = Relay::new(&second.address, None, Does::Nothing);
         let start = Instant::now();
         let result = run(case, &dir, &with_an_equal(&relay.address), None, 0.0).0;
         let seen = relay.seen.lock().unwrap();

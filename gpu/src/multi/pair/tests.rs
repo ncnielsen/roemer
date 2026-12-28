@@ -8,6 +8,8 @@ use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 
+mod universe;
+
 const CARDS: &str = "ROEMER_TEST_SECOND_CARDS";
 const SEED: &str = "ROEMER_TEST_SECOND_SEED";
 /// Bytes of each of the second's emulated cards.
@@ -220,7 +222,10 @@ fn callers_that_do_not_belong_are_refused() {
         assert!(e.contains("takes no connection from this address"), "{e}");
     }
     let own = env!("CARGO_PKG_VERSION");
-    for (version, kernels, says) in [("0.1.0", all_kernels(), "has Roemer 0.1.0"), (own, all_kernels() ^ 1, "different kernels")] {
+    // (another text of the periodic box's kernels alone)
+    let mut others = sources();
+    others[PERIODIC] += "// (one line more)\n";
+    for (version, kernels, says) in [("0.1.0", all_kernels(), "has Roemer 0.1.0"), (own, all_kernels() ^ 1, "different kernels"), (own, kernels_in(&others), "different kernels")] {
         let here = assistant("127.0.0.1");
         let to = here.address().unwrap();
         let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));

@@ -40,22 +40,33 @@ pub(crate) fn open(k: usize) -> Option<Vec<Gpu>> {
     cards.ok()
 }
 
-/// `r` on cards 0..k, if the machine has them; within [`pair::tests::on_two`], some of them on the second computer.
-fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTree> {
-    let (here, link) = pair::tests::share(k);
+/// The cards 0..k, if the machine has them; within [`pair::tests::on_two`], the last ones behind the link to the second computer.
+pub(super) fn open_on_both(k: usize) -> Option<(Vec<Gpu>, Option<link::Link>)> {
+    let (here, socket) = pair::tests::share(k);
     let cards = open(here)?;
-    let link = link.map(|socket| {
+    let link = socket.map(|socket| {
         let link = link::Link::new(socket, cards[0].ctx.clone(), link::Patience::default()).unwrap();
         pair::greet(&link).unwrap();
         link
     });
+    Some((cards, link))
+}
+
+/// `r` on cards 0..k, if the machine has them, some of them perhaps on the second computer.
+fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTree> {
+    let (cards, link) = open_on_both(k)?;
     Some(BlockedTree::on(r, cards, options, Some(saved(k)), link).unwrap())
 }
 
 /// The saved set for k cards, whatever computer they are in: tests of values need no measurement.
 pub(super) fn saved(k: usize) -> machine::Layer {
+    saved_for(22, k)
+}
+
+/// The same for `nf` fields.
+pub(super) fn saved_for(nf: usize, k: usize) -> machine::Layer {
     use roemer_core::run::machine::Between;
-    let mut set = machine::Machine::of_saved(22, k).as_set();
+    let mut set = machine::Machine::of_saved(nf, k).as_set();
     set.links = vec![(Between::Computers, [Some(100.0), Some(0.3)]), (Between::Cards, [Some(40.0), Some(15.0)])];
     machine::Layer::new("a saved set", set)
 }

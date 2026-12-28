@@ -164,6 +164,13 @@ The spectra and averages are computed on the processor, which holds the whole bo
 for 512³). Tested on up to four NVIDIA A100 cards in one computer: no value
 differs from one card's, and a box of 384³ points ran 3.30 times as fast on four cards as on one. The FLRW exterior does not run on the GPU.
 
+**Two computers.** `computers = ["192.168.1.2:4040"]` under `[device]`, or `roemer run --computers`, adds the cards of a second computer, where
+`roemer assist` listens ([how to start it](gpu.md#several-cards-and-two-computers)). The second computer keeps its blocks on its cards; the first
+has the run file, sets up the initial data, computes the spectra and averages, and writes the output and the checkpoints. The results are
+computationally equivalent to one card's, and a checkpoint goes on with one computer or with two. The box is periodic, so a cut in two has two interfaces: for
+512³ points about 335 MB go each way at each of a step's four stages, 1.1 s a stage over a cable that carries 0.3 GB/s. Tested in emulation
+only, with two programs on one computer.
+
 ## What to check in your own run
 
 - **Resolution of the peak.** On small grids full GR lies above the second-order calculation (22 % in peak height at

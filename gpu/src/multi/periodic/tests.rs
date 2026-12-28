@@ -1,7 +1,7 @@
 //! `plan_stars_many_gpus.md`, section 9 (C1): a periodic box in blocks on several cards is identical, in every bit, to one card
 //! and to the processor, and each mistake named there is noticed. (In emulation, as `multi::tests`.)
 
-use super::super::tests::{assignments, differing, in_order, open, ASSIGNMENTS};
+use super::super::tests::{assignments, differing, in_order, open, open_on_both, saved_for, ASSIGNMENTS};
 use super::*;
 use crate::cosmology::GpuPeriodic;
 use crate::gpu_available;
@@ -14,13 +14,13 @@ const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 
 /// Numbers of `k` equal cards, so that each gets a part whatever else this machine does.
 fn alike(k: usize) -> Option<Layer> {
-    Some(Layer::new("given", Machine::of_saved(COSMO_FIELDS, k).as_set()))
+    Some(saved_for(COSMO_FIELDS, k))
 }
 
 /// A run: its start on the processor, and the state after every step (with the step's size and start time).
 struct Case {
     name: String,
-    start: Box<dyn Fn(Vec<Gpu>, Options, LeftOut) -> BlockedPeriodic>,
+    start: Box<dyn Fn(usize, Options, LeftOut) -> Option<BlockedPeriodic>>,
     after: Vec<(f64, f64, Vec<f64>)>,
 }
 
@@ -44,10 +44,10 @@ fn universe_with(n: usize, params: Z4cParams, ko: f64, lapse: Lapse, steps: usiz
         after.push((dt, tau, check_one(&one, cpu.grid.raw())));
     }
     assert!(differing(&after[steps - 1].2, start.grid.raw()) > cpu.grid.raw().len() / 2, "the state must change");
-    Case { name: format!("universe, {scheme:?}, dissipation {ko}, {n}³"), start: Box::new(move |cards, options, left_out| {
-            let given = alike(cards.len());
-            BlockedPeriodic::cosmology_on(&start, cards, options, given, left_out)
-        }.unwrap()), after }
+    Case { name: format!("universe, {scheme:?}, dissipation {ko}, {n}³"), start: Box::new(move |k, options, left_out| {
+            let (cards, link) = open_on_both(k)?;
+            Some(BlockedPeriodic::cosmology_on(&start, cards, options, alike(k), link, left_out).unwrap())
+        }), after }
 }
 
 /// GF31's periodic vacuum grid with the moving-puncture gauge.
@@ -76,10 +76,10 @@ fn vacuum_with(n: usize, params: Z4cParams, steps: usize) -> Case {
         after.push((0.25 * h, 0.0, check_one(&one, cpu.raw())));
     }
     let problem = Problem { n, h, nf: Z4C_FIELDS, params, eps_ko: 0.1, gauge: None };
-    Case { name: format!("vacuum, {scheme:?}, {n}³"), start: Box::new(move |cards, options, left_out| {
-            let given = alike(cards.len());
-            BlockedPeriodic::on(problem, &start, cards, options, given, left_out)
-        }.unwrap()), after }
+    Case { name: format!("vacuum, {scheme:?}, {n}³"), start: Box::new(move |k, options, left_out| {
+            let (cards, link) = open_on_both(k)?;
+            Some(BlockedPeriodic::on(problem, &start, cards, options, alike(k), link, left_out).unwrap())
+        }), after }
 }
 
 /// The one card's state, equal to the processor's.
@@ -95,7 +95,8 @@ fn check_one(one: &GpuPeriodic, cpu: &[f64]) -> Vec<f64> {
 impl Case {
     /// The values that differ from one card's, summed over the steps; None without `k` cards.
     fn differing(&self, k: usize, options: Options, left_out: LeftOut) -> Option<usize> {
-        let mut b = (self.start)(open(k)?, options, left_out);
+        let mut b = (self.start)(k, options, left_out)?;
+        assert!((0..k).all(|c| k == 1 || b.plan.spots.iter().any(|s| s.card == c)) || b.plan.spots.len() < k, "a card without a block");
         let mut out = vec![0.0; self.after[0].2.len()];
         let mut d = 0;
         for (dt, tau, expected) in &self.after {
@@ -116,6 +117,46 @@ impl Case {
 
 fn about(points: Option<usize>, assignment: usize, pieces: Option<bool>) -> Options {
     Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces, equations: None }
+}
+
+/// U2-a, a part, for [`super::super::pair`]: universes and a vacuum grid on 1 + 1 and 2 + 1 cards (`k` = 2 and 3), blocks in every order.
+pub(in crate::multi) fn on_two_computers() {
+    let u = universe(24, Formulation::Z4c, 0.05, Lapse::Frozen, 2);
+    u.matches(2, about(Some(12), 0, Some(true)), "blocks of about 12, in pieces");
+    u.matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+    u.matches(2, about(Some(12), 1, Some(false)), "blocks of about 12, reversed, whole");
+    u.matches(2, about(None, 0, None), "the chosen cuts");
+    universe(16, Formulation::Bssn, 0.0, Lapse::Frozen, 3).matches(2, about(Some(8), 0, None), "blocks of 8");
+    vacuum(16, Formulation::Ccz4, 2).matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+}
+
+/// The same with one card here and two there.
+pub(in crate::multi) fn on_one_and_two() {
+    universe(24, Formulation::Z4c, 0.05, Lapse::Frozen, 2).matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+    universe(16, Formulation::Bssn, 0.0, Lapse::Frozen, 2).matches(3, about(Some(8), 0, Some(false)), "blocks of 8, whole");
+}
+
+/// U2-b: what is not waited for changes values.
+pub(in crate::multi) fn without_the_waits() {
+    let (u, options) = (universe(16, Formulation::Z4c, 0.05, Lapse::Frozen, 2), about(Some(8), 0, Some(true)));
+    for left_out in [LeftOut::Nothing, LeftOut::Arrival, LeftOut::PackEvent] {
+        let d = u.differing(2, options, left_out).unwrap();
+        println!("U2-b without {left_out:?}: {d} of {} values differ", 2 * u.after[0].2.len());
+        assert_eq!(d > 0, left_out != LeftOut::Nothing, "{left_out:?}");
+    }
+}
+
+/// An empty universe of `n` points per side, on these cards and those behind the link; two equal cards and a quick cable, whose free
+/// memory alone is asked for.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub(in crate::multi) fn plain(n: usize, options: Options, link: Link) -> Result<(CosmoEvolver, BlockedPeriodic), String> {
+    use roemer_core::run::machine::Between;
+    let ev = initial::build(n, 2.0 * std::f64::consts::PI, None, cosmo_params(Formulation::Bssn, 0.02, 0.0), 0.0, CosmoGauge { h0: 10.0, mu_l: 4.0 });
+    let mut given = saved_for(COSMO_FIELDS, 2);
+    given.set.cards.iter_mut().for_each(|c| c.values[0] = None);
+    given.set.links = vec![(Between::Computers, [Some(1.0), Some(100.0)])];
+    let b = BlockedPeriodic::on_cards(&ev, open(1).unwrap(), options, Some(given), Some(link))?;
+    Ok((ev, b))
 }
 
 /// GM10 (C1-a): a part of the matrix.
@@ -141,7 +182,6 @@ fn a_periodic_box_in_blocks_matches_one_card() {
     v.matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
 }
 
-/// GM10 with the constraint damping κ₁/α (`Damping::divide_by_lapse`).
 /// GM10 (floor): a universe at a = 1500, where the floor of χ of every other run would act everywhere, with points below its own
 /// floor (`CosmoGauge::chi_floor`): blocks, one card and the processor agree, and the state is one in which both floors matter.
 #[test]
@@ -191,15 +231,16 @@ fn a_late_universe_with_points_below_its_floor_matches() {
             after.push((dt, tau, check_one(&one, cpu.grid.raw())));
         }
         assert!(cpu.grid.chi_floor_of(gauge.chi_floor(cpu.tau)).points > 0, "the floor acts to the end");
-        let case = Case { name: format!("late universe, {scheme:?}, {n}³"), start: Box::new(move |cards, options, left_out| {
-                let given = alike(cards.len());
-                BlockedPeriodic::cosmology_on(&start, cards, options, given, left_out)
-            }.unwrap()), after };
+        let case = Case { name: format!("late universe, {scheme:?}, {n}³"), start: Box::new(move |k, options, left_out| {
+                let (cards, link) = open_on_both(k)?;
+                Some(BlockedPeriodic::cosmology_on(&start, cards, options, alike(k), link, left_out).unwrap())
+            }), after };
         case.matches(1, about(Some(8), 0, None), "blocks of 8");
         case.matches(2, about(Some(8), 0, Some(true)), "blocks of 8");
     }
 }
 
+/// GM10 with the constraint damping κ₁/α (`Damping::divide_by_lapse`).
 #[test]
 fn a_periodic_box_with_damping_divided_by_the_lapse_matches_one_card() {
     if !gpu_available() {
@@ -218,7 +259,7 @@ fn a_periodic_box_with_damping_divided_by_the_lapse_matches_one_card() {
 /// GM10, the whole matrix.
 #[test]
 #[ignore = "about 11 minutes of one processor thread in emulation; run it before a merge"]
-fn a_periodic_box_in_blocks_matches_one_card_whole_matrix() {
+pub(in crate::multi) fn a_periodic_box_in_blocks_matches_one_card_whole_matrix() {
     use Formulation::{Bssn, Ccz4, Z4c};
     let cases = [universe(24, Bssn, 0.0, Lapse::Frozen, 4), universe(24, Z4c, 0.05, Lapse::Frozen, 4), vacuum(24, Z4c, 4), vacuum(24, Bssn, 4), vacuum(24, Ccz4, 4)];
     for case in &cases {
@@ -336,7 +377,7 @@ fn a_periodic_boxs_memory_is_as_estimated() {
             let options = about(points, 0, None);
             let estimate = PeriodicPlan::new(48, &options, &Machine::of_saved(COSMO_FIELDS, k)).unwrap().bytes(COSMO_FIELDS, k);
             assert!((0..k).all(|c| card_bytes(c).0 == 0), "something is left on the cards");
-            let b = BlockedPeriodic::on_cards(&ev, open(k).unwrap(), options, alike(k)).unwrap();
+            let b = BlockedPeriodic::on_cards(&ev, open(k).unwrap(), options, alike(k), None).unwrap();
             for (c, e) in estimate.iter().enumerate() {
                 let off = card_bytes(c).0 as f64 / *e as f64 - 1.0;
                 println!("C1-e 48³, blocks of about {points:?}, card {} of {k}: {:.2} MB estimated ({:+.3} %)", c + 1, *e as f64 / 1e6, 100.0 * off);
@@ -361,8 +402,7 @@ fn a_universe_is_timed_with_its_fluid() {
     let before = crate::device::card_bytes(0).0;
     let whole = here(open(1).unwrap(), Timed::cosmology(&params, 0.0, true)).unwrap();
     // the same block, the fluid's terms left out
-    let source = kernels_source();
-    let (card, kernels) = Kernels::on(open(1).unwrap().remove(0), &source).unwrap();
+    let (card, kernels) = Kernels::on(open(1).unwrap().remove(0), &kernels_source()).unwrap();
     let mut smallest = [f64::INFINITY; 2];
     // (five rounds; on a busy computer more, until each has once run undisturbed)
     for round in 0..100 {
