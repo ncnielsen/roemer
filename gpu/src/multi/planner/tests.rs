@@ -683,6 +683,8 @@ fn the_planners_marks_on_real_cards() {
         if let Some(c) = setup {
             // P-c: time and memory; P-d: five times
             let made = BlockedTree::ready(vec![crate::Gpu::open(c).unwrap()], &crate::default_z4c_source(), 0).unwrap();
+            // (P-c: compiling not counted)
+            made.iter().next().unwrap().stages.get("z4c_rk4_block", &p, 0.1, 22).unwrap();
             let names = [(c, "x".to_string())];
             let free = || made.iter().next().unwrap().gpu.ctx.mem_get_info().unwrap().0 as f64;
             let (before, mut after) = (free(), Vec::new());
@@ -691,6 +693,7 @@ fn the_planners_marks_on_real_cards() {
                 let t = Instant::now();
                 all.push(measure::machine(&made, &names, 22, &Default::default(), None, None).unwrap());
                 let s = t.elapsed().as_secs_f64();
+                assert_eq!(made.iter().next().unwrap().stages.count("z4c_rk4_block"), 1, "compiled while the clock ran");
                 mark("P-c", s <= 5.0, format!("{who} measured in {s:.2} s"));
                 made.iter().next().unwrap().synchronize().unwrap();
                 after.push(free());

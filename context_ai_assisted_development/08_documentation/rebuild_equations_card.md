@@ -207,7 +207,7 @@ on it, nothing else on the card:
 - *A mistake on the way.* A first count on the processor gave 0 such points and seemed to rule this out. It took the description for the state and used ones where the block had zeros. A second one used another floor of χ than the kernel and gave too many (184,783). The count above agrees with the emulated card's in the two sizes compared (846 of 1,728 and 9,850 of 19,683).
 - *Repair.* The waves are about flat space. `the_timed_blocks_take_the_path_of_a_step` asks, on the emulated card, that a step takes the program that the timing compiled, and that no point of the timed blocks or of a run's boxes is computed again; the old numbers are noticed.
 - *Not affected:* universes, whose timed block added the ones itself. Stars are planned with the same timing as boxes in vacuum.
-- *P-c.* The first of five measurements took 9.08 s, the others at most 3.02 s. The first one compiles the kernel, which 0.16.1 did before the clock started. P-c's own words leave compiling out, but the test counts it; neither was changed.
+- *P-c.* The first of five measurements took 9.08 s, the others at most 3.02 s. The first one compiles the kernel, which 0.16.1 did before the clock started. P-c's own words are "compiling not counted", but since 0.17 the test counted it.
 
 **After the repair** (RTX 4090, 1cf1c0b0, 28 December, nothing else on the card): P-a is met in all four cases, and P-d, P-h, O-d and O-e are met. P-c is **missed** by the first measurement, which compiles the kernel (13.41 s); the other four took at most 3.04 s.
 
@@ -218,4 +218,6 @@ on it, nothing else on the card:
 | 97³ | 0.0441 s | 0.0445 s | +0.9 % |
 | 193³ | 0.3207 s | 0.3144 s | -2.0 % |
 
-The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says.
+The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says; until then the old ones stay.
+
+**P-c's test after that miss.** It is brought back to the criterion's words: the kernel of the timed blocks is compiled before the clock starts, as in 0.16.1, and the test checks that none is compiled while it runs. The 5 s stay. Today's miss stays on record, and P-c is **open** until the changed test has run on a real card.
