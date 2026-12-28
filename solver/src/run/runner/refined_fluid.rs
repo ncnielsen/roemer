@@ -119,12 +119,12 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
 /// and flux registers).
 pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
 
-/// The GPU memory of the failure ring ([`crate::hydro::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime
-/// with its source fields, 33 per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
+/// The GPU memory of the failure ring ([`crate::hydro::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime,
+/// 22 fields per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
 /// finest boxes of `n` points each (`boxes` of them). It is switched on when a horizon exists; a copy the card has no
 /// memory for switches it off with a line in the log (review 1.1).
 pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
-    let space = if cowling { 0.0 } else { 33.0 * (n * n * n) as f64 };
+    let space = if cowling { 0.0 } else { crate::spacetime::z4c::Z4C_FIELDS as f64 * (n * n * n) as f64 };
     crate::hydro::failure::FAILURE_RING_STEPS as f64 * boxes as f64 * (space + 5.0 * ((n - 1) * (n - 1) * (n - 1)) as f64)
 }
 

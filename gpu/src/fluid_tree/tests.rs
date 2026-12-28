@@ -2623,6 +2623,37 @@ fn fluid_memory_is_the_allocations() {
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }
 
+/// The boxes get their work arrays by an exchange of handles: a coarse step takes no memory once every box has stepped, and the fluid's boxes
+/// hold what they held. A step that stops halfway leaves the arrays with a box, and the run goes on from another state with the processor's bits.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn work_arrays_go_from_box_to_box() {
+    use crate::emulate::{buffers_taken, device_bytes};
+    let (mut cpu, mut mirror) = (frontier_tree(), frontier_tree());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    gpu.step(0.175).unwrap();
+    cpu.step(0.175).unwrap();
+    let before = (buffers_taken(), device_bytes().0);
+    gpu.step(0.175).unwrap();
+    cpu.step(0.175).unwrap();
+    assert_eq!((buffers_taken(), device_bytes().0), before, "a step took memory");
+    assert!(gpu.boxes.iter_mut().flatten().all(|b| b.work().into_iter().flatten().all(|f| f.len() == 1)), "a box kept work arrays");
+    assert_equal_mhd("two steps", &cpu, &gpu, &mut mirror);
+    // a recovery that fails on level 1, in the middle of the coarse step
+    let mut bad = frontier_tree();
+    let (n, middle) = (bad.fluids[1][0].u.len(), bad.fluids[1][0].u.len() / 2);
+    assert!(middle < n);
+    bad.fluids[1][0].u[middle] = [f64::NAN; 5];
+    gpu.upload_from(&bad).unwrap();
+    assert!(gpu.step(0.175).is_err(), "the step with a state that is not finite went on");
+    let held = device_bytes().0;
+    gpu.upload_from(&cpu).unwrap();
+    gpu.step(0.175).unwrap();
+    cpu.step(0.175).unwrap();
+    assert_equal_mhd("after a step that stopped", &cpu, &gpu, &mut mirror);
+    assert_eq!(device_bytes().0, held);
+}
+
 /// A magnetised star on a fixed spacetime whose lapse is NaN at a point inside the excised sphere: the processor and the card
 /// both stop (`mh_recover` asks whether the cell's metric is finite, as `CellFluid::recover_path` and `fc_recover` do).
 #[test]

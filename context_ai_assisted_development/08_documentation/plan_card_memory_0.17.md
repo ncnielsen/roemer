@@ -7,7 +7,7 @@ The review of 25 December names six steps that save memory on the card, each use
 
 On one card each box of a star keeps its spacetime as 33 fields per point: the 22 that evolve and behind them the 11 of the stress-energy. The kernels of the spacetime read these 11 where the right-hand side is calculated, and nowhere else;
 they are written anew at every point before every stage. But every copy holds them too: the state before and after the step, the parent's earlier state, the rates and both arrays of the Runge–Kutta scheme.
-Each box also has work arrays of its own that mean something only during its own step: the rates, the two Runge–Kutta states of spacetime, fluid, electron fraction and vector potential, and the leakage's second array. Boxes step one after the other.
+Each box also has work arrays of its own that mean something only during its own step: the rates, and the two Runge–Kutta states of spacetime, fluid, electron fraction and vector potential. Boxes step one after the other.
 
 In a star in blocks on several cards each block holds its spacetime three times, with 33 fields as well.
 
@@ -18,6 +18,7 @@ This holds for a star on one grid, on a tree of boxes with and without RAM expan
 
 **Step 2, one set of work arrays.** One set per card, as large as the largest box needs, lent to a box when its step begins (`Enter`) and given back when it ends (`Leave`). Lending is an exchange of handles on the processor: nothing is copied and nothing allocated during a step.
 With RAM expansion the pool does this already and stays as it is.
+The leakage's second array of optical depths stays with each box: it changes places with the first after every sweep, so it is not the same array for every box.
 Blocks on several cards are not part of step 2: all blocks of a level step together, and the arrays change places with the state after a step, so none of them is free for another block.
 
 The memory formula (`run/residency.rs`), from which `roemer check` tells the need, and that of the blocks follow in the same commits.
@@ -31,7 +32,7 @@ $P = n^3$ points and $C = (n-1)^3$ cells of a box, $P_p$ the points of its paren
 | step 1, each box that evolves its spacetime | $11 \cdot (P + 3P + P_p$ if it has a parent $+\,2P$ if it has children$)$, less $11 N$ once |
 | step 1, a star on one grid | $44 P - 11 P$ |
 | step 1, each block | $33$ times its points, less $11$ times those of the largest block once per card |
-| step 2, all boxes together | the sum over the boxes of $S(n) = 66P + 10C$ (with a table $+\,2C$, with a magnetic field $+\,8P$, with leakage $+\,6C$; on a fixed spacetime without $66P$), less $S$ of the largest box once |
+| step 2, all boxes together | the sum over the boxes of $S(n) = 66P + 10C$ (with a table $+\,2C$, with a magnetic field $+\,8P$; on a fixed spacetime without $66P$), less $S$ of the largest box once |
 
 For the merger of two stars on a grid of 45 km (`bns_g2_45km_n96s.toml`), without RAM expansion, in GB:
 

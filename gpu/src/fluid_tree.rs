@@ -24,10 +24,11 @@
 //! and ρ downloaded after each step ([`RefinedFluidStepper::download_density`]) and summed by
 //! `FluidTree::centre_of_mass` in its fixed order; observers and checkpoints, from a whole download.
 //!
-//! Memory per box: the state (22 fields), its right-hand side, two Runge–Kutta states, the states before and after
-//! the step (boxes with children) and the parent's earlier state (refined boxes); the fluid's u, q, the cells'
-//! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
-//! quantities, the stress-energy at cells and points, the face fluxes and the rates are work arrays shared by all boxes.
+//! Memory per box: the state (22 fields), the states before and after the step (boxes with children) and the
+//! parent's earlier state (refined boxes); the fluid's u, q, the cells' metric, the states before and after the step
+//! and two flux registers. The vertex quantities, the stress-energy at cells and points, the face fluxes, the rates
+//! and the Runge–Kutta states are work arrays that all boxes share: one set, as large as the largest box needs, since
+//! the boxes step one after the other.
 //!
 //! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = true` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
@@ -266,6 +267,14 @@ macro_rules! slot_field {
 }
 
 impl FBox {
+    /// The arrays that mean something only while the box steps, placeholders otherwise: its spacetime's rates and two Runge–Kutta states, and
+    /// those of the fluid, the magnetic field and D Y_e, as [`work_lengths`] has them.
+    fn work(&mut self) -> [Option<&mut CudaSlice<f64>>; LENT] {
+        let (r, z0, z1) = self.space.as_mut().map(|sp| (&mut sp.z.r, &mut sp.z0, &mut sp.z1)).map_or((None, None, None), |(r, a, b)| (Some(r), Some(a), Some(b)));
+        let (m0, m1) = self.mag.as_mut().map_or((None, None), |m| (Some(&mut m.m0), Some(&mut m.m1)));
+        [r, z0, z1, Some(&mut self.u0), Some(&mut self.u1), m0, m1, Some(&mut self.y0), Some(&mut self.y1)]
+    }
+
     /// Slot k's field (with RAM expansion; the Option fields hold a buffer or a placeholder of one value).
     fn field(&mut self, k: usize) -> &mut CudaSlice<f64> {
         slot_field!(self, k, as_mut, &mut)
@@ -419,6 +428,16 @@ struct MhdWork {
     outer: numerical_relativity::hydro::mhd::OuterPotential,
 }
 
+/// Arrays that a box needs only while it steps ([`FBox::work`]).
+const LENT: usize = 9;
+
+/// What box of `points` and `cells` needs of each of [`FBox::work`] (1: nothing).
+fn work_lengths(points: usize, cells: usize, evolving: bool, field: bool, table: bool) -> [usize; LENT] {
+    let on = |b: bool, len: usize| if b { len } else { 1 };
+    let (z, u, m, y) = (on(evolving, Z4C_FIELDS * points), 5 * cells, on(field, 4 * points), on(table, cells));
+    [z, z, z, u, u, m, m, y, y]
+}
+
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
 struct Work {
     /// The rates of the fluid, the face fluxes, the vertex quantities, the stress-energy of the cells and of the points (one value on a fixed
@@ -442,6 +461,9 @@ struct Work {
     rows: CudaSlice<f64>,
     planes: CudaSlice<f64>,
     mhd: Option<MhdWork>,
+    /// Lent to the box that steps ([`FBox::work`]), and that box; with RAM expansion the pool lends instead and these stay placeholders.
+    lent: [CudaSlice<f64>; LENT],
+    lent_to: Option<(usize, usize)>,
     /// With a table: d(D Y_e)/dt and the D Y_e face fluxes (one-value placeholders otherwise).
     kye: CudaSlice<f64>,
     faces_ye: CudaSlice<f64>,
@@ -626,7 +648,7 @@ impl GpuFluidTree {
         let (gpu, root_space) = if ft.cowling {
             (Gpu::new()?, None)
         } else {
-            let mut z = GpuZ4c::of_star(g0.n(), g0.h(), g0.raw(), Storage::Rk4)?;
+            let mut z = GpuZ4c::of_star(g0.n(), g0.h(), g0.raw(), Storage::StateOnly)?;
             z.set_radpower(g0.radpower())?;
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
@@ -679,6 +701,8 @@ impl GpuFluidTree {
                 }),
                 None => None,
             },
+            lent: (0..LENT).map(|_| s.alloc_zeros::<f64>(1).map_err(err)).collect::<Result<Vec<_>, _>>()?.try_into().ok().expect("as many as asked for"),
+            lent_to: None,
             kye: s.alloc_zeros::<f64>(1).map_err(err)?,
             faces_ye: s.alloc_zeros::<f64>(1).map_err(err)?,
             kap: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -785,12 +809,6 @@ impl GpuFluidTree {
     fn adopt(&mut self, l: usize, i: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_mut() {
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.adopt(f.len());
-                t.take_back(f)?;
-            }
-        }
         for f in b.window_fields() {
             if f.is_none() {
                 *f = Some(t.placeholder()?);
@@ -866,66 +884,56 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// With RAM expansion: the work arrays of box (l, i)'s step lent from the pool (the Runge–Kutta states of its spacetime,
-    /// fluid, field and D Y_e, the spacetime's right-hand side, the leakage's second buffer).
-    fn lend_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
-        let (tab, leak) = (self.tab, self.leak.is_some());
+    /// The work arrays of box (l, i)'s step: from the pool with RAM expansion, else the one set there is, by an exchange of handles.
+    fn lend_work(&mut self, l: usize, i: usize) -> Result<(), String> {
         let b = &mut self.boxes[l][i];
-        let cells = b.cells();
-        if let Some(sp) = b.space.as_mut() {
-            let len = Z4C_FIELDS * sp.z.n * sp.z.n * sp.z.n;
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.lend(f, len)?;
-            }
+        let Some(t) = self.tiers.as_mut() else {
+            // (after a step that stopped halfway another box may still have them)
+            self.take_back_work();
+            self.exchange_work(l, i);
+            self.w.lent_to = Some((l, i));
+            return Ok(());
+        };
+        let (points, cells) = (b.points(), b.cells());
+        let lengths = work_lengths(points, cells, b.space.is_some(), b.mag.is_some(), self.tab);
+        for (f, len) in b.work().into_iter().zip(lengths).filter(|(_, len)| *len > 1) {
+            t.lend(f.expect("an array of the run's physics"), len)?;
         }
-        for f in [&mut b.u0, &mut b.u1] {
-            t.lend(f, 5 * cells)?;
-        }
-        if let Some(mb) = b.mag.as_mut() {
-            let len = mb.mag.len();
-            for f in [&mut mb.m0, &mut mb.m1] {
-                t.lend(f, len)?;
-            }
-        }
-        if tab {
-            for f in [&mut b.y0, &mut b.y1] {
-                t.lend(f, cells)?;
-            }
-        }
-        if leak {
+        if self.leak.is_some() {
             t.lend(&mut b.tau2, 6 * cells)?;
         }
         Ok(())
     }
 
-    /// With RAM expansion: the work arrays of box (l, i)'s step back to the pool.
-    fn take_back_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
-        let (tab, leak) = (self.tab, self.leak.is_some());
+    /// The work arrays of box (l, i)'s step go back.
+    fn return_work(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else {
+            self.take_back_work();
+            return Ok(());
+        };
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_mut() {
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.take_back(f)?;
-            }
-        }
-        for f in [&mut b.u0, &mut b.u1] {
+        for f in b.work().into_iter().flatten().filter(|f| f.len() > 1) {
             t.take_back(f)?;
         }
-        if let Some(mb) = b.mag.as_mut() {
-            for f in [&mut mb.m0, &mut mb.m1] {
-                t.take_back(f)?;
-            }
-        }
-        if tab {
-            for f in [&mut b.y0, &mut b.y1] {
-                t.take_back(f)?;
-            }
-        }
-        if leak {
+        if self.leak.is_some() {
             t.take_back(&mut b.tau2)?;
         }
         Ok(())
+    }
+
+    /// The one set of work arrays back from the box that has it, if any.
+    fn take_back_work(&mut self) {
+        if let Some((l, i)) = self.w.lent_to.take() {
+            self.exchange_work(l, i);
+        }
+    }
+
+    fn exchange_work(&mut self, l: usize, i: usize) {
+        for (f, own) in self.boxes[l][i].work().into_iter().zip(&mut self.w.lent) {
+            if let Some(f) = f {
+                std::mem::swap(f, own);
+            }
+        }
     }
 
     /// With RAM expansion: the plan for `ft`'s layout. Every persistent slot goes back to the pool and comes onto the card
@@ -1013,18 +1021,18 @@ impl GpuFluidTree {
         // written when used; `adopt`)
         let small = self.tiers.is_some();
         let alloc = |len: usize| s.alloc_zeros::<f64>(if small { 1 } else { len }).map_err(err);
+        // (what a box has only while it steps)
+        let lent = || s.alloc_zeros::<f64>(1).map_err(err);
         let pn = if l > 0 { ft.tree.levels[l - 1][nd.parent].grid.n() } else { 0 };
         let space = if self.cowling {
             None
         } else {
-            let storage = if small { Storage::StateOnly } else { Storage::Rk4 };
             let z = match space {
                 Some(z) => z,
-                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), nd.grid.raw(), storage)?,
+                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), nd.grid.raw(), Storage::StateOnly)?,
             };
-            let len = Z4C_FIELDS * n * n * n;
             let older = if l > 0 { Some(alloc(Z4C_FIELDS * pn * pn * pn)?) } else { None };
-            Some(Space { z, z0: alloc(len)?, z1: alloc(len)?, old: None, new: None, older, has_older: false, stencil: None })
+            Some(Space { z, z0: lent()?, z1: lent()?, old: None, new: None, older, has_older: false, stencil: None })
         };
         let slots = if small {
             let (sp, mhd, tab, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.m1.is_some());
@@ -1077,8 +1085,8 @@ impl GpuFluidTree {
             u: alloc(5 * cells)?,
             q: alloc(5 * cells)?,
             met: alloc(MSZ * cells)?,
-            u0: alloc(5 * cells)?,
-            u1: alloc(5 * cells)?,
+            u0: lent()?,
+            u1: lent()?,
             u_old: None,
             u_new: None,
             own: None,
@@ -1087,15 +1095,15 @@ impl GpuFluidTree {
             up_on: false,
             mag: if self.k.mhd.is_some() {
                 let nv = 4 * n * n * n;
-                Some(MagBox { mag: alloc(nv)?, m0: alloc(nv)?, m1: alloc(nv)?, m_old: None, m_new: None, vm: alloc(VMSZ * n * n * n)? })
+                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m1: lent()?, m_old: None, m_new: None, vm: alloc(VMSZ * n * n * n)? })
             } else {
                 None
             },
             dye: alloc(yl)?,
             ye: alloc(yl)?,
             lt: alloc(yl)?,
-            y0: alloc(yl)?,
-            y1: alloc(yl)?,
+            y0: lent()?,
+            y1: lent()?,
             y_old: None,
             y_new: None,
             own_ye: None,
@@ -1125,6 +1133,7 @@ impl GpuFluidTree {
             // boxes about to be rebuilt may own host copies that a copy still uses (pinned copies are asynchronous)
             self.gpu.stream.synchronize().map_err(err)?;
         }
+        self.take_back_work();
         let s = self.stream();
         let root = &ft.tree.levels[0][0];
         if self.boxes[0][0].n != root.grid.n() || ft.tree.levels[0].len() != 1 {
@@ -1250,6 +1259,10 @@ impl GpuFluidTree {
         let yc = if self.tab { max_cells } else { 1 };
         let kc = if self.leak.is_some() { 6 * max_cells } else { 1 };
         let mc = if self.m1.is_some() { max_cells } else { 1 };
+        let lengths = match self.tiers {
+            Some(_) => [1; LENT],
+            None => work_lengths(max_pts, max_cells, !self.cowling, w.mhd.is_some(), self.tab),
+        };
         for (buf, len) in [
             (&mut w.k, 5 * max_cells),
             (&mut w.faces, 15 * max_cells),
@@ -1268,7 +1281,10 @@ impl GpuFluidTree {
             (&mut w.rf, 45 * mc),
             (&mut w.star, 15 * mc),
             (&mut w.rad2, 15 * mc),
-        ] {
+        ]
+        .into_iter()
+        .chain(w.lent.iter_mut().zip(lengths))
+        {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
             }

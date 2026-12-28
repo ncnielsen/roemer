@@ -73,6 +73,10 @@ All notable changes are recorded here. The format follows
 - **Several cards, and two computers, carry out the same list of operations too.** The copies between blocks and cards are put into the list where they may run while other points are computed, and the whole list is checked
   before the first step: no point is computed before the values it reads have come, and nothing that was sent is left lying. Stars with matter in motion keep their own order.
   - *What changes:* no value of any run; they are the same to the last bit, and the memory on the cards is the same to the byte.
+- **A star needs less of the card's memory.** The stress-energy is stored once per card, not in every copy of the spacetime, and the boxes of a tree share one set of Runge–Kutta arrays, since they step one after the other.
+  For two neutron stars on seven levels of 133³ and less (`verification/neutron-star-merger/runs/bns_g2_45km_n96s.toml`) `roemer check` says 25.2 GB at the start in place of 41.4, and 39.2 GB after the stars' boxes merge in place of 58.0.
+  - *Where:* the stress-energy for every star on a card, also with `ram_expansion` and in blocks on several cards; the Runge–Kutta arrays for a star on one card (with `ram_expansion` they were shared before).
+  - *What stays the same:* every value, to the last bit.
 - **Stars, with magnetic fields and neutrinos, follow such a list as well, on the processor and on one card,** and universes on the processor. The check before the first step also covers the flux corrections between boxes, the recovery with its resets to
   the atmosphere, and the neutrinos' substeps.
   - *What changes:* no value of any run; they are the same to the last bit. On the processor a star takes between 7 and 25 % less memory in the cases measured (`context_ai_assisted_development/08_documentation/rebuild_step_list_matter.md`).

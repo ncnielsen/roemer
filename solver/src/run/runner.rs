@@ -758,7 +758,7 @@ struct FluidBuffers {
 }
 
 fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
-    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer};
+    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer, lent};
     let (g, ph) = (&rf.grid, fluid_physics(rf));
     let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
         crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
@@ -774,7 +774,8 @@ fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
         let merged = bytes_without_expansion(&bytes[1].0, bytes[1].1);
         let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
         let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
-        (merged - bytes[1].1 + old + bytes[0].1).max(merged + largest_shared_buffer(largest_old, &ph))
+        let work = |k: usize| bytes[k].1 + lent(&bytes[k].0);
+        (merged - work(1) + old + work(0)).max(merged + largest_shared_buffer(largest_old, &ph))
     });
     FluidBuffers { bytes, table, peak }
 }

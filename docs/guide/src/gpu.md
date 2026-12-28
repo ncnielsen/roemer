@@ -61,15 +61,12 @@ kind = "gpu"
 ram_expansion = true
 ```
 
-It does two things. The first needs no host memory at all. Without the key, every box keeps its own Runge–Kutta work arrays,
-the states before and after its step that its children read for their ghost cells, its flux registers and the
-cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
-With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
-the frontier reproduction's coarse run (`verification/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
-from level 7) the layout after the merger needs about 23.7 GB without the key by `roemer check`'s count (24.2 GB while the
-merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
-Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card
-and nothing copied to or from host memory.
+It does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
+set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the states before and
+after its step that its children read for their ghost cells, its flux registers and the cells' metric of its spacetime,
+for the whole run, although it needs them only while it and its children step. With the key these come from one pool
+shared by all boxes, so they exist once per level instead of once per box: that helps where a level has several boxes,
+for example one around each star.
 
 The second is for a tree that doesn't fit even then. Some boxes move to the host. Which ones is easy to guess once
 you know that a finer level takes twice as many steps as the one above it. The finest level steps most often, so its
@@ -91,12 +88,13 @@ run's identity, so you can resume a run with or without it.
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
-on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 33.90 GB after the stars' finest boxes merge into one of 169³ (about 34.32 GB at the merger itself, while
-the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start with
-RAM expansion: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (without RAM
-expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
-about 25.49 GB of a budget of 24.04 GB (more than the budget: even with every box streamed the tree does not fit it) (...)
+on the GPU about 12.90 GB of its memory at the start (12.16 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 28.97 GB after the stars' finest boxes merge into one of 169³ (about 29.40 GB at the merger itself, while
+the old boxes still exist); 0.56 GB more with the failure ring kept once a horizon exists (...); at the start with
+RAM expansion: every box on the card, the work arrays pooled: about 11.84 GB of a budget of 24.04 GB (without RAM
+expansion 12.16 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
+about 23.79 GB of a budget of 24.04 GB (without RAM expansion 28.24 GB), pinned host memory 14.80 GB, streaming about
+1332.2 GB to the card and 1587.4 GB back per coarse step (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -116,13 +114,13 @@ diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
-| 24 GB (an RTX 4090 alone) | nothing | 0 | 0 |
-| 20 GB | levels 1–3 | 13.9 GB, 9.0 GB | 0.9 s, 1.9 s |
-| 18 GB | levels 1–5 | 63.5 GB, 41.2 GB | 4.2 s, 8.7 s |
-| 16 GB | levels 1–8 (every box) | 1181 GB, 1178 GB | 94 s, 197 s |
+| 24 GB (an RTX 4090 alone) and 20 GB | nothing | 0 | 0 |
+| 18 GB | levels 1–4 | 26.5 GB, 16.8 GB | 1.7 s, 3.6 s |
+| 16 GB | levels 1–6 | 112.9 GB, 71.4 GB | 7.4 s, 15 s |
+| 14.3 GB | levels 1–8 (every box) | 1005 GB, 1036 GB | 82 s, 170 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
-the run's own seconds per coarse step: the first two rows cost a few per cent; streaming the finest level, which
+the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which
 steps 128 times per coarse step, costs as much as the computing.
 
 These are estimates, not yet measured on a card.

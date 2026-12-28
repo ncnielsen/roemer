@@ -152,10 +152,10 @@ impl GpuFluidTree {
         self.boxes.get(l + 1).is_some_and(|next| next.iter().any(|b| b.parent == i))
     }
 
-    /// With RAM expansion: what the box's own step uses comes onto the card.
+    /// The box's own step begins: it gets the work arrays, and with RAM expansion what it uses comes onto the card.
     fn enter(&mut self, l: usize, i: usize) -> Result<(), String> {
         if self.tiers.is_none() {
-            return Ok(());
+            return self.lend_work(l, i);
         }
         let (has_kids, pi) = (self.is_parent(l, i), self.boxes[l][i].parent);
         // the box's own step: its state (read and changed), the cells' metric (computed from the spacetime unless
@@ -177,15 +177,15 @@ impl GpuFluidTree {
             parent.push((TAU, Read));
             self.bring(l - 1, pi, &parent)?;
         }
-        self.lend_scratch(l, i)
+        self.lend_work(l, i)
     }
 
-    /// With RAM expansion: the box's own step is done, its arrays go back.
+    /// The box's own step is done, its arrays go back.
     fn leave(&mut self, l: usize, i: usize) -> Result<(), String> {
+        self.return_work(l, i)?;
         if self.tiers.is_none() {
             return Ok(());
         }
-        self.take_back_scratch(l, i)?;
         if l > 0 {
             self.release(l - 1, self.boxes[l][i].parent)?;
         }
