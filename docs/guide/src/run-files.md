@@ -479,7 +479,7 @@ The boxes are fixed (no `[grid.adaptive]`), and the finest must hold the horizon
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (required) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
 constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`, nor `ricci_gamma`: you'd
-get an error rather than a setting that silently does nothing. `"gh"` is
+get an error rather than a setting that silently does nothing. Do not use `"ccz4"` for spinning black holes for now: one was lost with it ([known limitations](validation.md#ccz4-spin)). `"gh"` is
 [the generalized harmonic formulation](generalized-harmonic.md), with keys of its own and an excised black hole; so is the system `"scalar_gauss_bonnet"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)), which has no `formulation`.
 
