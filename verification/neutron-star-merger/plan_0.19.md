@@ -1,4 +1,4 @@
-# The merger of two neutron stars beside another code: draft plan for 0.18 (B3)
+# The merger of two neutron stars beside another code: draft plan for 0.19 (D155; B3 of the plan of 0.18)
 
 28 December 2026. **A draft on paper: nothing has run, nothing is queued, nothing is rented.** It becomes binding when the Author agrees; its criteria are then not changed. Rules: a failed result is first compared with another code on two spacings (D121), coarse first; criteria before runs; no mark of check 7 moves.
 
@@ -20,7 +20,7 @@
 - Refuted: that the outer levels' spacing makes the scatter (E1, E2). Found at 0.75: the merger comes 0.26 ms later with the shift's damping η = 0.25 than with 0.05, though η is a choice of coordinates.
 
 ## 3. Step 1: ours, on the RTX 4090
-**Four runs**, one program (one commit of 0.18, noted), LORENE's data, WENO-Z, HLLC, dissipation 0.5, κ₁ = 0.02, η = 0.25, atmosphere with `keep_density`, to t = 2808; as `runs/series_014_n64.toml`.
+**Four runs**, one program (one commit, noted), LORENE's data, WENO-Z, HLLC, dissipation 0.5, κ₁ = 0.02, η = 0.25, atmosphere with `keep_density`, to t = 2808; as `runs/series_014_n64.toml`.
 
 | | S48 | S64 |
 |---|---|---|
