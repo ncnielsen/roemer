@@ -95,7 +95,7 @@ A horizon's area cannot shrink. It shrinks on two levels alike (0.096 and 0.048)
 | t | Lapse at the centre | M_irr | |
 |---|---|---|---|
 | 0 | 0.506 | 0.87823 | |
-| 3.1 | 0.0176 | 0.88201 | |
+| 3.1 | 0.0176 | 0.88201 | 0.88200 |
 | 6.1 | 0.0011 | 0.88602 | R3 has 0.88601 |
 | 9.2 | 0.000019 | 0.88645 | R3 has 0.88642 |
 | 12.3 | – | – | nothing finite on any level |
@@ -158,3 +158,16 @@ One spacing only; a word counts for a conclusion about our program only with the
 
 **The limit of the lapse in B1, 28 December, 06:58, before B1 has passed t = 9** (asked by the coordination). `B1.par` does not set `minimumLapse`; ML_BSSN's default is 0, as in ML_CCZ4. So the Toolkit never lets the lapse go below zero, and Roemer has no such limit: **a further difference between B1 and R1.** B1's lapse at the centre and its values are looked at between t = 9 and 13. If values there are not finite, B1 begins again with `minimumLapse = 1e-4` as the only change; if they are finite, it goes on as it is.
 **Open finding about ours:** the lapse below zero (table above; R1, R2, R3). Nothing is changed in Roemer for it before B1 and C1 have ended.
+
+**B1, 28 December, 07:33: STOPPED, its values are not finite.** It met the same thing, with other equations and a little later:
+
+| t | Lapse at r = 0, B1 (BSSN) | D1 (CCZ4) | M_irr, B1 | R1 |
+|---|---|---|---|---|
+| 3.07 | 6.3·10⁻² | 1.8·10⁻² | 0.88201 | 0.88200 |
+| 6.14 | 7.8·10⁻³ | 1.1·10⁻³ | 0.88601 | 0.88601 |
+| 9.22 | 9.1·10⁻⁴ | 1.9·10⁻⁵ | 0.88645 | 0.88643 |
+| 12.29 | not finite | not finite | – | 0.88688 |
+
+The break lies between t = 9.2 and 12.3; the progress line prints a least lapse of 0 from 10.75 on. **So the break belongs to neither CCZ4 nor its numbers:** both of the Toolkit's programs stop at the same place with this start and this gauge, when the lapse reaches 0. In Roemer the lapse goes through zero there and the run lives.
+**By the rule above, B2:** B1 from the start with `minimumLapse = 1e-4` as the only change; it takes B1's place in section 6. Then C1, as planned. If B2 breaks too, no other value is tried before a new entry here; C1 runs all the same.
+**What this costs the comparison:** B2 has a limit of the lapse at the centre, ours has none. If B2's outcome differs from R1's, this difference is on the list of suspects; the plan is then a run of ours with the same limit, which needs a change of the program and is the coordination's to decide.
