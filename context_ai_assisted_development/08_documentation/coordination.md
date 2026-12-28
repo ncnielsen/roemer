@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-28 14:49  laptop  try/step21-0.17  QUEUED ON iconia after step20 (~/runs/after20.sh): 4ad5644b = 4fbb39c2 + less card memory for matter + the observers' lower limit of chi. It joins 0.17 only if tonight's memory and speed test on the RTX 4090 passes.
 2026-12-28 14:20  laptop  integration/0.17  d620d0db MERGED (try/step19-0.17: observers written once, parts B and C, D151): 1309 processor and 421 emulated card tests passed, none failed. NOW ON iconia: the full tests of try/step20-0.17 (4fbb39c2), threads 12-15 and 28-31, until about 16:10.
 2026-12-28 13:33  laptop  try/step20-0.17  QUEUED ON iconia after step19 (~/runs/after19.sh): 4fbb39c2 = d620d0db + a field beside a puncture stays finite (matter is given the same lower limit of chi as the spacetime; fault also in 0.16.1, now in the known limitations of its guide) + two documents. iconia was off the network 12:55 to 13:25, a loose cable; all runs went on.
 2026-12-28 12:55  laptop  main  DECISION OF THE AUTHOR, 12:55 (D151): observers written once, parts B and C, join 0.17 if the full tests of try/step19-0.17 pass; the two narrow misses (speed at two of 40 places, memory 0.05 %) stay on record.
