@@ -26,6 +26,8 @@ The programs of other matter and of vacuum have the same text after the preproce
 The differences of 128 to 240 bytes are the placeholders of one number (8 bytes) that stand where a box has no work array; the formula has never counted such placeholders.
 With every box in main memory 2,216 MB instead of 2,702 are copied to the card and 1,220 instead of 1,430 back. At the end of a step the card then holds 3.2 MB more than before, the stress-energy; at most it holds less.
 
+The table was measured on RW-14 alone (`95b15c71` against `8cb11842`). After the joins with the removal of the star's order by hand and with `9b7e081c` (`be13e32b`) every number in it is the same.
+
 ## The criteria
 
 | | State |
@@ -42,11 +44,11 @@ The memory of `bns_g2_45km_n96s.toml` by `roemer check`: 24.79 GB of buffers at 
 
 ## The measurement on a real card
 
-Two builds of one program take turns, both with their star on the card. The old one is the branch `measure/before-card-memory-0.17`. For AMD both builds get `--features hip`.
+Two builds of one program take turns, both with their star on the card. OLD is `8cb11842` (branch `measure/before-card-memory-0.17`), NEW is `95b15c71` (branch `measure/card-memory-0.17`): RW-14 alone, so that nothing else is in the ratio. Each has a worktree and a target directory of its own. For AMD both builds get `--features hip`. Expected are 10 to 20 minutes after compiling, an estimate from the earlier comparison program.
 
 ```text
 cargo build --release -p roemer-gpu --example star_memory        # in both worktrees
-python3 gpu/examples/star_memory.py OLD/star_memory NEW/star_memory 20
+python3 gpu/examples/star_memory.py OLD_TARGET/release/examples/star_memory NEW_TARGET/release/examples/star_memory 20
 ```
 
 ## What the other four steps would bring
