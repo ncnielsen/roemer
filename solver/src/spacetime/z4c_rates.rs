@@ -9,13 +9,20 @@ use super::z4c::*;
 use std::f64::consts::PI;
 use std::sync::{Arc, Mutex};
 
-/// ρ, S_i, S_ij and S at a point ([`Z4cMatter`]).
-pub struct Sources<T> {
+/// Stress-energy in the 3+1 split, as it sources the equations of the spacetime. Components of S_ij: xx, xy, xz, yy, yz, zz.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StressEnergy<T = f64> {
+    /// Energy density ρ.
     pub rho: T,
+    /// Momentum density S_i.
     pub s_i: [T; 3],
+    /// Stress S_ij.
     pub s_ij: [T; 6],
+    /// Its trace S = γ^ij S_ij.
     pub s: T,
 }
+
+pub(crate) use StressEnergy as Sources;
 
 /// Numbers per point of [`Sources`].
 pub const SOURCES: usize = 11;
@@ -36,9 +43,6 @@ impl<T: Real> Sources<T> {
 }
 
 impl Sources<f64> {
-    pub fn of(m: &Z4cMatter) -> Self {
-        Self { rho: m.rho, s_i: m.s_i, s_ij: m.s_ij, s: m.s }
-    }
     pub fn numbers(m: &Z4cMatter) -> [f64; SOURCES] {
         let ([x, y, z], [a, b, c, d, e, f]) = (m.s_i, m.s_ij);
         [m.rho, x, y, z, a, b, c, d, e, f, m.s]
@@ -714,10 +718,9 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
             let (point, slopes) = seen_by_matter(|f| u[f], first, chi);
             let own: Vec<T> = (0..o.others).map(|f| at(Z4C_FIELDS + f, [0; 3])).collect();
             let near: Vec<[T; 3]> = (0..o.others).map(|f| std::array::from_fn(|k| first(k, Z4C_FIELDS + f))).collect();
-            let stress = m.stress_energy(&own, &point);
+            let (stress, rates) = m.sources_and_rates(&own, &near, |f, c| second(Z4C_FIELDS + f)[SYM6[c].0 * 3 + SYM6[c].1], &point, &slopes);
             let mut r = spacetime(&if o.sources { stress.and(sources) } else { stress });
-            r.resize(Z4C_FIELDS + o.others, n(0.0));
-            m.rates(&own, &near, &point, &slopes, &mut r[Z4C_FIELDS..]);
+            r.extend(rates);
             r
         }
     };

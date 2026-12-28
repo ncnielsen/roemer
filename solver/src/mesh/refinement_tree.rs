@@ -210,6 +210,12 @@ impl RefinedTree {
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
+                if let Some(root) = tree.levels.first().map(|b| &b[0].grid)
+                    && !g.same_matter(root)
+                {
+                    let name = |g: &Z4cGrid| g.matter().map_or("vacuum".into(), |m| format!("the matter '{}'", m.name()));
+                    return Err(format!("level {l}: the box at {origin:?} has {}, and level 0 {}: all boxes have one model with the same parameters", name(&g), name(root)));
+                }
                 let parent = if l == 0 {
                     0
                 } else {

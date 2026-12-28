@@ -10,11 +10,11 @@
 //! On the GPU, a matter model also supplies CUDA device functions (see the GPU
 //! crate's `GpuMatter`), checked against this Rust implementation.
 
+use crate::spacetime::matter_rates::listed::Listed;
+pub use crate::spacetime::matter_rates::near::{Near, PointMatter};
 use crate::spacetime::matter_rates::{Point, Slopes, Written};
-use crate::spacetime::z4c::Z4cMatter;
-
-/// Stress-energy in the 3+1 split, as it sources the Z4c equations.
-pub type StressEnergy = Z4cMatter;
+pub use crate::spacetime::real::Real;
+pub use crate::spacetime::z4c_rates::StressEnergy;
 
 /// The most matter fields a model may have (stack buffers in the right-hand side).
 pub const MAX_MATTER_FIELDS: usize = 32;
@@ -43,7 +43,7 @@ impl<'a> MatterPoint<'a> {
         Self { fields, gamma: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], alpha: 1.0, beta: [0.0; 3], ktr: 0.0, x: [0.0; 3] }
     }
 
-    pub(crate) fn spacetime(&self) -> Point<f64> {
+    fn spacetime(&self) -> Point<f64> {
         Point { gamma: self.gamma, alpha: self.alpha, beta: self.beta, ktr: self.ktr }
     }
 }
@@ -89,7 +89,7 @@ pub trait Matter: Send + Sync {
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
     }
-    /// Of a built-in model whose equations are part of the list of operations of the spacetime's: which one it is. A model without it is
+    /// Of a model whose equations are part of the list of operations of the spacetime's, as every [`PointMatter`]'s: which one it is. A model without it is
     /// asked at every point, with [`Matter::stress_energy`] and [`Matter::rhs`].
     #[doc(hidden)]
     fn written(&self) -> Option<Written> {
@@ -97,12 +97,39 @@ pub trait Matter: Send + Sync {
     }
 }
 
+/// A model of point functions is a [`Matter`]. Its operations are what a grid asks for. The two functions of [`Matter`] give the same numbers as far as
+/// a [`MatterPoint`] and [`MatterDerivs`] go: a derivative that they do not hold is not a number, and so is what is made from it.
+impl<M: PointMatter> Matter for M {
+    fn name(&self) -> &str {
+        PointMatter::name(self)
+    }
+    fn field_names(&self) -> &[&'static str] {
+        PointMatter::field_names(self)
+    }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+        const NONE: f64 = f64::NAN;
+        let n = p.fields.len();
+        let slopes = Slopes { dgamma: [[NONE; 6]; 3], dalpha: [NONE; 3], dbeta: [[NONE; 3]; 3] };
+        PointMatter::stress_energy(self, &Near::new(&p.spacetime(), &slopes, p.fields, &[[NONE; 3]; MAX_MATTER_FIELDS][..n], &[[NONE; 6]; MAX_MATTER_FIELDS][..n]))
+    }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        out.fill(0.0);
+        let slopes = Slopes { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta };
+        self.rates(&Near::new(&p.spacetime(), &slopes, p.fields, d.dfields, &[[f64::NAN; 6]; MAX_MATTER_FIELDS][..p.fields.len()]), out);
+    }
+    fn radiative(&self, f: usize) -> (f64, f64) {
+        PointMatter::radiative(self, f)
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::Listed(Listed::of(self)))
+    }
+}
+
 /// The functions of [`Matter`] for the built-in models.
 impl Written {
     /// [`Self::stress_energy`] for a [`Matter`].
     pub(crate) fn stress_energy_at(&self, p: &MatterPoint) -> StressEnergy {
-        let s = self.stress_energy(p.fields, &p.spacetime());
-        StressEnergy { rho: s.rho, s_i: s.s_i, s_ij: s.s_ij, s: s.s }
+        self.stress_energy(p.fields, &p.spacetime())
     }
 
     /// [`Self::rates`] for a [`Matter`].

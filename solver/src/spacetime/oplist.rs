@@ -18,6 +18,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 pub mod card_text;
+mod lines;
+pub use lines::Lines;
 
 /// The most points per group.
 pub const LANES: usize = 64;
