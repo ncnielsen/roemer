@@ -4,9 +4,9 @@
 use crate::cosmology::GpuPeriodic;
 use crate::z4c_tests::{an_option_matches_cpu, em_grid, test_grid};
 use crate::{gpu_available, GpuRefined, GpuZ4c, Storage};
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::spacetime::z4c::{DissipationWeight, Formulation, Gauge, Z4cParams, Z4C_FIELDS, Z_CHI};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::spacetime::z4c::{DissipationWeight, Formulation, Gauge, Z4cParams, Z4C_FIELDS, Z_CHI};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 fn on(p: Z4cParams) -> Z4cParams {
     p.with_dissipation_weight(DissipationWeight::SqrtChi)

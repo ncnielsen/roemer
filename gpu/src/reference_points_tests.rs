@@ -6,14 +6,13 @@
 #[path = "../../solver/tests/reference_points/reader.rs"]
 mod reader;
 
-use crate::device::PushKernelArg;
-use crate::fluid::SourceFields;
+use crate::device::{CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuZ4c, Storage};
-use numerical_relativity::spacetime::gh::equations::GhParams;
-use numerical_relativity::spacetime::gh::grid::{GhBoundary, GhGrid};
-use numerical_relativity::spacetime::sgb::equations::MghParams;
-use numerical_relativity::spacetime::sgb::grid::{flat, SgbKernel};
-use numerical_relativity::spacetime::z4c::*;
+use roemer_core::spacetime::gh::equations::GhParams;
+use roemer_core::spacetime::gh::grid::{GhBoundary, GhGrid};
+use roemer_core::spacetime::sgb::equations::MghParams;
+use roemer_core::spacetime::sgb::grid::{flat, SgbKernel};
+use roemer_core::spacetime::z4c::*;
 use reader::{fluid as shared, grid, middle, operators as shared_operators, read, Comparison, Point, GRID, GRID_GH, SPACING};
 
 /// Whether to run: a card, or the emulation.
@@ -33,23 +32,21 @@ fn reference_points_of_the_z4c_kernel() {
         return;
     }
     const F: usize = Z4C_FIELDS;
-    const NF: usize = F + 11;
     let points = read("z4.txt", 24 + 240);
     let mut c = Comparison::new("Z4 family, kernel", 2e-13);
-    let mut card: Option<GpuZ4c> = None;
+    let mut card: Option<(GpuZ4c, CudaSlice<f64>)> = None;
     let mut number = String::new();
     for p in &points {
         if p.name == "state" {
             number = p.text("number").into();
-            let with_matter = |s: &Point| {
-                let z = grid(GRID, s.values("u"), s.values("d1"), s.values("d2"));
-                z.chunks_exact(F).flat_map(|z| z.iter().chain(s.values("matter")).copied()).collect::<Vec<f64>>()
-            };
-            let data = with_matter(p);
+            let data = grid(GRID, p.values("u"), p.values("d1"), p.values("d2"));
+            let matter: Vec<f64> = p.values("matter").iter().flat_map(|&v| vec![v; GRID.pow(3)]).collect();
             match card.as_mut() {
-                Some(g) => g.upload_state(&data).unwrap(),
-                None => card = Some(GpuZ4c::with_matter(GRID, SPACING, &data, Storage::Rk4, &SourceFields).unwrap()),
+                Some((g, _)) => g.upload_state(&data).unwrap(),
+                None => card = GpuZ4c::of_star(GRID, SPACING, &data, Storage::Rk4).map(|g| g.gpu.stream.clone_htod(&matter).map(|s| (g, s)).unwrap()).ok(),
             }
+            let (g, s) = card.as_mut().unwrap();
+            g.gpu.stream.memcpy_htod(&matter, s).unwrap();
             continue;
         }
         let coefficient = if p.number("coefficient") == 1.0 { DriverCoefficient::One } else { DriverCoefficient::ThreeQuarters };
@@ -64,11 +61,11 @@ fn reference_points_of_the_z4c_kernel() {
             .with_damping_divided_by_lapse(p.text("by_lapse") == "1")
             .with_lapse(Lapse::parse(p.text("lapse")).unwrap())
             .with_shift(shift)
-            .with_ricci_gamma(RicciGamma::parse(p.text("ricci")).unwrap());
-        let g = card.as_mut().unwrap();
-        g.rhs_interior(&prm, 0.1).unwrap();
+            .with_ricci_gamma(RicciGamma::parse(&p.text("ricci").replace('-', "_")).unwrap());
+        let (g, stress) = card.as_mut().unwrap();
+        g.rhs_interior_of_star(&prm, 0.1, stress).unwrap();
         let r = g.download_rhs().unwrap();
-        let r = &r[middle(GRID) * NF..middle(GRID) * NF + F];
+        let r = &r[middle(GRID) * F..middle(GRID) * F + F];
         let want = p.values("rates");
         for (name, k) in [("chi", 0..1), ("metric", 1..7), ("Khat", 7..8), ("A", 8..14), ("Theta", 14..15), ("Gamma", 15..18), ("lapse", 18..19), ("shift", 19..22)] {
             c.group(&format!("{}/{} {name}", p.text("formulation"), p.text("ricci")), &format!("state {number} {:?}", p.options), &r[k.clone()], &want[k], 1.0);
@@ -233,7 +230,7 @@ fn reference_points_of_the_fluid_kernels() {
             if field == 0 {
                 let mut z = gpu.stream.alloc_zeros::<f64>(11).unwrap();
                 let (q, met) = (up(q), up(&met));
-                launch!(gpu, k, "fluid_stress", 1, &q, &met, &mut z, &1i32, &0i32, &gamma);
+                launch!(gpu, k, "fluid_stress", 1, &q, &met, &mut z, &1i32, &gamma);
                 shared::check_stress(&mut c, "", s, &place, &gpu.stream.clone_dtoh(&z).unwrap());
                 continue;
             }

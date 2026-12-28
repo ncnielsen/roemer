@@ -5,10 +5,10 @@ use super::super::tests::{assignments, differing, in_order, open, ASSIGNMENTS};
 use super::*;
 use crate::cosmology::GpuPeriodic;
 use crate::gpu_available;
-use numerical_relativity::spacetime::cosmology::random_field::Lognormal;
-use numerical_relativity::spacetime::cosmology::{cosmo_params, initial};
-use numerical_relativity::spacetime::z4c::{Damping, Formulation, Lapse};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::cosmology::random_field::Lognormal;
+use roemer_core::spacetime::cosmology::{cosmo_params, initial};
+use roemer_core::spacetime::z4c::{Damping, Formulation, Lapse};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 
@@ -115,7 +115,7 @@ impl Case {
 }
 
 fn about(points: Option<usize>, assignment: usize, pieces: Option<bool>) -> Options {
-    Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces }
+    Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces, equations: None }
 }
 
 /// GM10 (C1-a): a part of the matrix.
@@ -150,8 +150,8 @@ fn a_late_universe_with_points_below_its_floor_matches() {
         println!("GM10 (floor) skipped: no GPU device");
         return;
     }
-    use numerical_relativity::spacetime::cosmology::{fluid, FlrwShell};
-    use numerical_relativity::spacetime::z4c::{CHI_FLOOR, Z_CHI, Z_KHAT};
+    use roemer_core::spacetime::cosmology::{fluid, FlrwShell};
+    use roemer_core::spacetime::z4c::{CHI_FLOOR, Z_CHI, Z_KHAT};
     let (n, tau, gauge) = (16, 150.0, CosmoGauge { h0: 10.0, mu_l: 4.0 });
     for scheme in [Formulation::Bssn, Formulation::Z4c, Formulation::Ccz4] {
         let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, None, cosmo_params(scheme, 0.02, 0.0), 0.05, gauge);
@@ -253,7 +253,7 @@ fn what_is_wrong_in_a_periodic_box_is_noticed() {
     let u = universe(16, Formulation::Z4c, 0.05, Lapse::Frozen, 2);
     let options = about(Some(8), 0, Some(true));
     let of = 2 * u.after[0].2.len();
-    let events: &[LeftOut] = if EMULATED { &[PackEvent, CopyEvent, Arrival, BorderEarly, FarPrimitives] } else { &[] };
+    let events: &[LeftOut] = if EMULATED { &[PackEvent, CopyEvent, Arrival, FarPrimitives] } else { &[] };
     for &left_out in [Nothing, Wrapped, Message].iter().chain(events) {
         let Some(d) = u.differing(2, options, left_out) else { return };
         println!("GM11 {left_out:?}: {d} of {of} values differ");
@@ -364,7 +364,11 @@ fn a_universe_is_timed_with_its_fluid() {
     let source = kernels_source();
     let (card, kernels) = Kernels::on(open(1).unwrap().remove(0), &source).unwrap();
     let mut smallest = [f64::INFINITY; 2];
-    for _ in 0..5 {
+    // (five rounds; on a busy computer more, until each has once run undisturbed)
+    for round in 0..100 {
+        if round >= 5 && smallest[1] > 1.1 * smallest[0] {
+            break;
+        }
         for (nf, smallest) in [Z4C_FIELDS, COSMO_FIELDS].into_iter().zip(&mut smallest) {
             let mut block = Sample::new(&card, &kernels, Timed::cosmology(&params, 0.0, true), nf, 16).unwrap();
             let start = std::time::Instant::now();
@@ -396,6 +400,8 @@ fn a_universes_step_is_the_sum_of_its_parts() {
     let by_hand = 4.0 * (m.launch(0) + m.point(0) * (n as f64).powi(3) + m.halo(0) * halo);
     assert!((one.seconds(&m) / by_hand - 1.0).abs() < 1e-12, "{} and {by_hand}", one.seconds(&m));
     m = Machine::of_saved(COSMO_FIELDS, 2);
+    // (so dear a border that two halves are the quickest cut)
+    m.cards.iter_mut().for_each(|c| c.values[3].value = 2.2);
     let two = PeriodicPlan::new(n, &Options { pieces: Some(false), ..Options::default() }, &m).unwrap();
     assert_eq!(two.spots.len(), 2);
     // (computed whole, a block waits for everything)

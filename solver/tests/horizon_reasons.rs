@@ -1,7 +1,7 @@
 //! Why the horizon finder found nothing (`NoHorizon`).
 
-use numerical_relativity::analysis::horizon::{search_horizon, HorizonSettings, NoHorizon};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::analysis::horizon::{search_horizon, HorizonSettings, NoHorizon};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// A sphere in flat space shrinks to nothing; one larger than the grid does not fit.
 #[test]

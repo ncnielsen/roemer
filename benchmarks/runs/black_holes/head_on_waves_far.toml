@@ -1,7 +1,10 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # The head-on collision with Ψ₄ modes at five radii, 10 to 30 (roadmap 2j): 6 levels of 73³, outer boundary at
 # 72, finest spacing 0.0625, to t = 100. Tests whether the fall of the energy with radius in head_on_waves_big
 # (radii 10-18) is the finite-radius effect that extrapolation removes.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 73
@@ -9,15 +12,18 @@ levels = 6
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, 1.03125]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, -0.96875]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 100.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

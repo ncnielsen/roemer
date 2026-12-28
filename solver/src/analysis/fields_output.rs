@@ -18,10 +18,12 @@
 //! two series in the run's main output (`<series>`: t, blocks; `<series>_blocks`: one row per block), which are
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
+use crate::run::registry::{keys::Keys, table as rows};
+use super::sampler::{Cut, Place};
 use crate::run::output::RunOutput;
 use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
-use crate::spacetime::z4c_grid::{ExternalSource, Z4cGrid};
+use crate::spacetime::z4c_grid::Z4cGrid;
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
@@ -57,7 +59,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
     // the M1 neutrinos (roadmap 0.10): E of ν_e, ν̄_e, ν_x (code units) and their flux factors |F|/E
     ("nu_E", 3, true),
     ("nu_flux_factor", 3, true),
-    // the magnetic field (roadmap 0.10; runs with `[fluid] mhd = true`): B^i (Eulerian, code units of
+    // the magnetic field (roadmap 0.10; runs with `[fluid.magnetic]`): B^i (Eulerian, code units of
     // mhd::B_UNIT_GAUSS), the comoving b² = b^μ b_μ (twice the magnetic pressure), the discrete ∇·B̃ of the cells
     ("B", 3, true),
     ("b2", 1, true),
@@ -73,7 +75,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
 /// (for the message when a run file asks for one without it).
 pub const PHYSICS_FIELDS: [(&str, &str); 2] = [("nu_E", "the M1 transport ([neutrinos] scheme = \"m1\")"), ("nu_flux_factor", "the M1 transport ([neutrinos] scheme = \"m1\")")];
 
-/// The fields that need the magnetic field (`[fluid] mhd = true`).
+/// The fields that need the magnetic field (`[fluid.magnetic]`).
 pub const MAGNETIC_FIELDS: [&str; 3] = ["B", "b2", "divB"];
 
 fn field_info(name: &str) -> Option<(usize, bool)> {
@@ -118,16 +120,9 @@ impl FieldsSpec {
     /// [`FieldsSpec::parse`] for a system with its own fields: `default` without the key `fields`, `known` refuses a
     /// name.
     pub(crate) fn parse_with(o: &ObserveSpec, n_levels: usize, default: &[&str], known: &dyn Fn(&str) -> Result<(), String>) -> Result<Self, String> {
-        for k in o.keys.keys() {
-            if !["fields", "levels", "stride", "precision", "plane", "plane_at"].contains(&k.as_str()) {
-                return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision, plane, plane_at)"));
-            }
-        }
-        let fields: Vec<String> = match o.keys.get("fields") {
-            None => default.iter().map(|f| f.to_string()).collect(),
-            Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_str().map(String::from).ok_or("fields observer: fields must be a list of names")).collect::<Result<_, _>>()?,
-            Some(_) => return Err("fields observer: fields must be a list of names, e.g. [\"alpha\", \"chi\"]".into()),
-        };
+        let t: toml::Table = o.keys.clone().into_iter().collect();
+        let t = Keys::read(&t, "", rows::FIELDS).map_err(|e| format!("fields observer: {e}"))?;
+        let fields: Vec<String> = t.words("fields").unwrap_or(default.to_vec()).into_iter().map(String::from).collect();
         if fields.is_empty() {
             return Err("fields observer: the list of fields is empty".into());
         }
@@ -139,7 +134,6 @@ impl FieldsSpec {
         }
         let levels = match o.keys.get("levels") {
             None => (0..n_levels).collect(),
-            Some(toml::Value::String(s)) if s == "all" => (0..n_levels).collect(),
             Some(toml::Value::Array(a)) => {
                 let mut v = Vec::new();
                 for x in a {
@@ -155,35 +149,14 @@ impl FieldsSpec {
                 }
                 v
             }
-            Some(_) => return Err(format!("fields observer: levels must be \"all\" or a list of levels 1 to {n_levels}")),
+            Some(_) => (0..n_levels).collect(),
         };
-        let stride = match o.keys.get("stride") {
-            None => 1,
-            Some(v) => match v.as_integer() {
-                Some(s) if s >= 1 => s as usize,
-                _ => return Err("fields observer: stride must be a positive integer".into()),
-            },
-        };
-        let bytes = match o.keys.get("precision").map(|v| v.as_str()) {
-            None | Some(Some("double")) => 8,
-            Some(Some("single")) => 4,
-            _ => return Err("fields observer: precision must be \"double\" or \"single\"".into()),
-        };
-        let normal = match o.keys.get("plane").map(|v| v.as_str()) {
-            None => None,
-            Some(Some("yz")) => Some(0),
-            Some(Some("xz")) => Some(1),
-            Some(Some("xy")) => Some(2),
-            _ => return Err("fields observer: plane must be \"xy\", \"xz\" or \"yz\"".into()),
-        };
-        let at = match o.keys.get("plane_at") {
-            None => None,
-            Some(v) => match v.as_float().or_else(|| v.as_integer().map(|i| i as f64)) {
-                Some(a) if normal.is_some() => Some(a),
-                Some(_) => return Err("fields observer: plane_at needs plane".into()),
-                None => return Err("fields observer: plane_at must be a number".into()),
-            },
-        };
+        let normal = t.opt_word("plane").and_then(|p| ["yz", "xz", "xy"].iter().position(|n| *n == p));
+        let at = t.opt_num("plane_at");
+        if at.is_some() && normal.is_none() {
+            return Err("fields observer: plane_at needs plane".into());
+        }
+        let (stride, bytes) = (t.int("stride"), if t.word("precision") == "single" { 4 } else { 8 });
         Ok(Self { fields, levels, stride, bytes, plane: normal.map(|a| (a, at)) })
     }
 
@@ -201,23 +174,6 @@ impl FieldsSpec {
     pub fn kept_points(&self, n: usize) -> usize {
         self.kept(n).pow(if self.plane.is_some() { 2 } else { 3 })
     }
-}
-
-/// One box to write: its level and index (0-based), grid, global centre, and the fluid's primitives (ρ, v^i, p) at its
-/// points (star runs: the vertex-centred fluid's own, or the cell-centred fluid's averaged to the points) with the
-/// matter source for the constraints.
-pub struct BoxView<'a> {
-    pub level: usize,
-    pub index: usize,
-    pub grid: &'a Z4cGrid,
-    pub origin: [f64; 3],
-    pub fluid: Option<&'a [crate::hydro::fluid3d::Prim5]>,
-    pub source: Option<&'a ExternalSource<'a>>,
-    /// The M1 radiation at the points ([`crate::hydro::fluid_cells::CellFluid::rad_points`]: E per species, then |F|/E).
-    pub rad: Option<&'a [[f64; 6]]>,
-    /// The magnetic field at the points, (B^x, B^y, B^z, b², ∇·B̃) (magnetised runs: the cells' values averaged to the
-    /// points as the fluid's are).
-    pub magnetic: Option<&'a [[f64; 5]]>,
 }
 
 /// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
@@ -275,8 +231,8 @@ impl FieldsObserver {
 
     /// Write output at time `t` from `boxes` (those of the chosen levels are kept), record it in `out` and
     /// rewrite the XDMF file.
-    pub fn observe(&self, out: &mut RunOutput, t: f64, boxes: &[BoxView]) -> Result<(), String> {
-        let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
+    pub(crate) fn observe<'a>(&self, out: &mut RunOutput, t: f64, boxes: impl Iterator<Item = &'a Place<'a>>) -> Result<(), String> {
+        let blocks: Vec<Block> = boxes.filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
         self.write(out, t, &blocks)
     }
 
@@ -293,33 +249,28 @@ impl FieldsObserver {
         write_atomic(&self.xdmf_path(), self.xdmf(out).as_bytes())
     }
 
+    /// The points kept of a box of `dims` points; `place(axis, x)`: where the coordinate x lies on the axis, in points from the box's first. `None` if
+    /// the plane misses the box.
+    pub(crate) fn cut(&self, dims: [usize; 3], place: impl Fn(usize, f64) -> f64, periodic: bool) -> Option<Cut> {
+        Cut::new(dims, self.spec.stride, self.spec.plane.map(|(a, at)| (a, place(a, at.unwrap_or(self.centre[a])))), periodic)
+    }
+
     /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest; with a plane, on the layer
     /// of points nearest to it (`None` if the plane misses the box by more than half a cell).
-    fn sample(&self, b: &BoxView) -> Option<Block> {
+    fn sample(&self, b: &Place) -> Option<Block> {
         let g = b.grid;
         let [nx, ny, nz] = g.dims();
-        let s = self.spec.stride;
-        // the indices kept along each axis
-        let mut idx: [Vec<usize>; 3] = [(0..nx).step_by(s).collect(), (0..ny).step_by(s).collect(), (0..nz).step_by(s).collect()];
-        if let Some((a, at)) = self.spec.plane {
-            let at = at.unwrap_or(self.centre[a]);
-            let k = ((at - b.origin[a] - g.coord(0)) / g.h()).round();
-            if k < 0.0 || k > ([nx, ny, nz][a] - 1) as f64 {
-                return None;
-            }
-            idx[a] = vec![k as usize];
-        }
-        let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(idx[a][0]));
-        let dims = [idx[0].len(), idx[1].len(), idx[2].len()];
-        // the points in output order (z slowest, x fastest)
-        let mut pts: Vec<[usize; 3]> = Vec::with_capacity(dims[0] * dims[1] * dims[2]);
-        for &iz in &idx[2] {
-            for &iy in &idx[1] {
-                pts.extend(idx[0].iter().map(|&ix| [ix, iy, iz]));
-            }
-        }
+        let cut = self.cut(g.dims(), |a, at| (at - b.origin[a] - g.coord(0)) / g.h(), false)?;
+        let first = cut.first();
+        let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(first[a]));
+        let pts: Vec<[usize; 3]> = cut.points().collect();
         let at = |p: &[usize; 3]| (p[0] * ny + p[1]) * nz + p[2];
-        let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
+        // (what is averaged from the fluid's cells or needs the neighbours only where it is asked for)
+        let asked = |names: &[&str]| self.spec.fields.iter().any(|f| names.contains(&f.as_str()));
+        let constraints = asked(&["H", "M"]).then(|| g.constraint_fields(b.source().as_deref()));
+        let prims = b.fluid.filter(|_| asked(&["rho", "press", "vel"])).map(|f| f.primitives());
+        let radiation = b.fluid.filter(|_| asked(&["nu_E", "nu_flux_factor"])).and_then(|f| f.radiation());
+        let magnetic = b.fluid.filter(|_| asked(&MAGNETIC_FIELDS)).and_then(|f| f.magnetic());
         let psi4: Option<Vec<[f64; 2]>> = self.spec.fields.iter().any(|f| f.contains("psi4")).then(|| {
             use rayon::prelude::*;
             let ok = g.weyl_range();
@@ -336,9 +287,9 @@ impl FieldsObserver {
                 let [ix, iy, iz] = *pt;
                 let p = at(pt);
                 let get = |c: usize| g.get(ix, iy, iz, c);
-                let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
-                let rad = |c: usize| b.rad.map_or(f64::NAN, |r| r[p][c]);
-                let mag = |c: usize| b.magnetic.map_or(f64::NAN, |m| m[p][c]);
+                let fluid = |c: usize| prims.as_ref().map_or(f64::NAN, |q| q[p][c]);
+                let rad = |c: usize| radiation.as_ref().map_or(f64::NAN, |r| r[p][c]);
+                let mag = |c: usize| magnetic.as_ref().map_or(f64::NAN, |m| m[p][c]);
                 let matter = |c: usize| if stride >= crate::spacetime::z4c::Z4C_FIELDS + 2 { get(crate::spacetime::z4c::Z4C_FIELDS + c) } else { f64::NAN };
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
@@ -377,7 +328,7 @@ impl FieldsObserver {
             }
             data.push((f.clone(), v));
         }
-        Some(Block { level: b.level, index: b.index, x0, dx: g.h() * s as f64, dims, data })
+        Some(Block { level: b.level, index: b.index, x0, dx: g.h() * self.spec.stride as f64, dims: cut.dims(), data })
     }
 
     fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {
@@ -481,6 +432,12 @@ mod tests {
     use super::*;
     use crate::run::runner::{build, describe, run, run_with, validate, RunOptions};
 
+    /// The same bits, or both not a number: in the middle of the tetrad Ψ₄ is 0/0, and the sign of that is the compiler's choice, another one where
+    /// it compiles the same function into two places.
+    fn same(a: f64, b: f64) -> bool {
+        a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+    }
+
     /// A minimal XML reader for the tests (elements, attributes, text; no entities): enough to check the XDMF
     /// files without a new dependency.
     #[derive(Debug)]
@@ -565,31 +522,39 @@ mod tests {
     }
 
     const BINARY: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.35, -0.15]
 [[initial_data.puncture]]
-mass = 0.4
+bare_mass = 0.4
 position = [1.95, -0.25, 0.45]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fields"
+name = "fields_1"
 every = 0.2
 fields = ["alpha", "chi", "psi", "K", "beta", "H", "M", "gt_xy", "abs_psi4"]
 [[observe]]
 kind = "fields"
+name = "fields_2"
 every = 0.4
 levels = [1, 3]
 stride = 2
@@ -689,7 +654,7 @@ precision = "single"
                                     }
                                     other => panic!("field {other}"),
                                 };
-                                assert_eq!(at(0).to_bits(), want.to_bits(), "{name} {f} at {ix} {iy} {iz}");
+                                assert!(same(at(0), want), "{name} {f} at {ix} {iy} {iz}: {} and {want}", at(0));
                             }
                         }
                     }
@@ -752,7 +717,7 @@ precision = "single"
         let _ = std::fs::remove_dir_all(&base);
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bbh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
         // the collection so far lists the outputs before the stop
         let partial = std::fs::read_to_string(b.join("bbh_fields_1.xmf")).unwrap();
         assert_eq!(parse_xml(&partial).one("Xdmf").one("Domain").one("Grid").all("Grid").len(), 3);
@@ -777,7 +742,7 @@ precision = "single"
     /// and the extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
     #[test]
     fn plane_output_reads_back() {
-        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
+        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nname = \"fields_3\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
         let rf = crate::run::runfile::parse(&text).unwrap();
         validate(&rf).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_fields_plane_{}", std::process::id()));
@@ -831,7 +796,7 @@ precision = "single"
                             }
                             _ => f64::NAN,
                         };
-                        assert_eq!(got.to_bits(), want.to_bits(), "{} {f} at {ix} {iy}", b.attr("Name"));
+                        assert!(same(got, want), "{} {f} at {ix} {iy}: {got} and {want}", b.attr("Name"));
                     }
                 }
             }
@@ -849,13 +814,13 @@ precision = "single"
         assert!(err("fields = [\"alpha\", \"lapse\"]").contains("unknown field 'lapse'"));
         assert!(err("fields = [\"rho\"]").contains("needs a fluid"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
-        assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
-        // unknown keys and wrong types are refused when the run file is read (runfile::OBSERVER_KEYS)
+        // unknown keys and wrong types are refused when the run file is read (run::registry::table)
         let parse_err = |extra: &str| crate::run::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap_err();
         assert!(parse_err("colour = 1").contains("fields: unknown key 'colour'"));
         assert!(parse_err("plane_at = \"top\"").contains("plane_at must be a number"));
-        assert!(err("plane = \"z\"").contains("plane must be"));
-        assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
+        assert!(parse_err("plane = \"z\"").contains("plane = \"z\": use \"xy\", \"xz\" or \"yz\""));
+        assert!(parse_err("plane_at = 1.0").contains("plane_at needs plane"));
+        assert!(crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap_err().contains("stride = 0: use a whole number ≥ 1"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());
         // a plane beside the grid: outputs without a point
         assert!(err("plane = \"xz\"\nplane_at = 1000.0").contains("plane_at = 1000 lies outside the levels to write"));
@@ -866,7 +831,7 @@ precision = "single"
     /// The disk estimate: points kept per box, components, bytes and outputs.
     #[test]
     fn disk_estimate_counts_points_fields_and_outputs() {
-        let o = ObserveSpec { kind: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
+        let o = ObserveSpec { kind: "fields".into(), name: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
         let spec = FieldsSpec::parse(&o, 2, false).unwrap();
         let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
         assert_eq!(n, 21);

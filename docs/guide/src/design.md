@@ -39,7 +39,7 @@ In brief, these are the methods the evolution is built from:
     rebuilt from an error criterion, on the processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
-- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction, or without it (`[evolution] outer_edge`, [Run files](run-files.md)).
+- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction, or without it (`[boundary] kind`, [Run files](run-files.md)).
 - **Initial data:** the elliptic equations (Bowen–York punctures, conformally flat matter data) are
   solved with the same 4th-order Laplacian by conjugate gradients preconditioned with one multigrid
   V-cycle of the 2nd-order Laplacian, which works on any grid size; it stops at the same residual as
@@ -69,6 +69,30 @@ Inside, the central idea is that a simulation is an **Evolver** (a system on a b
 Z4c or the linear code) advanced in time, with **Observers** measuring it and checkpoints that
 make it resumable. See [Using the library](library.md).
 
+### The layers of the core
+
+This section is for those who change the code. The modules of `roemer-core` lie in layers, and a module uses only its own layer and those below it:
+
+| Layer, from top to bottom | What belongs there |
+|---|---|
+| `front` | what only collects the others: `prelude`, `convergence` |
+| `run` | run files, registry, start, the loop, checkpoints, observers, and the whole runs of each system |
+| `measure` | what is read off a state: horizons, waves, 3D fields, tracers |
+| `systems` | grids with fields, matter and fluids on them; initial data |
+| `mesh` | boxes, the transfer between them, the order of a step, outer boundaries |
+| `point` | physics at one point: equations, rates, equations of state |
+| `base` | numbers and files without physics: errors, number types, quadrature, the output file |
+
+The folders are not the layers: `spacetime` holds the equations at a point, the grid and whole runs. `solver/tests/layers/layers.txt` gives the place of every module; a module without a line there has the place of the module around it.
+
+The test `cargo test -p roemer-core --test layers` reads the sources and fails on a use of an upper layer. It names the file, the line and what is allowed. Then
+
+- move the code that needs the upper layer up, or what it needs down. A type can stay in a lower layer while the code that reads it from a run file lies in `run`, as for the boson stars: `initial_data/boson_star.rs` and
+  `run/registry/boson_star.rs`. A public name keeps its old path through a `pub use` in the *upper* module;
+- or give a new module its line in `layers.txt`, if the module around it lies in another layer.
+
+`solver/tests/layers/exceptions.txt` lists the uses of an upper layer that are known. The list may only shrink: when a line's use is gone, the test asks for the line to be deleted. Tests may use every layer.
+
 ## Engineering rules
 
 These are the rules the code is held to. They explain a lot of the choices you'll see in it:
@@ -76,6 +100,11 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,
   parallelised over all cores with Rayon.
+- **The equations of the spacetime and of the built-in fields are written once:** Z4c, CCZ4, Z4cc and BSSN, with them the electromagnetic, scalar and Proca
+  fields, and the generalized harmonic system are one text each over a number type. With ordinary numbers
+  it gives the rates at a point; with a recording number it writes down its operations, which the processor then carries out for up to 64 neighbouring points
+  at a time. The result is the same to the last bit on every processor. The kernels of a graphics card are printed from the same text, for the
+  Z4 family with BSSN and for the electromagnetic field; the electromagnetic field with divergence cleaning, the other fields and the generalized harmonic system have functions written by hand there.
 - **Every GPU path has a processor twin:** the GPU code must be computationally equivalent (identical to the last bit) to the CPU code, and the tests compare
   them.
 - **Test first:** a feature is done when its test passes, including the measured convergence

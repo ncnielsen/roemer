@@ -142,7 +142,7 @@ pub(crate) fn key(x: [f64; 3]) -> [i64; 3] {
 /// centres of every box's cells (ghost cells included), where the fluid's primitives are taken
 /// ([`crate::hydro::fluid_cells::CellFluid::new`]). One-level runs: the points only, as before.
 ///
-/// Boxes that follow the stars (`chains_from`, `follow`) are laid out about the centres of the run file's
+/// Boxes that follow the stars (`[grid.chains]`, `[grid.follow]`) are laid out about the centres of the run file's
 /// `[[initial_data.star_centre]]` entries, as `kind = "stars"` lays them out about its stars.
 pub fn points_of(rf: &crate::run::runfile::RunFile) -> Result<Vec<[f64; 3]>, String> {
     if crate::run::runner::refined_fluid_run(rf) {
@@ -907,7 +907,7 @@ mod tests {
         let (path, _) = synthetic(&dir, n, h, &tov);
         let text = |points: usize| {
             format!(
-                "format = 2\n[grid]\nspacing = {h}\npoints = {points}\n[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n",
+                "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = {h}\npoints = {points}\n[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[fluid.eos]\nkind = \"from_data\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n",
                 path.display()
             )
         };
@@ -943,7 +943,7 @@ mod tests {
         let values = dir.join("values.bin");
         let text = |points: usize, extra: &str| {
             format!(
-                "format = 2\n[grid]\nspacing = 1.0\npoints = {points}\nlevels = 2\n{extra}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"tracers\"\nevery = 0.5\ncount = 6\n",
+                "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = {points}\nlevels = 2\n{extra}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[fluid.eos]\nkind = \"from_data\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"tracers\"\nevery = 0.5\ncount = 6\n",
                 values.display()
             )
         };
@@ -992,8 +992,8 @@ mod tests {
         // refusals: a level 0 too small for the stars, boxes that follow them
         assert!(crate::run::runner::build_fluid_tree(&crate::run::runfile::parse(&text(17, "")).unwrap()).err().unwrap().contains("does not hold the two stars"));
         // (boxes that follow the stars need their centres: [[initial_data.star_centre]])
-        assert!(crate::run::runfile::parse(&text(25, "follow = 1\n")).unwrap_err().contains("star_centre"));
-        let chains = crate::run::runfile::parse(&text(25, "chains_from = 1\nchain_points = 13\n")).unwrap();
+        assert!(crate::run::runfile::parse(&text(25, "[grid.follow]\nbody = 1\n")).unwrap_err().contains("star_centre"));
+        let chains = crate::run::runfile::parse(&text(25, "[grid.chains]\nfirst_level = 2\npoints = 13\n")).unwrap();
         assert!(crate::run::runner::build_fluid_tree(&chains).err().unwrap().contains("star_centre"));
         assert!(points_of(&chains).unwrap_err().contains("star_centre"));
         // a coupled run to t = 1: the rest mass kept, the star intact, the tracers carried
@@ -1028,11 +1028,11 @@ mod tests {
         let values = dir.join("values.bin");
         let tov = Tov::solve(100.0, 2.0, 1.28e-3);
         let stars = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
-        let grid = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nchains_from = 1\nchain_points = 21\n";
-        let rest = "[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"track\"\nevery = 0.5\n[[observe]]\nkind = \"waves\"\nevery = 1.0\nradii = [15.0]\nl_max = 2\n";
+        let grid = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n";
+        let rest = "[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"track\"\nevery = 0.5\n[[observe]]\nkind = \"waves\"\nevery = 1.0\nradii = [14.0]\nl_max = 2\n";
         let lorene = |c1: f64| {
             format!(
-                "{grid}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [{c1}, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n{rest}",
+                "{grid}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [{c1}, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n[fluid.eos]\nkind = \"from_data\"\n{rest}",
                 values.display()
             )
         };
@@ -1061,12 +1061,12 @@ mod tests {
         assert!(old.stars_at(&[[9.0, 0.0, 0.0], [9.2, 0.0, 0.0]], 0.5).unwrap_err().contains("same star"));
         // the same stars as kind = "stars"
         let st = format!(
-            "{grid}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{rest}"
+            "{grid}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n{rest}"
         );
         let (a, b, c) = (dir.join("imported"), dir.join("stars"), dir.join("resumed"));
         crate::run::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
         crate::run::runner::run(&crate::run::runfile::parse(&st).unwrap(), "bns", &b, &[], |_| {}).unwrap();
-        let opts = crate::run::runner::RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() };
+        let opts = crate::run::runner::RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() };
         crate::run::runner::run_with(&rf, "bns", &c, &[], &opts, |_| {}).unwrap();
         assert!(c.join("checkpoints/bns.ckpt").exists());
         crate::run::runner::run(&rf, "bns", &c, &[], |_| {}).unwrap();
@@ -1106,7 +1106,7 @@ mod tests {
         let moved = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.31, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
         RawValues::synthetic_binary(&pp, &moved).unwrap().write(&values).unwrap();
         let e = crate::run::runner::run(&rf, "bns", &d2, &[], |_| {}).unwrap_err();
-        assert!(e.contains("changed since the checkpoint") && e.contains(&values.display().to_string()), "{e}");
+        assert!(e.contains("holds something else") && e.contains(&values.display().to_string()), "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }
 

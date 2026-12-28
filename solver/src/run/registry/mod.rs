@@ -1,7 +1,7 @@
-//! The extension registry: the pieces a format-3 run
-//! file can name, built in or added by extensions.
+//! The extension registry: the pieces a run file
+//! can name, built in or added by extensions.
 //!
-//! Three kinds of piece, each an *entry*: plain data (names, keys, documentation) and function pointers, so that a
+//! Four kinds of piece, each an *entry*: plain data (names, keys, documentation) and function pointers, so that a
 //! C interface can wrap them later without changing them.
 //!
 //! - [`InitialDataEntry`]: a `[initial_data] kind`. Built-in kinds (`flat`, `punctures`, `tov`, `stars`, `xcts`,
@@ -12,34 +12,39 @@
 //! - [`ObserverEntry`]: an `[[observe]] kind`, with its keys and the systems it observes. An extension's observer is
 //!   an [`Observer`](crate::run::Observer) of the one run loop, with its own columns.
 //! - [`SectionEntry`]: a top-level table of the run file (built in: `[grid]`, `[gauge]`, …). An extension's table
-//!   is built into a [`Physics`]: for example the matter every box carries.
+//!   is built into a [`Physics`].
+//! - [`MatterEntry`]: a table that gives every box its matter, and does nothing else.
 //!
 //! A [`Registry`] holds the entries. [`Registry::builtin`] has the built-in ones; [`Registry::with`] adds those of a
 //! program's extensions ([`crate::run::extension::Extension::register`]). A name registered twice is an error naming both
-//! owners. [`crate::run::runfile::parse_with`] reads a run file against a registry, and the runner finds the extension's
+//! owners. A run file names an extension's piece with the extension's name before it (`kind = "my_light:div_e"`), and its table inside
+//! `[extension]` (`[extension.my_light]`), so that no name can be taken twice. [`crate::run::runfile::parse_with`] reads a run file against a registry, and the runner finds the extension's
 //! pieces through [`crate::run::runner::RunOptions::registry`]; [`crate::run::runfile::parse`] and the runner's functions
 //! without a registry use the built-in one.
 //!
 //! An extension's initial data, tables and observers run on refinement boxes of vacuum spacetime
-//! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. On the GPU an extension's
-//! initial data run only when their entry says so ([`InitialDataEntry::gpu`]: the GPU crate knows the matter).
+//! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. A run with an extension's pieces is
+//! computed on a card if its matter is built in or a [`PointMatter`](crate::spacetime::matter::PointMatter).
 
+mod boson_star;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
+pub(crate) mod keys;
+pub(crate) mod table;
 
 use crate::error::ResultExt;
-use crate::spacetime::matter::Matter;
+use crate::spacetime::matter::{Matter, MAX_MATTER_FIELDS};
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::Observer;
 pub use crate::run::SystemKind;
+pub use keys::KeySpec;
 /// The TOML crate whose tables the entries are built from, so that an extension uses the same version.
 pub use toml;
 use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use std::sync::{Arc, OnceLock};
 
-/// The type of a run-file key ([`KeySpec`]); also the type of an `[[observe]]` key in
-/// [`crate::run::runfile::OBSERVER_KEYS`].
+/// The type of a run-file key ([`KeySpec`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyType {
@@ -57,15 +62,20 @@ pub enum KeyType {
     Vec3,
     /// A list of [x, y, z].
     Vec3s,
-    /// A whole number or three of them.
-    IntegerOrVec3,
+    /// Three whole numbers.
+    Integers3,
     /// "all" or a list of whole numbers.
     AllOrIntegers,
+    /// A whole number, "all" or a list of whole numbers.
+    IntegerOrIntegers,
+    /// The path of a file that the run reads, from the folder of the run file. The builder gets it as the program can open it. The file's
+    /// content belongs to what the run is: a checkpoint continues with the same content only.
+    File,
     /// true or false.
     Bool,
-    /// A table (`[initial_data.star]`); its keys are the entry's to check.
+    /// A table (`[initial_data.star]`); its keys are checked if the row gives them ([`KeySpec::keys`]).
     Table,
-    /// A list of tables (`[[initial_data.star]]`); their keys are the entry's to check.
+    /// A list of tables (`[[initial_data.star]]`); their keys are checked if the row gives them ([`KeySpec::keys`]).
     Tables,
     /// Any value; the entry's build function checks it.
     Any,
@@ -82,8 +92,10 @@ impl KeyType {
             Self::Texts => "a list of strings",
             Self::Vec3 => "three numbers [x, y, z]",
             Self::Vec3s => "a list of [x, y, z]",
-            Self::IntegerOrVec3 => "a whole number or three [nx, ny, nz]",
+            Self::Integers3 => "three whole numbers [nx, ny, nz]",
             Self::AllOrIntegers => "\"all\" or a list of whole numbers",
+            Self::IntegerOrIntegers => "a whole number, \"all\" or a list of whole numbers",
+            Self::File => "a file's path",
             Self::Bool => "true or false",
             Self::Table => "a table",
             Self::Tables => "a list of tables ([[…]])",
@@ -105,55 +117,16 @@ impl KeyType {
             Self::Texts => list(v, &|x| x.is_str()),
             Self::Vec3 => vec3(v),
             Self::Vec3s => list(v, &vec3),
-            Self::IntegerOrVec3 => integer(v) || (vec3(v) && list(v, &integer)),
+            Self::Integers3 => vec3(v) && list(v, &integer),
             Self::AllOrIntegers => v.as_str() == Some("all") || list(v, &integer),
+            Self::IntegerOrIntegers => integer(v) || v.as_str() == Some("all") || list(v, &integer),
+            Self::File => v.as_str().is_some_and(|s| !s.is_empty()),
             Self::Bool => v.is_bool(),
             Self::Table => v.is_table(),
             Self::Tables => list(v, &|x| x.is_table()),
             Self::Any => true,
         }
     }
-}
-
-/// One key of a piece: its name, type and a line of documentation (`roemer extensions`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct KeySpec {
-    pub name: &'static str,
-    pub ty: KeyType,
-    pub doc: &'static str,
-}
-
-impl KeySpec {
-    /// A key without documentation.
-    pub const fn new(name: &'static str, ty: KeyType) -> Self {
-        Self { name, ty, doc: "" }
-    }
-
-    /// With its line of documentation.
-    pub const fn doc(mut self, doc: &'static str) -> Self {
-        self.doc = doc;
-        self
-    }
-}
-
-/// Check the keys of table `t` (named `[sec]` in errors, the piece called `what`) against `keys`, leaving out
-/// `skip` (e.g. `kind`; `what` may be empty): an unknown key, with a suggestion when one is close, or a value of the wrong type is an error.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn check_keys(t: &toml::Table, sec: &str, what: &str, keys: &[KeySpec], skip: &[&str]) -> Result<(), String> {
-    let allowed = || skip.iter().copied().chain(keys.iter().map(|k| k.name)).collect::<Vec<_>>().join(", ");
-    let head = if what.is_empty() { format!("[{sec}]") } else { format!("[{sec}] {what}:") };
-    for (k, v) in t {
-        if skip.contains(&k.as_str()) {
-            continue;
-        }
-        match keys.iter().find(|s| s.name == k) {
-            None => return Err(format!("{head} unknown key '{k}'{} (allowed: {})", suggestion(k, keys.iter().map(|s| s.name)), allowed())),
-            Some(s) if !s.ty.admits(v) => return Err(format!("{head} {k} must be {} (got {v})", s.ty.describe())),
-            Some(_) => {}
-        }
-    }
-    Ok(())
 }
 
 /// The run-file values an extension's initial data are filled with ([`InitialData::fill_tree`]).
@@ -257,31 +230,45 @@ pub trait Physics: Send + Sync {
 pub type InitialDataBuild = fn(&toml::Table) -> crate::Result<Box<dyn InitialData>>;
 /// Builds an extension's physics from its top-level table.
 pub type SectionBuild = fn(&toml::Table) -> crate::Result<Box<dyn Physics>>;
+/// Makes an extension's matter from its table.
+pub type MatterBuild = fn(&toml::Table) -> crate::Result<Arc<dyn Matter>>;
 /// Builds an extension's observer for one `[[observe]]` of a run.
 pub type ObserverBuild = fn(&ObserverArgs) -> crate::Result<BuiltObserver>;
+
+/// Where the lapse and shift at the start come from (`[gauge] initial`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Start {
+    /// The data have none: the run file chooses the lapse, and the shift is zero.
+    #[default]
+    Chosen,
+    /// The data have a lapse and shift, taken unless the run file chooses another lapse.
+    Data,
+    /// The data's own, always.
+    Own,
+}
 
 /// A `[initial_data] kind`.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct InitialDataEntry {
     pub kind: &'static str,
-    /// The keys of `[initial_data]` besides `kind` (checked before [`Self::build`] is called; nested tables are
-    /// [`KeyType::Table`] or [`KeyType::Tables`], their keys the builder's to check).
+    /// The keys of `[initial_data]` besides `kind`, checked before [`Self::build`] is called; also those of nested tables, where
+    /// the row of the table gives them ([`KeySpec::keys`]), else they are the builder's to check.
     pub keys: &'static [KeySpec],
     /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] only).
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve them (`[device] kind = "gpu"` allowed): their matter is one the GPU crate
-    /// knows (vacuum, `Maxwell`, `MaxwellCleaning`, `ComplexScalarField`, `ProcaField`).
-    pub gpu: bool,
+    /// Where the lapse and shift at the start come from.
+    pub start: Start,
     pub doc: &'static str,
     /// `None`: a built-in kind, read by [`crate::run::runfile`] itself.
     pub build: Option<InitialDataBuild>,
 }
 
 impl InitialDataEntry {
-    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes.
     pub const fn new(kind: &'static str, build: InitialDataBuild) -> Self {
-        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(build) }
+        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "", build: Some(build) }
     }
 
     /// Its keys (default: none).
@@ -296,9 +283,9 @@ impl InitialDataEntry {
         self
     }
 
-    /// Whether the GPU backend can evolve it (default: no).
-    pub const fn gpu(mut self, gpu: bool) -> Self {
-        self.gpu = gpu;
+    /// Where the lapse and shift at the start come from (default: [`Start::Chosen`]).
+    pub const fn start(mut self, start: Start) -> Self {
+        self.start = start;
         self
     }
 
@@ -306,6 +293,20 @@ impl InitialDataEntry {
     pub const fn doc(mut self, doc: &'static str) -> Self {
         self.doc = doc;
         self
+    }
+
+    /// The `system` of the run files with these data (`star`: with a star, for `xcts`).
+    pub(crate) fn run_file_systems(&self, star: bool) -> &'static [&'static str] {
+        match (self.kind, self.systems.first()) {
+            ("boson_star", _) => &["complex_scalar"],
+            ("proca_star", _) => &["proca"],
+            ("xcts", _) if star => &["fluid"],
+            ("xcts", _) => &["vacuum"],
+            (_, Some(SystemKind::Cosmology)) => &["cosmology"],
+            (_, Some(SystemKind::PointStar | SystemKind::FluidTree)) => &["fluid"],
+            (_, Some(SystemKind::Ext("sgb"))) => &["scalar_gauss_bonnet"],
+            _ => &["vacuum"],
+        }
     }
 }
 
@@ -319,7 +320,7 @@ pub struct ObserverEntry {
     /// The systems it observes.
     pub systems: &'static [SystemKind],
     /// The `[initial_data]` kinds it needs (one of them), or a top-level table written `"[name]"` (all of those);
-    /// empty: any.
+    /// empty: any. A name that this extension has registered is its own piece, any other a built-in one.
     pub requires: &'static [&'static str],
     pub doc: &'static str,
     /// `None`: a built-in kind, made by the systems themselves.
@@ -357,7 +358,8 @@ impl ObserverEntry {
     }
 }
 
-/// A top-level table of a run file.
+/// A table of a run file: a built-in one stands at the top; that of an extension is `[extension.NAME]` if it has the extension's name, else
+/// `[extension.NAME.TABLE]`.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct SectionEntry {
@@ -366,18 +368,17 @@ pub struct SectionEntry {
     pub keys: &'static [KeySpec],
     /// The systems it applies to.
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve what it sets up (`[device] kind = "gpu"` allowed): the matter it supplies, if
-    /// any, is one the GPU crate knows (`Maxwell`, `MaxwellCleaning`).
-    pub gpu: bool,
     pub doc: &'static str,
-    /// `None`: a built-in table, read by [`crate::run::runfile`] itself.
+    /// `None`: a built-in table, read by [`crate::run::runfile`] itself, or one of a [`MatterEntry`].
     pub build: Option<SectionBuild>,
+    /// Of a [`MatterEntry`].
+    pub(crate) matter: Option<MatterBuild>,
 }
 
 impl SectionEntry {
-    /// A table built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    /// A table built by `build`: without keys, for vacuum spacetime on refinement boxes.
     pub const fn new(table: &'static str, build: SectionBuild) -> Self {
-        Self { table, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(build) }
+        Self { table, keys: &[], systems: &[SystemKind::VacuumTree], doc: "", build: Some(build), matter: None }
     }
 
     /// Its keys (default: none).
@@ -392,9 +393,58 @@ impl SectionEntry {
         self
     }
 
-    /// Whether the GPU backend can evolve it (default: no).
-    pub const fn gpu(mut self, gpu: bool) -> Self {
-        self.gpu = gpu;
+    /// Its line of documentation (`roemer extensions`).
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
+    }
+
+    /// Whether it is built from its table by [`Self::built`].
+    pub(crate) fn is_built(&self) -> bool {
+        self.build.is_some() || self.matter.is_some()
+    }
+
+    /// The physics of the table `t`; `None`: read by the package itself.
+    pub(crate) fn built(&self, t: &toml::Table) -> Option<crate::Result<Box<dyn Physics>>> {
+        match self.matter {
+            Some(m) => Some(m(t).map(|m| Box::new(Supplied(m)) as Box<dyn Physics>)),
+            None => self.build.map(|b| b(t)),
+        }
+    }
+}
+
+/// The physics of a [`MatterEntry`].
+struct Supplied(Arc<dyn Matter>);
+
+impl Physics for Supplied {
+    fn describe(&self) -> String {
+        format!("the matter {} ({} fields)", self.0.name(), self.0.field_names().len())
+    }
+    fn matter(&self) -> Option<Arc<dyn Matter>> {
+        Some(self.0.clone())
+    }
+}
+
+/// A table that gives every box its matter: for a run of vacuum spacetime on refinement boxes, whose initial data then hold the matter's fields too.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct MatterEntry {
+    pub table: &'static str,
+    /// Its keys (checked before [`Self::build`] is called).
+    pub keys: &'static [KeySpec],
+    pub doc: &'static str,
+    pub build: MatterBuild,
+}
+
+impl MatterEntry {
+    /// The table `table`, from whose keys `build` makes the model.
+    pub const fn new(table: &'static str, build: MatterBuild) -> Self {
+        Self { table, keys: &[], doc: "", build }
+    }
+
+    /// Its keys (default: none).
+    pub const fn keys(mut self, keys: &'static [KeySpec]) -> Self {
+        self.keys = keys;
         self
     }
 
@@ -405,6 +455,13 @@ impl SectionEntry {
     }
 }
 
+/// The number under `key` in the table that a build function gets. The key's row makes sure that there is one: a [`KeyType::Number`] or
+/// [`KeyType::Integer`] that is required or has a default; else this panics.
+pub fn number(t: &toml::Table, key: &str) -> f64 {
+    let v = t.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
+    v.unwrap_or_else(|| panic!("the key `{key}`: its row must be a number that is required or has a default"))
+}
+
 /// What an extension's observer is built with.
 #[non_exhaustive]
 pub struct ObserverArgs<'a> {
@@ -412,7 +469,7 @@ pub struct ObserverArgs<'a> {
     pub rf: &'a RunFile,
     /// The system it observes (its view in [`crate::run::ObserveCx::view`]).
     pub system: SystemKind,
-    /// Its series in the output (the kind, or `kind_i` when the kind repeats).
+    /// Its series in the output (its `name`, or the kind).
     pub series: &'a str,
     /// The run's name and output folder (for observers that write files of their own).
     pub name: &'a str,
@@ -440,12 +497,20 @@ impl BuiltObserver {
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const BUILTIN: &str = "roemer";
 
+/// An entry, who registered it, and what a run file calls it.
+#[derive(Clone)]
+struct Piece<E> {
+    owner: &'static str,
+    name: String,
+    entry: E,
+}
+
 /// The pieces a run file can name. See the module's description.
 #[derive(Clone)]
 pub struct Registry {
-    initial_data: Vec<(&'static str, InitialDataEntry)>,
-    observers: Vec<(&'static str, ObserverEntry)>,
-    sections: Vec<(&'static str, SectionEntry)>,
+    initial_data: Vec<Piece<InitialDataEntry>>,
+    observers: Vec<Piece<ObserverEntry>>,
+    sections: Vec<Piece<SectionEntry>>,
     /// The owner of entries registered now.
     owner: &'static str,
 }
@@ -470,6 +535,7 @@ impl Registry {
         let mut r = Registry::builtin().clone();
         for e in exts {
             r.owner = e.name();
+            check_name(r.owner).map_err(crate::Error::extension)?;
             e.register(&mut r).map_err(|err| crate::Error::extension(format!("extension {}: {err}", e.name())))?;
         }
         r.owner = BUILTIN;
@@ -496,6 +562,11 @@ impl Registry {
         format!("{what} '{name}' is registered twice: by {first} and by {second}")
     }
 
+    /// What a run file calls the piece `piece` of the present owner.
+    fn named(&self, piece: &str) -> String {
+        if self.owner == BUILTIN { piece.into() } else { format!("{}:{piece}", self.owner) }
+    }
+
     /// Add an initial-data kind.
     /// An error is a [`crate::Error::Extension`].
     pub fn initial_data(&mut self, e: InitialDataEntry) -> crate::Result<()> {
@@ -503,8 +574,9 @@ impl Registry {
     }
 
     fn initial_data_s(&mut self, e: InitialDataEntry) -> Result<(), String> {
-        if let Some((o, _)) = self.initial_data.iter().find(|(_, x)| x.kind == e.kind) {
-            return Err(Self::taken("initial data kind", e.kind, o, self.owner));
+        let name = self.named(e.kind);
+        if let Some(p) = self.initial_data.iter().find(|p| p.name == name) {
+            return Err(Self::taken("initial data kind", &name, p.owner, self.owner));
         }
         check_name(e.kind)?;
         if e.build.is_none() && self.owner != BUILTIN {
@@ -514,7 +586,7 @@ impl Registry {
         if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
             return Err(format!("initial data kind '{}': an extension's initial data run on vacuum_tree only (set systems = [SystemKind::VacuumTree])", e.kind));
         }
-        self.initial_data.push((self.owner, e));
+        self.initial_data.push(Piece { owner: self.owner, name, entry: e });
         Ok(())
     }
 
@@ -525,8 +597,9 @@ impl Registry {
     }
 
     fn observer_s(&mut self, e: ObserverEntry) -> Result<(), String> {
-        if let Some((o, _)) = self.observers.iter().find(|(_, x)| x.kind == e.kind) {
-            return Err(Self::taken("observer kind", e.kind, o, self.owner));
+        let name = self.named(e.kind);
+        if let Some(p) = self.observers.iter().find(|p| p.name == name) {
+            return Err(Self::taken("observer kind", &name, p.owner, self.owner));
         }
         check_name(e.kind)?;
         if e.build.is_none() && self.owner != BUILTIN {
@@ -535,7 +608,7 @@ impl Registry {
         if e.build.is_some() && e.systems.iter().any(|s| matches!(s, SystemKind::SingleGrid | SystemKind::Ext(_))) {
             return Err(format!("observer kind '{}': observers of run files observe vacuum_tree, point_star or fluid_tree", e.kind));
         }
-        self.observers.push((self.owner, e));
+        self.observers.push(Piece { owner: self.owner, name, entry: e });
         Ok(())
     }
 
@@ -545,43 +618,53 @@ impl Registry {
         self.section_s(e).map_err(crate::Error::extension)
     }
 
+    /// Add a table that gives every box its matter.
+    /// An error is a [`crate::Error::Extension`].
+    pub fn matter(&mut self, e: MatterEntry) -> crate::Result<()> {
+        self.section(SectionEntry { table: e.table, keys: e.keys, systems: &[SystemKind::VacuumTree], doc: e.doc, build: None, matter: Some(e.build) })
+    }
+
     fn section_s(&mut self, e: SectionEntry) -> Result<(), String> {
-        if let Some((o, _)) = self.sections.iter().find(|(_, x)| x.table == e.table) {
-            return Err(Self::taken("run-file table", e.table, o, self.owner));
+        let name = section_name(self.owner, e.table);
+        if let Some(p) = self.sections.iter().find(|p| p.name == name) {
+            return Err(Self::taken("run-file table", &name, p.owner, self.owner));
         }
         check_name(e.table)?;
-        if e.build.is_none() && self.owner != BUILTIN {
+        if !e.is_built() && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's entry needs a build function", e.table));
         }
         // (the built-in tables with build functions, `[neutrinos]`, apply to stars on refinement boxes: their physics
         // lives in the core crates, where the fluid tree and the GPU crate know it)
-        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
+        if e.is_built() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's tables apply to vacuum_tree only (set systems = [SystemKind::VacuumTree])", e.table));
         }
-        self.sections.push((self.owner, e));
+        self.sections.push(Piece { owner: self.owner, name, entry: e });
         Ok(())
     }
 
+    /// The entry of an initial-data kind, by the name a run file gives it.
     pub fn initial_data_entry(&self, kind: &str) -> Option<&InitialDataEntry> {
-        self.initial_data.iter().find(|(_, e)| e.kind == kind).map(|(_, e)| e)
+        self.initial_data.iter().find(|p| p.name == kind).map(|p| &p.entry)
     }
+    /// The entry of an observer kind, by the name a run file gives it.
     pub fn observer_entry(&self, kind: &str) -> Option<&ObserverEntry> {
-        self.observers.iter().find(|(_, e)| e.kind == kind).map(|(_, e)| e)
+        self.observers.iter().find(|p| p.name == kind).map(|p| &p.entry)
     }
+    /// The entry of a table, by the name a run file gives it.
     pub fn section_entry(&self, table: &str) -> Option<&SectionEntry> {
-        self.sections.iter().find(|(_, e)| e.table == table).map(|(_, e)| e)
+        self.sections.iter().find(|p| p.name == table).map(|p| &p.entry)
     }
-    /// Every initial-data kind, in the order registered.
-    pub fn initial_data_kinds(&self) -> Vec<&'static str> {
-        self.initial_data.iter().map(|(_, e)| e.kind).collect()
+    /// Every initial-data kind, as a run file names it, in the order registered.
+    pub fn initial_data_kinds(&self) -> Vec<&str> {
+        self.initial_data.iter().map(|p| p.name.as_str()).collect()
     }
-    /// Every observer kind, in the order registered.
-    pub fn observer_kinds(&self) -> Vec<&'static str> {
-        self.observers.iter().map(|(_, e)| e.kind).collect()
+    /// Every observer kind, as a run file names it, in the order registered.
+    pub fn observer_kinds(&self) -> Vec<&str> {
+        self.observers.iter().map(|p| p.name.as_str()).collect()
     }
-    /// Every top-level table, in the order registered.
-    pub fn section_tables(&self) -> Vec<&'static str> {
-        self.sections.iter().map(|(_, e)| e.table).collect()
+    /// Every table, as a run file names it, in the order registered.
+    pub fn section_tables(&self) -> Vec<&str> {
+        self.sections.iter().map(|p| p.name.as_str()).collect()
     }
 
     /// The pieces `owner` registered (`roemer extensions`): one line per piece, `initial data <kind>: <doc>`,
@@ -596,52 +679,54 @@ impl Registry {
         };
         let doc = |d: &str| if d.is_empty() { String::new() } else { format!(": {d}") };
         let mut v = Vec::new();
-        v.extend(self.initial_data.iter().filter(|(o, _)| *o == owner).map(|(_, e)| format!("initial data kind \"{}\"{}{}", e.kind, doc(e.doc), keys(e.keys))));
-        v.extend(self.sections.iter().filter(|(o, _)| *o == owner).map(|(_, e)| format!("table [{}]{}{}", e.table, doc(e.doc), keys(e.keys))));
-        v.extend(self.observers.iter().filter(|(o, _)| *o == owner).map(|(_, e)| format!("observer kind \"{}\"{}{}", e.kind, doc(e.doc), keys(e.keys))));
+        v.extend(self.initial_data.iter().filter(|p| p.owner == owner).map(|p| format!("initial data kind \"{}\"{}{}", p.name, doc(p.entry.doc), keys(p.entry.keys))));
+        v.extend(self.sections.iter().filter(|p| p.owner == owner).map(|p| format!("table [{}]{}{}", p.name, doc(p.entry.doc), keys(p.entry.keys))));
+        v.extend(self.observers.iter().filter(|p| p.owner == owner).map(|p| format!("observer kind \"{}\"{}{}", p.name, doc(p.entry.doc), keys(p.entry.keys))));
         v
     }
 
-    /// Check an observer's keys (`sec` names it in errors, e.g. "observe 2"); unknown kinds get the list and a
-    /// suggestion.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn check_observer(&self, o: &ObserveSpec, sec: &str) -> crate::Result<()> {
-        self.check_observer_s(o, sec).map_err(crate::Error::run_file)
+    /// The error for a piece `what` of an extension that the program does not have.
+    pub(crate) fn no_extension(&self, name: &str, what: &str) -> String {
+        format!("{what}: this file needs the extension `{name}`, which this program does not have")
     }
 
-    fn check_observer_s(&self, o: &ObserveSpec, sec: &str) -> Result<(), String> {
-        let Some(e) = self.observer_entry(&o.kind) else {
-            return Err(format!("[[{sec}]] kind: '{}'{} (one of {})", o.kind, suggestion(&o.kind, self.observer_kinds().into_iter()), self.observer_kinds().join(", ")));
-        };
-        // the time between outputs: positive (with 0 or less the observer would never advance)
-        crate::run::runfile::checks::every(o.every, &format!("[[{sec}]] {}", o.kind))?;
-        let allowed = || {
-            let mut a = vec!["kind", "every"];
-            a.extend(e.keys.iter().map(|k| k.name));
-            a.join(", ")
-        };
-        for (k, v) in &o.keys {
-            match e.keys.iter().find(|s| s.name == k) {
-                None => return Err(format!("[[{sec}]] {}: unknown key '{k}'{} (allowed: {})", o.kind, suggestion(k, e.keys.iter().map(|s| s.name)), allowed())),
-                Some(s) if !s.ty.admits(v) => return Err(format!("[[{sec}]] {}: {k} must be {} (got {v})", o.kind, s.ty.describe())),
-                Some(_) => {}
-            }
+    /// The error for an `[[observe]] kind` that is not registered, without the place.
+    fn unknown_observer(&self, kind: &str) -> String {
+        if let Some((name, _)) = kind.split_once(':').filter(|(n, _)| !self.has_extension(n)) {
+            return self.no_extension(name, &format!("kind = \"{kind}\""));
         }
-        Ok(())
+        let kinds = self.observer_kinds();
+        format!("kind: '{kind}'{} (one of {})", suggestion(kind, kinds.iter().copied()), kinds.join(", "))
+    }
+
+    fn has_extension(&self, name: &str) -> bool {
+        self.initial_data.iter().map(|p| p.owner).chain(self.observers.iter().map(|p| p.owner)).chain(self.sections.iter().map(|p| p.owner)).any(|o| o == name)
     }
 
     /// The error for an `[initial_data] kind` that is not registered: the kinds there are, and the nearest name.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn unknown_initial_data(&self, kind: &str) -> String {
-        format!("[initial_data] kind = \"{kind}\": not a kind this program knows{} (kinds: {})", suggestion(kind, self.initial_data_kinds().into_iter()), self.initial_data_kinds().join(", "))
+        let at = format!("[initial_data] kind = \"{kind}\"");
+        if let Some((name, _)) = kind.split_once(':').filter(|(n, _)| !self.has_extension(n)) {
+            return self.no_extension(name, &at);
+        }
+        let kinds = self.initial_data_kinds();
+        // (a kind of another of the program's equations)
+        if self.observer_kinds().len() > 3 && builtin::gh().initial_data_entry(kind).is_some() {
+            return format!("{at} belongs to [evolution] formulation = \"gh\" and to system = \"scalar_gauss_bonnet\" (kinds: {})", kinds.join(", "));
+        }
+        if self.observer_kinds().len() <= 3 && Self::builtin().initial_data_entry(kind).is_some() {
+            return format!("{at} is not available with these equations (kinds: {})", kinds.join(", "));
+        }
+        format!("{at}: not a kind this program knows{} (kinds: {})", suggestion(kind, kinds.iter().copied()), kinds.join(", "))
     }
 
     /// The error for a top-level key that is not a registered table.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn unknown_section(&self, key: &str) -> String {
-        let mut names = vec!["format"];
-        names.extend(self.section_tables());
-        format!("unknown section or key '{key}'{} (tables: {})", suggestion(key, names.iter().copied()), self.section_tables().join(", "))
+        let tables: Vec<&str> = self.section_tables().into_iter().filter(|t| !t.contains('.')).collect();
+        let names = ["format", "defaults", "system"].into_iter().chain(tables.iter().copied());
+        format!("unknown section or key '{key}'{} (tables: {})", suggestion(key, names), tables.join(", "))
     }
 
     /// The extension's initial data of `rf`, built ([`InitialDataEntry::build`]); `None` for a built-in kind.
@@ -670,8 +755,8 @@ impl Registry {
             .iter()
             .map(|(name, t)| {
                 let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
-                let b = e.build.ok_or_else(|| format!("[{name}] is read by the package"))?;
-                Ok((name.clone(), b(t).map_err(|e| e.map_message(|m| format!("[{name}] {m}")))?))
+                let built = e.built(t).ok_or_else(|| format!("[{name}] is read by the package"))?;
+                Ok((name.clone(), built.map_err(|e| e.map_message(|m| format!("[{name}] {m}")))?))
             })
             .collect()
     }
@@ -683,6 +768,11 @@ impl Registry {
     }
 
     fn matter_of_s(&self, rf: &RunFile) -> crate::Result<Option<Arc<dyn Matter>>> {
+        Ok(self.supplied(rf)?.map(|(_, m)| m))
+    }
+
+    /// The piece that supplies the matter, and the matter.
+    fn supplied(&self, rf: &RunFile) -> crate::Result<Option<(String, Arc<dyn Matter>)>> {
         let mut found: Vec<(String, Arc<dyn Matter>)> = Vec::new();
         if let Some(d) = self.initial_data_of(rf)?
             && let Some(m) = d.matter()
@@ -696,7 +786,7 @@ impl Registry {
         }
         match found.len() {
             0 => Ok(None),
-            1 => Ok(found.pop().map(|(_, m)| m)),
+            1 => Ok(found.pop()),
             _ => Err(format!("{} and {} both supply the boxes' matter; a run carries one", found[0].0, found[1].0).into()),
         }
     }
@@ -717,14 +807,12 @@ impl Registry {
     /// The extensions' observers of a run on `system`: one entry per `[[observe]]`, `Some` for an extension's kind
     /// (built), `None` for a built-in one.
     pub(crate) fn ext_observers(&self, rf: &RunFile, system: SystemKind, name: &str, out_dir: &std::path::Path, initial_data: Option<&dyn InitialData>) -> crate::Result<Vec<Option<BuiltObserver>>> {
-        let names = crate::run::observer::series_names(&rf.observe);
-        rf.observe
+                rf.observe
             .iter()
-            .zip(&names)
             .enumerate()
-            .map(|(i, (o, series))| {
+            .map(|(i, o)| {
                 let Some(build) = self.observer_entry(&o.kind).and_then(|e| e.build) else { return Ok(None) };
-                let args = ObserverArgs { spec: o, rf, system, series, name, out_dir, initial_data };
+                let args = ObserverArgs { spec: o, rf, system, series: &o.name, name, out_dir, initial_data };
                 let b = build(&args).map_err(|e| e.prefixed(format!("[[observe {}]] {}", i + 1, o.kind)))?;
                 Ok(Some(b))
             })
@@ -745,13 +833,13 @@ impl Registry {
         }
         // (a star's grids have the radiative boundary only; the key was ignored)
         if rf.grid.periodic && rf.initial_data.is_star() {
-            return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)).into());
+            return Err(format!("[boundary] kind = \"periodic\" is not available for stars (kind = \"{}\"): leave it out", d_kind(rf)).into());
         }
         // (the default is what such runs had all along)
         let edge = rf.evolution.outer_edge;
         if edge != Default::default() && (rf.grid.periodic || rf.evolution.cowling) {
-            let why = if rf.grid.periodic { "[grid] boundary = \"periodic\" (the box has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
-            return Err(format!("[evolution] outer_edge = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
+            let why = if rf.grid.periodic { "a periodic box (it has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
+            return Err(format!("[boundary] kind = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
         }
         let join = rf.evolution.join_order;
         if join != Default::default() {
@@ -764,9 +852,19 @@ impl Registry {
             }
         }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
-            let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
-            if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)").into());
+            self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
+        }
+        if let Some((piece, m)) = self.supplied(rf)? {
+            let (name, n) = (m.name(), m.field_names().len());
+            if n > MAX_MATTER_FIELDS {
+                return Err(format!("{piece}: the matter \"{name}\" has {n} fields, and at most {MAX_MATTER_FIELDS} can be evolved").into());
+            }
+            // (a universe's matter has kernels of its own)
+            if rf.device.is_gpu() && system != SystemKind::Cosmology && m.written().is_none() {
+                return Err(format!(
+                    "[device] kind = \"gpu\": the matter \"{name}\" of {piece} is a `Matter` with functions of its own, which run on the processor only. Write it as a `PointMatter` to run on a card, or choose kind = \"cpu\""
+                )
+                .into());
             }
         }
         for (name, p) in self.physics_of(rf)? {
@@ -774,9 +872,6 @@ impl Registry {
         }
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
-            if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)").into());
-            }
             if !e.systems.contains(&system) {
                 return Err(format!("[{name}] applies to {} runs, and this file runs as {}", systems_text(e.systems), system.name()).into());
             }
@@ -789,15 +884,34 @@ impl Registry {
             if !e.systems.contains(&system) {
                 return Err(format!("[[observe {}]] {}: observes {} runs, and this file runs as {}", i + 1, o.kind, systems_text(e.systems), system.name()).into());
             }
+            let owner = self.observers.iter().find(|p| p.name == o.kind).map_or(BUILTIN, |p| p.owner);
             let (tables, kinds): (Vec<&str>, Vec<&str>) = e.requires.iter().partition(|r| r.starts_with('['));
-            if let Some(t) = tables.iter().find(|t| !rf.sections.contains_key(t.trim_start_matches('[').trim_end_matches(']'))) {
-                return Err(format!("[[observe {}]] {}: needs {t}", i + 1, o.kind).into());
+            for t in tables {
+                let t = t.trim_start_matches('[').trim_end_matches(']');
+                let own = section_name(owner, t);
+                let t = if self.section_entry(&own).is_some() { own } else { t.to_string() };
+                if !rf.sections.contains_key(&t) {
+                    return Err(format!("[[observe {}]] {}: needs [{t}]", i + 1, o.kind).into());
+                }
             }
-            if !kinds.is_empty() && !kinds.contains(&d_kind(rf)) {
+            let kinds: Vec<String> = kinds
+                .into_iter()
+                .map(|k| Some(format!("{owner}:{k}")).filter(|own| self.initial_data.iter().any(|p| p.name == *own)).unwrap_or_else(|| k.to_string()))
+                .collect();
+            if !kinds.is_empty() && !kinds.iter().any(|k| k == d_kind(rf)) {
                 return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, kinds.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")).into());
             }
         }
         Ok(())
+    }
+}
+
+/// The table `table` of `owner` as a run file writes it.
+fn section_name(owner: &str, table: &str) -> String {
+    match owner {
+        BUILTIN => table.to_string(),
+        o if o == table => format!("{}.{o}", keys::EXTENSION),
+        o => format!("{}.{o}.{table}", keys::EXTENSION),
     }
 }
 
@@ -832,13 +946,47 @@ impl Registry {
     /// An error is a [`crate::Error::InitialData`] (or the kind it has, e.g. a table that is not known).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn build(&self, rf: &RunFile) -> crate::Result<RefinedTree> {
-        let mut r = crate::run::runner::build_in(rf, None, self).or_kind(crate::Error::initial_data)?;
+        self.build_with_masses(rf).map(|b| b.0)
+    }
+
+    /// [`Registry::build`] and the masses of the bodies ([`crate::run::masses`]).
+    pub(crate) fn build_with_masses(&self, rf: &RunFile) -> crate::Result<(RefinedTree, Vec<crate::run::masses::Mass>)> {
+        let (mut r, masses) = crate::run::runner::build_with_masses(rf, None, self).or_kind(crate::Error::initial_data)?;
         for (_, p) in self.physics_of(rf)? {
             p.setup_tree(&mut r, rf).or_kind(crate::Error::initial_data)?;
         }
-        Ok(r)
+        Ok((r, masses))
     }
 }
+
+/// The guide's page of every key of a run file (`docs/guide/src/run-file-keys.md`), written from the table of keys.
+#[doc(hidden)]
+pub fn keys_page() -> String {
+    let (mut out, mut seen) = (KEYS_PAGE.to_string(), Vec::new());
+    out += &keys::top_reference();
+    let parts = [
+        ("The blocks", "", Registry::builtin()),
+        ("The generalized harmonic formulation", "With `system = \"vacuum\"` and `[evolution] formulation = \"gh\"`.\n\n", builtin::gh()),
+        ("Scalar–Gauss–Bonnet gravity", "With `system = \"scalar_gauss_bonnet\"`.\n\n", builtin::sgb()),
+    ];
+    for (title, when, reg) in parts {
+        out += &format!("## {title}\n\n{when}");
+        out += &keys::reference(reg, &mut seen);
+    }
+    out.trim_end().to_string() + "\n"
+}
+
+const KEYS_PAGE: &str = "# Every key of a run file
+
+Every table and key of a run file, with the values it may have, its default and its unit. How they work together is told in the
+[run-file reference](run-files.md). The program prints a message that names the key when a file has one that is unknown, has a value that is not
+allowed, contradicts another key, or would change nothing in the run.
+
+Units: G = c = 1, with a length L of your choice (for stars with a named equation of state or a table, the mass of the Sun: 1.4766 km). A key
+in another unit has the unit in its name. A key without a default is required or, with a dash, may be left out: then what it is for is not
+done. Numbers are finite, whole numbers 0 or more. The path of a file counts from the folder of the run file.
+
+";
 
 /// The `[initial_data] kind` of `rf` (the built-in kinds' names too).
 fn d_kind(rf: &RunFile) -> &str {
@@ -857,10 +1005,10 @@ fn systems_text(s: &[SystemKind]) -> String {
     s.iter().map(|k| k.name()).collect::<Vec<_>>().join(" or ")
 }
 
-/// A name of a piece: lower case letters, digits and `_` (as the built-in ones), so that run files stay plain TOML keys.
+/// A name of an extension or a piece: lower-case letters, digits and `_`, as the built-in ones.
 fn check_name(n: &str) -> Result<(), String> {
-    if n.is_empty() || !n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-') {
-        return Err(format!("'{n}': a piece's name is lower-case letters, digits, '_' or '-'"));
+    if n.is_empty() || !n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+        return Err(format!("'{n}': a name is lower-case letters, digits and '_'"));
     }
     Ok(())
 }
@@ -889,7 +1037,7 @@ pub fn suggestion<'a>(given: &str, names: impl Iterator<Item = &'a str>) -> Stri
     best.map_or(String::new(), |(_, n)| format!("; did you mean '{n}'?"))
 }
 
-/// The built-in registry and two extension kinds that take any keys (`my_extension`, `my-kind`), for the
+/// The built-in registry and two extension kinds that take any keys (`test:my_extension`, `test:my_kind`), for the
 /// crate's tests of extension tables in identities and the parser.
 #[cfg(test)]
 pub(crate) fn for_tests() -> Registry {
@@ -905,8 +1053,8 @@ pub(crate) fn for_tests() -> Registry {
     const ANY: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Any), KeySpec::new("name", KeyType::Any), KeySpec::new("list", KeyType::Any), KeySpec::new("nested", KeyType::Any)];
     let mut r = Registry::builtin().clone();
     r.as_owner("test", |r| {
-        for kind in ["my_extension", "my-kind"] {
-            r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
+        for kind in ["my_extension", "my_kind"] {
+            r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
         }
         Ok(())
     })

@@ -1,7 +1,7 @@
-//! The built-in entries: the run-file tables, initial-data kinds and observers that [`crate::run::runfile`] and the
-//! systems of [`crate::run`] read and make themselves (`build: None`). Their keys are listed for `roemer
-//! extensions`, the suggestions for misspelt names and the observers' key checks; the parser checks the built-in
-//! tables and initial-data kinds itself, with its own messages.
+//! The built-in entries: the run-file tables, initial-data kinds and observers of the program, each with its rows of the table of keys
+//! ([`super::table`]). Those with `build: None` are read by [`crate::run::runfile`] and made by the systems of [`crate::run`]
+//! themselves. The generalized harmonic system and scalar–Gauss–Bonnet gravity have registries of their own ([`gh`], [`sgb`]):
+//! their run files have other tables and kinds.
 //!
 //! FUKA's binary-neutron-star data (`kind = "fuka"`) are a built-in entry with a build function too, run by
 //! the fluid systems on LORENE's import path ([`imported`]).
@@ -9,202 +9,162 @@
 //! The fundamental fields ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
 //! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
 //! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
-//! their matter lives in the core crates, where the GPU crate's `builtin_gpu_matter` knows it, and every program, the
+//! every program, the
 //! Python module and `roemer cluster` should read these files without a list of extensions.
 
-use super::{InitialDataEntry, KeySpec, KeyType, ObserverEntry, Registry, SectionEntry, SystemKind};
-use KeyType::*;
+use super::table::*;
+use super::{InitialDataEntry, KeySpec, ObserverEntry, Registry, SectionEntry, Start, SystemKind};
+use std::sync::OnceLock;
 use SystemKind::*;
 
 const ALL: &[SystemKind] = &[VacuumTree, PointStar, FluidTree];
 const VACUUM: &[SystemKind] = &[VacuumTree];
 const FLUIDS: &[SystemKind] = &[PointStar, FluidTree];
 
-const fn k(name: &'static str, ty: KeyType, doc: &'static str) -> KeySpec {
-    KeySpec { name, ty, doc }
-}
-
-const GRID: &[KeySpec] = &[
-    k("spacing", Number, "coarsest spacing"),
-    k("points", Integer, "points per side of a box"),
-    k("levels", Integer, "refinement levels (default 1)"),
-    k("centre", Vec3, "centre of the boxes"),
-    k("boundary", Text, "\"radiative\" or \"periodic\""),
-    k("follow", Text, "a puncture number or \"mean\": the boxes follow"),
-    k("follow_from", Integer, "first level that follows"),
-    k("chains", Table, "[grid.chains]: from (first level with one box per object), points, common_points"),
-    k("adaptive", Table, "[grid.adaptive]: adaptive refinement (every, criterion, threshold, from, buffer, min_box, max_box, max_boxes, efficiency, puncture_points)"),
-];
-const GAUGE: &[KeySpec] = &[
-    k("lapse", Text, "\"1+log\", \"harmonic\", \"frozen\""),
-    k("shift", Text, "\"gamma-driver\", \"harmonic\", \"frozen\""),
-    k("eta", Number, ""),
-    k("initial", Text, "\"one\", \"pre-collapsed\" or \"from-data\" (xcts, lorene, fuka, fuka_hole: the default)"),
-];
-const EVOLUTION: &[KeySpec] = &[
-    k("t_end", Number, ""),
-    k("courant", Number, ""),
-    k("dissipation", Number, ""),
-    k("dissipation_shift_weight", Number, "c_p, or \"8/3\""),
-    k("cowling", Bool, ""),
-    k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
-    k("damping", Table, "[evolution.damping]: kappa1, kappa2, divide_by_lapse"),
-    k("impose_algebraic_constraints", Bool, "det(conformal metric) = 1 and trace(conformal A) = 0 after every step (default false)"),
-    k("ricci_gamma", Text, "z4c: which Gamma stands without a derivative in the conformal Ricci tensor, \"evolved\" (default) or \"from-metric\" (as published)"),
-    k("dissipation_weight", Text, "\"one\" (default), \"sqrt-chi\": the dissipation's strength times sqrt(chi) at each point"),
-    k("outer_edge", Text, "open boxes: \"interior-rate\" (default), the Sommerfeld condition with the interior's own rate of change, or \"sommerfeld\", the condition alone"),
-    k("join_order", Integer, "runs without a fluid on refined levels: points per axis of the interpolation that fills a finer box from its parent, 4 (default) or 6"),
-];
-const DEVICE: &[KeySpec] = &[
-    k("kind", Text, "\"cpu\" or \"gpu\""),
-    k("ram_expansion", Text, "RAM expansion, \"auto\" or false (default): stars on refinement trees on the GPU with the work arrays pooled and the coarse boxes in host memory when the tree does not fit the card"),
-    k("memory_budget_gb", Number, "with ram_expansion: the card's memory to plan the tree for instead of its free memory less 1 GB"),
-    k("gpus", Any, "black holes, boson and Proca stars, light: a number of cards, \"all\", or a list of card numbers; default 1"),
-    k("computers", Any, "black holes and Maxwell fields: the address and port of another computer whose cards take part (`roemer assist` there), as [\"192.168.1.2:4040\"]"),
-    k("block_points", Integer, "black holes, boson and Proca stars, light: about how many points per side a block has; default: chosen"),
-    k("machine", Any, "runs on several cards: a file with the numbers of cards and connections, or tables with some of them; default: measured"),
-];
-const CHECKPOINT: &[KeySpec] = &[k("keep_last", Bool, "true: a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (roemer run --from)")];
-const FLUID: &[KeySpec] = &[
-    k("eos", Text, "\"polytrope\", a built-in name, or a [fluid.eos] table"),
-    k("gamma_th", Number, ""),
-    k("reconstruction", Text, ""),
-    k("riemann", Text, ""),
-    k("positivity", Bool, ""),
-    k("excision_lapse", Number, ""),
-    k("atmosphere", Table, "[fluid.atmosphere]: rho_atm, threshold, reset_below, cold_below, pressure_floor, profile, failed_recovery"),
-    k("mhd", Bool, "the magnetic field (ideal GRMHD)"),
-    k("a_b", Number, "the field's amplitude"),
-    k("b_max", Number, "... or the largest |B|"),
-    k("e_mag", Number, "... or the magnetic energy"),
-    k("p_cut", Number, "P_cut / central pressure (0.04)"),
-    k("n_s", Number, "the potential's exponent (2)"),
-    k("xi", Number, "the gauge damping (1.5/dt)"),
-    k("w_max", Number, "the recovery's Lorentz-factor cap (10)"),
-    k("p_limits", Bool, "IllinoisGRMHD's pressure limits (true)"),
-    k("a_outer", Text, "\"extrapolate\", \"gradient\" or \"fixed\""),
-];
-
-const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];
-const OBSERVE: &[KeySpec] = &[k("kind", Text, ""), k("every", Number, "")];
-const PUNCTURES: &[KeySpec] = &[k("puncture", Tables, "mass, position, momentum, spin"), k("solver", Text, "\"spectral\" (one or two punctures; the default there) or \"finite-difference\""), k("n_a", Integer, ""), k("n_b", Integer, ""), k("n_phi", Integer, "")];
-const TOV: &[KeySpec] = &[k("k", Number, ""), k("gamma", Number, ""), k("rho_c", Number, ""), k("pressure_factor", Number, ""), k("radial_velocity", Number, "a·r/R inside the star")];
-const STARS: &[KeySpec] = &[k("gamma", Number, ""), k("star", Tables, "k, rho_c, position, velocity")];
-const XCTS: &[KeySpec] = &[k("puncture", Tables, "black holes: mass, position, momentum, spin"), k("star", Table, "k, gamma, rho_c"), k("omega", Vec3, ""), k("lapse_at_puncture", Number, ""), k("tolerance", Number, "")];
-const LORENE: &[KeySpec] = &[k("file", Text, ""), k("star_centre", Tables, "")];
-
 fn sections(r: &mut Registry) -> Result<(), String> {
-    let s = |table, keys, systems, doc| SectionEntry { table, keys, systems, gpu: true, doc, build: None };
+    let s = |table, keys, systems, doc| SectionEntry { table, keys, systems, doc, build: None, matter: None };
     r.section(s("grid", GRID, ALL, "the boxes"))?;
     r.section(s("initial_data", ID_TABLE, ALL, "the initial data (kind and its keys)"))?;
+    r.section(s("boundary", BOUNDARY, ALL, "the outer edge"))?;
     r.section(s("gauge", GAUGE, ALL, "the gauge and the initial gauge"))?;
     r.section(s("evolution", EVOLUTION, ALL, "time, Courant factor, dissipation, the formulation and its damping"))?;
     r.section(s("device", DEVICE, ALL, "where the run is computed (not part of the checkpoint identity)"))?;
-    r.section(s("checkpoint", CHECKPOINT, ALL, "what a completed run keeps of its checkpoints (not part of the checkpoint identity)"))?;
+    r.section(s("checkpoint", CHECKPOINT, ALL, "how often the state is saved, and what a completed run keeps (not part of the checkpoint identity)"))?;
     r.section(s("fluid", FLUID, FLUIDS, "the fluid's numerics and equation of state"))?;
+    r.section(s("complex_scalar", COMPLEX_SCALAR, VACUUM, "the equation of the complex scalar field"))?;
     Ok(r.section(s("observe", OBSERVE, ALL, "the observers ([[observe]])"))?)
 }
 
 fn initial_data(r: &mut Registry) -> Result<(), String> {
-    let d = |kind, keys, systems, gpu, doc| InitialDataEntry { kind, keys, systems, gpu, doc, build: None };
-    r.initial_data(d("flat", &[], VACUUM, true, "flat space"))?;
+    let d = |kind, keys, systems, doc| {
+        let start = if kind == "xcts" || kind == "lorene" { Start::Data } else if systems == VACUUM { Start::Chosen } else { Start::Own };
+        InitialDataEntry { kind, keys, systems, start, doc, build: None }
+    };
+    r.initial_data(d("flat", &[], VACUUM, "flat space"))?;
     r.initial_data(d(
         "punctures",
         PUNCTURES,
         VACUUM,
-        true,
         "black holes as punctures (Brill–Lindquist or Bowen–York)",
     ))?;
     r.initial_data(d(
         "tov",
         TOV,
         FLUIDS,
-        true,
         "a TOV star",
     ))?;
-    r.initial_data(d("stars", STARS, &[FluidTree], true, "moving TOV stars, superposed"))?;
+    r.initial_data(d("stars", STARS, &[FluidTree], "moving TOV stars, superposed"))?;
     r.initial_data(d(
         "xcts",
         XCTS,
         ALL,
-        true,
         "extended conformal thin sandwich: black holes or a star",
     ))?;
     Ok(r.initial_data(d(
         "lorene",
         LORENE,
         FLUIDS,
-        true,
         "a binary neutron star imported from LORENE",
     ))?)
 }
 
 fn observers(r: &mut Registry) -> Result<(), String> {
-    let doc = |kind: &str| match kind {
-        "constraints" => "Hamiltonian and momentum constraints (RMS)",
-        "adm" => "ADM mass and angular momentum",
-        "horizon" => "apparent horizons",
-        "track" => "punctures' or stars' positions",
-        "psi4" => "Ψ₄ and the radiated energy",
-        "waves" => "Ψ₄ modes at extraction radii",
-        "fluid" => "the fluid's central and total values",
-        "fields" => "3D output (XDMF + HDF5)",
-        "tracers" => "tracer particles",
-        "magnetic" => "the magnetic field: E_mag, div B, max |B| ([fluid] mhd = true)",
-        _ => "",
-    };
-    let systems = |kind: &str| match kind {
-        "psi4" => VACUUM,
-        "fluid" | "tracers" => FLUIDS,
-        "magnetic" => &[FluidTree],
-        "waves" | "track" => &[VacuumTree, FluidTree],
-        _ => ALL,
-    };
-    for (kind, keys) in BUILTIN_OBSERVER_KEYS {
-        r.observer(ObserverEntry { kind, keys, systems: systems(kind), requires: &[], doc: doc(kind), build: None })?;
+    let kinds: [(&'static str, &'static [KeySpec], &'static [SystemKind], &'static str); 10] = [
+        ("constraints", CONSTRAINTS, ALL, "Hamiltonian and momentum constraints (RMS)"),
+        ("adm", ADM, ALL, "ADM mass and angular momentum"),
+        ("horizon", HORIZON, ALL, "apparent horizons"),
+        ("track", &[], &[VacuumTree, FluidTree], "punctures' or stars' positions"),
+        ("psi4", PSI4, VACUUM, "Ψ₄ and the radiated energy"),
+        ("waves", WAVES, &[VacuumTree, FluidTree], "Ψ₄ modes at extraction radii"),
+        ("fluid", &[], FLUIDS, "the fluid's central and total values"),
+        ("fields", FIELDS, ALL, "3D output (XDMF + HDF5)"),
+        ("tracers", TRACERS, FLUIDS, "tracer particles"),
+        ("magnetic", &[], &[FluidTree], "the magnetic field: E_mag, div B, max |B| ([fluid.magnetic])"),
+    ];
+    for (kind, keys, systems, doc) in kinds {
+        r.observer(ObserverEntry { kind, keys, systems, requires: &[], doc, build: None })?;
     }
     Ok(())
 }
 
-/// The built-in observers' keys (those of [`crate::run::runfile::OBSERVER_KEYS`], with their documentation).
-const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 10] = [
-    ("constraints", &[k("level", Integer, "level (default the finest)"), k("r_in", Number, ""), k("r_out", Number, "")]),
-    ("adm", &[k("radius", Number, ""), k("n_theta", Integer, "")]),
-    (
-        "horizon",
-        &[
-            k("level", Integer, ""),
-            k("puncture", Integer, ""),
-            k("r0", Number, ""),
-            k("l_max", Integer, ""),
-            k("max_separation", Number, ""),
-            k("retry_shrink", Number, ""),
-            k("centre", Vec3, ""),
-            k("fast_below_lapse", Number, ""),
-            k("fast_every", Number, ""),
-        ],
-    ),
-    ("track", &[]),
-    ("psi4", &[k("radius", Number, ""), k("n_theta", Integer, "")]),
-    ("waves", &[k("radii", Numbers, ""), k("l_max", Integer, ""), k("n_theta", Integer, "")]),
-    ("fluid", &[]),
-    ("fields", &[k("fields", Texts, ""), k("levels", AllOrIntegers, ""), k("stride", Integer, ""), k("precision", Text, ""), k("plane", Text, ""), k("plane_at", Number, "")]),
-    (
-        "tracers",
-        &[
-            k("placement", Text, ""),
-            k("count", Integer, ""),
-            k("rho_min", Number, ""),
-            k("box_min", Vec3, ""),
-            k("box_max", Vec3, ""),
-            k("points", IntegerOrVec3, ""),
-            k("positions", Vec3s, ""),
-            k("integrate_every", Integer, ""),
-            k("unbound", Text, ""),
-        ],
-    ),
-    ("magnetic", &[]),
-];
+/// The tables, kinds of initial data and observers of a system with a reader of its own.
+type Pieces = [(&'static str, &'static [KeySpec], &'static str)];
+
+fn of_system(system: &'static [SystemKind], tables: &Pieces, data: &Pieces, observers: &Pieces) -> Registry {
+    let mut r = Registry::empty();
+    let mut all = || {
+        for &(table, keys, doc) in tables {
+            r.section(SectionEntry { table, keys, systems: system, doc, build: None, matter: None })?;
+        }
+        for &(kind, keys, doc) in data {
+            r.initial_data(InitialDataEntry { kind, keys, systems: system, start: Start::Own, doc, build: None })?;
+        }
+        for &(kind, keys, doc) in observers {
+            r.observer(ObserverEntry { kind, keys, systems: system, requires: &[], doc, build: None })?;
+        }
+        Ok::<_, crate::Error>(())
+    };
+    all().expect("the built-in entries are distinct");
+    r
+}
+
+/// What a run file of the generalized harmonic system can name (`[evolution] formulation = "gh"`).
+pub(crate) fn gh() -> &'static Registry {
+    static R: OnceLock<Registry> = OnceLock::new();
+    R.get_or_init(|| {
+        use super::table::gh::*;
+        of_system(
+            &[Ext("gh")],
+            &[
+                ("grid", GRID, "the boxes"),
+                ("initial_data", ID_TABLE, "the initial data (kind and its keys)"),
+                ("boundary", BOUNDARY, "the outer edge"),
+                ("gauge", GAUGE, "the gauge source"),
+                ("evolution", EVOLUTION, "time, Courant factor, dissipation and the constraint damping"),
+                ("excision", EXCISION, "the sphere cut out inside the horizon; needed by a black hole"),
+                ("device", DEVICE, "where the run is computed (on one card)"),
+                ("checkpoint", CHECKPOINT, "how often the state is saved, and what a completed run keeps"),
+                ("observe", OBSERVE, "the observers ([[observe]])"),
+            ],
+            &[
+                ("flat", &[], "flat space"),
+                ("kerr_schild", KERR_SCHILD, "a black hole in Kerr–Schild coordinates"),
+                ("gauge_wave", WAVE, "the gauge wave, a test"),
+                ("linear_wave", WAVE, "a linear wave, a test"),
+            ],
+            &[("constraints", &[], "the constraints outside the horizon"), ("horizon", &[], "the apparent horizon, on the finest box")],
+        )
+    })
+}
+
+/// What a run file of scalar–Gauss–Bonnet gravity can name (`system = "scalar_gauss_bonnet"`).
+pub(crate) fn sgb() -> &'static Registry {
+    static R: OnceLock<Registry> = OnceLock::new();
+    R.get_or_init(|| {
+        use super::table::sgb::*;
+        of_system(
+            &[Ext("sgb")],
+            &[
+                ("grid", GRID, "the boxes, about the origin"),
+                ("initial_data", ID_TABLE, "the initial data (kind and its keys)"),
+                ("scalar_gauss_bonnet", THEORY, "the theory: the scalar's coupling, and where it is switched off"),
+                ("boundary", BOUNDARY, "the outer edge"),
+                ("gauge", GAUGE, "the modified harmonic gauge"),
+                ("evolution", EVOLUTION, "time, Courant factor, dissipation and the constraint damping"),
+                ("excision", EXCISION, "the sphere cut out inside the horizon"),
+                ("device", DEVICE, "where the run is computed (on one card)"),
+                ("checkpoint", CHECKPOINT, "how often the state is saved, and what a completed run keeps"),
+                ("observe", OBSERVE, "the observers ([[observe]])"),
+            ],
+            &[("kerr_schild", KERR_SCHILD, "a black hole at rest at the origin, without a scalar")],
+            &[
+                ("horizon", &[], "the scalar on the horizon, its area, masses and angular momentum"),
+                ("constraints", &[], "the constraint C_a on the finest box outside the horizon"),
+                ("fields", FIELDS, "3D output (XDMF + HDF5)"),
+            ],
+        )
+    })
+}
 
 /// The built-in registry.
 pub(super) fn registry() -> Registry {
@@ -221,31 +181,16 @@ pub(super) fn registry() -> Registry {
     r
 }
 
-const BOSON_STAR: &[KeySpec] = &[
-    k("potential", Text, "\"mini\" (default), \"self-interacting\" (with lambda) or \"solitonic\" (with sigma0)"),
-    k("lambda", Number, "λ of the self-interacting potential |φ|² + ½λ|φ|⁴"),
-    k("sigma0", Number, "σ₀ of the solitonic potential |φ|²(1 − 2|φ|²/σ₀²)²"),
-    k("superposition", Text, "two stars: \"adjusted\" (Helfer et al. 2021 eq. 45, default) or \"plain\""),
-    k("dr", Number, "radial step of the equilibrium solve (default 1e-3)"),
-    k("star", Tables, "central_amplitude, position, velocity, phase"),
-];
-const PROCA_STAR: &[KeySpec] = &[
-    k("kappa", Number, "damping rate of the Gauss constraint (default 1)"),
-    k("dr", Number, "radial step of the equilibrium solve (default 1e-3)"),
-    k("star", Tables, "frequency or central_potential, position, velocity, phase"),
-];
-
 /// The fundamental fields: `kind = "boson_star"` (the complex scalar field of
 /// [`crate::fields::complex_scalar`] on every box, [`crate::initial_data::boson_star::BosonStarSpec`]), `kind = "proca_star"` (the Proca
 /// field of [`crate::fields::proca`], [`crate::fields::proca::star::ProcaStarSpec`]) and the observer `noether` of either. On refinement
-/// boxes of vacuum spacetime, on the processor and the GPU (`numerical_relativity_gpu::builtin_gpu_matter` knows both
-/// fields).
+/// boxes of vacuum spacetime, on the processor and the GPU.
 fn fields(r: &mut Registry) -> Result<(), String> {
     r.initial_data(InitialDataEntry {
         kind: "boson_star",
         keys: BOSON_STAR,
         systems: VACUUM,
-        gpu: true,
+        start: Start::Own,
         doc: "boson stars of a complex scalar field: solved, boosted and superposed",
         build: Some(|t| Ok(Box::new(crate::initial_data::boson_star::BosonStarSpec::from_table(t)?))),
     })?;
@@ -253,7 +198,7 @@ fn fields(r: &mut Registry) -> Result<(), String> {
         kind: "proca_star",
         keys: PROCA_STAR,
         systems: VACUUM,
-        gpu: true,
+        start: Start::Own,
         doc: "Proca stars of a complex massive vector field: solved, boosted and superposed",
         build: Some(|t| Ok(Box::new(crate::fields::proca::star::ProcaStarSpec::from_table(t)?))),
     })?;
@@ -274,8 +219,7 @@ struct Noether {
 
 impl crate::run::Observer for Noether {
     fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let crate::run::SystemView::Tree(v) = cx.view else { return Err("noether observes refinement boxes".into()) };
-        let r = &v.r;
+        let r = cx.view.sampler().and_then(|s| s.tree).ok_or("noether observes refinement boxes")?;
         Ok(Some(if self.proca {
             vec![cx.t, crate::fields::proca::noether_charge_tree(r), crate::fields::proca::max_abs_phi_tree(r)]
         } else {
@@ -300,7 +244,7 @@ fn imported(r: &mut Registry) -> Result<(), String> {
         kind: crate::initial_data::fuka_hole::FUKA_HOLE,
         keys: crate::initial_data::fuka_hole::KEYS,
         systems: VACUUM,
-        gpu: true,
+        start: Start::Data,
         doc: "a single black hole imported from FUKA (evaluated by fuka-export), its inside filled smoothly",
         build: Some(|t| Ok(Box::new(crate::initial_data::fuka_hole::HoleSpec::from_table(t)?))),
     })?;
@@ -308,7 +252,7 @@ fn imported(r: &mut Registry) -> Result<(), String> {
         kind: crate::initial_data::fuka::KIND,
         keys: crate::initial_data::fuka::KEYS,
         systems: FLUIDS,
-        gpu: true,
+        start: Start::Data,
         doc: "a binary neutron star imported from FUKA (evaluated by fuka-export), checked against the evolution's equation of state",
         build: Some(|t| Ok(Box::new(crate::initial_data::fuka::FukaImport::from_table(t)?))),
     })?)

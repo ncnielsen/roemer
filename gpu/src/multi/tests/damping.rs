@@ -2,7 +2,7 @@
 //! and to the processor. (The refined star is in `star::tests`, the periodic box in `periodic::tests`.)
 
 use super::*;
-use numerical_relativity::spacetime::z4c::Formulation;
+use roemer_core::spacetime::z4c::Formulation;
 
 /// GM3's tree, vacuum and Maxwell, Z4c and CCZ4.
 #[test]

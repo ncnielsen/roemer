@@ -13,6 +13,7 @@
 //! EMD_PCUT and EMD_NS are the field's P_cut/P_c and n_s (0.4, 2); EMD_B multiplies the field (1: E_mag = 6.995e-6), EMD_HW is the box's half-width (default 8.5), EMD_EVERY the output's interval,
 //! EMD_EXTRA further lines of `[fluid]`, EMD_REC another reconstruction.
 
+use crate::hydro::fluid_cells::CellFluid;
 use super::*;
 use crate::hydro::fluid3d::lower;
 
@@ -78,10 +79,37 @@ fn emag_diagnosis() {
     let rec = std::env::var("EMD_REC").unwrap_or("ppm".into());
     let extra = std::env::var("EMD_EXTRA").unwrap_or_default();
     let text = format!(
-        "format = 3\n[grid]\nspacing = {h}\npoints = {n}\n[initial_data]\nkind = \"tov\"\nrho_c = 1.173917e-3\n[evolution]\nt_end = {t_end}\ncowling = true\n\
-         [fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\nmhd = true\nxi = 0.1875\ne_mag = {:e}\nn_s = {}\np_cut = {}\n{extra}\n\
-         [fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.01\natm_temperature = 0.01\n\
-         [fluid.atmosphere]\nrho_atm = 9.99e-14\nprofile = {{ r0 = 50.11, power = 6.0 }}\nrho_floor = \"table\"\ntemperature_power = 0.4\n",
+        "format = 4\n\
+         defaults = \"0.16\"\n\
+         system = \"fluid\"\n\
+         [grid]\n\
+         spacing = {h}\n\
+         points = {n}\n\
+         [initial_data]\n\
+         kind = \"tov\"\n\
+         rho_c = 1.173917e-3\n\
+         [evolution]\n\
+         t_end = {t_end}\n\
+         cowling = true\n\
+         [fluid]\n\
+         reconstruction = \"{rec}\"\n\
+         riemann = \"hlle\"\n\
+         {extra}\n\
+         [fluid.eos]\n\
+         kind = \"tabulated\"\n\
+         table = \"{}\"\n\
+         cold_temperature_mev = 0.01\n\
+         atm_temperature_mev = 0.01\n\
+         [fluid.atmosphere]\n\
+         rho_atm = 9.99e-14\n\
+         profile = {{ r0 = 50.11, power = 6.0 }}\n\
+         rho_floor = \"table\"\n\
+         temperature_power = 0.4\n\
+         [fluid.magnetic]\n\
+         e_mag = {:e}\n\
+         p_cut = {}\n\
+         n_s = {}\n\
+         xi = 0.1875\n",
         6.995e-6 * bf * bf,
         env("EMD_NS", 2.0),
         env("EMD_PCUT", 0.4),

@@ -9,33 +9,10 @@
 use super::horizon_marks::mark;
 use super::observer::ObserveCx;
 use crate::analysis::horizon::{search_horizon, search_horizon_from, Horizon, HorizonSettings, NoHorizon};
-use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::analysis::sampler::Place;
 
 /// A start never lies nearer to the horizon found last than this many of its radii.
 const LEAST_START: f64 = 1.05;
-
-/// A box to search: its level (from 0, the coarsest), its middle, and its grid.
-pub(crate) struct Place<'a> {
-    pub level: usize,
-    pub origin: [f64; 3],
-    pub grid: &'a Z4cGrid,
-}
-
-impl Place<'_> {
-    pub fn local(&self, x: [f64; 3]) -> [f64; 3] {
-        std::array::from_fn(|a| x[a] - self.origin[a])
-    }
-
-    pub fn half_width(&self) -> f64 {
-        (self.grid.n() - 1) as f64 / 2.0 * self.grid.h()
-    }
-
-    /// The radius of the largest sphere about `x` on which the expansion can be read: three cells from the faces, for the
-    /// interpolation of the derivatives.
-    pub fn room(&self, x: [f64; 3]) -> f64 {
-        self.half_width() - 3.0 * self.grid.h() - self.local(x).iter().fold(0.0f64, |m, v| m.max(v.abs()))
-    }
-}
 
 /// What an observer has found before.
 #[derive(Default)]
@@ -120,7 +97,7 @@ mod tests {
     use crate::run::observer::Shared;
     use crate::run::output::RunOutput;
     use crate::run::system::SystemView;
-    use crate::spacetime::z4c_grid::Z4cBoundary;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     /// A box in which no start outside the horizon (radius 0.5) fits: Newton's method from the last surface finds it; without that surface nothing
     /// does, until after a row without a horizon the first start is tried again.
@@ -129,7 +106,7 @@ mod tests {
         use crate::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
         let mut grid = Z4cGrid::new(33, 0.0396, Z4cBoundary::Sommerfeld);
         grid.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.003, 0.002, 0.004] }], InitialLapse::PreCollapsed));
-        let place = Place { level: 0, origin: [0.0; 3], grid: &grid };
+        let place = Place { level: 0, index: 0, origin: [0.0; 3], grid: &grid, fluid: None };
         let (centre, s) = ([0.003, 0.002, 0.004], HorizonSettings { l_max: 4, n_theta: 10, tol: 1e-7, ..Default::default() });
         assert!(place.room(centre) > 0.5 && 0.98 * place.room(centre) < LEAST_START * 0.5 && keeps_surface(&place, centre, 0.65));
         let mut surface = vec![0.0; 25];
@@ -147,13 +124,13 @@ mod tests {
     #[test]
     fn a_horizon_that_is_not_found_is_said_once() {
         let grid = Z4cGrid::new(9, 0.5, Z4cBoundary::Sommerfeld);
-        let places = [Place { level: 1, origin: [0.0; 3], grid: &grid }];
+        let places = [Place { level: 1, index: 0, origin: [0.0; 3], grid: &grid, fluid: None }];
         for (expected, notes) in [(false, [0, 0, 1, 1]), (true, [1, 1, 1, 1])] {
             let (mut out, mut shared) = (RunOutput::default(), Shared::default());
             out.declare("horizon", &["t", "M_irr"]);
             let mut said = Vec::new();
             for (t, mass) in [(0.0, f64::NAN), (1.0, 1.0), (2.0, f64::NAN), (3.0, f64::NAN)] {
-                let mut cx = ObserveCx { view: SystemView::Ext(&()), t, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, series: "horizon", index: 0 };
+                let mut cx = ObserveCx { view: SystemView::Ext(&()), t, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, from: 0.0, series: "horizon", index: 0 };
                 let before = Before::of(&cx, 0.5, None);
                 assert_eq!((before.at, before.missed, before.radius), [(None, false, None), (None, true, None), (Some(1.0), false, Some(0.5)), (Some(1.0), true, Some(0.5))][t as usize]);
                 if mass.is_nan() {

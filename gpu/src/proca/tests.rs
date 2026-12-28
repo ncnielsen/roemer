@@ -1,8 +1,8 @@
-use crate::{gpu_available, verify_matter, GpuZ4c, Storage};
-use numerical_relativity::fields::proca::star::{PlacedStar, ProcaStar, ProcaStarData, SolveOptions};
-use numerical_relativity::fields::proca::{noether_charge, ProcaField};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use crate::{gpu_available, rhs_on_both, GpuZ4c, Storage};
+use roemer_core::fields::proca::star::{PlacedStar, ProcaStar, ProcaStarData, SolveOptions};
+use roemer_core::fields::proca::{noether_charge, ProcaField};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 /// A boosted Proca star off centre and with a phase, on a grid of n points (spacing h), with some Gauss-constraint
@@ -18,7 +18,7 @@ fn star_grid(n: usize, h: f64, kappa: f64) -> Z4cGrid {
         for iy in 0..n {
             for iz in 0..n {
                 let x = g.point(ix, iy, iz);
-                let b = g.index(ix, iy, iz) + numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+                let b = g.index(ix, iy, iz) + roemer_core::spacetime::z4c::Z4C_FIELDS;
                 let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
                 g.raw_mut()[b + 20] = 1e-3 * (-r2 / 8.0).exp();
                 g.raw_mut()[b + 21] = -7e-4 * x[0] * (-r2 / 10.0).exp();
@@ -40,8 +40,8 @@ fn gpu_proca_rhs_matches_cpu() {
     }
     for kappa in [0.0, 1.0] {
         let g = star_grid(21, 0.6, kappa);
-        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
-            let (d, s) = verify_matter(&ProcaField::new(1.0, kappa), &g, &p, 0.1).unwrap();
+        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(roemer_core::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
+            let (d, s) = rhs_on_both(&g, &p, 0.1);
             println!("GF29 κ = {kappa} ({label}): max |CPU − GPU| right-hand side = {d:.1e} (scale {s:.2e})");
             assert_eq!(d, 0.0, "κ = {kappa} ({label}): the GPU right-hand side differs from the processor's");
         }
@@ -72,19 +72,21 @@ fn gpu_proca_evolution_matches_cpu() {
     assert_eq!(nd, 0, "the GPU evolution differs from the processor's");
 }
 
-/// GR31: a Proca-star run file on refined boxes (two levels, `device = "gpu"`) writes series computationally equivalent to the
+/// GR31: a Proca-star run file on refined boxes (two levels, `[device] kind = "gpu"`) writes series computationally equivalent to the
 /// processor's (the Noether charge and central potential, the constraints), also when stopped and resumed
 /// on the GPU.
 #[test]
 fn gpu_proca_star_run_file_matches_cpu() {
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
     if !gpu_available() {
         println!("GR31 skipped: no GPU device");
         return;
     }
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "proca"
 [grid]
 spacing = 0.8
 points = 21
@@ -96,8 +98,12 @@ dr = 0.002
 central_potential = 0.03
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -106,8 +112,8 @@ kind = "constraints"
 every = 0.4
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_proca_{}", std::process::id()));
-    let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
+    let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+    let gpu_rf = roemer_core::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
     run_with(&cpu_rf, "ps", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

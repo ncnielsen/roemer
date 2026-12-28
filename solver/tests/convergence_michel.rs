@@ -7,8 +7,8 @@
 //! error of ρ in the shell 2.2 M ≤ r ≤ 3.6 M falls at second order with MC (spacings M/2, M/4, M/8). The regular
 //! test runs to t = 1 M (the error then is the departure the truncation error drives); the ignored one to 20 M,
 //! where the error has grown to the discrete solution's.
-use numerical_relativity::convergence;
-use numerical_relativity::hydro::fluid_scheme::Reconstruction;
+use roemer_core::convergence;
+use roemer_core::hydro::fluid_scheme::Reconstruction;
 
 fn errors(t_end: f64) -> Vec<f64> {
     [0.5, 0.25, 0.125]

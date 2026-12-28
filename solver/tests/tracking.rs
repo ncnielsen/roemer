@@ -1,12 +1,12 @@
 //! The path of a puncture (`RefinedTree::track_from`): second order in time, on the hole and not ahead of it, and the same after a resume.
 //! (Cards and two computers against the processor: `gpu/tests/golden_cards.rs`, `gpu/tests/golden_computers.rs`.)
 
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, run_with, RunOptions};
-use numerical_relativity::spacetime::z4c::Z_CHI;
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, run_with, RunOptions};
+use roemer_core::spacetime::z4c::Z_CHI;
 
 /// A shift linear in space (so that the interpolation is exact) that varies in time, whose path from (x0, y0, 0) is known:
 /// −β = (x cos t, sin 2t, 0).
@@ -90,7 +90,7 @@ fn hole(r: &RefinedTree, x: [f64; 3]) -> [f64; 3] {
 /// way of one step of the coarsest level: it takes the shift, which moves with the hole, from the step's end to the place of its beginning.
 #[test]
 fn the_path_stays_on_a_moving_hole() {
-    let rf = parse("format = 3\n[grid]\nspacing = 1.6\npoints = 25\nlevels = 4\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.07, 0.07, 0.07]\nmomentum = [0.3, 0.0, 0.0]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n").unwrap();
+    let rf = parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.6\npoints = 25\nlevels = 4\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.07, 0.07, 0.07]\nmomentum = [0.3, 0.0, 0.0]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n").unwrap();
     let mut r = build(&rf).unwrap();
     let dt = 0.4;
     let mut x = rf.initial_data.puncture_positions()[0];
@@ -116,8 +116,8 @@ fn the_path_stays_on_a_moving_hole() {
 /// Two holes with momentum in boxes that follow them: stopped twice and resumed, the path is that of the straight run to the last bit.
 #[test]
 fn a_resumed_run_has_the_same_path() {
-    let hole = |s: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{}, 0.05, 0.05]\nmomentum = [0.0, {}, 0.0]\n", s * 2.79, s * 0.2);
-    let text = format!("format = 3\n[grid]\nspacing = 0.8\npoints = 21\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 9\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 2.0\n[[observe]]\nkind = \"track\"\nevery = 0.2\n", hole(1.0), hole(-1.0));
+    let hole = |s: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{}, 0.05, 0.05]\nmomentum = [0.0, {}, 0.0]\n", s * 2.79, s * 0.2);
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 21\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 9\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 2.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"track\"\nevery = 0.2\n", hole(1.0), hole(-1.0));
     let rf = parse(&text).unwrap();
     let dir = std::env::temp_dir().join(format!("tracking_{}", std::process::id()));
     let run = |name: &str, stops: &[Option<usize>]| {

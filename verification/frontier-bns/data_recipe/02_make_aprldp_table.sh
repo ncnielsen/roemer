@@ -134,7 +134,7 @@ EOF
 
 Also run the software's own reader on the table (feat/tabulated-eos; prints ranges, cold slice, TOV stars,
 recovery round trips):
-  NR_EOS_TABLE=$TABLE cargo test --release -p numerical-relativity --lib real_table -- --ignored --nocapture
+  NR_EOS_TABLE=$TABLE cargo test --release -p roemer-core --lib real_table -- --ignored --nocapture
 EOF
     ;;
   *) die "unknown stage '$stage' (probe|sna|nse|merge|check|all)";;

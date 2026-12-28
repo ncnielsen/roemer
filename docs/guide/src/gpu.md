@@ -8,15 +8,15 @@ choose between them.
 ## The whole grid on the card
 
 This is the simple case: the whole state lives in GPU memory, and it is copied back only for the
-measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
+measurements that need it. In runs from run files the measurements, Ψ₄ included, are made on the processor from that copy.
 The library's evolvers of one uniform grid compute the Weyl fields and their values
 on the extraction spheres on the card every step.
 
 The figures below are for one uniform grid:
 
-- **Classical RK4:** about 1 kB per grid point.
+- **Classical RK4:** 0.7 to 0.85 kB per grid point in vacuum. A run from a run file with 289³ points takes 17.3 GB.
 - **Low-storage RK** (LSRK): the 5-stage 4th-order scheme of Carpenter and
-  Kennedy, using half the memory.
+  Kennedy, using about half the memory.
 
 Each RK stage computes the right-hand side at a point and updates that point's stage state at
 once, in one pass through memory, with the same operations in the same order as the processor,
@@ -37,7 +37,7 @@ With RAM expansion, one run on one graphics card can have a grid larger than the
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
 One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
-Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
+Run files have it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
@@ -58,18 +58,15 @@ too. Add one key to `[device]`:
 ```toml
 [device]
 kind = "gpu"
-ram_expansion = "auto"
+ram_expansion = true
 ```
 
-It does two things. The first needs no host memory at all. Without the key, every box keeps its own Runge–Kutta work arrays,
-the states before and after its step that its children read for their ghost cells, its flux registers and the
-cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
-With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
-the frontier reproduction's coarse run (`verification/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
-from level 7) the layout after the merger needs about 23.7 GB without the key by `roemer check`'s count (24.2 GB while the
-merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
-Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card
-and nothing copied to or from host memory.
+It does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
+set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the states before and
+after its step that its children read for their ghost cells, its flux registers and the cells' metric of its spacetime,
+for the whole run, although it needs them only while it and its children step. With the key these come from one pool
+shared by all boxes, so they exist once per level instead of once per box: that helps where a level has several boxes,
+for example one around each star.
 
 The second is for a tree that doesn't fit even then. Some boxes move to the host. Which ones is easy to guess once
 you know that a finer level takes twice as many steps as the one above it. The finest level steps most often, so its
@@ -91,12 +88,13 @@ run's identity, so you can resume a run with or without it.
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
-on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 33.90 GB after the stars' finest boxes merge into one of 169³ (about 34.32 GB at the merger itself, while
-the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start with
-RAM expansion: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (without RAM
-expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
-about 25.49 GB of a budget of 24.04 GB (more than the budget: even with every box streamed the tree does not fit it) (...)
+on the GPU about 12.90 GB of its memory at the start (12.16 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 28.97 GB after the stars' finest boxes merge into one of 169³ (about 29.40 GB at the merger itself, while
+the old boxes still exist); 0.56 GB more with the failure ring kept once a horizon exists (...); at the start with
+RAM expansion: every box on the card, the work arrays pooled: about 11.84 GB of a budget of 24.04 GB (without RAM
+expansion 12.16 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
+about 23.79 GB of a budget of 24.04 GB (without RAM expansion 28.24 GB), pinned host memory 14.80 GB, streaming about
+1332.2 GB to the card and 1587.4 GB back per coarse step (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -105,7 +103,7 @@ smaller card, to leave room for something else on it, or to test the streaming o
 the budget for the tree yourself:
 
 ```toml
-ram_expansion = "auto"
+ram_expansion = true
 memory_budget_gb = 16
 ```
 
@@ -116,13 +114,13 @@ diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
-| 24 GB (an RTX 4090 alone) | nothing | 0 | 0 |
-| 20 GB | levels 1–3 | 13.9 GB, 9.0 GB | 0.9 s, 1.9 s |
-| 18 GB | levels 1–5 | 63.5 GB, 41.2 GB | 4.2 s, 8.7 s |
-| 16 GB | levels 1–8 (every box) | 1181 GB, 1178 GB | 94 s, 197 s |
+| 24 GB (an RTX 4090 alone) and 20 GB | nothing | 0 | 0 |
+| 18 GB | levels 1–4 | 26.5 GB, 16.8 GB | 1.7 s, 3.6 s |
+| 16 GB | levels 1–6 | 112.9 GB, 71.4 GB | 7.4 s, 15 s |
+| 14.3 GB | levels 1–8 (every box) | 1005 GB, 1036 GB | 82 s, 170 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
-the run's own seconds per coarse step: the first two rows cost a few per cent; streaming the finest level, which
+the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which
 steps 128 times per coarse step, costs as much as the computing.
 
 These are estimates, not yet measured on a card.
@@ -147,7 +145,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
 runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
-first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
+first card, and a file that asks for more is refused.
 
 For two computers, start the helper on the second one first:
 
@@ -200,14 +198,16 @@ needed and what is free ([when](#is-there-enough-memory)). The measurements chan
 `limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
 `roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle.
 
-**How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
-RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
+**How good is the prediction?** It was compared with measured steps on one card at a time, without matter: the boxes of a black-hole binary, apart and merged, and single boxes with 97 and 193 points
+per side. It was within 2 % in all four cases on an RTX 4090, with the numbers timed at the start and with the saved ones, and within 5 % on an RX 9070 XT.
+The comparisons on several cards, on two computers and for a universe that follow were made with version 0.16, whose kernels took longer.
 On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
 side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
 On up to four NVIDIA A100 cards in one computer the prediction was within 10 % for the boxes of black holes. For a single large box it was 23 and 30 % too short.
 For a universe on one RTX 4090 it was 5 % too long, with 192³ and with 256³ points. For stars there is no comparison to go by.
 
-**What does a second card bring?** With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
+**What does a second card bring?** These times are of version 0.16 as well. Each card computes faster now and the cable does not, so expect less from the second card than they say.
+With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
 instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
 
 ### Is there enough memory?
@@ -216,11 +216,11 @@ Initial data can take minutes or hours, so `roemer run` first works out from the
 compares it with what is free. If the run cannot fit, it stops there, and the error names the bytes needed and the bytes free:
 
 ```text
-not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about 17.19 GB
+not enough GPU memory: the run needs 25.62 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 181 it needs about 13.85 GB
 ```
 
-As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
-are the same to the last bit. This one then ran on the RTX 4090; 17.19 GB is calculated, its use was not measured.
+As here (two holes on seven levels, 181 points per side in the common boxes and 109 around each hole), the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
+are the same to the last bit. The 13.85 GB are calculated and hold for the boxes at the start; once the holes' boxes merge, more is needed.
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
@@ -253,7 +253,7 @@ one here and the cable to be 2.5 Gb/s. Each line says where its numbers come fro
 
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
+In practice, choosing is a matter of a key or two. In run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#a-run-file)).
 For one uniform grid evolved through the library:
 
 | Grid | Use |
@@ -288,7 +288,7 @@ the tests then fail at the first step.
 
 Initial data with electromagnetic fields need a constraint solve (CTT)
 made of a dozen Poisson problems, each taking hundreds of conjugate-gradient iterations over the whole
-grid. In the library, `numerical_relativity_gpu::poisson::solve_with_momentum` does it on the card.
+grid. In the library, `roemer_gpu::poisson::solve_with_momentum` does it on the card.
 
 It gives numbers computationally equivalent to the processor's. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
@@ -317,5 +317,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- This applies to run files read by extensions; format-3 runs solve their (much cheaper) puncture
+- This applies to run files read by extensions; the software's own runs solve their (much cheaper) puncture
   data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

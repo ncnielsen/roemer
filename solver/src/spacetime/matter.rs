@@ -4,17 +4,16 @@
 //! (ρ, S_i, S_ij, S), the role the `TmunuBase` interface plays in the Einstein
 //! Toolkit. A [`Matter`] brings its own evolved fields (stored after the Z4c fields
 //! at every grid point), says how they source gravity, and how they evolve on the
-//! curved slice. [`Maxwell`] is the built-in implementation; users implement the
-//! trait for their own matter (a scalar field, a fluid, …).
+//! curved slice. [`Maxwell`] and [`ScalarField`] are built in.
 //!
-//! On the GPU, a matter model also supplies CUDA device functions (see the GPU
-//! crate's `GpuMatter`), checked against this Rust implementation.
+//! Write your own matter as a [`PointMatter`]: functions of a point over a number type, which run on the processor and on cards. A type that
+//! implements [`Matter`] itself, with functions of `f64` that may do anything, runs on the processor only.
 
-use crate::fields::maxwell::{cleaning_terms, em_matter, maxwell_rhs, MaxwellDerivs};
-use crate::spacetime::z4c::Z4cMatter;
-
-/// Stress-energy in the 3+1 split, as it sources the Z4c equations.
-pub type StressEnergy = Z4cMatter;
+use crate::spacetime::matter_rates::listed::Listed;
+pub use crate::spacetime::matter_rates::near::{Near, PointMatter};
+use crate::spacetime::matter_rates::{Point, Slopes, Written};
+pub use crate::spacetime::real::Real;
+pub use crate::spacetime::z4c_rates::StressEnergy;
 
 /// The most matter fields a model may have (stack buffers in the right-hand side).
 pub const MAX_MATTER_FIELDS: usize = 32;
@@ -33,7 +32,7 @@ pub struct MatterPoint<'a> {
     pub beta: [f64; 3],
     /// Trace of the extrinsic curvature, K = K̂ + 2Θ.
     pub ktr: f64,
-    /// Coordinates of the point.
+    /// The point in the coordinates of the run, on every box of a refinement tree too.
     pub x: [f64; 3],
 }
 
@@ -41,6 +40,10 @@ impl<'a> MatterPoint<'a> {
     /// A point of flat space at the origin (γ_ij = δ_ij, α = 1, β^i = 0, K = 0) with these matter fields: to try a model by hand, set the other fields after.
     pub fn flat(fields: &'a [f64]) -> Self {
         Self { fields, gamma: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], alpha: 1.0, beta: [0.0; 3], ktr: 0.0, x: [0.0; 3] }
+    }
+
+    fn spacetime(&self) -> Point<f64> {
+        Point { gamma: self.gamma, alpha: self.alpha, beta: self.beta, ktr: self.ktr }
     }
 }
 
@@ -80,10 +83,56 @@ pub trait Matter: Send + Sync {
     fn radiative(&self, _f: usize) -> (f64, f64) {
         (0.0, 1.0)
     }
-    /// The model as `Any`, for code that needs its concrete type (e.g. the GPU crate choosing a built-in model's
-    /// device functions for a run file). Default: `None`.
+    /// The model as `Any`, for code that needs its concrete type (e.g. an observer of one model). Default: `None`.
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
+    }
+    /// Of a model whose equations are part of the list of operations of the spacetime's, as every [`PointMatter`]'s: which one it is. A model without it is
+    /// asked at every point, with [`Matter::stress_energy`] and [`Matter::rhs`].
+    #[doc(hidden)]
+    fn written(&self) -> Option<Written> {
+        None
+    }
+}
+
+/// A model of point functions is a [`Matter`]. Its operations are what a grid asks for. The two functions of [`Matter`] give the same numbers as far as
+/// a [`MatterPoint`] and [`MatterDerivs`] go: a derivative that they do not hold is not a number, and so is what is made from it.
+impl<M: PointMatter> Matter for M {
+    fn name(&self) -> &str {
+        PointMatter::name(self)
+    }
+    fn field_names(&self) -> &[&'static str] {
+        PointMatter::field_names(self)
+    }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+        const NONE: f64 = f64::NAN;
+        let n = p.fields.len();
+        let slopes = Slopes { dgamma: [[NONE; 6]; 3], dalpha: [NONE; 3], dbeta: [[NONE; 3]; 3] };
+        PointMatter::stress_energy(self, &Near::new(&p.spacetime(), &slopes, p.fields, &[[NONE; 3]; MAX_MATTER_FIELDS][..n], &[[NONE; 6]; MAX_MATTER_FIELDS][..n]))
+    }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        out.fill(0.0);
+        let slopes = Slopes { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta };
+        self.rates(&Near::new(&p.spacetime(), &slopes, p.fields, d.dfields, &[[f64::NAN; 6]; MAX_MATTER_FIELDS][..p.fields.len()]), out);
+    }
+    fn radiative(&self, f: usize) -> (f64, f64) {
+        PointMatter::radiative(self, f)
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::Listed(Listed::of(self)))
+    }
+}
+
+/// The functions of [`Matter`] for the built-in models.
+impl Written {
+    /// [`Self::stress_energy`] for a [`Matter`].
+    pub(crate) fn stress_energy_at(&self, p: &MatterPoint) -> StressEnergy {
+        self.stress_energy(p.fields, &p.spacetime())
+    }
+
+    /// [`Self::rates`] for a [`Matter`].
+    pub(crate) fn rates_at(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        self.rates(p.fields, d.dfields, &p.spacetime(), &Slopes { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta }, out);
     }
 }
 
@@ -100,24 +149,13 @@ impl Matter for Maxwell {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z"]
     }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        let e = [p.fields[0], p.fields[1], p.fields[2]];
-        let b = [p.fields[3], p.fields[4], p.fields[5]];
-        let (rho, s_i, s_ij, s) = em_matter(&e, &b, &p.gamma);
-        StressEnergy { rho, s_i, s_ij, s }
+        Written::Maxwell.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
-        let e = [p.fields[0], p.fields[1], p.fields[2]];
-        let b = [p.fields[3], p.fields[4], p.fields[5]];
-        let mut md = MaxwellDerivs { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta, ..Default::default() };
-        for k in 0..3 {
-            for i in 0..3 {
-                md.de[k][i] = d.dfields[i][k];
-                md.db[k][i] = d.dfields[3 + i][k];
-            }
-        }
-        let (edot, bdot) = maxwell_rhs(&e, &b, &p.gamma, p.ktr, p.alpha, &p.beta, &[0.0; 3], &md);
-        out[..3].copy_from_slice(&edot);
-        out[3..6].copy_from_slice(&bdot);
+        Written::Maxwell.rates_at(p, d, out);
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::Maxwell)
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -155,27 +193,13 @@ impl Matter for MaxwellCleaning {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z", "psi_e", "phi_b"]
     }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        Maxwell.stress_energy(p)
+        Written::MaxwellCleaning { kappa: self.kappa }.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
-        let e = [p.fields[0], p.fields[1], p.fields[2]];
-        let b = [p.fields[3], p.fields[4], p.fields[5]];
-        let mut md = MaxwellDerivs { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta, ..Default::default() };
-        for k in 0..3 {
-            for i in 0..3 {
-                md.de[k][i] = d.dfields[i][k];
-                md.db[k][i] = d.dfields[3 + i][k];
-            }
-        }
-        let (edot, bdot) = maxwell_rhs(&e, &b, &p.gamma, p.ktr, p.alpha, &p.beta, &[0.0; 3], &md);
-        let (ge, gb, psidot, phidot) =
-            cleaning_terms(&e, &b, p.fields[6], p.fields[7], &p.gamma, p.alpha, &p.beta, self.kappa, &md, &d.dfields[6], &d.dfields[7]);
-        for i in 0..3 {
-            out[i] = edot[i] + ge[i];
-            out[3 + i] = bdot[i] + gb[i];
-        }
-        out[6] = psidot;
-        out[7] = phidot;
+        Written::MaxwellCleaning { kappa: self.kappa }.rates_at(p, d, out);
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::MaxwellCleaning { kappa: self.kappa })
     }
 }
 
@@ -183,18 +207,9 @@ impl Matter for MaxwellCleaning {
 /// Ψ_i = ∂_i φ, with fields `phi`, `pi`, `psi_x`, `psi_y`, `psi_z`:
 ///   ∂_t φ = α Π + β^i Ψ_i,  ∂_t Ψ_i = ∂_i(α Π + β^j Ψ_j),
 ///   ∂_t Π = β^i ∂_i Π + γ^{-1/2} ∂_i(α √γ γ^ij Ψ_j) + α K Π,
-/// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². On the GPU it runs with the CUDA of
-/// its `numerical_relativity_gpu::GpuMatter::cuda_source`, which is computationally equivalent (identical to the last
-/// bit) to this code.
+/// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². It runs on the processor and on cards, with the same bits.
 pub struct ScalarField;
-fn sf_inverse(g: &[f64; 6]) -> ([f64; 6], f64) {
-    let [xx, xy, xz, yy, yz, zz] = *g;
-    let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
-    ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
-}
-fn sf_sym(i: usize, j: usize) -> usize {
-    [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
-}
+
 impl Matter for ScalarField {
     fn name(&self) -> &str {
         "scalar-field"
@@ -203,64 +218,12 @@ impl Matter for ScalarField {
         &["phi", "pi", "psi_x", "psi_y", "psi_z"]
     }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        let (gi, _) = sf_inverse(&p.gamma);
-        let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
-        let mut psi2 = 0.0;
-        for i in 0..3 {
-            for j in 0..3 {
-                psi2 += gi[sf_sym(i, j)] * psi[i] * psi[j];
-            }
-        }
-        let mut s_ij = [0.0; 6];
-        for i in 0..3 {
-            for j in i..3 {
-                s_ij[sf_sym(i, j)] = psi[i] * psi[j] - 0.5 * p.gamma[sf_sym(i, j)] * (psi2 - pi * pi);
-            }
-        }
-        StressEnergy { rho: 0.5 * (pi * pi + psi2), s_i: [-pi * psi[0], -pi * psi[1], -pi * psi[2]], s_ij, s: -0.5 * psi2 + 1.5 * pi * pi }
+        Written::ScalarField.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
-        let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
-        let (gi, det) = sf_inverse(&p.gamma);
-        let sqrtg = det.sqrt();
-        let mut dgi = [[0.0; 6]; 3];
-        let mut dsq = [0.0; 3];
-        for k in 0..3 {
-            for a in 0..3 {
-                for b in a..3 {
-                    let mut v = 0.0;
-                    for c in 0..3 {
-                        for e in 0..3 {
-                            v -= gi[sf_sym(a, c)] * d.dgamma[k][sf_sym(c, e)] * gi[sf_sym(e, b)];
-                        }
-                    }
-                    dgi[k][sf_sym(a, b)] = v;
-                }
-            }
-            let mut tr = 0.0;
-            for a in 0..3 {
-                for b in 0..3 {
-                    tr += gi[sf_sym(a, b)] * d.dgamma[k][sf_sym(a, b)];
-                }
-            }
-            dsq[k] = 0.5 * sqrtg * tr;
-        }
-        let (dpi, dpsi) = (d.dfields[1], [d.dfields[2], d.dfields[3], d.dfields[4]]);
-        out[0] = p.alpha * pi + p.beta[0] * psi[0] + p.beta[1] * psi[1] + p.beta[2] * psi[2];
-        for i in 0..3 {
-            let mut v = d.dalpha[i] * pi + p.alpha * dpi[i];
-            for j in 0..3 {
-                v += d.dbeta[i][j] * psi[j] + p.beta[j] * dpsi[j][i];
-            }
-            out[2 + i] = v;
-        }
-        let mut div = 0.0;
-        for i in 0..3 {
-            for j in 0..3 {
-                let g = gi[sf_sym(i, j)];
-                div += (d.dalpha[i] * sqrtg * g + p.alpha * dsq[i] * g + p.alpha * sqrtg * dgi[i][sf_sym(i, j)]) * psi[j] + p.alpha * sqrtg * g * dpsi[j][i];
-            }
-        }
-        out[1] = p.beta[0] * dpi[0] + p.beta[1] * dpi[1] + p.beta[2] * dpi[2] + div / sqrtg + p.alpha * p.ktr * pi;
+        Written::ScalarField.rates_at(p, d, out);
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::ScalarField)
     }
 }

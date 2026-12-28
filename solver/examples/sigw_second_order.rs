@@ -3,7 +3,7 @@
 //! Ω/A_ζ² does not depend on A_ζ, so one run serves every amplitude.
 //!
 //!     cargo run --release -p roemer-core --example sigw_second_order -- 256 1 > second_order_n256.csv
-use numerical_relativity::spacetime::cosmology::{
+use roemer_core::spacetime::cosmology::{
     gw,
     random_field::{zeta_field, zeta_modes, Lognormal},
     second_order::SecondOrder,

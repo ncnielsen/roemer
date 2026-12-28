@@ -15,11 +15,11 @@ categories.workspace = true
 exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs", "tests/horizon_search_start_on_the_card.rs", "tests/join_order_on_the_card.rs"]
 
 [lib]
-name = "numerical_relativity_gpu"
+name = "roemer_gpu"
 
 [dependencies]
 rayon = "1"
-roemer-core = { path = "../solver", version = "0.16.1", features = ["internals"] }
+roemer-core = { path = "../solver", version = "0.17.0", features = ["internals"] }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 

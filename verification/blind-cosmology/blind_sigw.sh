@@ -25,7 +25,7 @@ if [ ! -e "$folder/second_order_n192.begun" ]; then
   (
     export CUDA_VISIBLE_DEVICES= RAYON_NUM_THREADS=4 CARGO_TARGET_DIR=$folder/target
     say "second_order_n192 begins (processor, 4 threads)"; cd "$top" || exit
-    nice -n 19 cargo build -j 4 --release -p numerical-relativity --example sigw_second_order > "$folder/second_order_n192.log" 2>&1 &&
+    nice -n 19 cargo build -j 4 --release -p roemer-core --example sigw_second_order > "$folder/second_order_n192.log" 2>&1 &&
       nice -n 19 timeout 24h "$folder/target/release/examples/sigw_second_order" 192 1 > "$folder/second_order_n192.part" 2>> "$folder/second_order_n192.log"
     code=$?; [ $code = 0 ] && mv "$folder/second_order_n192.part" "$folder/second_order_n192.csv"
     say "second_order_n192 ended, code $code"

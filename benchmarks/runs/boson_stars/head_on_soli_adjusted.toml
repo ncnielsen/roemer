@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # Head-on collision of two equal solitonic boson stars (roadmap 5i, the start of the 0.11 benchmark): the "+soli"
 # configuration of Helfer et al. 2021, "Malaise and remedy of binary boson-star initial data" (Table 1: σ₀ = 0.2,
 # A_ctr = 0.17, M_BS = 0.7134, ω = 0.4392, r₉₉ = 3.97; Table 2: v = 0.1 each, adjusted superposition, eq. 45) at
@@ -7,15 +8,18 @@
 # M/45.9; 10.7 M points, `roemer check` estimates 25 GB on the processor, the GPU need not measured yet); the
 # benchmark still needs boxes that follow the stars (star tracking for boson
 # stars), a resolution series and the extraction radii's extrapolation (see the roadmap's 5i note).
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 5.6
 points = 129
 levels = 5
-[initial_data]
-kind = "boson_star"
+[complex_scalar]
 potential = "solitonic"
 sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 superposition = "adjusted"
 [[initial_data.star]]
 central_amplitude = 0.17

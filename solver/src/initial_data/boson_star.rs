@@ -33,7 +33,7 @@
 
 mod relax;
 
-use crate::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS};
+use crate::fields::complex_scalar::{Potential, CS_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
@@ -694,7 +694,7 @@ impl BosonStarData {
     }
 }
 
-/// The `[initial_data] kind = "boson_star"` section of a run file.
+/// The `[initial_data] kind = "boson_star"` section of a run file (read by `run::registry`).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct BosonStarSpec {
@@ -732,103 +732,6 @@ impl BosonStarSpec {
             stars.push(PlacedStar { star, position: s.position, velocity: s.velocity, phase: s.phase });
         }
         BosonStarData::new(stars, self.superposition).map_err(Into::into)
-    }
-}
-
-/// The checks of a run file's `[initial_data]` values, with `[initial_data] ` left out of the messages (the
-/// registry's parser puts `[initial_data] boson_star: ` in front).
-fn no_prefix(e: String) -> String {
-    e.strip_prefix("[initial_data] ").map(String::from).unwrap_or(e)
-}
-
-impl BosonStarSpec {
-    /// The `[initial_data]` table of `kind = "boson_star"` (without `kind`), its values checked: the registry's
-    /// [`crate::run::registry::InitialDataEntry`] has checked the keys and their types.
-    pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        use crate::run::runfile::{check_keys, num, text, vec3};
-        let sec = "initial_data";
-        let potential = match text(id, sec, "potential", "mini").map_err(no_prefix)? {
-            "mini" => Potential::Mini,
-            "self-interacting" => Potential::SelfInteracting { lambda: num(id, sec, "lambda", None).map_err(no_prefix)? },
-            "solitonic" => {
-                let sigma0 = num(id, sec, "sigma0", None).map_err(no_prefix)?;
-                if sigma0 <= 0.0 {
-                    return Err(format!("sigma0 = {sigma0}: use a positive value"));
-                }
-                Potential::Solitonic { sigma0 }
-            }
-            p => return Err(format!("potential = \"{p}\": use \"mini\", \"self-interacting\" (with lambda) or \"solitonic\" (with sigma0)")),
-        };
-        if (id.contains_key("lambda") && !matches!(potential, Potential::SelfInteracting { .. })) || (id.contains_key("sigma0") && !matches!(potential, Potential::Solitonic { .. })) {
-            return Err("lambda goes with potential = \"self-interacting\", sigma0 with \"solitonic\"".into());
-        }
-        let list = match id.get("star") {
-            Some(toml::Value::Array(a)) if !a.is_empty() => a,
-            _ => return Err("kind = \"boson_star\" needs at least one [[initial_data.star]]".into()),
-        };
-        let mut stars = Vec::new();
-        for (i, v) in list.iter().enumerate() {
-            let sec = format!("initial_data.star {}", i + 1);
-            let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-            check_keys(t, &sec, &["central_amplitude", "position", "velocity", "phase"])?;
-            let st = StarSpec { central_amplitude: num(t, &sec, "central_amplitude", None)?, position: vec3(t, &sec, "position")?, velocity: vec3(t, &sec, "velocity")?, phase: num(t, &sec, "phase", Some(0.0))? };
-            if !(st.central_amplitude > 0.0) {
-                return Err(format!("[[{sec}]] central_amplitude must be positive"));
-            }
-            if st.velocity.iter().map(|v| v * v).sum::<f64>() >= 0.81 {
-                return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
-            }
-            stars.push(st);
-        }
-        crate::run::runfile::checks::bodies(list, "star")?;
-        let superposition = match text(id, sec, "superposition", if stars.len() == 2 { "adjusted" } else { "plain" }).map_err(no_prefix)? {
-            "plain" => Superposition::Plain,
-            "adjusted" if stars.len() == 2 => Superposition::Adjusted,
-            "adjusted" => return Err(format!("superposition = \"adjusted\" (Helfer et al. 2021) is for two stars, not {}", stars.len())),
-            s => return Err(format!("superposition = \"{s}\": use \"plain\" or \"adjusted\"")),
-        };
-        let dr = num(id, sec, "dr", Some(1e-3)).map_err(no_prefix)?;
-        if !(dr > 0.0 && dr <= 0.05) {
-            return Err(format!("dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
-        }
-        Ok(BosonStarSpec { potential, superposition, stars, dr })
-    }
-}
-
-/// `kind = "boson_star"` as initial data of the registry ([`crate::run::registry::builtin`]): every box carries the
-/// complex scalar field; the stars are solved once when the boxes are filled.
-impl crate::run::registry::InitialData for BosonStarSpec {
-    fn describe(&self) -> String {
-        format!(
-            "{} boson star(s), {} potential, {} superposition",
-            self.stars.len(),
-            self.potential.name(),
-            if self.stars.len() == 1 { "no" } else if self.superposition == Superposition::Adjusted { "adjusted (Helfer et al. 2021)" } else { "plain" }
-        )
-    }
-    fn matter(&self) -> Option<Arc<dyn crate::spacetime::matter::Matter>> {
-        Some(Arc::new(ComplexScalarField::new(self.potential)))
-    }
-    fn positions(&self) -> Vec<[f64; 3]> {
-        self.stars.iter().map(|s| s.position).collect()
-    }
-    /// |φ|²: the stars are tracked by its centroid.
-    fn tracking_density(&self, matter: &[f64]) -> Option<f64> {
-        Some(matter[0] * matter[0] + matter[1] * matter[1])
-    }
-    /// Not δ for the adjusted superposition of two stars.
-    fn far_metric(&self) -> Option<[f64; 6]> {
-        if self.stars.len() < 2 || self.superposition != Superposition::Adjusted {
-            return None;
-        }
-        self.data().ok().map(|d| d.far_metric())
-    }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
-        self.data()?.fill_tree(r);
-        Ok(())
-    }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
     }
 }
 

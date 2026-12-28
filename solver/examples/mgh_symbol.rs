@@ -4,9 +4,9 @@
 //! Polynomial growth gives 0; a positive number is an instability whose rate rises as 1/h.
 //!
 //!     mgh_symbol A_TILDE A_HAT DISSIPATION LAMBDA DDPHI
-use numerical_relativity::spacetime::gh::grid::{PointDerivs, PointKernel, MAX_FIELDS, MAX_SECOND};
-use numerical_relativity::spacetime::sgb::equations::MghParams;
-use numerical_relativity::spacetime::sgb::grid::{flat, SgbKernel, G, NF, PHI, Q};
+use roemer_core::spacetime::gh::grid::{PointDerivs, PointKernel, MAX_FIELDS, MAX_SECOND};
+use roemer_core::spacetime::sgb::equations::MghParams;
+use roemer_core::spacetime::sgb::grid::{flat, SgbKernel, G, NF, PHI, Q};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Differences {

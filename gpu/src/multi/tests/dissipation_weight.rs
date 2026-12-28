@@ -2,7 +2,7 @@
 //! and to the processor. (Stars, moving boxes and the periodic box: `tests/dissipation_weight_on_the_card.rs`.)
 
 use super::*;
-use numerical_relativity::spacetime::z4c::{DissipationWeight, Formulation};
+use roemer_core::spacetime::z4c::{DissipationWeight, Formulation};
 
 /// GM3's tree: vacuum, with the shift weight, with κ₁/α (whose bit of the kernels' flag word is the next one), and Maxwell.
 #[test]

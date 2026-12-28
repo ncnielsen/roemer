@@ -1,9 +1,13 @@
+# Converted from format 3; the file in format 3: commit 0e494fa2
 # A radiation universe with 192³ points for matter_speed, as ../several_cards' of 384³. A speed measurement, not physics.
-format = 3
+format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 192
 spacing = 0.032724923474893676     # 2π/192
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "flrw"
 h0 = 100.0

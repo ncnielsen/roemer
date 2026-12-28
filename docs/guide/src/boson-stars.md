@@ -28,7 +28,7 @@ Units: G = c = ħ = 1 and the boson mass μ = 1, so lengths are in 1/μ and mass
 | `potential` | V(\|φ\|²) | source |
 |---|---|---|
 | `"mini"` | \|φ\|² | L&P eq. 12 |
-| `"self-interacting"` (`lambda`) | \|φ\|² + ½ λ \|φ\|⁴ | L&P eq. 50, Colpi, Shapiro & Wasserman 1986 (their Λ = λ/4π) |
+| `"self_interacting"` (`lambda`) | \|φ\|² + ½ λ \|φ\|⁴ | L&P eq. 50, Colpi, Shapiro & Wasserman 1986 (their Λ = λ/4π) |
 | `"solitonic"` (`sigma0`) | \|φ\|² (1 − 2\|φ\|²/σ₀²)² | Helfer et al. eq. 2 (L&P eq. 52 with φ₀² = σ₀²/2) |
 
 The evolved fields (`complex_scalar::FIELD_NAMES`) are φ_R, φ_I, their momenta Π = (∂_t φ − β^i ∂_i φ)/α (Helfer
@@ -67,21 +67,25 @@ stops with an error that says what to try.
 - *Time:* below a second for most stars, a few seconds where the family is followed, about a minute at σ₀ = 0.03.
 
 **Several stars can have the same central amplitude.** With σ₀ = 0.0707 and A_ctr = 0.0525 there are three, of mass 0.0775, 0.383 and 7.37. A run file and `BosonStar::solve` take the first,
-counted along the family from weak stars on; it is the lightest of these three. `BosonStar::solve_all` returns all of them, with one exception.
+counted along the family from weak stars on; it is the lightest of these three. `BosonStar::solve_all` returns all of them.
 
-*Known limitation:* with a thin wall (small σ₀), `solve_all` can leave out stars, without an error, where two stars of the same central amplitude lie close together on the family. Measured for σ₀ = 0.0707 with `dr` = 0.001:
-at every amplitude tried from 0.05124 to 0.05133 one or both of the heavier stars are missing. At 0.05351 and 0.053515 one star is returned twice and the lightest is missing; a run file then gets the second-lightest star. Other values of σ₀ have not been measured.
+Such stars come in pairs, which begin or end where the central amplitude turns back along the family. Next to such a place two stars differ little in amplitude but clearly in radius and frequency, and the solver tells them apart by those.
+Where that is impossible, it stops with an error that says so: with the amplitude within 10⁻⁷ of the turning point, relative, and with a very thin wall (seen at σ₀ = 0.03) already somewhat further from it. The remedy is a slightly different amplitude.
+*Range tested:* both turning points at σ₀ = 0.03, 0.042, 0.071, 0.099 and 0.127.
 
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
 ## Run files
 
+With `system = "complex_scalar"` at the top of the [run file](run-files.md):
+
 ```toml
-[initial_data]
-kind = "boson_star"
-potential = "mini"           # "mini", "self-interacting" (with lambda) or "solitonic" (with sigma0)
+[complex_scalar]
+potential = "mini"           # "mini", "self_interacting" (with lambda) or "solitonic" (with sigma0)
 # lambda = 40.0
 # sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 superposition = "adjusted"   # two stars: "adjusted" (Helfer et al. 2021 eq. 45, the default) or "plain" (eq. 43)
 dr = 0.001                   # radial step of the equilibrium solve
 [[initial_data.star]]
@@ -115,9 +119,9 @@ generalisation of Evstafyeva et al. 2023 is an open item).
 ## In code
 
 ```rust,no_run
-use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 let star = Arc::new(BosonStar::solve(Potential::Mini, 0.05, SolveOptions::default()).unwrap());
@@ -128,6 +132,6 @@ data.fill_grid(&mut g, [0.0; 3]);
 println!("N on the grid = {}", noether_charge(&g));
 ```
 
-On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::GpuZ4c::for_grid`, or
+On the GPU the field's kernels come with the grid (`roemer_gpu::GpuZ4c::for_grid`, or
 `complex_scalar::complex_scalar_cuda` for your own use); tests GF26, GF27 and GR28 compare every value with the
 processor's.

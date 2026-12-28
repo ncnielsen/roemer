@@ -1,16 +1,16 @@
 //! How many points the spheres of Ψ₄ need on fields with short waves, and what a run says of them (`run::wave_marks`). The tests
 //! with `measure` in their name print what other spheres do on such fields and are run by hand.
 
-use numerical_relativity::analysis::waveforms::{modes, mode_list, RINGS};
-use numerical_relativity::analysis::psi4::spin_weighted_ylm;
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::analysis::waveforms::{modes, mode_list, RINGS};
+use roemer_core::analysis::psi4::spin_weighted_ylm;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
-use numerical_relativity::analysis::horizon::{find_horizon, HorizonSettings};
-use numerical_relativity::analysis::psi4::{psi4_mode, sample_psi4};
-use numerical_relativity::analysis::sphere::SphereQuadrature;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::analysis::horizon::{find_horizon, HorizonSettings};
+use roemer_core::analysis::psi4::{psi4_mode, sample_psi4};
+use roemer_core::analysis::sphere::SphereQuadrature;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 type V = [f64; 3];
 
@@ -101,7 +101,7 @@ fn scratch(name: &str) -> PathBuf {
 
 /// A hole at `x`, with the given observers.
 fn hole(x: f64, observers: &str) -> String {
-    format!("format = 3\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.25\n{observers}")
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n{observers}")
 }
 
 fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, Vec<String>) {
@@ -113,7 +113,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 /// Few rings given: said by `roemer check` and at the run's start, for each observer, and not for 48.
 #[test]
 fn few_rings_are_warned_of_before_the_run() {
-    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nevery = 0.25\n");
+    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nname = \"waves_12\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nname = \"waves_48\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nname = \"adm_16\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nname = \"adm_48\"\nevery = 0.25\n");
     let few = |l: &[String]| l.iter().filter(|w| w.contains("rings are few")).cloned().collect::<Vec<_>>();
     let said = few(&parse(&text).unwrap().warnings());
     println!("{said:#?}");
@@ -190,13 +190,13 @@ fn the_default_is_48_rings() {
         assert_eq!(own.series(s).unwrap().rows, resumed.series(s).unwrap().rows);
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!([4, 22, 23, 30].map(numerical_relativity::analysis::waveforms::default_rings), [48, 48, 50, 64]);
+    assert_eq!([4, 22, 23, 30].map(roemer_core::analysis::waveforms::default_rings), [48, 48, 50, 64]);
 }
 
 /// The largest error of the modes (l, m >= 0) of any of the twenty functions of a worldtube record with modes to l_max = 16, for
 /// l = 2 and for l = 3, over the largest rms of a function; and the milliseconds of the best of three readings.
 fn worldtube_errors(z: &Z4cGrid, r: f64, rings: &[usize]) -> Vec<(f64, f64, f64)> {
-    use numerical_relativity::cce::{observer::sample_grid, swsh::Grid, worldtube::{pack, values_per_function}};
+    use roemer_core::cce::{observer::sample_grid, swsh::Grid, worldtube::{pack, values_per_function}};
     let o = [0.0; 3];
     let read = |n: usize| {
         let g = Grid::with_rings(16, n);
@@ -269,7 +269,7 @@ fn the_worldtube_is_read_with_48_rings() {
     };
     assert!(refused.contains("at least l_max + 1"), "{refused}");
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!([16, 23, 24, 48].map(numerical_relativity::analysis::waveforms::default_worldtube_rings), [48, 48, 50, 98]);
+    assert_eq!([16, 23, 24, 48].map(roemer_core::analysis::waveforms::default_worldtube_rings), [48, 48, 50, 98]);
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn measure_the_spheres_on_short_waves() {
 #[test]
 #[ignore = "a measurement"]
 fn measure_the_horizon_on_short_waves() {
-    use numerical_relativity::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
+    use roemer_core::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
     // a hole of mass 1 (radius 0.5): 5, 10 and 20 cells to its radius, waves of 5 cells and 1 % in the metric
     for cells in [5.0, 10.0, 20.0] {
         let h = 0.5 / cells;
@@ -392,7 +392,7 @@ fn measure_the_time_of_the_spheres() {
         let best = |f: &mut dyn FnMut()| {
             (0..5).map(|_| { let t = Instant::now(); f(); t.elapsed().as_secs_f64() }).fold(f64::MAX, f64::min) * 1e3
         };
-        let params = numerical_relativity::spacetime::z4c::Z4cParams::default();
+        let params = roemer_core::spacetime::z4c::Z4cParams::default();
         let weyl = best(&mut || { std::hint::black_box(z.weyl_fields()); });
         let w = z.weyl_fields();
         let mut line = format!("{n}^3: Weyl tensor {weyl:.1} ms");

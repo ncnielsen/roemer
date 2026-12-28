@@ -18,7 +18,6 @@
 use super::*;
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::Tov;
-use crate::hydro::fluid_cells::CellFluid;
 use crate::hydro::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
 use crate::hydro::fluid_tree::FluidTree;
 
@@ -74,7 +73,7 @@ pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&Imported>) -> Result<(Eos, 
 
 /// Checks of a refined fluid run that need the stars: each inside level 0 with a margin, none touching another.
 /// Imported LORENE data on refined levels: the boxes are laid out before the values are evaluated at their points,
-/// so boxes that follow the stars (`follow`, `chains_from`) and the `track` observer need the stars' centres in the
+/// so boxes that follow the stars (`[grid.follow]`, `[grid.chains]`) and the `track` observer need the stars' centres in the
 /// run file (`[[initial_data.star_centre]]`, checked against the data when they are read); adaptive refinement is
 /// not available (its boxes depend on the data); the half-width is checked when the data are read.
 pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
@@ -85,12 +84,15 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
         }
         if spec.star_centres.is_empty() {
             if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() {
-                return Err(format!("[grid] follow and [grid.chains] with kind = \"{kind}\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries ({cmd} prints them)"));
+                return Err(format!("[grid.follow] and [grid.chains] with kind = \"{kind}\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries ({cmd} prints them)"));
             }
             if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
                 return Err(format!("[[observe {}]] track with kind = \"{kind}\" needs the stars' centres: add two [[initial_data.star_centre]] entries ({cmd} prints them)", i + 1));
             }
         }
+        return Ok(());
+    }
+    if !rf.initial_data.eos_is_here() {
         return Ok(());
     }
     let (_, _, stars, _, _) = stars_of(rf, None)?;
@@ -116,12 +118,12 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
 /// and flux registers).
 pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
 
-/// The GPU memory of the failure ring ([`crate::hydro::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime
-/// with its source fields, 33 per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
+/// The GPU memory of the failure ring ([`crate::hydro::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime,
+/// 22 fields per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
 /// finest boxes of `n` points each (`boxes` of them). It is switched on when a horizon exists; a copy the card has no
 /// memory for switches it off with a line in the log (review 1.1).
 pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
-    let space = if cowling { 0.0 } else { 33.0 * (n * n * n) as f64 };
+    let space = if cowling { 0.0 } else { crate::spacetime::z4c::Z4C_FIELDS as f64 * (n * n * n) as f64 };
     crate::hydro::failure::FAILURE_RING_STEPS as f64 * boxes as f64 * (space + 5.0 * ((n - 1) * (n - 1) * (n - 1)) as f64)
 }
 
@@ -138,7 +140,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
-/// With `[fluid] mhd = true` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
+/// With `[fluid.magnetic]` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
 pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
     // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
@@ -148,7 +150,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
     let centres: Vec<[f64; 3]> = match lorene {
         Some(i) => {
             if i.spec.star_centres.is_empty() {
-                return Err(format!("[fluid] mhd = true with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()));
+                return Err(format!("[fluid.magnetic] with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()));
             }
             i.spec.star_centres.clone()
         }
@@ -221,6 +223,21 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
     Ok(ft)
 }
 
+/// The masses of the stars of `rf`, set up for it ([`crate::run::runner::initial_masses`]).
+pub(super) fn masses(rf: &RunFile) -> Result<Vec<crate::run::masses::Mass>, String> {
+    let lorene = lorene_of(rf)?;
+    let (_, _, stars, _, _) = stars_of(rf, lorene.as_ref())?;
+    Ok(masses_of(&build_fluid_tree_with(rf, lorene.as_ref())?, lorene.as_ref(), &stars))
+}
+
+/// The masses of the stars of a filled tree.
+pub(crate) fn masses_of(ft: &FluidTree, lorene: Option<&Imported>, stars: &[MovingStar]) -> Vec<crate::run::masses::Mass> {
+    match lorene {
+        Some(d) => vec![crate::run::masses::imported(d, ft.rest_mass())],
+        None => crate::run::masses::stars(stars, ft),
+    }
+}
+
 /// The tree of [`build_fluid_tree_with`] without the field.
 fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
@@ -278,13 +295,7 @@ pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&Imported>, stars: &[Mo
 /// `fast_every`, default a quarter of `every`, not below the coarse step `dt`). Once the lapse at the observer's
 /// centre has fallen below the first, the horizon is searched every `fast_every`.
 pub(crate) fn horizon_cadence(o: &ObserveSpec, dt: f64) -> (f64, f64) {
-    (key_f64(o, "fast_below_lapse", 0.3), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
-}
-
-/// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'
-/// conserved variables averaged to the points.
-pub(crate) fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
-    f.at_points(&f.u)
+    (o.number_or_default("fast_below_lapse"), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
 }
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
@@ -314,66 +325,13 @@ pub(crate) fn follow_targets(tracked: &[[f64; 3]], horizon: Option<[f64; 3]>) ->
 /// The series of the rest-mass budget ([`crate::hydro::fluid_budget`]), and at the end the attribute with its summary.
 pub(crate) const FLUID_INTERVENTIONS: &str = "fluid_interventions";
 
-/// The output attribute with the budget's state at a checkpoint: the run's counters, those of the last row and the
-/// last row's rest mass (`{bits}`, so that a resumed run reads back the same bits). Older checkpoints lack it: their
-/// runs count from the resume.
-pub(crate) const BUDGET_PENDING: &str = "fluid_budget_pending";
-
-#[cfg(test)]
-pub(crate) fn pending_text(cur: &crate::hydro::fluid_budget::FluidBudget, last: &crate::hydro::fluid_budget::FluidBudget, m_last: Option<f64>) -> String {
-    format!("{} | {} | {}", cur.to_text(), last.to_text(), m_last.map_or("-".to_string(), |m| m.to_bits().to_string()))
-}
-
-pub(crate) fn parse_pending(v: &str) -> Option<(crate::hydro::fluid_budget::FluidBudget, crate::hydro::fluid_budget::FluidBudget, Option<f64>)> {
-    let p: Vec<&str> = v.split('|').map(str::trim).collect();
-    if p.len() != 3 {
-        return None;
-    }
-    let m = match p[2] {
-        "-" => None,
-        b => Some(f64::from_bits(b.parse().ok()?)),
-    };
-    Some((crate::hydro::fluid_budget::FluidBudget::parse(p[0])?, crate::hydro::fluid_budget::FluidBudget::parse(p[1])?, m))
-}
-
 /// The output attribute with each observer's horizon centre ("x y z; x y z; …", one per observer, `{:?}` so that a
 /// resumed run reads back the same bits).
 pub(crate) const HORIZON_CENTRES: &str = "horizon_centres";
 
-/// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, so
-/// that a resumed run reads back the same bits). Checkpoints of roemer 0.8 and earlier lack it: they resume from
-/// the last radius found.
+/// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, for
+/// people; the checkpoints have a section for it).
 pub(crate) const EXCISION_RADIUS: &str = "excision_radius";
-
-/// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius
-/// `kept`; `from_horizons` alone when no horizon has been found (or the excision is off) or nothing was kept.
-pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<f64>) -> f64 {
-    match kept {
-        Some(r) if from_horizons > 0.0 => from_horizons.max(r),
-        _ => from_horizons,
-    }
-}
-
-/// Where the state of `ft` is not finite, if anywhere: [`first_non_finite`]'s spacetime and conserved variables,
-/// and also the parents' earlier states and the primitive variables (all of which a checkpoint holds).
-pub(crate) fn non_finite_anywhere(ft: &FluidTree) -> Option<String> {
-    let raw_ok = ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite()));
-    let u_ok = ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
-    if !raw_ok || !u_ok {
-        return Some(first_non_finite(ft));
-    }
-    for (l, level) in ft.tree.levels.iter().enumerate() {
-        for i in 0..level.len() {
-            if ft.tree.older(l, i).is_some_and(|o| o.iter().any(|v| !v.is_finite())) {
-                return Some(format!("the earlier state of box ({l}, {i})"));
-            }
-            if ft.fluids[l][i].q.iter().flatten().any(|v| !v.is_finite()) {
-                return Some(format!("the primitive variables of box ({l}, {i})"));
-            }
-        }
-    }
-    None
-}
 
 /// The centres of [`HORIZON_CENTRES`], if there are `n` of three numbers each.
 #[cfg(test)]
@@ -390,11 +348,6 @@ pub(crate) fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {
 
 /// Where the state is first not finite (for the message of a stopped run): the box, the spacetime's point and
 /// field (with the lapse there) or the fluid's cell, its position and radius from the origin.
-pub(crate) fn first_non_finite(ft: &FluidTree) -> String {
-    first_non_finite_at(ft).0
-}
-
-/// [`first_non_finite`] and the box it names.
 pub(crate) fn first_non_finite_at(ft: &FluidTree) -> (String, Option<(usize, usize)>) {
     for (l, level) in ft.tree.levels.iter().enumerate() {
         for (i, nd) in level.iter().enumerate() {

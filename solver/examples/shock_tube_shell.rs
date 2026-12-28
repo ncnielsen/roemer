@@ -3,8 +3,8 @@
 //! verification/soft-checks/tools/judge.py (check 4).
 //!
 //!     cargo run --release -p roemer-core --example shock_tube_shell -- [N, default 400]
-use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid::{Fluid1d, Prim};
+use roemer_core::hydro::eos::GammaLaw;
+use roemer_core::hydro::fluid::{Fluid1d, Prim};
 
 fn main() {
     let n: usize = std::env::args().nth(1).map_or(400, |a| a.parse().expect("the number of zones"));

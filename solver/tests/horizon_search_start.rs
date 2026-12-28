@@ -4,9 +4,9 @@
 #[path = "common/small_box.rs"]
 mod small_box;
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
 use small_box::{hole, observer, TIGHT, TOO_SMALL};
 use std::path::{Path, PathBuf};
 

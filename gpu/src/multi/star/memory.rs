@@ -9,10 +9,11 @@ use super::parts::Part;
 use super::plan::{cells, StarPlan};
 use super::{COEFFICIENTS, DEPTHS, MOMENTS, RADIATION, SPECIES};
 use super::{halo_above, outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECOVERIES, STATES};
-use crate::fluid_tree::{FDSZ, MSZ, NF, VMSZ, VSZ};
+use crate::fluid::STRESS;
+use crate::fluid_tree::{FDSZ, MSZ, VMSZ, VSZ};
 use crate::BAND;
-use numerical_relativity::hydro::{m1::NMP, neutrinos::NP};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::{m1::NMP, neutrinos::NP};
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 /// What a star's memory depends on, beside its boxes.
 #[derive(Clone, Copy, Debug)]
@@ -59,7 +60,7 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
             let (c, points, own) = (s.card, s.stored.points(), plan.own_cells(s));
             let n = cells(&s.stored).points();
             let registers = if run.reflux { has_children(s.bx) as usize + (l > 0) as usize } else { 0 };
-            held[c] += NF * points + 2 * unless_fixed(NF * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n) + radiation(RADIATION, 3 * n));
+            held[c] += Z4C_FIELDS * points + 2 * unless_fixed(Z4C_FIELDS * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n) + radiation(RADIATION, 3 * n));
             held[c] += 2 * depths(n) + 2 * radiation(RADIATION, n) + radiation(SPECIES, n) + radiation(COEFFICIENTS, n);
             held[c] += 3 * field(FIELD * points) + field(VMSZ * points);
             held[c] += if l == 0 && run.newrad { s.own.points() } else { 1 };
@@ -153,15 +154,14 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
         let (r, n) = (&room[c], room[c].cells);
         let of_field = if run.field { (3 + 1 + FIELD) * r.points + (3 + 3 * FDSZ) * n + 3 } else { 0 };
         let of_neutrinos = if run.leakage || run.m1 { depths(n) + radiation(MOMENTS, n) + radiation(3 * RADIATION, n) + radiation(RADIATION, n) + radiation(RADIATION, outer[c]).max(1) + if run.m1 { NMP } else { NP } + 1 } else { 0 };
-        let shared = of_neutrinos + of_field + VSZ * r.points + (3 * FLUID + FLUID + NF - Z4C_FIELDS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
+        let shared = of_neutrinos + of_field + VSZ * r.points + unless_fixed(STRESS * r.points) + (3 * FLUID + FLUID + STRESS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
         let integers = whole[c] + 2 * outer[c] + n + FLAGS * RECOVERIES * r.boxes;
         (8 * (held[c] + shared + mail[c] + run.table.unwrap_or(0)) + 4 * integers + lists[c]) as u64
     };
     Ok((describe_blocks(plans.iter().map(|p| p.spots()), cards), (0..cards).map(total).collect()))
 }
 
-/// [`numerical_relativity::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
+/// [`roemer_core::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
 fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
-    let low = |x: &BoxAt, a: usize| x.origin[a] - 0.5 * (x.n - 1) as f64 * x.h;
-    std::array::from_fn(|a| ((low(b, a) - low(p, a)) / p.h).round() as usize)
+    crate::refine_tree::restrict_offset(p.n, p.h, p.origin, b.n, b.origin).map(|v| v as usize)
 }

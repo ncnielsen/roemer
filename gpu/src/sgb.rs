@@ -1,11 +1,11 @@
 //! Scalar–Gauss–Bonnet gravity on the GPU: the grids and the refinement tree of
-//! [`crate::gh`] with the right-hand side of `numerical_relativity::spacetime::sgb` (kernel in `sgb.cu`), computationally
+//! [`crate::gh`] with the right-hand side of `roemer_core::spacetime::sgb` (kernel in `sgb.cu`), computationally
 //! equivalent to the processor's (identical to the last bit).
 
 use crate::gh::{GpuGhGrid, GpuGhTree, Source};
-use numerical_relativity::spacetime::gh::tree::GhTree;
-use numerical_relativity::spacetime::gh::GhGrid;
-use numerical_relativity::spacetime::sgb::grid::{SgbKernel, NF};
+use roemer_core::spacetime::gh::tree::GhTree;
+use roemer_core::spacetime::gh::GhGrid;
+use roemer_core::spacetime::sgb::grid::{SgbKernel, NF};
 
 /// The kernel source: gh.cu for 27 fields, then the right-hand side.
 pub(crate) const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
@@ -25,12 +25,12 @@ pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, St
     GpuGhTree::with_source(t, &source(kernel, eps_ko, t.levels[0][0].grid.shift_term()))
 }
 
-/// The GPU for scalar–Gauss–Bonnet run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::sgb::run::run`.
+/// The GPU for scalar–Gauss–Bonnet run files (`[device] kind = "gpu"`): pass to `roemer_core::spacetime::sgb::run::run`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SgbGpu;
 
-impl numerical_relativity::spacetime::sgb::run::SgbDevice for SgbGpu {
-    fn stepper(&self, t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
+impl roemer_core::spacetime::sgb::run::SgbDevice for SgbGpu {
+    fn stepper(&self, t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn roemer_core::spacetime::gh::run::GhStepper>, String> {
         Ok(Box::new(tree(t, kernel, eps_ko)?))
     }
 }
@@ -39,10 +39,10 @@ impl numerical_relativity::spacetime::sgb::run::SgbDevice for SgbGpu {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::spacetime::gh::data::KerrSchild;
-    use numerical_relativity::spacetime::gh::{Excision, GhBoundary};
-    use numerical_relativity::spacetime::sgb::equations::MghParams;
-    use numerical_relativity::spacetime::sgb::grid as sg;
+    use roemer_core::spacetime::gh::data::KerrSchild;
+    use roemer_core::spacetime::gh::{Excision, GhBoundary};
+    use roemer_core::spacetime::sgb::equations::MghParams;
+    use roemer_core::spacetime::sgb::grid as sg;
 
     fn same(label: &str, a: &[f64], b: &[f64]) {
         assert!(a.iter().all(|v| v.is_finite()), "{label}: the processor's values are not finite");

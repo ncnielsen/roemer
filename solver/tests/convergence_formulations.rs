@@ -13,9 +13,9 @@
 //!
 //! `cargo test --release -p roemer-core --test convergence_formulations -- --nocapture`
 
-use numerical_relativity::spacetime::testbeds::{run, run_with, Testbed, TestbedGauge, TestbedRun};
-use numerical_relativity::spacetime::z4c::{Formulation, Gauge, RicciGamma, Z4cParams, Z_CHI, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::testbeds::{run, run_with, Testbed, TestbedGauge, TestbedRun};
+use roemer_core::spacetime::z4c::{Formulation, Gauge, RicciGamma, Z4cParams, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The error of the last output (T = 1) of a testbed run.
 fn testbed_error(test: Testbed, rho: usize, formulation: Formulation, kappa1: f64, divide_by_lapse: bool) -> f64 {

@@ -3,11 +3,11 @@
 //!
 //! `cargo test --release -p roemer-core --test join_order_wave -- --include-ignored --nocapture`
 
-use numerical_relativity::cce::analytic::teukolsky_metric;
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::{Gauge, Z4cParams, Z_GT, Z_THETA};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::cce::analytic::teukolsky_metric;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c::{Gauge, Z4cParams, Z_GT, Z_THETA};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 const AMP: f64 = 1e-6;
 const TAU: f64 = 1.5;

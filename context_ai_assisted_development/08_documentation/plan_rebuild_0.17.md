@@ -1,6 +1,6 @@
 # 0.17: the rebuild
 
-Decision D118 (26 December 2026). **Accepted by the Author** (2026-12-26 07:49, D119). Step 0 runs beside 0.16; the others start when 0.16 is out. The IDs are those of the review of 25 December
+Decision D118 (26 December 2026). **Accepted by the Author** (2026-12-26 07:49, D119). All steps approved in advance on 26 December (D133); begun the same evening (D132). Step 0 runs beside 0.16; the others start when 0.16 is out. The IDs are those of the review of 25 December
 (branch `review/rewrite-2026-12-25`, folder `REVIEW_2026-12-25_rewrite`: 01_questions.md, 03_architecture.md, 07_migration.md).
 
 ## The aim

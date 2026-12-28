@@ -1,9 +1,9 @@
 //! Stars on refined grids on the GPU: [`GpuFluidTree`] evolves a
-//! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
+//! `roemer_core::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
 //! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, computationally equivalent to the processor (identical to the last bit).
 //!
-//! **Built from the existing paths.** Each box's spacetime is a [`GpuZ4c`] with the 11 stress-energy fields of
-//! [`SourceFields`] after its 22 Z4c fields, as in the one-level coupled star ([`crate::fluid`]); all boxes are
+//! **Built from the existing paths.** Each box's spacetime is a [`GpuZ4c`] whose kernels read the fluid's stress-energy
+//! from an array of its own, as in the one-level coupled star ([`crate::fluid`]); all boxes are
 //! siblings on one stream sharing the compiled kernels, as in [`crate::refine_tree`], whose band filling and
 //! restriction (`rf_fill_band`, `rf_restrict`) they use unchanged. The fluid's kernels (`fluid_cells.cu`) are
 //! compiled after `fluid.cu` and use its device functions (primitive recovery, fluxes, sources) unchanged; what is
@@ -24,12 +24,13 @@
 //! and ρ downloaded after each step ([`RefinedFluidStepper::download_density`]) and summed by
 //! `FluidTree::centre_of_mass` in its fixed order; observers and checkpoints, from a whole download.
 //!
-//! Memory per box: the state (33 fields), its right-hand side, two Runge–Kutta states, the states before and after
-//! the step (boxes with children) and the parent's earlier state (refined boxes); the fluid's u, q, the cells'
-//! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
-//! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
+//! Memory per box: the state (22 fields), the states before and after the step (boxes with children) and the
+//! parent's earlier state (refined boxes); the fluid's u, q, the cells' metric, the states before and after the step
+//! and two flux registers. The vertex quantities, the stress-energy at cells and points, the face fluxes, the rates
+//! and the Runge–Kutta states are work arrays that all boxes share: one set, as large as the largest box needs, since
+//! the boxes step one after the other.
 //!
-//! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = "auto"` the Runge–Kutta work
+//! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = true` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
 //! from a pool shared by all boxes for as long as they are used, and a tree larger than the card keeps its coarse
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its
@@ -37,18 +38,20 @@
 //! for the band and ghost cells; per child the restriction and refluxing into it; the box's primitives) and gives it
 //! back after. Same kernels, same order: computationally equivalent results.
 
+use roemer_core::mesh::step::{matter, Plan};
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
-use crate::fluid::{failed_point, kernel_source, SourceFields, SOURCE_FIELDS};
+use crate::fluid::{failed_point, kernel_source, STRESS};
 use crate::refine::{band_points, REFINE_SRC};
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
-use numerical_relativity::hydro::fluid_budget::{FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
-use numerical_relativity::run::residency::{self, FluidPhysics, GpuMemory};
+use roemer_core::hydro::fluid_budget::{FluidBudget, PATHS};
+use roemer_core::hydro::fluid_cells::Kept;
+use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
+use roemer_core::run::residency::{self, FluidPhysics, GpuMemory};
 use Access::{Read, ReadWrite, Write};
-use numerical_relativity::run::runner::RefinedFluidStepper;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::run::runner::RefinedFluidStepper;
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
@@ -69,8 +72,6 @@ pub(crate) const FDSZ: usize = 8;
 /// Metric values per cell (fluid.cu's MSZ) and vertex quantities per point (fluid_cells.cu's VSZ).
 pub(crate) const MSZ: usize = 53;
 pub(crate) const VSZ: usize = 46;
-/// Fields of a box's spacetime on the GPU: Z4c and the fluid's stress-energy.
-pub(crate) const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -92,6 +93,20 @@ const LT: usize = 9;
 const TAU: usize = 10;
 const RAD: usize = 11;
 const CHI: usize = 12;
+/// Where an array of the fluid's state lies.
+const fn slot_of(k: Kept) -> usize {
+    match k {
+        Kept::U => FU,
+        Kept::Q => FQ,
+        Kept::Mag => MAG,
+        Kept::Dye => DYE,
+        Kept::Ye => YE,
+        Kept::Temp => LT,
+        Kept::Tau => TAU,
+        Kept::Rad => RAD,
+        Kept::Chi => CHI,
+    }
+}
 const ZOLD: usize = 13;
 const ZNEW: usize = 14;
 const UOLD: usize = 15;
@@ -252,6 +267,14 @@ macro_rules! slot_field {
 }
 
 impl FBox {
+    /// The arrays that mean something only while the box steps, placeholders otherwise: its spacetime's rates and two Runge–Kutta states, and
+    /// those of the fluid, the magnetic field and D Y_e, as [`work_lengths`] has them.
+    fn work(&mut self) -> [Option<&mut CudaSlice<f64>>; LENT] {
+        let (r, z0, z1) = self.space.as_mut().map(|sp| (&mut sp.z.r, &mut sp.z0, &mut sp.z1)).map_or((None, None, None), |(r, a, b)| (Some(r), Some(a), Some(b)));
+        let (m0, m1) = self.mag.as_mut().map_or((None, None), |m| (Some(&mut m.m0), Some(&mut m.m1)));
+        [r, z0, z1, Some(&mut self.u0), Some(&mut self.u1), m0, m1, Some(&mut self.y0), Some(&mut self.y1)]
+    }
+
     /// Slot k's field (with RAM expansion; the Option fields hold a buffer or a placeholder of one value).
     fn field(&mut self, k: usize) -> &mut CudaSlice<f64> {
         slot_field!(self, k, as_mut, &mut)
@@ -402,16 +425,28 @@ struct MhdWork {
     /// IllinoisGRMHD's limits for the recovery kernels [w_max, p_limits, k_cold] (MhdParams), and the level-0 outer
     /// boundary of the magnetic state (extrapolated or held).
     lim: CudaSlice<f64>,
-    outer: numerical_relativity::hydro::mhd::OuterPotential,
+    outer: roemer_core::hydro::mhd::OuterPotential,
+}
+
+/// Arrays that a box needs only while it steps ([`FBox::work`]).
+const LENT: usize = 9;
+
+/// What box of `points` and `cells` needs of each of [`FBox::work`] (1: nothing).
+fn work_lengths(points: usize, cells: usize, evolving: bool, field: bool, table: bool) -> [usize; LENT] {
+    let on = |b: bool, len: usize| if b { len } else { 1 };
+    let (z, u, m, y) = (on(evolving, Z4C_FIELDS * points), 5 * cells, on(field, 4 * points), on(table, cells));
+    [z, z, z, u, u, m, m, y, y]
 }
 
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
 struct Work {
-    /// The rates of the fluid, the face fluxes, the vertex quantities, the cells' stress-energy, D and ρ.
+    /// The rates of the fluid, the face fluxes, the vertex quantities, the stress-energy of the cells and of the points (one value on a fixed
+    /// spacetime), D and ρ.
     k: CudaSlice<f64>,
     faces: CudaSlice<f64>,
     vert: CudaSlice<f64>,
     cs: CudaSlice<f64>,
+    stress: CudaSlice<f64>,
     dens: CudaSlice<f64>,
     /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
@@ -426,6 +461,9 @@ struct Work {
     rows: CudaSlice<f64>,
     planes: CudaSlice<f64>,
     mhd: Option<MhdWork>,
+    /// Lent to the box that steps ([`FBox::work`]), and that box; with RAM expansion the pool lends instead and these stay placeholders.
+    lent: [CudaSlice<f64>; LENT],
+    lent_to: Option<(usize, usize)>,
     /// With a table: d(D Y_e)/dt and the D Y_e face fluxes (one-value placeholders otherwise).
     kye: CudaSlice<f64>,
     faces_ye: CudaSlice<f64>,
@@ -498,8 +536,10 @@ pub struct GpuFluidTree {
     m1: Option<(CudaSlice<f64>, i32)>,
     m1_left: CudaSlice<f64>,
     m1_fallbacks: CudaSlice<i32>,
-    /// With RAM expansion (`[device] ram_expansion = "auto"`): the tiers and the pool (None without RAM expansion).
+    /// With RAM expansion (`[device] ram_expansion = true`): the tiers and the pool (None without RAM expansion).
     tiers: Option<Tiers>,
+    /// The list of its step, as long as the boxes and the physics stay.
+    list: Option<Plan>,
 }
 
 /// A finest box's state after one of its fine steps, kept on the device for the failure snapshot.
@@ -511,27 +551,9 @@ struct RingCopy {
     h: f64,
     n: usize,
     nc: usize,
-    /// The spacetime with its source fields, field-major (None: Cowling).
+    /// The spacetime, field-major (None: Cowling).
     z: Option<CudaSlice<f64>>,
     u: CudaSlice<f64>,
-}
-
-/// The spacetime state with the source fields (zero) after the Z4c fields of every point.
-fn with_sources(raw: &[f64]) -> Vec<f64> {
-    let mut pm = vec![0.0; raw.len() / Z4C_FIELDS * NF];
-    for (p, row) in raw.chunks_exact(Z4C_FIELDS).enumerate() {
-        pm[p * NF..p * NF + Z4C_FIELDS].copy_from_slice(row);
-    }
-    pm
-}
-
-/// The Z4c fields of a point-major state with source fields.
-fn without_sources(all: &[f64]) -> Vec<f64> {
-    all.chunks_exact(NF).flat_map(|c| c[..Z4C_FIELDS].to_vec()).collect()
-}
-
-fn flat(v: &[[f64; 5]]) -> Vec<f64> {
-    v.iter().flatten().copied().collect()
 }
 
 fn chunk(v: &[f64]) -> Vec<[f64; 5]> {
@@ -596,8 +618,8 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 
 impl GpuFluidTree {
     /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, without RAM expansion.
-    pub fn new(ft: &FluidTree) -> numerical_relativity::Result<Self> {
-        Self::new_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn new(ft: &FluidTree) -> roemer_core::Result<Self> {
+        Self::new_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn new_s(ft: &FluidTree) -> Result<Self, String> {
@@ -621,12 +643,12 @@ impl GpuFluidTree {
     pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
         let g0 = &ft.tree.levels[0][0].grid;
-        // the root's spacetime first: the Z4c kernels with the source fields are compiled once, the other boxes are
+        // the root's spacetime first: the Z4c kernels are compiled once, the other boxes are
         // its siblings on its stream
         let (gpu, root_space) = if ft.cowling {
             (Gpu::new()?, None)
         } else {
-            let mut z = GpuZ4c::with_matter(g0.n(), g0.h(), &with_sources(g0.raw()), Storage::Rk4, &SourceFields)?;
+            let mut z = GpuZ4c::of_star(g0.n(), g0.h(), g0.raw(), Storage::StateOnly)?;
             z.set_radpower(g0.radpower())?;
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
@@ -658,6 +680,7 @@ impl GpuFluidTree {
             faces: s.alloc_zeros::<f64>(1).map_err(err)?,
             vert: s.alloc_zeros::<f64>(1).map_err(err)?,
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
+            stress: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
             fp: s.alloc_zeros::<f64>(17).map_err(err)?,
             flag: s.alloc_zeros::<i32>(7).map_err(err)?,
@@ -678,6 +701,8 @@ impl GpuFluidTree {
                 }),
                 None => None,
             },
+            lent: (0..LENT).map(|_| s.alloc_zeros::<f64>(1).map_err(err)).collect::<Result<Vec<_>, _>>()?.try_into().ok().expect("as many as asked for"),
+            lent_to: None,
             kye: s.alloc_zeros::<f64>(1).map_err(err)?,
             faces_ye: s.alloc_zeros::<f64>(1).map_err(err)?,
             kap: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -688,7 +713,7 @@ impl GpuFluidTree {
             rad2: s.alloc_zeros::<f64>(1).map_err(err)?,
         };
         let m1 = match &ft.m1 {
-            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == numerical_relativity::hydro::m1::ClosureKind::Eddington) as i32)),
+            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == roemer_core::hydro::m1::ClosureKind::Eddington) as i32)),
             None => None,
         };
         let leak = match &ft.leakage {
@@ -725,8 +750,8 @@ impl GpuFluidTree {
             fail_ring_copies: false,
             tab: f0.eos.is_tabulated(),
             prolong_mode: match f0.prolongation {
-                numerical_relativity::hydro::fluid_cells::Prolongation::Minmod => 0,
-                numerical_relativity::hydro::fluid_cells::Prolongation::Mc => 1,
+                roemer_core::hydro::fluid_cells::Prolongation::Minmod => 0,
+                roemer_core::hydro::fluid_cells::Prolongation::Mc => 1,
             },
             _table: table,
             leak,
@@ -734,6 +759,7 @@ impl GpuFluidTree {
             m1_left: s.alloc_zeros::<f64>(5).map_err(err)?,
             m1_fallbacks: s.alloc_zeros::<i32>(2).map_err(err)?,
             tiers: None,
+            list: None,
         };
         let (bytes, shared) = residency::fluid_bytes(&Self::layout(ft), &Self::physics(ft));
         me.tiers = tiers::decide(&me.gpu, &mem, &bytes, shared)?;
@@ -783,12 +809,6 @@ impl GpuFluidTree {
     fn adopt(&mut self, l: usize, i: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_mut() {
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.adopt(f.len());
-                t.take_back(f)?;
-            }
-        }
         for f in b.window_fields() {
             if f.is_none() {
                 *f = Some(t.placeholder()?);
@@ -864,66 +884,56 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// With RAM expansion: the work arrays of box (l, i)'s step lent from the pool (the Runge–Kutta states of its spacetime,
-    /// fluid, field and D Y_e, the spacetime's right-hand side, the leakage's second buffer).
-    fn lend_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
-        let (tab, leak) = (self.tab, self.leak.is_some());
+    /// The work arrays of box (l, i)'s step: from the pool with RAM expansion, else the one set there is, by an exchange of handles.
+    fn lend_work(&mut self, l: usize, i: usize) -> Result<(), String> {
         let b = &mut self.boxes[l][i];
-        let cells = b.cells();
-        if let Some(sp) = b.space.as_mut() {
-            let len = NF * sp.z.n * sp.z.n * sp.z.n;
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.lend(f, len)?;
-            }
+        let Some(t) = self.tiers.as_mut() else {
+            // (after a step that stopped halfway another box may still have them)
+            self.take_back_work();
+            self.exchange_work(l, i);
+            self.w.lent_to = Some((l, i));
+            return Ok(());
+        };
+        let (points, cells) = (b.points(), b.cells());
+        let lengths = work_lengths(points, cells, b.space.is_some(), b.mag.is_some(), self.tab);
+        for (f, len) in b.work().into_iter().zip(lengths).filter(|(_, len)| *len > 1) {
+            t.lend(f.expect("an array of the run's physics"), len)?;
         }
-        for f in [&mut b.u0, &mut b.u1] {
-            t.lend(f, 5 * cells)?;
-        }
-        if let Some(mb) = b.mag.as_mut() {
-            let len = mb.mag.len();
-            for f in [&mut mb.m0, &mut mb.m1] {
-                t.lend(f, len)?;
-            }
-        }
-        if tab {
-            for f in [&mut b.y0, &mut b.y1] {
-                t.lend(f, cells)?;
-            }
-        }
-        if leak {
+        if self.leak.is_some() {
             t.lend(&mut b.tau2, 6 * cells)?;
         }
         Ok(())
     }
 
-    /// With RAM expansion: the work arrays of box (l, i)'s step back to the pool.
-    fn take_back_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
-        let (tab, leak) = (self.tab, self.leak.is_some());
+    /// The work arrays of box (l, i)'s step go back.
+    fn return_work(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else {
+            self.take_back_work();
+            return Ok(());
+        };
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_mut() {
-            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
-                t.take_back(f)?;
-            }
-        }
-        for f in [&mut b.u0, &mut b.u1] {
+        for f in b.work().into_iter().flatten().filter(|f| f.len() > 1) {
             t.take_back(f)?;
         }
-        if let Some(mb) = b.mag.as_mut() {
-            for f in [&mut mb.m0, &mut mb.m1] {
-                t.take_back(f)?;
-            }
-        }
-        if tab {
-            for f in [&mut b.y0, &mut b.y1] {
-                t.take_back(f)?;
-            }
-        }
-        if leak {
+        if self.leak.is_some() {
             t.take_back(&mut b.tau2)?;
         }
         Ok(())
+    }
+
+    /// The one set of work arrays back from the box that has it, if any.
+    fn take_back_work(&mut self) {
+        if let Some((l, i)) = self.w.lent_to.take() {
+            self.exchange_work(l, i);
+        }
+    }
+
+    fn exchange_work(&mut self, l: usize, i: usize) {
+        for (f, own) in self.boxes[l][i].work().into_iter().zip(&mut self.w.lent) {
+            if let Some(f) = f {
+                std::mem::swap(f, own);
+            }
+        }
     }
 
     /// With RAM expansion: the plan for `ft`'s layout. Every persistent slot goes back to the pool and comes onto the card
@@ -989,6 +999,11 @@ impl GpuFluidTree {
         r
     }
 
+    /// The arrays of the fluid's state in this run.
+    fn kept(&self) -> Vec<Kept> {
+        FluidPhysics { mhd: self.k.mhd.is_some(), table: self.tab, leakage: self.leak.is_some(), m1: self.m1.is_some(), ..Default::default() }.kept()
+    }
+
     fn stream(&self) -> Arc<device::CudaStream> {
         self.gpu.stream.clone()
     }
@@ -1006,41 +1021,35 @@ impl GpuFluidTree {
         // written when used; `adopt`)
         let small = self.tiers.is_some();
         let alloc = |len: usize| s.alloc_zeros::<f64>(if small { 1 } else { len }).map_err(err);
+        // (what a box has only while it steps)
+        let lent = || s.alloc_zeros::<f64>(1).map_err(err);
         let pn = if l > 0 { ft.tree.levels[l - 1][nd.parent].grid.n() } else { 0 };
         let space = if self.cowling {
             None
         } else {
-            let storage = if small { Storage::StateOnly } else { Storage::Rk4 };
             let z = match space {
                 Some(z) => z,
-                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), &with_sources(nd.grid.raw()), storage)?,
+                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), nd.grid.raw(), Storage::StateOnly)?,
             };
-            let len = NF * n * n * n;
-            let older = if l > 0 { Some(alloc(NF * pn * pn * pn)?) } else { None };
-            Some(Space { z, z0: alloc(len)?, z1: alloc(len)?, old: None, new: None, older, has_older: false, stencil: None })
+            let older = if l > 0 { Some(alloc(Z4C_FIELDS * pn * pn * pn)?) } else { None };
+            Some(Space { z, z0: lent()?, z1: lent()?, old: None, new: None, older, has_older: false, stencil: None })
         };
         let slots = if small {
-            let (sp, mhd, tab, leak, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.leak.is_some(), self.m1.is_some());
+            let (sp, mhd, tab, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.m1.is_some());
             let (refined, reflux) = (l > 0, self.reflux);
             let (p, c) = (n * n * n, cells);
             let on = |b: bool, len: usize| if b { len } else { 0 };
             let metric = if self.cowling { Kind::Persistent } else { Kind::Window };
             let mut lens = [0usize; SLOTS];
-            lens[ZU] = on(sp, NF * p);
-            lens[ZOLDER] = on(sp && refined, NF * pn * pn * pn);
-            lens[FU] = 5 * c;
-            lens[FQ] = 5 * c;
+            lens[ZU] = on(sp, Z4C_FIELDS * p);
+            lens[ZOLDER] = on(sp && refined, Z4C_FIELDS * pn * pn * pn);
+            for k in self.kept() {
+                lens[slot_of(k)] = k.values(n);
+            }
             lens[MET] = MSZ * c;
             lens[VM] = on(mhd, VMSZ * p);
-            lens[MAG] = on(mhd, 4 * p);
-            lens[DYE] = on(tab, c);
-            lens[YE] = on(tab, c);
-            lens[LT] = on(tab, c);
-            lens[TAU] = on(leak, 6 * c);
-            lens[RAD] = on(m1, 15 * c);
-            lens[CHI] = on(m1, 3 * c);
-            lens[ZOLD] = on(sp, NF * p);
-            lens[ZNEW] = on(sp, NF * p);
+            lens[ZOLD] = on(sp, Z4C_FIELDS * p);
+            lens[ZNEW] = on(sp, Z4C_FIELDS * p);
             lens[UOLD] = 5 * c;
             lens[UNEW] = 5 * c;
             lens[MOLD] = on(mhd, 4 * p);
@@ -1076,8 +1085,8 @@ impl GpuFluidTree {
             u: alloc(5 * cells)?,
             q: alloc(5 * cells)?,
             met: alloc(MSZ * cells)?,
-            u0: alloc(5 * cells)?,
-            u1: alloc(5 * cells)?,
+            u0: lent()?,
+            u1: lent()?,
             u_old: None,
             u_new: None,
             own: None,
@@ -1086,15 +1095,15 @@ impl GpuFluidTree {
             up_on: false,
             mag: if self.k.mhd.is_some() {
                 let nv = 4 * n * n * n;
-                Some(MagBox { mag: alloc(nv)?, m0: alloc(nv)?, m1: alloc(nv)?, m_old: None, m_new: None, vm: alloc(VMSZ * n * n * n)? })
+                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m1: lent()?, m_old: None, m_new: None, vm: alloc(VMSZ * n * n * n)? })
             } else {
                 None
             },
             dye: alloc(yl)?,
             ye: alloc(yl)?,
             lt: alloc(yl)?,
-            y0: alloc(yl)?,
-            y1: alloc(yl)?,
+            y0: lent()?,
+            y1: lent()?,
             y_old: None,
             y_new: None,
             own_ye: None,
@@ -1115,8 +1124,8 @@ impl GpuFluidTree {
     /// Replace the GPU state by `ft`'s: every box's spacetime and time history, fluid, the time and the layout
     /// (the boxes of a level whose layout changed are made anew), the excision; the cells' metric from the
     /// spacetime (in a Cowling run the one the processor holds; otherwise it is recomputed before it is used).
-    pub fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
-        self.upload_from_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn upload_from(&mut self, ft: &FluidTree) -> roemer_core::Result<()> {
+        self.upload_from_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn upload_from_s(&mut self, ft: &FluidTree) -> Result<(), String> {
@@ -1124,6 +1133,7 @@ impl GpuFluidTree {
             // boxes about to be rebuilt may own host copies that a copy still uses (pinned copies are asynchronous)
             self.gpu.stream.synchronize().map_err(err)?;
         }
+        self.take_back_work();
         let s = self.stream();
         let root = &ft.tree.levels[0][0];
         if self.boxes[0][0].n != root.grid.n() || ft.tree.levels[0].len() != 1 {
@@ -1178,7 +1188,6 @@ impl GpuFluidTree {
                 if let Some(sp) = b.space.as_mut() {
                     sp.stencil = stencil;
                 }
-                uploaded += self.write_slot(l, i, FU, &flat(&fl.u))?;
                 let b = &mut self.boxes[l][i];
                 let mask = ft.covered_mask(l, i);
                 let cov: Vec<i32> = if mask.is_empty() { vec![0; b.cells()] } else { mask.iter().map(|&c| c as i32).collect() };
@@ -1187,27 +1196,12 @@ impl GpuFluidTree {
                 s.memcpy_htod(&comp, &mut b.comp).map_err(err)?;
                 b.acc = FluidBudget::default();
                 b.zero_first = None;
-                uploaded += self.write_slot(l, i, FQ, &flat(&fl.q))?;
-                if self.k.mhd.is_some() {
-                    uploaded += self.write_slot(l, i, MAG, &fl.mag)?;
-                }
-                if self.tab {
-                    uploaded += self.write_slot(l, i, DYE, &fl.dye)?;
-                    uploaded += self.write_slot(l, i, YE, &fl.ye)?;
-                    uploaded += self.write_slot(l, i, LT, &fl.temp)?;
-                }
-                if self.leak.is_some() {
-                    if fl.tau.len() != fl.u.len() {
-                        return Err(format!("box ({l}, {i}): the fluid has no optical depths (FluidTree::enable_leakage)"));
+                for k in self.kept() {
+                    let v = fl.kept(k);
+                    if v.len() != k.values(nd.grid.n()) {
+                        return Err(format!("box ({l}, {i}): the fluid has no {} (FluidTree::enable_leakage, enable_m1)", k.section()));
                     }
-                    uploaded += self.write_slot(l, i, TAU, &fl.tau.iter().flatten().copied().collect::<Vec<_>>())?;
-                }
-                if self.m1.is_some() {
-                    if fl.rad.len() != fl.u.len() {
-                        return Err(format!("box ({l}, {i}): the fluid has no radiation (FluidTree::enable_m1)"));
-                    }
-                    uploaded += self.write_slot(l, i, RAD, &fl.rad.iter().flatten().copied().collect::<Vec<_>>())?;
-                    uploaded += self.write_slot(l, i, CHI, &fl.chi.iter().flatten().copied().collect::<Vec<_>>())?;
+                    uploaded += self.write_slot(l, i, slot_of(k), v)?;
                 }
                 let b = &mut self.boxes[l][i];
                 b.own_on = false;
@@ -1218,18 +1212,18 @@ impl GpuFluidTree {
                 match b.space.is_some() {
                     true if self.tiers.is_none() => {
                         let sp = b.space.as_mut().unwrap();
-                        sp.z.upload_state(&with_sources(nd.grid.raw()))?;
+                        sp.z.upload_state(nd.grid.raw())?;
                         sp.has_older = false;
                         if let Some(o) = ft.tree.older(l, i) {
-                            s.memcpy_htod(&to_field_major(&with_sources(o), NF), sp.older.as_mut().unwrap()).map_err(err)?;
+                            s.memcpy_htod(&to_field_major(o, Z4C_FIELDS), sp.older.as_mut().unwrap()).map_err(err)?;
                             sp.has_older = true;
                         }
                     }
                     true => {
-                        uploaded += self.write_slot(l, i, ZU, &to_field_major(&with_sources(nd.grid.raw()), NF))?;
+                        uploaded += self.write_slot(l, i, ZU, &to_field_major(nd.grid.raw(), Z4C_FIELDS))?;
                         let older = ft.tree.older(l, i);
                         if let Some(o) = older {
-                            uploaded += self.write_slot(l, i, ZOLDER, &to_field_major(&with_sources(o), NF))?;
+                            uploaded += self.write_slot(l, i, ZOLDER, &to_field_major(o, Z4C_FIELDS))?;
                         } else if l > 0 {
                             self.boxes[l][i].slots[ZOLDER].forget();
                         }
@@ -1265,11 +1259,16 @@ impl GpuFluidTree {
         let yc = if self.tab { max_cells } else { 1 };
         let kc = if self.leak.is_some() { 6 * max_cells } else { 1 };
         let mc = if self.m1.is_some() { max_cells } else { 1 };
+        let lengths = match self.tiers {
+            Some(_) => [1; LENT],
+            None => work_lengths(max_pts, max_cells, !self.cowling, w.mhd.is_some(), self.tab),
+        };
         for (buf, len) in [
             (&mut w.k, 5 * max_cells),
             (&mut w.faces, 15 * max_cells),
             (&mut w.vert, VSZ * max_pts),
-            (&mut w.cs, 11 * max_cells),
+            (&mut w.cs, STRESS * max_cells),
+            (&mut w.stress, if self.cowling { 1 } else { STRESS * max_pts }),
             (&mut w.dens, 2 * max_cells),
             (&mut w.dm, max_cells),
             (&mut w.rows, 2 * PATHS * max_nc * max_nc),
@@ -1282,7 +1281,10 @@ impl GpuFluidTree {
             (&mut w.rf, 45 * mc),
             (&mut w.star, 15 * mc),
             (&mut w.rad2, 15 * mc),
-        ] {
+        ]
+        .into_iter()
+        .chain(w.lent.iter_mut().zip(lengths))
+        {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
             }
@@ -1321,8 +1323,8 @@ impl GpuFluidTree {
     /// (on the processor it is recomputed from the spacetime before it is next used; Cowling: it does not change),
     /// except with neutrinos or a magnetic field, whose observers on the processor read it: then it is the metric
     /// of the downloaded spacetime.
-    pub fn download_into(&self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
-        self.download_into_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn download_into(&self, ft: &mut FluidTree) -> roemer_core::Result<()> {
+        self.download_into_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn download_into_s(&self, ft: &mut FluidTree) -> Result<(), String> {
@@ -1331,15 +1333,14 @@ impl GpuFluidTree {
             for (i, b) in level.iter().enumerate() {
                 assert_eq!((ft.tree.levels[l][i].grid.n(), ft.tree.levels[l][i].origin), (b.n, b.origin), "box ({l}, {i}): the layouts differ");
                 if let Some(sp) = &b.space {
-                    let mut all = vec![0.0; NF * b.points()];
+                    let raw = ft.tree.levels[l][i].grid.raw_mut();
                     if b.slots.is_empty() {
-                        sp.z.download_state(&mut all)?;
+                        sp.z.download_state(raw)?;
                     } else {
-                        all = to_point_major(&b.read(&self.gpu, ZU)?, NF);
+                        raw.copy_from_slice(&to_point_major(&b.read(&self.gpu, ZU)?, Z4C_FIELDS));
                     }
-                    ft.tree.levels[l][i].grid.raw_mut().copy_from_slice(&without_sources(&all));
                     let older = match (&sp.older, sp.has_older) {
-                        (Some(_), true) => Some(without_sources(&to_point_major(&b.read(&self.gpu, ZOLDER)?, NF))),
+                        (Some(_), true) => Some(to_point_major(&b.read(&self.gpu, ZOLDER)?, Z4C_FIELDS)),
                         _ => None,
                     };
                     ft.tree.set_older(l, i, older);
@@ -1348,38 +1349,17 @@ impl GpuFluidTree {
                     ft.tree.set_older(l, i, None);
                 }
                 let f = &mut ft.fluids[l][i];
-                f.u = chunk(&b.read(&self.gpu, FU)?);
-                f.q = chunk(&b.read(&self.gpu, FQ)?);
-                if self.tab {
-                    f.dye = b.read(&self.gpu, DYE)?;
-                    f.ye = b.read(&self.gpu, YE)?;
-                    f.temp = b.read(&self.gpu, LT)?;
-                }
-                if self.leak.is_some() {
-                    f.tau = b.read(&self.gpu, TAU)?.chunks_exact(6).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    // the cells' metric of this state, for the processor's observers of the neutrinos (the
-                    // `neutrinos` observer reads it; before 0.10's port it refreshed it itself)
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
-                }
-                if self.m1.is_some() {
-                    f.rad = b.read(&self.gpu, RAD)?.chunks_exact(15).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    f.chi = b.read(&self.gpu, CHI)?.chunks_exact(3).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    // the cells' metric of this state (the `neutrinos` observer's spheres and the `fields` observer's
-                    // radiation read it)
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
+                for k in self.kept() {
+                    f.make_room(k);
+                    f.kept_mut(k).copy_from_slice(&b.read(&self.gpu, slot_of(k))?);
                 }
                 f.excised = self.excised;
+                // the cells' metric and field of this state, for the processor's observers of the neutrinos and of the
+                // magnetic field (the same operations as the GPU's, so the same bits)
+                if (self.leak.is_some() || self.m1.is_some() || b.mag.is_some()) && b.space.is_some() {
+                    f.refresh_metric(&ft.tree.levels[l][i].grid);
+                }
                 if b.mag.is_some() {
-                    // the magnetic state, and on the processor the cells' metric and field of this state (the
-                    // `magnetic` observer reads them; the same operations as the GPU's, so the same bits)
-                    f.mag = b.read(&self.gpu, MAG)?;
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
                     f.refresh_fields();
                 }
             }
@@ -1401,8 +1381,8 @@ impl GpuFluidTree {
     }
 
     /// Copy D and ρ of every cell into `ft` (`u[·][0]`, `q[·][0]`; nothing else).
-    pub fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
-        self.download_density_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn download_density(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
+        self.download_density_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn download_density_s(&mut self, ft: &mut FluidTree) -> Result<(), String> {
@@ -1505,18 +1485,18 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// The ring's states, downloaded (oldest first; the spacetime without the source fields, no primitives).
+    /// The ring's states, downloaded (oldest first; no primitives).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::hydro::failure::BoxState>, String> {
+    pub fn failure_ring(&self) -> Result<Vec<roemer_core::hydro::failure::BoxState>, String> {
         let s = self.stream();
         let mut v = Vec::new();
         for e in &self.ring {
             let z = match &e.z {
-                Some(z) => without_sources(&to_point_major(&s.clone_dtoh(z).map_err(err)?, NF)),
+                Some(z) => to_point_major(&s.clone_dtoh(z).map_err(err)?, Z4C_FIELDS),
                 None => vec![f64::NAN; Z4C_FIELDS * e.n * e.n * e.n],
             };
             let u = chunk(&s.clone_dtoh(&e.u).map_err(err)?);
-            v.push(numerical_relativity::hydro::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
+            v.push(roemer_core::hydro::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
         }
         Ok(v)
     }
@@ -1538,17 +1518,17 @@ impl GpuFluidTree {
     }
 
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step` (a failure in a box
-    /// names it: `numerical_relativity::Error::in_box`).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    /// names it: `roemer_core::Error::in_box`).
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
-        self.advance(0, 0, dt, 0.0, 0.0)?;
+        self.step_by_list(dt)?;
         // the boxes' budgets into the run's, in (level, index) order (FluidTree's collect_budget)
         let t = self.t;
         for b in self.boxes.iter_mut().flatten() {
             let mut acc = std::mem::take(&mut b.acc);
             acc.first_zero_flux = b.zero_first.take().map(|k| {
                 let n3 = b.cells();
-                let x = numerical_relativity::hydro::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
+                let x = roemer_core::hydro::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
                 [t, x[0], x[1], x[2]]
             });
             self.budget.add(&acc);
@@ -1563,13 +1543,6 @@ impl GpuFluidTree {
         }
         self.t += dt;
         Ok(())
-    }
-
-    fn children(&self, l: usize, i: usize) -> Vec<usize> {
-        match self.boxes.get(l + 1) {
-            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
-            None => Vec::new(),
-        }
     }
 
     /// The recovery's flags after a step of box (l, i): a failed recovery inside the matter is an error (the first
@@ -1603,9 +1576,8 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// The stage rates of box (l, i), as `FluidTree`'s `rates`: unless Cowling the cells' metric from the current
-    /// spacetime; the primitives (into q), the face fluxes (into the shared `faces`), the fluid's rates (into the
-    /// shared `k`); unless Cowling the stress-energy into the source fields and Z4c's right-hand side (into z.r; on
+    /// The stage rates of box (l, i), as `FluidTree`'s `rates`, on the cells' metric as it is: the primitives (into q), the face fluxes (into the shared `faces`), the fluid's rates (into the
+    /// shared `k`); unless Cowling the stress-energy (into the shared `stress`) and Z4c's right-hand side (into z.r; on
     /// refined boxes the interior only: their band is filled from the parent after the stage). `dt` the box's step
     /// (the positivity limiter's Δt/h).
     fn rates(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
@@ -1617,9 +1589,6 @@ impl GpuFluidTree {
         let b = &mut self.boxes[l][i];
         let (nc, cells, h, gamma) = (b.nc as i32, b.cells(), b.h, self.gamma);
         let (ghost, (rec, riemann, pp), lambda) = (b.ghost as i32, self.scheme, dt / b.h);
-        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
-            cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-        }
         let [ox, oy, oz] = b.origin;
         let tab = self.tab as i32;
         let mut kb = s.launch_builder(&k.to_prim);
@@ -1645,21 +1614,19 @@ impl GpuFluidTree {
                 kb.arg(&b.rad).arg(&b.chi).arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
                 unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             }
-            let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
-            kb.arg(&w.cs).arg(&mut sp.z.u).arg(&nc).arg(&src);
+            kb.arg(&w.cs).arg(&mut w.stress).arg(&nc);
             unsafe { kb.launch(blocks(b.n * b.n * b.n)) }.map_err(err)?;
             if l == 0 {
-                sp.z.rhs(&self.params, self.eps_ko)?;
+                sp.z.rhs_of_star(&self.params, self.eps_ko, &w.stress)?;
             } else {
-                sp.z.rhs_interior(&self.params, self.eps_ko)?;
+                sp.z.rhs_interior_of_star(&self.params, self.eps_ko, &w.stress)?;
             }
         }
         Ok(())
     }
 
-    /// `rates` with the magnetic field, as `CellFluid::rhs_mhd`: unless Cowling the cells' and the
-    /// points' metric from the current spacetime; the face and cell fields of the stage's magnetic state, the
+    /// `rates` with the magnetic field, as `CellFluid::rhs_mhd`, on the cells' and the points' metric as they are: the face and cell fields of the stage's magnetic state, the
     /// primitives, the faces with the field (fluxes into `faces`, the rest into the face data), the rates of the
     /// conserved variables (into `k`) and of the magnetic state (into `kmag`: the electric fields at the edges, then
     /// the gauge at the vertices); unless Cowling the stress-energy with the field and Z4c's right-hand side.
@@ -1671,10 +1638,6 @@ impl GpuFluidTree {
         let b = &mut self.boxes[l][i];
         let (nc, cells, h, gamma) = (b.nc as i32, b.cells(), b.h, self.gamma);
         let (ghost, (rec, _, pp), lambda) = (b.ghost as i32, self.scheme, dt / b.h);
-        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
-            cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-            vertex_metric(&s, mk, &w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
-        }
         fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
         let [ox, oy, oz] = b.origin;
         let tab = self.tab as i32;
@@ -1713,33 +1676,58 @@ impl GpuFluidTree {
                 kb.arg(&b.rad).arg(&b.chi).arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
                 unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             }
-            let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
-            kb.arg(&w.cs).arg(&mut sp.z.u).arg(&nc).arg(&src);
+            kb.arg(&w.cs).arg(&mut w.stress).arg(&nc);
             unsafe { kb.launch(blocks(b.n * b.n * b.n)) }.map_err(err)?;
             if l == 0 {
-                sp.z.rhs(&self.params, self.eps_ko)?;
+                sp.z.rhs_of_star(&self.params, self.eps_ko, &w.stress)?;
             } else {
-                sp.z.rhs_interior(&self.params, self.eps_ko)?;
+                sp.z.rhs_interior_of_star(&self.params, self.eps_ko, &w.stress)?;
             }
         }
         Ok(())
     }
 
-    /// Box (l, i)'s band (unless Cowling) and ghost cells from its parent at parent-step fraction `sp` (its
-    /// ghost cells only with `band` false), as `FluidTree`'s `fill` and `fill_ghosts`.
-    fn fill(&mut self, l: usize, i: usize, sp: f64, band: bool, ends: bool) -> Result<(), String> {
+    /// The metric of box (l, i)'s cells, and with a field of its points, from its spacetime as it is.
+    fn take_metric(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let s = self.stream();
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = b.space.as_ref() {
+            cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
+            if let Some(mk) = self.k.mhd.as_ref() {
+                vertex_metric(&s, mk, &self.w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The band of box (l, i)'s spacetime from its parent at the fraction `sp` of the parent's step.
+    fn band(&mut self, l: usize, i: usize, sp: f64) -> Result<(), String> {
+        let (lo, hi) = self.boxes.split_at_mut(l);
+        let c = &mut hi[0][i];
+        let p = &lo[l - 1][c.parent];
+        if let (Some(cs), Some(ps), Some((f_fill, _))) = (c.space.as_mut(), p.space.as_ref(), self.k.band.as_ref()) {
+            let older = (cs.older.as_ref().unwrap(), cs.has_older);
+            fill_band(f_fill, &mut cs.z, ps.old.as_ref().unwrap(), ps.new.as_ref().unwrap(), older, p.n, cs.stencil.as_ref().unwrap(), sp)?;
+        }
+        Ok(())
+    }
+
+    /// What follows the last stage in box (l, i)'s spacetime.
+    fn end_spacetime(&mut self, l: usize, i: usize) -> Result<(), String> {
+        match self.boxes[l][i].space.as_mut() {
+            Some(sp) => sp.z.end_step(&self.params),
+            None => Ok(()),
+        }
+    }
+
+    /// Box (l, i)'s ghost cells from its parent at the fraction `sp` of the parent's step, as `FluidTree`'s `fill_ghosts`; the MC
+    /// prolongation takes the cells' metric as it is.
+    fn fill_cells(&mut self, l: usize, i: usize, sp: f64) -> Result<(), String> {
         let s = self.stream();
         let (lo, hi) = self.boxes.split_at_mut(l);
         let c = &mut hi[0][i];
         let p = &lo[l - 1][c.parent];
-        if let (true, Some(cs), Some(ps), Some((f_fill, _))) = (band, c.space.as_mut(), p.space.as_ref(), self.k.band.as_ref()) {
-            let older = (cs.older.as_ref().unwrap(), cs.has_older);
-            fill_band(f_fill, &mut cs.z, ps.old.as_ref().unwrap(), ps.new.as_ref().unwrap(), older, p.n, cs.stencil.as_ref().unwrap(), sp)?;
-            if ends {
-                cs.z.end_step(&self.params)?;
-            }
-        }
         let (w_old, w_new) = (1.0 - sp, sp);
         let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
         let off = c.off.map(|v| v as i32);
@@ -1769,14 +1757,6 @@ impl GpuFluidTree {
             // the parent's value (mode 2), and where that has none either to minmod again: solver::prolong_fallback
             let [ox, oy, oz] = c.origin;
             let (h, tab) = (c.h, self.tab as i32);
-            // the cells' metric of the state just filled (FluidTree::metric_for_fill; the stage or the recovery after
-            // this takes it: `rates`, `rk3_box`)
-            if let Some(sp) = &c.space {
-                cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, c.n, c.h, &mut c.met)?;
-                if let Some(mk) = self.k.mhd.as_ref() {
-                    vertex_metric(&s, mk, &self.w.vert, c.n, &mut c.mag.as_mut().unwrap().vm)?;
-                }
-            }
             if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_mut()) {
                 fields(&s, mk, c, &mut mw.bt, &mut mw.bc)?;
             }
@@ -1809,130 +1789,129 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// One TVD RK3 step of box (l, i) covering parent times s0 .. s0 + ds (refined boxes), as `FluidTree`'s
-    /// `rk3_box`: band and ghosts filled from the parent after every stage, the face fluxes of every stage added
-    /// to the registers that are on, then the cells' metric and the primitives of the new state.
-    fn rk3_box(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
+    /// Remember box (l, i)'s values at the start of the stages.
+    fn begin(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
-        // the ghosts at the start of the step (the parent may have been corrected since the last fill)
-        if l > 0 {
-            self.fill(l, i, s0, false, false)?;
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = b.space.as_mut() {
+            s.memcpy_dtod(&sp.z.u, &mut sp.z0).map_err(err)?;
         }
-        {
-            let b = &mut self.boxes[l][i];
-            if let Some(sp) = b.space.as_mut() {
-                s.memcpy_dtod(&sp.z.u, &mut sp.z0).map_err(err)?;
-            }
-            s.memcpy_dtod(&b.u, &mut b.u0).map_err(err)?;
-            if let Some(mb) = b.mag.as_mut() {
-                s.memcpy_dtod(&mb.mag, &mut mb.m0).map_err(err)?;
-            }
-            if self.tab {
-                s.memcpy_dtod(&b.dye, &mut b.y0).map_err(err)?;
+        s.memcpy_dtod(&b.u, &mut b.u0).map_err(err)?;
+        if let Some(mb) = b.mag.as_mut() {
+            s.memcpy_dtod(&mb.mag, &mut mb.m0).map_err(err)?;
+        }
+        if self.tab {
+            s.memcpy_dtod(&b.dye, &mut b.y0).map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// Remember box (l, i)'s values of the stage that begins (the first stage's are those of [`Self::begin`]).
+    fn keep_stage(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let s = self.stream();
+        let b = &mut self.boxes[l][i];
+        s.memcpy_dtod(&b.u, &mut b.u1).map_err(err)?;
+        if let Some(mb) = b.mag.as_mut() {
+            s.memcpy_dtod(&mb.mag, &mut mb.m1).map_err(err)?;
+        }
+        if self.tab {
+            s.memcpy_dtod(&b.dye, &mut b.y1).map_err(err)?;
+        }
+        if let Some(sp) = b.space.as_mut() {
+            s.memcpy_dtod(&sp.z.u, &mut sp.z1).map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// The fluxes of a stage of box (l, i) into the registers that are on, with `weight`, and from the coarsest box what flows out.
+    fn add_fluxes(&mut self, l: usize, i: usize, weight: f64) -> Result<(), String> {
+        let s = self.stream();
+        if l == 0 {
+            // the rest mass through level 0's outer faces (fluid_budget::boundary_rows)
+            let b = &self.boxes[l][i];
+            let (nc, ghost, m) = (b.nc as i32, b.ghost as i32, b.nc - 2 * b.ghost);
+            let mut kb = s.launch_builder(&self.k.boundary_rows);
+            kb.arg(&self.w.faces).arg(&mut self.w.rows).arg(&nc).arg(&ghost);
+            unsafe { kb.launch(blocks(6 * m)) }.map_err(err)?;
+            let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
+            self.budget.outflow += roemer_core::hydro::fluid_budget::stage_outflow(&rows, weight, b.h);
+        }
+        let (k, w) = (&self.k, &self.w);
+        let b = &mut self.boxes[l][i];
+        let rlen = 15 * b.cells() as i64;
+        for (reg, on) in [(&mut b.own, b.own_on), (&mut b.up, b.up_on)] {
+            if on {
+                let mut kb = s.launch_builder(&k.acc);
+                kb.arg(reg.as_mut().unwrap()).arg(&w.faces).arg(&weight).arg(&rlen);
+                unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
             }
         }
-        let tab = self.tab;
-        let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
-        // (a, b, c) of u ← a·u0 + b·u_stage + c·dt·rate, and the parent-step fraction of the stage's end
-        let stages = [(1.0, 0.0, dt, 1.0), (0.75, 0.25, 0.25 * dt, 0.5), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt, 1.0)];
-        for (stage, &(a, bw, c, frac)) in stages.iter().enumerate() {
-            self.rates(l, i, dt)?;
-            if l == 0 {
-                // the rest mass through level 0's outer faces (FluidTree's rk3_box, fluid_budget::boundary_rows)
-                let b = &self.boxes[l][i];
-                let (nc, ghost, m) = (b.nc as i32, b.ghost as i32, b.nc - 2 * b.ghost);
-                let mut kb = s.launch_builder(&self.k.boundary_rows);
-                kb.arg(&self.w.faces).arg(&mut self.w.rows).arg(&nc).arg(&ghost);
-                unsafe { kb.launch(blocks(6 * m)) }.map_err(err)?;
-                let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
-                self.budget.outflow += numerical_relativity::hydro::fluid_budget::stage_outflow(&rows, weights[stage], b.h);
-            }
-            let (k, w) = (&self.k, &self.w);
-            let b = &mut self.boxes[l][i];
-            let rlen = 15 * b.cells() as i64;
-            for (reg, on) in [(&mut b.own, b.own_on), (&mut b.up, b.up_on)] {
+        if self.tab {
+            let ylen = 3 * b.cells() as i64;
+            for (reg, on) in [(&mut b.own_ye, b.own_on), (&mut b.up_ye, b.up_on)] {
                 if on {
                     let mut kb = s.launch_builder(&k.acc);
-                    kb.arg(reg.as_mut().unwrap()).arg(&w.faces).arg(&weights[stage]).arg(&rlen);
-                    unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
+                    kb.arg(reg.as_mut().unwrap()).arg(&w.faces_ye).arg(&weight).arg(&ylen);
+                    unsafe { kb.launch(blocks(ylen as usize)) }.map_err(err)?;
                 }
             }
-            if tab {
-                let ylen = 3 * b.cells() as i64;
-                for (reg, on) in [(&mut b.own_ye, b.own_on), (&mut b.up_ye, b.up_on)] {
-                    if on {
-                        let mut kb = s.launch_builder(&k.acc);
-                        kb.arg(reg.as_mut().unwrap()).arg(&w.faces_ye).arg(&weights[stage]).arg(&ylen);
-                        unsafe { kb.launch(blocks(ylen as usize)) }.map_err(err)?;
-                    }
-                }
-            }
-            if let Some(sp) = b.space.as_mut() {
-                let zlen = NF * b.n * b.n * b.n;
-                // stage 0 combines u0 with itself (weight 0), as the processor does
-                let y = if stage == 0 { &sp.z0 } else { &sp.z1 };
-                lin(&s, &k.lin, &mut sp.z.u, &sp.z0, a, y, bw, &sp.z.r, c, zlen)?;
-            }
-            let flen = 5 * b.cells();
-            let y = if stage == 0 { &b.u0 } else { &b.u1 };
-            lin(&s, &k.lin, &mut b.u, &b.u0, a, y, bw, &w.k, c, flen)?;
-            if let (Some(mb), Some(mw)) = (b.mag.as_mut(), w.mhd.as_ref()) {
-                let mlen = 4 * b.n * b.n * b.n;
-                let y = if stage == 0 { &mb.m0 } else { &mb.m1 };
-                lin(&s, &k.lin, &mut mb.mag, &mb.m0, a, y, bw, &mw.kmag, c, mlen)?;
-            }
-            if tab {
-                let yy = if stage == 0 { &b.y0 } else { &b.y1 };
-                let cells = b.cells();
-                lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
-            }
-            if l > 0 {
-                self.fill(l, i, s0 + frac * ds, true, stage == 2)?;
-            } else if let Some(sp) = self.boxes[l][i].space.as_mut().filter(|_| stage == 2) {
-                sp.z.end_step(&self.params)?;
-            }
-            if let (true, Some(mk), Some(mw)) = (l == 0, self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
-                // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
-                // +z, then −x, −y, −z, one launch each (in stream order)
-                if mw.outer != numerical_relativity::hydro::mhd::OuterPotential::Fixed {
-                    let gradient = (mw.outer == numerical_relativity::hydro::mhd::OuterPotential::Gradient) as i32;
-                    let b = &mut self.boxes[l][i];
-                    let mb = b.mag.as_mut().unwrap();
-                    let (nc, g) = (b.nc as i32, b.ghost as i32);
-                    let face = 4 * b.n * b.n;
-                    for m in 1..=g {
-                        for side in 0..2i32 {
-                            for ax in 0..3i32 {
-                                let mut kb = s.launch_builder(&mk.extrapolate);
-                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax).arg(&gradient);
-                                unsafe { kb.launch(blocks(face)) }.map_err(err)?;
-                            }
+        }
+        Ok(())
+    }
+
+    /// Box (l, i)'s values after `stage` of a step of `dt`: a·(those before the step) + b·(the stage's) + c·(its rates).
+    fn combine(&mut self, l: usize, i: usize, stage: usize, dt: f64) -> Result<(), String> {
+        let s = self.stream();
+        let (a, bw, c) = matter::mean(stage, dt);
+        let (k, w) = (&self.k, &self.w);
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = b.space.as_mut() {
+            let zlen = Z4C_FIELDS * b.n * b.n * b.n;
+            // stage 0 combines u0 with itself (weight 0), as the processor does
+            let y = if stage == 0 { &sp.z0 } else { &sp.z1 };
+            lin(&s, &k.lin, &mut sp.z.u, &sp.z0, a, y, bw, &sp.z.r, c, zlen)?;
+        }
+        let flen = 5 * b.cells();
+        let y = if stage == 0 { &b.u0 } else { &b.u1 };
+        lin(&s, &k.lin, &mut b.u, &b.u0, a, y, bw, &w.k, c, flen)?;
+        if let (Some(mb), Some(mw)) = (b.mag.as_mut(), w.mhd.as_ref()) {
+            let mlen = 4 * b.n * b.n * b.n;
+            let y = if stage == 0 { &mb.m0 } else { &mb.m1 };
+            lin(&s, &k.lin, &mut mb.mag, &mb.m0, a, y, bw, &mw.kmag, c, mlen)?;
+        }
+        if self.tab {
+            let yy = if stage == 0 { &b.y0 } else { &b.y1 };
+            let cells = b.cells();
+            lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
+        }
+        Ok(())
+    }
+
+    /// The outer boundary of the coarsest box's magnetic state.
+    fn outer_field(&mut self) -> Result<(), String> {
+        let s = self.stream();
+        let (l, i) = (0, 0);
+        if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
+            // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
+            // +z, then −x, −y, −z, one launch each (in stream order)
+            if mw.outer != roemer_core::hydro::mhd::OuterPotential::Fixed {
+                let gradient = (mw.outer == roemer_core::hydro::mhd::OuterPotential::Gradient) as i32;
+                let b = &mut self.boxes[l][i];
+                let mb = b.mag.as_mut().unwrap();
+                let (nc, g) = (b.nc as i32, b.ghost as i32);
+                let face = 4 * b.n * b.n;
+                for m in 1..=g {
+                    for side in 0..2i32 {
+                        for ax in 0..3i32 {
+                            let mut kb = s.launch_builder(&mk.extrapolate);
+                            kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax).arg(&gradient);
+                            unsafe { kb.launch(blocks(face)) }.map_err(err)?;
                         }
                     }
                 }
             }
-            if stage < 2 {
-                let b = &mut self.boxes[l][i];
-                s.memcpy_dtod(&b.u, &mut b.u1).map_err(err)?;
-                if let Some(mb) = b.mag.as_mut() {
-                    s.memcpy_dtod(&mb.mag, &mut mb.m1).map_err(err)?;
-                }
-                if tab {
-                    s.memcpy_dtod(&b.dye, &mut b.y1).map_err(err)?;
-                }
-                if let Some(sp) = b.space.as_mut() {
-                    s.memcpy_dtod(&sp.z.u, &mut sp.z1).map_err(err)?;
-                }
-            }
         }
-        let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
-            cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-            if let Some(mk) = self.k.mhd.as_ref() {
-                vertex_metric(&s, mk, &self.w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
-            }
-        }
-        self.update_primitives(l, i)
+        Ok(())
     }
 
     /// `CellFluid::update_primitives` of box (l, i), then the recovery's flags.
@@ -1980,14 +1959,10 @@ impl GpuFluidTree {
         self.check_flag(l, i)
     }
 
-    /// The leakage of box (l, i) at the start of its step of `dt`, as `FluidTree`'s `leak_box`: the ghost cells'
-    /// optical depths from the parent (`fc_ghosts` with six values, the parent's depths as they are), the cells'
-    /// metric from the spacetime (unless Cowling), the sweeps
-    /// (`lk_kappa`, `lk_sweep` into the second buffer, then the buffers swapped), the sources (`lk_source`).
-    fn leak_box(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
-        let Some((sweeps, lp)) = &self.leak else { return Ok(()) };
+    /// The optical depths in box (l, i)'s ghost cells from the parent's as they are (`fc_ghosts` with six values).
+    fn fill_depths(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
-        if l > 0 {
+        {
             let (lo, hi) = self.boxes.split_at_mut(l);
             let c = &mut hi[0][i];
             let p = &lo[l - 1][c.parent];
@@ -1998,12 +1973,16 @@ impl GpuFluidTree {
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.tau).arg(&nc).arg(&p.tau).arg(&p.tau).arg(&pnc);
             kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
-            unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
+            unsafe { kb.launch(blocks(ghosts)) }.map(|_| ()).map_err(err)
         }
+    }
+
+    /// The leakage of box (l, i) at the start of its step of `dt`, as `FluidTree`'s `leak_box`, on the cells' metric as it is: the sweeps
+    /// (`lk_kappa`, `lk_sweep` into the second buffer, then the buffers swapped), the sources (`lk_source`).
+    fn leak_box(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        let Some((sweeps, lp)) = &self.leak else { return Ok(()) };
+        let s = self.stream();
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = &b.space {
-            cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-        }
         let (nc, h, ghost, cells) = (b.nc as i32, b.h, b.ghost as i32, b.cells());
         for _ in 0..*sweeps {
             let mut kb = s.launch_builder(&self.k.lk_kappa);
@@ -2032,10 +2011,10 @@ impl GpuFluidTree {
     }
 
     /// The ghost cells of box (l, i)'s radiation in `which` (its own state, or the shared substep state) at the
-    /// fraction `frac` of its step, as `FluidTree`'s `fill` of `m1_box`: on level 0 the outer boundary
-    /// (`m1_outflow`); on a refined box from the parent's radiation before and after its step, linear in time at
-    /// s0 + frac·ds (`fc_ghosts` with 15 values), then the limits (`m1_limit_ghosts`).
-    fn fill_rad(&mut self, l: usize, i: usize, star: bool, frac: f64, s0: f64, ds: f64) -> Result<(), String> {
+    /// fraction `sp` of the parent's step, as `FluidTree`'s `radiation_ghosts`: on level 0 the outer boundary
+    /// (`m1_outflow`); on a refined box from the parent's radiation before and after its step, linear in time
+    /// (`fc_ghosts` with 15 values), then the limits (`m1_limit_ghosts`).
+    fn fill_rad(&mut self, l: usize, i: usize, star: bool, sp: f64) -> Result<(), String> {
         let s = self.stream();
         let (lo, hi) = self.boxes.split_at_mut(l);
         let c = &mut hi[0][i];
@@ -2048,7 +2027,6 @@ impl GpuFluidTree {
             return unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err);
         }
         let p = &lo[l - 1][parent];
-        let sp = s0 + frac * ds;
         let (w_old, w_new) = (1.0 - sp, sp);
         let pnc = p.nc as i32;
         let nv = 15i32;
@@ -2061,44 +2039,24 @@ impl GpuFluidTree {
         unsafe { kb.launch(blocks(ghosts)) }.map(|_| ()).map_err(err)
     }
 
-    /// The radiation's step of box (l, i) over `dt` and the exchange with its fluid, as `FluidTree`'s `m1_box` and
-    /// `m1::step`: the cells' metric (unless Cowling); ghosts at 0, the closures, the coefficients, the faces, the
-    /// first substep into the shared state, its ghosts at ½, its closures and faces, the second substep (the
-    /// exchange applied to the fluid), the new state's ghosts at 1 and χ; the fluxes into the registers that are on
-    /// and, on level 0, the boundary's budget.
-    fn m1_box(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
-        let Some(m1) = self.m1.take() else { return Ok(()) };
-        let r = self.m1_box_with(l, i, dt, s0, ds, &m1.0, m1.1);
-        self.m1 = Some(m1);
-        r
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn m1_box_with(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64, prm: &CudaSlice<f64>, edd: i32) -> Result<(), String> {
+    /// The first substep of the radiation of box (l, i) in its step of `dt`, as `m1::Transport::first`, on the cells' metric as it is and from
+    /// radiation whose ghost cells are filled: the closures, the coefficients, the faces, the update into the shared state.
+    fn first_substep(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
         let s = self.stream();
-        let mag = {
-            let b = &mut self.boxes[l][i];
-            if let Some(sp) = &b.space {
-                cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-            }
-            // with a field the cells' field on that metric (`FluidTree`'s m1_box: `refresh_fields`), for the fluid's
-            // part of τ in the exchange's limit (review 4.5); mw.bc is not touched again before m1_update
-            match (&self.k.mhd, &mut self.w.mhd) {
-                (Some(mk), Some(mw)) => {
-                    fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
-                    1i32
-                }
-                _ => 0i32,
-            }
-        };
-        self.fill_rad(l, i, false, 0.0, s0, ds)?;
+        let Some((prm, edd)) = self.m1.as_ref() else { return Ok(()) };
         let (k, w) = (&self.k, &mut self.w);
         let b = &mut self.boxes[l][i];
+        // with a field the cells' field on that metric (`FluidTree`'s `refresh_field`), for the fluid's part of τ in the exchange's limit
+        // (review 4.5); mw.bc is not touched again before the second m1_update
+        if let (Some(mk), Some(mw)) = (&k.mhd, &mut w.mhd) {
+            fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
+        }
+        let mag = k.mhd.is_some() as i32;
         let (nc, ghost, h, cells) = (b.nc as i32, b.ghost as i32, b.h, b.cells());
         let [ox, oy, oz] = b.origin;
         let (one, zero) = (1i32, 0i32);
         let mut kb = s.launch_builder(&k.m1_closures);
-        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&one).arg(&zero);
+        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(edd).arg(&one).arg(&zero);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.m1_coef);
         kb.arg(&b.rad).arg(&w.mo).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.met).arg(&mut w.co).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(prm).arg(&dt);
@@ -2112,11 +2070,21 @@ impl GpuFluidTree {
         kb.arg(&mut b.u).arg(&mut b.dye).arg(&mut self.m1_fallbacks);
         kb.arg(w.mhd.as_ref().map_or(&w.kap, |mw| &mw.bc)).arg(&mag);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
-        self.fill_rad(l, i, true, 0.5, s0, ds)?;
+        Ok(())
+    }
+
+    /// The second substep, as `m1::Transport::second`: the shared state's closures and faces, the update (the exchange applied to the fluid)
+    /// into the second shared state, then into the box's radiation.
+    fn second_substep(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        let s = self.stream();
+        let Some((prm, edd)) = self.m1.as_ref() else { return Ok(()) };
         let (k, w) = (&self.k, &mut self.w);
         let b = &mut self.boxes[l][i];
+        let mag = k.mhd.is_some() as i32;
+        let (nc, ghost, h, cells) = (b.nc as i32, b.ghost as i32, b.h, b.cells());
+        let (one, zero) = (1i32, 0i32);
         let mut kb = s.launch_builder(&k.m1_closures);
-        kb.arg(&w.star).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&one).arg(&zero);
+        kb.arg(&w.star).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(edd).arg(&one).arg(&zero);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.m1_faces);
         kb.arg(&w.star).arg(&w.mo).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.rf).arg(&nc).arg(&ghost).arg(&h);
@@ -2129,11 +2097,19 @@ impl GpuFluidTree {
         kb.arg(w.mhd.as_ref().map_or(&w.kap, |mw| &mw.bc)).arg(&mag);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         s.memcpy_dtod(&w.rad2.slice(0..15 * cells), &mut b.rad).map_err(err)?;
-        self.fill_rad(l, i, false, 1.0, s0, ds)?;
+        Ok(())
+    }
+
+    /// χ of the new radiation, its ghost cells filled; the fluxes into the registers that are on and, on level 0, the boundary's budget.
+    fn close_radiation(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        let s = self.stream();
+        let Some((_, edd)) = self.m1.as_ref() else { return Ok(()) };
         let (k, w) = (&self.k, &mut self.w);
         let b = &mut self.boxes[l][i];
+        let (nc, ghost, h, cells) = (b.nc as i32, b.ghost as i32, b.h, b.cells());
+        let (one, zero) = (1i32, 0i32);
         let mut kb = s.launch_builder(&k.m1_closures);
-        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&zero).arg(&one);
+        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(edd).arg(&zero).arg(&one);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let rlen = 45 * cells as i64;
         for (reg, on) in [(&mut b.own_rad, b.own_on), (&mut b.up_rad, b.up_on)] {
@@ -2150,241 +2126,6 @@ impl GpuFluidTree {
         }
         Ok(())
     }
-
-    /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
-    /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
-    /// and the refluxing; then the box's primitives. With RAM expansion, each part brings what it uses onto the card and
-    /// gives it back after.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> numerical_relativity::Result<()> {
-        let s = self.stream();
-        let kids = self.children(l, i);
-        let has_kids = !kids.is_empty();
-        let pi = self.boxes[l][i].parent;
-        if self.tiers.is_some() {
-            // the box's own step: its state (read and changed), the cells' metric (computed from the spacetime unless
-            // Cowling), its time history, the registers over its parent's step; with children its states before and
-            // after the step and its own registers (written); its parent's states before and after its step (and
-            // optical depths) for the band and ghost cells
-            let metric = if self.cowling { Read } else { Write };
-            let mut own: Vec<(usize, Access)> = OWN_STEP.iter().map(|&k| (k, ReadWrite)).collect();
-            own.extend([(MET, metric), (VM, metric), (ZOLDER, Read)]);
-            if self.boxes[l][i].up_on {
-                own.extend(UP_REGS.iter().map(|&k| (k, ReadWrite)));
-            }
-            if has_kids {
-                own.extend(WINDOWS.iter().chain(&OWN_REGS).map(|&k| (k, Write)));
-            }
-            self.bring(l, i, &own)?;
-            if l > 0 {
-                let mut parent: Vec<(usize, Access)> = WINDOWS.iter().map(|&k| (k, Read)).collect();
-                parent.push((TAU, Read));
-                self.bring(l - 1, pi, &parent)?;
-            }
-            self.lend_scratch(l, i)?;
-        }
-        if self.leak.is_some() {
-            self.leak_box(l, i, dt).map_err(|e| numerical_relativity::Error::numerics_in(l, i, format!("box ({l}, {i}), leakage: {e}")))?;
-        }
-        if self.m1.is_some() {
-            {
-                let b = &mut self.boxes[l][i];
-                let cells = b.cells();
-                if has_kids {
-                    s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_old, 15 * cells)?).map_err(err)?;
-                }
-                // the radiation's own register is on while the fluid's is (the fluid's is switched on below)
-                b.own_on = self.reflux && has_kids;
-                if b.own_on {
-                    let own = ensure(&s, &mut b.own_rad, 45 * cells)?;
-                    s.memset_zeros(own).map_err(err)?;
-                }
-            }
-            self.m1_box(l, i, dt, s0, ds).map_err(|e| numerical_relativity::Error::numerics_in(l, i, format!("box ({l}, {i}), M1: {e}")))?;
-        }
-        {
-            let b = &mut self.boxes[l][i];
-            let cells = b.cells();
-            b.own_on = self.reflux && has_kids;
-            if b.own_on {
-                let own = ensure(&s, &mut b.own, 15 * cells)?;
-                s.memset_zeros(own).map_err(err)?;
-                if self.tab {
-                    let own = ensure(&s, &mut b.own_ye, 3 * cells)?;
-                    s.memset_zeros(own).map_err(err)?;
-                }
-            }
-            if has_kids {
-                if let Some(sp) = b.space.as_mut() {
-                    let len = sp.z.u.len();
-                    s.memcpy_dtod(&sp.z.u, ensure(&s, &mut sp.old, len)?).map_err(err)?;
-                }
-                s.memcpy_dtod(&b.u, ensure(&s, &mut b.u_old, 5 * cells)?).map_err(err)?;
-                if let Some(mb) = b.mag.as_mut() {
-                    let len = mb.mag.len();
-                    s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_old, len)?).map_err(err)?;
-                }
-                if self.tab {
-                    s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_old, cells)?).map_err(err)?;
-                }
-            }
-        }
-        self.rk3_box(l, i, dt, s0, ds).map_err(|e| numerical_relativity::Error::in_box(l, i, e))?;
-        if l + 1 == self.boxes.len() {
-            self.keep_in_ring(l, i, dt)?;
-        }
-        if !has_kids {
-            if self.tiers.is_some() {
-                // the evolving spacetime's cell metric ends with the step (not written to the host)
-                self.take_back_scratch(l, i)?;
-                if l > 0 {
-                    self.release(l - 1, pi)?;
-                }
-                if !self.cowling {
-                    self.discard(l, i, &[MET, VM])?;
-                }
-                self.release(l, i)?;
-            }
-            return Ok(());
-        }
-        {
-            let b = &mut self.boxes[l][i];
-            if let Some(sp) = b.space.as_mut() {
-                let len = sp.z.u.len();
-                s.memcpy_dtod(&sp.z.u, ensure(&s, &mut sp.new, len)?).map_err(err)?;
-            }
-            let cells = b.cells();
-            s.memcpy_dtod(&b.u, ensure(&s, &mut b.u_new, 5 * cells)?).map_err(err)?;
-            if let Some(mb) = b.mag.as_mut() {
-                let len = mb.mag.len();
-                s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_new, len)?).map_err(err)?;
-            }
-            if self.tab {
-                s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_new, cells)?).map_err(err)?;
-            }
-            if self.m1.is_some() {
-                s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_new, 15 * cells)?).map_err(err)?;
-            }
-        }
-        if self.tiers.is_some() {
-            self.take_back_scratch(l, i)?;
-            if l > 0 {
-                self.release(l - 1, pi)?;
-            }
-            self.release(l, i)?;
-        }
-        for c in kids {
-            {
-                if self.reflux {
-                    // the child's registers over this step: on the card until its steps give them back
-                    self.bring(l + 1, c, &UP_REGS.map(|k| (k, Write)))?;
-                }
-                let ch = &mut self.boxes[l + 1][c];
-                ch.up_on = self.reflux;
-                if ch.up_on {
-                    let cells = ch.cells();
-                    let up = ensure(&s, &mut ch.up, 15 * cells)?;
-                    s.memset_zeros(up).map_err(err)?;
-                    if self.tab {
-                        let up = ensure(&s, &mut ch.up_ye, 3 * cells)?;
-                        s.memset_zeros(up).map_err(err)?;
-                    }
-                    if self.m1.is_some() {
-                        let up = ensure(&s, &mut ch.up_rad, 45 * cells)?;
-                        s.memset_zeros(up).map_err(err)?;
-                    }
-                }
-            }
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, 0.5 * half as f64, 0.5)?;
-            }
-            if self.tiers.is_some() {
-                // the restriction and refluxing: the parent's state changed, its state before the step and its
-                // registers read; the child's state and registers read, its time history written
-                let mut parent: Vec<(usize, Access)> = RESTRICTED.iter().map(|&k| (k, ReadWrite)).collect();
-                parent.extend([(CHI, ReadWrite), (ZOLD, Read)]);
-                parent.extend(OWN_REGS.iter().map(|&k| (k, Read)));
-                self.bring(l, i, &parent)?;
-                let mut child: Vec<(usize, Access)> = RESTRICTED.iter().chain(&[CHI]).chain(&UP_REGS).map(|&k| (k, Read)).collect();
-                child.push((ZOLDER, Write));
-                self.bring(l + 1, c, &child)?;
-            }
-            let (lo, hi) = self.boxes.split_at_mut(l + 1);
-            let (p, ch) = (&mut lo[l][i], &mut hi[0][c]);
-            if let (Some(ps), Some(cs), Some((_, f_restrict))) = (p.space.as_mut(), ch.space.as_mut(), self.k.band.as_ref()) {
-                s.memcpy_dtod(ps.old.as_ref().unwrap(), cs.older.as_mut().unwrap()).map_err(err)?;
-                cs.has_older = true;
-                restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin)?;
-            }
-            let (pnc, cnc, m, ghost) = (p.nc as i32, ch.nc as i32, ch.m as i32, ch.ghost as i32);
-            let off = ch.off.map(|v| v as i32);
-            let (nv5, nv1) = (5i32, 1i32);
-            let mut kb = s.launch_builder(&self.k.restrict);
-            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv5);
-            unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
-            if let (Some(mk), Some(pm), Some(cm)) = (self.k.mhd.as_ref(), p.mag.as_mut(), ch.mag.as_ref()) {
-                let mut kb = s.launch_builder(&mk.restrict);
-                kb.arg(&mut pm.mag).arg(&cm.mag).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
-                unsafe { kb.launch(blocks((ch.m + 1).pow(3))) }.map_err(err)?;
-            }
-            if self.tab {
-                let mut kb = s.launch_builder(&self.k.restrict);
-                kb.arg(&mut p.dye).arg(&ch.dye).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv1);
-                unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
-            }
-            if self.leak.is_some() {
-                let nv6 = 6i32;
-                let mut kb = s.launch_builder(&self.k.restrict);
-                kb.arg(&mut p.tau).arg(&ch.tau).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv6);
-                unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
-            }
-            if self.m1.is_some() {
-                for (pb, cb, nv) in [(&mut p.rad, &ch.rad, 15i32), (&mut p.chi, &ch.chi, 3i32)] {
-                    let mut kb = s.launch_builder(&self.k.restrict);
-                    kb.arg(pb).arg(cb).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv);
-                    unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
-                }
-            }
-            if self.reflux {
-                let hp = p.h;
-                let mut kb = s.launch_builder(&self.k.reflux);
-                kb.arg(&mut p.u).arg(p.own.as_ref().unwrap()).arg(ch.up.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv5);
-                unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
-                if self.tab {
-                    let mut kb = s.launch_builder(&self.k.reflux);
-                    kb.arg(&mut p.dye).arg(p.own_ye.as_ref().unwrap()).arg(ch.up_ye.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv1);
-                    unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
-                }
-                if self.m1.is_some() {
-                    let nv15 = 15i32;
-                    let mut kb = s.launch_builder(&self.k.reflux);
-                    kb.arg(&mut p.rad).arg(p.own_rad.as_ref().unwrap()).arg(ch.up_rad.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv15);
-                    unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
-                }
-            }
-            ch.up_on = false;
-            if self.tiers.is_some() {
-                self.discard(l + 1, c, &UP_REGS)?;
-                self.release(l + 1, c)?;
-                self.release(l, i)?;
-            }
-        }
-        self.boxes[l][i].own_on = false;
-        if self.tiers.is_none() {
-            return self.update_primitives(l, i).map_err(|e| numerical_relativity::Error::in_box(l, i, e));
-        }
-        self.bring(l, i, &[(FU, ReadWrite), (FQ, ReadWrite), (MET, Read), (MAG, Read), (DYE, ReadWrite), (YE, ReadWrite), (LT, ReadWrite)])?;
-        self.update_primitives(l, i).map_err(|e| numerical_relativity::Error::in_box(l, i, e))?;
-        self.release(l, i)?;
-        // the window closes
-        let mut ks: Vec<usize> = WINDOWS.iter().chain(&OWN_REGS).copied().collect();
-        if !self.cowling {
-            ks.extend([MET, VM]);
-        }
-        self.discard(l, i, &ks).map_err(Into::into)
-    }
 }
 
 /// The message of a recovery that failed in cell `c` of box (l, i) (`nc` cells per side), with its conserved variables and metric.
@@ -2398,16 +2139,16 @@ pub(crate) fn failure(l: usize, i: usize, c: [usize; 3], nc: usize, h: f64, orig
 }
 
 impl RefinedFluidStepper for GpuFluidTree {
-    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         GpuFluidTree::step(self, dt)
     }
-    fn download_into(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::download_into(self, ft).map_err(Into::into)
     }
-    fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+    fn download_density(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::download_density(self, ft).map_err(Into::into)
     }
-    fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, ft: &FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::upload_from(self, ft).map_err(Into::into)
     }
     fn excised(&self) -> bool {
@@ -2434,7 +2175,7 @@ impl RefinedFluidStepper for GpuFluidTree {
     fn set_failure_ring(&mut self, depth: usize) {
         GpuFluidTree::set_failure_ring(self, depth)
     }
-    fn failure_ring(&mut self) -> numerical_relativity::Result<Vec<numerical_relativity::hydro::failure::BoxState>> {
+    fn failure_ring(&mut self) -> roemer_core::Result<Vec<roemer_core::hydro::failure::BoxState>> {
         GpuFluidTree::failure_ring(self).map_err(Into::into)
     }
     fn memory_report(&self, traffic: bool) -> Option<String> {
@@ -2460,3 +2201,5 @@ pub(crate) fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+mod step;

@@ -1,23 +1,18 @@
-//! Opening a checkpoint to resume or branch from (the container of [`crate::run::checkpoint`], or a format of roemer 0.9 through
-//! [`crate::run::checkpoint::legacy`]), and the header the loop writes.
+//! Opening a checkpoint to go on from it or to branch from it, and the header the loop writes.
 
-use crate::error::ResultExt;
 use super::clock::SavedClock;
 use super::system::SystemKind;
-use crate::run::checkpoint::identity::Identity;
-use crate::run::checkpoint::legacy::{self, Format};
+use crate::error::ResultExt;
+use crate::run::checkpoint::identity::{Identity, VERSION};
 use crate::run::checkpoint::{self, Checkpoint, Source};
-use crate::run::runfile::RunFile;
 use std::path::{Path, PathBuf};
 
 /// The identity a checkpoint holds.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SavedIdentity {
-    /// Version 1: the 0.9 text (a run file's frozen `Debug` form, or Simulation's configuration text).
-    V1(String),
-    /// Version 2 of a run file.
-    V2(Identity),
-    /// Version 2 of a Simulation: its configuration text.
+    /// Of a run file.
+    File(Identity),
+    /// Of a Simulation: its configuration text.
     Config(String),
 }
 
@@ -25,8 +20,6 @@ pub enum SavedIdentity {
 #[derive(Clone, Debug)]
 pub struct Opened {
     pub ck: Checkpoint,
-    /// The 0.9 format it was converted from, if any.
-    pub legacy: Option<Format>,
     pub identity: SavedIdentity,
     pub clock: SavedClock,
     /// The file read.
@@ -60,89 +53,30 @@ impl Opened {
     }
 }
 
-/// `<path>.v09`: the copy of a 0.9 checkpoint kept at its first resume.
-pub fn v09_path(path: &Path) -> PathBuf {
-    let mut p = path.as_os_str().to_owned();
-    p.push(".v09");
-    p.into()
-}
-
 fn identity_of(header: &toml::Table, path: &Path) -> Result<SavedIdentity, String> {
     let id = header.get("identity").and_then(|v| v.as_table()).ok_or_else(|| format!("{}: the checkpoint has no [identity]", path.display()))?;
     match id.get("version").and_then(|v| v.as_integer()) {
-        Some(1) => Ok(SavedIdentity::V1(id.get("text").and_then(|v| v.as_str()).unwrap_or_default().to_string())),
-        Some(2) if id.contains_key("config") => Ok(SavedIdentity::Config(id.get("config").and_then(|v| v.as_str()).unwrap_or_default().to_string())),
-        _ => Identity::from_header(id, header.get("inputs").and_then(|v| v.as_table())).map(SavedIdentity::V2).map_err(|e| format!("{}: {e}", path.display())),
+        Some(VERSION) => {}
+        Some(v) if v < VERSION => return Err(format!("{}: a checkpoint of roemer 0.16 or older, from which this program cannot go on: finish the run with that version, or remove the checkpoint to start again", path.display())),
+        _ => return Err(format!("{}: a checkpoint that this program does not know (identity version {VERSION} is known)", path.display())),
+    }
+    match id.get("config").and_then(|v| v.as_str()) {
+        Some(c) => Ok(SavedIdentity::Config(c.to_string())),
+        None => Identity::from_header(id, header.get("inputs").and_then(|v| v.as_table())).map(SavedIdentity::File).map_err(|e| format!("{}: {e}", path.display())),
     }
 }
 
-/// Open the checkpoint at `path` (or its `.prev` when the current file is damaged or missing): `None` when there is
-/// none. A 0.9 checkpoint is converted ([`legacy::read`], which needs the run file `rf` for the runner formats);
-/// with `keep_v09` a copy of it is kept as `<path>.v09` (once: an existing copy is left as it is).
+/// Open the checkpoint at `path` (or its `.prev` when the current file is damaged or missing): `None` when there is none.
 /// An error is a [`crate::Error::Checkpoint`].
-pub fn open(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut(&str)) -> crate::Result<Option<Opened>> {
-    open_s(path, rf, keep_v09, log).map_err(crate::Error::checkpoint)
-}
-
-fn open_s(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut(&str)) -> Result<Option<Opened>, String> {
-    let prev = checkpoint::prev_path(path);
-    let file = if path.exists() {
-        path.to_path_buf()
-    } else if prev.exists() {
-        prev.clone()
-    } else {
-        return Ok(None);
+pub fn open(path: &Path, log: &mut dyn FnMut(&str)) -> crate::Result<Option<Opened>> {
+    let mut read = || -> Result<Option<Opened>, String> {
+        let Some((ck, src)) = checkpoint::load(path, &|_| true, log).map_err(|e| e.to_string())? else { return Ok(None) };
+        let path = if src == Source::Current { path.to_path_buf() } else { checkpoint::prev_path(path) };
+        let identity = identity_of(&ck.header, &path)?;
+        let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Some(Opened { ck, identity, clock, path }))
     };
-    let mut head = [0u8; 8];
-    {
-        use std::io::Read;
-        let mut f = std::fs::File::open(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let _ = f.read(&mut head).map_err(|e| format!("{}: {e}", file.display()))?;
-    }
-    if &head != checkpoint::MAGIC
-        && let Some(format) = legacy::detect(&head)
-    {
-        let l = legacy::read_file(&file, rf).map_err(|e| e.to_string())?;
-        if keep_v09 {
-            let v09 = v09_path(path);
-            if !v09.exists() {
-                std::fs::copy(&file, &v09).map_err(|e| format!("{}: {e}", v09.display()))?;
-                log(&format!("{}: a checkpoint in roemer 0.9's format ({}), converted as it is read; a copy is kept as {} for roemer 0.9, which cannot read the current format", file.display(), format.name(), v09.display()));
-            }
-        }
-        let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", file.display()))?;
-        return Ok(Some(Opened { ck: l.checkpoint, legacy: Some(format), identity: SavedIdentity::V1(l.identity_v1), clock, path: file }));
-    }
-    if &head != checkpoint::MAGIC && file != prev && prev.exists() {
-        // neither the container nor a 0.9 format: damaged (e.g. cut short at its start); the previous file
-        log(&format!("checkpoint damaged ({}: not a checkpoint); falling back to {}", file.display(), prev.display()));
-        return open_prev(path, &prev, rf);
-    }
-    let (ck, src) = checkpoint::load(path, &|_| true, log).map_err(|e| e.to_string())?.ok_or_else(|| format!("{}: no checkpoint", path.display()))?;
-    let used = if src == Source::Current { path.to_path_buf() } else { prev };
-    let identity = identity_of(&ck.header, &used)?;
-    let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", used.display()))?;
-    Ok(Some(Opened { ck, legacy: None, identity, clock, path: used }))
-}
-
-/// [`open`] on the previous file only.
-fn open_prev(path: &Path, prev: &Path, rf: Option<&RunFile>) -> Result<Option<Opened>, String> {
-    let mut head = [0u8; 8];
-    {
-        use std::io::Read;
-        let mut f = std::fs::File::open(prev).map_err(|e| format!("{}: {e}", prev.display()))?;
-        let _ = f.read(&mut head).map_err(|e| format!("{}: {e}", prev.display()))?;
-    }
-    if &head != checkpoint::MAGIC && legacy::detect(&head).is_some() {
-        let l = legacy::read_file(prev, rf).map_err(|e| e.to_string())?;
-        let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", prev.display()))?;
-        let _ = path;
-        return Ok(Some(Opened { legacy: Some(l.format), identity: SavedIdentity::V1(l.identity_v1), ck: l.checkpoint, clock, path: prev.to_path_buf() }));
-    }
-    let ck = checkpoint::read(prev, &|_| true).map_err(|e| e.to_string())?;
-    let identity = identity_of(&ck.header, prev)?;
-    let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", prev.display()))?;
-    Ok(Some(Opened { ck, legacy: None, identity, clock, path: prev.to_path_buf() }))
+    read().map_err(crate::Error::checkpoint)
 }
 
 fn get<'v>(attrs: &[(&str, &'v str)], k: &str) -> &'v str {
@@ -166,19 +100,9 @@ pub fn started(attrs: &[(&str, &str)]) -> toml::Table {
     l
 }
 
-/// The lineage of a run resumed from `opened` at time `t`: the saved lineage (a 0.9 checkpoint: its format as the
-/// starter) with this program appended to `resumed_by`.
+/// The lineage of a run resumed from `opened` at time `t`: the saved lineage with this program appended to `resumed_by`.
 pub fn resumed(opened: &Opened, attrs: &[(&str, &str)], t: f64) -> toml::Table {
-    let mut l = match opened.ck.header.get("lineage").and_then(|v| v.as_table()) {
-        Some(l) => l.clone(),
-        None => {
-            let mut l = toml::Table::new();
-            let mut s = toml::Table::new();
-            s.insert("format".into(), toml::Value::String(opened.legacy.map_or("unknown", |f| f.name()).into()));
-            l.insert("started_by".into(), toml::Value::Table(s));
-            l
-        }
-    };
+    let mut l = opened.ck.header.get("lineage").and_then(|v| v.as_table()).cloned().unwrap_or_default();
     let mut entry = program(attrs);
     entry.insert("t".into(), toml::Value::String(format!("{t:?}")));
     let list = l.entry("resumed_by").or_insert_with(|| toml::Value::Array(Vec::new()));
@@ -198,11 +122,11 @@ pub fn branched(opened: &Opened, attrs: &[(&str, &str)], t: f64, step: usize) ->
     }
     b.insert("t".into(), toml::Value::String(format!("{t:?}")));
     b.insert("step".into(), toml::Value::Integer(step as i64));
-    let state = match &opened.identity {
-        SavedIdentity::V2(i) => i.state.clone(),
-        SavedIdentity::V1(s) | SavedIdentity::Config(s) => s.clone(),
+    let settings = match &opened.identity {
+        SavedIdentity::File(i) => i.text(),
+        SavedIdentity::Config(s) => s.clone(),
     };
-    b.insert("identity_state".into(), toml::Value::String(state));
+    b.insert("settings".into(), toml::Value::String(settings));
     l.insert("branched_from".into(), toml::Value::Table(b));
     l
 }
@@ -222,165 +146,6 @@ pub fn header(kind: SystemKind, identity: toml::Table, inputs: Option<toml::Tabl
     h
 }
 
-/// The header of a run file's run: identity version 2 with its inputs (read: sizes, hashes, LORENE's Γ and K), and
-/// the run file's version-1 text (`v1_text`, which a branch names when the original's output holds no run file;
-/// for the 0.10 series, as version 1 itself).
-pub fn run_file_header(kind: SystemKind, identity: &Identity, v1_text: Option<String>, lineage: toml::Table, attrs: &[(&str, &str)]) -> toml::Table {
-    let (mut id, inp) = identity.to_header();
-    if let Some(t) = v1_text {
-        id.insert("v1_text".into(), toml::Value::String(t));
-    }
-    header(kind, id, Some(inp), lineage, attrs)
-}
-
-/// Check a resume: the saved identity against the run file's (version 2: everything equal, inputs included,
-/// [`Identity::may_resume`]; version 1: one of the run file's 0.9 forms).
-pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> crate::Result<()> {
-    check_resume_s(opened, rf, identity).map_err(crate::Error::checkpoint)
-}
-
-fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<(), String> {
-    match &opened.identity {
-        SavedIdentity::V2(saved) => identity.may_resume(saved).map_err(|e| format!("{}: {e}", opened.path.display())),
-        SavedIdentity::V1(text) if crate::run::checkpoint::identity_v1::box_moved(text, rf) => {
-            Err(format!("{}: {}; remove it to start again", opened.path.display(), crate::run::checkpoint::identity::BOX_MOVED))
-        }
-        SavedIdentity::V1(text) => {
-            if crate::run::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
-                Ok(())
-            } else {
-                Err(format!("{}: written by a different run file; remove it to start again (or resume it with roemer 0.9.x, which wrote it)", opened.path.display()))
-            }
-        }
-        SavedIdentity::Config(_) => Err(format!("{}: a checkpoint of a library Simulation, not of a run file", opened.path.display())),
-    }
-}
-
-/// The identity a checkpoint at `path` (or its `.prev`) holds, from its header alone (the container's header, or a
-/// 0.9 runner format's identity text after its magic): of the first of the two that can be read, as the resume takes
-/// them; None when there is none (a resume then says why neither can be read).
-pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
-    identity_in(path).or_else(|| identity_in(&checkpoint::prev_path(path)))
-}
-
-fn identity_in(file: &Path) -> Option<SavedIdentity> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(file).ok()?;
-    let size = f.metadata().ok()?.len();
-    let mut head = [0u8; 8];
-    f.read_exact(&mut head).ok()?;
-    let mut text = |skip: usize| -> Option<String> {
-        let mut b = vec![0u8; skip + 8];
-        f.read_exact(&mut b).ok()?;
-        let n = u64::from_le_bytes(b[skip..].try_into().unwrap());
-        if n > size {
-            return None;
-        }
-        let mut t = vec![0u8; n as usize];
-        f.read_exact(&mut t).ok()?;
-        String::from_utf8(t).ok()
-    };
-    if &head == checkpoint::MAGIC {
-        // u32 container version, u64 length, the TOML header
-        let header: toml::Table = text(4)?.parse().ok()?;
-        return identity_of(&header, file).ok();
-    }
-    match legacy::detect(&head) {
-        Some(Format::SimulationV3) | None => None,
-        Some(_) => text(0).map(SavedIdentity::V1),
-    }
-}
-
-/// Two defaults of fluid runs have an alternative a checkpoint may have been started with: `[fluid.atmosphere]
-/// failed_recovery` defaults to `"keep_density"` (the alternative `"atmosphere"`), and the refined fluid's `[fluid]
-/// prolongation` to `"mc"` (the alternative `"minmod"`). A run file that does not give such a key and resumes its own
-/// checkpoint started with the alternative continues with the alternative: for a checkpoint in roemer 0.9's format
-/// (identity version 1, which always has the alternatives) or one whose identity (version 2) is that of the run file
-/// with the alternative. Returns the run file with the treatment the checkpoint was started with and a note for the
-/// log, or None (the run file as it is: no checkpoint, the keys given, not a fluid, or a checkpoint of the
-/// defaults).
-///
-/// Likewise one or two punctures with a momentum or a spin and no `[initial_data] solver`, whose default is `"spectral"`: their checkpoint may have
-/// been started with `"finite-difference"`.
-pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
-    use crate::hydro::fluid3d::FailedRecovery;
-    use crate::hydro::fluid_cells::Prolongation;
-    if let Some(found) = punctures_as_started(rf, ck_path) {
-        return Some(found);
-    }
-    if !rf.initial_data.is_star() {
-        return None;
-    }
-    // the defaults this file takes that a checkpoint may have been started without
-    let fr = !rf.evolution.failed_recovery_given && rf.evolution.atmosphere.failed_recovery != FailedRecovery::Atmosphere;
-    let pr = !rf.evolution.prolongation_given && rf.evolution.prolongation != Prolongation::Minmod && crate::run::runner::refined_fluid_run(rf);
-    if !fr && !pr {
-        return None;
-    }
-    let with_old = |f: bool, p: bool| {
-        let mut old = rf.clone();
-        if f {
-            old.evolution.atmosphere.failed_recovery = FailedRecovery::Atmosphere;
-        }
-        if p {
-            old.evolution.prolongation = Prolongation::Minmod;
-        }
-        (old, f, p)
-    };
-    let ((old, f, p), from) = match peek_identity(ck_path)? {
-        SavedIdentity::V1(_) => (with_old(fr, pr), "in roemer 0.9's format"),
-        SavedIdentity::V2(saved) => {
-            let now = crate::run::checkpoint::identity::numerics(rf);
-            let found = [(fr, pr), (fr, false), (false, pr)].into_iter().filter(|&(f, p)| f || p).map(|(f, p)| with_old(f, p)).find(|(o, _, _)| {
-                let n = crate::run::checkpoint::identity::numerics(o);
-                n == saved.numerics && n != now
-            })?;
-            (found, "written under an earlier default")
-        }
-        SavedIdentity::Config(_) => return None,
-    };
-    let mut started = Vec::new();
-    let mut now = Vec::new();
-    if f {
-        started.push("[fluid.atmosphere] failed_recovery = \"atmosphere\"");
-        now.push("\"keep_density\"");
-    }
-    if p {
-        started.push("[fluid] prolongation = \"minmod\"");
-        now.push("\"mc\"");
-    }
-    let (it, keys, is) = if started.len() == 1 { ("it", "the key", "is") } else { ("them", "the keys", "are") };
-    let note = format!(
-        "{}: a checkpoint {from}, started with {}: the run continues with {it}; the run file does not give {keys}, whose default {is} {} (set it to say which)",
-        ck_path.display(),
-        started.join(" and "),
-        now.join(" and ")
-    );
-    Some((old, note))
-}
-
-/// [`as_started`] for the solver of puncture data.
-fn punctures_as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
-    use crate::run::runfile::{InitialDataSpec, PunctureSolver};
-    let InitialDataSpec::Punctures(ps, PunctureSolver::Spectral(_)) = &rf.initial_data else { return None };
-    if rf.puncture_solver_given {
-        return None;
-    }
-    let old = RunFile { initial_data: InitialDataSpec::Punctures(ps.clone(), PunctureSolver::FiniteDifference), ..rf.clone() };
-    let begun = match peek_identity(ck_path)? {
-        SavedIdentity::V1(_) => true,
-        SavedIdentity::V2(saved) => saved.state == crate::run::checkpoint::identity::state(&old),
-        SavedIdentity::Config(_) => false,
-    };
-    begun.then(|| {
-        let note = format!(
-            "{}: a checkpoint started with [initial_data] solver = \"finite-difference\": the run continues from it; the run file does not give the key, whose default is \"spectral\" (set it to say which)",
-            ck_path.display()
-        );
-        (old, note)
-    })
-}
-
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.
 pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> crate::Result<()> {
     restore_all_s(op, sys, slots, ctrls, env, mode).or_kind(crate::Error::checkpoint)
@@ -398,71 +163,37 @@ fn restore_all_s<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mu
     Ok(())
 }
 
-/// The original run of a branch: its time grid and observers.
+/// The original run of a branch: its time grid.
 struct Original {
     dt: f64,
     t0: f64,
     step: usize,
-    /// Each original observer's text (version 1 or 2, compared with the same version's text of this run file's).
-    observers: Vec<String>,
-    v1: bool,
 }
 
-impl Original {
-    fn same_observer(&self, i: usize, o: &crate::run::runfile::ObserveSpec) -> bool {
-        let mine = if self.v1 { crate::run::checkpoint::identity_v1::observe(o) } else { crate::run::checkpoint::identity::observer(o) };
-        self.observers.get(i).is_some_and(|s| *s == mine)
-    }
-}
-
-/// Branch from `from` (`roemer run --from`): the state at the checkpoint's time with this run file's numerics (the
-/// state's identity equal: version 2 [`Identity::may_branch`], version 1 [`crate::run::checkpoint::identity_v1::check_branch`]).
-/// An observer unchanged at the same place continues (its next time, horizon radius and, with the same time step,
-/// its tracers); the others start at the checkpoint's time; a changed horizon observer keeps the original's radius and
+/// Branch from `from` (`roemer run --from`): the state at the checkpoint's time with this run file's numerics
+/// ([`Identity::may_branch`]). An observer unchanged at the same place continues (its next time, horizon radius and, with the same
+/// time step, its tracers); the others start at the checkpoint's time; a changed horizon observer keeps the original's radius and
 /// centre at its place (finding 1.13), and the controllers take their state over (the tracked positions, the excised
 /// region). Returns the clock's (t0, first) and the lineage.
 /// An error is a [`crate::Error::Checkpoint`].
 #[allow(clippy::too_many_arguments)]
-pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
-    branch_s(kind, rf, from, identity, sys, slots, ctrls, env, attrs).or_kind(crate::Error::checkpoint)
+pub fn branch<S: super::System + ?Sized>(from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
+    branch_s(from, identity, sys, slots, ctrls, env, attrs).or_kind(crate::Error::checkpoint)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
+fn branch_s<S: super::System + ?Sized>(from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
     use super::Restore;
-    use crate::run::runfile::ObserveSpec;
     if !from.exists() {
         return Err(format!("--from {}: no such checkpoint", from.display()).into());
     }
-    // a 0.9 checkpoint is read with the original's observers and time step (from its identity)
-    let legacy_rf = match crate::run::checkpoint::legacy::detect(&std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?) {
-        Some(_) => {
-            let bytes = std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?;
-            let n = u64::from_le_bytes(bytes.get(8..16).ok_or("--from: truncated")?.try_into().unwrap()) as usize;
-            let id = String::from_utf8_lossy(bytes.get(16..16 + n).ok_or("--from: truncated")?).into_owned();
-            let original = crate::run::checkpoint::identity_v1::check_branch(&id, rf).map_err(|e| format!("{}: {e}", from.display()))?;
-            let mut o = rf.clone();
-            o.evolution.courant = original.courant;
-            o.observe = original.observe.iter().map(|t| ObserveSpec { kind: v1_kind(t), every: 0.0, keys: Default::default() }).collect();
-            Some(o)
-        }
-        None => None,
+    let op = open(from, env.logger())?.ok_or_else(|| format!("--from {}: cannot be read", from.display()))?;
+    op.check_system(sys.kind())?;
+    let SavedIdentity::File(saved) = &op.identity else {
+        return Err(format!("--from {}: a checkpoint of a library Simulation", from.display()).into());
     };
-    let op = open(from, Some(legacy_rf.as_ref().unwrap_or(rf)), false, env.logger())?.ok_or_else(|| format!("--from {}: cannot be read", from.display()))?;
-    op.check_system(kind)?;
-    let (original, original_identity) = match &op.identity {
-        SavedIdentity::V1(text) => {
-            let o = crate::run::checkpoint::identity_v1::check_branch(text, rf).map_err(|e| format!("{}: {e}", from.display()))?;
-            (Original { dt: o.courant * rf.grid.spacing, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: o.observe.clone(), v1: true }, text.clone())
-        }
-        SavedIdentity::V2(saved) => {
-            identity.may_branch(saved).map_err(|e| format!("{}: {e}", from.display()))?;
-            let dt = op.clock.dt.ok_or("--from: the checkpoint's clock has no time step")?;
-            let text = op.ck.header.get("identity").and_then(|i| i.get("v1_text")).and_then(|v| v.as_str()).map_or_else(|| format!("{}{}", saved.state, saved.numerics), str::to_string);
-            (Original { dt, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: saved.observers.clone(), v1: false }, text)
-        }
-        SavedIdentity::Config(_) => return Err(format!("--from {}: a checkpoint of a library Simulation", from.display()).into()),
-    };
+    identity.may_branch(saved).map_err(|e| format!("{}: {e}", from.display()))?;
+    let dt = op.clock.dt.ok_or("--from: the checkpoint's clock has no time step")?;
+    let original = Original { dt, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step };
     let dt = env.clock.dt;
     let t_ck = original.t0 + original.step as f64 * original.dt;
     let same_step = original.dt.to_bits() == dt.to_bits();
@@ -472,11 +203,10 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
     let saved_out = op.output()?;
     let saved_centres: Option<Vec<[f64; 3]>> = op.ck.section("controller/horizon_centres").and_then(|s| s.as_f64()).map(|v| v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect());
     let mut kept = Vec::new();
-    for (i, o) in rf.observe.iter().enumerate() {
-        let sl = &mut slots[i];
+    for (i, sl) in slots.iter_mut().enumerate() {
         let section = op.ck.section(&sl.section_name(i)).and_then(|s| s.as_f64());
         let tracer = sl.kind == "tracers";
-        if original.same_observer(i, o) && (!tracer || same_step) {
+        if identity.observers.get(i).is_some_and(|o| saved.observers.get(i) == Some(o)) && (!tracer || same_step) {
             let v = section.ok_or_else(|| format!("--from {}: no state of observer {}", from.display(), i + 1))?;
             sl.decode(v, &mut env.shared, i, mode, true)?;
             if let (Some(c), Some(h)) = (saved_centres.as_ref().and_then(|c| c.get(i)), env.shared.horizon_centre.get_mut(i)) {
@@ -485,13 +215,9 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
             sl.obs.on_branch_kept(&mut env.out);
             kept.push((i + 1).to_string());
         } else {
-            if o.every > 0.0 {
+            if sl.every > 0.0 {
                 // a new observer: its outputs at the multiples of `every` from the checkpoint's time on
-                let mut n = 0.0;
-                while n < t_ck - 1e-9 {
-                    n += o.every;
-                }
-                sl.next = n;
+                sl.next = sl.from + ((t_ck - 1e-9 - sl.from) / sl.every).ceil().max(0.0) * sl.every;
             }
             // a changed horizon observer keeps the original's horizon of the same kind at its place (finding 1.13):
             // its radius (the next search's start, and the excision) and its centre
@@ -506,8 +232,7 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
             }
         }
     }
-    // the stars' positions; the excised region always carries over (finding 1.13): the original's (a 0.9
-    // checkpoint: its kept radius about the horizons' centroid)
+    // the stars' positions; the excised region always carries over (finding 1.13): the original's
     for c in ctrls.iter_mut() {
         c.restore(&op.ck, sys, env, mode)?;
     }
@@ -516,7 +241,7 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
     out.set_attr("branch_time", &format!("{t_ck}"));
     out.set_attr("branch_step", &format!("{} (of the original run, time step {})", original.step, original.dt));
     // the original's run file as roemer stored it in its output, else its identity
-    out.set_attr("branch_original_run_file", saved_out.attr("run_file").unwrap_or(&original_identity));
+    out.set_attr("branch_original_run_file", saved_out.attr("run_file").unwrap_or(&saved.text()));
     for k in ["version", "git_commit"] {
         if let Some(v) = saved_out.attr(k) {
             out.set_attr(&format!("branch_original_{k}"), v);
@@ -543,9 +268,3 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
     ));
     Ok((t0, first, lineage))
 }
-
-/// The kind of an observer from its version-1 text (`ObserveSpec { kind: "…", … }`).
-fn v1_kind(text: &str) -> String {
-    text.split("kind: \"").nth(1).and_then(|r| r.split('"').next()).unwrap_or_default().to_string()
-}
-

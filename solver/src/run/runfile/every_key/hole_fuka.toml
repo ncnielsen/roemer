@@ -1,4 +1,6 @@
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.1
 points = 33
@@ -8,9 +10,12 @@ kind = "fuka_hole"
 file = "no-such-file.values"
 horizon_radius = 0.541624
 mass = 1.0
-spin = 0.84
+dimensionless_spin = 0.84
 filling_order = 6
 [gauge]
-initial = "from-data"
+initial = "from_data"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

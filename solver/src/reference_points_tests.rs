@@ -38,7 +38,7 @@ mod z4_family {
             .with_damping_divided_by_lapse(c.text("by_lapse") == "1")
             .with_lapse(Lapse::parse(c.text("lapse")).unwrap())
             .with_shift(shift);
-        if formulation == Formulation::Z4c { p.with_ricci_gamma(RicciGamma::parse(c.text("ricci")).unwrap()) } else { p }
+        if formulation == Formulation::Z4c { p.with_ricci_gamma(RicciGamma::parse(&c.text("ricci").replace('-', "_")).unwrap()) } else { p }
     }
 
     fn matter(s: &Point) -> Z4cMatter {
@@ -844,11 +844,40 @@ mod neutrinos {
         leakage("leakage, degenerate matter", "degenerate", |k| k == "kept", 16 * 14);
     }
 
-    /// Ruffert et al. 1996 block both nucleons' final states (A13 and A14); the solver takes Y_pn = Y_e below Y_e = 1/2 and Y_np = 1 − Y_e above it.
+    /// Ruffert et al. 1996 block both nucleons' final states (A13 and A14); the solver's default takes Y_pn = Y_e below Y_e = 1/2 and Y_np = 1 − Y_e above it.
+    /// With `nucleon_blocking = "both"` see the next test.
     #[test]
     #[ignore = "a departure of the solver from the paper it cites: one of the nucleons' two blocking factors is left out in degenerate matter"]
     fn both_nucleons_are_blocked_in_degenerate_matter() {
         leakage("leakage, the blocking left out", "degenerate", |k| k == "missing", 16 * 4);
+    }
+
+    /// A13 and A14 as `nucleon_blocking = "both"` has them ([`final_states`]), at the points' own degeneracies (the solver takes the ideal
+    /// gas's in a run): with them the opacities and rates of degenerate matter that the default leaves too large are the points'.
+    #[test]
+    fn reference_points_of_both_nucleons_final_states() {
+        use crate::hydro::neutrinos::{nucleons::final_states, Q_NP};
+        let mut c = Comparison::new("leakage, both nucleons' final states", 1e-11);
+        let all = Leakage::default().params();
+        let beta = Leakage { pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() }.params();
+        for (n, s) in read("neutrinos.txt", 90).iter().enumerate().filter(|(_, s)| s.name == "leakage" && s.text("kind") == "degenerate") {
+            let [rho, y, ye] = s.array("state", 0);
+            let comp: [f64; 5] = s.array("composition", 0);
+            let tau = s.array("tau", 0);
+            let (r, b) = (cell_rates(&all, rho, y, ye, &comp, &tau, false), cell_rates(&beta, rho, y, ye, &comp, &tau, false));
+            let (d, delta) = (2.0 * ye - 1.0, (comp[1] + Q_NP - comp[2]) / y.exp());
+            let [y_np, y_pn] = final_states(d, delta, d / delta);
+            // the emission of one species and the absorption of the other, which the default leaves at the free fraction
+            let (emitted, absorbed, less) = if ye < 0.5 { (0, 1, y_pn / ye) } else { (1, 0, y_np / (1.0 - ye)) };
+            let place = format!("point {n} {:?}", s.options);
+            for j in 0..2 {
+                let q = 3 * j + absorbed;
+                c.group("absorption", &place, &[r.kappa_a[q] * less], &s.values("absorption")[q..=q], 0.0);
+            }
+            c.group("number", &place, &[r.r_free[emitted] - b.r_free[emitted] + b.r_free[emitted] * less], &s.values("number")[emitted..=emitted], 0.0);
+            c.group("energy", &place, &[r.q_free[emitted] - b.q_free[emitted] + b.q_free[emitted] * less], &s.values("energy")[emitted..=emitted], 0.0);
+        }
+        c.finish(16 * 4);
     }
 
     #[test]

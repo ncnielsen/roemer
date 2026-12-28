@@ -2,13 +2,13 @@
 //! group of fields and where it sits (Kerr's r, and the availability code: L/R points to the excised region per axis).
 //!
 //!     superradiance_stability SPIN H POINTS R_EX DISSIPATION T_END COPY_REACH SPHERE(0|1) ONE_SIDED(0|1)
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::fields::superradiance::{flat, initial_data, ProcaKernel, NF};
-use numerical_relativity::spacetime::gh::data::KerrSchild;
-use numerical_relativity::spacetime::gh::grid::GhBoundary;
-use numerical_relativity::spacetime::gh::stencils::{left, right};
-use numerical_relativity::spacetime::gh::tree::GhTree;
-use numerical_relativity::spacetime::gh::Excision;
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::fields::superradiance::{flat, initial_data, ProcaKernel, NF};
+use roemer_core::spacetime::gh::data::KerrSchild;
+use roemer_core::spacetime::gh::grid::GhBoundary;
+use roemer_core::spacetime::gh::stencils::{left, right};
+use roemer_core::spacetime::gh::tree::GhTree;
+use roemer_core::spacetime::gh::Excision;
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();

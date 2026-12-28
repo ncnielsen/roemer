@@ -12,9 +12,9 @@ mod join_order;
 
 use equality::{assert_same, scratch, Ended};
 use join_order::{files, run, without_the_key, File, KEY};
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, check_layout, run_with, RunOptions};
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, check_layout, run_with, RunOptions};
 
 fn file(name: &str) -> File {
     files().into_iter().find(|f| f.name == name).unwrap()
@@ -61,7 +61,8 @@ runs!(hole, chains, adaptive, boson_star);
 #[test]
 fn the_key_is_the_trees_order() {
     let f = file("hole");
-    let text = f.text.replace("follow = 1\n", "");
+    let text = f.text.replace("[grid.follow]\nbody = 1\n", "");
+    assert_ne!(text, f.text);
     let dir = scratch("join_order_by_hand");
     run(&text, &dir, RunOptions::default(), None);
     let rf = parse(&text).unwrap();
@@ -85,7 +86,7 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
     for (tag, first, then) in [("run", &off, &f.text), ("run_on", &f.text, &off)] {
         run(first, &dir.join(tag), RunOptions::default(), Some(2));
         let refused = run_with(&parse(then).unwrap(), equality::NAME, &dir.join(tag), &[], &RunOptions::default(), |_| {}).unwrap_err().to_string();
-        assert!(refused.contains("the numerics differ") && refused.contains("join_order"), "{refused}");
+        assert!(refused.contains("a checkpoint of another run") && refused.contains("[evolution] join_order was"), "{refused}");
     }
     let from = equality::checkpoint_path(&dir.join("run"));
     run(&f.text, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
@@ -105,7 +106,7 @@ fn what_is_refused() {
     let e = check_layout(&parse(six).unwrap()).unwrap_err().to_string();
     println!("{e}");
     assert!(e.contains("[evolution] join_order = 6") && e.contains("must lie 5 cells") && e.contains("join_order = 4"), "{e}");
-    let one = |t: &str| t.replace("levels = 3\n[grid.chains]\nfrom = 2\npoints = 13\n", "");
+    let one = |t: &str| t.replace("levels = 3\n[grid.chains]\nfirst_level = 3\npoints = 13\n", "");
     parse(&one(near)).unwrap();
     for key in [KEY, "join_order = 4\n"] {
         let e = parse(&one(six).replace(KEY, key)).map(|_| ()).unwrap_err().to_string();
@@ -113,14 +114,14 @@ fn what_is_refused() {
     }
     let mut rf = parse(&one(near)).unwrap();
     rf.evolution.join_order = JoinOrder::Six;
-    let e = numerical_relativity::run::runner::validate(&rf).unwrap_err().to_string();
+    let e = roemer_core::run::runner::validate(&rf).unwrap_err().to_string();
     assert!(e.contains("join_order = 6 has no effect with one level"), "{e}");
     let star = join_order::imposed::files().into_iter().find(|f| f.name == "star_mc").unwrap().text;
     let e = parse(&star.replace(join_order::imposed::KEY, KEY)).map_err(|e| e.to_string()).and_then(|rf| check_layout(&rf).map_err(|e| e.to_string())).unwrap_err();
     assert!(e.contains("[evolution] join_order = 6 is for runs without a fluid"), "{e}");
     let with = |t: &str| t.replace("[evolution]\n", &format!("[evolution]\n{KEY}"));
-    let gh = numerical_relativity::spacetime::gh::runfile::parse(&with(&equality::gh(false))).map(|_| ()).unwrap_err().to_string();
-    let sgb = numerical_relativity::spacetime::sgb::runfile::parse(&with(equality::SGB)).map(|_| ()).unwrap_err().to_string();
+    let gh = roemer_core::spacetime::gh::runfile::parse(&with(&equality::gh(false))).map(|_| ()).unwrap_err().to_string();
+    let sgb = roemer_core::spacetime::sgb::runfile::parse(&with(equality::SGB)).map(|_| ()).unwrap_err().to_string();
     assert!(gh.contains("join_order") && sgb.contains("join_order"), "{gh}\n{sgb}");
     for wrong in ["join_order = 5\n", "join_order = 8\n", "join_order = \"6\"\n"] {
         let e = parse(&six.replace(KEY, wrong)).map(|_| ()).unwrap_err().to_string();

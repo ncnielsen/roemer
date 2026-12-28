@@ -1,20 +1,29 @@
+# Converted from format 3; the file in format 3: commit 0eefd87f
 # Test (b), on the card: the star at rest, ../../soft-checks/runs/star_box24_h0375.toml with the key ricci_gamma (../PLAN.md)
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.375
 points = 129
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 1.28e-3
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 ricci_gamma = "evolved"
 t_end = 1000.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [fluid.atmosphere]
 rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[observe]]
 kind = "fluid"
 every = 0.75

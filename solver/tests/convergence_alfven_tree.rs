@@ -5,8 +5,8 @@
 //! the initial state; what that sets off does not reach the measured cube |x|, |y|, |z| ≤ 0.5 by then). The mean
 //! |v^z − v^z_exact| falls at second order. (The periodic two-dimensional version over a whole period is
 //! `mhd::tests::oblique`.)
-use numerical_relativity::convergence;
-use numerical_relativity::hydro::mhd::OuterPotential;
+use roemer_core::convergence;
+use roemer_core::hydro::mhd::OuterPotential;
 use std::time::Instant;
 
 #[test]
@@ -14,7 +14,7 @@ fn tree_oblique_alfven_wave_converges_at_second_order() {
     converges(OuterPotential::Extrapolate);
 }
 
-/// The same with the outer boundary `a_outer = "gradient"`.
+/// The same with the outer boundary `outer_boundary = "gradient"`.
 #[test]
 fn tree_oblique_alfven_wave_converges_with_the_gradient_boundary() {
     converges(OuterPotential::Gradient);

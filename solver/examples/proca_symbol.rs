@@ -3,10 +3,10 @@
 //! rate of exp(t (i K A^n + B)) is found. Strongly hyperbolic: bounded as K grows. Weakly: it rises like a root of K.
 //!
 //!     proca_symbol SPIN X Y Z [NO_SHIFT]
-use numerical_relativity::fields::proca::{ProcaField, P_FIELDS};
-use numerical_relativity::fields::superradiance::{metric, Background};
-use numerical_relativity::spacetime::gh::data::{metric_derivatives, KerrSchild};
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint};
+use roemer_core::fields::proca::{ProcaField, P_FIELDS};
+use roemer_core::fields::superradiance::{metric, Background};
+use roemer_core::spacetime::gh::data::{metric_derivatives, KerrSchild};
+use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint};
 
 const N: usize = P_FIELDS;
 type M = Vec<[[f64; 2]; N]>;

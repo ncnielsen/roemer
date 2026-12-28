@@ -38,6 +38,7 @@ use crate::initial_data::fuka::{km_per_unit, version_text};
 use crate::initial_data::lorene::key;
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::keys::Keys;
 use crate::run::registry::{FillCx, KeySpec, KeyType};
 use crate::run::runfile::RunFile;
 use rayon::prelude::*;
@@ -82,11 +83,11 @@ pub type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 pub const KEYS: &[KeySpec] = {
     use KeyType::*;
     &[
-        KeySpec { name: "file", ty: Text, doc: "the values of fuka-export (at the points of roemer fuka-points)" },
-        KeySpec { name: "horizon_radius", ty: Number, doc: "the coordinate radius of FUKA's excision sphere, the apparent horizon" },
-        KeySpec { name: "mass", ty: Number, doc: "the Christodoulou mass the file must have (default: not checked)" },
-        KeySpec { name: "spin", ty: Number, doc: "the dimensionless spin the file must have (default: not checked)" },
-        KeySpec { name: "filling_order", ty: Integer, doc: "derivatives of the filling inside that are the data's at the horizon, 2 to 7 (default 6)" },
+        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("horizon_radius", Number).doc("the coordinate radius of FUKA's excision sphere, the apparent horizon").required().above(0.0).unit("L"),
+        KeySpec::new("mass", Number).doc("the Christodoulou mass the file must have").or_computed("not checked").above(0.0).unit("L"),
+        KeySpec::new("dimensionless_spin", Number).doc("the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
+        KeySpec::new("filling_order", Integer).doc("derivatives of the filling inside that are the data's at the horizon").or_whole(FILLING_ORDER).from(2.0).to(7.0),
     ]
 };
 
@@ -98,32 +99,17 @@ pub struct HoleSpec {
     pub mass: Option<f64>,
     pub spin: Option<f64>,
     pub filling_order: usize,
-    /// Lapse and shift from the data (`[gauge] initial = "from-data"`, the default).
+    /// Lapse and shift from the data (`[gauge] initial = "from_data"`, the default).
     pub gauge_from_data: bool,
 }
 
 impl HoleSpec {
-    /// From the `[initial_data]` table (without `kind`; `initial_gauge` put in by the parser if `[gauge] initial` is given).
+    /// From the `[initial_data]` table as the reader keeps it (without `kind`; with `gauge_from_data`).
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        let num = |k: &str| t.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
-        let file = t.get("file").and_then(|v| v.as_str()).filter(|f| !f.is_empty()).ok_or("file: the values file of fuka-export is needed")?;
-        let horizon_radius = num("horizon_radius").ok_or("horizon_radius is needed: the radius of FUKA's excision sphere, about which roemer fuka-points puts the points for the filling")?;
-        if !(horizon_radius > 0.0 && horizon_radius.is_finite()) {
-            return Err(format!("horizon_radius = {horizon_radius} must be above 0"));
-        }
-        let (mass, spin) = (num("mass"), num("spin"));
-        if mass.is_some_and(|m| m.is_nan() || m <= 0.0) {
-            return Err("mass must be above 0".into());
-        }
-        if spin.is_some_and(|s| s.is_nan() || s.abs() >= 1.0) {
-            return Err("spin: the dimensionless spin lies between -1 and 1".into());
-        }
-        let order = t.get("filling_order").and_then(|v| v.as_integer()).unwrap_or(FILLING_ORDER as i64);
-        if !(2..=7).contains(&order) {
-            return Err(format!("filling_order = {order}: use 2 to 7"));
-        }
-        let gauge_from_data = t.get("initial_gauge").and_then(|v| v.as_str()) != Some("standard");
-        Ok(Self { file: file.into(), horizon_radius, mass, spin, filling_order: order as usize, gauge_from_data })
+        let mut t = t.clone();
+        let gauge_from_data = t.remove("gauge_from_data").and_then(|v| v.as_bool()).unwrap_or(true);
+        let k = Keys::read(&t, "", KEYS)?;
+        Ok(Self { file: k.word("file").into(), horizon_radius: k.num("horizon_radius"), mass: k.opt_num("mass"), spin: k.opt_num("dimensionless_spin"), filling_order: k.int("filling_order"), gauge_from_data })
     }
 
     /// The spec of a run file of this kind.
@@ -148,7 +134,7 @@ impl HoleSpec {
             return Err("[grid.adaptive]: the values are known only at the points of roemer fuka-points, so the boxes must be fixed: leave it out".into());
         }
         if rf.grid.periodic {
-            return Err("[grid] boundary = \"periodic\": the hole is alone in space; use \"radiative\"".into());
+            return Err("[boundary] kind = \"periodic\": the hole is alone in space; leave it out".into());
         }
         let holds = r.levels.last().into_iter().flatten().any(|b| {
             let (h, half) = (b.grid.h(), 0.5 * (b.grid.n() - 1) as f64 * b.grid.h());
@@ -635,6 +621,11 @@ impl HoleData {
     pub fn sample(&self, x: [f64; 3]) -> Option<Adm> {
         let p = *self.index.get(&key(x))? as usize;
         Some(if self.raw.arrays[3][p] == 1.0 { self.raw.adm(p) } else { adm_of(&self.filling.at(x)) })
+    }
+
+    /// The hole's Christodoulou mass.
+    pub fn mass(&self) -> f64 {
+        self.raw.scalars[4]
     }
 
     /// One line on the data.

@@ -3,22 +3,25 @@
 //! ([`crate::run::drive`]).
 //!
 //! ```toml
-//! format = 3
+//! format = 4
+//! defaults = "0.17"
+//! system = "cosmology"
 //! [grid]
 //! points = 256                       # N per side of the periodic cube
 //! spacing = 0.02454369260617026      # Δx; the side is L = N Δx (here 2π)
-//! boundary = "periodic"              # required: a cosmological run is one uniform periodic grid
+//! [boundary]
+//! kind = "periodic"                  # or "flrw": the box's outer three layers held at the exact background
 //! [initial_data]
 //! kind = "curvature_perturbation"    # or "flrw" (then only h0)
 //! h0 = 100.0                         # H₀, the Hubble rate at τ_ini = 1/H₀ (a_ref = 1 there)
 //! a_zeta = 1e-6                      # A_ζ (Letter Eq. 1)
 //! sigma = 0.05                       # σ_ζ (default 0.05)
 //! k_star = 20.0                      # k⋆
-//! seed = 1                           # the realization (default 1)
-//! [cosmology]                        # optional: the background's gauge and time step
+//! seed = 1                           # the realization; required
+//! [gauge]
 //! mu_l = 4.0                         # μ_L of ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (default 4)
-//! hubble_courant = 0.01              # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)
 //! [evolution]
+//! hubble_courant = 0.01              # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)
 //! t_end = 6.283185307179586          # the final coordinate (conformal) time τ; the run starts at τ_ini = 1/H₀
 //! courant = 0.25                     # C_CFL
 //! dissipation = 0.0                  # Kreiss–Oliger on the spacetime (the papers: none; the reader's default 0.1)
@@ -31,14 +34,16 @@
 //! ```
 //!
 //! The lapse and the shift are the cosmological ones (the conformal-time 1+log lapse of [`super::CosmoGauge`], zero
-//! shift): `[gauge]` takes no `lapse`, `shift` or `eta`, and `initial = "pre-collapsed"` is refused. There is no
+//! shift): `[gauge]` takes no `lapse`, `shift`, `eta` or `initial`. There is no
 //! `[fluid]` table: the matter is the radiation fluid p = ρ/3 with WENO-Z5 and HLLE ([`super::fluid`]).
 
 use super::initial::{build, Bump, CurvatureSpec};
 use super::random_field::Lognormal;
 use super::{gw, CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs, Physics};
+use crate::run::registry::keys::Keys;
+use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs};
+use crate::run::state::{self, values_of, Saved};
 use crate::run::system::{NanAtCheckpoint, Policy, Progress};
 use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
@@ -52,21 +57,9 @@ pub const KINDS: [&str; 3] = ["curvature_perturbation", "curvature_bump", "flrw"
 /// The observers of a cosmological run (`constraints` and `fields` are the built-in kinds, measured here on the
 /// periodic grid; the latter's fields in [`super::fields`]).
 pub const OBSERVERS: [&str; 4] = ["constraints", "fields", "flrw", "gw_spectrum"];
-/// The top-level table of a cosmological run.
-pub const TABLE: &str = "cosmology";
-
 /// Whether `rf` is a cosmological run (its `[initial_data] kind` one of [`KINDS`]).
 pub fn is_cosmological(rf: &RunFile) -> bool {
     matches!(&rf.initial_data, InitialDataSpec::Other { kind, .. } if KINDS.contains(&kind.as_str()))
-}
-
-fn num(t: &toml::Table, sec: &str, key: &str, default: Option<f64>) -> Result<f64, String> {
-    match t.get(key) {
-        Some(toml::Value::Float(v)) => Ok(*v),
-        Some(toml::Value::Integer(v)) => Ok(*v as f64),
-        Some(_) => Err(format!("[{sec}] {key} must be a number")),
-        None => default.ok_or(format!("[{sec}] {key} is required")),
-    }
 }
 
 /// The `[initial_data]` of a cosmological run (the registry's [`InitialData`]): H₀ and, for
@@ -81,32 +74,24 @@ pub struct CosmoData {
 }
 
 impl CosmoData {
-    /// Read the table of `kind` (without `kind`; its keys are checked by the registry first).
+    /// Read the table of `kind` (without `kind`).
     pub fn from_table(t: &toml::Table, kind: &str) -> Result<Self, String> {
-        let h0 = num(t, "initial_data", "h0", None)?;
-        if !(h0 > 0.0 && h0.is_finite()) {
-            return Err("h0 must be positive".into());
-        }
-        match kind {
-            "flrw" => return Ok(Self { h0, curvature: None, bump: None }),
-            "curvature_bump" => {
-                let b = Bump { amplitude: num(t, "initial_data", "amplitude", None)?, width: num(t, "initial_data", "width", None)? };
-                if !(b.amplitude.is_finite() && b.width > 0.0 && b.width.is_finite()) {
-                    return Err("needs a finite amplitude and width > 0".into());
-                }
-                return Ok(Self { h0, curvature: None, bump: Some(b) });
-            }
-            _ => {}
-        }
-        let spectrum = Lognormal { amplitude: num(t, "initial_data", "a_zeta", None)?, width: num(t, "initial_data", "sigma", Some(0.05))?, k_star: num(t, "initial_data", "k_star", None)? };
-        if !(spectrum.amplitude >= 0.0 && spectrum.width > 0.0 && spectrum.k_star > 0.0) {
-            return Err("needs a_zeta ≥ 0, sigma > 0 and k_star > 0".into());
-        }
-        let seed = match t.get("seed") {
-            None => 1,
-            Some(v) => v.as_integer().filter(|s| *s >= 0).ok_or("seed: a whole number ≥ 0")? as u64,
+        let rows = match kind {
+            "flrw" => super::piece::FLRW,
+            "curvature_bump" => super::piece::BUMP,
+            _ => super::piece::CURVATURE,
         };
-        Ok(Self { h0, curvature: Some(CurvatureSpec { spectrum, seed }), bump: None })
+        let t = Keys::read(t, "", rows)?;
+        let mut d = Self { h0: t.num("h0"), curvature: None, bump: None };
+        match kind {
+            "flrw" => {}
+            "curvature_bump" => d.bump = Some(Bump { amplitude: t.num("amplitude"), width: t.num("width") }),
+            _ => {
+                let spectrum = Lognormal { amplitude: t.num("a_zeta"), width: t.num("sigma"), k_star: t.num("k_star") };
+                d.curvature = Some(CurvatureSpec { spectrum, seed: t.int("seed") as u64 });
+            }
+        }
+        Ok(d)
     }
 }
 
@@ -139,47 +124,20 @@ impl InitialData for CosmoData {
     }
 }
 
-/// The `[cosmology]` table (the registry's [`Physics`]): μ_L and C_H.
+/// The background's gauge and time step, and what surrounds the box: `[gauge] mu_l`, `[evolution] hubble_courant` and `[boundary] kind`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CosmoTable {
     pub mu_l: f64,
     pub hubble_courant: f64,
-    /// `exterior = "flrw"`: the box's outer layers held at the background ([`super::FlrwShell`]); `None`
-    /// (`"periodic"`, the default): the periodic box.
+    /// `[boundary] kind = "flrw"`: the box's outer layers held at the background ([`super::FlrwShell`]); `None`
+    /// (`"periodic"`): the periodic box.
     pub exterior: Option<super::FlrwShell>,
 }
 
 impl CosmoTable {
-    pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        let mu_l = num(t, TABLE, "mu_l", Some(4.0))?;
-        let hubble_courant = num(t, TABLE, "hubble_courant", Some(0.01))?;
-        if !(mu_l >= 0.0 && mu_l.is_finite()) {
-            return Err("mu_l must be ≥ 0".into());
-        }
-        if !(hubble_courant > 0.0 && hubble_courant.is_finite()) {
-            return Err("hubble_courant must be positive".into());
-        }
-        let exterior = match t.get("exterior").map(|v| v.as_str()) {
-            None | Some(Some("periodic")) => None,
-            Some(Some("flrw")) => Some(super::FlrwShell::STENCIL),
-            _ => return Err("exterior: \"periodic\" (the default) or \"flrw\" (the outer three layers held at the FLRW background)".into()),
-        };
-        Ok(Self { mu_l, hubble_courant, exterior })
-    }
-}
-
-impl Physics for CosmoTable {
-    fn describe(&self) -> String {
+    /// One line for `roemer check`.
+    pub fn describe(&self) -> String {
         format!("cosmological lapse with μ_L = {}, C_H = {}{}", self.mu_l, self.hubble_courant, if self.exterior.is_some() { ", FLRW exterior" } else { "" })
-    }
-    fn check(&self, rf: &RunFile) -> crate::Result<()> {
-        if !is_cosmological(rf) {
-            return Err(format!("applies to [initial_data] kind = {}", KINDS.map(|k| format!("\"{k}\"")).join(" or ")).into());
-        }
-        Ok(())
-    }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
     }
 }
 
@@ -190,7 +148,7 @@ pub struct CosmologySpec {
     pub curvature: Option<CurvatureSpec>,
     /// The compact one (`kind = "curvature_bump"`).
     pub bump: Option<Bump>,
-    /// The FLRW exterior (`[cosmology] exterior = "flrw"`).
+    /// The FLRW exterior (`[boundary] kind = "flrw"`).
     pub exterior: Option<super::FlrwShell>,
     pub gauge: CosmoGauge,
     /// C_H of the time step.
@@ -207,10 +165,7 @@ impl CosmologySpec {
             return Err("not a cosmological run".into());
         }
         let d = CosmoData::from_table(table, kind).map_err(|e| format!("[initial_data] {e}"))?;
-        let t = match rf.sections.get(TABLE) {
-            Some(t) => CosmoTable::from_table(t).map_err(|e| format!("[{TABLE}] {e}"))?,
-            None => CosmoTable::from_table(&toml::Table::new())?,
-        };
+        let t = rf.cosmology.ok_or("not a cosmological run")?;
         Ok(Self { curvature: d.curvature, bump: d.bump, exterior: t.exterior, gauge: CosmoGauge { h0: d.h0, mu_l: t.mu_l }, hubble_courant: t.hubble_courant, length: rf.grid.points as f64 * rf.grid.spacing })
     }
 }
@@ -221,27 +176,27 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
     let spec = CosmologySpec::of(rf)?;
     let g = &rf.grid;
     if !g.periodic {
-        return Err("[grid] boundary = \"periodic\": a cosmological run is one periodic box (for a box surrounded by the homogeneous universe: [cosmology] exterior = \"flrw\")".into());
+        return Err("[boundary] kind: a cosmological run is one box, \"periodic\" or surrounded by the homogeneous universe, \"flrw\"".into());
     }
     if g.levels != 1 || g.chains_from.is_some() || g.adaptive.is_some() || g.follow.is_some() {
         return Err("[grid] a cosmological run is one uniform periodic grid: no levels, chains, adaptive boxes or follow".into());
     }
     let p = &rf.gauge.params;
-    if p.gauge != crate::spacetime::z4c::Gauge::default() || rf.gauge.unused_eta.is_some() {
-        return Err("[gauge] lapse, shift, eta: a cosmological run evolves the conformal-time 1+log lapse of [cosmology] with zero shift; leave them out".into());
+    if p.gauge != crate::spacetime::z4c::Gauge::default() {
+        return Err("[gauge] lapse, shift, eta: a cosmological run evolves the conformal-time 1+log lapse with zero shift; leave them out".into());
     }
     if rf.gauge.pre_collapsed_lapse {
-        return Err("[gauge] initial = \"pre-collapsed\": a cosmological run starts with the lapse of its initial data (a_ref = 1 at τ_ini)".into());
+        return Err("[gauge] initial = \"pre_collapsed\": a cosmological run starts with the lapse of its initial data (a_ref = 1 at τ_ini)".into());
     }
     if p.ko_shift_weight != 0.0 {
         return Err("[evolution] dissipation_shift_weight: the shift of a cosmological run is zero".into());
     }
     if spec.exterior.is_some() {
         if rf.device.is_gpu() {
-            return Err("[cosmology] exterior = \"flrw\" runs on the processor (the GPU's kernels have no FLRW exterior yet): [device] kind = \"cpu\"".into());
+            return Err("[boundary] kind = \"flrw\" runs on the processor (the GPU's kernels have no FLRW exterior yet): [device] kind = \"cpu\"".into());
         }
         if g.points < 16 {
-            return Err("[cosmology] exterior = \"flrw\": use at least 16 points (three layers on each face are the exterior)".into());
+            return Err("[boundary] kind = \"flrw\": use at least 16 points (three layers on each face are the exterior)".into());
         }
     }
     if rf.evolution.t_end <= spec.gauge.tau_ini() {
@@ -325,8 +280,8 @@ pub fn expected_background_error(rf: &RunFile) -> Option<(String, String)> {
     let params = params_of(rf);
     let text = BackgroundError::of(params, spec.gauge, &steps(spec.hubble_courant)).text()?;
     let cure = match good_hubble_courant(params, spec.gauge, spec.hubble_courant, steps) {
-        Some(c) => format!("use [cosmology] hubble_courant = {c} or less"),
-        None => "use a much smaller [cosmology] hubble_courant".into(),
+        Some(c) => format!("use [evolution] hubble_courant = {c} or less"),
+        None => "use a much smaller [evolution] hubble_courant".into(),
     };
     Some((format!("warning: the time step is too long for the expansion: {text}; {cure}"), text))
 }
@@ -433,7 +388,10 @@ impl CosmoSystem {
     }
 }
 
-const STATE: &str = "cosmology.state";
+/// The state of a universe (its conformal time follows from the step).
+fn saved() -> Vec<Saved<CosmoEvolver>> {
+    vec![values_of!("cosmology.state", CosmoEvolver, |e| grid raw)]
+}
 
 impl System for CosmoSystem {
     fn kind(&self) -> SystemKind {
@@ -484,21 +442,19 @@ impl System for CosmoSystem {
         Some(self.ev.grid.chi_floor_of(self.ev.gauge.chi_floor(self.ev.tau)))
     }
     fn non_finite(&self) -> Option<String> {
-        (!self.quick_finite()).then(String::new)
+        state::non_finite(&self.ev, &saved())
     }
     fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
         crate::Error::numerics(format!("the evolution failed at step {} (τ = {})", env.s, env.t))
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
-        Ok(vec![Section::f64(STATE, 1, self.ev.grid.raw().to_vec())])
+        Ok(state::save(&self.ev, &saved()))
     }
     fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
-        let v = ck.section(STATE).and_then(|s| s.as_f64()).ok_or("no cosmology.state section")?;
-        if v.len() != self.ev.grid.raw().len() {
-            return Err("the cosmological state has another size than the run file's grid".into());
-        }
-        self.ev.grid.raw_mut().copy_from_slice(v);
-        Ok(())
+        Ok(state::restore(&mut self.ev, &saved(), ck)?)
+    }
+    fn goes_on_at(&mut self, s: usize, _t: f64) {
+        self.set_step(s);
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Cosmology(self)
@@ -540,7 +496,7 @@ pub(super) fn at_step_or_end(o: &mut dyn Observer, t_end: f64, next: &mut f64, e
         return Ok(false);
     }
     if due {
-        *next += every;
+        *next = crate::run::next_time(*next, every, cx.from);
     }
     if let Some(row) = o.observe(cx)? {
         cx.out.push(cx.series, &row);
@@ -638,77 +594,47 @@ pub fn build_gw_spectrum(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
 /// Run a cosmological run file (from [`crate::run::runner::run_with`]) through the run loop: writes `out_dir/<name>.h5`,
 /// checkpoints in `out_dir/checkpoints/` (resumed from when present, removed at the end).
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files};
+    use crate::run::Clock;
     let reg = opts.pieces();
     reg.check_pieces(rf)?;
     if opts.branch_from.is_some() {
         return Err("roemer run --from: branching is not available for cosmological runs; start a new run from the run file".into());
     }
     let mut sys = CosmoSystem::new(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     // the observers: the registry's (flrw, gw_spectrum) and the built-in constraints, measured here
-    let names = crate::run::observer::series_names(&rf.observe);
     let ext = reg.ext_observers(rf, SystemKind::Cosmology, name, out_dir, None)?;
     let t_end = rf.evolution.t_end;
     let tau0 = sys.taus[0];
     let mut slots: Vec<ObserverSlot> = Vec::new();
-    for ((o, series), x) in rf.observe.iter().zip(names).zip(ext) {
+    for (o, x) in rf.observe.iter().zip(ext) {
+        let series = o.name.clone();
         let (columns, obs): (Vec<String>, Box<dyn Observer>) = match (o.kind.as_str(), x) {
             (_, Some(b)) => (b.columns, b.observer),
             ("constraints", None) => (vec!["t".into(), "H_l2".into(), "M_l2".into()], Box::new(Constraints { t_end })),
             ("fields", None) => {
                 let f = super::fields::Fields::new(o, &series, name, out_dir, rf)?;
                 f.declare(&mut out);
-                slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
+                slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: tau0, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
                 continue;
             }
             (k, None) => return Err(format!("[[observe]] {k}: not an observer of cosmological runs ({})", OBSERVERS.join(", ")).into()),
         };
         out.declare(&series, &columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());
-        slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs });
+        slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: tau0, next: tau0, layout: SlotLayout::Next, obs });
     }
     let steps = sys.steps();
     let clock = Clock { t0: tau0, dt: rf.evolution.courant * sys.ev.grid.h(), first: 0, steps };
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), clock, log);
     env.out = out;
     let mut ctrls: Vec<Box<dyn crate::run::Controller<CosmoSystem>>> = Vec::new();
-    let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, Some(rf), false, env.logger())? {
-        op.check_system(SystemKind::Cosmology)?;
-        resume::check_resume(&op, rf, &identity)?;
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let first = op.clock.step;
-        if first > steps {
-            return Err(format!("{}: step {first} is beyond the run's {steps} steps", ck_path.display()).into());
-        }
-        sys.set_step(first);
-        env.out = op.output()?;
-        let t = sys.taus[first];
-        crate::run::note_resume(&mut env.out, attrs, t);
-        env.log(&format!("{name}: resuming at step {first} (τ = {t})"));
-        env.clock.first = first;
-        lineage = resume::resumed(&op, attrs, t);
-    }
     if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::Cosmology, &identity, None, lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
-        stop_after: opts.stop_after_steps,
-        output: Some(path),
-        t_end,
-    };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Begin::of_file(rf, &identity, files, attrs, opts, &[]).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }

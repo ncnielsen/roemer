@@ -4,9 +4,9 @@
 //! A family of equilibrium stars has one parameter, its central amplitude p. The largest difference over the printed quantities, in units of
 //! each one's last printed digit, is minimised over p: first on a grid, then around the three best local minima. No printed number is singled
 //! out as an exact input. Usage: blind_stars NAME
-use numerical_relativity::fields::complex_scalar::Potential;
-use numerical_relativity::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
-use numerical_relativity::initial_data::boson_star::{BosonStar, SolveOptions};
+use roemer_core::fields::complex_scalar::Potential;
+use roemer_core::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
+use roemer_core::initial_data::boson_star::{BosonStar, SolveOptions};
 use std::f64::consts::PI;
 
 const NAMES: [&str; 4] = ["omega", "M", "Q", "R99"];

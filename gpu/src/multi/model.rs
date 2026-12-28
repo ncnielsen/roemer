@@ -236,18 +236,23 @@ mod tests {
 
     /// Seconds of a coarse step.
     fn step(boxes: &Boxes, options: &Options, cards: usize) -> f64 {
-        let m = Machine::of_saved(22, cards);
-        boxes.iter().enumerate().map(|(l, n)| (4 << l) as f64 * stage_time(&LevelPlan::new(level(n), l > 0, options, &m), l > 0, &m)).sum()
+        step_on(&Machine::of_saved(22, cards), boxes, options)
     }
 
-    /// R-a: a coarse step of R1's boxes on the RTX 4090 (S0). The constants were fitted to the uniform grids and the boxes apart; the
-    /// merged boxes are predicted.
+    fn step_on(m: &Machine, boxes: &Boxes, options: &Options) -> f64 {
+        boxes.iter().enumerate().map(|(l, n)| (4 << l) as f64 * stage_time(&LevelPlan::new(level(n), l > 0, options, m), l > 0, m)).sum()
+    }
+
+    /// R-a: a coarse step of R1's boxes on the RTX 4090 with the kernels of S0, by hand. The constants, of the same kernels, were fitted to the
+    /// uniform grids and the boxes apart; the merged boxes are predicted.
     #[test]
     fn a_step_is_predicted_within_ten_percent() {
         let (apart, merged) = (boxes((81, 4), (vec![45, 45], 3)), boxes((81, 4), (vec![97], 3)));
+        let mut m = Machine::of_saved(22, 1);
+        m.cards[0].values[1..].iter_mut().zip([83.0, 13.7, 2.2, 20.6, 25.8]).for_each(|(v, s0)| v.value = s0);
         for (name, b, measured) in [("apart", apart, [2.061, 1.971, 1.846, 1.849]), ("merged", merged, [7.886, 6.946, 6.819, 6.320])] {
             for (block_points, measured) in [32, 48, 64, 128].into_iter().zip(measured) {
-                let predicted = step(&b, &about(block_points), 1);
+                let predicted = step_on(&m, &b, &about(block_points));
                 println!("{name}, blocks of about {block_points}: predicted {predicted:.3} s, measured {measured:.3} s ({:+.1} %)", 100.0 * (predicted / measured - 1.0));
                 assert!((predicted / measured - 1.0f64).abs() < 0.1);
             }

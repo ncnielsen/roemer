@@ -1,5 +1,8 @@
+# Converted from format 3; the file in format 3: commit f2f2c36e
 # as ../runs-2/coarse.toml, four times as long: a look, not judged
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 6.144
 points = 65
@@ -9,18 +12,21 @@ kind = "fuka_hole"
 file = "../data/n17_65.values"
 horizon_radius = 0.541624
 mass = 1.0
-spin = 0.84
+dimensionless_spin = 0.84
 filling_order = 6
 [gauge]
-initial = "from-data"
+initial = "from_data"
 eta = 1.0
 [evolution]
 t_end = 399.36
 courant = 0.25
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]
 kind = "horizon"
+name = "horizon_1"
 every = 3.072
 r0 = 0.45
 level = 7
@@ -37,11 +43,13 @@ r_in = 1.5
 r_out = 2.4
 [[observe]]
 kind = "horizon"
+name = "horizon_4"
 every = 3.072
 r0 = 0.45
 level = 8
 [[observe]]
 kind = "horizon"
+name = "horizon_5"
 every = 3.072
 r0 = 0.45
 level = 6

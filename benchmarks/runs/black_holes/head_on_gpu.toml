@@ -1,7 +1,10 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # The head-on collision of two equal Brill–Lindquist black holes (total mass 1, separation 2) on the GPU:
 # the run of solver/examples/head_on.rs (n = 65, 4 levels) as a run file, with the common-horizon search
 # of release 0.5 (ellipsoids along the punctures' axis, then the last surface found).
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 65
@@ -9,19 +12,23 @@ levels = 4
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, 1.03125]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, -0.96875]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 20.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]
 kind = "horizon"
+body = "common"
 every = 0.5
 r0 = 0.9
 l_max = 8

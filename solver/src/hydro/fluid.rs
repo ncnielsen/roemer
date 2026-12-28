@@ -11,7 +11,7 @@
 use crate::hydro::eos::Eos;
 
 /// Use [`crate::hydro::eos::GammaLaw`], with the other equations of state.
-#[deprecated(since = "0.10.0", note = "use numerical_relativity::hydro::eos::GammaLaw")]
+#[deprecated(since = "0.10.0", note = "use roemer_core::hydro::eos::GammaLaw")]
 pub type GammaLaw = crate::hydro::eos::GammaLaw;
 
 /// Primitive variables: rest-mass density, velocity, pressure.

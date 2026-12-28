@@ -196,11 +196,14 @@ thread_local! {
     /// cards, and on each.
     static DEVICE_BYTES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
     static CARD_BYTES: std::cell::RefCell<Vec<(u64, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// How many buffers this thread has taken.
+    static BUFFERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The memory of each of several cards for this thread's tests, in bytes ([`set_card_limit`]).
     static CARD_LIMIT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
 fn count_device(card: usize, bytes: usize, alloc: bool) {
+    BUFFERS.set(BUFFERS.get() + alloc as usize);
     let after = |(now, peak): (u64, u64)| {
         let now = if alloc { now + bytes as u64 } else { now.saturating_sub(bytes as u64) };
         (now, peak.max(now))
@@ -229,6 +232,12 @@ fn card_limit() -> Option<u64> {
 /// The "device" memory this thread holds now and its peak since the last [`reset_device_peak`], in bytes.
 pub fn device_bytes() -> (u64, u64) {
     DEVICE_BYTES.with(|c| c.get())
+}
+
+/// How many buffers this thread has taken from the emulated cards so far, given back or not.
+#[cfg(test)]
+pub fn buffers_taken() -> usize {
+    BUFFERS.get()
 }
 
 /// Start a new peak of [`device_bytes`] at the memory held now.

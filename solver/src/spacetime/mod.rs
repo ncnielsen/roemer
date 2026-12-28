@@ -17,12 +17,18 @@
 //!   perturbations (the FLRW exterior, [`cosmology::FlrwShell`], is *experimental*).
 //! - [`hyperboloidal`]: the wave equation on slices that reach null infinity (*experimental*).
 
+mod oplist;
+pub(crate) mod real;
+pub(crate) mod matter_rates;
+pub(crate) mod weyl;
+mod z4c_rates;
 pub mod hyperboloidal;
 pub mod matter;
 pub mod z4c;
 pub mod z4c_grid;
 internals! {
     mod algebraic;
+    mod card;
     mod chi_floor;
     mod damping;
     mod dissipation_weight;

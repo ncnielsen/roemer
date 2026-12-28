@@ -195,7 +195,7 @@ mod tests {
     fn round_trip() {
         let mut o = RunOutput::new();
         o.set_attr("version", "0.2.0-dev");
-        o.set_attr("run_file", "format = 2\n[grid]\nspacing = 0.5\n");
+        o.set_attr("run_file", "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n");
         o.declare("constraints", &["t", "H_rms", "M_rms"]);
         o.declare("horizon", &["t", "M_irr"]);
         for i in 0..5 {

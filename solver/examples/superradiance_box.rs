@@ -3,12 +3,12 @@
 //! rms Z in the shells between Kerr radii r₊, 1.5, 2, 3, 5 and beyond, and the energy outside the horizon.
 //!
 //!     superradiance_box SPIN H_FINEST POINTS LEVELS T_END EXCISION_RADIUS DISSIPATION EVERY
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::fields::superradiance::{blob, energy_and_spin_tree, flat, shells, ProcaKernel};
-use numerical_relativity::spacetime::gh::data::KerrSchild;
-use numerical_relativity::spacetime::gh::grid::GhBoundary;
-use numerical_relativity::spacetime::gh::tree::GhTree;
-use numerical_relativity::spacetime::gh::Excision;
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::fields::superradiance::{blob, energy_and_spin_tree, flat, shells, ProcaKernel};
+use roemer_core::spacetime::gh::data::KerrSchild;
+use roemer_core::spacetime::gh::grid::GhBoundary;
+use roemer_core::spacetime::gh::tree::GhTree;
+use roemer_core::spacetime::gh::Excision;
 
 fn main() {
     let v: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();
@@ -20,7 +20,7 @@ fn main() {
     tree.fill_with(|x, u| blob(&ks, [2.0, 1.0, 0.7], 0.7, x, u));
     // the finest box must hold the ergoregion (0.13); SR_ANY_LAYOUT=1 for the diagnostics of a layout that breaks the rule
     if std::env::var("SR_ANY_LAYOUT").map_or(true, |v| v != "1") {
-        if let Err(e) = numerical_relativity::fields::superradiance_layout::check(&tree, &ks) {
+        if let Err(e) = roemer_core::fields::superradiance_layout::check(&tree, &ks) {
             eprintln!("{e} (SR_ANY_LAYOUT=1 runs it anyway)");
             std::process::exit(1);
         }

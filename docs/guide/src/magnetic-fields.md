@@ -2,7 +2,7 @@
 
 The cell-centred fluid of [refined runs](fluids.md#stars-on-refined-grids) can carry a magnetic field:
 ideal general-relativistic magnetohydrodynamics (GRMHD), with the field kept divergence-free to round-off on every
-box of the refinement tree. It is turned on in the run file with `[fluid] mhd = true`.
+box of the refinement tree. It is turned on in the run file with the table `[fluid.magnetic]`.
 
 **Read this first:** in the one full comparison with a published magnetised merger (Wen et al. 2026), the growth and
 the size of the magnetic energy did **not** agree with the paper. Do not rely on the magnetic energy of a merger (see the
@@ -30,7 +30,7 @@ magnetic field from its curl". The same choices are made here, each from its sou
 | Primitive recovery | one-dimensional root in x = hW, Brent's method | Palenzuela et al. 2015, appendix A |
 | Initial field | A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star | Wen et al. 2026, eq. 2; Etienne et al. 2015, eqs. B.1–B.2 |
 | Field on refined boxes | A and Φ̃ prolonged by third-order, line-averaged Lagrange interpolation, restricted as line averages | Etienne et al. 2015, secs. 2 (step iii) and 3.2 |
-| Outer boundary of A, Φ̃ | linear extrapolation on level 0 | Etienne et al. 2015, sec. 3.5, eqs. 39–40 |
+| Outer boundary of A, Φ̃ | linear extrapolation on level 1 | Etienne et al. 2015, sec. 3.5, eqs. 39–40 |
 | Limits after the recovery | W ≤ 10; 0.9 P_cold ≤ p, p ≤ 100 P_cold at low density | Etienne et al. 2015, sec. 3.4 |
 | Tabulated EOS | P(ρ, ε, Y_e) in the recovery, T from ε; D Y_e advected with the upwind Y_e | Palenzuela et al. 2015; Werneck et al. 2023 |
 
@@ -97,8 +97,8 @@ atmosphere, its threshold, the cap of |S| below τ + D and the fallbacks of the 
 IllinoisGRMHD's (Etienne et al. 2015, sec. 3.4: "we set the pressure to P_cold, which guarantees a successful
 inversion"): the energy equation is dropped and x = h_cold(ρ̂)Ŵ is solved from D, S and B alone.
 
-After a magnetised cell's recovery IllinoisGRMHD's limits apply (Etienne et al. 2015, sec. 3.4), each an option of
-`[fluid]` that is on by default: a Lorentz factor above `w_max` = 10 is brought down to it with the direction of v
+After a magnetised cell's recovery IllinoisGRMHD's limits apply (Etienne et al. 2015, sec. 3.4), each a key of
+`[fluid.magnetic]` that is on by default: a Lorentz factor above `w_max` = 10 is brought down to it with the direction of v
 kept ("the speed is reduced to IllinoisGRMHD's default Lorentz factor limit, which is set to W = 10"), and the
 pressure is held at or above 0.9 P_cold(ρ), and at or below 100 P_cold(ρ) where ρ < 100 ρ_atm or the lapse is below
 the collapse threshold ("a pressure floor of 0.9 P_cold is imposed … at densities ρ0 < 100 ρatm or deep inside black
@@ -127,28 +127,27 @@ parent edge, Φ̃ by injection. Because the child's boundary edges were moved by
 restriction is the refluxing of the induction equation (the parent's boundary edges get the time integral of the
 fine electric fields, as the corrected EMFs of constrained-transport refinement do), and B̃ on both sides of the
 interface agrees to round-off (a test checks it). D, S_i and τ are refluxed with Berger & Colella's registers as without the field,
-with the magnetised fluxes. Boxes that move (`follow`, `[grid.chains]`) keep the magnetic state of the cells they
+with the magnetised fluxes. Boxes that move (`[grid.follow]`, `[grid.chains]`) keep the magnetic state of the cells they
 held and prolong the rest from the new parent.
 
-On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
+On level 1 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
 IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
-first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "gradient"` does the same, but keeps
-the component of A along the normal constant. `a_outer = "fixed"` holds them at their initial
-values instead. The fluid's ghost cells on level 0 are held at the atmosphere with all three. The default and `"fixed"` have [a fault](#keep-the-outer-boundary-far-away), which `"gradient"` does not have.
+first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `outer_boundary = "gradient"` does the same, but keeps
+the component of A along the normal constant. `outer_boundary = "fixed"` holds them at their initial
+values instead. The fluid's ghost cells on level 1 are held at the atmosphere with all three. The default and `"fixed"` have [a fault](#keep-the-outer-boundary-far-away), which `"gradient"` does not have.
 
 ## In a run file
 
 ```toml
-[fluid]
-mhd = true
+[fluid.magnetic]
 b_max = 1e-4        # the largest |B| = √(B_i B^i) on the grid (code units; 8.35e15 G here); or a_b = ... directly
 n_s = 2             # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s (Wen et al. 2026: 2; IllinoisGRMHD's TOV test: 1)
 p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen et al. 2026: 0.4; IGM's test 0.04)
 # xi = 6.0          # the gauge damping (1/length); default 1.5/Δt of the coarsest level (Etienne et al. 2015)
 # e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
 # w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
-# p_limits = true   #   and the level-0 ghosts of A, Φ̃ extrapolated linearly ("fixed": held)
-# a_outer = "extrapolate"  # or "gradient", when the gauge's waves reach the outer boundary (below)
+# p_limits = true   #   and the ghosts of level 1 of A, Φ̃ extrapolated linearly ("fixed": held)
+# outer_boundary = "extrapolate"  # or "gradient", when the gauge's waves reach the outer boundary (below)
 
 [[observe]]
 kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
@@ -168,8 +167,8 @@ as the star is resolved.
 
 The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
 ∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer));
-asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
-remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
+asking for them without `[fluid.magnetic]` is refused. `[fluid.magnetic]` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
+remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `[fluid.magnetic]` runs on
 the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
 run without the field at truncation level.
 
@@ -179,9 +178,9 @@ active cells not covered by a finer box).
 
 ## Keep the outer boundary far away
 
-**The outer boundary makes a magnetic field that should not exist.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 0, they
-leave a spurious field there, with `a_outer = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
-**`a_outer = "gradient"` continues it as a gradient, so no field is made.**
+**The outer boundary makes a magnetic field that should not exist.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 1, they
+leave a spurious field there, with `outer_boundary = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
+**`outer_boundary = "gradient"` continues it as a gradient, so no field is made.**
 
 - **Who is affected:** every magnetised run that goes on long enough for light to travel from the star to the outer boundary, above all with matter near it.
 - **What happens (shown):** in runs of a star on one level, with the boundary 1.06 to 1.09 stellar radii from the centre, the spurious field with `"extrapolate"`, the default, grew until the run stopped (t = 306). With `"fixed"` it reached
@@ -189,9 +188,9 @@ leave a spurious field there, with `a_outer = "extrapolate"`, the default, and w
   (finest spacing 0.5; `verification/frontier-bns/results/magnetised_star`). In a small test, a gas at rest without a field, `"gradient"` leaves only rounding errors.
 - **Without a message:** a star of 1.755 solar masses on one level, with the default and the boundary 1.17 stellar radii from the centre (spacing 0.25), ran to t = 560 as if all were well. The field outside the star, nearly all of it in the outermost three cells of the grid, then held
   1.5 % of the magnetic energy; it passed 10⁻⁶ at t = 444 and 10⁻⁴ at t = 528. That this boundary is the cause is likely, not shown for this star.
-- **What to look for:** a field in the outermost cells of level 0, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (this observer counts the levels from 1, the coarsest) and a `plane` through the star shows it.
+- **What to look for:** a field in the outermost cells of level 1, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (the coarsest) and a `plane` through the star shows it.
   Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
-- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "gradient"`.
+- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
 - **Why `"gradient"` is not the default:** for one star near the edge it is the right choice. On an RTX 4090, to t = 560 and with the edge close to the star, the default left a field outside it with 0.59 of the star's own magnetic energy, `"gradient"` 1.4 × 10⁻¹⁶.
   In a neutron-star binary to t = 1600 the two edges give a largest field that differs by 0.5 %, 5.5 times what a tiny change of the start makes; which of the two is right is not known (`verification/frontier-bns/results/magnetised_star/gradient` on the branch `verify/gradient-edge-0.16`).
 - **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
@@ -248,7 +247,7 @@ Brio–Wu shock tube against Giacomazzo & Rezzolla 2006, the field loop, a magne
 
 What to know for your own run:
 
-- **With B = 0** a run with `mhd = true` is computationally equivalent to the hydrodynamic run.
+- **With B = 0** a run with `[fluid.magnetic]` is computationally equivalent to the hydrodynamic run.
 - **The reconstruction matters for the field's energy.** HLLE diffuses the field with the fast speed, so a field
   that is advected loses energy at a rate set by the reconstruction and the resolution: with MC several times more
   than with PPM on the same grid. PPM, the reconstruction of IllinoisGRMHD, is the one to use. The ignored test

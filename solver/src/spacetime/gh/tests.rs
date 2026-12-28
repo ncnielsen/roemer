@@ -1,5 +1,6 @@
 //! Tests of the GH equations at a point, against spacetimes with known metrics.
 
+use crate::run::runner::RunOptions;
 use super::data::{self, GaugeWave, KerrSchild, Spacetime, DELTA};
 use super::equations::{self, GhDerivs, GhParams, G, H, NF, Q, SYM3};
 
@@ -500,24 +501,30 @@ fn excised_static_off_centre() {
     eprintln!("off centre: error {err:?} {:?}; |C| {cons:?} {:?}", orders(&err), orders(&cons));
 }
 
-const GH_RUN_FILE: &str = r#"format = 3
+const GH_RUN_FILE: &str = r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 33
 levels = 2
-boundary = "fixed"
-follow = true
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
+position = [0.0, 0.0, 0.0]
 [evolution]
 formulation = "gh"
 t_end = 1.0
 courant = 0.25
 dissipation = 0.1
-[evolution.gh]
+[evolution.damping]
 gamma0 = 1.0
-[excision]
+[[excision]]
+body = 1
 radius = 1.4
 from_horizon = true
 buffer = 0.7
@@ -558,7 +565,7 @@ fn a_gh_run_file_runs() {
     assert_eq!(rf.levels, 2);
     let dir = std::env::temp_dir().join(format!("gh_run_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    super::run::run(text, "ks", &dir, &[], None, 30.0, &mut |_| {}).unwrap();
+    super::run::run(text, "ks", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     let o = crate::run::output::RunOutput::read(&dir.join("ks.h5")).unwrap();
     assert_eq!(o.attr("formulation"), Some("gh"));
     assert!(o.attr("result").is_some_and(|r| r.starts_with("completed")), "{:?}", o.attr("result"));
@@ -569,17 +576,17 @@ fn a_gh_run_file_runs() {
     let c = o.series("constraints").unwrap();
     assert!(c.rows.iter().all(|r| r[1].is_finite() && r[1] < 1e-2));
     // bad files are refused with a reason
-    assert!(super::runfile::parse(&text.replace("[excision]\nradius = 1.4", "[excision]\nradius = -1.0")).is_err());
+    assert!(super::runfile::parse(&text.replace("radius = 1.4", "radius = -1.0")).is_err());
     assert!(super::runfile::parse(&text.replace("kind = \"horizon\"", "kind = \"psi4\"")).is_err());
     assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().excision.unwrap().copy);
     assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
-    let with_term = text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = true");
+    let with_term = text.replace("dissipation = 0.1", "dissipation = 0.1\nshift_term = true");
     assert!(super::runfile::parse(&with_term).unwrap().shift_term);
     // the default: on with simple excision, off with one-sided differences and without excision; an explicit false is kept
     assert!(rf.shift_term);
-    assert!(!super::runfile::parse(&text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = false")).unwrap().shift_term);
+    assert!(!super::runfile::parse(&text.replace("dissipation = 0.1", "dissipation = 0.1\nshift_term = false")).unwrap().shift_term);
     assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().shift_term);
-    let wave = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    let wave = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
     assert!(!super::runfile::parse(wave).unwrap().shift_term);
     // a moving hole is accepted with a warning
     assert!(rf.warnings().is_empty());
@@ -597,10 +604,10 @@ fn a_stopped_run_resumes_bit_for_bit() {
     let text = GH_RUN_FILE;
     let dir = std::env::temp_dir().join(format!("gh_resume_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    super::run::run(text, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
-    super::run::run_until(text, "parts", &dir, &[], None, 1e9, Some(5), &mut |_| {}).unwrap();
+    super::run::run(text, "whole", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
+    super::run::run(text, "parts", &dir, &[], None, &RunOptions::default().stop_after_steps(Some(5)), &mut |_| {}).unwrap();
     let mut log = Vec::new();
-    super::run::run(text, "parts", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
+    super::run::run(text, "parts", &dir, &[], None, &RunOptions::default(), &mut |l| log.push(l.to_string())).unwrap();
     assert!(log.iter().any(|l| l.contains("resuming at step")), "{log:?}");
     let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
     let (a, b) = (read("whole"), read("parts"));
@@ -610,24 +617,24 @@ fn a_stopped_run_resumes_bit_for_bit() {
         assert!(x.iter().flatten().zip(y.iter().flatten()).all(|(u, v)| u.to_bits() == v.to_bits()), "{s}: {x:?} {y:?}");
     }
     // another run file of the same name does not resume from it
-    super::run::run_until(text, "other", &dir, &[], None, 1e9, Some(1), &mut |_| {}).unwrap();
-    let e = super::run::run(&text.replace("mass = 1.0", "mass = 1.01"), "other", &dir, &[], None, 1e9, &mut |_| {}).unwrap_err();
-    assert!(e.contains("another run file"), "{e}");
+    super::run::run(text, "other", &dir, &[], None, &RunOptions::default().stop_after_steps(Some(1)), &mut |_| {}).unwrap();
+    let e = super::run::run(&text.replace("mass = 1.0", "mass = 1.01"), "other", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap_err();
+    assert!(e.contains("a checkpoint of another run"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A run file of a black hole at rest that names no outer boundary: the hole stays as it is, to t = 15M on the guide's grid spacing. (With
-/// `boundary = "radiative"` the horizon's irreducible mass falls by 2 % by then and the constraint grows 15 times.)
+/// the outgoing-wave condition the horizon's irreducible mass falls by 2 % by then and the constraint grows 15 times.)
 #[test]
 fn a_hole_at_rest_stays_with_the_default_boundary() {
     let text = GH_RUN_FILE
-        .replace("levels = 2\nboundary = \"fixed\"\nfollow = true\n", "")
+        .replace("levels = 2\n[grid.follow]\nbody = 1\n[boundary]\nkind = \"fixed\"\n", "")
         .replace("t_end = 1.0", "t_end = 15.0")
         .replace("radius = 1.4\nfrom_horizon = true\nbuffer = 0.7", "radius = 1.5")
         .replace("every = 0.5", "every = 5.0");
     let dir = std::env::temp_dir().join(format!("gh_at_rest_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    super::run::run(&text, "hole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run(&text, "hole", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     let o = crate::run::output::RunOutput::read(&dir.join("hole.h5")).unwrap();
     let (c, m) = (&o.series("constraints").unwrap().rows, &o.series("horizon").unwrap().rows);
     println!("(t, |C|, M_irr): {:?}", c.iter().zip(m).map(|(c, m)| (c[0], c[1], m[3])).collect::<Vec<_>>());
@@ -637,51 +644,20 @@ fn a_hole_at_rest_stays_with_the_default_boundary() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The outer boundary when `[grid] boundary` is not given: fixed for a black hole at rest, radiative for a moving one, waves and flat space.
+/// The outer boundary when `[boundary] kind` is not given: fixed for a black hole at rest, Sommerfeld's for a moving one, waves and flat space.
 #[test]
 fn the_default_boundary_follows_the_data() {
     use super::grid::GhBoundary;
     let of = |t: &str| super::runfile::parse(t).unwrap().boundary;
-    let rest = GH_RUN_FILE.replace("boundary = \"fixed\"\n", "");
+    let rest = GH_RUN_FILE.replace("[boundary]\nkind = \"fixed\"\n", "");
     assert_eq!(of(&rest), GhBoundary::Fixed);
-    assert_eq!(of(&rest.replace("mass = 1.0", "mass = 1.0\nspin = 0.5")), GhBoundary::Fixed);
+    assert_eq!(of(&rest.replace("mass = 1.0", "mass = 1.0\nkerr_a = 0.5")), GhBoundary::Fixed);
     assert_eq!(of(&rest.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]")), GhBoundary::Radiative);
-    assert_eq!(of(&GH_RUN_FILE.replace("\"fixed\"", "\"radiative\"")), GhBoundary::Radiative);
-    let flat = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    assert_eq!(of(&GH_RUN_FILE.replace("\"fixed\"", "\"sommerfeld\"")), GhBoundary::Radiative);
+    let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
     assert_eq!(of(flat), GhBoundary::Radiative);
-    assert_eq!(of(&flat.replace("points = 33", "points = 33\nboundary = \"fixed\"")), GhBoundary::Fixed);
-    assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\nboundary = \"open\"")).unwrap_err().contains("'open'"));
-}
-
-/// A checkpoint that does not name its outer boundary (an earlier version's, whose default was radiative) goes on with the radiative one when the
-/// file does not give the key, says so, and gives the bits of the run begun that way; so does the checkpoint it writes.
-#[test]
-fn an_older_checkpoint_goes_on_with_its_boundary() {
-    let text = GH_RUN_FILE.replace("boundary = \"fixed\"\n", "");
-    let radiative = GH_RUN_FILE.replace("\"fixed\"", "\"radiative\"");
-    let dir = std::env::temp_dir().join(format!("gh_older_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    super::run::run(&radiative, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
-    super::run::run_until(&radiative, "parts", &dir, &[], None, 1e9, Some(3), &mut |_| {}).unwrap();
-    // the checkpoint as an earlier version wrote it for the file without the key
-    let path = dir.join("checkpoints/parts.ckpt");
-    let mut ck = crate::run::checkpoint::Checkpoint::from_bytes(&std::fs::read(&path).unwrap(), &|_| true).unwrap();
-    let id = ck.header.get_mut("identity").and_then(|i| i.as_table_mut()).unwrap();
-    assert_eq!(id.remove("boundary").as_ref().and_then(|b| b.as_str()), Some("radiative"));
-    id.insert("state".into(), toml::Value::String(text.clone()));
-    std::fs::write(&path, ck.to_bytes().unwrap()).unwrap();
-    for stop in [Some(6), None] {
-        let mut log = Vec::new();
-        super::run::run_until(&text, "parts", &dir, &[], None, 1e9, stop, &mut |l| log.push(l.to_string())).unwrap();
-        assert!(log.iter().any(|l| l.contains("begun with [grid] boundary = \"radiative\"")), "{log:?}");
-    }
-    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
-    let (a, b) = (read("whole"), read("parts"));
-    for s in ["constraints", "horizon"] {
-        let bits = |o: &crate::run::output::RunOutput| o.series(s).unwrap().rows.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
-        assert_eq!(bits(&a), bits(&b), "{s}");
-    }
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(of(&flat.replace("points = 33", "points = 33\n[boundary]\nkind = \"fixed\"")), GhBoundary::Fixed);
+    assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\n[boundary]\nkind = \"open\"")).unwrap_err().contains("\"open\""));
 }
 
 /// Keys that would change nothing in a GH run are refused by name.
@@ -691,20 +667,20 @@ fn keys_without_effect_are_refused_by_name() {
         let e = super::runfile::parse(text).expect_err(name);
         assert!(e.contains(name) && e.contains("no effect"), "{name}: {e}");
     };
-    refused(&GH_RUN_FILE.replace("levels = 2", "levels = 1"), "[grid] follow");
-    refused(&GH_RUN_FILE.replace("gamma0 = 1.0", "gamma0 = 1.0\nexponent = 0.4"), "[evolution.gh] exponent");
-    refused(&GH_RUN_FILE.replace("from_horizon = true\n", ""), "[excision] buffer");
-    refused(&GH_RUN_FILE.replace("kind = \"horizon\"", "kind = \"constraints\""), "[excision] from_horizon");
-    super::runfile::parse(&GH_RUN_FILE.replace("gamma0 = 1.0", "gamma0 = 1.0\nmu_l = 0.3\nexponent = 0.4")).unwrap();
+    refused(&GH_RUN_FILE.replace("levels = 2", "levels = 1"), "[grid.follow]");
+    refused(&GH_RUN_FILE.replace("[evolution]\n", "[gauge]\nexponent = 0.4\n[evolution]\n"), "[gauge] exponent");
+    refused(&GH_RUN_FILE.replace("from_horizon = true\n", ""), "[[excision 1]] buffer");
+    refused(&GH_RUN_FILE.replace("[[observe]]\nkind = \"horizon\"\nevery = 0.5\n", ""), "[[excision 1]] from_horizon");
+    super::runfile::parse(&GH_RUN_FILE.replace("[evolution]\n", "[gauge]\nmu_l = 0.3\nexponent = 0.4\n[evolution]\n")).unwrap();
 }
 
 /// Every number of a GH file with a value that makes no sense is refused; the message names the key and the value.
 #[test]
 fn impossible_numbers_are_refused_by_name() {
     let wave = GH_RUN_FILE
-        .replace("kind = \"kerr_schild\"\nmass = 1.0", "kind = \"gauge_wave\"\namplitude = 0.01")
-        .replace("[excision]\nradius = 1.4\nfrom_horizon = true\nbuffer = 0.7\n", "")
-        .replace("follow = true\n", "");
+        .replace("kind = \"kerr_schild\"\nmass = 1.0\nposition = [0.0, 0.0, 0.0]", "kind = \"gauge_wave\"\namplitude = 0.01")
+        .replace("[[excision]]\nbody = 1\nradius = 1.4\nfrom_horizon = true\nbuffer = 0.7\n", "")
+        .replace("[grid.follow]\nbody = 1\n", "");
     super::runfile::parse(&wave).unwrap();
     let mut bad = Vec::new();
     // (the file, a line of it, its replacement, the key and the value the message must name)
@@ -731,44 +707,45 @@ fn impossible_numbers_are_refused_by_name() {
         ("every = 0.5", "every", &["0", "-1", "nan", "inf"]),
     ] {
         for v in values {
-            let shown = match *v { "nan" => "NaN".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
+            let shown = match *v { "nan" => "nan".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
             refused(hole, line, &format!("{key} = {v}"), key, &shown);
         }
     }
     for (b, key, value) in [
-        ("mass = 1.0\nspin = 1.0", "spin", "1"),
-        ("mass = 1.0\nspin = nan", "spin", "NaN"),
-        ("mass = 1.0\nposition = [0.0, nan, 0.0]", "position", "NaN"),
-        ("mass = 1.0\nvelocity = [0.0, nan, 0.0]", "velocity", "NaN"),
+        ("mass = 1.0\nkerr_a = 1.0", "kerr_a", "1"),
+        ("mass = 1.0\nkerr_a = nan", "kerr_a", "nan"),
+        ("mass = 1.0\nvelocity = [0.0, nan, 0.0]", "velocity", "nan"),
         ("mass = 1.0\nvelocity = [0.0, 1.0, 0.0]", "velocity", "1"),
     ] {
         refused(hole, "mass = 1.0", b, key, value);
     }
+    refused(hole, "position = [0.0, 0.0, 0.0]", "position = [0.0, nan, 0.0]", "position", "nan");
     refused(hole, "levels = 2", "levels = 2\ncentre = [inf, 0.0, 0.0]", "centre", "inf");
     for k in ["mu_l", "mu_s"] {
-        refused(hole, "gamma0 = 1.0", &format!("{k} = nan"), k, "NaN");
+        refused(hole, "[evolution]\n", &format!("[gauge]\n{k} = nan\n[evolution]\n"), k, "nan");
     }
-    refused(hole, "gamma0 = 1.0", "mu_l = 0.3\nexponent = nan", "exponent", "NaN");
+    refused(hole, "[evolution]\n", "[gauge]\nmu_l = 0.3\nexponent = nan\n[evolution]\n", "exponent", "nan");
     for v in ["1.0", "-1.5", "nan"] {
-        let shown = if v == "nan" { "NaN".into() } else { v.parse::<f64>().unwrap().to_string() };
+        let shown = if v == "nan" { "nan".into() } else { v.parse::<f64>().unwrap().to_string() };
         refused(&wave, "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
         refused(&wave.replace("gauge_wave", "linear_wave"), "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-    // whole numbers written as 17.0, and the largest courant that ran, stay accepted
-    let rf = super::runfile::parse(&hole.replace("points = 33", "points = 33.0").replace("levels = 2", "levels = 2.0").replace("courant = 0.25", "courant = 0.75")).unwrap();
+    // 33.0 is not a whole number; the largest courant that ran is accepted
+    assert!(super::runfile::parse(&hole.replace("points = 33", "points = 33.0")).unwrap_err().contains("whole number"));
+    let rf = super::runfile::parse(&hole.replace("courant = 0.25", "courant = 0.75")).unwrap();
     assert_eq!((rf.points, rf.levels, rf.courant), (33, 2, 0.75));
 }
 
 /// `t_end` that is not a whole number of steps: the output states the time reached.
 #[test]
 fn the_time_reached_is_reported() {
-    let wave = "format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.3\n[[observe]]\nkind = \"constraints\"\nevery = 0.125\n";
+    let wave = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.3\n[[observe]]\nkind = \"constraints\"\nevery = 0.125\n";
     let dir = std::env::temp_dir().join(format!("gh_end_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut log = Vec::new();
-    super::run::run(wave, "short", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
-    super::run::run(&wave.replace("t_end = 0.3", "t_end = 0.25"), "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run(wave, "short", &dir, &[], None, &RunOptions::default(), &mut |l| log.push(l.to_string())).unwrap();
+    super::run::run(&wave.replace("t_end = 0.3", "t_end = 0.25"), "whole", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
     let (a, b) = (read("short"), read("whole"));
     assert_eq!(b.attr("result"), Some("completed to t = 0.25"));
@@ -776,4 +753,20 @@ fn the_time_reached_is_reported() {
     assert_eq!(a.attr("result"), Some("completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125)"));
     assert!(log.iter().any(|l| l.contains("t = 0.25 (t_end = 0.3 is not")), "{log:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// From the defaults of 0.17 on, γ₀ is 1/mass of the black hole, and required without one; before, it was 0.
+#[test]
+fn gamma0_follows_the_mass_from_0_17_on() {
+    let hole = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 0.5\nposition = [0.0, 0.0, 0.0]\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 0.75\n";
+    let flat = "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.1\n";
+    let gamma0 = |text: &str| super::runfile::parse(text).unwrap().params.gamma0;
+    let old = |text: &str| text.replace("\"0.17\"", "\"0.16\"");
+    let given = |text: &str| format!("{text}[evolution.damping]\ngamma0 = 3.0\n");
+    assert_eq!((gamma0(hole), gamma0(&old(hole)), gamma0(&given(hole))), (2.0, 0.0, 3.0));
+    assert_eq!((gamma0(&old(flat)), gamma0(&given(flat))), (0.0, 3.0));
+    let e = super::runfile::parse(flat).unwrap_err();
+    assert!(e.contains("[evolution.damping] gamma0 is required"), "{e}");
+    let told = crate::run::runfile::notes(&old(hole), std::path::Path::new(""), crate::run::registry::Registry::builtin());
+    assert!(told.iter().any(|n| n.contains("gamma0: since 0.17 the default is 1/mass of the black hole; this file keeps that of 0.16 (0.0)")), "{told:?}");
 }

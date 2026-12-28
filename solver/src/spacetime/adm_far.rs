@@ -9,8 +9,7 @@
 //! n and dS those of the coordinate sphere. It is the usual formula for f = δ and does not change under a constant linear change of
 //! the coordinates, up to the shape of the surface: exact only as the radius grows, with an error O(M/R).
 
-use super::{sym6, Z4cGrid, Z_CHI, Z_GT};
-use rayon::prelude::*;
+use super::{sym6, Z4cGrid};
 
 /// The inverse and the determinant of a symmetric matrix (xx, xy, xz, yy, yz, zz).
 fn inverse(g: &[f64; 6]) -> ([f64; 6], f64) {
@@ -23,54 +22,21 @@ impl Z4cGrid {
     /// The ADM mass on the coordinate sphere of radius `radius` for a metric that tends to the constant `far` (xx, xy, xz, yy, yz, zz):
     /// see the module's text. `n_theta` as in [`Self::adm_mass`].
     pub fn adm_mass_far(&self, radius: f64, n_theta: usize, far: &[f64; 6]) -> f64 {
-        let n = self.cube();
-        let inner = self.interior();
-        let (lo, hi) = (inner.start, inner.end);
         let (fi, det) = inverse(far);
-        let mut v = vec![0.0; n * n * n * 3];
-        v.par_chunks_mut(n * n * 3).enumerate().for_each(|(ix, slab)| {
-            if ix < lo || ix >= hi {
-                return;
-            }
-            for iy in lo..hi {
-                for iz in lo..hi {
-                    let b = self.base(ix, iy, iz);
-                    let chi = self.data[b + Z_CHI];
-                    // ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ²
-                    let mut dg = [[0.0; 6]; 3];
-                    for (k, dk) in dg.iter_mut().enumerate() {
-                        let dchi = self.d1(ix, iy, iz, k, Z_CHI);
-                        for (c, d) in dk.iter_mut().enumerate() {
-                            *d = self.d1(ix, iy, iz, k, Z_GT + c) / chi - self.data[b + Z_GT + c] * dchi / (chi * chi);
-                        }
-                    }
-                    // w_i = f^jl (∂_jγ_il − ∂_iγ_jl), then its index raised with f
-                    let w: [f64; 3] = std::array::from_fn(|i| {
-                        let mut s = 0.0;
-                        for j in 0..3 {
-                            for l in 0..3 {
-                                s += fi[sym6(j, l)] * (dg[j][sym6(i, l)] - dg[i][sym6(j, l)]);
-                            }
-                        }
-                        s
-                    });
-                    let o = (iy * n + iz) * 3;
-                    for k in 0..3 {
-                        slab[o + k] = (0..3).map(|i| fi[sym6(i, k)] * w[i]).sum();
+        let flux = self.flux_through(radius, n_theta, |dg| {
+            // w_i = f^jl (∂_jγ_il − ∂_iγ_jl), then its index raised with f
+            let w: [f64; 3] = std::array::from_fn(|i| {
+                let mut s = 0.0;
+                for j in 0..3 {
+                    for l in 0..3 {
+                        s += fi[sym6(j, l)] * (dg[j][sym6(i, l)] - dg[i][sym6(j, l)]);
                     }
                 }
-            }
+                s
+            });
+            std::array::from_fn(|k| (0..3).map(|i| fi[sym6(i, k)] * w[i]).sum())
         });
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(radius, n_theta);
-        let mut m = 0.0;
-        for q in &sphere.nodes {
-            let mut flux = 0.0;
-            for k in 0..3 {
-                flux += crate::analysis::sphere::interpolate(&v, n, self.h, 3, k, q.x).expect("sphere outside the grid") * q.x[k] / radius;
-            }
-            m += q.weight * flux;
-        }
-        m * radius * radius * det.sqrt() / (16.0 * std::f64::consts::PI)
+        flux * radius * radius * det.sqrt() / (16.0 * std::f64::consts::PI)
     }
 }
 

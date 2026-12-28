@@ -474,8 +474,8 @@ extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const d
 }
 
 // CellFluid::stress_energy_points, second half: at every point the mean of its eight neighbouring cells (the
-// nearest inside the box on its faces), into the Z4c state's source fields src, src + 1, … (field-major)
-extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, double* __restrict__ zu, BRICK int nc, int src) {
+// nearest inside the box on its faces), one quantity after another
+extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, double* __restrict__ stress, BRICK int nc) {
     const long long cells[3] = FC_STRIDES(nc);
     // the cells stored per axis; the points are one more (in a brick the outermost ones lack a cell: no rate reads them)
     const long long mc[3] = {FC_STORED(nc) / cells[0], cells[0] / cells[1], cells[1]};
@@ -492,7 +492,7 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
         for (int k = 0; k < 11; k++) s[k] += c[k];
     }
 #undef CL
-    for (int k = 0; k < 11; k++) zu[(long long)(src + k) * npts + p] = 0.125 * s[k];
+    for (int k = 0; k < 11; k++) stress[(long long)k * npts + p] = 0.125 * s[k];
 }
 
 // Whether one of the eight children of cell c's parent cell has `bit` in `code` (solver::prolong_fallback's groups); p: the place

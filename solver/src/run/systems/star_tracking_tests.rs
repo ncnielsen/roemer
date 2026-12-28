@@ -6,25 +6,32 @@
 #[test]
 fn the_finest_box_follows_a_moving_boson_star() {
     let text = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 2.0
 points = 41
 levels = 4
 [grid.chains]
-from = 3
+first_level = 4
 points = 17
 common_points = 41
-[initial_data]
-kind = "boson_star"
+[complex_scalar]
 potential = "solitonic"
 sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 [[initial_data.star]]
 central_amplitude = 0.17
 position = [-3.0, 0.0, 0.0]
 velocity = [0.3, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 20.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 2.0
@@ -69,16 +76,20 @@ precision = "single"
 fn a_checkpoint_without_the_stars_positions_is_refused() {
     use crate::run::checkpoint::{read, save, Section};
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.2
 points = 25
 levels = 3
-chains_from = 2
-chain_points = 13
+[grid.chains]
+first_level = 3
+points = 13
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 superposition = "plain"
 [[initial_data.star]]
@@ -87,8 +98,12 @@ position = [-3.0, 0.0, 0.0]
 [[initial_data.star]]
 central_amplitude = 0.05
 position = [3.0, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 "#;
     let rf = crate::run::runfile::parse(text).unwrap();
     let dir = std::env::temp_dir().join(format!("nr_star_checkpoint_{}", std::process::id()));

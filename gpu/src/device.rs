@@ -145,7 +145,9 @@ mod cuda {
         let mut first_err = None;
         let mut ptx = None;
         for a in archs {
-            let arch: &'static str = Box::leak(format!("sm_{a}").into_boxed_str());
+            // (compute_: the text alone. For sm_ the compiler makes the same text and then machine code too, which takes as long and is not
+            // used: the driver makes its own from the text)
+            let arch: &'static str = Box::leak(format!("compute_{a}").into_boxed_str());
             let opts = CompileOptions { arch: Some(arch), fmad: Some(false), ..Default::default() };
             match compile_ptx_with_opts(src, opts) {
                 Ok(p) => {

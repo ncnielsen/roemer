@@ -5,7 +5,7 @@
 > without notice. The standard route to waves at null infinity is [Cauchy-characteristic extraction](null-infinity.md).
 
 Hyperboloidal slices are spacelike but reach future null infinity 𝓘⁺, so a wave can be read off there directly,
-with no extraction radius and no extrapolation. `numerical_relativity::spacetime::hyperboloidal` evolves the
+with no extraction radius and no extrapolation. `roemer_core::spacetime::hyperboloidal` evolves the
 spherically symmetric wave equation for ψ = rφ (l = 0) on such slices, with the compactification and scri-fixing of
 Zenginoğlu 2008 (arXiv:0712.4333) for Minkowski spacetime:
 
@@ -19,7 +19,7 @@ The equation is regular up to and including 𝓘⁺, where it reduces to ∂_τ�
 so no boundary condition is needed. Fourth-order differences and the fourth-order Runge–Kutta step.
 
 ```rust
-use numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave;
+use roemer_core::spacetime::hyperboloidal::HyperboloidalWave;
 let f = |x: f64| (-(x - 2.0) * (x - 2.0) / 0.25).exp();
 let df = |x: f64| -2.0 * (x - 2.0) / 0.25 * f(x);
 let mut w = HyperboloidalWave::from_exact(200, 0.0, &f, &df);   // ψ = f(t − r) − f(t + r) at τ = 0

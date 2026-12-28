@@ -880,82 +880,109 @@ pub(crate) fn closures(g: &Cells, u: &[Rad], fr: &[Frame], eddington: bool) -> V
         .collect()
 }
 
-/// The result of a box's step: per cell what the fluid gets ([`exchange_of`] scaled by [`theta`]; zero on ghosts
-/// and on cells without coefficients), the time integral of the face fluxes over the step (Δt times the fluxes of
-/// the second substep, for refluxing), the number of cell updates where Newton fell back to χ = 1/3 for some species,
-/// and the number where it failed with χ = 1/3 too ([`FAILED`]: the fluid-frame estimate taken).
-pub struct StepResult {
-    pub exchange: Vec<[f64; 5]>,
+/// A box's step of the radiation under way (R22 eq. 23): [`Transport::first`] substep, [`Transport::second`], [`Transport::closure`]. The ghost
+/// cells are filled by the caller before each of them: at the start, at half and at the end of the step.
+pub(crate) struct Transport {
+    /// Eddington's closure instead of Minerbo's.
+    eddington: bool,
+    frames: Vec<Frame>,
+    coefficients: Vec<Coef>,
+    /// The state U* after the first substep.
+    pub star: Vec<Rad>,
+    /// The time integral of the face fluxes over the step (Δt times the second substep's, for refluxing).
     pub faces: RadFaces,
+    /// Cell updates where Newton fell back to χ = 1/3 for some species, and where it failed with χ = 1/3 too ([`FAILED`]: the
+    /// fluid-frame estimate taken).
     pub fallbacks: usize,
     pub failures: usize,
 }
 
-/// One step of the radiation of a box by `dt` (R22 eq. 23): `fill(state, frac)` sets the ghost cells at the fraction
-/// `frac` of the step (0, ½, 1), `coef(p, U_p, closure_p)` gives a cell's coefficients (zero: no interaction),
-/// `fluid(p)` the fluid's τ, D, D Y_e for the limits of the exchange (None: no limits). On return `rad` is the new
-/// state (ghosts filled at 1) and `chi` the closure's χ of every cell.
+impl Transport {
+    /// Substep 1 from the state `rad`: U* = Uᵏ + Δt/2 (−div F[Uᵏ] + G[Uᵏ] + S[U*]). `coef(p, U_p, closure_p)` gives a cell's coefficients
+    /// (zero: no interaction).
+    pub fn first(prm: &[f64], g: &Cells, rad: &[Rad], coef: &(dyn Fn(usize, &Rad, &[Moments; NS], &Frame) -> Coef + Sync), dt: f64) -> Self {
+        let (n, eddington) = (g.len(), prm[Q_EDD] != 0.0);
+        let fr: Vec<Frame> = (0..n).into_par_iter().map(|p| frame(&g.metric[p], g.vel[p])).collect();
+        let mo = closures(g, rad, &fr, eddington);
+        let co: Vec<Coef> = (0..n).into_par_iter().map(|p| coef(p, &rad[p], &mo[p], &fr[p])).collect();
+        let r = rates(g, rad, &mo, &faces(g, rad, &mo, &co, &fr));
+        let half: Vec<(Rad, u8)> = (0..n).into_par_iter().map(|p| if g.active(p) { let (x, _, fb) = update_cell(prm, &rad[p], &r[p], 0.5 * dt, &co[p], &fr[p], &g.metric[p]); (x, fb) } else { (rad[p], 0) }).collect();
+        let mut t = Self { eddington, frames: fr, coefficients: co, star: half.iter().map(|h| h.0).collect(), faces: Default::default(), fallbacks: 0, failures: 0 };
+        t.count(half.iter().map(|h| h.1));
+        t
+    }
+
+    fn count(&mut self, flags: impl Iterator<Item = u8>) {
+        for f in flags {
+            self.fallbacks += (f & FELL_BACK != 0) as usize;
+            self.failures += (f & FAILED != 0) as usize;
+        }
+    }
+
+    /// Substep 2: Uᵏ⁺¹ = Uᵏ + Δt (−div F[U*] + G[U*] + S[Uᵏ⁺¹]) from `rad` = Uᵏ. The new state, and per cell what the fluid gets
+    /// ([`exchange_of`] scaled by [`theta`]; zero on ghosts and on cells without coefficients). `fluid(p)`: the fluid's τ, D, D Y_e for the
+    /// limits of the exchange (None: no limits).
+    pub fn second(&mut self, prm: &[f64], g: &Cells, rad: &[Rad], fluid: Option<&(dyn Fn(usize) -> [f64; 3] + Sync)>, dt: f64) -> (Vec<Rad>, Vec<[f64; 5]>) {
+        let (fr, co, star) = (&self.frames, &self.coefficients, &self.star);
+        let mo = closures(g, star, fr, self.eddington);
+        let fx = faces(g, star, &mo, co, fr);
+        let r2 = rates(g, star, &mo, &fx);
+        let full: Vec<(Rad, [f64; 5], u8)> = (0..g.len())
+            .into_par_iter()
+            .map(|p| {
+                if !g.active(p) {
+                    return (rad[p], [0.0; 5], 0);
+                }
+                let m = &g.metric[p];
+                let (mut x, delta, fb) = update_cell(prm, &rad[p], &r2[p], dt, &co[p], &fr[p], m);
+                let mut ex = exchange_of(&delta);
+                if let Some(fl) = fluid {
+                    let [tau, d, dye] = fl(p);
+                    let th = theta(prm, &ex, tau, d, dye);
+                    if th[0] < 1.0 || th[1] < 1.0 {
+                        // the cell's changes scaled down: U = W + θ ΔU, θ_E for E and F_i, θ_N for N of ν_e and ν̄_e
+                        for v in 0..NR {
+                            let w = rad[p][v] + dt * r2[p][v];
+                            x[v] = w + theta_of(&th, v / NV, v % NV) * delta[v];
+                        }
+                        limit_cell(&mut x, &m.gi);
+                        let d2: Rad = std::array::from_fn(|v| x[v] - (rad[p][v] + dt * r2[p][v]));
+                        ex = exchange_of(&d2);
+                    }
+                }
+                (x, ex, fb)
+            })
+            .collect();
+        self.faces = std::array::from_fn(|a| fx[a].iter().map(|f| std::array::from_fn(|v| dt * f[v])).collect());
+        self.count(full.iter().map(|f| f.2));
+        (full.iter().map(|f| f.0).collect(), full.iter().map(|f| f.1).collect())
+    }
+
+    /// The closure's χ of every cell of the new state.
+    pub fn closure(&self, g: &Cells, rad: &[Rad]) -> Vec<[f64; NS]> {
+        closures(g, rad, &self.frames, self.eddington).iter().map(|m| std::array::from_fn(|s| m[s].chi)).collect()
+    }
+}
+
+/// One step of the radiation of a box by `dt` without a fluid: `fill(state, frac)` sets the ghost cells at the fraction `frac` of the step
+/// (0, ½, 1). The number of fallbacks.
+#[cfg(test)]
 pub(crate) fn step(
     prm: &[f64],
     g: &Cells,
     rad: &mut Vec<Rad>,
     chi: &mut Vec<[f64; NS]>,
     coef: &(dyn Fn(usize, &Rad, &[Moments; NS], &Frame) -> Coef + Sync),
-    fluid: Option<&(dyn Fn(usize) -> [f64; 3] + Sync)>,
     dt: f64,
     fill: &mut dyn FnMut(&mut [Rad], f64),
-) -> StepResult {
-    let eddington = prm[Q_EDD] != 0.0;
-    let n = g.len();
-    let fr: Vec<Frame> = (0..n).into_par_iter().map(|p| frame(&g.metric[p], g.vel[p])).collect();
+) -> usize {
     fill(rad, 0.0);
-    let mo0 = closures(g, rad, &fr, eddington);
-    let co: Vec<Coef> = (0..n).into_par_iter().map(|p| coef(p, &rad[p], &mo0[p], &fr[p])).collect();
-    // substep 1: U* = Uᵏ + Δt/2 (−div F[Uᵏ] + G[Uᵏ] + S[U*])
-    let fx1 = faces(g, rad, &mo0, &co, &fr);
-    let r1 = rates(g, rad, &mo0, &fx1);
-    let half: Vec<(Rad, u8)> = (0..n).into_par_iter().map(|p| if g.active(p) { let (x, _, fb) = update_cell(prm, &rad[p], &r1[p], 0.5 * dt, &co[p], &fr[p], &g.metric[p]); (x, fb) } else { (rad[p], 0) }).collect();
-    let mut star: Vec<Rad> = half.iter().map(|h| h.0).collect();
-    fill(&mut star, 0.5);
-    // substep 2: Uᵏ⁺¹ = Uᵏ + Δt (−div F[U*] + G[U*] + S[Uᵏ⁺¹])
-    let mo1 = closures(g, &star, &fr, eddington);
-    let fx2 = faces(g, &star, &mo1, &co, &fr);
-    let r2 = rates(g, &star, &mo1, &fx2);
-    let full: Vec<(Rad, [f64; 5], u8)> = (0..n)
-        .into_par_iter()
-        .map(|p| {
-            if !g.active(p) {
-                return (rad[p], [0.0; 5], 0);
-            }
-            let m = &g.metric[p];
-            let (mut x, delta, fb) = update_cell(prm, &rad[p], &r2[p], dt, &co[p], &fr[p], m);
-            let mut ex = exchange_of(&delta);
-            if let Some(fl) = fluid {
-                let [tau, d, dye] = fl(p);
-                let th = theta(prm, &ex, tau, d, dye);
-                if th[0] < 1.0 || th[1] < 1.0 {
-                    // the cell's changes scaled down: U = W + θ ΔU, θ_E for E and F_i, θ_N for N of ν_e and ν̄_e
-                    for v in 0..NR {
-                        let w = rad[p][v] + dt * r2[p][v];
-                        x[v] = w + theta_of(&th, v / NV, v % NV) * delta[v];
-                    }
-                    limit_cell(&mut x, &m.gi);
-                    let d2: Rad = std::array::from_fn(|v| x[v] - (rad[p][v] + dt * r2[p][v]));
-                    ex = exchange_of(&d2);
-                }
-            }
-            (x, ex, fb)
-        })
-        .collect();
-    let count = |flag: u8| half.iter().filter(|h| h.1 & flag != 0).count() + full.iter().filter(|f| f.2 & flag != 0).count();
-    let (fallbacks, failures) = (count(FELL_BACK), count(FAILED));
-    let mut new: Vec<Rad> = full.iter().map(|f| f.0).collect();
-    fill(&mut new, 1.0);
-    let mo2 = closures(g, &new, &fr, eddington);
-    *chi = mo2.iter().map(|m| std::array::from_fn(|s| m[s].chi)).collect();
-    *rad = new;
-    let faces = std::array::from_fn(|a| fx2[a].iter().map(|f| std::array::from_fn(|v| dt * f[v])).collect());
-    StepResult { exchange: full.iter().map(|f| f.1).collect(), faces, fallbacks, failures }
+    let mut t = Transport::first(prm, g, rad, coef, dt);
+    fill(&mut t.star, 0.5);
+    *rad = t.second(prm, g, rad, None, dt).0;
+    fill(rad, 1.0);
+    *chi = t.closure(g, rad);
+    t.fallbacks
 }
 
 /// The equilibrium energy and number densities B, 𝓑 (code units) of the three species at a cell (`m1_equilibrium`;

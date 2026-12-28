@@ -3,9 +3,9 @@
 #![allow(dead_code)]
 
 use super::equality::Ended;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::spacetime::z4c::{det, inverse, sym6, Z_AT, Z_GT};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::spacetime::z4c::{det, inverse, sym6, Z_AT, Z_GT};
 use std::path::Path;
 
 pub const KEY: &str = "impose_algebraic_constraints = true\n";
@@ -25,20 +25,27 @@ impl File {
 
     /// The same run in Z4c with the metric's Γ in the Ricci tensor (`[evolution] ricci_gamma`), and without the constraints imposed.
     pub fn with_the_metrics_gamma(mut self) -> File {
-        self.text = self.text.replace(KEY, "ricci_gamma = \"from-metric\"\n").lines().filter(|l| !l.starts_with("formulation = ")).map(|l| format!("{l}\n")).collect();
+        self.text = self.text.replace(KEY, "ricci_gamma = \"from_metric\"\n").lines().filter(|l| !l.starts_with("formulation = ")).map(|l| format!("{l}\n")).collect();
+        if !self.text.contains(DAMPING) {
+            self.text += DAMPING;
+        }
         self
     }
 
     /// The same run with the constraint damping κ₁/α as well (`[evolution.damping] divide_by_lapse`).
     pub fn with_damping_divided_by_the_lapse(mut self) -> File {
-        assert!(!self.text.contains("[evolution.damping]"));
-        self.text.push_str("[evolution.damping]\nkappa1 = 0.5\ndivide_by_lapse = true\n");
+        assert!(self.text.contains(DAMPING));
+        self.text = self.text.replace(DAMPING, "[evolution.damping]\nkappa1 = 0.5\ndivide_by_lapse = true\n");
         self
     }
 }
 
+const DAMPING: &str = "[evolution.damping]\nkappa1 = 0.02\n";
+
 fn file(name: &'static str, body: &str, state: &'static str, fields: usize) -> File {
-    let text = format!("format = 3\n{}\n[checkpoint]\nkeep_last = true\n", body.trim().replace("KEY\n", KEY));
+    // (BSSN has no constraint damping)
+    let damping = if body.contains("\"bssn\"") { "" } else { DAMPING };
+    let text = format!("format = 4\ndefaults = \"0.16\"\n{}\n{damping}[checkpoint]\nkeep_last = true\n", body.trim().replace("KEY\n", KEY));
     assert!(text.contains(KEY));
     File { name, text, state, fields }
 }
@@ -75,7 +82,7 @@ pub fn assert_holds(f: &File, e: &Ended) {
 /// Assert that a box of the run `f` has moved: its place at the end is not the one the run file gives it.
 pub fn assert_moved(f: &File, e: &Ended) {
     let layout = e.sections.iter().find(|s| s.name == "tree.layout").and_then(|s| s.as_bytes()).expect("a tree's layout");
-    let start = numerical_relativity::run::runner::build(&parse(&f.text).unwrap()).unwrap();
+    let start = roemer_core::run::runner::build(&parse(&f.text).unwrap()).unwrap();
     // (levels, then per level its boxes, each points per side, centre, parent: eight bytes a number)
     let mut numbers = layout.chunks_exact(8).map(|b| b.try_into().unwrap()).map(u64::from_le_bytes);
     let mut next = || numbers.next().unwrap();
@@ -99,6 +106,7 @@ fn scale_of_a(values: &[f64], fields: usize) -> f64 {
 }
 
 const STAR_ON_LEVELS: &str = r#"
+system = "fluid"
 [grid]
 spacing = 1.25
 points = 17
@@ -106,10 +114,18 @@ levels = 2
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
 radial_velocity = -0.05
 [fluid]
 prolongation = "PROLONGATION"
-MORE[evolution]
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+MORE[gauge]
+eta = 2.0
+[evolution]
 t_end = 1.5625
 KEY
 [[observe]]
@@ -121,7 +137,7 @@ every = 0.3125
 r_out = 4.0
 "#;
 
-/// A star on two levels with this prolongation and these further lines of `[fluid]`.
+/// A star on two levels with this prolongation and these further lines of `[fluid.atmosphere]` and below.
 fn star(name: &'static str, prolongation: &str, more: &str) -> File {
     file(name, &STAR_ON_LEVELS.replace("PROLONGATION", prolongation).replace("MORE", more), "tree.fields", 22)
 }
@@ -132,19 +148,22 @@ pub fn files() -> Vec<File> {
         file(
             "hole",
             r#"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 29
 levels = 3
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.09999999, 0.05, 0.05]
 momentum = [0.6, 0.0, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.6
 KEY
@@ -164,25 +183,27 @@ every = 0.1
         file(
             "chains",
             r#"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 25
 levels = 3
 [grid.chains]
-from = 2
+first_level = 3
 points = 13
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.05, 0.05]
 momentum = [0.0, 0.1, 0.0]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.95, 0.05, 0.05]
 momentum = [0.0, -0.1, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.0
 formulation = "bssn"
@@ -203,24 +224,26 @@ r_out = 5.0
         file(
             "adaptive",
             r#"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
 [grid.adaptive]
-every = 2
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.95, 0.05, 0.05]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.0
 formulation = "ccz4"
@@ -241,16 +264,21 @@ r_out = 6.0
         file(
             "boson_star",
             r#"
+system = "complex_scalar"
 [grid]
 spacing = 1.6
 points = 25
 levels = 2
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 [[initial_data.star]]
 central_amplitude = 0.07
+position = [0.0, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[complex_scalar]
+potential = "mini"
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 2.0
 formulation = "z4cc"
@@ -267,12 +295,21 @@ r_out = 10.0
         file(
             "star_on_one_level",
             r#"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 21
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.25
 KEY
@@ -290,14 +327,16 @@ r_out = 8.0
         // stars on two levels: with "mc" the ghost cells' filling takes the metric, with "minmod" the end of the step does
         star("star_mc", "mc", ""),
         star("star_minmod", "minmod", ""),
-        star("star_magnetised", "mc", "mhd = true\nb_max = 1e-5\n[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n"),
+        star("star_magnetised", "mc", "failed_recovery = \"atmosphere\"\n[fluid.magnetic]\nb_max = 1e-5\n"),
         file(
             "cosmology",
             r#"
+system = "cosmology"
 [grid]
 points = 16
 spacing = 0.39269908169872414
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 1e-3

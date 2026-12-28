@@ -8,7 +8,7 @@
 mod equality;
 
 use equality::*;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::Path;
 
 const COUNTS: [usize; 2] = [1, 7];
@@ -42,7 +42,7 @@ fn in_both_pools(tag: &str, run: impl Fn(&Path) + Sync) -> Ended {
 /// A run file of the common runner, with `keep_last`, so that the state at the end is there to compare.
 fn common(text: &str) -> impl Fn(&Path) + Sync {
     assert!(text.contains("keep_last = true"));
-    let rf = numerical_relativity::run::runfile::parse(text).unwrap();
+    let rf = roemer_core::run::runfile::parse(text).unwrap();
     move |d| run_with(&rf, NAME, d, &[], &RunOptions::default().checkpoint_minutes(1e9), |_| {}).unwrap()
 }
 
@@ -52,21 +52,33 @@ fn magnetic_fields() {
     let e = in_both_pools(
         "magnetic",
         common(
-            r#"format = 3
+            r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-[fluid]
-mhd = true
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.magnetic]
 b_max = 1e-4
 n_s = 1
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]
@@ -106,12 +118,12 @@ fn leakage() {
 
 /// A moving, excised black hole in generalized harmonic form, its boxes following it.
 fn generalized_harmonic(tag: &str, from_horizon: bool) {
-    use numerical_relativity::spacetime::gh::run::run_until;
+    use roemer_core::spacetime::gh::run::run;
     let text = gh(from_horizon);
     in_both_pools(tag, |d| {
         // to the checkpoint of the last step, then the last observations
-        run_until(&text, NAME, d, &[], None, 1e9, Some(STEPS), &mut |_| {}).unwrap();
-        finish(d, || run_until(&text, NAME, d, &[], None, 1e9, None, &mut |_| {}).unwrap());
+        run(&text, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(STEPS)), &mut |_| {}).unwrap();
+        finish(d, || run(&text, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(None), &mut |_| {}).unwrap());
     });
 }
 
@@ -127,10 +139,10 @@ fn generalized_harmonic_with_excision_from_the_horizon() {
 
 #[test]
 fn scalar_gauss_bonnet() {
-    use numerical_relativity::spacetime::sgb::run::run_until;
+    use roemer_core::spacetime::sgb::run::run;
     let e = in_both_pools("sgb", |d| {
-        run_until(SGB, NAME, d, &[], None, 1e9, Some(STEPS), &mut |_| {}).unwrap();
-        finish(d, || run_until(SGB, NAME, d, &[], None, 1e9, None, &mut |_| {}).unwrap());
+        run(SGB, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(STEPS)), &mut |_| {}).unwrap();
+        finish(d, || run(SGB, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(None), &mut |_| {}).unwrap());
     });
     assert_scalar_grew(&e);
 }
@@ -141,11 +153,14 @@ fn cosmology() {
     let e = in_both_pools(
         "cosmology",
         common(
-            r#"format = 3
+            r#"format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 14
 spacing = 0.4487989505128276
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 1e-3
@@ -157,6 +172,8 @@ seed = 4
 t_end = 0.3
 dissipation = 0.02
 formulation = "z4c"
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]
@@ -197,8 +214,8 @@ fn rough(x: [f64; 3], f: usize) -> f64 {
 /// The norms of the light's constraints, over a ball and over all points.
 #[test]
 fn sums_of_the_maxwell_constraints() {
-    use numerical_relativity::fields::maxwell::em_constraints;
-    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+    use roemer_core::fields::maxwell::em_constraints;
+    use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
     let n = 24;
     let mut g = Z4cGrid::new_with_maxwell(n, 0.5, Z4cBoundary::Periodic);
     g.fill_from_adm(|x| ([1.0 + 0.1 * rough(x, 0), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
@@ -221,7 +238,7 @@ fn sums_of_the_maxwell_constraints() {
 /// The norms and the energy of the linear fields.
 #[test]
 fn sums_of_the_linear_fields() {
-    use numerical_relativity::spacetime::linear::*;
+    use roemer_core::spacetime::linear::*;
     assert_none([(LinearBoundary::Periodic, 25), (LinearBoundary::Sommerfeld, 25), (LinearBoundary::Periodic, 40), (LinearBoundary::Sommerfeld, 40)].into_iter().flat_map(|(boundary, n)| {
         let mut g = LinearGrid::new(n, 0.5, boundary);
         g.fill(|x| std::array::from_fn(|f| rough(x, f)));
@@ -236,7 +253,7 @@ fn sums_of_the_linear_fields() {
 /// The Killing-defect term where the geometry is not axisymmetric.
 #[test]
 fn sums_of_the_killing_defect() {
-    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let mut g = Z4cGrid::new(25, 0.5, Z4cBoundary::Sommerfeld);
     g.fill_from_adm(|x| {
         let r = |f| 0.1 * rough(x, f);

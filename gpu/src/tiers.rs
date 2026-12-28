@@ -1,7 +1,7 @@
 //! Refinement trees with RAM expansion: the boxes of a [`crate::GpuFluidTree`] in two tiers, the card and pinned host memory, so that a tree larger than the card runs with computationally equivalent
 //! results (identical to the last bit; the same kernels in the same order; only where the values wait between uses changes).
 //!
-//! **What stays on the card.** The plan (`numerical_relativity::run::residency::plan`) keeps the boxes that step most
+//! **What stays on the card.** The plan (`roemer_core::run::residency::plan`) keeps the boxes that step most
 //! often on the card, the finest level first; the others live in host memory. Every buffer of a box belongs to a
 //! `Slot` that knows how long its values live: *persistent* (the state, the parent's earlier state, the fluid's
 //! variables), *window* (the states before and after the box's step, which its children's bands read while they
@@ -25,7 +25,7 @@
 
 use crate::device::{self, CudaSlice};
 use crate::{Gpu, Pinned};
-use numerical_relativity::run::residency::{BoxBytes, GpuMemory, Plan};
+use roemer_core::run::residency::{BoxBytes, GpuMemory, Plan};
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -362,7 +362,7 @@ pub(crate) fn fixed_bytes(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
 /// need with every box on the card), and the least budget (every box in host memory).
 #[cfg(test)]
 pub(crate) fn test_budgets(boxes: &[Vec<BoxBytes>], shared: u64) -> (u64, u64) {
-    use numerical_relativity::run::residency::{least_budget, plan};
+    use roemer_core::run::residency::{least_budget, plan};
     let least = least_budget(boxes, shared);
     let full = plan(boxes, shared, u64::MAX).device_bytes;
     let total = boxes.iter().flatten().count();

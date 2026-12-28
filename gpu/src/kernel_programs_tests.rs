@@ -12,17 +12,20 @@
 //! size, and no function left separate (one gave wrong values on a card without an error, see `device::options`).
 
 use crate::GpuMatter;
-use numerical_relativity::spacetime::cosmology::fluid::Radiation;
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::fields::superradiance::ProcaKernel;
-use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
+use roemer_core::spacetime::cosmology::fluid::Radiation;
+use roemer_core::spacetime::gh::GhParams;
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::fields::superradiance::ProcaKernel;
+use roemer_core::spacetime::matter::Matter;
+use roemer_core::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS};
+use roemer_core::spacetime::matter::{MaxwellCleaning, ScalarField};
 
 /// Every program: its name and source, as the crate hands it to the compiler.
 fn programs() -> Vec<(String, String)> {
     let mut p: Vec<(String, String)> = Vec::new();
     let mut add = |name: &str, src: String| p.push((name.to_string(), src));
-    let with = |m: &dyn GpuMatter| crate::z4c_source(&m.cuda_source(), m.field_names().len());
+    let with = crate::matter_source;
     add("wave", crate::WAVE_SRC.to_string());
     add("z4c_maxwell", crate::default_z4c_source());
     add("z4c_scalar", with(&ScalarField));
@@ -31,7 +34,7 @@ fn programs() -> Vec<(String, String)> {
     for (name, q) in [("mini", Potential::Mini), ("self_interacting", Potential::SelfInteracting { lambda: 100.0 }), ("solitonic", Potential::Solitonic { sigma0: 0.2 })] {
         add(&format!("z4c_complex_scalar_{name}"), with(&ComplexScalarField { potential: q }));
     }
-    add("z4c_fluid_sources", with(&crate::fluid::SourceFields));
+    add("z4c_star", crate::star_z4c_source());
     add("z4c_radiation", with(&Radiation));
     let blocks = |z4c: String| crate::multi::blocks_source(&z4c);
     add("blocks_maxwell", blocks(crate::default_z4c_source()));
@@ -44,8 +47,15 @@ fn programs() -> Vec<(String, String)> {
     for (name, field, neutrinos) in [("", false, false), ("_mhd", true, false), ("_neutrinos", false, true), ("_mhd_neutrinos", true, true)] {
         add(&format!("blocks_star_fluid{name}"), crate::multi::star::fluid_program(field, neutrinos));
     }
-    add("linear", crate::linear_source());
+    add("linear", crate::linear_source(false));
+    add("linear_slab", crate::linear_source(true));
+    add("weyl", crate::weyl::program(false));
+    add("weyl_slab", crate::weyl::program(true));
     add("gh", crate::gh::GH_SRC.to_string());
+    let gauge = GhParams { gamma0: 1.0, ..GhParams::default() };
+    for (name, p) in [("harmonic", gauge), ("shift", GhParams { mu_s: 0.3, ..gauge }), ("logarithm", GhParams { mu_l: 0.3, mu_s: 0.3, ..gauge })] {
+        add(&format!("gh_printed_{name}"), crate::gh::printed_source(&p));
+    }
     add("sgb", crate::sgb::SGB_SRC.to_string());
     add("superradiance", crate::superradiance::source_text(&ProcaKernel(ProcaField::new(0.4, 1.0))));
     add("refine", crate::refine::REFINE_SRC.to_string());
@@ -58,11 +68,38 @@ fn programs() -> Vec<(String, String)> {
     add("eos_eval_y", crate::eos::tests::convergence::eval_y_program());
     add("leakage_eval", crate::leakage::tests::eval_program());
     add("m1_eval", crate::m1::tests::eval_program());
+    // the kernels with the rates, each a program of its own: here with default options, and of one of them with other formulations too
+    let mut stage = |from: &str, z4c: &str, kernel: &str, p: Z4cParams, nm: usize| {
+        add(&format!("{kernel}_{from}"), crate::stages::program(z4c, kernel, &p, 0.1, Z4C_FIELDS + nm));
+    };
+    let (maxwell, usual) = (crate::default_z4c_source(), Z4cParams::default());
+    for kernel in ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab"] {
+        stage("vacuum", &maxwell, kernel, usual, 0);
+    }
+    for (name, f) in [("bssn", Formulation::Bssn), ("ccz4", Formulation::Ccz4), ("z4cc", Formulation::Z4cc)] {
+        stage(name, &maxwell, "z4c_rk4_interior", usual.with_formulation(f), 0);
+    }
+    stage("maxwell", &maxwell, "z4c_rk4_interior", usual, 6);
+    let mut with_matter = |from: &str, m: &dyn GpuMatter| stage(from, &with(m), "z4c_rk4_interior", usual, m.field_names().len());
+    with_matter("cleaning", &MaxwellCleaning::new(0.1));
+    with_matter("complex_scalar", &ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
+    with_matter("scalar", &ScalarField);
+    with_matter("proca", &ProcaField::new(0.4, 1.0));
+    stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
+    stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
+    stage("star", &crate::star_z4c_source(), "z4c_rhs_interior", usual, 0);
+    for kernel in ["star_block_stage", "z4c_rk4_block"] {
+        stage("star", &blocks(crate::multi::star::z4c_source()), kernel, usual, 0);
+    }
+    for name in crate::stages::NAMES {
+        assert!(p.iter().any(|(n, _)| n.starts_with(name)), "{name} is in no program of this test");
+    }
     p
 }
 
-/// The names of the kernels in a source, without the parts an `#ifndef NAME` leaves out as NAME was defined before it.
-fn kernels(src: &str) -> Vec<String> {
+/// The names of the kernels in a source, without the parts an `#ifndef NAME` or `#ifdef NAME` leaves out; `all`: with the parts that need a
+/// definition which is not there.
+fn kernels(src: &str, all: bool) -> Vec<String> {
     let (mut names, mut defined, mut kept) = (Vec::new(), std::collections::HashSet::new(), Vec::new());
     for line in src.lines() {
         let mut words = line.split_whitespace();
@@ -70,7 +107,8 @@ fn kernels(src: &str) -> Vec<String> {
         match first {
             "#define" => drop(defined.insert(name)),
             "#ifndef" => kept.push(!defined.contains(name)),
-            "#ifdef" | "#if" => kept.push(true),
+            "#ifdef" => kept.push(all || defined.contains(name)),
+            "#if" => kept.push(true),
             "#else" => *kept.last_mut().unwrap() ^= true,
             "#endif" => drop(kept.pop()),
             _ => {}
@@ -86,7 +124,7 @@ fn kernels(src: &str) -> Vec<String> {
 #[test]
 fn kernel_programs_hold_every_kernel() {
     let all = programs();
-    let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s)).collect();
+    let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s, false)).collect();
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut files = 0;
     while let Some(d) = dirs.pop() {
@@ -95,7 +133,7 @@ fn kernel_programs_hold_every_kernel() {
                 dirs.push(f);
             } else if f.extension().is_some_and(|e| e == "cu") {
                 files += 1;
-                for k in kernels(&std::fs::read_to_string(&f).unwrap()) {
+                for k in kernels(&std::fs::read_to_string(&f).unwrap(), true) {
                     assert!(known.contains(&k), "{k} of {} is in no program of this test", f.display());
                 }
             }
@@ -235,10 +273,10 @@ fn kernel_programs_compile_for_amd() {
                 std::fs::write(d.join(format!("{name}.{arch}.o")), &code).unwrap();
             }
             let (ds, functions) = descriptors(&code);
-            for f in functions.iter().filter(|f| !kernels(&src).contains(f)) {
+            for f in functions.iter().filter(|f| !kernels(&src, false).contains(f)) {
                 wrong.push(format!("{arch} {name}: the function {f} is not inlined"));
             }
-            for k in kernels(&src) {
+            for k in kernels(&src, false) {
                 let Some(d) = ds.iter().find(|d| d.name == k) else {
                     wrong.push(format!("{arch} {name}: kernel {k} is not in the compiled code"));
                     continue;

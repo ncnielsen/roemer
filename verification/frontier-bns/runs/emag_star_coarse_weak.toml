@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit e64eb170
 # As emag_star_coarse.toml, with a field 100 times weaker (e_mag / 10⁴) and the end at t = 560.0: the only changes. The work the
 # field does on the star scales as B², so it is 10⁴ times smaller as a fraction and the continuum loss is zero for the check's
 # purpose; the scheme's diffusion, linear in B, is the same fraction. Plan and rule: results/magnetised_star/PLAN.md, amendment 3.
@@ -24,15 +25,17 @@
 # and lepton number from the fluid; E_mag equal with and without it in the smoke runs, 30 % less time); t_end 2000 (9.9 ms; the comparison is made
 # at fixed times, so a run stopped at t = 1015, 5 ms, still counts).
 #
-# Paths are relative to verification/frontier-bns/ (cd there first). data/ is not in the repository:
+# data/ is that of verification/frontier-bns/; it is not in the repository:
 #   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 32.0
 points = 65             # the coarse levels as the binary's: half-width 32 × spacing
 levels = 8
 [grid.chains]
-from = 7               # the finest level holds the star's box (as the binary's chain box), the level above it is the common region
+first_level = 8               # the finest level holds the star's box (as the binary's chain box), the level above it is the common region
 common_points = 49      # half-width 12
 points = 69             # the binary's chain box
 [initial_data]
@@ -54,20 +57,20 @@ kind = "gpu"
 reconstruction = "ppm"
 riemann = "hlle"
 excision_lapse = 0.2
-mhd = true
-e_mag = 6.995e-10       # emag_star_coarse.toml's / 10⁴ (B / 100)
-n_s = 2
-p_cut = 0.4
 [fluid.eos]
 kind = "tabulated"
-table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
-cold_temperature = 0.01
-atm_temperature = 0.01
+table = "../data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature_mev = 0.01
+atm_temperature_mev = 0.01
 [fluid.atmosphere]
 rho_atm = 9.99e-14
 profile = { r0 = 50.11, power = 6.0 }
 rho_floor = "table"
 temperature_power = 0.4
+[fluid.magnetic]
+e_mag = 6.995e-10       # emag_star_coarse.toml's / 10⁴ (B / 100)
+p_cut = 0.4
+n_s = 2
 [[observe]]
 kind = "magnetic"       # E_mag, div B, B_max: what tools/emag_convergence.py reads
 every = 8.0

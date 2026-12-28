@@ -2,9 +2,9 @@
 //! without and with it, in turn, on one grid and on two refined levels.
 //!
 //! `RAYON_NUM_THREADS=2 cargo run --release -p roemer-core --example algebraic_cost [POINTS] [REPEATS]`
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::time::Instant;
 
 fn data(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {

@@ -1,6 +1,7 @@
 //! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
 
 use super::Env;
+use crate::analysis::sampler::Sampler;
 use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
@@ -155,6 +156,31 @@ pub enum SystemView<'a> {
     Cosmology(&'a crate::spacetime::cosmology::run::CosmoSystem),
 }
 
+impl<'a> SystemView<'a> {
+    /// The system's boxes; `None` for a system whose observers are its own.
+    pub(crate) fn sampler(&self) -> Option<Sampler<'a>> {
+        match *self {
+            SystemView::Tree(v) => Some(Sampler::of_tree(&v.r, v.grid_centre).with_holes(v.total_mass, v.far_metric)),
+            SystemView::Star(v) => Some(Sampler::of_star(&v.fz)),
+            SystemView::FluidTree(v) => Some(Sampler::of_stars(&v.ft, v.centre)),
+            _ => None,
+        }
+    }
+
+    /// [`Self::sampler`] of a system whose observers [`super::observers`] makes.
+    pub(crate) fn boxes(&self) -> Sampler<'a> {
+        self.sampler().expect("an observer of boxes on a system that has them")
+    }
+
+    /// The rest-mass budget's counters, of stars on refinement boxes.
+    pub(crate) fn budget(&self) -> Option<crate::hydro::fluid_budget::FluidBudget> {
+        match self {
+            SystemView::FluidTree(v) => Some(v.budget()),
+            _ => None,
+        }
+    }
+}
+
 /// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).
 pub trait System {
     fn kind(&self) -> SystemKind;
@@ -202,6 +228,8 @@ pub trait System {
     fn save(&mut self) -> Result<Vec<Section>, String>;
     /// Take the state over from a checkpoint (its own system's sections).
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()>;
+    /// After [`Self::restore`] of the run's own checkpoint: the next step is `s`, at time `t` (for a system that keeps them itself).
+    fn goes_on_at(&mut self, _s: usize, _t: f64) {}
     fn view(&self) -> SystemView<'_>;
     /// One step from `env.t` (and what belongs to it: notes in the output and the log).
     fn step(&mut self, env: &mut Env) -> Result<(), StepFailure>;

@@ -1,9 +1,9 @@
-//! The complex Proca field (`numerical_relativity::fields::proca`) on the GPU: CUDA device functions that repeat the
+//! The complex Proca field (`roemer_core::fields::proca`) on the GPU: CUDA device functions that repeat the
 //! processor's Rust operation for operation (fmad off), so Proca stars evolve on the card computationally
 //! equivalent (identical to the last bit) to the processor. The mass μ and the damping κ are compiled in as exact bit patterns.
 
 use crate::GpuMatter;
-use numerical_relativity::fields::proca::ProcaField;
+use roemer_core::fields::proca::ProcaField;
 
 /// The CUDA of the field's matter functions, operation for operation as `ProcaField`'s Rust.
 pub(crate) const PROCA_FIELD_CUDA: &str = r#"

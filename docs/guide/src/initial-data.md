@@ -1,6 +1,6 @@
 # Initial data: the extended conformal thin sandwich
 
-`numerical_relativity::initial_data::xcts` solves the constraint equations in the extended conformal thin-sandwich (XCTS)
+`roemer_core::initial_data::xcts` solves the constraint equations in the extended conformal thin-sandwich (XCTS)
 formulation (Pfeiffer & York 2003). You give the free data and the objects; the solver returns the conformal
 factor, the lapse and the shift that go with them. Unlike the puncture solvers of
 [Black holes](black-holes.md), it accepts general free data and matter.
@@ -78,6 +78,8 @@ the solver finds the wrong one; with ψ⁸ρ there is one. A matter model of you
 
 ## In a run file
 
+For black holes, `system = "vacuum"`:
+
 ```toml
 [initial_data]
 kind = "xcts"
@@ -85,22 +87,26 @@ omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r 
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 tolerance = 1e-10        # Newton: largest update
 [[initial_data.puncture]]          # a black hole
-mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
+bare_mass = 0.5          # finest [grid] spacing at most 0.05: 10 cells per mass
 position = [3.0, 0.03, 0.03]       # not on a grid point of any level
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
 
 [gauge]
-initial = "from-data"    # the default here: lapse and shift from the solve; "one" or "pre-collapsed": that lapse, zero shift
+initial = "from_data"    # the default here: lapse and shift from the solve; "one" or "pre_collapsed": that lapse, zero shift
+eta = 2.0
 ```
 
-Instead of black holes, a star:
+Instead of black holes, a star, with `system = "fluid"`:
 
 ```toml
 [initial_data.star]      # a TOV star at the centre, the matter source; one level, evolved like kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 1.28e-3
+
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 
 [fluid.atmosphere]
 rho_atm = 1e-10          # the atmosphere's density
@@ -115,9 +121,9 @@ Black holes and a star together are not available yet. `roemer check` describes 
 
 ```rust,no_run
 # fn main() -> Result<(), String> {
-use numerical_relativity::initial_data::punctures::{staggered, BowenYork};
-use numerical_relativity::initial_data::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::initial_data::punctures::{staggered, BowenYork};
+use roemer_core::initial_data::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 let (n, h) = (97, 1.0 / 10.0); // 10 cells per mass
 let bh = BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] };

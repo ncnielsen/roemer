@@ -1,7 +1,7 @@
 # Automatic checks (review 5.8): the CPU test suite, clippy and the user guide, for releases, pull requests, weekly and by hand.
 #
 # - Tests: `cargo test --release` over the workspace except the Python crate (it needs a Python toolchain and is
-#   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
+#   built with maturin and tested at release). GPU tests skip themselves when no card can be opened,
 #   and nothing here needs the network beyond fetching crates. Tests marked #[ignore] (long runs, the release
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
 #   crate's unit tests about 35), so it is split into seven jobs that run side by side,
@@ -122,12 +122,16 @@ jobs:
         if: steps.touched.outputs.yes
         run: |
           set -o pipefail
-          cargo test --release -p roemer-gpu --features emulate --lib -- --test-threads=2 \
-            reference_points linear_matches gh1_ gh2_ sg1_ eos::tests::eos_ eos::tests::gpu_eos algebraic::tests::a_grid algebraic::tests::the_kernel \
-            fluid::tests:: complex_scalar_rhs proca_rhs gf31_ gpu_metrics_gamma gpu_einstein_maxwell gpu_z4c_rhs_matches gpu_fused_rk4 \
-            kernel_programs emulate:: | tee log.txt
-          # a renamed test must not leave the set unseen
-          grep -qE '^test result: ok\. 28 passed' log.txt || { echo "expected 28 tests: correct the list or the number"; exit 1; }
+          set="reference_points linear_matches gh1_ gh2_ sg1_ eos::tests::eos_ eos::tests::gpu_eos algebraic::tests::a_grid algebraic::tests::the_kernel
+            fluid::tests:: complex_scalar_rhs proca_rhs gf31_ gpu_metrics_gamma gpu_einstein_maxwell gpu_z4c_rhs_matches gpu_fused_rk4
+            kernel_programs emulate::"
+          run="cargo test --release -p roemer-gpu --features emulate --lib --"
+          # a renamed test must not leave the set unseen: every word finds a test, and at least 28 run (new ones may join)
+          $run --list $set | tee list.txt
+          for word in $set; do grep -qF -- "$word" list.txt || { echo "no test has '$word' in its name: correct the list"; exit 1; }; done
+          $run --test-threads=2 $set | tee log.txt
+          passed=$(sed -nE 's/^test result: ok\. ([0-9]+) passed; 0 failed.*/\1/p' log.txt)
+          [ "${passed:-0}" -ge 28 ] || { echo "${passed:-0} tests passed, at least 28 expected"; exit 1; }
 
   kernels:
     name: Kernels on the processor (${{ matrix.shard.name }})

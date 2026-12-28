@@ -1,5 +1,5 @@
 use super::*;
-use crate::fields::complex_scalar::{max_amplitude_tree, noether_charge_tree};
+use crate::fields::complex_scalar::{max_amplitude_tree, noether_charge_tree, ComplexScalarField};
 use crate::spacetime::z4c::{Z4cParams, Z_ALPHA};
 use crate::spacetime::z4c_grid::Z4cBoundary;
 
@@ -101,6 +101,99 @@ fn several_stars_at_one_central_amplitude() {
     let one = BosonStar::solve_all(pot, 0.055, o).unwrap();
     assert_eq!(one.len(), 1);
     assert!((one[0].mass - 6.7765).abs() < 1e-4 && (one[0].omega - 0.12362).abs() < 1e-5 && (one[0].r99 - 20.29).abs() < 0.01);
+}
+
+/// All stars at `amplitude` × 0.05 of the potential with σ₀ = 0.05 √2: solutions, no two the same, the lightest first, and `solve` gives that one.
+fn thin_wall_stars(amplitude: f64) -> Vec<BosonStar> {
+    let pot = Potential::Solitonic { sigma0: 0.05 * 2f64.sqrt() };
+    let a = 0.05 * amplitude;
+    let all = BosonStar::solve_all(pot, a, SolveOptions::default()).unwrap();
+    println!("{amplitude}: {:?}", all.iter().map(|s| (s.omega, s.mass, s.r99)).collect::<Vec<_>>());
+    assert!(all.iter().all(|s| s.a_ctr == a && rel(komar_mass(s), s.mass) < 1e-6), "no solution at {amplitude}");
+    assert!(all.windows(2).all(|w| w[1].mass > w[0].mass * (1.0 + 1e-4)), "a star twice, or not in the order of the family, at {amplitude}");
+    let first = BosonStar::solve(pot, a, SolveOptions::default()).unwrap();
+    assert!(rel(first.mass, all[0].mass) < 1e-8 && rel(first.omega, all[0].omega) < 1e-8, "solve gives M = {} at {amplitude}, not the lightest star", first.mass);
+    all
+}
+
+/// Along the family the central amplitude rises to a largest value (here at 1.0704 × 0.05), falls to a smallest (1.0247) and rises again. Next to those two
+/// places two of the stars lie close together. None may be left out there and none returned twice.
+#[test]
+fn no_star_is_left_out_near_a_turning_point() {
+    for amplitude in [1.0248, 1.025, 1.0251, 1.0252, 1.0254, 1.0256, 1.026, 1.0264, 1.0266, 1.0268, 1.0696, 1.07, 1.0702, 1.0703] {
+        assert_eq!(thin_wall_stars(amplitude).len(), 3, "at {amplitude}");
+    }
+}
+
+/// Stars appear and disappear in pairs: across a turning point their number changes by two, once, and the other star goes on.
+#[test]
+fn the_number_of_stars_changes_by_two_at_a_turning_point() {
+    for (from, to, count) in [(1.0238, 1.0258, [1, 3]), (1.0694, 1.0714, [3, 1])] {
+        let stars: Vec<Vec<BosonStar>> = (0..=6).map(|i| thin_wall_stars(from + (to - from) * i as f64 / 6.0)).collect();
+        let mut numbers: Vec<usize> = stars.iter().map(|s| s.len()).collect();
+        numbers.dedup();
+        assert_eq!(numbers, count, "from {from} to {to}");
+        // the star that does not take part: the lightest at the smallest amplitude, the heaviest at the largest
+        let other = |s: &Vec<BosonStar>| if count[0] == 1 { s[0].mass } else { s[s.len() - 1].mass };
+        assert!(stars.windows(2).all(|w| rel(other(&w[0]), other(&w[1])) < 0.01));
+    }
+}
+
+/// At the turning points themselves (found by bisection) it cannot be told whether two stars are there or none: an error, for `solve` where the lightest star
+/// is one of the two. A millionth to either side the number is known.
+#[test]
+fn at_a_turning_point_the_solver_says_so() {
+    let pot = Potential::Solitonic { sigma0: 0.05 * 2f64.sqrt() };
+    for (turn, below, above) in [(1.024694921875, 1, 3), (1.070409375, 3, 1)] {
+        let e = BosonStar::solve_all(pot, 0.05 * turn, SolveOptions::default()).unwrap_err().to_string();
+        assert!(e.contains("where the family of stars turns"), "{e}");
+        assert_eq!(BosonStar::solve(pot, 0.05 * turn, SolveOptions::default()).is_err(), below == 3);
+        assert_eq!(thin_wall_stars(turn * (1.0 - 1e-6)).len(), below);
+        assert_eq!(thin_wall_stars(turn * (1.0 + 1e-6)).len(), above);
+    }
+}
+
+/// The star of compactness 0.18 in the table of isolated stars of arXiv:2201.06113 (σ₀ = 0.05 there is 0.05 √2 here; masses and radii times Λ = √(8π) 0.05, the
+/// charge times Λ², the frequency over Λ). It lies next to the smallest central amplitude and was left out before. The numbers were known when this test was
+/// written. The amplitude is printed as 1.025 and is found here from the printed frequency; then every printed number agrees within one unit of its last digit.
+#[test]
+fn a_published_star_next_to_a_turning_point() {
+    let l = (8.0 * PI).sqrt() * 0.05;
+    let omega = 0.790449025;
+    let star = |amplitude: f64| {
+        let all = thin_wall_stars(amplitude);
+        assert_eq!(all.len(), 3);
+        all.into_iter().min_by(|a, b| (a.omega / l - omega).abs().total_cmp(&(b.omega / l - omega).abs())).unwrap()
+    };
+    let (mut x0, mut x) = (1.0251, 1.025);
+    let (mut s0, mut s) = (star(x0), star(x));
+    for _ in 0..6 {
+        if (s.omega / l - omega).abs() < 1e-8 {
+            break;
+        }
+        let next = x - (s.omega / l - omega) * (x - x0) / ((s.omega - s0.omega) / l);
+        (x0, s0) = (x, s);
+        (x, s) = (next, star(next));
+    }
+    // the radius that holds 99 % of the charge
+    let density = |k: usize| {
+        let (r, y) = (k as f64 * s.dr, &s.areal[k]);
+        if k == 0 { 0.0 } else { r * r * y[2] * y[2] * (-y[1]).exp() / (1.0 - 2.0 * y[0] / r).sqrt() }
+    };
+    let mut charge = vec![0.0];
+    for k in 1..s.areal.len() {
+        charge.push(charge[k - 1] + 0.5 * s.dr * (density(k - 1) + density(k)));
+    }
+    let part = 0.99 * charge[charge.len() - 1];
+    let k = charge.iter().position(|q| *q >= part).unwrap();
+    let r_n = (k as f64 - (charge[k] - part) / (charge[k] - charge[k - 1])) * s.dr;
+    let row = [("centre", x, 1.025, 1e-3), ("omega", s.omega / l, omega, 1e-6), ("M", s.mass * l, 0.7835, 1e-4), ("N", s.number * l * l, 0.7193, 1e-4), ("R_M", s.r99 * l, 4.2572, 1e-4), ("R_N", r_n * l, 3.9960, 1e-4)];
+    for (name, ours, printed, unit) in row {
+        println!("{name}: {ours:.8}, printed {printed}: {:.2} units", (ours - printed) / unit);
+    }
+    for (name, ours, printed, unit) in row {
+        assert!((ours - printed).abs() < unit, "{name}: {ours} is not {printed}");
+    }
 }
 
 /// What cannot be solved is refused, with the amplitude and what to try.
@@ -214,7 +307,7 @@ fn adjusted_superposition_reduces_hamiltonian() {
 /// observer: the boson number on the boxes equals the equilibrium star's N to the grid's accuracy.
 #[test]
 fn boson_star_run_file() {
-    let text = "format = 2\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\nvelocity = [0.05, 0.0, 0.0]\n[evolution]\nt_end = 0.6\n[[observe]]\nkind = \"noether\"\nevery = 0.3\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 2\n[complex_scalar]\npotential = \"mini\"\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\nvelocity = [0.05, 0.0, 0.0]\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.6\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"noether\"\nevery = 0.3\n";
     let rf = crate::run::runfile::parse(text).unwrap();
     match &rf.initial_data {
         crate::run::runfile::InitialDataSpec::Other { kind, table } => {
@@ -251,7 +344,7 @@ fn boson_star_run_file() {
 
 /// Evolve one star (two levels, `n` points, coarsest spacing `h0`) to `t_end`; returns (t, N, max |φ|, α at the centre).
 fn evolve(pot: Potential, amp: f64, n: usize, h0: f64, t_end: f64, scale: f64, every: usize) -> Vec<[f64; 4]> {
-    let text = format!("format = 2\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[initial_data]\nkind = \"boson_star\"\npotential = \"{}\"\n{}[[initial_data.star]]\ncentral_amplitude = {amp}\n[evolution]\nt_end = {t_end}\n", pot.name(), match pot { Potential::Solitonic { sigma0 } => format!("sigma0 = {sigma0}\n"), Potential::SelfInteracting { lambda } => format!("lambda = {lambda}\n"), Potential::Mini => String::new() });
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[complex_scalar]\npotential = \"{}\"\n[initial_data]\nkind = \"boson_star\"\n{}[[initial_data.star]]\ncentral_amplitude = {amp}\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\n", pot.name(), match pot { Potential::Solitonic { sigma0 } => format!("sigma0 = {sigma0}\n"), Potential::SelfInteracting { lambda } => format!("lambda = {lambda}\n"), Potential::Mini => String::new() });
     let rf = crate::run::runfile::parse(&text).unwrap();
     let mut r = crate::run::runner::build(&rf).unwrap();
     if scale != 1.0 {

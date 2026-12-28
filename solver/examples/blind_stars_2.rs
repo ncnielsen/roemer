@@ -3,9 +3,9 @@
 //! A family of stars has one parameter, its central amplitude p, and all printed numbers are rounded. So of the family the star is taken whose largest
 //! difference over all printed numbers of one row, in units of their last digits, is smallest. Usage: blind_stars_2 GROUP [STAR], a group being one table;
 //! blind_stars_2 list GROUP prints its stars, blind_stars_2 family GROUP STAR FROM TO NUMBER a piece of the family without any fit.
-use numerical_relativity::fields::complex_scalar::Potential;
-use numerical_relativity::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
-use numerical_relativity::initial_data::boson_star::{BosonStar, SolveOptions};
+use roemer_core::fields::complex_scalar::Potential;
+use roemer_core::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
+use roemer_core::initial_data::boson_star::{BosonStar, SolveOptions};
 use std::cell::Cell;
 use std::f64::consts::PI;
 

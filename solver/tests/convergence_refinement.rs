@@ -10,9 +10,9 @@
 //!
 //! `cargo test --release -p roemer-core --test convergence_refinement -- --nocapture`
 
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::{Shift, Z4cParams, Z_CHI};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c::{Shift, Z4cParams, Z_CHI};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The feature: x = y + f(y) e_x with f = A exp(−|y − y₀|²/w²), α = 1, K = 0, β = (v, 0, 0) frozen. The exact
 /// solution is the initial metric carried along −β: χ(t, y) = (1 + ∂ₓf)^(−2/3) at y + v t e_x.
@@ -132,7 +132,7 @@ fn moving_feature_converges_with_the_algebraic_constraints_imposed() {
 /// The same with the dissipation times √χ (`spacetime::dissipation_weight`), and the same bound.
 #[test]
 fn moving_feature_converges_with_the_dissipation_weighted() {
-    let params = Z4cParams::default().with_shift(Shift::Frozen).with_dissipation_weight(numerical_relativity::spacetime::z4c::DissipationWeight::SqrtChi);
+    let params = Z4cParams::default().with_shift(Shift::Frozen).with_dissipation_weight(roemer_core::spacetime::z4c::DissipationWeight::SqrtChi);
     let o = report([0.4, 0.2], &run_with(0.4, 0.7, 3.6, params), &run_with(0.2, 0.7, 3.6, params));
     assert!(o.iter().all(|&v| v > 2.5), "orders {o:?}");
 }

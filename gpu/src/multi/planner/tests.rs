@@ -6,9 +6,9 @@ use super::super::tests::{a_tree, open, trees_differ};
 use super::super::{measure, BlockedTree, LeftOut};
 use super::*;
 use crate::gpu_available;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::spacetime::z4c::Z4cParams;
 use std::time::Instant;
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
@@ -38,7 +38,7 @@ fn with(cards: usize, text: &str) -> Machine {
 
 /// Two cards in two computers, 1 : 0.6, with a cable of `gb` GB/s.
 fn two_computers(gb: f64) -> Machine {
-    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 138\npoint_ns = 22.8\nhalo_point_ns = 3.7\nband_point_ns = 34.3\nouter_point_ns = 43\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
+    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 172\npoint_ns = 15.97\nhalo_point_ns = 1.3\nband_point_ns = 31.2\nouter_point_ns = 13.3\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
 }
 
 fn cards_used(levels: &[LevelPlan]) -> Vec<usize> {
@@ -103,7 +103,7 @@ fn measuring_frees_what_it_takes() {
     let cards = BlockedTree::ready(open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
     let before = crate::device::card_bytes(0).0;
     for _ in 0..2 {
-        measure::machine(&cards, &[(0, "x".into())], 22, None, None).unwrap();
+        measure::machine(&cards, &[(0, "x".into())], 22, &Default::default(), None, None).unwrap();
         assert_eq!(crate::device::card_bytes(0).0, before);
     }
 }
@@ -415,17 +415,30 @@ fn disturbed_timings_are_right_or_distrusted() {
     }
 }
 
+/// The saved set against an RTX 4090's steps, measured on 28 December 2026 by `the_planners_marks_on_real_cards` (P-a, 1cf1c0b0).
+#[test]
+fn the_saved_set_predicts_a_real_cards_steps() {
+    let [apart, merged] = r1();
+    let one = |n: usize| boxes((1, n), (0, &[]), 1.0);
+    for (name, boxes, measured) in [("R1 apart", apart.1, 1.5093), ("R1 merged", merged.1, 4.9499), ("97³", one(97), 0.0441), ("193³", one(193), 0.3207)] {
+        let m = Machine::of_saved(22, 1);
+        let predicted = step_time(&plan(&boxes, &Options::default(), &m, true).unwrap().levels, &m);
+        println!("{name}: measured {measured:.4} s, predicted {predicted:.4} s ({:+.1} %)", 100.0 * (predicted / measured - 1.0));
+        assert!((predicted / measured - 1.0f64).abs() <= 0.15);
+    }
+}
+
 /// P-j: whose numbers a card with scattered timings gets, here or in the other computer.
 #[test]
 fn a_distrusted_card_gets_saved_numbers_or_its_smallest() {
     let card = |name: &str, scatter: f64| Set::from_text(&format!("fields = 22\n[[computer]]\n[[card]]\nname = \"{name}\"\nscatter = {scatter}\nfree_memory_gb = 7\nlaunch_us = 1000\npoint_ns = 500\nhalo_point_ns = 90\nband_point_ns = 800\nouter_point_ns = 900\n"), "x").unwrap();
     let known = "NVIDIA GeForce RTX 4090";
-    for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 13.7), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
+    for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 9.581), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
         // the second card is the other computer's: its numbers come as text
         let mut found = card("another", 1.0);
         measure::join(&mut found, Set::from_text(&card(name, scatter).to_text(), "y").unwrap());
-        found.links.push((numerical_relativity::run::machine::Between::Computers, [Some(100.0), Some(0.3)]));
-        found.link_scatter.push((numerical_relativity::run::machine::Between::Computers, 1.5));
+        found.links.push((roemer_core::run::machine::Between::Computers, [Some(100.0), Some(0.3)]));
+        found.link_scatter.push((roemer_core::run::machine::Between::Computers, 1.5));
         let (layers, notes) = measure::judged(found, 22);
         let m = Machine::complete(22, &[(0, "another".into()), (1, name.into())], &layers).unwrap().noted(notes);
         println!("{}", m.describe().join("\n"));
@@ -500,7 +513,7 @@ fn equal_cards_measured_many_times_both_work() {
     let (mut idle, mut warned, mut longest) = (0, 0, 0.0f64);
     for _ in 0..20 {
         let t = Instant::now();
-        let m = measure::machine(&cards, &names, 22, None, None).unwrap();
+        let m = measure::machine(&cards, &names, 22, &Default::default(), None, None).unwrap();
         longest = longest.max(t.elapsed().as_secs_f64());
         let p = plan(&boxes, &Options::default(), &m, true).unwrap();
         warned += m.notes.iter().any(|n| n.contains("of card")) as usize;
@@ -518,8 +531,8 @@ fn equal_cards_measured_many_times_both_work() {
 /// P-m: matter's fields count in memory and borders, and a set measured with others is scaled and says so.
 #[test]
 fn the_real_number_of_fields_counts() {
-    use numerical_relativity::fields::{complex_scalar::{ComplexScalarField, Potential}, proca::ProcaField};
-    use numerical_relativity::spacetime::matter::{Matter, Maxwell};
+    use roemer_core::fields::{complex_scalar::{ComplexScalarField, Potential}, proca::ProcaField};
+    use roemer_core::spacetime::matter::{Matter, Maxwell};
     use std::sync::Arc;
     let set = Set::from_text("[[card]]\npoint_ns = 10\nlaunch_us = 50\n", "x").unwrap();
     let m = Machine::complete(44, &[(0, "a".into())], &[Layer::new("given", set), Machine::saved()]).unwrap();
@@ -578,8 +591,8 @@ fn the_real_number_of_fields_counts() {
 #[test]
 fn check_counts_the_fields_of_the_run_file() {
     use super::super::run;
-    use numerical_relativity::run::{registry::Registry, runfile::parse};
-    let text = "format = 3\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 13\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\ndr = 0.002\nsuperposition = \"plain\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.2\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    use roemer_core::run::{registry::Registry, runfile::parse};
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 13\n[complex_scalar]\npotential = \"mini\"\n[initial_data]\nkind = \"boson_star\"\ndr = 0.002\nsuperposition = \"plain\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [3.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.2\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
     let given = Machine::of_saved(22, 2).as_set().to_text().replace("fields = 22\n", "").replace("[[", "[[device.machine.");
     let rf = match parse(&format!("{text}{given}")) {
         Ok(rf) => rf,
@@ -609,10 +622,10 @@ fn call(address: &str) -> std::net::TcpStream {
     }
 }
 
-/// Bytes of stack per thread of the two stage kernels, as the driver says; an RTX 4090 holds 196 608 threads.
+/// Bytes of stack per thread of the kernels compiled so far, as the driver says; an RTX 4090 holds 196 608 threads.
 #[cfg(not(any(feature = "hip", feature = "emulate")))]
 fn stack(card: &super::super::Card) -> String {
-    format!("{:?} and {:?} bytes per thread", card.stage.local_size_bytes(), card.stage_inner.local_size_bytes())
+    format!("{:?} bytes per thread", card.stages.stack())
 }
 
 #[cfg(any(feature = "hip", feature = "emulate"))]
@@ -683,14 +696,17 @@ fn the_planners_marks_on_real_cards() {
         if let Some(c) = setup {
             // P-c: time and memory; P-d: five times
             let made = BlockedTree::ready(vec![crate::Gpu::open(c).unwrap()], &crate::default_z4c_source(), 0).unwrap();
+            // (P-c: compiling not counted)
+            made.iter().next().unwrap().stages.get("z4c_rk4_block", &p, 0.1, 22).unwrap();
             let names = [(c, "x".to_string())];
             let free = || made.iter().next().unwrap().gpu.ctx.mem_get_info().unwrap().0 as f64;
             let (before, mut after) = (free(), Vec::new());
             let mut all = Vec::new();
             for _ in 0..5 {
                 let t = Instant::now();
-                all.push(measure::machine(&made, &names, 22, None, None).unwrap());
+                all.push(measure::machine(&made, &names, 22, &Default::default(), None, None).unwrap());
                 let s = t.elapsed().as_secs_f64();
+                assert_eq!(made.iter().next().unwrap().stages.count("z4c_rk4_block"), 1, "compiled while the clock ran");
                 mark("P-c", s <= 5.0, format!("{who} measured in {s:.2} s"));
                 made.iter().next().unwrap().synchronize().unwrap();
                 after.push(free());
@@ -700,14 +716,14 @@ fn the_planners_marks_on_real_cards() {
             mark("O-d", after[0] - after[4] < 2e7, format!("{who}: {:.1} MB less free after five measurements than after one", (after[0] - after[4]) / 1e6));
             let counted = 1e9 * all[0].cards[0].values[0].value;
             mark("O-e", counted < after[4] + 2e7, format!("{who}: the plan counts on {:.1} MB, {:.1} MB are free after measuring", counted / 1e6, after[4] / 1e6));
-            for (k, key) in numerical_relativity::run::machine::CARD.iter().enumerate().skip(1) {
+            for (k, key) in roemer_core::run::machine::CARD.iter().enumerate().skip(1) {
                 let mut v: Vec<f64> = all.iter().map(|m| m.cards[0].values[k].value).collect();
                 v.sort_by(f64::total_cmp);
                 let off = (v[4] / v[2] - 1.0).max(1.0 - v[0] / v[2]);
                 mark("P-d", off <= 0.1, format!("{who}, {key}: {v:.3?}, at most {:.1} % from the median", 100.0 * off));
             }
             for (name, t) in trees() {
-                let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+                let level = |l: &Vec<roemer_core::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
                 let boxes: Vec<Vec<BoxAt>> = t.levels.iter().map(level).collect();
                 let times: Vec<f64> = all.iter().map(|m| step_time(&quickest(&boxes, &Options::default(), m), &all[0])).collect();
                 let (low, high) = times.iter().fold((f64::INFINITY, 0.0f64), |a, t| (a.0.min(*t), a.1.max(*t)));

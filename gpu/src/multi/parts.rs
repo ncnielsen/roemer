@@ -5,11 +5,11 @@
 use super::between::Between;
 use super::layout::LevelPlan;
 use super::route::Route;
-use super::stage::{Equations, Numbers};
-use super::tree::Patch;
+use super::stage::Equations;
+use super::step::Op;
 use super::BlockedTree;
-use crate::{GpuRefinedTree, RkStage};
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use crate::GpuRefinedTree;
+use roemer_core::spacetime::z4c::Z4cParams;
 use std::time::Instant;
 
 /// One part of the steps of one level: its seconds and how often it was done.
@@ -48,41 +48,30 @@ pub fn one_card_step(t: &mut GpuRefinedTree, clock: &mut Clock, dt: f64, p: &Z4c
 /// `BlockedTree::step`, each part timed (on several cards: until the slowest has finished it). The tree must have been
 /// synchronised.
 pub fn blocked_step(b: &mut BlockedTree, clock: &mut Clock, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-    advance(b, clock, 0, dt, (p, eps_ko), 0.0, 0.0)
+    let (plan, equations) = (b.planned_step()?, Equations::new(p, eps_ko));
+    for op in plan.ops() {
+        match part_of(op) {
+            Some(part) => clock.time(op.level(), part, b, |b| b.perform(op, dt, equations), |b| b.synchronize())?,
+            None => b.perform(op, dt, equations)?,
+        }
+    }
+    b.t += dt;
+    Ok(())
 }
 
-/// `BlockedTree::advance`, each part timed; what joins two levels counts for the finer one.
-fn advance(b: &mut BlockedTree, clock: &mut Clock, l: usize, dt: f64, (p, eps_ko): (&Z4cParams, f64), s0: f64, ds: f64) -> Result<(), String> {
-    const PATCHES: &str = "parent patches";
-    let done = |b: &BlockedTree| b.synchronize();
-    let finer = l + 1 < b.levels.len();
-    if finer {
-        clock.time(l + 1, PATCHES, b, |b| b.gather(l + 1, Patch::Older), done)?;
-        b.keep_old(l);
-    }
-    for (k, (stage, c_out, c_acc, frac)) in [(RkStage::First, 0.5 * dt, 0.0, 0.5), (RkStage::Middle, 0.5 * dt, 2.0, 0.5), (RkStage::Middle, dt, 2.0, 1.0), (RkStage::Last, dt / 6.0, 1.0, 1.0)].into_iter().enumerate() {
-        let numbers = Numbers { equations: Equations::new(p, eps_ko), stage, c_out, c_acc };
-        clock.time(l, "halos packed and sent", b, |b| b.send_halos(l, k), done)?;
-        clock.time(l, "stages, inner points", b, |b| b.stage(l, k, false, false, &numbers), done)?;
-        clock.time(l, "halos unpacked", b, |b| b.receive_halos(l, k), done)?;
-        if finer && k == 0 {
-            clock.time(l + 1, PATCHES, b, |b| b.gather(l + 1, Patch::Old).and_then(|_| b.fetch_patches(l + 1)), done)?;
-        }
-        clock.time(l, "stages, border", b, |b| b.stage(l, k, true, false, &numbers), done)?;
-        if l > 0 {
-            clock.time(l, "band from the parent", b, |b| b.fill_bands(l, k, s0 + frac * ds), done)?;
-        }
-    }
-    clock.time(l, "copies of whole states", b, |b| b.end_step(l, &Equations::new(p, eps_ko)), done)?;
-    if finer {
-        clock.time(l + 1, PATCHES, b, |b| b.gather(l + 1, Patch::New).and_then(|_| b.fetch_patches(l + 1)), done)?;
-        for half in 0..2 {
-            advance(b, clock, l + 1, 0.5 * dt, (p, eps_ko), 0.5 * half as f64, 0.5)?;
-        }
-        clock.time(l + 1, "restriction", b, |b| b.restrict(l + 1).and_then(|_| b.fetch_restricted(false)), done)?;
-        b.levels[l + 1].has_older.fill(true);
-    }
-    Ok(())
+/// What the time of an operation counts for; None: it takes none. What joins two levels counts for the finer one.
+fn part_of(op: &Op) -> Option<&'static str> {
+    Some(match op {
+        Op::SwapPatches { .. } | Op::SendPatches { .. } | Op::ReceivePatches { .. } => "parent patches",
+        Op::SendHalos { .. } => "halos packed and sent",
+        Op::Inner { .. } => "stages, inner points",
+        Op::ReceiveHalos { .. } | Op::Mend { .. } => "halos unpacked",
+        Op::Border { .. } => "stages, border",
+        Op::Band { .. } => "band from the parent",
+        Op::Finish { .. } => "copies of whole states",
+        Op::Restrict { .. } | Op::ReceiveRestricted { .. } => "restriction",
+        Op::Begin { .. } | Op::Edge { .. } | Op::Keep { .. } | Op::Hand { .. } | Op::Release { .. } => return None,
+    })
 }
 
 /// What one card holds and sends of a level in one coarse step.
@@ -155,7 +144,7 @@ pub(super) mod tests {
     use super::super::*;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::mesh::refinement_tree::RefinedTree;
+    use roemer_core::mesh::refinement_tree::RefinedTree;
 
     impl Clock {
         /// The parts of all levels together.

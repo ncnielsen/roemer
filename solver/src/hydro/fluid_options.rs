@@ -3,10 +3,10 @@
 //! ([`crate::hydro::fluid_tree::FluidTree`]).
 //!
 //! ```
-//! use numerical_relativity::hydro::eos::GammaLaw;
-//! use numerical_relativity::hydro::fluid3d::FailedRecovery;
-//! use numerical_relativity::hydro::fluid_options::FluidOptions;
-//! use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
+//! use roemer_core::hydro::eos::GammaLaw;
+//! use roemer_core::hydro::fluid3d::FailedRecovery;
+//! use roemer_core::hydro::fluid_options::FluidOptions;
+//! use roemer_core::hydro::fluid_scheme::{Reconstruction, Riemann};
 //!
 //! // the equation of state and the atmosphere's density are the physics; everything else has a default
 //! let opts = FluidOptions::new(GammaLaw::new(2.0), 1e-10)

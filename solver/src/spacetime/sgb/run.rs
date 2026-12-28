@@ -5,13 +5,15 @@
 use super::grid::{self, SgbKernel};
 use super::runfile::SgbRunFile;
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::spacetime::gh::run::{restore_tree, same_run, tree_sections, GhStepper};
+use crate::spacetime::gh::run::{non_finite, one_step, restore_tree, tree_sections, GhStepper};
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
-use crate::run::horizon_marks::{look_at, ReadFrom};
-use crate::run::horizon_search::{find, report, Before, Place};
+use crate::analysis::sampler::Place;
+use crate::run::horizon_marks::{look_at_surface, ReadFrom};
+use crate::run::horizon_search::{find, report, Before};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
+use crate::run::runner::RunOptions;
 use crate::run::{Controller, Env};
 use std::sync::Arc;
 
@@ -107,16 +109,20 @@ impl System for SgbSystem {
         !self.synced || self.tree.finite()
     }
     fn non_finite(&self) -> Option<String> {
-        self.tree.levels.iter().position(|l| !l[0].grid.finite()).map(|l| format!("the box of level {l}"))
+        non_finite(&self.tree)
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         self.bring_back()?;
         Ok(tree_sections(&self.tree))
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
+        one_step(mode)?;
         restore_tree(&mut self.tree, ck)?;
         self.synced = true;
         Ok(())
+    }
+    fn goes_on_at(&mut self, _s: usize, t: f64) {
+        self.tree.t = t;
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Ext(self)
@@ -188,7 +194,7 @@ impl Observer for HorizonObs {
         let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 - 2.0) * g.h();
         let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 2.6 * sys.rf.hole.mass }).min(fit);
         let nothing = vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        let only = [Place { level: sys.tree.levels.len() - 1, origin: [0.0; 3], grid: &z }];
+        let only = [Place { level: sys.tree.levels.len() - 1, index: 0, origin: [0.0; 3], grid: &z, fluid: None }];
         let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
         let found = find(&only[0], [0.0; 3], (r0, (2.6 * sys.rf.hole.mass).min(fit)), &before, &hs);
         if let Err(why) = found {
@@ -198,7 +204,7 @@ impl Observer for HorizonObs {
         let Some((phi, _)) = super::horizon::average_scalar(g, &h, 24) else { return Ok(Some(nothing)) };
         self.last_r = h.mean_radius;
         let levels = sys.tree.levels.len();
-        look_at(cx, &h, &ReadFrom { level: levels, finest: levels, spacing: g.h() });
+        look_at_surface(cx, &h, &ReadFrom { level: levels, finest: levels, spacing: g.h() });
         let j = if sys.rf.hole.spin == 0.0 { 0.0 } else { crate::analysis::horizon::horizon_spin(&z, &h, 24).map_or(f64::NAN, |s| s.angular_momentum[2]) };
         let mi = h.irreducible_mass;
         Ok(Some(vec![cx.t, 1.0, phi, h.area, mi, j, (mi * mi + j * j / (4.0 * mi * mi)).sqrt(), h.mean_radius]))
@@ -212,49 +218,40 @@ impl Observer for HorizonObs {
     }
 }
 
-/// Run the file `text` as `name` in `out_dir`: output `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it
-/// exists and was written for the same run file, on either device). `device`: the GPU, when `[device] kind = "gpu"`.
-pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
-    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log).map_err(Into::into)
-}
-
-/// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
-#[doc(hidden)]
-#[allow(clippy::too_many_arguments)]
-pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
-    let rf = super::runfile::parse(text)?;
+/// Run the file `text` as `name` in `out_dir`: output `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and is
+/// of the same run, on either device). `device`: the GPU, when `[device] kind = "gpu"`. Of `opts` the checkpoints, the stop and the
+/// branch count.
+pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, opts: &RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    use crate::run::begin::{self, Begin, Files, Whose};
+    use crate::run::Clock;
+    let rf = super::runfile::parse(text).map_err(crate::Error::run_file)?;
     if rf.device == "gpu" && device.is_none() {
         return Err("[device] kind = \"gpu\": this program has no GPU backend for scalar–Gauss–Bonnet gravity".into());
     }
     let device = if rf.device == "gpu" { device } else { None };
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let tree = build(&rf)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     out.set_attr("formulation", "sgb");
     let mut slots: Vec<ObserverSlot> = Vec::new();
     for o in &rf.observe {
-        let (obs, cols): (Box<dyn Observer>, &[&str]) = match o.kind.as_str() {
-            "constraint" => (Box::new(ConstraintObs), &["t", "constraint"]),
-            _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "phi", "area", "irreducible_mass", "angular_momentum", "mass", "mean_radius"]),
+        let obs: Box<dyn Observer> = match o.kind.as_str() {
+            // the visualisations' planes, of which there may be several
+            "fields" => {
+                let f = super::fields::Fields::new(o, rf.levels, &o.name, name, out_dir)?;
+                f.declare(&mut out);
+                Box::new(f)
+            }
+            "constraints" => {
+                out.declare(&o.name, &["t", "constraint"]);
+                Box::new(ConstraintObs)
+            }
+            _ => {
+                out.declare(&o.name, &["t", "found", "phi", "area", "irreducible_mass", "angular_momentum", "mass", "mean_radius"]);
+                Box::new(HorizonObs { last_r: 0.0 })
+            }
         };
-        out.declare(&o.kind, cols);
-        slots.push(ObserverSlot { kind: o.kind.clone(), series: o.kind.clone(), every: o.every, next: 0.0, layout: SlotLayout::Next, obs });
-    }
-    // the visualisations' planes: series `fields`, or `fields_1`, `fields_2`, … when there are several
-    for (i, o) in rf.fields.iter().enumerate() {
-        let series = if rf.fields.len() == 1 { "fields".to_string() } else { format!("fields_{}", i + 1) };
-        let f = super::fields::Fields::new(o, rf.levels, &series, name, out_dir)?;
-        f.declare(&mut out);
-        slots.push(ObserverSlot { kind: "fields".into(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: Box::new(f) });
+        slots.push(ObserverSlot { kind: o.kind.clone(), series: o.name.clone(), every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs });
     }
     let mut sys = SgbSystem::new(&rf, tree, device);
     let mut ctrls: Vec<Box<dyn Controller<SgbSystem>>> = Vec::new();
@@ -262,27 +259,16 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
     let steps = (rf.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
-    let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
-        op.check_system(KIND)?;
-        if !same_run(&op.ck, text) {
-            return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
-        }
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
-        env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
-        env.out = op.output()?;
-        crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
-        env.clock = Clock { t0, dt, first, steps };
-        sys.tree.t = t0 + first as f64 * dt;
-        lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
-    }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs), keep_last: false }),
-        stop_after,
-        output: Some(path),
+    let run = Begin {
+        whose: Whose::File { identity: &rf.identity, full_text: &rf.full_text, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
+        attrs,
+        output: Some(files.output),
+        checkpoint: Some(files.checkpoint),
+        checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.checkpoint.minutes),
+        stop_after: opts.stop_after_steps,
         t_end: rf.t_end,
+        masses: &[crate::run::masses::kerr_schild(&rf.hole)],
     };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    run.run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }

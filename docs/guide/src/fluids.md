@@ -67,8 +67,9 @@ part. You can also give the pieces yourself, in units G = c = M_☉ = 1, where a
 [initial_data]
 kind = "tov"
 rho_c = 1.45e-3          # about 1.4 solar masses with SLy
-[fluid]
-eos = "sly"              # a built-in name
+[fluid.eos]
+kind = "piecewise"
+name = "sly"             # a built-in fit
 gamma_th = 1.75
 ```
 
@@ -82,8 +83,8 @@ gammas = [2.0, 3.0]
 densities = [1e-3]       # one fewer than gammas
 ```
 
-Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma` of
-`[initial_data]`, evolved as a Γ-law gas. With an `eos` leave `k` and `gamma` out. `[fluid]` holds the equation of state of every fluid run:
+The single polytrope is `kind = "gamma_law"` with `gamma`, and each star then gives its own `k`; it is evolved as a Γ-law gas. With the other kinds a
+star has no `k`. `[fluid.eos]` holds the equation of state of every fluid run:
 the star of `kind = "tov"`, all stars of `kind = "stars"`, and the XCTS star. `roemer check` lists the pieces.
 
 The equations of state are checked against Read et al.'s tables, and on the GPU against the processor (tests in
@@ -112,7 +113,7 @@ to low densities with the Timmes EOS; any table in this layout can be used.
 
 ```toml
 [initial_data]
-kind = "tov"             # or "stars"; no k or gamma with a table
+kind = "tov"             # or "stars"; no k with a table
 rho_c = 1.3e-3
 
 [fluid.atmosphere]
@@ -120,9 +121,9 @@ rho_atm = 1e-10          # must lie inside the table (roemer check says so)
 
 [fluid.eos]
 kind = "tabulated"
-table = "LS220_234r_136t_50y_analmu_20091212_SVNr26.h5"   # relative to where roemer runs
-cold_temperature = 0.01  # MeV: the stars are the table's cold slice in β-equilibrium (default 0.01, as Wen et al.)
-atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
+table = "LS220_234r_136t_50y_analmu_20091212_SVNr26.h5"   # relative to the run file's folder
+cold_temperature_mev = 0.01  # the stars are the table's cold slice in β-equilibrium (default 0.01, as Wen et al.)
+atm_temperature_mev = 0.01   # the atmosphere's temperature (default 0.01)
 # atm_ye = 0.4           # the atmosphere's Y_e (default: β-equilibrium of the cold slice at its density)
 ```
 
@@ -152,7 +153,7 @@ Where the table holds no Y_e in β-equilibrium at a density of the cold slice, t
   density is; on refined grids it is prolonged, restricted and refluxed like D, so ∫ D Y_e d³x is conserved to
   round-off. Its source is the neutrinos' ([Neutrinos](neutrinos.md): leakage or M1 transport). The cell's Y_e is
   D Y_e / D clamped to the table's range; the atmosphere has its own Y_e.
-- *Initial data*: a TOV star of the table's cold slice: at the temperature `cold_temperature` and at every density
+- *Initial data*: a TOV star of the table's cold slice: at the temperature `cold_temperature_mev` and at every density
   node the Y_e where μ_ν = μ_e + μ_p − μ_n vanishes (the first sign change along Y_e, solved linearly, as GRHayL's
   routine; stellarcollapse.org advises μ_e + μ_p − μ_n over the `munu` column), linear in ln ρ between the nodes.
   Wen et al. start from such a slice at T = 0.01 MeV.
@@ -303,11 +304,11 @@ failed_recovery = "keep_density"     # below reset_below: "keep_density" (defaul
 - `rho_floor` bounds the profile below: beyond `r0` the floor is max(`rho_atm` (r0/r)^power,
   `rho_floor`). With a tabulated equation of state `rho_floor = "table"` takes the table's lowest density, as Wen et
   al. 2026 (arXiv:2605.30548, eq. 4) write ρ_atm = max(ρ* (r*/r)⁶, min ρ_EOS). With a table, a profile that falls
-  below the table's lowest density inside level 0 (at its farthest corner) and has no `rho_floor` is refused: the
+  below the table's lowest density inside level 1 (at its farthest corner) and has no `rho_floor` is refused: the
   equation of state would be evaluated off its edge there. Default: no bound.
 - `temperature_power` (a table only) lowers the atmosphere's temperature with the profile:
   T_atm (r0/r)^temperature_power beyond `r0`, never below the table's lowest temperature (Wen et al. 2026, eq. 6,
-  with 0.4). `[fluid.eos] atm_temperature` is T_atm within `r0`. The atmosphere's pressure, the cold recovery and
+  with 0.4). `[fluid.eos] atm_temperature_mev` is T_atm within `r0`. The atmosphere's pressure, the cold recovery and
   the keep-density correction all take the local temperature. Why: at fixed T a table's trapped photons give
   ε_rad = 4σT⁴/(cρ), which grows without bound as the floor falls. Default: T_atm everywhere.
 
@@ -316,7 +317,7 @@ failed_recovery = "keep_density"     # below reset_below: "keep_density" (defaul
 rho_atm = 9.99e-14                     # rho* = 6.17e4 g/cm³
 profile = { r0 = 50.11, power = 6.0 }  # r* = 74 km
 rho_floor = "table"
-temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01 (T* in MeV)
+temperature_power = 0.4                # with [fluid.eos] atm_temperature_mev = 0.01 (T* in MeV)
 ```
 
   Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), computationally equivalent.
@@ -334,14 +335,11 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01
   τ and changes only the primitives. The comparison is under [Interventions](#interventions).
 
   `"keep_density"` is the default because of the merger benchmark's coarse run: with it the rest mass lost to the
-  merger is 275 times smaller (`verification/neutron-star-merger/results/README.md`). A run file without the key
-  that resumes a checkpoint of 0.9 continues with
-  `"atmosphere"`, the treatment it was started with, and says so in the log; `roemer run --from` (a branch) takes
-  the run file's treatment. With the magnetic field (`[fluid] mhd = true`) the default is
+  merger is 275 times smaller (`verification/neutron-star-merger/results/README.md`). With a magnetic field (`[fluid.magnetic]`) the default is
   `"atmosphere"` and `"keep_density"` is refused: the magnetised recovery has no such correction yet.
 
   With a tabulated equation of state the correction is the same at the cell's own Y_e: ε and p of the
-  table at ρ = D/W, the atmosphere's temperature (`[fluid.eos] atm_temperature`, default 0.01 MeV, clamped into the
+  table at ρ = D/W, the atmosphere's temperature (`[fluid.eos] atm_temperature_mev`, default 0.01 MeV, clamped into the
   table; the same temperature the cold recovery and the atmosphere take) and Y_e = (D Y_e)/D. D Y_e is kept with D, so the cell
   keeps its lepton number, and its temperature becomes the atmosphere's. The table's recovery (Palenzuela et al.,
   with ε held inside the table) rarely fails, though: a surface cell with too little energy is usually recovered at
@@ -395,20 +393,28 @@ In practice, you'll usually set up a star in a run file. This one evolves the st
 t = 1000 with the spacetime evolving alongside the fluid:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 49            # the box must hold 1.2 times the star's isotropic radius; farther out is better (below)
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 1.28e-3
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1000.0
 cowling = false        # true: the spacetime stays fixed
+[evolution.damping]
+kappa1 = 0.02
 [fluid.atmosphere]
 rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[observe]]
 kind = "fluid"         # t, rho_c, rho_max, rest_mass, alpha_c
 every = 1.0
@@ -595,7 +601,7 @@ something replaces the conserved variables. Each such thing is a term of its bud
 | cold recovery, α < 0.2 | `cold_collapsed` | the same at any density where the lapse is below 0.2 | none |
 | momentum cap | `momentum_cap` | \|S\| ≥ τ + D capped just below; counted apart from what follows it (mostly a failed recovery, since a capped state needs W of order 10⁵, so the cell counts under that path too) | none (its D change is the following path's) |
 | atmosphere floor | `floor` | D at or below the threshold (100 ρ_atm), or a recovered ρ below ρ_atm: density set to ρ_atm(x), velocity zeroed | the difference |
-| outflow | `outflow` | matter crossing the faces of level 0's active region, positive outwards | minus it |
+| outflow | `outflow` | matter crossing the faces of level 1's active region, positive outwards | minus it |
 | regrid | `regrid` | boxes moved, merged or rebuilt (M after minus M before) | as measured |
 
 How they are counted. The end-of-step recovery of every cell decides what the cell holds next; a reset (the rows
@@ -739,16 +745,28 @@ That's the gauge, not the star, and the box follows it all the same.
 A star on refined levels in a run file is a `tov` star with `levels > 1`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 1.0
-points = 25            # level 0 must hold 1.2 times the star's isotropic radius
+points = 25            # level 1 must hold 1.2 times the star's isotropic radius
 levels = 3             # boxes of half the spacing each, about the star
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 500.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -757,17 +775,18 @@ every = 1.0
 Two stars, each with its own chain of boxes, are `kind = "stars"`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 65
 levels = 3
 [grid.chains]
-from = 1        # levels 1.. hold one box per star, following it; boxes merge when they meet
+first_level = 2 # levels 2, 3, … hold one box per star, following it; boxes merge when they meet
 points = 33
 [initial_data]
 kind = "stars"
-gamma = 2.0
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
@@ -778,10 +797,17 @@ k = 100.0
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.1, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 300.0
+[evolution.damping]
+kappa1 = 0.02
 [fluid.atmosphere]
 rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[observe]]
 kind = "track"         # each star's centre of rest mass
 every = 1.0
@@ -797,7 +823,7 @@ trying out the machinery. For a real merger, start from a quasi-equilibrium bina
 chains then follow those stars in just the same way (see [Binary neutron stars](lorene.md)).
 
 Two keys help with a merger. The chains have to sit inside the last single box above them, and that box is also
-where they merge once the stars come close; `common_points` (under `[grid.chains]`, with `from` of 2 or more) gives
+where they merge once the stars come close; `common_points` (under `[grid.chains]`, with `first_level` of 3 or more) gives
 that common region its own size, so the coarser boxes can stay small. And the `waves` observer works for stars as
 it does for black holes: Ψ₄'s modes on spheres about the grid centre, each taken on the finest box that holds the
 sphere. The spheres should lie well outside the matter, where only the thin atmosphere is left.
@@ -819,11 +845,11 @@ the stars are tracked. When a box has to move, the whole state comes back, the p
 rebuilds their fluids as above, and the result goes back up; that happens when a star has moved half a parent cell,
 not every step. And observers and checkpoints read a copy of the state, as for every other GPU run.
 
-In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
+In code, `roemer_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
 
 ```rust,no_run
-# fn evolve(mut ft: numerical_relativity::hydro::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
-use numerical_relativity_gpu::GpuFluidTree;
+# fn evolve(mut ft: roemer_core::hydro::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
+use roemer_gpu::GpuFluidTree;
 let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
 for _ in 0..steps { g.step(dt)?; }
 g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
@@ -831,15 +857,15 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
-(the spacetime with the fluid's stress-energy, its Runge–Kutta states and the parent's states for the boundary
-points, then the fluid on the cells with its metric, states and flux registers) and 0.9 kB with the spacetime
-fixed. On a 24 GB card that's around 8 million points coupled, for example two stars with chains of 97³ boxes on
+`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 1.7 kB coupled to Z4c
+(the spacetime and the parent's states for the boundary points, then the fluid on the cells with its metric, states
+and flux registers, and the arrays that the boxes share) and 0.8 kB with the spacetime
+fixed. On a 24 GB card that's around 13 million points coupled, for example two stars with chains of 121³ boxes on
 three levels below a 129³ root.
 The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 1.2 kB
 per cell with its registers and work arrays); `roemer check` counts each of them, the table and the driver's
-context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = "auto"`) shares the work arrays
-between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
+context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = true`) shares more
+of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards of one
@@ -897,7 +923,7 @@ Tracers step with **Heun's method** (second-order Runge–Kutta) on the states t
 coarse steps: k₁ = V(tₙ, xₙ), a trial position xₙ + Δ k₁, k₂ = V(tₙ₊₁, trial), then xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2.
 Each step needs only the state at its own time, so nothing is stored between steps and nothing reaches into the
 Runge–Kutta stages of the evolution: the tracers sit entirely outside it and never change it. By default they
-step with every coarse step; `integrate_every = k` makes it every k-th step, and the error then grows as k²
+step with every coarse step; `integrate_every_steps = k` makes it every k-th step, and the error then grows as k²
 (the tests measure exactly 4 per doubling).
 
 **Unbound matter.** Both usual criteria are computed from u_t = W(−α + β^i v_i), following the review of Foucart
@@ -932,7 +958,7 @@ in later rows.
 GPU run copies the state back at those steps, as it does for any observer. The GPU evolution equals the processor's
 computationally equivalent, so the tracer histories are too, for the same run file, on one level and on refined levels (tests GF3
 and GR11). With every step that is one copy per step; a
-larger `integrate_every` makes the copies rarer at the cost of the accuracy above.
+larger `integrate_every_steps` makes the copies rarer at the cost of the accuracy above.
 
 The integration is checked against exact flows (second order in the step) and on static and boosted stars (`tracers`
 tests; results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
@@ -944,13 +970,13 @@ refined.
 ## On the GPU
 
 A long oscillation run is where a graphics card pays off.
-`numerical_relativity_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
+`roemer_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
 the same star on the graphics card, computationally equivalent to `Fluid3d` and `FluidZ4c`: they start from the
 processor objects and return the same arrays.
 
 ```rust,no_run
-# fn evolve(fz: numerical_relativity::hydro::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
-use numerical_relativity_gpu::GpuFluidZ4c;
+# fn evolve(fz: roemer_core::hydro::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
+use roemer_gpu::GpuFluidZ4c;
 let mut gz = GpuFluidZ4c::new(&fz)?;      // fz: a FluidZ4c set up as on the processor
 for _ in 0..steps { gz.step(dt)?; }
 let (u, q) = gz.download_fluid()?;       // conserved and primitive variables, as Fluid3d::u and ::q

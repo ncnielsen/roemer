@@ -5,7 +5,7 @@
 //! Level 0 has the outer (Sommerfeld/NewRad) boundary; every finer level's boundary band is
 //! *prescribed*: filled from its parent by 4th-order Lagrange interpolation in space and
 //! quadratic interpolation in time (parent states at t − Δt, t, t + Δt; linear on the first
-//! step). Time stepping is Berger–Oliger with RK4: a level takes two steps per parent step, its
+//! step). Time stepping is Berger–Oliger with RK4 (one list of operations, `mesh/step.rs`): a level takes two steps per parent step, its
 //! band refilled at every Runge–Kutta stage. After a parent step, the parent points covered by
 //! the child's interior (away from the interface) take the child's values (restriction by
 //! injection).
@@ -15,12 +15,17 @@
 
 use crate::analysis::sphere::interpolate;
 use crate::mesh::join::JoinOrder;
+use crate::mesh::place::{self, nearest, Cells};
+use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Points of a fine level's interior next to the interface that are not restricted to the parent.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const RESTRICT_MARGIN: usize = 6;
+
+/// The cells of the parent between the faces of a box joined with 4 points per axis and its parent's.
+pub(crate) const MARGIN: usize = 4;
 
 /// Where a puncture at `x` is after `dt` with the shift `start` all the way.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -42,7 +47,11 @@ pub struct Refined {
     /// Global position of each level's centre (its grid's coordinates are local, centred on it).
     /// Zero for concentric levels; moved in whole parent cells by [`Refined::shift_level`].
     origins: Vec<[f64; 3]>,
+    /// The same in whole cells ([`place::Cells`]): what is decided is decided with these. The two change together.
+    cells: Vec<Cells>,
     pub t: f64,
+    /// What the last step did, in order ([`Refined::step`]).
+    plan: Option<Plan>,
 }
 
 impl Refined {
@@ -56,14 +65,15 @@ impl Refined {
             assert!(c.n() % 4 == 1 && p.n() % 2 == 1, "a refined level needs n ≡ 1 (mod 4), its parent an odd n");
             assert!((c.h() * 2.0 - p.h()).abs() < 1e-12 * p.h(), "level {l} must have half its parent's spacing");
             let (hc, hp) = ((c.n() - 1) as f64 / 2.0 * c.h(), (p.n() - 1) as f64 / 2.0 * p.h());
-            assert!(hc <= hp - 4.0 * p.h(), "level {l} (half-width {hc}) must lie inside its parent (half-width {hp}) with a margin");
+            assert!(place::fits(c.n(), [0; 3], p.n(), MARGIN), "level {l} (half-width {hc}) must lie inside its parent (half-width {hp}) with a margin");
         }
         for g in levels.iter_mut().skip(1) {
             g.set_prescribed_boundary(true);
         }
         let older = vec![None; levels.len()];
         let origins = vec![[0.0; 3]; levels.len()];
-        Self { levels, older, origins, t: 0.0 }
+        let cells = vec![[0; 3]; levels.len()];
+        Self { levels, older, origins, cells, t: 0.0, plan: None }
     }
 
     /// As [`Refined::new`], with every level centred on `centre` (global coordinates).
@@ -71,7 +81,13 @@ impl Refined {
     pub fn new_centred(levels: Vec<Z4cGrid>, centre: [f64; 3]) -> Self {
         let mut r = Self::new(levels);
         r.origins = vec![centre; r.levels.len()];
+        r.tell_origins();
         r
+    }
+
+    /// The grids' own copy of their places ([`Z4cGrid::set_origin`]).
+    fn tell_origins(&mut self) {
+        self.levels.iter_mut().zip(&self.origins).for_each(|(g, o)| g.set_origin(*o));
     }
 
     /// Everything besides the grids' fields that a checkpoint must keep: the time, the levels'
@@ -88,8 +104,14 @@ impl Refined {
         assert_eq!(origins.len(), self.levels.len());
         assert_eq!(older.len(), self.levels.len());
         self.t = t;
+        self.cells = vec![[0; 3]; origins.len()];
+        for l in 1..origins.len() {
+            let place = place::read(origins[l], origins[l - 1], self.cells[l - 1], self.levels[l - 1].h());
+            self.cells[l] = place.unwrap_or_else(|| panic!("level {l} at {:?} is not centred on a point of its parent", origins[l]));
+        }
         self.origins = origins;
         self.older = older;
+        self.tell_origins();
     }
 
     /// Global position of level `l`'s centre.
@@ -103,12 +125,9 @@ impl Refined {
         [c[0] - p[0], c[1] - p[1], c[2] - p[2]]
     }
 
-    /// Whether level `l` (centre offset `d` from its parent) lies inside its parent with the
-    /// margin the interpolation stencils need.
-    fn fits(&self, l: usize, d: [f64; 3]) -> bool {
-        let (p, c) = (&self.levels[l - 1], &self.levels[l]);
-        let (hc, hp) = ((c.n() - 1) as f64 / 2.0 * c.h(), (p.n() - 1) as f64 / 2.0 * p.h());
-        d.iter().all(|x| x.abs() + hc <= hp - 4.0 * p.h() + 1e-12)
+    /// Whether level `l` lies inside its parent with the margin the interpolation stencils need, the levels at `places`.
+    fn fits(&self, l: usize, places: &[Cells]) -> bool {
+        place::fits(self.levels[l].n(), place::offset(places[l], places[l - 1]), self.levels[l - 1].n(), MARGIN)
     }
 
     /// Fill level `l`'s boundary band from its parent at time fraction `s` ∈ [0, 1] of the
@@ -145,12 +164,12 @@ impl Refined {
         }
     }
 
-    /// Copy the child's values to the coincident parent points inside the child's interior.
-    pub(crate) fn restrict(parent: &mut Z4cGrid, child: &Z4cGrid, offset: [f64; 3]) {
+    /// Copy the child's values to the coincident parent points inside the child's interior; `d`: its [`place::offset`].
+    pub(crate) fn restrict(parent: &mut Z4cGrid, child: &Z4cGrid, d: Cells) {
         let (nc, np) = (child.n(), parent.n());
         let st = child.raw().len() / (nc * nc * nc);
         // parent index of child index 0 (child index even), per axis
-        let off: [usize; 3] = std::array::from_fn(|a| ((np - 1) / 2) as i64 + (offset[a] / parent.h()).round() as i64 - ((nc - 1) / 4) as i64).map(|v| v as usize);
+        let off: [usize; 3] = place::first_point(np, nc, d).map(|v| v as usize);
         let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
         for cx in (lo..nc - lo).step_by(2) {
             for cy in (lo..nc - lo).step_by(2) {
@@ -164,55 +183,13 @@ impl Refined {
         }
     }
 
-    /// One RK4 step of level `l` by `dt`, its band refilled from the parent at every stage.
-    fn rk4_level(&mut self, l: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<(&[f64], &[f64], Option<&[f64]>, f64, f64, usize, f64)>) {
-        // parent = (old, new, older, s0, ds, parent_n, parent_h): this step covers s0 .. s0 + ds
-        let offset = if l > 0 { self.offset(l) } else { [0.0; 3] };
-        let g = &mut self.levels[l];
-        let y0 = g.raw().to_vec();
-        let fill = |g: &mut Z4cGrid, frac: f64| {
-            if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, JoinOrder::Four);
-            }
-        };
-        let k1 = g.rhs(params, eps_ko);
-        let set = |g: &mut Z4cGrid, k: &[f64], c: f64| g.raw_mut().iter_mut().zip(&y0).zip(k).for_each(|((v, y), k)| *v = y + c * k);
-        set(g, &k1, 0.5 * dt);
-        fill(g, 0.5);
-        let k2 = g.rhs(params, eps_ko);
-        set(g, &k2, 0.5 * dt);
-        fill(g, 0.5);
-        let k3 = g.rhs(params, eps_ko);
-        set(g, &k3, dt);
-        fill(g, 1.0);
-        let k4 = g.rhs(params, eps_ko);
-        g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-        fill(g, 1.0);
-        g.end_step(params);
-    }
-
-    /// Advance level `l` (and all finer levels) by `dt`, the parent state being interpolated
-    /// between `parent` = (old, new, older, s0, ds) when l > 0.
-    fn advance(&mut self, l: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<(&[f64], &[f64], Option<&[f64]>, f64, f64, usize, f64)>) {
-        let old = self.levels[l].raw().to_vec();
-        self.rk4_level(l, dt, params, eps_ko, parent);
-        if l + 1 < self.levels.len() {
-            let new = self.levels[l].raw().to_vec();
-            let older = self.older[l + 1].take();
-            let (pn, ph) = (self.levels[l].n(), self.levels[l].h());
-            for half in 0..2 {
-                self.advance(l + 1, 0.5 * dt, params, eps_ko, Some((&old, &new, older.as_deref(), 0.5 * half as f64, 0.5, pn, ph)));
-            }
-            self.older[l + 1] = Some(old);
-            let offset = self.offset(l + 1);
-            let (lo, hi) = self.levels.split_at_mut(l + 1);
-            Self::restrict(&mut lo[l], &hi[0], offset);
-        }
-    }
-
     /// One step of the coarsest level by `dt` (finer levels take 2^l steps).
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        self.advance(0, dt, params, eps_ko, None);
+        self.tell_origins(); // (the grids are public)
+        let parts = self.levels.iter_mut().zip(self.origins.iter().zip(&self.cells)).zip(&mut self.older);
+        let levels = parts.map(|((grid, (origin, cells)), older)| vec![Z4cBox { grid, origin: *origin, cells: *cells, parent: 0, older }]).collect();
+        let mut boxes = Z4cBoxes { levels, join: JoinOrder::Four, params, eps_ko };
+        execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
         self.t += dt;
     }
 
@@ -235,9 +212,8 @@ impl Refined {
     pub fn shift_level(&mut self, l: usize, cells: [i64; 3]) {
         assert!(l >= 1, "the coarsest level does not move");
         let hp = self.levels[l - 1].h();
-        let d = self.offset(l);
-        let new_d = [d[0] + cells[0] as f64 * hp, d[1] + cells[1] as f64 * hp, d[2] + cells[2] as f64 * hp];
-        assert!(self.fits(l, new_d), "level {l} would leave its parent");
+        self.cells[l] = place::moved(self.cells[l], cells);
+        assert!(self.fits(l, &self.cells), "level {l} would leave its parent");
         let old = self.levels[l].raw().to_vec();
         let (n, st) = (self.levels[l].n(), old.len() / (self.levels[l].n().pow(3)));
         // fill everything from the parent first, then copy the still-covered points
@@ -248,6 +224,7 @@ impl Refined {
         }
         let offset = self.offset(l);
         let g = &mut self.levels[l];
+        g.set_origin(self.origins[l]);
         let hc = g.h();
         let coord = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * hc;
         for ix in 0..n {
@@ -269,7 +246,7 @@ impl Refined {
         }
         if l + 1 < self.levels.len() {
             self.older[l + 1] = None;
-            assert!(self.fits(l + 1, self.offset(l + 1)), "level {} would leave level {l}: move it too (follow)", l + 1);
+            assert!(self.fits(l + 1, &self.cells), "level {} would leave level {l}: move it too (follow)", l + 1);
         }
     }
 
@@ -278,8 +255,7 @@ impl Refined {
     pub fn follow(&mut self, from: usize, centre: [f64; 3]) {
         for l in from.max(1)..self.levels.len() {
             let hp = self.levels[l - 1].h();
-            let o = self.origins[l];
-            let cells: [i64; 3] = std::array::from_fn(|a| ((centre[a] - o[a]) / hp).round() as i64);
+            let cells = nearest(self.origins[l], centre, hp);
             if cells != [0; 3] {
                 // the next finer level is moved in the next iteration
                 self.shift_level_unchecked_children(l, cells);
@@ -291,7 +267,7 @@ impl Refined {
     pub fn needs_follow(&self, from: usize, centre: [f64; 3]) -> bool {
         (from.max(1)..self.levels.len()).any(|l| {
             let hp = self.levels[l - 1].h();
-            (0..3).any(|a| ((centre[a] - self.origins[l][a]) / hp).round() as i64 != 0)
+            nearest(self.origins[l], centre, hp) != [0; 3]
         })
     }
 
@@ -302,19 +278,14 @@ impl Refined {
     }
 
     fn try_follow_s(&mut self, from: usize, centre: [f64; 3]) -> Result<bool, String> {
-        let mut origins = self.origins.clone();
+        let mut places = self.cells.clone();
         let mut moved = false;
         for l in from.max(1)..self.levels.len() {
             let hp = self.levels[l - 1].h();
-            let cells: [i64; 3] = std::array::from_fn(|a| ((centre[a] - origins[l][a]) / hp).round() as i64);
-            if cells != [0; 3] {
-                moved = true;
-                for a in 0..3 {
-                    origins[l][a] += cells[a] as f64 * hp;
-                }
-            }
-            let d: [f64; 3] = std::array::from_fn(|a| origins[l][a] - origins[l - 1][a]);
-            if !self.fits(l, d) {
+            let cells = nearest(self.origins[l], centre, hp);
+            moved |= cells != [0; 3];
+            places[l] = place::moved(places[l], cells);
+            if !self.fits(l, &places) {
                 return Err(format!("level {l} would leave level {} following {centre:?}: enlarge the coarser levels or follow from a finer one", l - 1));
             }
         }
@@ -331,10 +302,12 @@ impl Refined {
         // temporarily treat this as the finest level for the containment check
         let finer: Vec<Z4cGrid> = self.levels.drain(l + 1..).collect();
         let finer_origins: Vec<[f64; 3]> = self.origins.drain(l + 1..).collect();
+        let finer_cells: Vec<Cells> = self.cells.drain(l + 1..).collect();
         let finer_older: Vec<Option<Vec<f64>>> = self.older.drain(l + 1..).collect();
         self.shift_level(l, cells);
         self.levels.extend(finer);
         self.origins.extend(finer_origins);
+        self.cells.extend(finer_cells);
         self.older.extend(finer_older);
         if l + 1 < n_levels {
             self.older[l + 1] = None;
@@ -412,7 +385,7 @@ mod tests {
         let mid = (n - 1) / 2;
         let b = child.index(mid, mid, mid);
         child.raw_mut()[b + Z_CHI] = 0.5;
-        Refined::restrict(&mut r.levels[0], &child, [0.0; 3]);
+        Refined::restrict(&mut r.levels[0], &child, [0; 3]);
         let pm = (r.levels[0].n() - 1) / 2;
         assert_eq!(r.levels[0].get(pm, pm, pm, Z_CHI), 0.5);
     }
@@ -449,7 +422,7 @@ mod tests {
         for l in 1..3 {
             let (o, hp) = (r.origin(l), r.levels[l - 1].h());
             assert!((0..3).all(|a| (o[a] - [-0.5, 0.3, 0.2][a]).abs() <= 0.5 * hp + 1e-12), "level {l} at {o:?}");
-            assert!(r.fits(l, r.offset(l)));
+            assert!(r.fits(l, &r.cells));
         }
         assert!(check(&r, 2) < 1e-13);
         // the shift is uniform (0.3, -0.1, 0): track moves by −β dt

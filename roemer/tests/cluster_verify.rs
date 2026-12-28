@@ -55,7 +55,7 @@ impl Drop for Cluster {
 /// A series: name, column names, the data by column.
 type Series = (String, Vec<String>, Vec<Vec<f64>>);
 
-/// An HDF5 file in the layout of `numerical_relativity::run::output::RunOutput` (a group per series with a "columns"
+/// An HDF5 file in the layout of `roemer_core::run::output::RunOutput` (a group per series with a "columns"
 /// attribute, a float64 dataset per column).
 fn write_h5(path: &Path, series: &[Series]) {
     use hdf5_pure::{AttrValue, FileBuilder};
@@ -93,30 +93,7 @@ fn roemer_exe() -> Option<PathBuf> {
     Some(PathBuf::from(env!("CARGO_BIN_EXE_roemer")))
 }
 
-const RUN_FILE: &str = "format = 2
-[grid]
-spacing = 0.4
-points = 17
-levels = 2
-[initial_data]
-kind = \"punctures\"
-[[initial_data.puncture]]
-mass = 1.0
-position = [0.05, 0.05, 0.05]
-[gauge]
-initial_lapse = \"pre-collapsed\"
-[evolution]
-t_end = 0.2
-[[observe]]
-kind = \"constraints\"
-every = 0.05
-level = 1
-r_in = 1.5
-r_out = 2.2
-[[observe]]
-kind = \"track\"
-every = 0.05
-";
+const RUN_FILE: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.05, 0.05, 0.05]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.2\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"constraints\"\nevery = 0.05\nlevel = 1\nr_in = 1.5\nr_out = 2.2\n[[observe]]\nkind = \"track\"\nevery = 0.05\n";
 
 /// A job with `verify = true` runs on both workers and the outputs are identical; perturbing one value of the
 /// duplicate's HDF5 output gives "differs" at that row and column, and the tolerance rule between platforms.

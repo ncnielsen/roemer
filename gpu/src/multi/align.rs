@@ -410,25 +410,39 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, shares: &[f64]
     together(boxes, &judge, spread)
 }
 
-/// The quickest cuts found, or those of every level for itself if these are quicker. `spread`: every level on every card.
+/// The quickest cuts found, or those of every level for itself if these are quicker: cut for this machine, and as if copies between its
+/// cards took no time. `spread`: every level on every card.
 fn together(boxes: &[Vec<BoxAt>], judge: &Judge, spread: bool) -> Vec<LevelPlan> {
     // levels with boxes of the same sizes are cut alike
-    let mut alone: Vec<LevelPlan> = Vec::new();
-    for (l, level) in boxes.iter().enumerate() {
-        let sizes = |b: &[BoxAt]| b.iter().map(|b| b.n).collect::<Vec<_>>();
-        let next = match (1..l).find(|&k| sizes(&boxes[k]) == sizes(level)).map(|k| &alone[k]) {
-            Some(k) => LevelPlan::on_cards(level.clone(), k.cuts().to_vec(), |_| k.cards()),
-            None => judge.alone(level, l > 0),
-        };
-        alone.push(next);
-    }
-    let apart: Vec<Choice> = alone.iter().enumerate().map(|(l, p)| judge.choice(p.clone(), l > 0)).collect();
+    let each = |judge: &Judge| {
+        let mut alone: Vec<LevelPlan> = Vec::new();
+        for (l, level) in boxes.iter().enumerate() {
+            let sizes = |b: &[BoxAt]| b.iter().map(|b| b.n).collect::<Vec<_>>();
+            let next = match (1..l).find(|&k| sizes(&boxes[k]) == sizes(level)).map(|k| &alone[k]) {
+                Some(k) => LevelPlan::on_cards(level.clone(), k.cuts().to_vec(), |_| k.cards()),
+                None => judge.alone(level, l > 0),
+            };
+            alone.push(next);
+        }
+        alone
+    };
+    let alone = each(judge);
     let mut chain = search(boxes, &alone, judge, spread);
     chain.reverse();
     // (the search leaves out what stays on its card, which can decide between plans as good as equal)
     let whole = Judge { near: true, ..*judge };
-    // (levels for themselves may leave a card out, which `spread` does not allow)
-    let allowed = !spread || apart.iter().all(|c| judge.used().iter().all(|&k| c.plan.spots.iter().any(|s| s.card == k)));
-    let best = if allowed && whole.step(&apart) < whole.step(&chain) { apart } else { chain };
-    best.into_iter().map(|c| c.plan).collect()
+    let mut best = (whole.step(&chain), chain);
+    let instant = each(&Judge { machine: &judge.machine.with_instant_copies(), ..*judge });
+    for plans in [alone, instant] {
+        let apart: Vec<Choice> = plans.into_iter().enumerate().map(|(l, p)| judge.choice(p, l > 0)).collect();
+        // (levels for themselves may leave a card out, which `spread` does not allow)
+        let allowed = !spread || apart.iter().all(|c| judge.used().iter().all(|&k| c.plan.spots.iter().any(|s| s.card == k)));
+        if allowed {
+            let time = whole.step(&apart);
+            if time < best.0 {
+                best = (time, apart);
+            }
+        }
+    }
+    best.1.into_iter().map(|c| c.plan).collect()
 }

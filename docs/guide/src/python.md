@@ -4,7 +4,7 @@ The software can be used from Python and from notebooks: check and run run files
 arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
 the processor or on a GPU, and give results that are computationally equivalent (identical to the last bit). Setting up a simulation in Python itself (an
 evolver, its grid and observers as Python objects) is not available: a simulation is
-described by a [run file](run-files.md) (format 3; format 2 is read too).
+described by a [run file](run-files.md).
 
 ## Installation
 
@@ -19,8 +19,13 @@ pip install roemer
 import roemer as nr
 ```
 
-The package `numerical-relativity` is the same software under the library's name (`pip install numerical-relativity`,
-`import numerical_relativity`); `roemer` and `numerical_relativity` are the same module.
+If the package `numerical-relativity` is installed too, remove it, and install `roemer` again afterwards: both hold the folder `roemer`,
+and removing one takes files of the other with it. `import roemer` warns when it finds that package.
+
+```text
+pip uninstall numerical-relativity
+pip install --force-reinstall --no-deps roemer
+```
 
 To build it yourself from the repository, use [maturin](https://www.maturin.rs) (needs Rust, see
 [Installation](installation.md)):
@@ -29,7 +34,7 @@ To build it yourself from the repository, use [maturin](https://www.maturin.rs) 
 pip install maturin
 cd python
 maturin build --release          # a wheel in target/wheels/
-pip install ../target/wheels/numerical_relativity-*.whl
+pip install ../target/wheels/roemer-*.whl
 ```
 
 or `maturin develop --release` inside a virtual environment. GPU runs need the same as `roemer`: an NVIDIA
@@ -45,7 +50,7 @@ import roemer as nr
 | Function | What it does |
 |---|---|
 | `nr.check(path)`, `nr.check(text=...)` | Parses and checks a run file as `roemer check` does, without running it, and returns a `Check` (below). `data=True` also sets up the initial data, as `roemer check --data`. |
-| `nr.run(path, *, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file (format 3, or 2) as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
+| `nr.run(path, *, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
 | `nr.load(path)` | Reads a run's output into a `Results`: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
 | `nr.waves(results, *, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers, of a `Results` or an output's path: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
 | `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
@@ -59,7 +64,7 @@ refused as the first argument.
 
 **What `check` returns.** A `Check` with
 
-- `kind`: the initial data's kind (`"tov"`, `"punctures"`, `"boson_star"`, …); `format`: `"format 3"`, `"format 2"` or the
+- `kind`: the initial data's kind (`"tov"`, `"punctures"`, `"boson_star"`, …); `format`: `"format 4"`, or the
   extension that reads the file;
 - `grid`: levels, points, spacing (coarsest and finest), centre, and whether the boxes follow the punctures, are
   adaptive or hold chains;
@@ -68,8 +73,8 @@ refused as the first argument.
 - `warnings`: problems that do not stop the check (more memory than the machine has, then the boxes are not laid
   out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor; a constraint damping too strong
   for the time step); `notes`: what the
-  reader says about the file (that it is format 2, for example);
-- `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description. `c.as_dict()` gives every field as a `dict`.
+  reader says about the file (a default that a later version has changed, for example);
+- `description`: what `roemer check` prints; `str(c)` is `"format 4: "` and the description. `c.as_dict()` gives every field as a `dict`.
 
 **Errors.** A wrong run file raises `RunFileError` with the parser's or the checks' message. The errors of the
 software are subclasses of `RoemerError`:
@@ -85,7 +90,7 @@ software are subclasses of `RoemerError`:
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
 | `ExtensionError` | an extension built into the module cannot be registered (two claim one kind or table) | `RuntimeError` |
 
-A missing file is `FileNotFoundError`. The class is the kind of the core's error (`numerical_relativity::Error`, see
+A missing file is `FileNotFoundError`. The class is the kind of the core's error (`roemer_core::Error`, see
 [Using the library](library.md#errors)), not read from its message: `RunFile` (and `Eos`) is `RunFileError`,
 `InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
 `Waveform` `WaveformError`, `Extension` `ExtensionError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
@@ -95,7 +100,7 @@ runs on the processor when no GPU is present (a progress line says so; the resul
 `device="cpu"` or `device="gpu"` overrides the file; `"gpu"` without a GPU is an error.
 
 **Progress.** The run's progress lines (one per output time, and the summary at the end) go to the logger
-`"numerical_relativity"` at level INFO; to see them in a notebook, `logging.basicConfig(level=logging.INFO)`. Or
+`"roemer"` at level INFO; to see them in a notebook, `logging.basicConfig(level=logging.INFO)`. Or
 pass a function, `progress=print`. The run releases Python's global interpreter lock, so other threads keep
 running. Ctrl-C (or an exception raised in `progress`) stops the run at its next progress line; the run resumes
 from its last checkpoint when started again.

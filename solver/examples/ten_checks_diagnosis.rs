@@ -8,16 +8,16 @@
 //! - eta=2 (puncture-ch); order=4 or 2 (all stencils); diss=6 (σ/64) or 4 (Cao & Hilditch 2012: −σ dx³ (D₊D₋)², no 1/16)
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
 //! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ, by dividing here) | option (the same with the solver's own
-//!   `divide_by_lapse`); ric=metric (the solver's own `ricci_gamma = "from-metric"`)
+//!   `divide_by_lapse`); ric=metric (the solver's own `ricci_gamma = "from_metric"`)
 //! - theta=kept | zero (Θ = 0 after every step, K = K̂ + 2Θ unchanged) | zero-khat (the same with K̂ unchanged); kkeep=1 (d18: `ktheta` leaves K unchanged, as for ccz4)
 //! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
-use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
-use numerical_relativity::spacetime::z4c::{
+use roemer_core::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
+use roemer_core::spacetime::z4c::{
     advect_upwind4, z4_sc_rhs, z4c_rhs, DriverCoefficient, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT,
     Z_THETA,
 };
-use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
+use roemer_core::spacetime::z4c_grid::Z4cGrid;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Project {

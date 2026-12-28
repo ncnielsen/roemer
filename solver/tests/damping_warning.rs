@@ -1,7 +1,7 @@
 //! The warning of a constraint damping too strong for the time step (`spacetime::damping`): what `roemer check` prints
 //! (`RunFile::warnings`), and what a run logs, and why it stops, when the lapse it finds makes the damping too strong.
 
-use numerical_relativity::run::runfile::{is_run_file, parse, RunFile};
+use roemer_core::run::runfile::{is_run_file, parse, RunFile};
 use std::path::{Path, PathBuf};
 
 fn toml_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -66,7 +66,7 @@ fn no_run_file_of_the_repository_is_warned_about() {
 }
 
 fn flat(kappa: &str) -> RunFile {
-    parse(&format!("format = 3\n[grid]\nspacing = 2.0\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n[evolution.damping]\n{kappa}\n")).unwrap()
+    parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 2.0\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\n{kappa}\n")).unwrap()
 }
 
 /// `roemer check`: 2κ₁Δt against 0.8 of the integrator's limit, which is lower for stars.
@@ -77,7 +77,7 @@ fn the_check_compares_with_the_integrator_of_the_run() {
     let w = flat("kappa1 = 2.3").warnings();
     assert!(w.len() == 1 && w[0].contains("kappa1 = 2.3") && w[0].contains("stable up to 2.785"), "{w:?}");
     assert_eq!(flat("kappa1 = 2.3\ndivide_by_lapse = true").warnings().len(), 1);
-    let star = |k: f64, more: &str| parse(&format!("format = 3\n[grid]\nspacing = 2.0\npoints = 17\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n{more}\n[evolution.damping]\nkappa1 = {k}\n")).unwrap();
+    let star = |k: f64, more: &str| parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 2.0\npoints = 17\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n{more}\n[evolution.damping]\nkappa1 = {k}\n")).unwrap();
     assert!(star(2.0, "").warnings().is_empty());
     assert!(star(2.1, "").warnings()[0].contains("stable up to 2.512"));
 }
@@ -85,7 +85,7 @@ fn the_check_compares_with_the_integrator_of_the_run() {
 /// A universe whose lapse grows as its scale factor: Δt = 0.25 × 2π/12 = 0.131, α from 1 to 40.
 fn universe(damping: &str) -> RunFile {
     parse(&format!(
-        "format = 3\n[grid]\npoints = 12\nspacing = 0.5235987755982988\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[cosmology]\nhubble_courant = 0.05\n[evolution]\nt_end = 4.0\nformulation = \"z4c\"\n[evolution.damping]\n{damping}\n"
+        "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 12\nspacing = 0.5235987755982988\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[evolution]\nt_end = 4.0\nformulation = \"z4c\"\nhubble_courant = 0.05\n[evolution.damping]\n{damping}\n"
     ))
     .unwrap()
 }
@@ -97,7 +97,7 @@ fn a_run_whose_lapse_grows_warns_once_and_in_time() {
     let dir = std::env::temp_dir().join(format!("roemer_damping_{}", std::process::id()));
     let run = |name: &str, rf: &RunFile| {
         let mut lines = Vec::new();
-        let r = numerical_relativity::run::runner::run(rf, name, &dir, &[], |l| lines.push(l.to_string()));
+        let r = roemer_core::run::runner::run(rf, name, &dir, &[], |l| lines.push(l.to_string()));
         (r.map_err(|e| e.to_string()), lines.into_iter().filter(|l| l.contains("constraint damping")).collect::<Vec<_>>())
     };
     let strong = universe("kappa1 = 1.0");
@@ -108,7 +108,7 @@ fn a_run_whose_lapse_grows_warns_once_and_in_time() {
     assert!(w[0].contains("divide_by_lapse = true"));
     let e = r.unwrap_err();
     assert!(e.contains("stopped at t = ") && e.contains("kappa1 = 1") && e.contains("stable up to 2.785"), "{e}");
-    let result = numerical_relativity::run::output::RunOutput::read(&dir.join("strong.h5")).unwrap().attr("result").unwrap().to_string();
+    let result = roemer_core::run::output::RunOutput::read(&dir.join("strong.h5")).unwrap().attr("result").unwrap().to_string();
     assert!(e.contains(&result), "the output has the reason: {result}");
     let divided = universe("kappa1 = 1.0\ndivide_by_lapse = true");
     assert!(divided.warnings().is_empty());

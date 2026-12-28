@@ -21,9 +21,14 @@ name = "roemer"
 path = "src/main.rs"
 required-features = ["cli"]
 
+# a program with an extension: matter of its own (the guide's chapter on extensions shows this file)
+[[example]]
+name = "scalar_field"
+required-features = ["cli"]
+
 [dependencies]
-roemer-core = { path = "../solver", version = "0.16.1" }
-roemer-gpu = { path = "../gpu", version = "0.16.1", features = ["internals"], optional = true }
+roemer-core = { path = "../solver", version = "0.17.0" }
+roemer-gpu = { path = "../gpu", version = "0.17.0", features = ["internals"], optional = true }
 # `roemer cluster …` (feature `cluster`): its job files, and the HDF5 outputs it compares (pure Rust, as in the core)
 serde = { version = "1", features = ["derive"], optional = true }
 toml = { version = "0.8", optional = true }
@@ -40,7 +45,7 @@ hdf5-pure = "=0.48.0"
 [features]
 # The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_file), with the GPU
 # backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare
-# library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
+# library facade (`pub use roemer_core::*`) without the GPU crate and the cluster.
 default = ["cli", "cluster"]
 # as the core crate's (on with `cli`: the program uses them)
 internals = ["roemer-core/internals"]

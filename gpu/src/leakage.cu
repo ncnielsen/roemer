@@ -1,4 +1,4 @@
-// Neutrino leakage on the GPU (roadmap 0.10): the device functions and kernels of numerical_relativity::neutrinos,
+// Neutrino leakage on the GPU (roadmap 0.10): the device functions and kernels of roemer_core::neutrinos,
 // written line by line from the Rust so that every value equals the processor's bit for bit (no contraction: fmad
 // off). The rates' constants come from the host (Leakage::params, LK_ indices below, the array `lp`), every
 // exponential is eos_exp (eos.cu), the composition is eos_tb_comp (the table's μ_e, μ_p, μ_n, X_n, X_p).
@@ -32,7 +32,9 @@
 #define LK_PI2 22
 #define LK_BR1 23
 #define LK_BR21 24
-#define LK_NP 25
+#define LK_BOTH 25
+#define LK_PER_STATE 26
+#define LK_NP 27
 #define LK_NTAU 6
 
 // neutrinos::small: k!, a_k, b_k
@@ -80,6 +82,52 @@ EOS_FN double lk_block(double x) { return 1.0 / (1.0 + eos_exp(x)); }
 // f64::clamp(0, 1)
 EOS_FN double lk_unit(double x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); }
 
+// neutrinos::nucleons::ideal_excess (poly: Horner's rule, written out)
+EOS_FN double lk_ideal_excess(double r) {
+    double l = eos_ln(r);
+    if (r <= 60.0) {
+        double s = eos_exp(l / 3.0);
+        double a = (((((0.00019310885062233423 * s + -0.0003679669728403619) * s + 0.005170973204440143) * s + -0.016898746772656428) * s + 0.09032754158854203) * s + -0.18035719236683226) * s + 0.3535531798637815;
+        double b = ((((((0.0001533795051589753 * s + -7.98065386837153e-05) * s + 0.0022353092162789687) * s + 0.007718262233659153) * s + -0.03391897597469364) * s + 0.25552569889194127) * s + -0.5101347953160558) * s + 1.0;
+        return r * (a / b);
+    }
+    double e = eos_exp((l + 0.2846828704729192) * 2.0 / 3.0);
+    double x = 1.0 / (e * e);
+    return e * ((((-309.63477373053723 * x + -8.853528316721192) * x + -1.2179065193636323) * x + -0.8224669594357742) * x + 0.9999999999998401) - l;
+}
+
+// neutrinos::nucleons::final_states
+EOS_FN void lk_final_states(double d, double delta, double ratio, double* y_np, double* y_pn) {
+    if (fabs(delta) < 1e-3) {
+        double even = 1.0 + delta * delta / 12.0;
+        *y_np = ratio * (even - 0.5 * delta);
+        *y_pn = ratio * (even + 0.5 * delta);
+    } else {
+        *y_np = d / (eos_exp(delta) - 1.0);
+        *y_pn = d / (1.0 - eos_exp(-delta));
+    }
+}
+
+// neutrinos::nucleons::factors
+EOS_FN void lk_nucleons(double c, double rho, double t, double ye, double* y_np, double* y_pn) {
+    double yn = 1.0 - ye, yp = ye;
+    double x = c * rho / (t * sqrt(t));
+    double d = 2.0 * ye - 1.0;
+    double delta, ratio;
+    if (fabs(d) < 1e-4) {
+        double slope = (lk_ideal_excess(0.50005 * x) - lk_ideal_excess(0.49995 * x)) / 1e-4 + (2.0 + 2.0 / 3.0 * d * d);
+        delta = slope * d;
+        ratio = 1.0 / slope;
+    } else {
+        delta = eos_ln(yp / yn) + (lk_ideal_excess(yp * x) - lk_ideal_excess(yn * x));
+        ratio = d / delta;
+    }
+    double a, b;
+    lk_final_states(d, delta, ratio, &a, &b);
+    *y_np = a > yn ? yn : a;
+    *y_pn = b > yp ? yp : b;
+}
+
 // neutrinos::cell_rates: out[0..6] κ (code units), out[6..9] R_free, out[9..12] Q_free, out[12..15] R_eff,
 // out[15..18] Q_eff, out[18] R (code), out[19] Q (code), out[20..26] κ_a, out[26..32] κ_s (the absorption and
 // scattering parts, for the M1 transport, m1.cu); only the opacities when opac_only
@@ -102,6 +150,7 @@ EOS_FN void lk_rates(const double* p, double rho, double y, double ye, const dou
     double y_pn = ye > 0.5 ? em * (2.0 * ye - 1.0) / (em - 1.0) : ye;
     if (!(y_np >= 0.0) || y_np > 1.0 - ye) y_np = 1.0 - ye;
     if (!(y_pn >= 0.0) || y_pn > ye) y_pn = ye;
+    if (p[LK_BOTH] != 0.0) lk_nucleons(p[LK_PER_STATE], rho_cgs, t, ye, &y_np, &y_pn); // A13 and A14, both
     double kk = p[LK_K0] * rho_cgs * t * t;
     double ynn = (1.0 - ye) / (1.0 + 2.0 / 3.0 * fmax(eta_n, 0.0));
     double ypp = ye / (1.0 + 2.0 / 3.0 * fmax(eta_p, 0.0));

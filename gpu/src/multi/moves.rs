@@ -12,9 +12,9 @@ use super::tree::{place, spoil, BlockedTree, FromParent};
 use super::{err, LeftOut};
 use crate::blocks;
 use crate::device::PushKernelArg;
-use numerical_relativity::mesh::refinement_tree::{BoxMove, FollowTarget, RefinedTree};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z_BETA};
+use roemer_core::mesh::refinement_tree::{BoxMove, FollowTarget, RefinedTree};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::spacetime::z4c::{Z4cParams, Z_BETA};
 
 impl BlockedTree {
     /// Whole-state transfers between the processor and the cards so far: (downloads, uploads).
@@ -156,28 +156,28 @@ impl RefinedStepper for BlockedTree {
     fn describe(&self) -> Option<String> {
         Some(BlockedTree::describe(self))
     }
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
         BlockedTree::step(self, dt, params, eps_ko).map_err(Into::into)
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         BlockedTree::download_into(self, r).map_err(Into::into)
     }
-    fn download_state(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_state(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         BlockedTree::download_state(self, r).map_err(Into::into)
     }
-    fn download_history(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_history(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         BlockedTree::download_history(self, r).map_err(Into::into)
     }
-    fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> numerical_relativity::Result<()> {
+    fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> roemer_core::Result<()> {
         BlockedTree::download_shift_near(self, r, points).map_err(Into::into)
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> roemer_core::Result<()> {
         for (i, node) in r.levels[l].iter_mut().enumerate() {
             self.download_box(l, i, false, 0..self.nf, node.grid.raw_mut())?;
         }
         Ok(())
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_shift(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         for (l, level) in r.levels.iter_mut().enumerate() {
             for (i, node) in level.iter_mut().enumerate() {
                 self.download_box(l, i, false, Z_BETA..Z_BETA + 3, node.grid.raw_mut())?;
@@ -185,10 +185,10 @@ impl RefinedStepper for BlockedTree {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, r: &RefinedTree) -> roemer_core::Result<()> {
         BlockedTree::upload_from(self, r).map_err(Into::into)
     }
-    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> roemer_core::Result<bool> {
         BlockedTree::follow(self, r, from, target).map_err(Into::into)
     }
 }

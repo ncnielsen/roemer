@@ -1,6 +1,9 @@
+# Converted from format 3; the file in format 3: commit 5e306c5f
 # Trial on a card, not a run of the plan: two steps of empty flat space on the grid of the run "high", to see that it fits the card's memory
 # and how long a step takes. There is no hole in it.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 3.0
 points = 129
@@ -11,5 +14,7 @@ kind = "flat"
 eta = 1.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"

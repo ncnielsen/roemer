@@ -1,4 +1,4 @@
-//! Run files with `[evolution] dissipation_weight = "sqrt-chi"` on the processor: black holes, a boson star, stars and a cosmological box
+//! Run files with `[evolution] dissipation_weight = "sqrt_chi"` on the processor: black holes, a boson star, stars and a cosmological box
 //! ([`weighted::files`]). A run stopped with a checkpoint and resumed ends in the bits of the straight one; the key changes the run; `"one"`
 //! does not; and a checkpoint of a run without the key is not resumed with it, but may be branched.
 //!
@@ -10,8 +10,8 @@ mod equality;
 mod weighted;
 
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
 use weighted::{files, imposed::assert_moved, run, without_the_key, KEY};
 
 fn a_resumed_run_equals_a_straight_one_and_the_key_acts(name: &str) {
@@ -77,10 +77,10 @@ fn a_checkpoint_without_the_key_is_branched_and_not_resumed() {
 fn what_is_refused() {
     for (kind, text) in [("gh", equality::gh(false)), ("sgb", equality::SGB.to_string())] {
         let with = text.replace("[evolution]\n", &format!("[evolution]\n{KEY}"));
-        let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
+        let read = |t: &str| if kind == "gh" { roemer_core::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { roemer_core::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains("[evolution] dissipation_weight"), "{kind}: {e}");
+        assert!(e.contains("[evolution] unknown key 'dissipation_weight'"), "{kind}: {e}");
     }
     let hole = files().remove(0);
     for wrong in ["dissipation_weight = \"chi\"\n", "dissipation_weight = 1.0\n", "dissipation_weight = true\n"] {

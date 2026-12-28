@@ -4,8 +4,8 @@
 #[path = "common/floored.rs"]
 mod floored;
 
-use numerical_relativity::run::runner::RunOptions;
-use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
+use roemer_core::run::runner::RunOptions;
+use roemer_core::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {

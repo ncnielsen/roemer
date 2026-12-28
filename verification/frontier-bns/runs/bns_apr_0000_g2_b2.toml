@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit 1170efdd
 # The frontier study, stage B2 of docs/plan_finer_g2.md ("Stage B as run"): bns_apr_0000_g2_b1.toml with a later t_end only,
 # continued from B1's last checkpoint (t = 2585.6, step 404; B1 stopped at t = 2624 when the finest boxes merged and the merged
 # layout, 28.5 GB, did not fit the 24 GB card):
@@ -14,29 +15,31 @@
 # the plan before the run decides: the separation of the stars' centres against the coarse run's 25.42; a difference
 # below 0.15: stop; above it, with a smaller separation: stage B (the Author decides).
 #
-# Paths are relative to verification/frontier-bns/, where roemer runs (cd there first). data/ is not in the repository:
+# data/ is that of verification/frontier-bns/; it is not in the repository:
 #   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2
 #   data/fuka_apr_0000_g2_0p20.values                             fuka-export-v3 at this file's points (the coarse
 #                                                                 file's FUKA 3.0 res-11 solution)
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 25.6
 points = 81             # levels 1–6: half-width 40 × spacing (1024, 512, …, 32), as the coarse file
 levels = 8
 [grid.chains]
-from = 7         # level 8 (the finest) holds one box per star; level 7 is the common region
+first_level = 8         # level 8 (the finest) holds one box per star; level 7 is the common region
 common_points = 133     # half-width 26.4 (spacing 0.4; the coarse file 26; ≡ 1 mod 4)
 points = 85       # half-width 8.4 (spacing 0.2; the coarse file 8.5)
 [initial_data]
 kind = "fuka"
-file = "data/fuka_apr_0000_g2_0p20.values"
+file = "../data/fuka_apr_0000_g2_0p20.values"
 eos_tolerance = 0.05   # as the merger runs had (plan_finer_g2.md, the laptop session 20 Dec 22:07)
 [[initial_data.star_centre]]
 position = [-15.237452, 0.0, 0.0]   # fuka-export-v3 --centres, FUKA 3.0 res 11 ECC_RED (18 Dec 2026)
 [[initial_data.star_centre]]
 position = [15.237452, 0.0, 0.0]
 [gauge]
-initial = "from-data"  # FUKA's lapse and shift
+initial = "from_data"  # FUKA's lapse and shift
 eta = 0.2               # η·Δt = 1.28 on the coarsest level (Δt = 6.4; roemer check requires ≤ 2)
 [evolution]
 dissipation = 0.5       # Kreiss–Oliger as Study 4 (its coarse run failed with 0.1 after the merger)
@@ -52,9 +55,9 @@ riemann = "hlle"        # HLL (sec. II.1), as the coarse file
 excision_lapse = 0.2    # only if the remnant collapses, which it does not in the paper (sec. IV: long-lived to 63 ms)
 [fluid.eos]
 kind = "tabulated"
-table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
-cold_temperature = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
-atm_temperature = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
+table = "../data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature_mev = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
+atm_temperature_mev = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
 [fluid.atmosphere]
 rho_atm = 9.99e-14      # the paper's rho* = 6.17e4 g/cm³ (sec. II.3.1, eq. 4) in units of M☉/(G M☉/c²)³ = 6.176e17 g/cm³
 # The paper (sec. II.3.1): rho* within r* = 74 km (50.11), rho*(r*/r)^6 beyond, never below the table's lowest
@@ -89,11 +92,13 @@ count = 10000
 unbound = "bernoulli"
 [[observe]]
 kind = "fields"         # the orbital plane, for films
+name = "fields_7"
 every = 48.0
 fields = ["rho"]       # no magnetic field in this run
 plane = "xy"
 [[observe]]
 kind = "fields"         # the meridional plane: the polar outflow, for films (cf. Figs. 1, 11)
+name = "fields_8"
 every = 48.0
 fields = ["rho"]       # no magnetic field in this run
 plane = "xz"

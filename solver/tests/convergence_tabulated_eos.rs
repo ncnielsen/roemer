@@ -8,9 +8,9 @@
 //! p(ρ, T, Y_e), ε(ρ, T, Y_e), of the temperature inversions T(ρ, p, Y_e) and T(ρ, ε, Y_e), and of c_s²(ρ, p, Y_e)
 //! (the inversion, then χ and κ interpolated). Trilinear interpolation is second order in the spacing, and so is
 //! the inversion of the interpolant: the measured orders must be 2.
-use numerical_relativity::convergence::{self, EOS_MODEL};
-use numerical_relativity::hydro::eos::tabulated::Table;
-use numerical_relativity::hydro::eos::{Eos, Tabulated};
+use roemer_core::convergence::{self, EOS_MODEL};
+use roemer_core::hydro::eos::tabulated::Table;
+use roemer_core::hydro::eos::{Eos, Tabulated};
 
 /// The largest relative errors at the points: p, ε, T(ρ, p, Y_e), T(ρ, ε, Y_e), c_s²(ρ, p, Y_e).
 fn errors(t: &'static Table) -> [f64; 5] {

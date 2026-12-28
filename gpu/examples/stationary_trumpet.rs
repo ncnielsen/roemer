@@ -7,7 +7,7 @@
 //! The run files are ordinary ones with one more kind of initial data:
 //!
 //!     [initial_data]
-//!     kind = "stationary_trumpet"
+//!     kind = "stationary_trumpet:hole"
 //!     position = [x, y, z]       # the hole, not on a point of the grid
 //!     mass = 1.0                 # optional
 //!     coordinates = "driver"     # the default: those in which the shift is at rest for the Gamma driver with eta = 1/mass; or "isotropic"
@@ -17,18 +17,20 @@
 #[path = "shared/trumpet.rs"]
 mod trumpet;
 
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::run::extension::Extension;
-use numerical_relativity::run::registry::{FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, Registry};
-use numerical_relativity::run::{runfile, runner};
-use numerical_relativity::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::run::extension::Extension;
+use roemer_core::run::registry::{FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, Registry};
+use roemer_core::run::{runfile, runner};
+use roemer_core::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use trumpet::Trumpet;
 
-const KIND: &str = "stationary_trumpet";
+/// The extension's name and that of its initial data: `kind = "stationary_trumpet:hole"`.
+const NAME: &str = "stationary_trumpet";
+const HOLE: &str = "hole";
 
 /// The damping of the Gamma driver, times the mass, for which the coordinates `"driver"` are solved.
 const ETA: f64 = 1.0;
@@ -50,7 +52,7 @@ impl InitialData for Hole {
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
     }
-    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> numerical_relativity::Result<()> {
+    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> roemer_core::Result<()> {
         self.fits(cx.rf)?;
         let slice = if self.driver { Trumpet::driver(ETA)? } else { Trumpet::isotropic() };
         for (l, node) in r.levels.iter_mut().enumerate().flat_map(|(l, boxes)| boxes.iter_mut().map(move |b| (l, b))) {
@@ -82,7 +84,7 @@ fn fill(slice: &Trumpet, g: &mut Z4cGrid, mass: f64, position: [f64; 3]) -> Resu
     }
 }
 
-fn hole(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+fn hole(t: &toml::Table) -> roemer_core::Result<Box<dyn InitialData>> {
     let number = |v: &toml::Value| v.as_float().or(v.as_integer().map(|i| i as f64));
     let mass = t.get("mass").map_or(Some(1.0), number).ok_or("mass: a number")?;
     if !(mass > 0.0 && mass.is_finite()) {
@@ -101,14 +103,14 @@ struct StationaryTrumpet;
 
 impl Extension for StationaryTrumpet {
     fn name(&self) -> &'static str {
-        "stationary-trumpet"
+        NAME
     }
     fn about(&self) -> &'static str {
         "a hole that starts on its stationary 1+log slice"
     }
-    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
+    fn register(&self, r: &mut Registry) -> roemer_core::Result<()> {
         const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)"), KeySpec::new("coordinates", KeyType::Text).doc("\"driver\" (default) or \"isotropic\"")];
-        r.initial_data(InitialDataEntry::new(KIND, hole).keys(KEYS).gpu(true).doc("a hole without spin on its stationary 1+log slice"))
+        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).doc("a hole without spin on its stationary 1+log slice"))
     }
 }
 
@@ -145,7 +147,7 @@ fn run(file: &Path, folder: &Path) -> Anything<()> {
     let name = file.file_stem().and_then(|s| s.to_str()).ok_or("the run file needs a name")?;
     let (commit, format) = (commit(), runfile::format_of(&text).unwrap_or(runfile::FORMAT).to_string());
     let attrs = [("format", format.as_str()), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", commit.as_str()), ("run_file", text.as_str())];
-    let options = numerical_relativity_gpu::gpu_options().registry(reg);
+    let options = roemer_gpu::gpu_options().registry(reg);
     runner::run_with(&rf, name, folder, &attrs, &options, |line| println!("{line}"))?;
     Ok(())
 }
@@ -443,7 +445,7 @@ mod tests {
             assert_eq!(g.spacing / (1u64 << (g.levels - 1)) as f64, finest, "{name}");
             assert_eq!(g.spacing * (g.points - 1) as f64 / 2.0, edge, "{name}");
             assert_eq!(reg.initial_data_of(&rf).unwrap().unwrap().positions(), vec![[0.5 * finest; 3]], "{name}");
-            assert_eq!(rf.evolution.outer_edge.name(), if name == "near-plain" { "sommerfeld" } else { "interior-rate" }, "{name}");
+            assert_eq!(rf.evolution.outer_edge.name(), if name == "near-plain" { "sommerfeld" } else { "interior_rate" }, "{name}");
         }
     }
 }
