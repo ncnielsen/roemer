@@ -155,3 +155,6 @@ At one to five points of the plane y = 0 at the centre, deep inside the horizon;
 
 One spacing only; a word counts for a conclusion about our program only with the second spacing (D121).
 **When:** after B1, unless the coordination wants it first.
+
+**The limit of the lapse in B1, 28 December, 06:58, before B1 has passed t = 9** (asked by the coordination). `B1.par` does not set `minimumLapse`; ML_BSSN's default is 0, as in ML_CCZ4. So the Toolkit never lets the lapse go below zero, and Roemer has no such limit: **a further difference between B1 and R1.** B1's lapse at the centre and its values are looked at between t = 9 and 13. If values there are not finite, B1 begins again with `minimumLapse = 1e-4` as the only change; if they are finite, it goes on as it is.
+**Open finding about ours:** the lapse below zero (table above; R1, R2, R3). Nothing is changed in Roemer for it before B1 and C1 have ended.
