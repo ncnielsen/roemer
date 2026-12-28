@@ -262,7 +262,7 @@ for p in "" verification.html verification/release-test.html verification/releas
 ```
 
 By hand:
-- the README's `first.toml`: `roemer check` and `roemer run`; a run file of format 3 is refused with a message that names 0.16; a checkpoint of 0.16 is refused with a message;
+- the guide's `first.toml` (page "Your first run"): `roemer check` and `roemer run`; a run file of format 3 is refused with a message that names 0.16; a checkpoint of 0.16 is refused with a message;
 - docs.rs has built all three crates;
 - **the live Verification pages (D51):** version and date, the record's page, the counts, nothing left that says "not yet in the release" about what is in it, the statuses, the links;
 - on main: `HANDOVER.md`, `roadmap_progress.md`, the plan by version;
