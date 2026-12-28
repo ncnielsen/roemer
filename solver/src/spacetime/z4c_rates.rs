@@ -666,18 +666,17 @@ pub struct Numbers<T> {
     pub kappa1: T,
     pub kappa2: T,
     pub eta: T,
-    /// The floor of χ in the metric that `matter` is given; −∞: χ as it is.
-    pub matter_floor: T,
 }
 
 impl Numbers<f64> {
-    const COUNT: usize = 8;
+    const COUNT: usize = 7;
     fn list(&self) -> [f64; Self::COUNT] {
-        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta, self.matter_floor]
+        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta]
     }
 }
 
-/// The stress-energy of a model at an interior point and the rates of its fields, without the dissipation; χ no smaller than `floor`.
+/// The stress-energy of a model at an interior point and the rates of its fields, without the dissipation; χ no smaller than `floor`, as in the spacetime's rates: next to a
+/// puncture it can fall below 0, where γ̃/χ has no √γ.
 fn matter_here<T: Real>(m: &Written, h: T, floor: T, at: &impl Fn(usize, [isize; 3]) -> T) -> (Sources<T>, Vec<T>) {
     let here = |f: usize| at(f, [0; 3]);
     let first = |k: usize, f: usize| d1(|s| at(f, std::array::from_fn(|b| if k == b { s } else { 0 })), h);
@@ -737,7 +736,7 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
             r
         }
         Some(m) => {
-            let (stress, own) = matter_here(m, h, q.matter_floor, &at);
+            let (stress, own) = matter_here(m, h, q.chi_floor, &at);
             let mut r = spacetime(&if o.sources { stress.and(sources) } else { stress });
             r.extend(own);
             r
@@ -780,16 +779,16 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
 pub fn write_down(o: &Options) -> OpList {
     OpList::record(|| {
         let p = Rec::param;
-        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6), matter_floor: p(7) };
+        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6) };
         let sources = if o.sources { Sources::from_numbers(Rec::input) } else { Sources::vacuum() };
         interior(o, &q, Rec::field, &sources, |f| Rec::input(SOURCES + f))
     })
 }
 
-/// [`matter_here`] written down, as [`write_down`] for a caller that gives them takes its inputs; of the numbers only h and the matter's floor of χ are used.
+/// [`matter_here`] written down, as [`write_down`] for a caller that gives them takes its inputs; of the numbers only h and the floor of χ are used.
 pub fn write_down_matter(m: &Written) -> OpList {
     OpList::record(|| {
-        let (s, own) = matter_here(m, Rec::param(0), Rec::param(7), &Rec::field);
+        let (s, own) = matter_here(m, Rec::param(0), Rec::param(3), &Rec::field);
         let ([x, y, z], [a, b, c, d, e, f]) = (s.s_i, s.s_ij);
         [s.rho, x, y, z, a, b, c, d, e, f, s.s].into_iter().chain(own).collect()
     })

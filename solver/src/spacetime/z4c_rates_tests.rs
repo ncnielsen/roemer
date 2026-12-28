@@ -42,7 +42,7 @@ impl Box3 {
     }
 }
 
-const NUMBERS: Numbers<f64> = Numbers { h: 0.37, eps_ko: 0.3, ko_shift_weight: 8.0 / 3.0, chi_floor: 1e-4, kappa1: 0.03, kappa2: 0.1, eta: 1.7, matter_floor: f64::NEG_INFINITY };
+const NUMBERS: Numbers<f64> = Numbers { h: 0.37, eps_ko: 0.3, ko_shift_weight: 8.0 / 3.0, chi_floor: 1e-4, kappa1: 0.03, kappa2: 0.1, eta: 1.7 };
 
 fn options() -> Vec<Options> {
     let driver = |coefficient| Shift::GammaDriver { eta: 1.0, coefficient };

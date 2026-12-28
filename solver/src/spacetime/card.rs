@@ -21,7 +21,7 @@ pub struct PointFunction {
 }
 
 /// The numbers a point needs; their order is that of `z4c_rates::write_down`.
-const NUMBERS: [&str; 8] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta", "matter_floor"];
+const NUMBERS: [&str; 7] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa2", "eta"];
 
 impl PointFunction {
     /// `one_text`: every model that is printed stands in the spacetime's equations. Else one with many fields gets a text of its own before them
@@ -62,7 +62,7 @@ const long long npts = STORED_POINTS(nxl, n);
 const long long p = STORED_INDEX(ix, iy, iz, x0, n);
 const long long S[3] = STORED_STRIDES(x0, n);
 const int sx = (int)S[0], sy = (int)S[1];
-const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR, matter_floor = chi_floor > 0.0 ? chi_floor : __longlong_as_double({}LL);
+const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR;
 {matter}unsigned outside = 0;
 double rv[{all}];
 {{
@@ -78,7 +78,6 @@ for (int f = 0; f < {all}; f++) rv_out[f] = rv[f];
 ",
             text.exact_in_pieces,
             text.exact,
-            f64::NEG_INFINITY.to_bits() as i64,
             text.fast,
             NUMBERS.join(", ")
         );
