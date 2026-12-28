@@ -163,7 +163,7 @@ fn stencil(s: f64, lo: usize, hi: usize) -> Option<(usize, f64)> {
 
 /// α, β^i, γ_ij at the corner (ix, iy, iz) of a Z4c grid.
 fn metric_at(grid: &Z4cGrid, ix: usize, iy: usize, iz: usize) -> [f64; 10] {
-    let chi = grid.get(ix, iy, iz, Z_CHI);
+    let chi = crate::spacetime::z4c_grid::floored_chi(grid.get(ix, iy, iz, Z_CHI));
     let mut m = [0.0; 10];
     m[0] = grid.get(ix, iy, iz, Z_ALPHA);
     for a in 0..3 {

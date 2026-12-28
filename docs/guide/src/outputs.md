@@ -52,6 +52,7 @@ attribute `fluid_budget_pending` holds the counters of the last checkpoint, for 
 
 The evolution uses χ = 10⁻⁶ wherever χ is smaller. This is meant for the few points next to a black hole's puncture, where χ = ψ⁻⁴
 goes to 0. In a [cosmological run](cosmology.md) the floor is 10⁻⁶/a_ref² and follows the expansion.
+The observers divide by the same χ, except for the constraints of a periodic box, which take χ as it is.
 When a point is below the floor the log says so once, and the output has the attribute `chi_floor`: the floor, when it was first seen to act, at how many of
 the grid points at most (all boxes, their ghost points included) and when, and the smallest χ and when. A run without the
 attribute never met the floor when it was looked at: at the start, at the end and whenever an observer is due.

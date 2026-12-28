@@ -3,7 +3,7 @@
 
 use super::oplist::{OpList, Placed, Rec, Strides, LANES, PART};
 use super::real::Real;
-use super::z4c::{inverse, sym6, Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use super::z4c::{floored_chi, inverse, sym6, Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use super::z4c_rates::{d1, d2, d2_mixed, ricci_conformal};
 use crate::analysis::stencil_points::StencilPoints;
 use std::ops::Range;
@@ -20,7 +20,7 @@ pub(crate) const REACH: usize = 2;
 /// The physical extrinsic curvature K_ij = Ã_ij/χ + γ̃_ij K/(3χ) of the point with the fields `u`.
 #[inline(always)]
 pub(crate) fn k_physical<T: Real>(u: impl Fn(usize) -> T) -> [T; 6] {
-    let chi = u(Z_CHI);
+    let chi = floored_chi(u(Z_CHI));
     let ktr = u(Z_KHAT) + T::c(2.0) * u(Z_THETA);
     std::array::from_fn(|c| u(Z_AT + c) / chi + u(Z_GT + c) / chi * ktr / T::c(3.0))
 }
@@ -86,9 +86,10 @@ pub fn weyl_eb<T: Real>(gamma: &[T; 6], dgamma: &[[T; 6]; 3], ricci: &[T; 6], k:
     (e, b)
 }
 
-/// The physical metric γ = γ̃/χ from (χ, γ̃), a grid's first seven fields.
+/// The physical metric γ = γ̃/χ from (χ, γ̃), a grid's first seven fields, with the floor of χ ([`floored_chi`]) as in E_ij and B_ij.
 pub fn physical_metric(u: &[f64; 7]) -> [f64; 6] {
-    std::array::from_fn(|c| u[1 + c] / u[0])
+    let chi = floored_chi(u[0]);
+    std::array::from_fn(|c| u[1 + c] / chi)
 }
 
 /// Where a grid's χ and γ̃ (its fields 0 to 6) lie in memory: field c of point p at `data[p·stride + c·step]`.
@@ -129,7 +130,7 @@ pub(crate) fn e_and_b<T: Real>(at: impl Fn(usize, [isize; 3]) -> T, h: T) -> [T;
         (k, l) => d2_mixed(|i, j| at(f, std::array::from_fn(|c| if c == k { i } else if c == l { j } else { 0 })), h),
     };
     let here = |f: usize| at(f, [0; 3]);
-    let chi = here(0);
+    let chi = floored_chi(here(0));
     let gt: [T; 6] = std::array::from_fn(|c| here(1 + c));
     let gam: [T; 3] = std::array::from_fn(|i| here(7 + i));
     let dchi: [T; 3] = std::array::from_fn(|k| first(k, 0));

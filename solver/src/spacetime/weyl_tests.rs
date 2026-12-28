@@ -1,4 +1,4 @@
-//! The list against the functions as they were before it, point by point: the same bits.
+//! The list against the functions as they were before it (with the floor of χ, which came later), point by point: the same bits.
 
 use super::*;
 use crate::spacetime::z4c::{det, inverse, sym6};
@@ -63,7 +63,7 @@ impl Cube {
     }
     fn k_physical(&self, p: [usize; 3]) -> [f64; 6] {
         let u = &self.data[self.base(p)..][..Z4C_FIELDS];
-        let chi = u[Z_CHI];
+        let chi = if u[Z_CHI] < 1e-6 { 1e-6 } else { u[Z_CHI] };
         let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
         std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
     }
@@ -71,7 +71,7 @@ impl Cube {
 
 fn point_before(g: &Cube, p: [usize; 3], kphys: impl Fn([usize; 3]) -> [f64; 6]) -> ([f64; 6], [f64; 6]) {
     let u = &g.data[g.base(p)..][..Z4C_FIELDS];
-    let chi = u[Z_CHI];
+    let chi = if u[Z_CHI] < 1e-6 { 1e-6 } else { u[Z_CHI] };
     let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
     let mut dchi = [0.0; 3];

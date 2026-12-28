@@ -413,3 +413,13 @@ fn specific_energy_follows_the_equation_of_state() {
     let (a, b) = (h_cold(1e-14) - 1.0, h_cold(1e-20) - 1.0);
     assert!(a > 0.0 && b > 0.0 && b < 1e-8 && b < 1e-3 * a, "cold enthalpy at low density: 1 + {a:e}, 1 + {b:e}");
 }
+
+#[test]
+fn the_metric_has_the_floor_of_chi() {
+    let mut g = Z4cGrid::new(9, 0.5, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
+    let at = g.index(4, 4, 4);
+    for (chi, taken) in [(-1e-5, 1e-6), (0.0, 1e-6), (2e-6, 2e-6)] {
+        g.raw_mut()[at + Z_CHI] = chi;
+        assert_eq!(metric_at(&g, 4, 4, 4)[4], g.raw()[at + Z_GT] / taken);
+    }
+}

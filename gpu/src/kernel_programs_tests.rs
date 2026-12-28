@@ -83,6 +83,7 @@ fn programs() -> Vec<(String, String)> {
     let mut with_matter = |from: &str, m: &dyn GpuMatter| stage(from, &with(m), "z4c_rk4_interior", usual, m.field_names().len());
     with_matter("cleaning", &MaxwellCleaning::new(0.1));
     with_matter("complex_scalar", &ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
+    with_matter("scalar", &ScalarField);
     with_matter("proca", &ProcaField::new(0.4, 1.0));
     stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
     stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
