@@ -18,7 +18,7 @@ extern "C" __global__ void cosmo_block_prim(const double* __restrict__ u, double
 
 #ifdef STAGE_cosmo_block_stage
 // One fused RK4 stage (rk4_update) of the full right-hand side, as GpuPeriodic's launches one after another: the Z4c rates with
-// their dissipation; over them the fluid's, if fluid != 0; to the lapse's, if lapse != 0, the cosmological term. acc holds the
+// their dissipation; to the lapse's, if lapse != 0, the cosmological term; then the fluid's, if fluid != 0. acc holds the
 // points o*, p* only.
 extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const double* __restrict__ y,
                                              double* __restrict__ out, double* __restrict__ acc,
@@ -37,7 +37,6 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     double rv[NF_MAX];
     z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv, chi_floor);
-    if (fluid) rad_rates(x, q, npts, p, S, h, chi_floor, rv + NZ4C);
 #ifndef LAPSE_FIRST
     if (lapse) rv[ALPHA] = rv[ALPHA] + lapse_rate(x, npts, p, hc, mua, kref);
 #else  // a test's mistake: the same term before the dissipation
@@ -51,6 +50,16 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
         rv[ALPHA] = (bare[ALPHA] + lapse_rate(x, npts, p, hc, mua, kref)) + eps_ko / (64.0 * h) * s;
     }
 #endif
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < (fluid ? NZ4C : nf); f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
+    // The fluid only when the spacetime's rates are no longer needed: NVIDIA's compiler (12.4) gave rv and an array of rad_rates the same
+    // place, and the rates of chi and the metric were lost.
+    if (fluid) {
+        double rates[4];
+        rad_rates(x, q, npts, p, S, h, chi_floor, rates);
+        for (int c = 0; c < 4; c++) {
+            long long f = NZ4C + c;
+            rk4_update(stage, f * npts + p, f * px * py * pz + t, rates[c], y, out, acc, c_out, c_acc);
+        }
+    }
 }
 #endif
