@@ -174,6 +174,17 @@ impl Written {
         }
     }
 
+    /// Whether a card computes it in a text of its own before the spacetime's: one text with both would need so many numbers at a time that
+    /// AMD's compiler takes twice as long.
+    pub fn apart_on_cards(&self) -> bool {
+        match self {
+            Self::ProcaField { .. } => true,
+            // (the complex scalar, with 10 fields, is just quick enough in one text)
+            Self::Listed(l) => l.fields() > 10,
+            _ => false,
+        }
+    }
+
     /// ρ, S_i, S_ij and S of the fields `f`.
     pub fn stress_energy<T: Real>(&self, f: &[T], p: &Point<T>) -> Sources<T> {
         match self {
@@ -220,10 +231,9 @@ impl Written {
         if let Self::Listed(l) = self {
             return l.run(f, df, second, p, d);
         }
-        let stress = self.stress_energy(f, p);
         let mut rates = vec![T::c(0.0); self.fields()];
         self.rates(f, df, p, d, &mut rates);
-        (stress, rates)
+        (self.stress_energy(f, p), rates)
     }
 }
 

@@ -644,6 +644,12 @@ impl Options {
         self.others
     }
 
+    /// The model that has a text of its own on a card, and the options of the spacetime's text, which is then given the model's numbers.
+    pub fn apart(&self) -> Option<(Written, Self)> {
+        let m = self.matter.filter(|m| m.apart_on_cards() && !self.sources)?;
+        Some((m, Self { sources: true, matter: None, ..*self }))
+    }
+
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
         self.sources || (self.others > 0 && self.matter.is_none())
@@ -669,6 +675,23 @@ impl Numbers<f64> {
     fn list(&self) -> [f64; Self::COUNT] {
         [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta, self.matter_floor]
     }
+}
+
+/// The stress-energy of a model at an interior point and the rates of its fields, without the dissipation; χ no smaller than `floor`.
+fn matter_here<T: Real>(m: &Written, h: T, floor: T, at: &impl Fn(usize, [isize; 3]) -> T) -> (Sources<T>, Vec<T>) {
+    let here = |f: usize| at(f, [0; 3]);
+    let first = |k: usize, f: usize| d1(|s| at(f, std::array::from_fn(|b| if k == b { s } else { 0 })), h);
+    let chi = T::choose(floor.gt(here(Z_CHI)), floor, here(Z_CHI));
+    let (point, slopes) = seen_by_matter(here, first, chi);
+    let fields = Z4C_FIELDS..Z4C_FIELDS + m.fields();
+    let own: Vec<T> = fields.clone().map(here).collect();
+    let near: Vec<[T; 3]> = fields.map(|f| std::array::from_fn(|k| first(k, f))).collect();
+    let second = |f: usize, c: usize| {
+        let (a, b) = SYM6[c];
+        let near = |i: isize, j: isize| at(Z4C_FIELDS + f, std::array::from_fn(|e| if e == a { i } else if e == b { j } else { 0 }));
+        if a == b { d2(|i| near(i, 0), h) } else { d2_mixed(near, h) }
+    };
+    m.sources_and_rates(&own, &near, second, &point, &slopes)
 }
 
 /// The rates at an interior point: `at(f, offset)` is a field near it, `sources` the stress-energy that the caller gives (beside that of the
@@ -714,13 +737,9 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
             r
         }
         Some(m) => {
-            let chi = T::choose(q.matter_floor.gt(u[Z_CHI]), q.matter_floor, u[Z_CHI]);
-            let (point, slopes) = seen_by_matter(|f| u[f], first, chi);
-            let own: Vec<T> = (0..o.others).map(|f| at(Z4C_FIELDS + f, [0; 3])).collect();
-            let near: Vec<[T; 3]> = (0..o.others).map(|f| std::array::from_fn(|k| first(k, Z4C_FIELDS + f))).collect();
-            let (stress, rates) = m.sources_and_rates(&own, &near, |f, c| second(Z4C_FIELDS + f)[SYM6[c].0 * 3 + SYM6[c].1], &point, &slopes);
+            let (stress, own) = matter_here(m, h, q.matter_floor, &at);
             let mut r = spacetime(&if o.sources { stress.and(sources) } else { stress });
-            r.extend(rates);
+            r.extend(own);
             r
         }
     };
@@ -764,6 +783,15 @@ pub fn write_down(o: &Options) -> OpList {
         let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6), matter_floor: p(7) };
         let sources = if o.sources { Sources::from_numbers(Rec::input) } else { Sources::vacuum() };
         interior(o, &q, Rec::field, &sources, |f| Rec::input(SOURCES + f))
+    })
+}
+
+/// [`matter_here`] written down, as [`write_down`] for a caller that gives them takes its inputs; of the numbers only h and the matter's floor of χ are used.
+pub fn write_down_matter(m: &Written) -> OpList {
+    OpList::record(|| {
+        let (s, own) = matter_here(m, Rec::param(0), Rec::param(7), &Rec::field);
+        let ([x, y, z], [a, b, c, d, e, f]) = (s.s_i, s.s_ij);
+        [s.rho, x, y, z, a, b, c, d, e, f, s.s].into_iter().chain(own).collect()
     })
 }
 
