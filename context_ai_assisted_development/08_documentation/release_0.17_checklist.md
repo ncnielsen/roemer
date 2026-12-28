@@ -145,7 +145,7 @@ One package: the wheel and the source of `roemer`, both from `python/`. As in 0.
 
 ```sh
 cd $REL; V=/home/ncn/rel010venv; Z=~/.cache/roemer-wheel017; export PATH=$V/bin:$PATH TMPDIR=$REL/target/tmp; mkdir -p $TMPDIR
-rm -rf target/wheels017 target/rel017 $Z
+rm -rf target/wheels017 target/rel017 $Z/venv                    # $Z/target stays: the trial build of 28 December is in it, so only our crates compile again
 python3 -m venv --without-pip $Z/venv
 /usr/bin/python3 -m pip --python $Z/venv/bin/python install maturin==1.17.0 ziglang==0.17.1 auditwheel==6.8.2
 (cd python && maturin sdist --out ../target/wheels017)
