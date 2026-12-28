@@ -6,8 +6,8 @@ use super::super::err;
 use super::super::layout::Spot;
 use super::{whole, BlockedFluidTree, FLUID};
 use crate::device::CudaSlice;
-use numerical_relativity::hydro::failure::BoxState;
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::failure::BoxState;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use std::collections::VecDeque;
 
 /// One block's part of a copy: its spacetime (unless it is fixed) and its u.

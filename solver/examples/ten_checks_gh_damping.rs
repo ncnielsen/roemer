@@ -2,7 +2,7 @@
 //! (gr-qc/0504114), eq. (20), (21); used by `verification/ten-checks`, row 9. The constraint of the evolved grid is projected on
 //! its Fourier mode at equal intervals τ; for a linear system that series is a sum of M exponentials, and M = 2 (transverse) or 4
 //! (C_t, driven by C_x) of them are found from the linear recursion (Prony's method, least squares).
-use numerical_relativity::spacetime::gh::{data, equations::{G, H}, GhGrid, GhParams};
+use roemer_core::spacetime::gh::{data, equations::{G, H}, GhGrid, GhParams};
 use std::f64::consts::PI;
 
 /// Solves the least-squares problem a x = b by Householder-free normal equations with scaling, pivoted.

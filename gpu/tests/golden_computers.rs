@@ -9,10 +9,10 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::cards::Cards;
-use numerical_relativity::run::runfile::{parse, upgrade::upgrade_2_to_3};
-use numerical_relativity::run::runner::run_with;
-use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
+use roemer_core::run::cards::Cards;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::run_with;
+use roemer_gpu::multi::{pair::Assistant, Patience};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 /// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_join`:
 /// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n"), ("_edge", "outer_edge = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from_metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt_chi\"\n"), ("_edge", "[boundary]\nkind = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
     let wide = name.contains("_wide");
     let (mut name, mut keys) = (name, String::new());
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
@@ -35,7 +35,9 @@ fn the_case(name: &str) -> Case {
     let golden = if name == "moving" { "fx_vacuum" } else { name };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
-        let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.79999999, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
+        // A box moves when its hole passes 2.8 (half a cell of the coarse grid from its centre). The right hole starts at that place and passes it
+        // outwards and back; the left one passes it inwards, the only move whose new points come from the other computer's half.
+        let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.8001, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
         assert_ne!(c.text, text);
         c.text = text;
     }
@@ -44,9 +46,8 @@ fn the_case(name: &str) -> Case {
         c.text = c.text.replace("\npoints = 21\n", "\npoints = 25\n");
     }
     if !keys.is_empty() {
-        c.text = c.text.replace("[evolution]
-", &format!("[evolution]
-{keys}"));
+        let (tables, keys): (Vec<&str>, Vec<&str>) = keys.split_inclusive("\"\n").partition(|k| k.starts_with('['));
+        c.text = c.text.replace("[evolution]\n", &format!("{}[evolution]\n{}", tables.concat(), keys.concat()));
     }
     c
 }
@@ -54,11 +55,11 @@ fn the_case(name: &str) -> Case {
 /// Run case `name` in `out` until it ends or reaches step `stop`; the outcome and the log. `minutes`: between checkpoints.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64) -> (String, Vec<String>) {
     let c = the_case(name);
-    let text = format!("{}\n[device]\n{device}\n", upgrade_2_to_3(&c.text).unwrap().text);
+    let text = format!("{}\n[device]\n{device}\n", c.text);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
+        let opts = roemer_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
         match run_with(&rf, name, out, &[], &opts, |l| log.push(l.to_string())) {
             Ok(()) => "completed".to_string(),
             Err(e) => format!("error: {e}"),
@@ -129,7 +130,7 @@ fn the_second_process() {
         return;
     }
     #[cfg(feature = "emulate")]
-    numerical_relativity_gpu::device::set_card_limit(std::env::var("ROEMER_TEST_LIMIT").ok().and_then(|v| v.parse().ok()));
+    roemer_gpu::device::set_card_limit(std::env::var("ROEMER_TEST_LIMIT").ok().and_then(|v| v.parse().ok()));
     let mut at = "127.0.0.1:0".to_string();
     loop {
         let here = Assistant::listen(&at, "127.0.0.1").unwrap();
@@ -146,7 +147,7 @@ fn the_second_process() {
 
 /// The run in `out` is the recorded one.
 fn is_the_recorded(name: &str, out: &Path, result: &str) {
-    let d = digest_dir(out, name, result, &[]);
+    let d = digest_dir(out, name, result);
     let (output, files, expected) = recorded(name);
     let show = d.summary.join("\n  ");
     assert_eq!(d.result, expected, "{name}: the outcome\n  {show}");
@@ -155,7 +156,7 @@ fn is_the_recorded(name: &str, out: &Path, result: &str) {
 }
 
 fn no_card() -> bool {
-    let none = numerical_relativity_gpu::device::card_count() == 0;
+    let none = roemer_gpu::device::card_count() == 0;
     if none {
         println!("skipped: no card");
     }
@@ -204,10 +205,13 @@ fn the_path_of_a_hole_is_the_processors() {
     let on = |device: &str, out: &str| {
         let out = dir.join(out);
         let (result, log) = run("moving", &out, device, None, 1e9);
-        (digest_dir(&out, "moving", &result, &[]), log)
+        (digest_dir(&out, "moving", &result), log)
     };
-    let (both, log) = on(&with_an_equal(&second.address), "both");
+    let relay = Relay::new(&second.address, None, false);
+    let (both, log) = on(&with_an_equal(&relay.address), "both");
     took_part("moving", &log);
+    // (`whoever_is_left_ends_within_15_seconds` waits for this message)
+    assert!(relay.seen.lock().unwrap().contains(&(false, "layers")), "no box took new points from the other computer");
     assert_eq!(both, on("kind = \"cpu\"", "processor").0);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -250,7 +254,7 @@ fn acts_on_both(name: &str) {
     let on = |device: &str, name: &str| {
         let out = dir.join(format!("{name}_{}", device.contains("computers")));
         let (result, log) = run(name, &out, device, None, 1e9);
-        (digest_dir(&out, name, &result, &[]), log)
+        (digest_dir(&out, name, &result), log)
     };
     let (both, log) = on(&with_an_equal(&second.address), name);
     took_part(name, &log);
@@ -286,7 +290,7 @@ const ONE: &str = "kind = \"gpu\"";
 #[cfg(feature = "emulate")]
 #[test]
 fn memory_is_asked_before_the_initial_data() {
-    use numerical_relativity_gpu::device::set_card_limit;
+    use roemer_gpu::device::set_card_limit;
     let little = "\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n";
     for (limit, given, says) in [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])] {
         let (dir, second) = (scratch("computers_before"), Second::limited(false, limit));
@@ -453,7 +457,7 @@ fn a_failure(case: &str, who: Fails, moment: &Moment, limit: Duration, whole: &D
     }
     let (result, log) = run(case, &dir, ONE, None, 1e9);
     assert!(log.iter().any(|l| l.contains("resuming at step ")), "{tag}: {log:?}");
-    let d = digest_dir(&dir, case, &result, &[]);
+    let d = digest_dir(&dir, case, &result);
     assert_eq!((&d.result, &d.output, &d.files), (&whole.result, &whole.output, &whole.files), "{tag}: {}", d.summary.join("\n  "));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -466,7 +470,7 @@ fn whole(case: &str) -> Digest {
     }
     let dir = scratch("computers_moving_whole");
     let result = run(case, &dir, ONE, None, 1e9).0;
-    let d = digest_dir(&dir, case, &result, &[]);
+    let d = digest_dir(&dir, case, &result);
     let _ = std::fs::remove_dir_all(&dir);
     d
 }

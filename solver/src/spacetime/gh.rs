@@ -27,9 +27,9 @@
 //! - [`tree::GhTree`]: Berger–Oliger refinement with boxes that follow a target (the black hole).
 //! - [`data`]: gauge wave, linear wave, robust stability, Kerr–Schild black holes at rest or boosted.
 //! - [`testbeds`]: the Apples-with-Apples runs for GH.
-//! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "gh"` and an `[excision]` table.
+//! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "gh"` and an `[[excision]]` entry.
 //!
-//! The GPU port (`numerical_relativity_gpu::gh`) repeats [`equations::rhs_point`] and the grid's stencils operation
+//! The GPU port (`roemer_gpu::gh`) repeats [`equations::rhs_point`] and the grid's stencils operation
 //! by operation: the results are computationally equivalent (identical to the last bit).
 
 pub mod data;
@@ -46,5 +46,7 @@ pub use equations::{GhParams, NF};
 pub use excision::Excision;
 pub use grid::{GhBoundary, GhGrid};
 
+#[cfg(test)]
+mod rates_tests;
 #[cfg(test)]
 mod tests;

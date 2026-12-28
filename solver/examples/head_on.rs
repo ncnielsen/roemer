@@ -8,12 +8,12 @@
 //! only the amplitude of the (2,0) mode is printed until it is fixed.
 //!
 //!     cargo run --release -p roemer-core --example head_on -- [n] [h0] [levels] [separation] [t_end] [every] [R_extract]
-use numerical_relativity::analysis::horizon::{find_horizon, HorizonSettings};
-use numerical_relativity::analysis::psi4::{psi4_mode, sample_psi4, Psi4Flux};
-use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::analysis::sphere::SphereQuadrature;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA};
+use roemer_core::analysis::horizon::{find_horizon, HorizonSettings};
+use roemer_core::analysis::psi4::{psi4_mode, sample_psi4, Psi4Flux};
+use roemer_core::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::analysis::sphere::SphereQuadrature;
+use roemer_core::spacetime::z4c::{Z4cParams, Z_ALPHA};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).filter_map(|s| s.parse().ok()).collect();

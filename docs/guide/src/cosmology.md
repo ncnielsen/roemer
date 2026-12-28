@@ -92,11 +92,14 @@ and H_ref.
 ## A run file
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "cosmology"
 [grid]
 points = 256
 spacing = 0.02454369260617026  # Δx = L/N with L = 2π
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation" # "curvature_bump": a compact ζ; "flrw": the homogeneous universe (only h0)
 h0 = 100.0
@@ -104,13 +107,13 @@ a_zeta = 1e-6
 sigma = 0.05
 k_star = 20.0
 seed = 1
-[cosmology]                     # optional: μ_L, C_H, the exterior
-mu_l = 4.0
-hubble_courant = 0.01
+[gauge]
+mu_l = 4.0                     # μ_L of the lapse (the default)
 [evolution]
 t_end = 6.283185307179586      # final τ: k⋆τ = 40π, the papers' final epoch
 dissipation = 0.0
 formulation = "bssn"
+hubble_courant = 0.01          # C_H: the time step against the expansion
 [device]
 kind = "gpu"
 [[observe]]
@@ -125,10 +128,10 @@ every = 0.1
 ```
 
 The pieces are entries of the registry like any other (`roemer extensions` lists them under `roemer`): the
-initial-data kinds `curvature_perturbation`, `curvature_bump` and `flrw`, the table `[cosmology]` and the observers
+initial-data kinds `curvature_perturbation`, `curvature_bump` and `flrw`, and the observers
 `gw_spectrum` and `flrw`; the built-in observers `constraints` and `fields` are measured on the periodic box. They run on the system
 `cosmology` of the one run loop, with its checkpoints (resumed on either device) and output. The lapse and the shift
-are the cosmological ones, so `[gauge]` takes no `lapse`, `shift` or `eta`; there is no `[fluid]` table.
+are the cosmological ones, so `[gauge]` takes only `mu_l`; there is no `[fluid]` table.
 `[evolution] dissipation` defaults to 0.1 as in every run file: the papers use none, so write 0.
 The keys are in the [run-file reference](run-files.md#cosmology). `roemer check` prints the box, the number of
 steps and the memory. The observers write:
@@ -156,7 +159,7 @@ periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an
 cards, `"all"`, or a list such as `[0, 1]`. The box is cut into blocks, and each block exchanges three layers of points with its neighbours
 before every stage of a step, across the faces of the periodic box too. The results are computationally equivalent to one card's, and a
 checkpoint resumes on any number of cards or on the processor. `roemer check --gpus 8 FILE` prints the blocks and the memory on each card,
-also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.3 GB on six and 15.8 GB on eight.
+also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.2 GB on six and 15.8 GB on eight.
 The spectra and averages are computed on the processor, which holds the whole box as well (`roemer check` prints how much: about 195 GB
 for 512³). Tested on up to four NVIDIA A100 cards in one computer: no value
 differs from one card's, and a box of 384³ points ran 3.30 times as fast on four cards as on one. The FLRW exterior does not run on the GPU.
@@ -176,7 +179,7 @@ differs from one card's, and a box of 384³ points ran 3.30 times as fast on fou
 
 A periodic box is a universe of copies: a perturbation sees its images, and the box's mean expansion responds to
 its contents. For a localized perturbation (an overdensity that may collapse, say) the natural setting is a region
-surrounded by the homogeneous universe. `[cosmology] exterior = "flrw"` gives the simplest form of that: the
+surrounded by the homogeneous universe. `[boundary] kind = "flrw"` gives the simplest form of that: the
 outer three layers of points on every face (the reach of every stencil: the fourth-order differences, the upwind
 advection, Kreiss–Oliger and WENO-Z5 with its flux difference) are set to the exact radiation background at every
 Runge–Kutta stage (α = a = H₀τ, χ = a⁻², γ̃ = δ, K̂ = K_ref, Ã = Θ = Γ̃ = β = 0, Ẽ = a³ρ_ref, S̃ = 0). No interior point

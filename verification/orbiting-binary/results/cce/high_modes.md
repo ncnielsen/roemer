@@ -41,4 +41,4 @@ its height falls from 2·10⁻⁵ to 8·10⁻⁶. Waves that short hardly travel
 **A second limit, found on the way.** Mode l needs a record to l + 2 (its Cartesian components) and an evolution whose filter keeps l + 1 (`--l-max` of at least l + 3).
 Cut at l itself, a pure coordinate ripple at l = 8 left lasting news of 6·10⁻³ (`a_mode_needs_a_record_two_modes_higher`). At the defaults (record 16, l_max 24, output 8) this touches only l = 15 and 16, which are not written.
 
-Reproduce: `cargo test --release -p numerical-relativity high_mode`, with `--ignored --nocapture` for the tables of ripples; `benchmarks/tools/cce_energy.py` for the energies.
+Reproduce: `cargo test --release -p roemer-core high_mode`, with `--ignored --nocapture` for the tables of ripples; `benchmarks/tools/cce_energy.py` for the energies.

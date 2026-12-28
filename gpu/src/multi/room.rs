@@ -10,23 +10,24 @@ use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
 use crate::{Gpu, BAND};
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::refinement_tree::Cube;
-use numerical_relativity::run::machine::{self as set, Machine as Set};
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::run::runner::{fluid_card_bytes, refined_fluid_run};
-use numerical_relativity::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::refinement_tree::Cube;
+use roemer_core::run::machine::{self as set, Machine as Set};
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runfile::RunFile;
+use roemer_core::run::runner::{fluid_card_bytes, refined_fluid_run};
+use roemer_core::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
+use roemer_core::spacetime::card::Written;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 const F64: u64 = 8;
 
-type Res<T> = numerical_relativity::Result<T>;
+type Res<T> = roemer_core::Result<T>;
 
 /// Fields per point of a run without a fluid; an error if its matter cannot use the computers asked for.
 pub(super) fn fields(rf: &RunFile, registry: &Registry) -> Res<usize> {
     let matter = registry.matter_of(rf)?;
-    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
+    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| m.written() != Some(Written::Maxwell)) {
         return Err(ONE_COMPUTER.into());
     }
     Ok(Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len()))
@@ -39,15 +40,15 @@ pub(super) fn tree_bytes(boxes: &[Vec<BoxAt>], nf: usize) -> u64 {
     F64 * (nf * points) as u64
 }
 
-/// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum, the states before and
-/// after its step and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
+/// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum (between the
+/// steps of its children: its state after its step) and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
 fn one_card_tree(boxes: &[Vec<Cube>], nf: usize) -> u64 {
     let boxes = boxes_at(boxes, JoinOrder::Four);
     let mut values = nf * 6 * (boxes[0][0].n - 2 * BAND).pow(2);
     for (l, level) in boxes.iter().enumerate() {
         for b in level {
             let parent = l.checked_sub(1).map_or(0, |up| boxes[up][b.parent].n.pow(3));
-            values += (6 * nf + 1) * b.n.pow(3) + nf * parent;
+            values += (4 * nf + 1) * b.n.pow(3) + nf * parent;
         }
     }
     F64 * values as u64
@@ -183,7 +184,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         return Ok(());
     }
     if let Some(run) = super::run::star_physics(rf) {
-        let m = Machine::complete(crate::fluid_tree::NF, &names, &layers)?;
+        let m = Machine::complete(Z4C_FIELDS, &names, &layers)?;
         let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
         for (k, (when, boxes)) in layouts.iter().enumerate() {
             let boxes = boxes_at(boxes, JoinOrder::Four);

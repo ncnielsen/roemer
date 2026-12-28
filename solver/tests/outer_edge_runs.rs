@@ -1,4 +1,4 @@
-//! Run files with `[evolution] outer_edge = "sommerfeld"` on the processor: black holes, a boson star and stars ([`outer_edge::files`]).
+//! Run files with `[boundary] kind = "sommerfeld"` on the processor: black holes, a boson star and stars ([`outer_edge::files`]).
 //! A run stopped with a checkpoint and resumed ends in the bits of the straight one; the key changes the run; the default written out does
 //! not; a checkpoint of a run without the key is not resumed with it, nor the other way round, but may be branched. And what the two
 //! values are: the coarsest grid's `set_radpower` with 1 and with nothing.
@@ -11,11 +11,11 @@ mod equality;
 mod outer_edge;
 
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, run_with, RunOptions};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, run_with, RunOptions};
 use outer_edge::{files, run, without_the_key, File, KEY};
 
-const DEFAULT: &str = "outer_edge = \"interior-rate\"\n";
+const DEFAULT: &str = "[boundary]\nkind = \"interior_rate\"\n";
 
 fn file(name: &str) -> File {
     files().into_iter().find(|f| f.name == name).unwrap()
@@ -65,7 +65,7 @@ runs!(hole, chains, adaptive, boson_star, star_on_one_level, star_mc, star_minmo
 #[test]
 fn the_two_values_are_the_two_conditions_of_the_grid() {
     let f = file("hole");
-    let on = f.text.replace("follow = 1\n", "");
+    let on = f.text.replace("[grid.follow]\nbody = 1\n", "");
     let dir = scratch("outer_edge_conditions");
     let mut states = Vec::new();
     for (tag, key, power) in [("none", "", Some(1.0)), ("default", DEFAULT, Some(1.0)), ("sommerfeld", KEY, None)] {
@@ -103,7 +103,7 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
     for (tag, first, then) in [("run", &off, &f.text), ("run_on", &f.text, &off)] {
         run(first, &dir.join(tag), RunOptions::default(), Some(2));
         let refused = run_with(&parse(then).unwrap(), equality::NAME, &dir.join(tag), &[], &RunOptions::default(), |_| {}).unwrap_err().to_string();
-        assert!(refused.contains("the numerics differ") && refused.contains("outer_edge"), "{refused}");
+        assert!(refused.contains("[boundary] kind was"), "{refused}");
     }
     let from = equality::checkpoint_path(&dir.join("run"));
     run(&f.text, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
@@ -121,20 +121,20 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
 #[test]
 fn what_is_refused() {
     for (kind, text) in [("gh", equality::gh(false)), ("sgb", equality::SGB.to_string())] {
-        let with = text.replace("[evolution]\n", &format!("[evolution]\n{KEY}"));
-        let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
+        let with = text.replace("[evolution]\n", &format!("{DEFAULT}[evolution]\n"));
+        let read = |t: &str| if kind == "gh" { roemer_core::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { roemer_core::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains("[evolution] outer_edge"), "{kind}: {e}");
+        assert!(e.contains("[boundary] kind") && e.contains("interior_rate"), "{kind}: {e}");
     }
     let cosmology = outer_edge::imposed::files().into_iter().find(|f| f.name == "cosmology").unwrap().text;
     for key in [KEY, DEFAULT] {
-        let e = parse(&cosmology.replace(outer_edge::imposed::KEY, key)).map(|_| ()).unwrap_err().to_string();
-        assert!(e.contains("[evolution] outer_edge") && e.contains("periodic"), "{e}");
+        let e = parse(&cosmology.replace("[boundary]\nkind = \"periodic\"\n", key)).map(|_| ()).unwrap_err().to_string();
+        assert!(e.contains("[boundary] kind") && e.contains("periodic"), "{e}");
     }
     let hole = file("hole");
-    for wrong in ["outer_edge = \"radiative\"\n", "outer_edge = 1.0\n", "outer_edge = true\n"] {
+    for wrong in ["[boundary]\nkind = \"radiative\"\n", "[boundary]\nkind = 1.0\n", "[boundary]\nkind = true\n"] {
         let e = parse(&hole.text.replace(KEY, wrong)).map(|_| ()).unwrap_err().to_string();
-        assert!(e.contains("[evolution] outer_edge"), "{wrong}: {e}");
+        assert!(e.contains("[boundary] kind"), "{wrong}: {e}");
     }
 }

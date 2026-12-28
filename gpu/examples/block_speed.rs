@@ -3,13 +3,13 @@
 //!
 //! `cargo run --release -p roemer-gpu --example block_speed` (with `quick`: small grids, to try the program)
 
-use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity_gpu::device::{LaunchConfig, PushKernelArg};
-use numerical_relativity_gpu::multi::{BlockedTree, Options};
-use numerical_relativity_gpu::{Gpu, GpuRefinedTree, GpuZ4c};
+use roemer_core::mesh::refinement_tree::{FollowTarget, RefinedTree};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_gpu::device::{LaunchConfig, PushKernelArg};
+use roemer_gpu::multi::{BlockedTree, Options};
+use roemer_gpu::{Gpu, GpuRefinedTree, GpuZ4c};
 use std::time::Instant;
 
 type Res<T> = Result<T, String>;

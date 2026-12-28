@@ -6,19 +6,21 @@ use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
 use super::periodic::{self, PeriodicPlan};
+use super::stage::Equations;
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
-use numerical_relativity::error::ResultExt;
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
-use numerical_relativity::run::cards::{self, Cards, Which};
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
-use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
-use numerical_relativity::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::error::ResultExt;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::place::nearest;
+use roemer_core::mesh::refinement_tree::{Cube, RefinedTree};
+use roemer_core::run::cards::{self, Cards, Which};
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runfile::RunFile;
+use roemer_core::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
+use roemer_core::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use roemer_core::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Mutex;
 
 /// The numbers of the cards asked for; an error if this machine has too few.
@@ -31,18 +33,24 @@ pub(super) fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
     numbers(cards)?.into_iter().map(Gpu::open).collect()
 }
 
-/// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
-/// the other computer if `cards` names one.
-pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>, String> {
+/// The spacetime's equations of a run file.
+fn equations(rf: &RunFile) -> Equations {
+    Equations::new(&rf.gauge.params, rf.evolution.dissipation)
+}
+
+/// The vacuum tree `r` on the cards of `rf`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
+/// the other computer if they name one.
+pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String> {
+    let cards = &rf.device.cards;
     if !cards.computers.is_empty() {
-        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r)?));
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r, &rf.gauge.params, rf.evolution.dissipation)?));
     }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
         return crate::refine_tree::tree_stepper(r);
     }
-    Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
+    Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, equations: Some(equations(rf)), ..Options::default() }, given(cards)?, None)?))
 }
 
 /// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`].
@@ -74,7 +82,7 @@ pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
 /// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them, for vacuum's 22 fields; and
 /// what there is to say against them.
 pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
-    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source())?;
+    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source(), &Equations::default())?;
     let notes = super::measure::judged(set.clone(), Z4C_FIELDS).1;
     Ok((set, notes))
 }
@@ -98,21 +106,21 @@ impl WithPartner {
 }
 
 impl Backend for WithPartner {
-    fn room_for(&self, rf: &RunFile, reg: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+    fn room_for(&self, rf: &RunFile, reg: &Registry, log: &mut dyn FnMut(&str)) -> roemer_core::Result<()> {
         match self.0.lock().expect("the other computer").as_mut() {
-            Some(p) => p.room_for(rf, reg, log).or_kind(numerical_relativity::Error::device),
+            Some(p) => p.room_for(rf, reg, log).or_kind(roemer_core::Error::device),
             None => Ok(()),
         }
     }
-    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> numerical_relativity::Result<Box<dyn StarStepper>> {
+    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> roemer_core::Result<Box<dyn StarStepper>> {
         crate::GpuBackend.star(fz, rf)
     }
-    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedFluidStepper>> {
+    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedFluidStepper>> {
         crate::GpuBackend.fluid_tree(ft, rf)
     }
-    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedStepper>> {
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedStepper>> {
         match self.0.lock().expect("the other computer").take() {
-            Some(p) => Ok(Box::new(p.tree(r).map_err(numerical_relativity::Error::device)?)),
+            Some(p) => Ok(Box::new(p.tree(r, &rf.gauge.params, rf.evolution.dissipation).map_err(roemer_core::Error::device)?)),
             None => crate::GpuBackend.tree(r, rf),
         }
     }
@@ -169,7 +177,7 @@ pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> 
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
-            Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
+            Some(up) => up.iter().position(|p| nearest(p.origin, c.origin, p.h).iter().all(|d| 2 * (d.unsigned_abs() as usize) < p.n)).unwrap_or(0),
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
@@ -228,7 +236,7 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, measure
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
-/// Whether the outer boundary of the run `rf` has fall-off weights (`[evolution] outer_edge`), which the cards hold.
+/// Whether the outer boundary of the run `rf` has fall-off weights (`[boundary] kind`), which the cards hold.
 pub(super) fn fall_off(rf: &RunFile) -> bool {
     rf.evolution.outer_edge.radpower().is_some()
 }
@@ -240,19 +248,19 @@ pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
 /// line to `log` if it may not.
-pub fn room_for(rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+pub fn room_for(rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> roemer_core::Result<()> {
     super::room::before(rf, registry, None, log)
 }
 
 /// `roemer check`'s lines on the memory of a run on the first card alone; else on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
 /// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
-/// An error of the file or of an extension keeps its kind; one of the cards is a [`numerical_relativity::Error::Device`].
-pub fn check(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
-    check_in(rf, registry).or_kind(numerical_relativity::Error::device)
+/// An error of the file or of an extension keeps its kind; one of the cards is a [`roemer_core::Error::Device`].
+pub fn check(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String>> {
+    check_in(rf, registry).or_kind(roemer_core::Error::device)
 }
 
-fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
+fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String>> {
     let (cards, present) = (&rf.device.cards, device::card_count());
     if cards.first_card_only() {
         return super::room::check_one_card(rf, registry);
@@ -280,7 +288,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
-        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source()))?;
+        let m = numbers_for_check(cards, asked, own, Z4C_FIELDS, |here| super::measure::here(here, Z4C_FIELDS, &star::z4c_source(), &equations(rf)))?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
@@ -294,15 +302,12 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     let nf = super::room::fields(rf, registry)?;
     let matter = registry.matter_of(rf)?;
     // (the kernel the run will use)
-    let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
-        Some(m) => crate::z4c_source(&m.cuda_source(), m.field_names().len()),
-        None => crate::default_z4c_source(),
-    };
+    let z4c = matter.as_deref().map_or_else(|| Ok(crate::default_z4c_source()), crate::model_source)?;
     let mut lines = Vec::new();
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
     }
-    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c))?;
+    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c, &equations(rf)))?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {

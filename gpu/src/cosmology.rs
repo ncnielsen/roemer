@@ -1,15 +1,15 @@
 //! Cosmology on the GPU: periodic Z4c grids, and the radiation-filled universe of
-//! `numerical_relativity::spacetime::cosmology` (the radiation fluid, the cosmological lapse), computationally equivalent (identical to the last bit) to the processor.
+//! `roemer_core::spacetime::cosmology` (the radiation fluid, the cosmological lapse), computationally equivalent (identical to the last bit) to the processor.
 //!
 //! Periodic boundaries by ghost points: the state lives on a padded box of (n + 6)³ points, the periodic box's n³
 //! points inside three ghost layers that a kernel (`cosmo_periodic_fill`) copies from the opposite side before every
 //! right-hand side. The Z4c kernels then run unchanged on the interior (their stencils reach three points: the
 //! derivatives, the upwind advection, Kreiss–Oliger), with the same values in the same order as
 //! `Z4cGrid::rhs` of a periodic grid. The radiation fluid (`cosmology.cu`, written line by line from
-//! `numerical_relativity::spacetime::cosmology::fluid`) is a matter model of the Z4c kernels for its stress-energy (its
+//! `roemer_core::spacetime::cosmology::fluid`) is a matter model of the Z4c kernels for its stress-energy (its
 //! pointwise right-hand side zero), and its flux form and the cosmological lapse are written by `cosmo_rhs` after the
 //! Z4c right-hand side, as `CosmoEvolver::rhs_of` does. A run file's one periodic grid outside cosmology
-//! (`[grid] boundary = "periodic"`, vacuum or a boson or Proca star's field) evolves here too. Classical RK4 with the processor's arithmetic.
+//! (`[boundary] kind = "periodic"`, vacuum or a boson or Proca star's field) evolves here too. Classical RK4 with the processor's arithmetic.
 //!
 //! Memory: the state and the right-hand side (`GpuZ4c`'s u and r), the step's start and the RK4 sum, the fluid's
 //! primitive states and one field of NewRad weights `GpuZ4c` keeps: 4 × 26 + 4 + 1 = 109 values, 872 bytes per
@@ -18,11 +18,13 @@
 
 use crate::algebraic::Region;
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
+use crate::step::{execute, CardBoxes};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
-use numerical_relativity::spacetime::cosmology::fluid::Radiation;
-use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
+use roemer_core::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
+use roemer_core::spacetime::cosmology::fluid::Radiation;
+use roemer_core::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 
 /// The kernel source.
 pub(crate) const COSMOLOGY_SRC: &str = include_str!("cosmology.cu");
@@ -72,7 +74,7 @@ fn rad_common() -> &'static str {
 
 /// The kernel source of blocks (`multi::periodic`): the Z4c kernels with the radiation fluid, then `cosmology.cu`'s functions.
 pub(crate) fn block_source() -> String {
-    use numerical_relativity::spacetime::matter::Matter;
+    use roemer_core::spacetime::matter::Matter;
     let (own, common) = (COSMOLOGY_SRC, rad_common());
     format!("{}\n{}{}", crate::z4c_source(&Radiation.cuda_source(), Radiation.field_names().len()), offsets(), own.replacen(common, "", 1))
 }
@@ -183,7 +185,7 @@ impl GpuPeriodic {
             return Err("GpuPeriodic takes a periodic cube".into());
         }
         let nf = g.raw().len() / (n * n * n);
-        let z = GpuZ4c::with_source(n + 2 * GHOST, g.h(), nf, &pad(g.raw(), n, nf), Storage::Rk4, crate::grid_source(g, None)?)?;
+        let z = GpuZ4c::with_source(n + 2 * GHOST, g.h(), nf, &pad(g.raw(), n, nf), Storage::Rk4, crate::grid_source(g)?)?;
         Self::finish(z, n, g.h(), nf, params, eps_ko, None)
     }
 
@@ -295,23 +297,19 @@ impl GpuPeriodic {
     /// One classical RK4 step from time τ, with the processor's arithmetic (`Z4cGrid::step_rk4`,
     /// `CosmoEvolver::step`).
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
-        self.copy(true)?;
-        self.rhs(tau)?;
-        self.copy(false)?;
-        self.axpy_to(false, 0.5 * dt)?;
-        self.rhs(tau + 0.5 * dt)?;
-        self.acc_add(2.0)?;
-        self.axpy_to(false, 0.5 * dt)?;
-        self.rhs(tau + 0.5 * dt)?;
-        self.acc_add(2.0)?;
-        self.axpy_to(false, dt)?;
-        self.rhs(tau + dt)?;
-        self.acc_add(1.0)?;
-        self.axpy_to(true, dt / 6.0)?;
+        execute(Plan::one_box(), dt, &mut OnePeriodic { g: self, tau })
+    }
+
+    fn end_step(&mut self) -> Result<(), String> {
         // (the ghost layers are filled before they are read)
         let np = self.n + 2 * GHOST;
         let own = Region { first: (GHOST * np + GHOST) * np + GHOST, across: [np; 2], points: np.pow(3), size: [self.n; 3] };
         self.z.end_step_in(&self.params, own)
+    }
+
+    /// Wait until the card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.z.gpu.stream.synchronize().map_err(err)
     }
 
     /// The state, point-major on the n³ box (as `Z4cGrid::raw`).
@@ -326,6 +324,26 @@ impl GpuPeriodic {
     /// Bytes on the GPU per padded point.
     pub fn bytes_per_point(nf: usize) -> usize {
         8 * (4 * nf + if nf > Z4C_FIELDS { 4 } else { 0 } + 1)
+    }
+}
+
+/// The grid for [`execute`], its step beginning at time `tau`.
+struct OnePeriodic<'a> {
+    g: &'a mut GpuPeriodic,
+    tau: f64,
+}
+
+impl CardBoxes for OnePeriodic<'_> {
+    fn begin(&mut self, _b: BoxId) -> Result<(), String> {
+        self.g.copy(true)
+    }
+    fn stage(&mut self, _b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        self.g.rhs(self.tau + NODES[stage] * dt)?;
+        if stage == 0 { self.g.copy(false)? } else { self.g.acc_add(WEIGHTS[stage])? }
+        if stage + 1 < WEIGHTS.len() { self.g.axpy_to(false, NODES[stage + 1] * dt) } else { self.g.axpy_to(true, dt / 6.0) }
+    }
+    fn finish(&mut self, _b: BoxId) -> Result<(), String> {
+        self.g.end_step()
     }
 }
 
@@ -349,9 +367,9 @@ pub fn cosmo_stepper(ev: &CosmoEvolver) -> Result<Box<dyn CosmoStepper>, String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use numerical_relativity::spacetime::cosmology::random_field::Lognormal;
-    use numerical_relativity::spacetime::cosmology::{cosmo_params, initial};
-    use numerical_relativity::spacetime::z4c::{Damping, Formulation as Scheme};
+    use roemer_core::spacetime::cosmology::random_field::Lognormal;
+    use roemer_core::spacetime::cosmology::{cosmo_params, initial};
+    use roemer_core::spacetime::z4c::{Damping, Formulation as Scheme};
 
     fn differ(a: &[f64], b: &[f64]) -> usize {
         a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits() && !(**x == 0.0 && **y == 0.0)).count()
@@ -428,7 +446,7 @@ mod tests {
         }
     }
 
-    /// GF33: a cosmological run file (format 3, the registry's kinds, the one run loop) on the GPU (`gpu_options`):
+    /// GF33: a cosmological run file (the registry's kinds, the one run loop) on the GPU (`gpu_options`):
     /// every series of its output (flrw, constraints, gw_spectrum and its _at and _k) computationally equivalent to the processor's
     /// run; stopped on the GPU and resumed on the processor, the same again. The FLRW exterior is refused on the GPU.
     #[test]
@@ -437,16 +455,16 @@ mod tests {
             println!("GF33 skipped: no GPU device");
             return;
         }
-        let text = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
-        let cpu = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu = numerical_relativity::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.02\nformulation = \"z4c\"\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n";
+        let cpu = roemer_core::run::runfile::parse(text).unwrap();
+        let gpu = roemer_core::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf33_{}", std::process::id()));
-        numerical_relativity::run::runner::run(&cpu, "c", &dir.join("cpu"), &[], |_| {}).unwrap();
-        numerical_relativity::run::runner::run_with(&gpu, "c", &dir.join("gpu"), &[], &crate::gpu_options(), |_| {}).unwrap();
+        roemer_core::run::runner::run(&cpu, "c", &dir.join("cpu"), &[], |_| {}).unwrap();
+        roemer_core::run::runner::run_with(&gpu, "c", &dir.join("gpu"), &[], &crate::gpu_options(), |_| {}).unwrap();
         // stopped on the GPU after 20 steps, resumed on the processor
-        numerical_relativity::run::runner::run_with(&gpu, "c", &dir.join("mixed"), &[], &crate::gpu_options().checkpoint_minutes(1e9).stop_after_steps(Some(20)), |_| {}).unwrap();
-        numerical_relativity::run::runner::run(&cpu, "c", &dir.join("mixed"), &[], |_| {}).unwrap();
-        let read = |d: &str| numerical_relativity::run::output::RunOutput::read(&dir.join(d).join("c.h5")).unwrap();
+        roemer_core::run::runner::run_with(&gpu, "c", &dir.join("mixed"), &[], &crate::gpu_options().checkpoint_minutes(1e9).stop_after_steps(Some(20)), |_| {}).unwrap();
+        roemer_core::run::runner::run(&cpu, "c", &dir.join("mixed"), &[], |_| {}).unwrap();
+        let read = |d: &str| roemer_core::run::output::RunOutput::read(&dir.join(d).join("c.h5")).unwrap();
         let (a, b, m) = (read("cpu"), read("gpu"), read("mixed"));
         let mut rows = 0;
         for (name, s) in a.all_series() {
@@ -454,7 +472,7 @@ mod tests {
             assert_eq!(Some(s), m.series(name), "series {name} (GPU, then processor)");
             rows += s.rows.len();
         }
-        let ext = numerical_relativity::run::runfile::parse(&format!("{}[device]\nkind = \"gpu\"\n", text.replace("points = 10", "points = 16").replace("kind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0", "kind = \"curvature_bump\"\namplitude = 1e-3\nwidth = 0.5").replace("seed = 4\n", "[cosmology]\nexterior = \"flrw\"\n")));
+        let ext = roemer_core::run::runfile::parse(&format!("{}[device]\nkind = \"gpu\"\n", text.replace("points = 10", "points = 16").replace("kind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0", "kind = \"curvature_bump\"\namplitude = 1e-3\nwidth = 0.5").replace("seed = 4\n", "exterior = \"flrw\"\n")));
         assert!(ext.unwrap_err().contains("exterior"));
         std::fs::remove_dir_all(&dir).ok();
         println!("GF33 cosmological run file on the GPU (10³, Z4c, KO 0.02): {rows} rows of {} series equal to the processor's, also stopped on the GPU and resumed on the processor", a.all_series().count());
@@ -469,15 +487,15 @@ mod tests {
             println!("GF36 skipped: no GPU device");
             return;
         }
-        let bare = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
-        let all = numerical_relativity::spacetime::cosmology::fields::FIELDS.map(|f| format!("\"{f}\"")).join(", ");
-        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nevery = 0.05\nfields = [{all}]\n");
-        let on = |t: &str, gpu: bool| numerical_relativity::run::runfile::parse(&format!("{t}[device]\nkind = \"{}\"\n", if gpu { "gpu" } else { "cpu" })).unwrap();
+        let bare = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
+        let all = roemer_core::spacetime::cosmology::fields::FIELDS.map(|f| format!("\"{f}\"")).join(", ");
+        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nname = \"fields_plane\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nname = \"fields_all\"\nevery = 0.05\nfields = [{all}]\n");
+        let on = |t: &str, gpu: bool| roemer_core::run::runfile::parse(&format!("{t}[device]\nkind = \"{}\"\n", if gpu { "gpu" } else { "cpu" })).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_gf36_{}", std::process::id()));
-        numerical_relativity::run::runner::run(&on(&text, false), "c", &dir.join("cpu"), &[], |_| {}).unwrap();
-        numerical_relativity::run::runner::run_with(&on(&text, true), "c", &dir.join("gpu"), &[], &crate::gpu_options(), |_| {}).unwrap();
-        numerical_relativity::run::runner::run_with(&on(bare, true), "c", &dir.join("bare"), &[], &crate::gpu_options(), |_| {}).unwrap();
-        let read = |d: &str| numerical_relativity::run::output::RunOutput::read(&dir.join(d).join("c.h5")).unwrap();
+        roemer_core::run::runner::run(&on(&text, false), "c", &dir.join("cpu"), &[], |_| {}).unwrap();
+        roemer_core::run::runner::run_with(&on(&text, true), "c", &dir.join("gpu"), &[], &crate::gpu_options(), |_| {}).unwrap();
+        roemer_core::run::runner::run_with(&on(bare, true), "c", &dir.join("bare"), &[], &crate::gpu_options(), |_| {}).unwrap();
+        let read = |d: &str| roemer_core::run::output::RunOutput::read(&dir.join(d).join("c.h5")).unwrap();
         let (a, b, c) = (read("cpu"), read("gpu"), read("bare"));
         for (name, s) in a.all_series() {
             assert_eq!(Some(s), b.series(name), "series {name} (GPU)");

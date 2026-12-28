@@ -346,7 +346,7 @@ python3 tools/emag_convergence.py $HOME/emag/emag_star_coarse.h5:0.25 $HOME/emag
     $HOME/emag/emag_star_fine.h5:0.12 --out results/emag_star
 ```
 
-Without h5py, `cargo run --release -p numerical-relativity --example h5dump -- FILE.h5 magnetic` prints the series as
+Without h5py, `cargo run --release -p roemer-core --example h5dump -- FILE.h5 magnetic` prints the series as
 CSV (`magnetic` added to the example's series on this branch).
 
 **Cost** (estimates, 20 Dec 2026). Point-steps per unit of time: every level's points over its time step (each level

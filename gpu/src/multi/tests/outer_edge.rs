@@ -1,9 +1,9 @@
-//! The Sommerfeld condition alone at the outer edge (`[evolution] outer_edge = "sommerfeld"`: the coarsest grid's power is None) in
+//! The Sommerfeld condition alone at the outer edge (`[boundary] kind = "sommerfeld"`: the coarsest grid's power is None) in
 //! blocks on several cards: identical, in every bit, to one card and to the processor, and other than with the interior's rate. (Run files,
 //! stars too: `tests/outer_edge_on_the_card.rs`; two computers: `tests/golden_computers.rs`.)
 
 use super::*;
-use numerical_relativity::run::runfile::parse;
+use roemer_core::run::runfile::parse;
 
 /// GM3's tree, vacuum and Maxwell.
 #[test]
@@ -47,8 +47,8 @@ fn a_tree_with_the_plain_edge_matches_one_card() {
 /// What a run file's outer edge asks of the cards' memory: weights with the interior's rate, none without.
 #[test]
 fn the_memory_follows_the_run_files_edge() {
-    let text = |key: &str| format!("format = 3\n[grid]\nspacing = 1.25\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.25\n{key}");
-    for (key, weights) in [("", true), ("outer_edge = \"interior-rate\"\n", true), ("outer_edge = \"sommerfeld\"\n", false)] {
+    let text = |key: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.25\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.25\n[evolution.damping]\nkappa1 = 0.02\n{key}");
+    for (key, weights) in [("", true), ("[boundary]\nkind = \"interior_rate\"\n", true), ("[boundary]\nkind = \"sommerfeld\"\n", false)] {
         let rf = parse(&text(key)).unwrap();
         assert_eq!((run::fall_off(&rf), run::star_physics(&rf).unwrap().newrad), (weights, weights), "{key}");
     }

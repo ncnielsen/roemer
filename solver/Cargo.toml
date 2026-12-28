@@ -12,19 +12,16 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
-exclude = ["tests/golden/", "tests/reference_points/", "tests/fixtures/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/legacy_fixtures.rs", "tests/identity_v1_golden.rs", "tests/identity_v2_golden.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs"]
+exclude = ["tests/golden/", "tests/reference_points/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs", "tests/layers.rs", "tests/layers/"]
 
 [lib]
-name = "numerical_relativity"
+name = "roemer_core"
 
 [dependencies]
 rayon = "1"
 # pure Rust (no C library): run output as one HDF5 file; pinned, the crate is young (api_design §10)
 hdf5-pure = "=0.48.0"
 toml = "0.8"
-# format-preserving TOML (comments kept) for `roemer upgrade`, the run-file upgrade from format 2 to 3; already a
-# dependency of `toml`
-toml_edit = "0.22"
 # the FFT of the cosmological initial data and gravitational-wave spectrum (roadmap 7g): pure Rust, any size
 rustfft = "6"
 

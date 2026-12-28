@@ -1,15 +1,22 @@
 # a black hole on boxes that follow it
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 33
 levels = 3
-follow = 1
-follow_from = 1
+[grid.follow]
+body = 1
+first_level = 2
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.0625, 0.0625, 0.0625]
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

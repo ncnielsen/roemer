@@ -1,26 +1,32 @@
-format = 3
+# Converted from format 3; the file in format 3: commit 0402fea5
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 49
 levels = 5
 [grid.chains]
-from = 2
+first_level = 3
 points = 33
 [initial_data]
 kind = "punctures"
 solver = "spectral"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.03,0.03,0.03]
 momentum = [0.0,0.0,0.0]
 spin = [0.3906,0.0,0.3906]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 100
 dissipation = 0.1
-dissipation_weight = "sqrt-chi"
+dissipation_weight = "sqrt_chi"
 courant = 0.25
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [checkpoint]
 keep_last = false
 [[observe]]
@@ -29,5 +35,5 @@ every = 1.0
 [[observe]]
 kind = "horizon"
 every = 4.0
-puncture = 1
+body = 1
 r0 = 0.6

@@ -75,30 +75,37 @@ the two have not been tested together, and one-sided differences grow in the 3D 
 ## Run files
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 41
 levels = 3
-boundary = "fixed"       # level 0's outer band keeps its values (the default for a hole at rest); or "radiative" (below)
-follow = true
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld" (below)
 [initial_data]
 kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
-spin = 0.0
+kerr_a = 0.0             # a = J/M, a length
 velocity = [0.0, 0.0, 0.0] # excision is supported for holes at rest; a moving one gives a warning (below)
+position = [0.0, 0.0, 0.0]
+[gauge]
+source = "initial"       # or "harmonic"
+mu_l = 0.0               # damped-wave gauge
+mu_s = 0.0
 [evolution]
 formulation = "gh"
 t_end = 50.0
 courant = 0.25
 dissipation = 0.1
-[evolution.gh]
-gamma0 = 1.0             # constraint damping, about 1/M
-gauge_source = "initial" # or "harmonic"
-mu_l = 0.0               # damped-wave gauge
-mu_s = 0.0
 shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
-[excision]
+[evolution.damping]
+gamma0 = 1.0             # constraint damping (the default with a hole: 1/M)
+[[excision]]
+body = 1
 radius = 1.5
 from_horizon = true
 buffer = 0.75
@@ -113,13 +120,13 @@ kind = "horizon"
 every = 2.0
 ```
 
-**The outer boundary.** `"fixed"` keeps the outer band of level 0 at the initial values. For a black hole at rest these are exact, so this is the default there.
-`"radiative"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
+**The outer boundary.** `"fixed"` keeps the outer band of level 1 at the initial values. For a black hole at rest these are exact, so this is the default there.
+`"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
 It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
 edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
 `"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
 
-`roemer run` and `roemer check` read these files (`formulation = "gh"` sends them to the GH reader); runs write
+`roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
 measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
 

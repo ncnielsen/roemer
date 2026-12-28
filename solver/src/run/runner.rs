@@ -1,4 +1,4 @@
-//! Running a format-3 run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
+//! Running a run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
 //! ([`crate::run::output`]).
 //!
 //! The levels are nested boxes centred on `[grid] centre` (one level is a plain grid). Observers:
@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
 //! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
-//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
+//! | `horizon` | `body` (from 1, or "common") or `centre`, `level` (finest), `r0`, `l_max` (6); with "common": the horizon round all punctures, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (48) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (48, or 2 l_max + 4 if that is more) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
@@ -23,6 +23,7 @@ use crate::error::ResultExt;
 use crate::run::output::RunOutput;
 use crate::initial_data::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
 use crate::mesh::refinement_tree::{FollowTarget, PunctureTags, RefinedTree, RefinementTagger};
+use crate::run::masses::Mass;
 use crate::run::registry::Registry;
 use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -41,83 +42,10 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
     o.integer(k).unwrap_or(d)
 }
 
-/// A run's checkpoint identity in version 1 (that of roemer 0.9's checkpoints), in the two forms accepted when
-/// resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
-/// GPU give computationally equivalent results, so a checkpoint written on one resumes on the other), and the form with
-/// "gpu" that GPU runs of roemer 0.8 and earlier wrote. The first is the one written.
-///
-/// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
-/// `Debug` form, independent of the types' `Debug` now.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
-    crate::run::checkpoint::identity_v1::forms(rf)
-}
-
-/// Whether a checkpoint's identity `saved` is one of this run's ([`checkpoint_identities`]).
-#[cfg(test)]
-fn same_run(saved: &[u8], identities: &[String; 2]) -> bool {
-    identities.iter().any(|i| i.as_bytes() == saved)
-}
-
 pub use crate::run::{note_resume, RESUMED_BY};
 
-/// Half-width of the first box of level `l`.
-pub(crate) fn half_width(r: &RefinedTree, l: usize) -> f64 {
-    r.levels[l][0].half_width()
-}
-
-/// The extraction radii of a `waves` observer: `radii`, else [`reach::psi4_radius`] of the coarsest level.
-pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
-    match o.keys.get("radii").and_then(|v| v.as_array()) {
-        Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
-        None => vec![reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())],
-    }
-}
-
-/// The columns of a `waves` observer: t, then the real and imaginary parts of Ψ₄'s modes (l, m) up to `l_max` at
-/// each radius.
-pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
-    let mut c = vec!["t".to_string()];
-    for rad in wave_radii(o, r) {
-        for (l, m) in crate::analysis::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
-            c.push(format!("r{rad}_l{l}m{m}_re"));
-            c.push(format!("r{rad}_l{l}m{m}_im"));
-        }
-    }
-    c
-}
-
-/// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
-/// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
-/// outside the matter (the atmosphere's contribution is negligible).
-pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
-    let l_max = key_usize(o, "l_max", 4);
-    let nt = crate::run::wave_marks::rings(cx, o.integer("n_theta"), crate::analysis::waveforms::default_rings(l_max), 2 * l_max + 4);
-    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
-    let mut row = vec![cx.t];
-    let mut carried = Vec::new();
-    for rad in wave_radii(o, r) {
-        let l = reach::waves_level(r, rad);
-        let c = &r.levels[l][0].grid;
-        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
-        let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
-        let modes = crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64);
-        carried.push(crate::run::wave_marks::carried(&sphere, &psi4, &modes));
-        row.extend(modes.iter().flatten());
-    }
-    let per = (row.len() - 1) / carried.len();
-    crate::run::wave_marks::look_at(cx, &carried, nt, l_max, |r, k| r[1 + k * per..][..per].iter().map(|v| v * v).sum::<f64>().sqrt());
-    row
-}
-
-/// The box of level `l` that contains `x`, else the first.
-pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
-    r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
-}
-
 /// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, or a star with `[grid] levels > 1`,
-/// a magnetised star (`[fluid] mhd = true`: the field lives on the cell-centred fluid's boxes, one
+/// a magnetised star (`[fluid.magnetic]`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -151,7 +79,7 @@ fn build_fluid_tree_s(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::F
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
-/// `chains_from`, single boxes down to that level and one box per puncture below.
+/// `[grid.chains]`, single boxes down to that level and one box per puncture below.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build(rf: &RunFile) -> crate::Result<RefinedTree> {
     build_with(rf, None)
@@ -172,12 +100,19 @@ pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate:
 
 /// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
 pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<RefinedTree> {
+    build_with_masses(rf, tagger, reg).map(|b| b.0)
+}
+
+/// [`build_in`], and the masses of the holes and stars whose fields it set ([`crate::run::masses`]; a star with a fluid is
+/// weighed on the grid by its own system, which has the fluid).
+pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<(RefinedTree, Vec<Mass>)> {
+    inputs_are_here(rf).map_err(crate::Error::initial_data)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
     let ext = reg.initial_data_of(rf)?;
     let mut r = layout_in(rf, reg)?;
-    fill_initial(rf, &mut r, ext.as_deref())?;
+    let mut masses = fill_initial(rf, &mut r, ext.as_deref())?;
     if let Some(a) = &rf.grid.adaptive {
         let mut changed = false;
         for _ in 0..4 {
@@ -188,10 +123,14 @@ pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg:
             }
         }
         if changed {
-            fill_initial(rf, &mut r, ext.as_deref())?;
+            masses = fill_initial(rf, &mut r, ext.as_deref())?;
         }
     }
-    Ok(r)
+    // (an extension's data fill the boxes and say nothing of masses: asked here, once the boxes are final)
+    if let Some(d) = &ext {
+        masses = crate::run::masses::registered(d.as_ref())?;
+    }
+    Ok((r, masses))
 }
 
 /// What the boxes follow and chains are built around: the punctures, else the stars, else an extension's
@@ -270,31 +209,68 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     Ok(r)
 }
 
-/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`).
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<()> {
+/// The regular part u of ψ at every puncture, from the finest box that holds it, and its value on the level above.
+struct AtPunctures {
+    finest: Vec<(usize, usize)>,
+    u: Vec<f64>,
+    coarser: Vec<Option<f64>>,
+}
+
+impl AtPunctures {
+    fn new(r: &RefinedTree, positions: &[[f64; 3]]) -> Self {
+        Self { finest: positions.iter().map(|p| r.finest_at(*p)).collect(), u: vec![f64::NAN; positions.len()], coarser: vec![None; positions.len()] }
+    }
+    /// Box `b` of level `l` is solved: `u` in it and `parent` in the box it lies in, by puncture.
+    fn solved(&mut self, l: usize, b: usize, u: impl Fn(usize) -> Option<f64>, parent: impl Fn(usize) -> Option<f64>) {
+        for i in 0..self.finest.len() {
+            if self.finest[i] == (l, b) {
+                self.u[i] = u(i).unwrap_or(f64::NAN);
+                self.coarser[i] = parent(i);
+            }
+        }
+    }
+    fn masses(&self, holes: &[BowenYork], solver: &str) -> Vec<Mass> {
+        let mut m = crate::run::masses::punctures(holes, &self.u, solver, None);
+        for (i, m) in m.iter_mut().enumerate() {
+            m.error = self.coarser[i].map(|c| format!("{:.1e} (change from the next coarser level, which gives this level's boundary values)", (holes[i].mass * (self.u[i] - c)).abs()));
+        }
+        m
+    }
+}
+
+/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`). Returns the masses of
+/// the holes among them.
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<Vec<Mass>> {
+    let mut masses = Vec::new();
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
         InitialDataSpec::Punctures(ps, solver) => {
             punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
+            let all: Vec<BowenYork> = ps.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect();
             let bowen_york = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
             if !bowen_york {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
                 r.fill_from_adm(brill_lindquist(bl, lapse));
+                masses = crate::run::masses::punctures(&all, &vec![0.0; all.len()], "Brill–Lindquist data, exact", Some("rounding only".into()));
             } else if let crate::run::runfile::PunctureSolver::Spectral(res) = solver {
                 // solved once on all of space, then evaluated on every box (global coordinates)
-                let all: Vec<BowenYork> = ps.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect();
                 let data = crate::initial_data::two_punctures::TwoPunctures::solve(&all, *res)?;
                 r.fill_from_adm(data.adm(lapse));
+                let (m, spread) = data.adm_mass_and_spread();
+                let how = format!("puncture equation, spectral solver ({} Newton steps, residual {:.1e})", data.newton_iterations, data.residual);
+                let error = format!("{spread:.1e} (spread of the ADM mass {m:.6} over directions at infinity)");
+                masses = crate::run::masses::punctures(&all, &data.u_at_punctures(), &how, Some(error));
             } else {
                 // the puncture equation, level by level: the coarsest box with the far-field boundary values, every
                 // finer box with u on its boundary layers interpolated from its parent's solution (so the data do
                 // not depend on the boxes' sizes), each in its own (local) coordinates
+                let mut at = AtPunctures::new(r, &rf.initial_data.puncture_positions());
                 let mut solved: Vec<Vec<BowenYorkData>> = Vec::new();
                 let mut solved_origins: Vec<Vec<[f64; 3]>> = Vec::new();
                 for l in 0..r.levels.len() {
                     let mut this_level = Vec::new();
-                    for node in r.levels[l].iter_mut() {
+                    for (b, node) in r.levels[l].iter_mut().enumerate() {
                         let o = node.origin;
                         let local: Vec<BowenYork> = ps
                             .iter()
@@ -315,11 +291,14 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                             return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1).into());
                         }
                         node.grid.fill_from_adm(data.adm(lapse));
+                        let local = |i: usize, o: [f64; 3]| std::array::from_fn(|a| all[i].position[a] - o[a]);
+                        at.solved(l, b, |i| data.u_at(local(i, o)), |i| (l > 0).then(|| solved[l - 1][node.parent].u_at(local(i, solved_origins[l - 1][node.parent]))).flatten());
                         this_level.push(data);
                     }
                     solved_origins.push(r.levels[l].iter().map(|nd| nd.origin).collect());
                     solved.push(this_level);
                 }
+                masses = at.masses(&all, "puncture equation, finite differences level by level");
             }
         }
         InitialDataSpec::Xcts(spec) => {
@@ -330,7 +309,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                 r.levels[0][0].grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
             } else {
                 punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
-                build_xcts_black_holes(r, spec, lapse)?;
+                masses = build_xcts_black_holes(r, spec, lapse)?;
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
@@ -370,7 +349,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
         },
     }
     let _ = psi;
-    Ok(())
+    Ok(masses)
 }
 
 /// The spacetime of imported LORENE data on a box centred at `origin`, after checking that every point was
@@ -424,7 +403,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
                 .sqrt();
             if d < NEAR_POINT_CELLS {
                 return Err(format!(
-                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial = \"pre-collapsed\" (format 2: initial_lapse)",
+                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial = \"pre_collapsed\"",
                     i + 1,
                     p,
                     l + 1
@@ -492,7 +471,7 @@ fn is_the_star(sol: &crate::initial_data::xcts::XctsSolution, tov: &crate::hydro
 /// XCTS black holes, level by level: the coarsest box with far-field boundary values, every finer box with
 /// the regular parts on its boundary layers (and as its first guess) interpolated from its parent's solution,
 /// as the Bowen–York solve does.
-fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsSpec, lapse: InitialLapse) -> Result<(), String> {
+fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsSpec, lapse: InitialLapse) -> Result<Vec<Mass>, String> {
     use crate::initial_data::xcts::{solve, XctsGrid, XctsProblem, XctsSolution};
     let problem = XctsProblem {
         black_holes: spec.black_holes.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect(),
@@ -501,10 +480,12 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
         ..Default::default()
     };
     let opts = xcts_options(spec);
+    let mut at = AtPunctures::new(r, &spec.black_holes.iter().map(|p| p.position).collect::<Vec<_>>());
+    let mut worst = 0.0f64;
     let mut parents: Vec<XctsSolution> = Vec::new();
     for l in 0..r.levels.len() {
         let mut this_level = Vec::new();
-        for node in r.levels[l].iter_mut() {
+        for (b, node) in r.levels[l].iter_mut().enumerate() {
             let (n, h, o) = (node.grid.n(), node.grid.h(), node.origin);
             let sol = if l == 0 {
                 solve(&problem, &XctsGrid::new(n, h, o), &opts)?
@@ -515,11 +496,14 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
                 solve(&problem, &grid, &opts).map_err(|e| format!("level {}: {e}", l + 1))?
             };
             node.grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
+            let u = |s: &XctsSolution, i: usize| s.regular_at(problem.black_holes[i].position).map(|v| v[0]);
+            at.solved(l, b, |i| u(&sol, i), |i| (l > 0).then(|| u(&parents[node.parent], i)).flatten());
+            worst = worst.max(sol.residual);
             this_level.push(sol);
         }
         parents = this_level;
     }
-    Ok(())
+    Ok(at.masses(&problem.black_holes, &format!("XCTS equations, finite differences level by level (largest residual {worst:.1e})")))
 }
 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
@@ -537,12 +521,8 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
-    // the observers' keys and their types (as when read; again here for run files built in code)
     reg.check_pieces(rf)?;
     reg.physics_of(rf)?;
-    for (i, o) in rf.observe.iter().enumerate() {
-        reg.check_observer(o, &format!("observe {}", i + 1))?;
-    }
     let punctures = rf.initial_data.puncture_positions();
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     // every black hole must fit: its horizon (radius m/2 in these coordinates for a single puncture of bare mass m)
@@ -587,7 +567,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
             if rf.evolution.mhd.is_none()
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
             {
-                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1).into());
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid.magnetic])", i + 1).into());
             }
             // a plane that misses every chosen level would give outputs without a point (levels whose boxes move or are
             // adaptive are not looked at: only level 1 is known to stay)
@@ -620,21 +600,21 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         }
         let chain = g.chains_from.is_some_and(|c| l >= c);
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-        let centre = match o.integer("puncture") {
+        let centre = match o.body() {
             Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
-            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len()).into()),
+            Some(k) => return Err(format!("[[observe {}]] body = {k}: there are {} punctures", i + 1, punctures.len()).into()),
             // a common horizon on a level of chains is searched once the chains have merged
             None if chain => continue,
             None => g.centre,
         };
         // a chain's box is centred on its puncture to within half a parent cell
         let off = if chain { h } else { (0..3).map(|a| (centre[a] - g.centre[a]).abs()).fold(0.0, f64::max) };
-        let reach = 1.3 * key_f64(o, "r0", 1.0) + off;
+        let reach = 1.3 * o.number_or_default("r0") + off;
         if reach > half - 4.0 * h {
             return Err(format!(
                 "[[observe {}]] horizon: the search starts at radius {:.3} about its centre, which needs a level of half-width ≥ {:.3}; level {} has {half:.3}: lower r0 or choose a coarser level",
                 i + 1,
-                1.3 * key_f64(o, "r0", 1.0),
+                1.3 * o.number_or_default("r0"),
                 reach + 4.0 * h,
                 l + 1
             ).into());
@@ -722,7 +702,7 @@ struct FluidBuffers {
 }
 
 fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
-    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer};
+    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer, lent};
     let (g, ph) = (&rf.grid, fluid_physics(rf));
     let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
         crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
@@ -738,7 +718,8 @@ fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
         let merged = bytes_without_expansion(&bytes[1].0, bytes[1].1);
         let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
         let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
-        (merged - bytes[1].1 + old + bytes[0].1).max(merged + largest_shared_buffer(largest_old, &ph))
+        let work = |k: usize| bytes[k].1 + lent(&bytes[k].0);
+        (merged - work(1) + old + work(0)).max(merged + largest_shared_buffer(largest_old, &ph))
     });
     FluidBuffers { bytes, table, peak }
 }
@@ -761,7 +742,7 @@ pub fn fluid_card_bytes(rf: &RunFile, reg: &Registry) -> Vec<(&'static str, u64)
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
 /// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box per
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
-/// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
+/// horizon exists; with `[device] ram_expansion = true` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     use crate::run::residency::{bytes_without_expansion, plan, CONTEXT_BYTES};
     let g = &rf.grid;
@@ -898,7 +879,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             if a.puncture_points > 0 { format!(", {}³ around each puncture", a.puncture_points) } else { String::new() }
         );
     }
-    if let Some(eos) = rf.initial_data.fluid_eos() {
+    if !rf.initial_data.eos_is_here() {
+        s += "; equation of state: a table that is not here";
+    } else if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
     }
     if let Some(m) = &rf.evolution.mhd {
@@ -922,13 +905,13 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
     }
     if rf.gauge.params.ricci_gamma == crate::spacetime::z4c::RicciGamma::FromMetric {
-        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from-metric\")";
+        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from_metric\")";
     }
     if rf.gauge.params.dissipation_weight == crate::spacetime::dissipation_weight::DissipationWeight::SqrtChi {
         s += "; dissipation times sqrt(chi) at each point";
     }
     if rf.evolution.outer_edge == crate::spacetime::z4c_grid::OuterEdge::Sommerfeld {
-        s += "; the Sommerfeld condition alone at the outer edge (outer_edge = \"sommerfeld\")";
+        s += "; the Sommerfeld condition alone at the outer edge ([boundary] kind = \"sommerfeld\")";
     }
     if rf.evolution.join_order != Default::default() {
         s += &format!("; finer boxes filled from their parents with {} points per axis (join_order = {})", rf.evolution.join_order.points(), rf.evolution.join_order.points());
@@ -1013,21 +996,21 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
 /// without breaking callers):
 ///
 /// ```
-/// use numerical_relativity::run::runner::RunOptions;
+/// use roemer_core::run::runner::RunOptions;
 /// let opts = RunOptions::default().checkpoint_minutes(30.0).stop_after_steps(Some(100));
-/// assert_eq!(opts.checkpoint_minutes, 30.0);
+/// assert_eq!(opts.checkpoint_minutes, Some(30.0));
 /// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct RunOptions {
-    /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
-    /// previous one kept as `.prev`); a run started again resumes from it.
-    pub checkpoint_minutes: f64,
+    /// Minutes between checkpoints, in the place of the run file's `[checkpoint] minutes` (written atomically to
+    /// `<out>/checkpoints/<name>.ckpt`, the previous one kept as `.prev`); a run started again resumes from it.
+    pub checkpoint_minutes: Option<f64>,
     /// Stop (with a checkpoint) after this many coarse steps, counted from the start of the run also when it resumes:
     /// for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
-    /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
+    /// crate (`roemer`: `roemer_gpu::GpuBackend`).
     pub backend: Option<std::sync::Arc<dyn Backend>>,
     /// Tags for adaptive refinement (`[grid.adaptive]`) set by a research project or a matter model,
     /// added to the criterion's and the punctures'.
@@ -1043,14 +1026,14 @@ pub struct RunOptions {
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, backend: None, tagger: None, branch_from: None, registry: None }
+        Self { checkpoint_minutes: None, stop_after_steps: None, backend: None, tagger: None, branch_from: None, registry: None }
     }
 }
 
 impl RunOptions {
-    /// Minutes between checkpoints.
+    /// Minutes between checkpoints, whatever the run file says.
     pub fn checkpoint_minutes(mut self, m: f64) -> Self {
-        self.checkpoint_minutes = m;
+        self.checkpoint_minutes = Some(m);
         self
     }
     /// Stop with a checkpoint before this step.
@@ -1261,7 +1244,7 @@ pub trait RefinedFluidStepper {
     fn take_note(&mut self) -> Option<String> {
         None
     }
-    /// With RAM expansion (`[device] ram_expansion = "auto"`, [`crate::run::residency`]): which boxes stay on the card, and with
+    /// With RAM expansion (`[device] ram_expansion = true`, [`crate::run::residency`]): which boxes stay on the card, and with
     /// `traffic` what was streamed so far, for the run's log; None without RAM expansion.
     fn memory_report(&self, _traffic: bool) -> Option<String> {
         None
@@ -1283,7 +1266,31 @@ fn vacuum_tree_run(rf: &RunFile) -> bool {
     !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
 }
 
-/// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
+/// The files that `rf` names are on this computer; else every one that is not, with its key.
+fn inputs_are_here(rf: &RunFile) -> Result<(), String> {
+    let absent = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
+    crate::run::registry::keys::one_message(absent).map_or(Ok(()), Err)
+}
+
+/// The masses of `rf`'s holes and stars as its run would say them ([`crate::run::masses`]): the initial data are set up for it, the
+/// fluid of stars too. For `roemer check --data`; empty for a cosmological run and for data that name no bodies.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn initial_masses(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<Mass>> {
+    if crate::spacetime::cosmology::run::is_cosmological(rf) {
+        return reg.build(rf).map(|_| Vec::new());
+    }
+    if !rf.initial_data.is_star() {
+        return reg.build_with_masses(rf).map(|b| b.1);
+    }
+    // (what an extension's table refuses on the filled boxes)
+    reg.build(rf)?;
+    if refined_fluid_run(rf) {
+        return refined_fluid::masses(rf).or_kind(crate::Error::initial_data);
+    }
+    crate::run::systems::point_star::masses(rf, reg).or_kind(crate::Error::initial_data)
+}
+
+/// Run `rf` with checkpoints as it says; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> crate::Result<()> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
 }
@@ -1307,21 +1314,11 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
-/// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
+/// checkpoint of the same run file exists (written on either device), and removes it
 /// when the run is complete. The error says its kind ([`crate::Error`]): the initial data, the checkpoint, the GPU,
 /// the output, or a failure while evolving ([`crate::Error::Numerics`]).
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
-    // a run file without [fluid.atmosphere] failed_recovery resuming a checkpoint started before keep_density became
-    // the default (0.10) continues with "atmosphere" (crate::run::resume::as_started)
-    let started;
-    let rf = match crate::run::resume::as_started(rf, &out_dir.join("checkpoints").join(format!("{name}.ckpt"))) {
-        Some((r, note)) => {
-            log(&format!("{name}: {note}"));
-            started = r;
-            &started
-        }
-        None => rf,
-    };
+    inputs_are_here(rf).map_err(crate::Error::run_file)?;
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
@@ -1358,7 +1355,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
 
 #[cfg(test)]
 mod tests {
-    use crate::run::systems::vacuum_tree::CommonSearch;
+    use crate::run::observers::holes::CommonSearch;
     use super::*;
 
     /// The check of an XCTS star: every solution with the rescaled sources passes, also with about four points to the radius; the other solution,
@@ -1392,26 +1389,13 @@ mod tests {
         }
     }
 
-    /// The checkpoint identity holds no device (interface review A3): the same for `device = "cpu"` and "gpu", and
-    /// it accepts what earlier releases wrote on either (their identity printed the device).
-    #[test]
-    fn checkpoint_identity_ignores_the_device() {
-        let text = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
-        let cpu = crate::run::runfile::parse(text).unwrap();
-        let gpu = crate::run::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
-        let (ic, ig) = (checkpoint_identities(&cpu), checkpoint_identities(&gpu));
-        assert_eq!(ic, ig);
-        assert!(same_run(crate::run::checkpoint::identity_v1::run_file(&cpu).as_bytes(), &ig), "a processor checkpoint of an earlier release");
-        assert!(same_run(crate::run::checkpoint::identity_v1::run_file(&gpu).as_bytes(), &ic), "a GPU checkpoint of an earlier release");
-        let other = crate::run::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
-        assert!(!same_run(crate::run::checkpoint::identity_v1::run_file(&other).as_bytes(), &ic));
-    }
-
     /// A small single-black-hole run file runs end to end and writes every observer.
     #[test]
     fn runs_a_small_puncture_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -1419,12 +1403,15 @@ levels = 3
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -1434,7 +1421,7 @@ r_out = 2.2
 [[observe]]
 kind = "horizon"
 every = 0.4
-puncture = 1
+body = 1
 r0 = 0.55
 [[observe]]
 kind = "track"
@@ -1466,16 +1453,16 @@ radius = 3.0
     fn punctures_that_cannot_work_are_refused() {
         let file = |pos: &str, mass: f64, lapse: &str| {
             format!(
-                "format = 2\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = {mass:?}\nposition = {pos}\n[gauge]\ninitial_lapse = \"{lapse}\"\n[evolution]\nt_end = 1.0\n"
+                "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = {mass:?}\nposition = {pos}\n[gauge]\ninitial = \"{lapse}\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n"
             )
         };
         let check = |pos: &str, mass: f64, lapse: &str| check_layout(&crate::run::runfile::parse(&file(pos, mass, lapse)).unwrap());
         let e = check("[0.03, 0.02, 0.01]", 1.0, "one").unwrap_err();
         println!("{e}");
-        assert!(e.contains("0.30 cells from a grid point of level 3") && e.contains("pre-collapsed"), "{e}");
-        check("[0.03, 0.02, 0.01]", 1.0, "pre-collapsed").unwrap();
+        assert!(e.contains("0.30 cells from a grid point of level 3") && e.contains("pre_collapsed"), "{e}");
+        check("[0.03, 0.02, 0.01]", 1.0, "pre_collapsed").unwrap();
         check("[0.0625, 0.0625, 0.0625]", 1.0, "one").unwrap();
-        assert!(check("[0.0, 0.0, 0.0]", 1.0, "pre-collapsed").unwrap_err().contains("lies on a grid point"));
+        assert!(check("[0.0, 0.0, 0.0]", 1.0, "pre_collapsed").unwrap_err().contains("lies on a grid point"));
         let e = check("[0.0625, 0.0625, 0.0625]", 100.0, "one").unwrap_err();
         assert!(e.contains("does not fit in the domain (half-width 8.000"), "{e}");
         // finest box: half-width 16 × 0.125 = 2; a horizon of radius 2.5 is larger
@@ -1487,7 +1474,7 @@ radius = 3.0
     /// its output, review 5.2).
     #[test]
     fn a_puncture_outside_every_box_is_reported() {
-        let rf = crate::run::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let rf = crate::run::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n").unwrap();
         let r = build(&rf).unwrap();
         assert_eq!(r.try_track([0.1, 0.0, 0.0], 0.1), Some([0.1, 0.0, 0.0]));
         assert_eq!(r.try_track([-12530.0, 0.0, 0.0], 0.1), None);
@@ -1496,7 +1483,7 @@ radius = 3.0
     /// `check` without the data: the memory estimate is the one `describe` prints.
     #[test]
     fn the_memory_estimate_is_what_check_reports() {
-        let rf = crate::run::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let rf = crate::run::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n").unwrap();
         let gb = memory_estimate_gb(&rf);
         assert!((gb - 2.0 * 41f64.powi(3) * 22.0 * 8.0 * 9.0 / 1e9).abs() < 1e-12);
         assert!(describe(&rf).contains(&format!("about {gb:.2} GB")));
@@ -1515,19 +1502,28 @@ radius = 3.0
 
     /// The run file of the ignored test `a_collapse_continues_past_horizon_formation` (parsed by a quick test, so that it cannot rot unseen).
     const COLLAPSE_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.25
 points = 49
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.05
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.05
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 60.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -1574,15 +1570,27 @@ r0 = 0.5
     #[test]
     fn a_star_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 41
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -1601,11 +1609,11 @@ fields = ["rho", "press", "vel", "alpha", "H"]
 "#;
         let base = std::env::temp_dir().join(format!("nr_star_{}", std::process::id()));
         for cowling in [false, true] {
-            let t = if cowling { text.replace("t_end = 1.5", "t_end = 1.5\ncowling = true") } else { text.to_string() };
+            let t = if cowling { text.replace("t_end = 1.5", "t_end = 1.5\ncowling = true").replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "") } else { text.to_string() };
             let rf = crate::run::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
-            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
             assert!(b.join("checkpoints/star.ckpt").exists());
             run(&rf, "star", &b, &[], |_| {}).unwrap();
             let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
@@ -1651,27 +1659,33 @@ fields = ["rho", "press", "vel", "alpha", "H"]
         let text = |chain_points: usize| {
             format!(
                 r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 41
 levels = 4
-chains_from = 2
-chain_points = {chain_points}
+[grid.chains]
+first_level = 3
+points = {chain_points}
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [1.53, 0.03, 0.03]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-1.53, 0.03, 0.03]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 "#
             )
         };
@@ -1680,7 +1694,7 @@ t_end = 1.0
             let rf = crate::run::runfile::parse(&text(chain_points)).unwrap();
             let t = build(&rf).unwrap();
             let l = t.levels.len() - 1;
-            let b = box_at(&t, l, [1.53, 0.03, 0.03]);
+            let b = t.levels[l].iter().position(|n| n.contains([1.53, 0.03, 0.03])).unwrap();
             let node = &t.levels[l][b];
             let (n, h) = (node.grid.n(), node.grid.h());
             let c = (n - 1) / 2;
@@ -1706,48 +1720,51 @@ t_end = 1.0
     }
 
     /// `[grid] common_points`: the last single box above the chains (the common region) has its own size, the
-    /// coarser single boxes `points`; `check` counts it; refused without chains from ≥ 2 and when not ≡ 1 (mod 4);
-    /// absent, the run file's identity (its `Debug` form, in checkpoints) is as before.
+    /// coarser single boxes `points`; `check` counts it; refused without chains from ≥ 2 and when not ≡ 1 (mod 4).
     #[test]
     fn a_common_region_of_its_own_size() {
-        let text = "format = 2\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\nchains_from = 3\nchain_points = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\n[grid.chains]\nfirst_level = 4\npoints = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [3.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
         let rf = crate::run::runfile::parse(text).unwrap();
         let r = layout(&rf).unwrap();
         assert_eq!(r.levels.iter().map(|l| l.iter().map(|nd| nd.grid.n()).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![25], vec![25], vec![33], vec![13, 13]]);
         assert_eq!((rf.grid.points_of_level(1), rf.grid.points_of_level(2)), (25, 33));
         let d = describe(&rf);
         assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
-        assert!(format!("{rf:?}").contains("common_points: 33"));
-        assert!(!format!("{:?}", crate::run::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
-        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
-        assert!(crate::run::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("from ≥ 2"));
+        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("of the form 4k + 1"));
+        assert!(crate::run::runfile::parse(&text.replace("first_level = 4", "first_level = 2")).unwrap_err().contains("common_points"));
     }
 
-    /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
-    /// tracked through their boxes, and a stop and resume (checkpoint format 05, the box layout and the
+    /// A run file with one chain of boxes per puncture (`[grid.chains]`): the layout as asked, the punctures
+    /// tracked through their boxes, and a stop and resume (the box layout and the
     /// common-horizon search state included) computationally equivalent to the straight run.
     #[test]
     fn chains_of_boxes_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -1758,10 +1775,12 @@ level = 1
 r_out = 6.0
 [[observe]]
 kind = "horizon"
+body = "common"
 every = 0.2
 level = 1
 l_max = 4
 max_separation = 5.0
+r0 = 1.0
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let t = build(&rf).unwrap();
@@ -1770,7 +1789,7 @@ max_separation = 5.0
         let base = std::env::temp_dir().join(format!("nr_chains_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bbh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
         run(&rf, "bbh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
         // the punctures move toward each other (the gauge); the boxes stay as laid out over this short run
@@ -1787,7 +1806,7 @@ max_separation = 5.0
             }
         }
         // chains and follow exclude each other; chains need punctures
-        assert!(crate::run::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
+        assert!(crate::run::runfile::parse(&text.replace("[initial_data]", "[grid.follow]\nbody = 1\n[initial_data]")).unwrap_err().contains("[grid.follow]"));
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1809,31 +1828,36 @@ max_separation = 5.0
     /// A binary with adaptive refinement (3d): the lapse criterion alone puts one box around each black hole on the
     /// finest level; the run regrids every two steps, and stopping after a regrid and resuming gives the straight
     /// run's output, computationally equivalent. With the punctures' tags (7f) and no criterion the boxes of
-    /// `chains_from` come back.
+    /// `[grid.chains]` come back.
     #[test]
     fn adaptive_binary_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-adaptive = true
-regrid_every = 2
+[grid.adaptive]
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.6
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -1855,7 +1879,7 @@ r_out = 6.0
         let (a, b) = (base.join("straight"), base.join("resumed"));
         let mut regrids = 0;
         run(&rf, "bbh", &a, &[], |m| regrids += m.contains("regridded") as usize).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
         run(&rf, "bbh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
         for name in ["track", "constraints"] {
@@ -1870,7 +1894,7 @@ r_out = 6.0
         println!("adaptive binary: {regrids} regrids changed the layout; initial finest half-widths {:?}", t.levels[fine].iter().map(|nd| nd.half_width()).collect::<Vec<_>>());
         // (stopped after step 5, i.e. after the regrids at steps 2 and 4)
         // the punctures' tags alone reproduce the chains' boxes (9 points, centred within a parent cell)
-        let chains = crate::run::runfile::parse(&text.replace("criterion = \"lapse_gradient\"\nthreshold = 0.05", "criterion = \"none\"\nchains_from = 2\nchain_points = 9\nbuffer = 0")).unwrap();
+        let chains = crate::run::runfile::parse(&text.replace("criterion = \"lapse_gradient\"\nthreshold = 0.05", "criterion = \"none\"\nbuffer = 0\n[grid.chains]\nfirst_level = 3\npoints = 9")).unwrap();
         let t = build(&chains).unwrap();
         assert_eq!(t.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 1, 2]);
         for (nd, p) in t.levels[2].iter().zip([[-2.95, 0.05, 0.05], [2.95, 0.05, 0.05]]) {
@@ -1878,8 +1902,7 @@ r_out = 6.0
             assert!((0..3).all(|k| (nd.origin[k] - p[k]).abs() <= 0.4 + 1e-9), "{:?} vs {p:?}", nd.origin);
         }
         // the keys check
-        assert!(crate::run::runfile::parse(&text.replace("adaptive = true", "adaptive = true\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
-        assert!(crate::run::runfile::parse(&text.replace("adaptive = true\n", "")).unwrap_err().contains("format 3 has it as [grid.adaptive]"));
+        assert!(crate::run::runfile::parse(&text.replace("[initial_data]", "[grid.follow]\nbody = 1\n[initial_data]")).unwrap_err().contains("[grid.follow]"));
         assert!(crate::run::runfile::parse(&text.replace("lapse_gradient", "curl")).unwrap_err().contains("criterion"));
         std::fs::remove_dir_all(&base).ok();
     }
@@ -1889,7 +1912,9 @@ r_out = 6.0
     #[test]
     fn stop_and_resume_equals_a_straight_run() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -1897,12 +1922,15 @@ levels = 2
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -1921,11 +1949,11 @@ radius = 2.4
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(4), ..Default::default() }, |_| {}).unwrap();
         assert!(b.join("checkpoints/bh.ckpt").exists());
         // another run file must not resume from it
         let other = crate::run::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();
-        assert!(run(&other, "bh", &b, &[], |_| {}).unwrap_err().contains("different run file"));
+        assert!(run(&other, "bh", &b, &[], |_| {}).unwrap_err().contains("a checkpoint of another run: [evolution] t_end was 0.8 and is 1.2"));
         run(&rf, "bh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bh.h5")).unwrap(), RunOutput::read(&b.join("bh.h5")).unwrap());
         for name in ["constraints", "track", "psi4"] {
@@ -1939,21 +1967,21 @@ radius = 2.4
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// BSSN from a run file (`[evolution] formulation = "bssn"`, `[gauge] scheme` in format 2; roadmap 2g-b): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
+    /// BSSN from a run file (`[evolution] formulation = "bssn"`): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
     /// refused; on a binary with chains of boxes Θ stays exactly 0 on every box (BSSN does not evolve it) while the
     /// other fields move away from the Z4c evolution of the same data.
     #[test]
     fn bssn_from_a_run_file() {
-        let text = "format = 2\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\nchains_from = 2\nchain_points = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\nscheme = \"bssn\"\neta = 2.0\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\nformulation = \"bssn\"\n";
         let rf = crate::run::runfile::parse(text).unwrap();
         let p = rf.gauge.params;
         assert!(p.formulation == crate::spacetime::z4c::Formulation::Bssn && p.damping == crate::spacetime::z4c::Damping::NONE && p.gauge.shift.eta() == Some(2.0));
         for k in ["kappa1 = 0.02", "kappa2 = 0.0"] {
-            let e = crate::run::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
+            let e = crate::run::runfile::parse(&format!("{text}[evolution.damping]\n{k}\n")).unwrap_err();
             assert!(e.contains("no constraint damping"), "{e}");
         }
-        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("(z4c, ccz4, z4cc, bssn)"));
-        let z4c = crate::run::runfile::parse(&text.replace("scheme = \"bssn\"\n", "")).unwrap();
+        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("[evolution] formulation = \"bsn\": use \"z4c\""));
+        let z4c = crate::run::runfile::parse(&text.replace("formulation = \"bssn\"\n", "[evolution.damping]\nkappa1 = 0.02\n")).unwrap();
         let (mut tb, mut tz) = (build(&rf).unwrap(), build(&z4c).unwrap());
         let dt = rf.evolution.courant * rf.grid.spacing;
         for _ in 0..4 {
@@ -1978,7 +2006,9 @@ radius = 2.4
 
     /// The run file of the ignored test `a_single_puncture_with_bssn` (parsed by a quick test, so that it cannot rot unseen).
     const BSSN_PUNCTURE_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.6
 points = 25
@@ -1986,13 +2016,14 @@ levels = 5
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
-scheme = "bssn"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 60.0
+formulation = "bssn"
 [[observe]]
 kind = "constraints"
 every = 5.0
@@ -2002,7 +2033,7 @@ r_out = 4.0
 [[observe]]
 kind = "horizon"
 every = 10.0
-puncture = 1
+body = 1
 level = 3
 r0 = 0.9
 "#;
@@ -2036,7 +2067,7 @@ r0 = 0.9
 
     #[test]
     fn refuses_a_horizon_search_that_does_not_fit() {
-        let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"horizon\"\npuncture = 1\nr0 = 0.7\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.05, 0.05, 0.05]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"horizon\"\nevery = 1.0\nbody = 1\nr0 = 0.7\n";
         let err = validate(&crate::run::runfile::parse(text).unwrap()).unwrap_err();
         assert!(err.contains("lower r0"), "{err}");
         assert!(validate(&crate::run::runfile::parse(&text.replace("r0 = 0.7", "r0 = 0.55")).unwrap()).is_ok());
@@ -2044,7 +2075,7 @@ r0 = 0.9
 
     #[test]
     fn refuses_a_puncture_on_a_grid_point() {
-        let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
         let err = build(&crate::run::runfile::parse(text).unwrap()).err().unwrap();
         assert!(err.contains("lies on a grid point"), "{err}");
     }
@@ -2054,7 +2085,7 @@ r0 = 0.9
     #[test]
     fn spectral_puncture_data_on_every_level() {
         let text = |solver: &str| {
-            format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n{solver}\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n")
+            format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n{solver}\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n")
         };
         let fd = build(&crate::run::runfile::parse(&text("")).unwrap()).unwrap();
         let sp = build(&crate::run::runfile::parse(&text("solver = \"spectral\"\nn_a = 24\nn_b = 24\nn_phi = 8")).unwrap()).unwrap();
@@ -2072,17 +2103,16 @@ r0 = 0.9
     /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
     /// `kind = "punctures"` with the same finite differences up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
     /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
-    /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `roemer check` describes the data.
+    /// Ω × r; with `[gauge] initial` the gauge is the usual one. `roemer check` describes the data.
     #[test]
     fn xcts_black_holes_on_every_level() {
         use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI};
-        let body = "[[initial_data.black_hole]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.black_hole]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n";
-        let text = |kind: &str, extra: &str| format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"{kind}\"\n{extra}\n{}", body.replace("black_hole", if kind == "xcts" { "black_hole" } else { "puncture" }));
-        let rf = crate::run::runfile::parse(&text("xcts", "omega = [0.0, 0.0, 0.02]")).unwrap();
+        let text = |kind: &str, extra: &str, gauge: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"{kind}\"\n{extra}\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[gauge]\neta = 2.0\n{gauge}[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n");
+        let rf = crate::run::runfile::parse(&text("xcts", "omega = [0.0, 0.0, 0.02]", "")).unwrap();
         assert!(describe(&rf).contains("extended conformal thin sandwich") && describe(&rf).contains("2 black hole(s)"), "{}", describe(&rf));
         assert_eq!(rf.initial_data.puncture_positions().len(), 2);
         let xc = build(&rf).unwrap();
-        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite-difference\"")).unwrap()).unwrap();
+        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite_difference\"", "")).unwrap()).unwrap();
         let st = xc.levels[0][0].grid.raw().len() / 25usize.pow(3);
         for (l, (a, b)) in xc.levels.iter().zip(&by.levels).enumerate() {
             let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());
@@ -2105,24 +2135,24 @@ r0 = 0.9
             assert!(amin > 0.0 && amax < 1.0 && dshift < 1e-12, "level {l}: α {amin} … {amax}, shift {dshift:e}");
         }
         // the standard gauge: pre-collapsed lapse, zero shift
-        let std = build(&crate::run::runfile::parse(&text("xcts", "initial_gauge = \"standard\"").replace("[evolution]", "[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]")).unwrap()).unwrap();
+        let std = build(&crate::run::runfile::parse(&text("xcts", "", "initial = \"pre_collapsed\"\n")).unwrap()).unwrap();
         let r = std.levels[1][0].grid.raw();
         assert!(r.chunks(st).all(|x| (x[Z_ALPHA] - x[Z_CHI].sqrt()).abs() < 1e-14 && x[Z_BETA..Z_BETA + 3].iter().all(|b| *b == 0.0)));
         // errors
-        let bad = |from: &str, to: &str| crate::run::runfile::parse(&text("xcts", "").replacen(from, to, 1)).unwrap_err();
+        let bad = |from: &str, to: &str| crate::run::runfile::parse(&text("xcts", "", "").replacen(from, to, 1)).unwrap_err();
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
-        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
-        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
-        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.puncture 1] mass"));
-        assert!(crate::run::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
+        assert!(bad("eta = 2.0", "eta = 2.0\ninitial = \"zero\"").contains("[gauge] initial"));
+        assert!(bad("[gauge]", "[[initial_data.star]]\nrho_c = 1e-3\n[gauge]").contains("system = \"fluid\""));
+        assert!(bad("bare_mass = 0.5", "bare_mass = 0.0").contains("[[initial_data.puncture 1]] bare_mass"));
+        assert!(crate::run::runfile::parse(&text("xcts", "", "").replace("[[initial_data.puncture]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
     }
 
     /// `kind = "xcts"` with a star: the spacetime solved with the TOV star as matter equals the TOV solution
     /// to truncation error, and the star evolves like the `tov` one.
     #[test]
     fn a_star_from_xcts() {
-        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\nr_out = 6.0\n";
-        let tov = xcts.replace("kind = \"xcts\"\n[initial_data.star]", "kind = \"tov\"");
+        let xcts = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\nr_out = 6.0\n";
+        let tov = xcts.replace("kind = \"xcts\"\n[[initial_data.star]]", "kind = \"tov\"");
         let (rx, rt) = (crate::run::runfile::parse(xcts).unwrap(), crate::run::runfile::parse(&tov).unwrap());
         assert!(rx.initial_data.is_star() && describe(&rx).contains("TOV star"));
         let (bx, bt) = (build(&rx).unwrap(), build(&rt).unwrap());
@@ -2141,7 +2171,7 @@ r0 = 0.9
         assert!(o.attr("star").unwrap().contains("XCTS"));
         std::fs::remove_dir_all(&base).ok();
         // cowling is allowed with a star, refinement is not
-        assert!(crate::run::runfile::parse(&xcts.replace("t_end = 1.0", "t_end = 1.0\ncowling = true")).is_ok());
+        assert!(crate::run::runfile::parse(&xcts.replace("t_end = 1.0", "t_end = 1.0\ncowling = true").replace("eta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "")).is_ok());
         assert!(crate::run::runfile::parse(&xcts.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
     }
 }

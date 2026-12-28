@@ -1,5 +1,5 @@
 // Cosmology on the GPU (roadmap 7g): periodic boundaries by ghost points, the radiation fluid p = rho/3 and the
-// cosmological lapse, written line by line from numerical_relativity::cosmology (fluid.rs, CosmoEvolver::rhs_of) so
+// cosmological lapse, written line by line from roemer_core::cosmology (fluid.rs, CosmoEvolver::rhs_of) so
 // that every value agrees bit for bit (no fused multiply-add; sqrt is correctly rounded on both sides).
 //
 // Layout: field-major on the padded box of np = n + 2*CG points per side (CG = 3 ghost layers), point index

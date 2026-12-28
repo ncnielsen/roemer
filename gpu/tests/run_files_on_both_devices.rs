@@ -10,10 +10,10 @@
 mod equality;
 
 use equality::*;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::spacetime::gh;
-use numerical_relativity::spacetime::sgb;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::spacetime::gh;
+use roemer_core::spacetime::sgb;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -22,7 +22,7 @@ use std::sync::Arc;
 const STOP: usize = 3;
 
 fn no_device(test: &str) -> bool {
-    let none = !numerical_relativity_gpu::gpu_available();
+    let none = !roemer_gpu::gpu_available();
     if none {
         println!("{test} skipped: no GPU device");
     }
@@ -50,13 +50,13 @@ impl gh::run::GhStepper for CountingStepper {
 
 impl gh::run::GhDevice for Counting {
     fn stepper(&self, tree: &gh::tree::GhTree, params: &gh::GhParams, eps_ko: f64) -> Result<Box<dyn gh::run::GhStepper>, String> {
-        Ok(Box::new(CountingStepper(numerical_relativity_gpu::gh::GhGpu.stepper(tree, params, eps_ko)?, self.0.clone())))
+        Ok(Box::new(CountingStepper(roemer_gpu::gh::GhGpu.stepper(tree, params, eps_ko)?, self.0.clone())))
     }
 }
 
 impl sgb::run::SgbDevice for Counting {
     fn stepper(&self, tree: &gh::tree::GhTree, kernel: &sgb::grid::SgbKernel, eps_ko: f64) -> Result<Box<dyn gh::run::GhStepper>, String> {
-        Ok(Box::new(CountingStepper(numerical_relativity_gpu::sgb::SgbGpu.stepper(tree, kernel, eps_ko)?, self.0.clone())))
+        Ok(Box::new(CountingStepper(roemer_gpu::sgb::SgbGpu.stepper(tree, kernel, eps_ko)?, self.0.clone())))
     }
 }
 
@@ -66,17 +66,18 @@ fn start(text: &str, dir: &Path, stop: Option<usize>) -> (usize, Vec<String>) {
     let steps = Arc::new(AtomicUsize::new(0));
     let mut log = Vec::new();
     let say = &mut |l: &str| log.push(l.to_string());
+    let opts = RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop);
     if sgb::runfile::is_sgb(text) {
-        sgb::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+        sgb::run::run(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), &opts, say).unwrap();
     } else {
-        gh::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+        gh::run::run(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), &opts, say).unwrap();
     }
     (steps.load(Ordering::Relaxed), log)
 }
 
 /// `text` straight on the processor and on the GPU, and stopped on one after [`STOP`] of the [`STEPS`] steps and resumed on the other: the
 /// four end the same. Returns the processor's run and its state at the stop.
-fn both_devices(tag: &str, text: &str) -> (Ended, Vec<numerical_relativity::run::checkpoint::Section>) {
+fn both_devices(tag: &str, text: &str) -> (Ended, Vec<roemer_core::run::checkpoint::Section>) {
     let base = scratch(tag);
     let gpu_text = on_gpu(text);
     let (cpu, gpu) = ((text, 0), (gpu_text.as_str(), 1));
@@ -162,7 +163,7 @@ fn common_file(tag: &str, cpu: &str, gpu: &[(&str, String)], stop: usize, serial
     let base = scratch(tag);
     let go = |text: &str, dir: &Path, stop: Option<usize>| -> Vec<String> {
         let rf = parse(text).unwrap();
-        let opts: RunOptions = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+        let opts: RunOptions = roemer_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
         let run = || {
             let mut log = Vec::new();
             run_with(&rf, NAME, dir, &[], &opts, |l| log.push(l.to_string())).unwrap();
@@ -195,7 +196,7 @@ fn common_file(tag: &str, cpu: &str, gpu: &[(&str, String)], stop: usize, serial
                     }
                     let log = go(then, &dir, None);
                     let e = Ended::read(&dir);
-                    assert_eq!(first.is_some(), e.output.attr(numerical_relativity::run::RESUMED_BY).is_some(), "{name}: resumed");
+                    assert_eq!(first.is_some(), e.output.attr(roemer_core::run::RESUMED_BY).is_some(), "{name}: resumed");
                     assert_eq!(first.is_some(), log.iter().any(|l| l.contains(&format!("resuming at step {stop} "))), "{name}: {log:?}");
                     (e, log)
                 })
@@ -219,16 +220,28 @@ fn xcts_star_run_file() {
     if no_device("XCTS star run file") {
         return;
     }
-    let text = r#"format = 3
+    let text = r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.64
 points = 33
 [initial_data]
 kind = "xcts"
-[initial_data.star]
+[[initial_data.star]]
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 0.96
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]
@@ -248,14 +261,14 @@ r_out = 6.0
 /// The `[device]` keys of a run with RAM expansion (the one place where these tests name them).
 fn ram_expansion(budget_bytes: Option<u64>) -> String {
     let budget = budget_bytes.map_or(String::new(), |b| format!("memory_budget_gb = {:?}\n", b as f64 / 1e9));
-    format!("ram_expansion = \"auto\"\n{budget}")
+    format!("ram_expansion = true\n{budget}")
 }
 
 /// A leaking hot star on two levels, coupled to Z4c: without RAM expansion, with it and every box on the card, and with every box in
 /// host memory.
 #[test]
 fn leakage_with_ram_expansion() {
-    use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
+    use roemer_core::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
     if no_device("leakage with RAM expansion") {
         return;
     }
@@ -288,7 +301,9 @@ fn a_branch_that_begins_to_track_a_star() {
         return;
     }
     let base = scratch("begin_to_track");
-    let text = r#"format = 3
+    let text = r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.5
 points = 17
@@ -299,6 +314,12 @@ kind = "stars"
 rho_c = 1.28e-3
 position = [-1.0, 0.0, 0.0]
 velocity = [0.4, 0.0, 0.0]
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 1.5
 cowling = true
@@ -309,7 +330,7 @@ kind = "fluid"
 every = 0.375
 "#;
     let longer = text.replace("t_end = 1.5", "t_end = 2.25") + "[[observe]]\nkind = \"track\"\nevery = 0.375\n";
-    let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9);
+    let opts = roemer_gpu::gpu_options().checkpoint_minutes(1e9);
     let tracks = [("cpu", text.to_string()), ("gpu", on_gpu(text))].map(|(device, first)| {
         let (a, b) = (base.join(device), base.join(format!("{device}_continued")));
         run_with(&parse(&first).unwrap(), NAME, &a, &[], &opts, |_| {}).unwrap();

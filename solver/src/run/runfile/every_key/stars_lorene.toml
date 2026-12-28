@@ -1,5 +1,7 @@
 # stars from LORENE, with a table: read as far as the table's file, which is not there
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 2.0
 points = 65
@@ -11,5 +13,13 @@ file = "no-such-file.values"
 position = [-15.0, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.0, 0.0, 0.0]
+[fluid.eos]
+kind = "from_data"  # the default of 0.16, written out
+[fluid.atmosphere]
+rho_atm = 1e-10  # the default of 0.16, written out
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

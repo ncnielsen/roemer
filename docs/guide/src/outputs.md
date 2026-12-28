@@ -37,7 +37,7 @@ since the row before (the first row: zeros). The terms are explained in [Neutron
 | `t` | Time |
 | `rest_mass` | The rest mass Σ D h³ over the composite grid (the `fluid` observer's `rest_mass`) |
 | `change` | Its change since the row before |
-| `outflow` | Rest mass that left through the faces of level 0's active region (negative: entered) |
+| `outflow` | Rest mass that left through the faces of level 1's active region (negative: entered) |
 | `regrid` | Rest mass added when boxes moved, merged or were rebuilt |
 | `<path>_cells` | Cells where the path acted, for each path: `covered`, `strong_field`, `excised`, `tau_nonpositive`, `reset_below`, `cold`, `cold_collapsed`, `momentum_cap`, `floor` |
 | `<path>_mass` | Rest mass the path added (negative: removed); zero for `covered`, `cold`, `cold_collapsed` and `momentum_cap` |
@@ -52,6 +52,7 @@ attribute `fluid_budget_pending` holds the counters of the last checkpoint, for 
 
 The evolution uses χ = 10⁻⁶ wherever χ is smaller. This is meant for the few points next to a black hole's puncture, where χ = ψ⁻⁴
 goes to 0. In a [cosmological run](cosmology.md) the floor is 10⁻⁶/a_ref² and follows the expansion.
+The observers divide by the same χ, except for the constraints of a periodic box, which take χ as it is.
 When a point is below the floor the log says so once, and the output has the attribute `chi_floor`: the floor, when it was first seen to act, at how many of
 the grid points at most (all boxes, their ghost points included) and when, and the smallest χ and when. A run without the
 attribute never met the floor when it was looked at: at the start, at the end and whenever an observer is due.
@@ -60,14 +61,17 @@ A few points at a puncture are normal. Many points, or any in a spacetime withou
 equations from the first time given. `roemer testbed` writes the
 same line to its provenance file.
 
-## Horizons to be careful with: the attributes `<series>_too_coarse` and `<series>_large_expansion`
+## Horizons to be careful with: the attributes `<series>_too_coarse`, `<series>_large_expansion` and `<series>_shrinks`
 
-A `horizon` observer writes every surface it finds. Two attributes, each named after the observer's series, count the rows that need care, and the log says each
+A `horizon` observer writes every surface it finds. Three attributes, each named after the observer's series, count the rows that need care, and the log says each
 once when it first happens:
 
 - **`horizon_too_coarse`:** the mean radius has fewer than 5 cells of the level the surface was read from. The mass can then be wrong by some per cent.
 - **`horizon_large_expansion`:** the expansion, which vanishes on a horizon, is still large on the surface: its largest value (the column `residual`) times 2 M_irr is
   above 0.1. Do not rely on that row's mass and spin.
+- **`horizon_shrinks`:** the irreducible mass is below 0.99 of the largest that this observer wrote before. In general relativity a black hole's area does not fall, so the run no longer
+  describes this hole: use a finer grid, and Z4c if you chose another formulation. Rows that one of the other two attributes counts are left out of the comparison. After two holes have merged, the old
+  horizon of each may shrink inside the common one. In scalar–Gauss–Bonnet gravity an area may fall, and the rule is not applied.
 
 Each holds the rule, the number of rows, the first and the last time, and the worst value with its time. To find the rows themselves, apply the rule to the columns
 `mean_radius`, `residual` and `M_irr`. An output without these attributes has no such row. [Apparent horizons](black-holes.md#apparent-horizons) says what the
@@ -108,7 +112,7 @@ relative error of 10⁻³ in the scale factor or the Hubble rate, the largest er
 ## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
-[format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
+[run file](run-files.md) writes chosen fields on the grid, every refinement box, at regular
 times, in a form ParaView and VisIt open directly (XDMF + HDF5). Here is one with every key:
 
 ```toml
@@ -137,13 +141,13 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
-- in magnetised runs (`[fluid] mhd = true`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
+- in magnetised runs (`[fluid.magnetic]`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
   (b² = b^μ b_μ of the comoving field, twice the magnetic pressure) and `divB` (the discrete ∇·B̃ of the cells, to
   check that it stays at round-off), each the mean of the eight cells about a point.
 - in boson-star and Proca-star runs, `phi_re`, `phi_im` and `abs_phi`: the complex field φ of a boson star,
   or the scalar potential Φ of a Proca star (NaN on boxes that carry no matter).
 
-Scalar–Gauss–Bonnet runs (`formulation = "sgb"`) have a `fields` observer of their own, with the same keys and files:
+Scalar–Gauss–Bonnet runs (`system = "scalar_gauss_bonnet"`) have a `fields` observer of their own, with the same keys and files:
 `phi` (the scalar) and `alpha` (the lapse of g_ab), NaN at excised points; several `fields` observers write
 `<name>_fields_1.xmf`, `<name>_fields_2.xmf`, …
 
@@ -221,7 +225,7 @@ kind = "tracers"
 every = 1.0              # output interval
 count = 1000             # placed by rest mass (or points + box_min + box_max, or positions)
 rho_min = 1e-8           # optional: only matter denser than this (default 100 × rho_atm)
-integrate_every = 1      # coarse steps per tracer step
+integrate_every_steps = 1  # steps of level 1 per tracer step
 unbound = "bernoulli"    # or "geodesic"
 ```
 

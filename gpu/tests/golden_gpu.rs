@@ -1,7 +1,7 @@
 //! The golden corpus on the GPU (0.10 step 1, P0.1; design `design_0.10_step1.md`, section 7, test 1): every case
-//! of `solver/tests/golden/mod.rs` with `[evolution] device = "gpu"` gives the processor's recorded digests (the GPU
-//! is computationally equivalent (identical to the last bit) to the processor), and every fixture checkpoint written on the processor resumes on the GPU to the
-//! straight run's digest. Without a device (and without `--features emulate`) the tests say so and pass.
+//! of `solver/tests/golden/mod.rs` with `[device] kind = "gpu"` gives the processor's recorded digests (the GPU
+//! is computationally equivalent (identical to the last bit) to the processor), and runs stopped on the processor go on on the GPU to the same
+//! digest. Without a device (and without `--features emulate`) the tests say so and pass.
 //!
 //! `cargo test --release -p roemer-gpu --features emulate --test golden_gpu`
 
@@ -10,10 +10,10 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::runner::RunOptions;
+use roemer_core::run::runner::RunOptions;
 
 fn gpu_options() -> RunOptions {
-    numerical_relativity_gpu::gpu_options()
+    roemer_gpu::gpu_options()
 }
 
 fn the_case(name: &str) -> Case {
@@ -21,7 +21,7 @@ fn the_case(name: &str) -> Case {
 }
 
 fn straight(name: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} on the GPU skipped: no GPU device");
         return;
     }
@@ -44,40 +44,54 @@ fn straight(name: &str) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A fixture written on the processor, resumed on the GPU.
-fn resumed(name: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
-        println!("{name}'s fixture on the GPU skipped: no GPU device");
+/// The case stopped before step `step` on the processor, continued on the GPU.
+fn continued(name: &str, step: usize) {
+    if !roemer_gpu::gpu_available() {
+        println!("{name} continued on the GPU skipped: no GPU device");
         return;
     }
     let c = the_case(name);
-    let dir = scratch(&format!("gpu_{name}_fixture"));
-    let d = resume_fixture(&c, &dir, &gpu_options(), true);
-    let digests = digests_of_fixture(name);
-    let (output, _, result) = recorded(&digests);
-    assert_eq!(d.result, result, "{name}: the GPU run resumed from the processor's fixture ended differently");
-    assert_eq!(d.output, output, "{name}: the GPU run resumed from the processor's fixture differs from {digests}");
+    let dir = scratch(&format!("gpu_{name}_continued"));
+    assert_eq!(run_case(&c, &dir, &RunOptions::default(), false, Some(step)).result, "completed", "{name} on the processor to step {step}");
+    let out = dir.join("out");
+    assert!(out.join(format!("checkpoints/{name}.ckpt")).exists(), "{name}: no checkpoint at step {step}");
+    let ended = in_pool(c.serial, || run_text(&text_for(&c, true), name, &out, &gpu_options().checkpoint_minutes(1e9)));
+    let d = digest_dir(&out, name, &ended);
+    let (output, files, result) = recorded(name);
+    assert_eq!(d.result, result, "{name}: the run continued on the GPU ended differently");
+    assert_eq!((d.output, d.files), (output, files), "{name}: the run continued on the GPU differs from the processor's");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 macro_rules! golden {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { straight(stringify!($name)); } )* };
 }
-macro_rules! fixture {
-    ($($test:ident => $name:ident),* $(,)?) => { $( #[test] fn $test() { resumed(stringify!($name)); } )* };
-}
 
 golden!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, tov_collapse, tov_tracers_fields, refined_tov, refined_stars, refined_collapse, branch_courant, failure_snapshot, cosmology);
-fixture!(
-    fixture_nrckpt05_vacuum => fx_vacuum,
-    fixture_nrckfl01_star => tov_tracers_fields,
-    fixture_nrckft01_refined_collapse => refined_collapse,
-    fixture_nrckft01_branch => branch_courant,
-);
+
+#[test]
+fn vacuum_from_the_processor() {
+    continued("fx_vacuum", 2);
+}
+
+#[test]
+fn a_star_from_the_processor() {
+    continued("tov_tracers_fields", 3);
+}
+
+#[test]
+fn a_collapse_from_the_processor() {
+    continued("refined_collapse", 34);
+}
+
+#[test]
+fn a_branch_from_the_processor() {
+    continued("branch_courant", 2);
+}
 
 /// `[checkpoint] keep_last` on the GPU: a run kept at t1 and continued equals the run straight through.
 fn keep_last(name: &str, t_end: &str, t1: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} keep_last on the GPU skipped: no GPU device");
         return;
     }

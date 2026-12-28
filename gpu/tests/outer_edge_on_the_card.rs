@@ -1,4 +1,4 @@
-//! Run files with `[evolution] outer_edge = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
+//! Run files with `[boundary] kind = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
 //! state at the end: every file of `solver/tests/common/outer_edge.rs` on one card, stopped on one device and resumed on the other, and where
 //! the runner has it, on two cards in small blocks; a star with RAM expansion. (Two computers: `golden_computers.rs`.) On the processor
 //! `outer_edge_runs.rs` shows that the key changes the runs.
@@ -14,12 +14,12 @@ mod outer_edge;
 
 use equality::{assert_same, on_gpu, scratch, Ended};
 use outer_edge::{files, run};
-use numerical_relativity::hydro::fluid_budget::FluidBudget;
-use numerical_relativity::run::checkpoint::Payload;
-use numerical_relativity_gpu::gpu_options;
+use roemer_core::hydro::fluid_budget::FluidBudget;
+use roemer_core::run::checkpoint::Payload;
+use roemer_gpu::gpu_options;
 
 fn no_device(test: &str) -> bool {
-    let none = !numerical_relativity_gpu::gpu_available();
+    let none = !roemer_gpu::gpu_available();
     if none {
         println!("{test} skipped: no GPU device");
     }
@@ -71,7 +71,7 @@ fn everywhere(name: &str, blocks: bool) {
         let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
         println!("{name}: {what}: {} rows and {} values of the state equal the processor's", c.rows, c.values);
     }
-    let has = numerical_relativity_gpu::device::card_count();
+    let has = roemer_gpu::device::card_count();
     if blocks && has < 2 {
         println!("{name}: two cards skipped: {has} of 2 cards");
     }
@@ -98,7 +98,7 @@ fn star_on_one_level() {
 /// A star on two levels with RAM expansion, every box in host memory between its steps.
 #[test]
 fn a_star_with_ram_expansion() {
-    use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
+    use roemer_core::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
     if no_device("a star with RAM expansion") {
         return;
     }
@@ -108,7 +108,7 @@ fn a_star_with_ram_expansion() {
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
     let dir = scratch("outer_edge_ram_expansion");
-    let text = format!("{}ram_expansion = \"auto\"\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
+    let text = format!("{}ram_expansion = true\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);
     assert!(log.iter().any(|l| l.contains("RAM expansion:") && l.contains("levels 1–2 in host memory")), "{log:?}");

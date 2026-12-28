@@ -38,7 +38,7 @@ field Check.sections: List[str] (has a default)
 field Check.warnings: List[str] (has a default)
 field Grid.adaptive: bool
 field Grid.centre: Tuple[float, float, float]
-field Grid.chains_from: Optional[int]
+field Grid.chains_first_level: Optional[int]
 field Grid.finest_spacing: float
 field Grid.follow: bool
 field Grid.levels: int

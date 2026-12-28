@@ -31,6 +31,7 @@
 
 use super::{ProcaField, P_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::{keys::Keys, table::{PROCA_DAMPING, PROCA_STAR}};
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -514,7 +515,7 @@ fn s6(i: usize, j: usize) -> usize {
     [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
 }
 fn inv3(g: &[f64; 6]) -> [f64; 6] {
-    super::pinv(g).0
+    crate::spacetime::z4c::inverse(g)
 }
 
 impl PlacedStar {
@@ -809,57 +810,26 @@ impl ProcaStarSpec {
 }
 
 /// See [`crate::initial_data::boson_star`]'s: `[initial_data] ` left out of the messages.
-fn no_prefix(e: String) -> String {
-    e.strip_prefix("[initial_data] ").map(String::from).unwrap_or(e)
-}
-
 impl ProcaStarSpec {
-    /// The `[initial_data]` table of `kind = "proca_star"` (without `kind`), its values checked: the registry's
-    /// [`crate::run::registry::InitialDataEntry`] has checked the keys and their types.
+    /// From the `[initial_data]` table of `kind = "proca_star"` (without `kind`) with `gauss` of `[evolution.damping]`.
     pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        use crate::run::runfile::{check_keys, num, vec3};
-        let list = match id.get("star") {
-            Some(toml::Value::Array(a)) if !a.is_empty() => a,
-            _ => return Err("kind = \"proca_star\" needs at least one [[initial_data.star]]".into()),
-        };
+        let id = Keys::read_with(id, "initial_data", [PROCA_STAR, PROCA_DAMPING])?;
+        let list = id.list("star");
+        if list.is_empty() {
+            return Err("kind = \"proca_star\" needs at least one [[initial_data.star]]".into());
+        }
         let mut stars = Vec::new();
-        for (i, v) in list.iter().enumerate() {
-            let sec = format!("initial_data.star {}", i + 1);
-            let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-            check_keys(t, &sec, &["central_potential", "frequency", "position", "velocity", "phase"])?;
-            let choice = match (t.contains_key("central_potential"), t.contains_key("frequency")) {
-                (true, false) => {
-                    let p = num(t, &sec, "central_potential", None)?;
-                    if !(p > 0.0) {
-                        return Err(format!("[[{sec}]] central_potential must be positive"));
-                    }
-                    StarChoice::CentralPotential(p)
-                }
-                (false, true) => {
-                    let w = num(t, &sec, "frequency", None)?;
-                    if !(w > 0.8 && w < 1.0) {
-                        return Err(format!("[[{sec}]] frequency = {w}: fundamental Proca stars have 0.81 < ω < 1 (Brito et al. 2016); use 0.814 to 0.983"));
-                    }
-                    StarChoice::Frequency(w)
-                }
-                _ => return Err(format!("[[{sec}]] give one of central_potential and frequency")),
+        for t in &list {
+            let choice = match (t.opt_num("central_potential"), t.opt_num("frequency")) {
+                (Some(p), None) => StarChoice::CentralPotential(p),
+                (None, Some(w)) => StarChoice::Frequency(w),
+                _ => return Err(t.say("give one of central_potential and frequency")),
             };
-            let st = StarSpec { choice, position: vec3(t, &sec, "position")?, velocity: vec3(t, &sec, "velocity")?, phase: num(t, &sec, "phase", Some(0.0))? };
-            if st.velocity.iter().map(|v| v * v).sum::<f64>() >= 0.81 {
-                return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
-            }
-            stars.push(st);
+            stars.push(StarSpec { choice, position: t.vec3("position"), velocity: t.vec3("velocity"), phase: t.num("phase") });
         }
-        crate::run::runfile::checks::bodies(list, "star")?;
-        let kappa = num(id, "initial_data", "kappa", Some(1.0)).map_err(no_prefix)?;
-        if !(kappa >= 0.0) {
-            return Err(format!("kappa = {kappa}: the damping rate of the Gauss constraint, κ ≥ 0"));
-        }
-        let dr = num(id, "initial_data", "dr", Some(1e-3)).map_err(no_prefix)?;
-        if !(dr > 0.0 && dr <= 0.05) {
-            return Err(format!("dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
-        }
-        Ok(ProcaStarSpec { stars, kappa, dr })
+        crate::run::runfile::checks::bodies(&list)?;
+        crate::run::runfile::checks::speeds(&list)?;
+        Ok(ProcaStarSpec { stars, kappa: id.num("gauss"), dr: id.num("dr") })
     }
 }
 

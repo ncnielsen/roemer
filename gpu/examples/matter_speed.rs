@@ -16,24 +16,24 @@
 //! One JSON line per way, as soon as it is known. The first way that runs is the one the others are compared with: every value of the
 //! state, and where the first ones differ. A cosmological run starts from the file's universe with a smooth disturbance of every field
 //! (`kind = "flrw"` is quick to make at 512³); a star run from the file's stars. A speed measurement, not physics.
-//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`numerical_relativity_gpu::multi::Copies`), noted in the results.
+//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`roemer_gpu::multi::Copies`), noted in the results.
 //! The exit code is 1 if a value differs, 2 if a way failed or did not fit.
 
-use numerical_relativity::hydro::fluid_budget::FluidBudget;
-use numerical_relativity::hydro::fluid_tree::FluidTree;
-use numerical_relativity::mesh::refinement_tree::Cube;
-use numerical_relativity::run::cards::Cards;
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::run::runfile::{parse, RunFile};
-use numerical_relativity::run::runner::{build_fluid_tree, RefinedFluidStepper};
-use numerical_relativity::spacetime::cosmology::run::{initial_state, is_cosmological, CosmologySpec};
-use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
-use numerical_relativity_gpu::multi::machine::{Layer, Machine};
-use numerical_relativity_gpu::multi::periodic::PeriodicPlan;
-use numerical_relativity_gpu::multi::run::{cosmo_stepper, fluid_stepper, measure_universe};
-use numerical_relativity_gpu::multi::{BlockedFluidTree, BlockedPeriodic, Copies, Options};
-use numerical_relativity_gpu::{device, Gpu};
+use roemer_core::hydro::fluid_budget::FluidBudget;
+use roemer_core::hydro::fluid_tree::FluidTree;
+use roemer_core::mesh::refinement_tree::Cube;
+use roemer_core::run::cards::Cards;
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::run::runfile::{parse, RunFile};
+use roemer_core::run::runner::{build_fluid_tree, RefinedFluidStepper};
+use roemer_core::spacetime::cosmology::run::{initial_state, is_cosmological, CosmologySpec};
+use roemer_core::spacetime::cosmology::{CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
+use roemer_gpu::multi::machine::{Layer, Machine};
+use roemer_gpu::multi::periodic::PeriodicPlan;
+use roemer_gpu::multi::run::{cosmo_stepper, fluid_stepper, measure_universe};
+use roemer_gpu::multi::{BlockedFluidTree, BlockedPeriodic, Copies, Options};
+use roemer_gpu::{device, Gpu};
 use std::io::Write;
 use std::time::Instant;
 
@@ -365,7 +365,7 @@ fn run() -> Res<i32> {
     let cards = (0..most).map(Gpu::open).collect::<Res<Vec<_>>>()?;
     // (of the universe's own equations, with the shift that `disturbed` gives it; the planner knows no star)
     let numbers = match &start {
-        Start::Universe(ev) => Some(measure_universe(&Cards { which: numerical_relativity::run::cards::Which::Count(most), ..Cards::default() }, &ev.params, ev.eps_ko, false)?.0),
+        Start::Universe(ev) => Some(measure_universe(&Cards { which: roemer_core::run::cards::Which::Count(most), ..Cards::default() }, &ev.params, ev.eps_ko, false)?.0),
         Start::Stars(_) => None,
     };
     let mut reference: Option<(Way, State)> = None;

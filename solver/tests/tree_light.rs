@@ -7,11 +7,11 @@
 //! grid to t = 14) and the convergence on two spacings:
 //! `cargo test --release -p roemer-core --test tree_light -- --ignored --nocapture`
 
-use numerical_relativity::spacetime::matter::Maxwell;
-use numerical_relativity::mesh::refinement::nested_cubes;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z_B, Z_E};
+use roemer_core::spacetime::matter::Maxwell;
+use roemer_core::mesh::refinement::nested_cubes;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z_B, Z_E};
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
@@ -111,7 +111,7 @@ fn run(p: Packet, n: usize, h0: f64, levels: usize, t_end: f64, every: f64) -> V
     let mut tree = RefinedTree::new(RefinedTree::layout_with_matter(layout, Arc::new(Maxwell))).unwrap();
     tree.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
     tree.fill_em(|x| p.fields(0.0, x));
-    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::spacetime::z4c::Shift::gamma_driver(2.0));
+    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(roemer_core::spacetime::z4c::Shift::gamma_driver(2.0));
     let (u_exact, j_exact) = p.energy_and_spin();
     let dt = 0.25 * h0;
     let (steps, each) = ((t_end / dt).round() as usize, (every / dt).round() as usize);

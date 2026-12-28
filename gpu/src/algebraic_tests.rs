@@ -2,10 +2,10 @@
 use super::*;
 use crate::cosmology::GpuPeriodic;
 use crate::{gpu_available, GpuRefined, RamExpansionZ4c, Storage};
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::run::simulation::{CpuZ4c, Evolver, Integrator};
-use numerical_relativity::spacetime::z4c::{Formulation, Z4C_FIELDS, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::run::simulation::{CpuZ4c, Evolver, Integrator};
+use roemer_core::spacetime::z4c::{Formulation, Z4C_FIELDS, Z_GT};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 fn on(f: Formulation) -> Z4cParams {
     Z4cParams::default().with_formulation(f).with_impose_algebraic_constraints(true)

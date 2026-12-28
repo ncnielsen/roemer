@@ -8,16 +8,17 @@ mod damping;
 mod dissipation_weight;
 mod join_order;
 mod outer_edge;
+mod step_list;
 
 use super::cuts::Cuts;
 use super::*;
 use crate::z4c_tests::{em_grid, test_grid};
 use crate::{gpu_available, GpuRefinedTree, GpuZ4c};
-use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefineCriterion, RefinedTree, RegridSettings};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::spacetime::matter::{Matter, Maxwell};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement_tree::{FollowTarget, RefineCriterion, RefinedTree, RegridSettings};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::spacetime::matter::{Matter, Maxwell};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 const N: usize = 33;
@@ -31,7 +32,7 @@ pub(super) fn differing(a: &[f64], b: &[f64]) -> usize {
 }
 
 /// The cards 0..k, if the machine has them.
-pub(super) fn open(k: usize) -> Option<Vec<Gpu>> {
+pub(crate) fn open(k: usize) -> Option<Vec<Gpu>> {
     let cards = (0..k).map(Gpu::open).collect::<Result<Vec<_>, _>>();
     if let Err(e) = &cards {
         println!("skipped on {k} cards: {e}");
@@ -53,7 +54,7 @@ fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTr
 
 /// The saved set for k cards, whatever computer they are in: tests of values need no measurement.
 pub(super) fn saved(k: usize) -> machine::Layer {
-    use numerical_relativity::run::machine::Between;
+    use roemer_core::run::machine::Between;
     let mut set = machine::Machine::of_saved(22, k).as_set();
     set.links = vec![(Between::Computers, [Some(100.0), Some(0.3)]), (Between::Cards, [Some(40.0), Some(15.0)])];
     machine::Layer::new("a saved set", set)
@@ -163,7 +164,7 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
     let run = |left_out| blocked(&g, 2, options, 2, left_out);
     let Some(good) = run(LeftOut::Nothing) else { return };
     let emulated = cfg!(all(feature = "emulate", not(feature = "hip")));
-    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent, LeftOut::Arrival, LeftOut::BorderEarly] } else { &[LeftOut::Message] };
+    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent, LeftOut::Arrival] } else { &[LeftOut::Message] };
     for &l in left {
         let bad = run(l).unwrap();
         let (d, nan) = (differing(&good, &bad), bad.iter().filter(|v| v.is_nan()).count());
@@ -321,7 +322,7 @@ fn what_is_wrong_between_levels_is_noticed() {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
     use LeftOut::*;
-    for left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction] {
+    for left_out in [Nothing, PatchesExchanged] {
         let mut out = two_chains(None);
         let Some(mut b) = blocked_tree(&out, 2, about(8, 0)) else { return };
         b.left_out = left_out;
@@ -355,7 +356,7 @@ fn small_chains(x: f64) -> RefinedTree {
     t
 }
 
-const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None };
+const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None, equations: None };
 
 /// Cards, and whether blocks are computed in pieces, for the whole matrices.
 const PIECES: [(usize, Option<bool>); 4] = [(2, Some(true)), (3, Some(true)), (3, Some(false)), (4, None)];
@@ -691,7 +692,7 @@ fn inner_pieces_need_no_other_card() {
     let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
-            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
+            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true), equations: None };
             let plan = LevelPlan::new(boxes(n, count), refined, &options, &machine::Machine::of_saved(22, cards));
             let (mut inner, mut all) = (0, 0);
             for (b, s) in plan.spots.iter().enumerate() {
@@ -780,7 +781,7 @@ pub(super) fn r1(merged: bool) -> RefinedTree {
 
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
-    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+    let level = |l: &Vec<roemer_core::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
     let boxes: Vec<Vec<layout::BoxAt>> = t.levels.iter().map(level).collect();
     planner::plan(&boxes, &Options { block_points, ..Options::default() }, &machine::Machine::of_saved(22, cards), t.levels[0][0].grid.radpower().is_some()).unwrap().levels
 }

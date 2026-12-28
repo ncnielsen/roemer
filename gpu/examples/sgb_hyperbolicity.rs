@@ -8,9 +8,9 @@
 //! The environment variable SGB_LAMBDA sets another λ (0: the gauge alone).
 //!
 //! Prints t and the norm of each successive difference over its value at t = 0.
-use numerical_relativity::spacetime::gh::GhGrid;
-use numerical_relativity::spacetime::sgb::equations::MghParams;
-use numerical_relativity::spacetime::sgb::grid::{self, SgbKernel, DPHI, G, NF, PHI, Q};
+use roemer_core::spacetime::gh::GhGrid;
+use roemer_core::spacetime::sgb::equations::MghParams;
+use roemer_core::spacetime::sgb::grid::{self, SgbKernel, DPHI, G, NF, PHI, Q};
 
 const OUT: usize = 50; // samples per unit of time
 
@@ -36,7 +36,7 @@ fn evolve(n: usize, n0: usize, noise: f64, k: &SgbKernel, eps: f64, t_end: f64, 
     }
     let per = (4 * n).div_ceil(OUT); // time step at most h/4
     let dt = 1.0 / (OUT * per) as f64;
-    let mut gpu = if cpu { None } else { Some(numerical_relativity_gpu::sgb::grid(&g, k, eps).expect("the GPU")) };
+    let mut gpu = if cpu { None } else { Some(roemer_gpu::sgb::grid(&g, k, eps).expect("the GPU")) };
     let pick = |g: &GhGrid| -> Vec<f64> {
         let m = n / n0;
         (0..n0 * n0).flat_map(|p| (0..10).map(move |c| (p, c))).map(|(p, c)| g.raw()[((p / n0) * m * n + (p % n0) * m) * NF + Q + c]).collect()

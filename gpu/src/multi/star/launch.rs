@@ -8,11 +8,10 @@ use super::super::tree::{place, spoil};
 use super::super::{err, Card, LeftOut};
 use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FIELD, FLAGS, FLUID, READ, DEPTHS, FLOWING, RADIATION, RECOVERIES, SPECIES, STATES, WRITE};
 use crate::device::PushKernelArg;
-use crate::fluid_tree::NF;
 use crate::refine_tree::band_weights;
 use crate::{blocks, BAND};
-use numerical_relativity::hydro::mhd::OuterPotential;
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::mhd::OuterPotential;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 /// `fc_ghosts`' modes: minmod slopes, MC slopes, the parent's value.
 const MINMOD: i32 = 0;
@@ -129,7 +128,7 @@ impl On<'_> {
         let (nc, h, o, p, f, card) = (self.nc(), self.bx.h, self.bx.origin, self.p, self.f, self.card);
         let (s, w) = (&card.gpu.stream, &mut *self.w);
         let (ncells, ghost, tab) = (b.cells.points(), p.ghost as i32, p.tab());
-        for v in [&mut b.z[WRITE[k]], &mut b.u[WRITE[k]], &mut b.dye[WRITE[k]], &mut w.faces, &mut w.k, &mut w.faces_ye, &mut w.k_ye, &mut w.cs] {
+        for v in [&mut b.z[WRITE[k]], &mut b.u[WRITE[k]], &mut b.dye[WRITE[k]], &mut w.faces, &mut w.k, &mut w.faces_ye, &mut w.k_ye, &mut w.cs, &mut w.stress] {
             // what a launch leaves out is NaN in emulation
             spoil(card, &mut v.as_view_mut());
         }
@@ -277,23 +276,24 @@ impl On<'_> {
 
     /// The spacetime's part of stage k, at the points of the block that the box does not take from its parent.
     fn spacetime(&mut self, b: &mut Block, k: usize, c: (f64, f64, f64)) -> Result<(), String> {
-        let (nc, h, p, f, s, src) = (self.nc(), self.bx.h, self.p, self.f, &self.card.gpu.stream, Z4C_FIELDS as i32);
+        let (nc, h, p, f, s) = (self.nc(), self.bx.h, self.p, self.f, &self.card.gpu.stream);
         let points = b.points();
         let mut l = s.launch_builder(&f.stress_points);
-        l.arg(&self.w.cs).arg(&mut b.z[READ[k]]).arg(&nc);
+        l.arg(&self.w.cs).arg(&mut self.w.stress).arg(&nc);
         brick!(l, b.at_cells);
-        l.arg(&src);
         unsafe { l.launch(blocks(points)) }.map_err(err)?;
         let (start, x, out) = of_stage(&mut b.z, k);
-        let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, NF as i32, (p.newrad && !self.refined) as i32);
+        let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, Z4C_FIELDS as i32, (p.newrad && !self.refined) as i32);
         stage::reads_what_is_stored(&b.spot.stored, &b.region, self.bx.n, newrad != 0)?;
-        let stage::Equations { flags: gauge, numbers, eps_ko, .. } = &p.equations;
-        let mut l = s.launch_builder(&f.stage);
-        l.arg(x).arg(start).arg(x).arg(out).arg(&b.w);
+        let stage::Equations { params, eps_ko } = &p.equations;
+        let numbers = crate::kernel_numbers(params);
+        let stage = self.card.stages.get("star_block_stage", params, *eps_ko, Z4C_FIELDS)?;
+        let mut l = s.launch_builder(&stage);
+        l.arg(x).arg(&self.w.stress).arg(start).arg(x).arg(out).arg(&b.w);
         brick!(l, b.at_region);
         l.arg(&n).arg(&band).arg(&nf).arg(&h).arg(eps_ko);
         l.arg(&numbers[0]).arg(&numbers[1]).arg(&numbers[2]).arg(&numbers[3]);
-        l.arg(&gauge[0]).arg(&gauge[1]).arg(&gauge[2]).arg(&newrad).arg(&c.0).arg(&c.1).arg(&c.2);
+        l.arg(&newrad).arg(&c.0).arg(&c.1).arg(&c.2);
         unsafe { l.launch(blocks(b.region.points())) }.map(|_| ()).map_err(err)
     }
 

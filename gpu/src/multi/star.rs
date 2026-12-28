@@ -23,18 +23,19 @@ use super::route::{self, Copy, List, Mail, Post, Slots};
 use super::tree::{spoil, FromParent};
 use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
-use crate::fluid::{failed_point, kernel_source, SourceFields};
-use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, NF, VMSZ, VSZ};
+use crate::fluid::{failed_point, kernel_source, STRESS};
+use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, VMSZ, VSZ};
 use crate::leakage::LEAKAGE_SRC;
 use crate::m1::M1_SRC;
-use crate::{newrad_weights, Gpu, GpuMatter};
+use crate::{newrad_weights, Gpu};
 use launch::{at, On, Stage, MC};
-use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_cells::{CellFluid, Prolongation};
-use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
-use numerical_relativity::hydro::m1::ClosureKind;
-use numerical_relativity::hydro::mhd::MhdParams;
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
+use roemer_core::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
+use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
+use roemer_core::hydro::m1::ClosureKind;
+use roemer_core::hydro::mhd::MhdParams;
+use roemer_core::run::residency::FluidPhysics;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
 use plan::{cells, Matter, StarPlan, Upward};
 use ring::Ring;
@@ -188,6 +189,21 @@ struct Corrected {
 }
 
 impl Block {
+    /// Where an array of the fluid's state lies.
+    fn kept(&self, k: Kept) -> &CudaSlice<f64> {
+        match k {
+            Kept::U => &self.u[0],
+            Kept::Q => &self.q,
+            Kept::Mag => &self.mag[0],
+            Kept::Dye => &self.dye[0],
+            Kept::Ye => &self.ye,
+            Kept::Temp => &self.lt,
+            Kept::Tau => &self.neutrinos.tau[0],
+            Kept::Rad => &self.neutrinos.rad[0],
+            Kept::Chi => &self.neutrinos.chi,
+        }
+    }
+
     fn points(&self) -> usize {
         self.spot.stored.points()
     }
@@ -202,6 +218,8 @@ struct Work {
     faces_ye: CudaSlice<f64>,
     k_ye: CudaSlice<f64>,
     cs: CudaSlice<f64>,
+    /// The stress-energy at the points of the block that calculates, at the places of its spacetime.
+    stress: CudaSlice<f64>,
     code: CudaSlice<i32>,
     dm: CudaSlice<f64>,
     /// `fluid_cells.cu`'s FP_ values.
@@ -250,7 +268,7 @@ struct Room {
 }
 
 kernel_set! {
-    /// A card's kernels of the fluid, and its stage of the spacetime.
+    /// A card's kernels of the fluid.
     struct Kernels {
         lin = "fluid_lin",
         vertex = "fc_vertex",
@@ -273,7 +291,6 @@ kernel_set! {
         eos_set_table = "eos_set_table",
     }
     extra {
-        stage: CudaFunction,
         field: Option<FieldKernels>,
         neutrinos: Option<NeutrinoKernels>,
     }
@@ -355,6 +372,11 @@ impl Problem {
         if self.table { cells } else { 1 }
     }
 
+    /// The arrays of the fluid's state in this run.
+    fn kept(&self) -> Vec<Kept> {
+        FluidPhysics { mhd: self.field.is_some(), table: self.table, leakage: self.leakage.is_some(), m1: self.m1.is_some(), ..Default::default() }.kept()
+    }
+
     fn neutrinos(&self) -> bool {
         self.leakage.is_some() || self.m1.is_some()
     }
@@ -399,7 +421,7 @@ struct Level {
 /// error.
 struct Failure {
     when: Vec<usize>,
-    error: numerical_relativity::Error,
+    error: roemer_core::Error,
     /// No box that one card steps before the one that failed can still fail: the step stops here, as on one card.
     first: bool,
 }
@@ -435,7 +457,7 @@ pub struct BlockedFluidTree {
 
 /// The spacetime's kernels of a star, for [`super::blocks_source`].
 pub(crate) fn z4c_source() -> String {
-    format!("{}\n{}", crate::z4c_source(&SourceFields.cuda_source(), NF - Z4C_FIELDS), include_str!("star.cu"))
+    format!("{}\n{}", crate::star_z4c_source(), include_str!("star.cu"))
 }
 
 /// The work of a cell with matter beyond that of a point, in points, by which the cards' shares are cut. 0: not measured on a real card
@@ -480,7 +502,7 @@ impl BlockedFluidTree {
 
     #[cfg(test)]
     fn alike(cards: usize) -> Option<Layer> {
-        (cards > 0).then(|| Layer::new("cards alike", Machine::of_saved(NF, cards).as_set()))
+        (cards > 0).then(|| Layer::new("cards alike", Machine::of_saved(Z4C_FIELDS, cards).as_set()))
     }
 
     /// The same with some numbers of the machine `given` (the others are measured).
@@ -498,10 +520,10 @@ impl BlockedFluidTree {
         let neutrinos = ft.leakage.is_some() || ft.m1.is_some();
         let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }].concat();
         for gpu in cards {
-            let (card, stage) = Card::with(gpu, &z4c, &["star_block_stage"])?;
+            let card = Card::new(gpu, &z4c)?;
             let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos), &names)?;
             let field = f.mhd.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
-            let k = Kernels::load(&of_fluid, stage.get("star_block_stage")?, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
+            let k = Kernels::load(&of_fluid, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
             crate::eos::set_eos(&card.gpu, &k.eos_set, &f.eos)?;
             tables.push(crate::eos::set_table(&card.gpu, &k.eos_set_table, &f.eos)?);
             all.push(card);
@@ -509,7 +531,7 @@ impl BlockedFluidTree {
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
         let cards = Card::together(0, all, Copies::asked()?);
-        let machine = measure::machine(&cards, &names, NF, given, None)?;
+        let machine = measure::machine(&cards, &names, Z4C_FIELDS, &stage::Equations::new(&ft.params, ft.eps_ko), given, None)?;
         let problem = Problem {
             ghost: f.ghost(),
             gamma: f.eos.gamma_arg(),
@@ -677,7 +699,8 @@ impl BlockedFluidTree {
                 k: zeros(FLUID * r.cells)?,
                 faces_ye: zeros(self.problem.ye(3 * r.cells))?,
                 k_ye: zeros(self.problem.ye(r.cells))?,
-                cs: zeros((NF - Z4C_FIELDS) * r.cells)?,
+                cs: zeros(STRESS * r.cells)?,
+                stress: zeros(if self.problem.fixed { 1 } else { STRESS * r.points })?,
                 code: card.indices(&vec![0; r.cells], WHAT)?,
                 dm: zeros(r.cells)?,
                 fp: zeros(17)?,
@@ -730,10 +753,18 @@ impl BlockedFluidTree {
         let (p, card, stored, own) = (&self.problem, &self.cards[spot.card], cells(&spot.stored), plan.own_cells(spot));
         let (f, node) = (&ft.fluids[l][spot.bx], &ft.tree.levels[l][spot.bx]);
         let (n, nc, points, ncells) = (node.grid.n(), f.nc, spot.stored.points(), stored.points());
-        let of_cells = |v: &[[f64; FLUID]]| stored.iter().flat_map(|i| v[whole(i, nc)]).collect::<Vec<f64>>();
-        fn on_cells<const N: usize>(v: &[[f64; N]], nc: usize, cells: &Brick) -> Vec<f64> {
-            cells.iter().flat_map(|i| v[whole(i, nc)]).collect()
-        }
+        // an array of the fluid's state on the block's cells (points); one value for physics the run does not have
+        let given = |k: Kept| {
+            let v = match (p.kept().contains(&k), k) {
+                (false, _) => vec![0.0],
+                (true, Kept::Mag) => field_on_brick(f.kept(k), n, &spot.stored),
+                (true, _) => {
+                    let (v, per_cell) = (f.kept(k), k.values(n) / nc.pow(3));
+                    stored.iter().flat_map(|i| &v[per_cell * whole(i, nc)..][..per_cell]).copied().collect()
+                }
+            };
+            card.numbers(&v, WHAT)
+        };
         let mask = |m: &[bool]| stored.iter().map(|i| (!m.is_empty() && m[whole(i, nc)]) as i32).collect::<Vec<i32>>();
         let mut list = Slots::default();
         for (face, axis, i) in outer_faces(nc, p.ghost).filter(|x| l == 0 && own.contains(x.2)) {
@@ -741,12 +772,11 @@ impl BlockedFluidTree {
             list.slot.push(outer_at.len() as i32);
             outer_at.push(face);
         }
-        let of_ye = |v: &[f64]| if p.table { stored.iter().map(|i| v[whole(i, nc)]).collect::<Vec<f64>>() } else { vec![0.0] };
         let later = |len: usize| card.zeros(if p.fixed { 1 } else { len }, WHAT);
-        let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, NF)) } else { None };
+        let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, Z4C_FIELDS)) } else { None };
         let before = match before {
             Some(z) => card.numbers(&z, WHAT)?,
-            None => later(NF * points)?,
+            None => later(Z4C_FIELDS * points)?,
         };
         let weights = node.grid.radpower().filter(|_| l == 0).map(|power| newrad_weights(n, node.grid.h(), power));
         let register = |on: bool| (on && p.reflux).then(|| Ok::<_, String>(Fluxes([card.zeros(3 * FLUID * ncells, WHAT)?, card.zeros(p.ye(3 * ncells), WHAT)?, card.zeros(p.with_radiation(3 * RADIATION * ncells), WHAT)?]))).transpose();
@@ -759,14 +789,14 @@ impl BlockedFluidTree {
             at_cells: at(&stored, &own),
             at_points: at(&spot.stored, &spot.own),
             at_region: at(&spot.stored, &region),
-            z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, NF), WHAT)?, before, later(NF * points)?],
-            u: [card.numbers(&of_cells(&f.u), WHAT)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
-            q: card.numbers(&of_cells(&f.q), WHAT)?,
+            z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, Z4C_FIELDS), WHAT)?, before, later(Z4C_FIELDS * points)?],
+            u: [given(Kept::U)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
+            q: given(Kept::Q)?,
             met: card.zeros(MSZ * ncells, WHAT)?,
-            dye: [card.numbers(&of_ye(&f.dye), WHAT)?, card.zeros(p.ye(ncells), WHAT)?, card.zeros(p.ye(ncells), WHAT)?],
-            ye: card.numbers(&of_ye(&f.ye), WHAT)?,
-            lt: card.numbers(&of_ye(&f.temp), WHAT)?,
-            mag: [card.numbers(&if p.field.is_some() { field_on_brick(&f.mag, n, &spot.stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
+            dye: [given(Kept::Dye)?, card.zeros(p.ye(ncells), WHAT)?, card.zeros(p.ye(ncells), WHAT)?],
+            ye: given(Kept::Ye)?,
+            lt: given(Kept::Temp)?,
+            mag: [given(Kept::Mag)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
             vm: card.zeros(p.with_field(VMSZ * points), WHAT)?,
             cov: card.indices(&mask(&ft.covered_mask(l, spot.bx)), WHAT)?,
             comp: card.indices(&mask(&ft.composite_mask(l, spot.bx)), WHAT)?,
@@ -777,9 +807,9 @@ impl BlockedFluidTree {
             up_flux: register(l > 0)?,
             band: None,
             neutrinos: Neutrinos {
-                tau: [card.numbers(&if p.leakage.is_some() { on_cells(&f.tau, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_depths(DEPTHS * ncells), WHAT)?],
-                rad: [card.numbers(&if p.m1.is_some() { on_cells(&f.rad, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_radiation(RADIATION * ncells), WHAT)?],
-                chi: card.numbers(&if p.m1.is_some() { on_cells(&f.chi, nc, &stored) } else { vec![0.0] }, WHAT)?,
+                tau: [given(Kept::Tau)?, card.zeros(p.with_depths(DEPTHS * ncells), WHAT)?],
+                rad: [given(Kept::Rad)?, card.zeros(p.with_radiation(RADIATION * ncells), WHAT)?],
+                chi: given(Kept::Chi)?,
                 co: card.zeros(p.with_radiation(COEFFICIENTS * ncells), WHAT)?,
             },
             ghosts: None,
@@ -1007,7 +1037,7 @@ impl BlockedFluidTree {
     /// One step of the coarsest level by `dt`, as `FluidTree::step`. A failed recovery stops the step at once if no box that one card steps
     /// earlier can still fail; else the step is completed and the failure that one card meets first is reported (what the blocks then
     /// hold is not what one card holds, whose other boxes have not stepped on).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         self.failure = None;
         self.ring.next_step();
         self.advance(0, dt, 0.0, 0.0, &mut Vec::new())?;
@@ -1277,7 +1307,7 @@ impl BlockedFluidTree {
         if let Some(cell) = flags.iter().find_map(|f| failed_point(f[FLAGS - 1])) {
             let when = self.when(l, i, closing, halves);
             if self.failure.as_ref().is_none_or(|f| when < f.when) {
-                self.failure = Some(Failure { when, error: numerical_relativity::Error::in_box(l, i, self.message(l, i, cell)?), first: self.is_first(l, i) });
+                self.failure = Some(Failure { when, error: roemer_core::Error::in_box(l, i, self.message(l, i, cell)?), first: self.is_first(l, i) });
             }
         }
         let level = &mut self.levels[l];
@@ -1376,33 +1406,21 @@ impl BlockedFluidTree {
             }
             for b in &level.blocks {
                 let read = |v: &CudaSlice<f64>| self.cards[b.spot.card].gpu.stream.clone_dtoh(v).map_err(err);
-                let (u, q, f) = (read(&b.u[0])?, read(&b.q)?, &mut ft.fluids[l][b.spot.bx]);
-                if self.problem.field.is_some() {
-                    let (mag, points, n) = (read(&b.mag[0])?, b.points(), f.nc + 1);
-                    for i in b.spot.own.iter() {
-                        let (p, at) = (whole(i, n), b.spot.stored.index(i));
-                        (0..FIELD).for_each(|k| f.mag[k * n.pow(3) + p] = mag[k * points + at]);
+                let f = &mut ft.fluids[l][b.spot.bx];
+                for k in self.problem.kept() {
+                    let (from, n) = (read(b.kept(k))?, f.nc + 1);
+                    if k == Kept::Mag {
+                        for i in b.spot.own.iter() {
+                            let (p, at) = (whole(i, n), b.spot.stored.index(i));
+                            (0..FIELD).for_each(|c| f.mag[c * n.pow(3) + p] = from[c * b.points() + at]);
+                        }
+                    } else {
+                        let (nc, per_cell) = (f.nc, k.values(n) / f.nc.pow(3));
+                        let to = f.kept_mut(k);
+                        for i in b.own.iter() {
+                            to[per_cell * whole(i, nc)..][..per_cell].copy_from_slice(&from[per_cell * b.cells.index(i)..][..per_cell]);
+                        }
                     }
-                }
-                if self.problem.table {
-                    let (dye, ye, lt) = (read(&b.dye[0])?, read(&b.ye)?, read(&b.lt)?);
-                    for i in b.own.iter() {
-                        let (p, at) = (whole(i, f.nc), b.cells.index(i));
-                        (f.dye[p], f.ye[p], f.temp[p]) = (dye[at], ye[at], lt[at]);
-                    }
-                }
-                let neutrinos = &b.neutrinos;
-                if self.problem.leakage.is_some() {
-                    own_values(b, &read(&neutrinos.tau[0])?, &mut f.tau);
-                }
-                if self.problem.m1.is_some() {
-                    own_values(b, &read(&neutrinos.rad[0])?, &mut f.rad);
-                    own_values(b, &read(&neutrinos.chi)?, &mut f.chi);
-                }
-                for i in b.own.iter() {
-                    let (p, at) = (whole(i, f.nc), FLUID * b.cells.index(i));
-                    f.u[p].copy_from_slice(&u[at..at + FLUID]);
-                    f.q[p].copy_from_slice(&q[at..at + FLUID]);
                 }
             }
             if self.problem.neutrinos() || self.problem.field.is_some() {
@@ -1470,19 +1488,6 @@ fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool) -> String {
         _ => cells,
     };
     format!("#define FLUID_BLOCKS\n{}\n{cells}\n{}", kernel_source(), include_str!("star_fluid.cu"))
-}
-
-/// The own cells of a block's array (N values per cell) into its box's.
-fn own_values<const N: usize>(b: &Block, from: &[f64], to: &mut [[f64; N]]) {
-    let nc = b_side(to.len());
-    for i in b.own.iter() {
-        to[whole(i, nc)].copy_from_slice(&from[N * b.cells.index(i)..][..N]);
-    }
-}
-
-/// Cells per side of a box of so many.
-fn b_side(cells: usize) -> usize {
-    (cells as f64).cbrt().round() as usize
 }
 
 /// The state of box (l, i) before its last step, which its children keep as their time history; None if they have none.

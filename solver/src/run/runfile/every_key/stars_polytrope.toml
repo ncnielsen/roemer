@@ -1,14 +1,25 @@
 # a star of kind "stars" with its own polytrope
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 2.0
 points = 33
 levels = 2
 [initial_data]
 kind = "stars"
-gamma = 2.0
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
+position = [0.0, 0.0, 0.0]  # the default of 0.16, written out
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10  # the default of 0.16, written out
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

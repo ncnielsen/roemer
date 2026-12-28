@@ -1,8 +1,8 @@
-use crate::{gpu_available, verify_matter, GpuZ4c, Storage};
-use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use crate::{gpu_available, rhs_on_both, GpuZ4c, Storage};
+use roemer_core::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 /// A boosted boson star of `potential` and amplitude `a`, off centre and with a phase, on a grid of n points (spacing
@@ -31,8 +31,8 @@ fn gpu_complex_scalar_rhs_matches_cpu() {
     }
     for (pot, a) in potentials() {
         let g = star_grid(pot, a, 21, 0.6);
-        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
-            let (d, s) = verify_matter(&ComplexScalarField::new(pot), &g, &p, 0.1).unwrap();
+        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(roemer_core::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
+            let (d, s) = rhs_on_both(&g, &p, 0.1);
             println!("GF26 {} ({label}): max |CPU − GPU| right-hand side = {d:.1e} (scale {s:.2e})", pot.name());
             assert_eq!(d, 0.0, "{} ({label}): the GPU right-hand side differs from the processor's", pot.name());
         }
@@ -61,39 +61,46 @@ fn gpu_complex_scalar_evolution_matches_cpu() {
         let mut out = vec![0.0; g.raw().len()];
         gz.download_state(&mut out).unwrap();
         let nd = g.raw().iter().zip(&out).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
-        let n_charge = numerical_relativity::fields::complex_scalar::noether_charge(&g);
+        let n_charge = roemer_core::fields::complex_scalar::noether_charge(&g);
         println!("GF27 {}: {steps} RK4 steps, {nd} of {} values differ (N = {n_charge:.6})", pot.name(), out.len());
         assert_eq!(nd, 0, "{}: the GPU evolution differs from the processor's", pot.name());
     }
 }
 
-/// GR28: a boson-star run file on refined boxes (two levels, `device = "gpu"`) writes series computationally equivalent to the
+/// GR28: a boson-star run file on refined boxes (two levels, `[device] kind = "gpu"`) writes series computationally equivalent to the
 /// processor's (the boson number, central amplitude, constraints and ADM mass), also when stopped and
 /// resumed on the GPU.
 #[test]
 fn gpu_boson_star_run_file_matches_cpu() {
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
     if !gpu_available() {
         println!("GR28 skipped: no GPU device");
         return;
     }
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 0.8
 points = 21
 levels = 2
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 [[initial_data.star]]
 central_amplitude = 0.07
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -103,11 +110,11 @@ every = 0.4
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 6.0
+radius = 4.5
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_boson_{}", std::process::id()));
-    let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
+    let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+    let gpu_rf = roemer_core::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
     run_with(&cpu_rf, "bs", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

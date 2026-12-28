@@ -13,16 +13,19 @@
 //! - **window**: while the box and its children advance (the states before and after its step, which its children's
 //!   ghost cells read, the flux registers; the cells' metric of the evolving spacetime, which lives from the end of
 //!   the box's step to its primitives after its children's restriction);
-//! - **scratch**: during its own step only (the Runge–Kutta work arrays), lent from a pool shared by every box;
+//! - **scratch**: during its own step only (the Runge–Kutta work arrays), lent to the box that steps;
 //! - **fixed**: small buffers that stay on the card whatever the tier (the masks of covered cells, interpolation
 //!   stencils, NewRad weights).
 //!
-//! Without it every buffer of every box is allocated for the whole run. With RAM expansion (`[device] ram_expansion = "auto"`)
+//! Without RAM expansion every other buffer of every box is allocated for the whole run, and the work arrays once, for the largest box ([`lent`]);
+//! only the leakage's second array of optical depths stays with each box, since it changes places with the first. With RAM expansion (`[device] ram_expansion = true`)
 //! the scratch and the windows come from one pool, so they exist once per level instead of once per box, and the
 //! planner keeps the boxes that step most often on the card: the finest level first (level l steps 2^(L−l) times
 //! per coarse step), then the next coarser, as long as the estimate fits the budget. The others live in pinned host
 //! memory and are copied in for their steps, for their children's band filling and for the restriction into them;
 //! the coarse boxes step least often, so they cost the least to stream.
+
+use crate::hydro::fluid_cells::Kept;
 
 /// The bytes of one box, by how long they live (see the module notes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,7 +34,7 @@ pub struct BoxBytes {
     pub window: u64,
     pub scratch: u64,
     pub fixed: u64,
-    /// What the box takes on the card without RAM expansion (every buffer allocated for the whole run).
+    /// What the box takes on the card without RAM expansion: every buffer but the work arrays it is lent ([`lent`]).
     pub without_expansion: u64,
     /// Its children (for the streaming estimate, [`Plan::to_card`]) and its parent's earlier state (part of
     /// `persistent`), set by [`fluid_bytes`].
@@ -46,8 +49,9 @@ fn stencil_bytes(n: usize) -> u64 {
     3 * n as u64 * 4 + 12 * n as u64 * F64
 }
 
-/// Fields of a refined fluid box's spacetime on the GPU: Z4c's 22 and the fluid's 11 stress-energy fields.
-const FLUID_NF: u64 = 33;
+/// Fields of a refined fluid box's spacetime on the GPU, and the values of the stress-energy at a point.
+const FIELDS: u64 = crate::spacetime::z4c::Z4C_FIELDS as u64;
+const STRESS: u64 = 11;
 /// Metric values per cell (fluid.cu's MSZ), vertex quantities per point (fluid_cells.cu's VSZ), the magnetic
 /// field's vertex metric per point (mhd.cu's VMSZ) and face data per cell and axis (FDSZ).
 const MSZ: u64 = 53;
@@ -64,7 +68,7 @@ pub struct FluidPhysics {
     pub cowling: bool,
     /// Flux registers at the level interfaces.
     pub reflux: bool,
-    /// The magnetic field (`[fluid] mhd = true`).
+    /// The magnetic field (`[fluid.magnetic]`).
     pub mhd: bool,
     /// A tabulated equation of state (the fluid carries D Y_e).
     pub table: bool,
@@ -72,6 +76,15 @@ pub struct FluidPhysics {
     pub leakage: bool,
     /// M1 neutrino transport (`[neutrinos] scheme = "m1"`).
     pub m1: bool,
+}
+
+impl FluidPhysics {
+    /// The arrays of a box's fluid that are its state.
+    pub fn kept(&self) -> Vec<Kept> {
+        let mut all = Kept::of_matter(self.mhd, self.table);
+        all.extend(Kept::of_neutrinos(self.leakage, self.m1));
+        all
+    }
 }
 
 /// A box of a refined fluid run on the GPU (`GpuFluidTree`): n points per side (n − 1 cells), its parent's points per
@@ -84,26 +97,27 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
     let space = !ph.cowling;
     let (kids, up) = (has_kids as u64, (refined && ph.reflux) as u64);
     let own = (has_kids && ph.reflux) as u64;
-    let older = if space { parent_n.map_or(0, |q| FLUID_NF * (q * q * q) as u64) } else { 0 };
+    let older = if space { parent_n.map_or(0, |q| FIELDS * (q * q * q) as u64) } else { 0 };
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
     // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
     let metric = MSZ * c + mhd * VMSZ * p;
-    let persistent = sp * FLUID_NF * p + older + 10 * c + tab * 3 * c + leak * 6 * c + m1 * 18 * c + mhd * 4 * p + if space { 0 } else { metric };
-    let window = kids * (sp * 2 * FLUID_NF * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
+    let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
+    let window = kids * (sp * 2 * FIELDS * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
         + own * (15 * c + tab * 3 * c + m1 * 45 * c)
         + up * (15 * c + tab * 3 * c + m1 * 45 * c)
         + if space { metric } else { 0 };
     // the spacetime's right-hand side and its two Runge–Kutta states, the fluid's, D Y_e's and the vector potential's,
     // the leakage's second buffer of optical depths
-    let scratch = sp * 3 * FLUID_NF * p + 10 * c + tab * 2 * c + mhd * 8 * p + leak * 6 * c;
+    let depths = leak * 6 * c;
+    let scratch = sp * 3 * FIELDS * p + 10 * c + tab * 2 * c + mhd * 8 * p + depths;
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
-    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + scratch + fixed, children: 0, older: older * F64 }
+    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + depths * F64 + fixed, children: 0, older: older * F64 }
 }
 
 /// The work arrays a refined fluid run shares between its boxes, sized for the largest box (n points per side): the
-/// fluid's rates, the face fluxes, the vertex quantities, the cells' stress-energy, D and ρ, the budget's arrays;
+/// fluid's rates, the face fluxes, the vertex quantities, the cells' stress-energy (and unless the spacetime is fixed the points'), D and ρ, the budget's arrays;
 /// with a table D Y_e's rates and fluxes, with leakage the opacities, with M1 the closures, coefficients, fluxes and
 /// substep states, with the field its face and cell fields, face data, gauge scalar and rates.
 pub fn fluid_shared(n: usize, ph: &FluidPhysics) -> u64 {
@@ -112,7 +126,7 @@ pub fn fluid_shared(n: usize, ph: &FluidPhysics) -> u64 {
     let c = nc * nc * nc;
     let (tab, leak, m1, mhd) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64);
     // (the per-cell path of the budget is a 4-byte integer: half a double)
-    let doubles = (5 + 15 + 11 + 2 + 1) * c + VSZ * p + 2 * PATHS * nc * nc + 2 * PATHS * nc;
+    let doubles = (5 + 15 + STRESS + 2 + 1) * c + (VSZ + if ph.cowling { 0 } else { STRESS }) * p + 2 * PATHS * nc * nc + 2 * PATHS * nc;
     let extra = tab * 4 * c + leak * 6 * c + m1 * (42 + 15 + 45 + 15 + 15) * c + mhd * (3 * p + 3 * c + 3 * FDSZ * c + p + 4 * p);
     (doubles + extra) * F64 + 4 * c
 }
@@ -146,9 +160,14 @@ pub fn fluid_bytes(layout: &Layout, ph: &FluidPhysics) -> (Vec<Vec<BoxBytes>>, u
     (boxes, fluid_shared(largest, ph))
 }
 
-/// The card's memory without RAM expansion: every box's buffers and the shared work arrays.
+/// The work arrays that a box gets for its step without RAM expansion: one set, for the largest box.
+pub fn lent(boxes: &[Vec<BoxBytes>]) -> u64 {
+    boxes.iter().flatten().map(|b| b.persistent + b.window + b.scratch + b.fixed - b.without_expansion).max().unwrap_or(0)
+}
+
+/// The card's memory without RAM expansion: every box's buffers, the one set of arrays lent to them and the shared work arrays.
 pub fn bytes_without_expansion(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
-    shared + boxes.iter().flatten().map(|b| b.without_expansion).sum::<u64>()
+    shared + lent(boxes) + boxes.iter().flatten().map(|b| b.without_expansion).sum::<u64>()
 }
 
 /// The driver's context and the compiled modules on the card, which no allocation of the program shows: about
@@ -295,7 +314,7 @@ pub fn plan(boxes: &[Vec<BoxBytes>], shared: u64, budget: u64) -> Plan {
 /// How a run uses the card's memory (`[device] ram_expansion`, `memory_budget_gb`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GpuMemory {
-    /// `ram_expansion = "auto"`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
+    /// `ram_expansion = true`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
     /// in host memory.
     pub ram_expansion: bool,
     /// `memory_budget_gb`: the budget in bytes instead of the card's free memory less a margin (for tests, or to
@@ -342,10 +361,10 @@ mod tests {
         let (start, s0) = fluid_bytes(&frontier(false), &FRONTIER);
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
-        // the allocations at the start (16.03 GB with the table's 0.33 GB) and after the merger
-        assert!((gb(bytes_without_expansion(&start, s0)) - 15.70).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
+        // the allocations at the start (12.49 GB with the table's 0.33 GB) and after the merger
+        assert!((gb(bytes_without_expansion(&start, s0)) - 12.16).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
         let without_expansion = bytes_without_expansion(&boxes, shared);
-        assert!((gb(without_expansion) - 23.00).abs() < 0.01, "{}", gb(without_expansion));
+        assert!((gb(without_expansion) - 18.68).abs() < 0.01, "{}", gb(without_expansion));
         // pooled, every box on the card: about 20.3 GB, within a 24 GB card's budget (its free memory less 1 GB)
         let all = plan(&boxes, shared, 23_000_000_000);
         assert!(all.all_resident() && gb(all.device_bytes) < 20.5, "{}", all.describe());

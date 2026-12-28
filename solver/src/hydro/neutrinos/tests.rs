@@ -74,10 +74,11 @@ fn fermi_integrals_against_quadrature() {
 
 /// Ruffert, Janka & Schäfer 1996 (A&A 311, 532), appendices A and B, written out term by term as printed (with
 /// the library's exp and powers, the constants spelt out again), with NRPyLeakage's choices where the paper leaves
-/// one (bremsstrahlung, the guards of Y_np and Y_pn, D = 6): returns κ_j (cm⁻¹, [νe, ν̄e, νx] × j), the free and
+/// one (bremsstrahlung, D = 6); Y_np and Y_pn are `both` where given, else as the solver's default has them, which departs
+/// from A13 and A14 (one factor and its guards): returns κ_j (cm⁻¹, [νe, ν̄e, νx] × j), the free and
 /// the effective rates R, Q per species.
 #[allow(clippy::type_complexity)]
-fn ruffert(rho: f64, t: f64, ye: f64, c: &[f64; NC], tau: &[f64; 6]) -> ([f64; 6], [f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
+pub(super) fn ruffert(rho: f64, t: f64, ye: f64, c: &[f64; NC], tau: &[f64; 6], both: Option<[f64; 2]>) -> ([f64; 6], [f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
     let pi = std::f64::consts::PI;
     let (sigma0, alpha, me, hc, na, c_light, alpha_s) = (1.76e-44, 1.25, 0.51099895, 1.23984198e-10, 6.02214076e23, 2.99792458e10, 1.0 / 137.036);
     let cv = 0.5 + 2.0 * 0.23;
@@ -105,7 +106,7 @@ fn ruffert(rho: f64, t: f64, ye: f64, c: &[f64; NC], tau: &[f64; 6]) -> ([f64; 6
     let eta_e = mu_e / t;
     let eta_eq = (mu_e - (mu_n - mu_p)) / t; // A5
     let eta = [eta_eq * (1.0 - (-tau[0]).exp()), -eta_eq * (1.0 - (-tau[1]).exp()), 0.0]; // A2–A4
-    // A13–A14 with the nucleons' degeneracies without rest masses: η_p − η_n = −(μ̂ − Q)/T (A3 keeps Q apart)
+    // A13–A14 with the nucleons' degeneracies without rest masses: η_p − η_n = −(μ̂ − Q)/T (A5 keeps Q apart)
     let q = 1.2935;
     let ehat = (-(mu_n - mu_p - q) / t).exp();
     let mut y_np = if ye < 0.5 { (2.0 * ye - 1.0) / (ehat - 1.0) } else { 1.0 - ye }; // A13
@@ -115,6 +116,9 @@ fn ruffert(rho: f64, t: f64, ye: f64, c: &[f64; NC], tau: &[f64; 6]) -> ([f64; 6
     }
     if y_pn.is_nan() || y_pn < 0.0 || y_pn > ye {
         y_pn = ye;
+    }
+    if let Some(y) = both {
+        [y_np, y_pn] = y;
     }
     let a_rho = na * rho;
     let y_nn = (1.0 - ye) / (1.0 + 2.0 / 3.0 * (mu_n / t).max(0.0)); // A8
@@ -187,7 +191,7 @@ fn rates_match_the_published_formulas() {
                     let rho = rho_cgs / DENSITY_UNIT_CGS;
                     let c = composition(rho, t, ye);
                     let r = cell_rates(&p, rho, crate::hydro::eos::ln(t), ye, &c, &tau, false);
-                    let (k, rf, qf, re, qe) = ruffert(rho_cgs, t, ye, &c, &tau);
+                    let (k, rf, qf, re, qe) = ruffert(rho_cgs, t, ye, &c, &tau, None);
                     let rel = |a: f64, b: f64| if a == b { 0.0 } else { ((a - b) / b.abs().max(1e-300)).abs() };
                     for j in 0..6 {
                         worst = worst.max(rel(r.kappa[j] / LENGTH_UNIT_CGS, k[j]));
@@ -398,7 +402,7 @@ fn an_optically_thin_gas_cools_as_the_one_zone_equations() {
 /// A hot sphere at rest (ρ = 1.6 × 10⁻⁴ (1 − (r/0.6)²) above the atmosphere, T = 8 MeV, Y_e in β-equilibrium of the
 /// composition at each cell's ρ and T) in flat space, Cowling, on one level (h = 0.1) or two (a box of h = 0.05 at
 /// (0.2, 0, 0) across the surface).
-fn hot_sphere(levels: usize, leakage: Option<Leakage>) -> FluidTree {
+pub(super) fn hot_sphere(levels: usize, leakage: Option<Leakage>) -> FluidTree {
     let prim = |x: [f64; 3]| -> Prim5 {
         let r2 = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 0.36;
         let rho = 1.6e-4 * (1.0 - r2);
@@ -446,6 +450,10 @@ fn zero_rates_give_the_run_without_neutrinos() {
 /// step is halved).
 #[test]
 fn energy_and_lepton_number_lost_equal_what_the_neutrinos_carry() {
+    lost_equals_carried(Leakage::default());
+}
+
+pub(super) fn lost_equals_carried(lk: Leakage) {
     let l3 = LENGTH_UNIT_CGS * LENGTH_UNIT_CGS * LENGTH_UNIT_CGS;
     let e_code = TIME_UNIT_CGS / (DENSITY_UNIT_CGS * C_CGS * C_CGS * l3);
     let n_code = M_U_CGS * TIME_UNIT_CGS / (DENSITY_UNIT_CGS * l3);
@@ -465,7 +473,7 @@ fn energy_and_lepton_number_lost_equal_what_the_neutrinos_carry() {
     };
     let run = |steps: usize| {
         let (be, by) = base(steps);
-        let mut ft = hot_sphere(2, Some(Leakage::default()));
+        let mut ft = hot_sphere(2, Some(lk));
         let (e0, y0) = (ft.total(4), ft.total_ye());
         let dt = t_end / steps as f64;
         let (mut ie, mut iy) = (0.0, 0.0);
@@ -502,11 +510,12 @@ fn energy_and_lepton_number_lost_equal_what_the_neutrinos_carry() {
 /// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p roemer-core --lib
 /// leakage_with_a_real_table -- --ignored --nocapture`): a hot neutron star, the 1.5 M_sun TOV star of the table's
 /// cold slice (8 × 10¹⁴ g/cm³) heated to T = 10 MeV (Y_e of the cold slice) above 10¹⁰ g/cm³, on one level (h = 0.6)
-/// and on two (h = 0.6, 0.3): its optical depths (converged), luminosities and mean energies. Checks: the
-/// luminosities of the two grids agree within 25 % (the city-block paths and the surface's resolution), the
-/// interior is opaque (τ_νe > 10 at the centre), and the mean energies lie between 2T and 4T (thermal neutrinos of
-/// small degeneracy have ⟨E⟩ = T F₃/F₂ ≈ 3.15 T; the star is isothermal, so there is no hierarchy of
-/// neutrinosphere temperatures to test).
+/// and on two (h = 0.6, 0.3). These grids do not resolve the layer that the neutrinos leave, about 0.15 thick: the luminosities
+/// are far below their limit for zero spacing (ν_e at h = 0.6: 13 % of it) and those of the two grids need not agree. That they converge is
+/// `star_tests`' matter (`verification/neutrino-leakage-convergence/`). Checks, of what a coarse grid can show: the interior is opaque
+/// (τ_νe > 10 at the centre); the mean energies lie between 2T and 4T (thermal neutrinos of small degeneracy have
+/// ⟨E⟩ = T F₃/F₂ ≈ 3.15 T); and the coarse cells outside the fine box, where the star sticks out of it, emit the same on both grids
+/// (its cold surface is bound, with τ < 0, and must survive the averaging of the fine level).
 #[test]
 #[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path"]
 fn leakage_with_a_real_table() {
@@ -537,7 +546,7 @@ fn leakage_with_a_real_table() {
             r.kappa[5] / LENGTH_UNIT_CGS
         );
     }
-    let mut lums = Vec::new();
+    let (mut lums, mut outside) = (Vec::new(), Vec::new());
     for levels in [1, 2] {
         let boxes = if levels == 1 { vec![vec![(41, 0.6, [0.0; 3])]] } else { vec![vec![(41, 0.6, [0.0; 3])], vec![(41, 0.3, [0.0; 3])]] };
         let mut tree = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
@@ -574,9 +583,21 @@ fn leakage_with_a_real_table() {
         );
         assert!(tau_c[0] > 10.0);
         lums.push(l);
+        let em: Vec<_> = ft.fluids.iter().map(|lv| emission(&lv[0], &p)).collect();
+        outside.push([0, 1, 2].map(|k| {
+            ft.composite_sum_at(|l, i, q, vol| {
+                let far = ft.fluids[l][i].centre_of(q).iter().any(|x| x.abs() > 5.5);
+                if far { em[l][q][k] * vol } else { 0.0 }
+            })
+        }));
+        println!("  outside the fine box: L = {:.5e} {:.5e} {:.5e} erg/s", outside.last().unwrap()[0], outside.last().unwrap()[1], outside.last().unwrap()[2]);
+        // the same star with both nucleons' final states blocked, for the record
+        ft.enable_leakage(Leakage { both_nucleons: true, ..Default::default() }).unwrap();
+        let b = ft.luminosities(false);
+        println!("  both nucleons blocked, over the above: L {:.4} {:.4} {:.4}, number {:.4} {:.4} {:.4}; net lepton number carried off (N_nue - N_anue) {:.4e} -> {:.4e} 1/s", b[0] / l[0], b[1] / l[1], b[2] / l[2], b[3] / l[3], b[4] / l[4], b[5] / l[5], l[3] - l[4], b[3] - b[4]);
     }
     for k in 0..3 {
-        assert!((lums[1][k] / lums[0][k] - 1.0).abs() < 0.25, "species {k}: {} vs {}", lums[0][k], lums[1][k]);
+        assert!(outside[0][k] > 0.3 * lums[0][k] && (outside[1][k] / outside[0][k] - 1.0).abs() < 1e-5, "species {k}, outside the fine box: {} vs {}", outside[0][k], outside[1][k]);
     }
     for l in &lums {
         for k in 0..3 {

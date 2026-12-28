@@ -1,6 +1,6 @@
-//! `numerical_relativity._core`: the compiled part of the Python interface.
+//! `roemer._core`: the compiled part of the Python interface.
 //!
-//! The Python package `numerical_relativity` (python/python/numerical_relativity/) wraps these functions in a
+//! The Python package `roemer` (python/python/roemer/) wraps these functions in a
 //! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `extensions` and typed exceptions. This
 //! module keeps to plain values (strings, dicts, NumPy arrays). Its errors are one exception, `_core.CoreError`, with
 //! the arguments `(kind, message)`; the package raises the exception class of `kind` (`"run_file"`: RunFileError,
@@ -11,17 +11,17 @@
 //! Run files are read with the registry of the built-in pieces and the built-in extensions'
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and
 //! `[neutrinos]` parse from Python as from the program.
-use numerical_relativity::Error;
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_with};
-use numerical_relativity::analysis::waveforms::analyse;
+use roemer_core::Error;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_in, FORMAT};
+use roemer_core::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 create_exception!(_core, CoreError, PyException, "An error of the compiled core: args (kind, message).");
@@ -56,7 +56,7 @@ pub fn with_kind(e: Error) -> Failure {
     (kind_of(&e), e.to_string())
 }
 
-/// The pieces of format-3 run files: the built-in ones and those of the extensions built in (made once).
+/// The pieces of run files: the built-in ones and those of the extensions built in (made once).
 pub fn registry() -> Result<Arc<Registry>, Error> {
     static R: OnceLock<Result<Arc<Registry>, Error>> = OnceLock::new();
     R.get_or_init(|| Registry::with(&roemer::cli::builtin_extensions()).map(Arc::new)).clone()
@@ -74,20 +74,21 @@ pub struct GridInfo {
     pub periodic: bool,
     pub follow: bool,
     pub adaptive: bool,
-    pub chains_from: Option<usize>,
+    /// The first level with one box per body; the coarsest is level 1.
+    pub chains_first_level: Option<usize>,
 }
 
 /// What `check` finds in a run file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckInfo {
-    /// "format 3" or "format 2" (the run file's), or the name of the extension that reads the file.
+    /// "format 4", or the name of the extension that reads the file.
     pub format: String,
-    /// The initial data's `kind` (format 2).
+    /// The initial data's `kind` (not of an extension's file).
     pub kind: Option<String>,
-    /// The description `roemer check` prints (after "NAME: format 2: ").
+    /// The description `roemer check` prints (after "NAME: format 4: ").
     pub description: String,
     pub grid: Option<GridInfo>,
-    /// The processor memory the run needs, in GB (format 2).
+    /// The processor memory the run needs, in GB (not of an extension's file).
     pub memory_gb: Option<f64>,
     /// The memory this machine has available, in GB (Linux).
     pub available_gb: Option<f64>,
@@ -97,7 +98,7 @@ pub struct CheckInfo {
     /// The extensions' tables the file has (`[neutrinos]`, …).
     pub sections: Vec<String>,
     pub warnings: Vec<String>,
-    /// Notes of the reader (older key names read as the newer ones).
+    /// Which defaults and repaired faults are newer than the file's `defaults`, and which of its files are not here.
     pub notes: Vec<String>,
     /// Whether the boxes' layout was checked (not when the run needs more memory than the machine has).
     pub layout_checked: bool,
@@ -118,13 +119,13 @@ fn initial_data_kind(text: &str) -> Option<String> {
     t.get("initial_data")?.as_table()?.get("kind")?.as_str().map(str::to_string)
 }
 
-/// What `roemer check` reports for one run file's text, as a structure: parsed with [`registry`], described, the
+/// What `roemer check` reports for one run file's text, as a structure (the file's paths count from `folder`): parsed with [`registry`], described, the
 /// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `why_no_gpu` is
-/// asked only for a file that says `device = "gpu"`.
-pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
+/// asked only for a file that says `[device] kind = "gpu"`.
+pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
-        let rf = parse_with(text, &reg).map_err(with_kind)?;
+        let rf = parse_in(text, folder, &reg).map_err(with_kind)?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
         let mut warnings: Vec<String> = rf.warnings().iter().map(|w| w.trim_start_matches("warning: ").to_string()).collect();
@@ -144,7 +145,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
         }
         let g = &rf.grid;
         return Ok(CheckInfo {
-            format: format!("format {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(numerical_relativity::run::runfile::FORMAT)),
+            format: format!("format {FORMAT}"),
             kind: initial_data_kind(text),
             description: reg.describe(&rf),
             grid: Some(GridInfo {
@@ -156,7 +157,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
                 periodic: g.periodic,
                 follow: g.follow.is_some(),
                 adaptive: g.adaptive.is_some(),
-                chains_from: g.chains_from,
+                chains_first_level: g.chains_from.map(|l| l + 1),
             }),
             memory_gb: Some(need),
             available_gb: available,
@@ -164,13 +165,13 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
             observers: rf.observe.iter().map(|o| o.kind.clone()).collect(),
             sections: rf.sections.keys().cloned().collect(),
             warnings,
-            notes: notes(text),
+            notes: notes(text, folder, &reg),
             layout_checked: fits,
             data_checked: fits && data,
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
+    match roemer_core::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
         Some(p) => {
             let d = p.check(name, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))?;
             Ok(CheckInfo {
@@ -189,17 +190,13 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
                 data_checked: false,
             })
         }
-        None => Err(("run_file", not_format_2(text))),
+        None => Err(("run_file", roemer::cli::not_a_run_file(text))),
     }
 }
 
-/// The text `roemer check` prints for the file: "format 3: …" (or "format 2: …") or "EXTENSION: …".
+/// The text `roemer check` prints for the file: "format 4: …" or "EXTENSION: …".
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
-    check_info(text, name, false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
-}
-
-fn not_format_2(text: &str) -> String {
-    format!("not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}", roemer::cli::older_format(text))
+    check_info(text, name, Path::new(""), false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
 /// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
@@ -256,12 +253,12 @@ fn gpu_present() -> bool {
     roemer::cli::gpu_usable()
 }
 
-/// Check a run file's text (`name` is used in extension messages): a dict of [`CheckInfo`]'s fields, `grid` a dict
+/// Check a run file's text (`name` is used in extension messages; `folder`: where its paths count from): a dict of [`CheckInfo`]'s fields, `grid` a dict
 /// or None. Raises CoreError(kind, message).
 #[pyfunction]
-#[pyo3(signature = (text, name, data))]
-fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResult<Bound<'py, PyDict>> {
-    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
+#[pyo3(signature = (text, name, folder, data))]
+fn check<'py>(py: Python<'py>, text: String, name: String, folder: PathBuf, data: bool) -> PyResult<Bound<'py, PyDict>> {
+    let c = py.detach(|| check_info(&text, &name, &folder, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
     let d = PyDict::new(py);
     d.set_item("format", &c.format)?;
     d.set_item("kind", &c.kind)?;
@@ -277,7 +274,7 @@ fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResu
             gd.set_item("periodic", g.periodic)?;
             gd.set_item("follow", g.follow)?;
             gd.set_item("adaptive", g.adaptive)?;
-            gd.set_item("chains_from", g.chains_from)?;
+            gd.set_item("chains_first_level", g.chains_first_level)?;
             d.set_item("grid", gd)?;
         }
         None => d.set_item("grid", py.None())?,
@@ -297,8 +294,8 @@ fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResu
 /// Marks the unwinding that stops a run when the progress callback raised (KeyboardInterrupt included).
 struct Stop;
 
-/// Read and check a run file's text for `run`: format 3 (or 2), parsed with [`registry`] and validated.
-pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), Failure> {
+/// Read and check a run file's text for `run` (its paths count from `folder`): parsed with [`registry`] and validated.
+pub fn run_file_of(text: &str, name: &str, folder: &Path) -> Result<(RunFile, Arc<Registry>), Failure> {
     let reg = registry().map_err(with_kind)?;
     if !is_run_file(text) {
         let ext = roemer::cli::builtin_extensions();
@@ -306,24 +303,24 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
             "run_file",
             format!(
                 "{name}: {}; run files of extensions are run with the roemer program",
-                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text) }
+                if ext.iter().any(|p| p.claims(text)) { "an extension's run file".to_string() } else { roemer::cli::not_a_run_file(text) }
             ),
         ));
     }
-    let rf = parse_with(text, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| with_kind(e.prefixed(name)))?;
+    let rf = parse_in(text, folder, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| with_kind(e.prefixed(name)))?;
     Ok((rf, reg))
 }
 
-/// Run a format-3 (or format-2) run file's `text` as `name`, writing `out/<name>.h5`; `progress(line)` is called with every
+/// Run a run file's `text` as `name` (its paths count from `folder`), writing `out/<name>.h5`; `progress(line)` is called with every
 /// progress line (with the GIL held; the run itself releases it). Returns the output's path.
 #[pyfunction]
-#[pyo3(signature = (text, name, out, device, progress))]
-fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
-    let (mut rf, reg) = run_file_of(&text, &name).map_err(core_err)?;
+#[pyo3(signature = (text, name, folder, out, device, progress))]
+fn run(py: Python<'_>, text: String, name: String, folder: PathBuf, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
+    let (mut rf, reg) = run_file_of(&text, &name, &folder).map_err(core_err)?;
     let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
-    let mut first: Vec<String> = notes(&text).into_iter().map(|n| format!("{name}: note: {n}")).collect();
+    let mut first: Vec<String> = notes(&text, &folder, &reg).into_iter().map(|n| format!("{name}: note: {n}")).collect();
     first.extend(device_note(&name, rf.device.kind.name(), &used));
-    // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
+    // the checkpoint identity holds no device ([`roemer_core::run::runfile::RunFile::identity`]), so a run resumes on whichever it gets
     rf.device.kind = if used == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {
@@ -388,7 +385,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
         .detach(|| -> Result<_, Failure> {
             let o = RunOutput::read(&path).map_err(with_kind)?;
             let s = o.series(&series).ok_or(("output", format!("{}: no series '{series}'", path.display())))?;
-            let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
+            let vectors = roemer_core::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
             analyse(s, vectors, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
         })
         .map_err(core_err)?;
@@ -422,7 +419,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
     Ok(d)
 }
 
-/// The module `numerical_relativity._core`.
+/// The module `roemer._core`.
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CoreError", m.py().get_type::<CoreError>())?;
@@ -441,13 +438,13 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
 mod tests {
     use super::*;
 
-    const STAR: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 21\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n";
+    const STAR: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 21\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n";
 
     /// A good run file is described; a bad one gives the parser's message; other text is refused.
     #[test]
     fn checks_run_files() {
         let d = check_text(STAR, "star").unwrap();
-        assert!(d.starts_with("format 2: 1 level(s) of 21³"), "{d}");
+        assert!(d.starts_with("format 4: 1 level(s) of 21³"), "{d}");
         let e = check_text(&STAR.replace("points = 21", "points = \"many\""), "star").unwrap_err();
         assert!(e.contains("points"), "{e}");
         assert!(check_text("hello", "x").unwrap_err().contains("format"));
@@ -457,17 +454,17 @@ mod tests {
     /// file without a GPU too.
     #[test]
     fn check_info_fields() {
-        let c = check_info(STAR, "star", false, Some(1e6), || None).unwrap();
-        assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 2", Some("tov"), Some("cpu")));
+        let c = check_info(STAR, "star", Path::new(""), false, Some(1e6), || None).unwrap();
+        assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 4", Some("tov"), Some("cpu")));
         let g = c.grid.unwrap();
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
-        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || Some("no driver".into())).unwrap();
+        let c = check_info(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "star", Path::new(""), false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
         assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);
         assert!(!c.layout_checked);
-        assert_eq!(check_info("hello", "x", false, None, || None).unwrap_err().0, "run_file");
+        assert_eq!(check_info("hello", "x", Path::new(""), false, None, || None).unwrap_err().0, "run_file");
     }
 
     /// The kinds of the core's errors: one per variant, whatever the message says.
@@ -492,11 +489,11 @@ mod tests {
         let ck = dir.join("checkpoints");
         std::fs::create_dir_all(&ck).unwrap();
         std::fs::write(ck.join("star.ckpt"), b"not a checkpoint").unwrap();
-        let rf = numerical_relativity::run::runfile::parse(STAR).unwrap();
-        let e = numerical_relativity::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
+        let rf = roemer_core::run::runfile::parse(STAR).unwrap();
+        let e = roemer_core::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "checkpoint", "{e}");
-        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
-        let e = numerical_relativity::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
+        let gpu = roemer_core::run::runfile::parse(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+        let e = roemer_core::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "device", "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }

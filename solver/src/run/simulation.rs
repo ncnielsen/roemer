@@ -2,8 +2,8 @@
 //! [`Observer`]s measuring it, and checkpoints for pausing and resuming.
 //!
 //! ```no_run
-//! use numerical_relativity::run::simulation::{CpuZ4c, Gauge, Integrator, Simulation};
-//! use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+//! use roemer_core::run::simulation::{CpuZ4c, Gauge, Integrator, Simulation};
+//! use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 //! let mut grid = Z4cGrid::new_with_maxwell(65, 0.2, Z4cBoundary::Sommerfeld);
 //! grid.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
 //! let evolver = CpuZ4c::new(grid, Gauge::default(), Integrator::Rk4, 0.1);
@@ -14,6 +14,9 @@
 //! The GPU evolvers (without and with RAM expansion) live in `roemer-gpu` and
 //! implement the same trait.
 
+use crate::run::begin::{Begin, Whose};
+use crate::run::systems::single_grid::{SimObserver, SingleGrid};
+use crate::run::{Clock, Ending, Env, ObserverSlot, SlotLayout};
 use crate::spacetime::linear::{linear_step_rk4, z4c_image, GravitySource, LinearConfig, LinearGrid, OFF_B, OFF_E};
 use crate::analysis::psi4::sample_psi4;
 use crate::analysis::sphere::SphereQuadrature;
@@ -382,37 +385,24 @@ impl Simulation {
     }
 
     /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the container of
-    /// [`crate::run::checkpoint`] (system `single_grid`); a version-3 checkpoint of roemer 0.9 is read
-    /// ([`crate::run::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
+    /// [`crate::run::checkpoint`] (system `single_grid`).
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
-        if let Some(op) = crate::run::resume::open(&cfg.path, None, true, log).map_err(checkpoint_error)? {
-            use crate::run::resume::SavedIdentity;
-            let config = match &op.identity {
-                SavedIdentity::V1(t) | SavedIdentity::Config(t) => t.as_str(),
-                SavedIdentity::V2(_) => return Err(checkpoint_error(format!("{}: a checkpoint of a run file, not of a Simulation", cfg.path.display()))),
-            };
-            if config != cfg.config {
-                return Err(checkpoint_error(format!("{} was written by a different configuration", cfg.path.display())));
-            }
-            if op.clock.steps != self.steps {
-                return Err(checkpoint_error("checkpoint from a run with a different number of steps"));
-            }
-            let data = op.f64s("grid.data").map_err(checkpoint_error)?;
-            self.evolver.restore(data)?;
-            let states: Vec<&[f64]> = (0..).map_while(|i| op.ck.section(&format!("observer/{i}/simulation")).and_then(|s| s.as_f64())).collect();
-            if states.len() != self.observers.len() {
-                return Err(checkpoint_error("observer count differs"));
-            }
-            for (o, st) in self.observers.iter_mut().zip(states) {
-                o.restore(st);
-            }
-            self.first_step = op.clock.step;
-            self.resumed_meta = Some(op.f64s("simulation.meta").map_err(checkpoint_error)?.to_vec());
-            self.lineage = Some(crate::run::resume::resumed(&op, &[], self.first_step as f64 * self.dt));
-            log(&format!("resumed from checkpoint at step {}/{}", self.first_step, self.steps));
-        }
+        self.go_on(&cfg, log)?;
         self.checkpoint = Some(cfg);
         Ok(self)
+    }
+
+    /// Resume from the checkpoint of this configuration, if there is one.
+    fn go_on(&mut self, cfg: &CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<()> {
+        let (begin, mut sys, mut slots) = parts(Some(cfg), &mut *self.evolver, &mut self.observers, Vec::new(), self.sample_every, self.steps, self.dt, None);
+        let mut env = Env::new("simulation", None, Clock { t0: 0.0, dt: self.dt, first: 0, steps: self.steps }, log);
+        let gone_on = begin.go_on(&mut sys, &mut slots, &mut [], &mut env);
+        if let Some((op, lineage)) = gone_on.map_err(|e| of_the_run(&mut sys, e))? {
+            self.first_step = env.clock.first;
+            self.resumed_meta = Some(op.f64s("simulation.meta").map_err(checkpoint_error)?.to_vec());
+            self.lineage = Some(lineage);
+        }
+        Ok(())
     }
 
     /// The `meta` numbers of the checkpoint this run resumed from, if any.
@@ -439,8 +429,6 @@ impl Simulation {
     /// Run, stopping before step `halt_at` with a checkpoint written. Returns `false` if halted. Steps through the
     /// one run loop ([`crate::run::drive`]) with the system [`crate::run::systems::single_grid::SingleGrid`].
     pub fn run_until(&mut self, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Result<bool> {
-        use crate::run::systems::single_grid::{SimObserver, SingleGrid};
-        use crate::run::{drive, CkSpec, Clock, DriveSpec, Ending, Env, ObserverSlot, SlotLayout, SystemKind};
         let mut spheres: Vec<SphereQuadrature> = Vec::new();
         for o in &self.observers {
             for s in o.spheres() {
@@ -459,32 +447,13 @@ impl Simulation {
                 }
             }
         }
-        let (dt, steps) = (self.dt, self.steps);
-        let ckpt = self.checkpoint.as_ref().map(|ck| {
-            let mut id = toml::Table::new();
-            id.insert("version".into(), toml::Value::Integer(2));
-            id.insert("config".into(), toml::Value::String(ck.config.clone()));
-            let lineage = self.lineage.clone().unwrap_or_else(|| crate::run::resume::started(&[]));
-            CkSpec { path: ck.path.clone(), minutes: ck.minutes, header: crate::run::resume::header(SystemKind::SingleGrid, id, None, lineage, &[]), keep_last: false }
-        });
-        let meta = self.checkpoint.as_ref().map_or(Vec::new(), |c| c.meta.clone());
-        let ck_path = self.checkpoint.as_ref().map_or(String::new(), |c| c.path.display().to_string());
-        let mut sys = SingleGrid::new(&mut *self.evolver, spheres, self.sample_every, steps, meta, ck_path);
-        let mut slots: Vec<ObserverSlot> = self
-            .observers
-            .iter_mut()
-            .map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) })
-            .collect();
-        let clock = Clock { t0: 0.0, dt, first: self.first_step, steps };
-        let mut env = Env::new("simulation", None, clock, &mut log);
-        let spec = DriveSpec { checkpoint: ckpt, stop_after: halt_at, output: None, t_end: steps as f64 * dt };
-        match drive(&mut sys, &mut slots, &mut [], &mut env, &spec) {
+        let lineage = self.lineage.clone().unwrap_or_else(|| crate::run::resume::started(&[]));
+        let (begin, mut sys, mut slots) = parts(self.checkpoint.as_ref(), &mut *self.evolver, &mut self.observers, spheres, self.sample_every, self.steps, self.dt, halt_at);
+        let mut env = Env::new("simulation", None, Clock { t0: 0.0, dt: self.dt, first: self.first_step, steps: self.steps }, &mut log);
+        match begin.launch(lineage, &mut sys, &mut slots, &mut [], &mut env) {
             Ok(Ending::Completed | Ending::EndedByObserver) => Ok(true),
             Ok(Ending::Stopped) => Ok(false),
-            Err(e) => Err(sys.error.take().unwrap_or_else(|| {
-                let m = e.to_string();
-                checkpoint_error(m.strip_prefix("checkpoint: ").unwrap_or(&m))
-            })),
+            Err(e) => Err(of_the_run(&mut sys, e)),
         }
     }
 
@@ -497,6 +466,41 @@ impl Simulation {
     pub fn into_observers(self) -> Vec<Box<dyn Observer>> {
         self.observers
     }
+}
+
+/// What [`crate::run::begin`] and the loop take of a [`Simulation`]: whose run it is, the system, its observers.
+#[allow(clippy::too_many_arguments)]
+fn parts<'a>(
+    ck: Option<&'a CheckpointConfig>,
+    evolver: &'a mut dyn Evolver,
+    observers: &'a mut [Box<dyn Observer>],
+    spheres: Vec<SphereQuadrature>,
+    sample_every: usize,
+    steps: usize,
+    dt: f64,
+    halt_at: Option<usize>,
+) -> (Begin<'a>, SingleGrid<'a>, Vec<ObserverSlot<'a>>) {
+    let begin = Begin {
+        whose: Whose::Library { config: ck.map_or("", |c| &c.config), steps, observers: observers.len() },
+        attrs: &[],
+        output: None,
+        checkpoint: ck.map(|c| c.path.clone()),
+        checkpoint_minutes: ck.map_or(0.0, |c| c.minutes),
+        stop_after: halt_at,
+        t_end: steps as f64 * dt,
+        masses: &[],
+    };
+    let (meta, path) = ck.map_or_else(Default::default, |c| (c.meta.clone(), c.path.display().to_string()));
+    let slots = observers.iter_mut().map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, from: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) }).collect();
+    (begin, SingleGrid::new(evolver, spheres, sample_every, steps, meta, path), slots)
+}
+
+/// The evolver's own error where it stopped the run, else a checkpoint's.
+fn of_the_run(sys: &mut SingleGrid, e: crate::Error) -> Error {
+    sys.error.take().unwrap_or_else(|| {
+        let m = e.to_string();
+        checkpoint_error(m.strip_prefix("checkpoint: ").unwrap_or(&m))
+    })
 }
 
 /// Remove a checkpoint, its `.prev` and a leftover `.tmp` (call after the run's results are written).
@@ -531,7 +535,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("run.ckpt");
         let mut log = |l: &str| println!("{l}");
-        let step_of = |p: &Path| crate::run::resume::open(p, None, false, &mut |_| {}).unwrap().unwrap().clock.step;
+        let step_of = |p: &Path| crate::run::resume::open(p, &mut |_| {}).unwrap().unwrap().clock.step;
         assert!(!sim(flat_grid(13), &path, &mut log).run_until(&mut log, Some(3)).unwrap());
         let mut b = sim(flat_grid(13), &path, &mut log);
         assert_eq!(b.resumed_meta(), Some(&[1.0][..]));

@@ -8,7 +8,7 @@ authors); nothing goes out otherwise, and the owner posts or sends it under thei
 
 | Stage | What | Venue | When (proposed) | Needs |
 |---|---|---|---|---|
-| 2 | Soft launch in the Rust community | r/rust (and through it This Week in Rust); users.rust-lang.org when the account's hold is lifted | **now, at 0.9.2/0.9.3** | the draft below, approved |
+| 2 | Soft launch in the Rust community | r/rust (and through it This Week in Rust) | **now, at 0.9.2/0.9.3** | the draft below, approved |
 | 3 | Software paper | JOSS (paper.md + review on GitHub); arXiv code paper (validation: testbeds, Studies 2–4, the GPU survey) | after 0.10 step 1 (one run loop, stable checkpoints): about 2 weeks | the paper drafts; a Zenodo DOI for the release |
 | 4 | Numerical-relativity community | the Einstein Toolkit users' mailing list (in writing; no talks planned, owner 17 Dec: only if an invitation comes); for **frontier studies only** (new research, not the benchmarks), the results offered to that paper's authors (D16) | after the arXiv paper | the paper |
 
@@ -16,7 +16,7 @@ authors); nothing goes out otherwise, and the owner posts or sends it under thei
 0.10's step 1 are inside (the run loop, checkpoints), and 0.x allows breaking changes, which the post says plainly.
 Waiting for format 3 (after the 0.10 branches) would push the launch into January without a gain for readers.
 
-## Stage 2 draft (r/rust; the same text for users.rust-lang.org later)
+## Stage 2 draft (r/rust)
 
 **Title:** Roemer: Einstein's equations in Rust, on one consumer GPU
 
@@ -62,4 +62,4 @@ tests on machines without a card), the API.
 ## Notes
 - Every number checked against the website at posting time (33 cards, 0.01 %, 0.4 M, "a few per cent").
 - Names no other codes. States the AI assistance in full.
-- users.rust-lang.org: the account is on hold (message to the moderators sent 16 Dec); post there when it's lifted.
+- users.rust-lang.org is not used (28 Dec).

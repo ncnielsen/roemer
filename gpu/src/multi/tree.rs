@@ -8,15 +8,16 @@ use super::link::{Link, Patience, Tag, What};
 use super::pair::Order;
 use super::route::{Mail, Post, Room, ROOMS};
 use super::stage::{end_step, Equations, Launch, Numbers};
+use super::step::{Facts, Op, Plan};
 use super::machine::{Layer, Machine};
 use super::{bricks, err, measure, pair, planner, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::{band_weights, one_matter};
-use crate::{blocks, grid_source, newrad_weights, Gpu, GpuMatter, RkStage};
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
-use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
+use crate::{blocks, grid_source, newrad_weights, Gpu};
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::refinement_tree::{Node, RefinedTree};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
+use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 use std::cell::Cell;
 use std::net::TcpStream;
 use std::ops::Range;
@@ -52,6 +53,16 @@ struct Band {
     old: CudaSlice<f64>,
     new: CudaSlice<f64>,
     older: CudaSlice<f64>,
+}
+
+impl Band {
+    fn patch_mut(&mut self, which: Patch) -> &mut CudaSlice<f64> {
+        match which {
+            Patch::Older => &mut self.older,
+            Patch::Old => &mut self.old,
+            Patch::New => &mut self.new,
+        }
+    }
 }
 
 /// One block's states, field-major on its stored brick.
@@ -135,8 +146,6 @@ pub(super) struct Level {
     from_halos: Option<Post>,
     /// To the level above ([`Between::restriction`]).
     restriction: Option<Post>,
-    /// Patches sent, but not yet fetched from other cards.
-    on_the_way: Vec<Patch>,
     /// The patches `old` hold the parents' states before their last step.
     knows_last: bool,
 }
@@ -269,8 +278,8 @@ pub struct BlockedTree {
     pub(super) levels: Vec<Level>,
     pub(super) work: Here<Work>,
     pub(super) mail: Mail,
-    /// The level whose restriction is not yet fetched from other cards.
-    restricting: Option<usize>,
+    /// What the last step did, in order.
+    plan: Option<Plan>,
     /// Seconds spent waiting for the cards.
     pub(super) waited: Cell<f64>,
     /// Whole-state transfers so far: (downloads, uploads).
@@ -278,27 +287,22 @@ pub struct BlockedTree {
     pub(super) left_out: LeftOut,
 }
 
-/// The number of fields and the kernel source of the run `r`, whose matter is built in or `given`.
-fn kernels_of(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(usize, String), String> {
+/// The number of fields and the kernel source of the run `r`, with its matter.
+fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     let g0 = &r.levels[0][0].grid;
     let nf = g0.raw().len() / g0.n().pow(3);
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
     }
-    one_matter(r, given)?;
-    Ok((nf, grid_source(g0, given)?))
+    one_matter(r)?;
+    Ok((nf, grid_source(g0)?))
 }
 
 impl BlockedTree {
-    /// The tree `r` (fields, time, layout, time history) on `cards`: vacuum, or a built-in matter model on its boxes (another is
-    /// refused by its name).
+    /// The tree `r` (fields, time, layout, time history) on `cards`: vacuum, or a matter model on its boxes, as
+    /// [`crate::GpuZ4c::for_grid`] takes it.
     pub fn new(r: &RefinedTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
         Self::on(r, cards, options, None, None)
-    }
-
-    /// As [`BlockedTree::new`] for boxes with a matter model of your own, given with its device functions.
-    pub fn with_matter(r: &RefinedTree, cards: Vec<Gpu>, options: Options, matter: &dyn GpuMatter) -> Result<Self, String> {
-        Self::of(r, Some(matter), cards, options, None, None)
     }
 
     /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
@@ -312,18 +316,13 @@ impl BlockedTree {
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind
     /// `link` (numbered after these).
     pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        Self::of(r, None, cards, options, given, link)
-    }
-
-    /// [`BlockedTree::on`] with a `matter` model of the caller's.
-    pub(super) fn of(r: &RefinedTree, matter: Option<&dyn GpuMatter>, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        let (nf, z4c) = kernels_of(r, matter)?;
+        let (nf, z4c) = kernels_of(r)?;
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c)).transpose()?.unwrap_or_default();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c, &options.equations.unwrap_or_default())).transpose()?.unwrap_or_default();
         names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
-        let machine = measure::machine(&cards, &names, nf, given, link.as_ref())?;
+        let machine = measure::machine(&cards, &names, nf, &options.equations.unwrap_or_default(), given, link.as_ref())?;
         let mut me = Self::empty(cards, names, nf, newrad, options, Some(machine), link)?;
         // the processors before anything is sent
         let plan = me.plan(r)?;
@@ -346,7 +345,7 @@ impl BlockedTree {
     pub(super) fn empty(cards: Here<Card>, names: Vec<(usize, String)>, nf: usize, newrad: bool, options: Options, machine: Option<Machine>, link: Option<Link>) -> Result<Self, String> {
         let mail = Mail::new(&cards, nf, link)?;
         let work = Here::new(cards.numbers().start, Vec::new());
-        Ok(Self { t: 0.0, nf, newrad, options, machine, need: Vec::new(), planned: None, cards, names, levels: Vec::new(), work, mail, restricting: None, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
+        Ok(Self { t: 0.0, nf, newrad, options, machine, need: Vec::new(), planned: None, cards, names, levels: Vec::new(), work, mail, plan: None, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
     }
 
     /// Tell the other computer, if there is one, to do its part of `order`, then do this one's. If that fails, the other learns why.
@@ -406,7 +405,6 @@ impl BlockedTree {
         self.work = Here::new(self.cards.numbers().start, Vec::new());
         // (the old mail goes before the new blocks come)
         self.mail = Mail::new(&self.cards, self.nf, self.mail.link.take())?;
-        self.restricting = None;
         for l in 0..shape.plans.len() {
             let level = self.new_level(shape, l, values)?;
             self.levels.push(level);
@@ -521,7 +519,6 @@ impl BlockedTree {
             patches: None,
             from_halos: None,
             restriction: None,
-            on_the_way: Vec::new(),
             knows_last: false,
             has_children,
             has_older: shape.has_older[l].clone(),
@@ -583,58 +580,46 @@ impl BlockedTree {
 
     /// This computer's part of [`BlockedTree::step`].
     pub(super) fn whole_step(&mut self, dt: f64, equations: Equations) -> Result<(), String> {
-        self.advance(0, dt, equations, 0.0, 0.0)?;
-        self.fetch_restricted(false)?;
+        let plan = self.planned_step()?;
+        let done = plan.ops().iter().try_for_each(|op| self.perform(op, dt, equations));
+        self.plan = Some(plan);
+        done?;
         self.t += dt;
         Ok(())
     }
 
-    /// `RefinedTree::advance` for every box of level l at once (boxes of a level only read their parents): one step by
-    /// dt, starting at fraction s0 of the parent's step and ds of it long, then the finer levels' two half steps.
-    fn advance(&mut self, l: usize, dt: f64, equations: Equations, s0: f64, ds: f64) -> Result<(), String> {
-        use RkStage::{First, Last, Middle};
-        let has_finer = l + 1 < self.levels.len();
-        if has_finer {
-            self.gather(l + 1, Patch::Older)?;
-            self.keep_old(l);
-        }
-        for (k, (stage, c_out, c_acc, frac)) in [(First, 0.5 * dt, 0.0, 0.5), (Middle, 0.5 * dt, 2.0, 0.5), (Middle, dt, 2.0, 1.0), (Last, dt / 6.0, 1.0, 1.0)].into_iter().enumerate() {
-            let numbers = Numbers { equations, stage, c_out, c_acc };
-            // at the start of a step: what the finer level restricted may still be on its way, as well as what the parents sent
-            let missing = k == 0 && self.restricting == Some(l + 1);
-            self.send_halos(l, k)?;
-            self.stage(l, k, false, missing, &numbers)?;
-            if k == 0 {
-                self.fetch_patches(l)?;
-            }
-            if missing {
-                self.fetch_restricted(true)?;
-            }
-            self.receive_halos(l, k)?;
-            if missing {
-                self.mend_halos(l)?;
-            }
-            if k == 0 && has_finer {
-                self.gather(l + 1, Patch::Old)?;
-            }
-            self.stage(l, k, true, missing, &numbers)?;
-            if l > 0 {
-                self.fill_bands(l, k, s0 + frac * ds)?;
-            }
-        }
-        self.end_step(l, &equations)?;
-        if has_finer {
-            if self.left_out != LeftOut::PatchAfter {
-                self.gather(l + 1, Patch::New)?;
-            }
-            let restrict_after = if self.left_out == LeftOut::EarlyRestriction { 0 } else { 1 };
-            for half in 0..2 {
-                self.advance(l + 1, 0.5 * dt, equations, 0.5 * half as f64, 0.5)?;
-                if half == restrict_after {
-                    self.restrict(l + 1)?;
-                }
-            }
-            self.levels[l + 1].has_older.fill(true);
+    /// The list of the next step (it is put back after the step).
+    pub(super) fn planned_step(&mut self) -> Result<Plan, String> {
+        let of = |each: &dyn Fn(&Level) -> bool| self.levels.iter().map(each).collect();
+        let facts = Facts {
+            crossing: of(&|l| l.restriction.as_ref().is_some_and(Post::crosses)),
+            earlier: of(&|l| l.patches.is_some() && l.has_older.contains(&true)),
+            knows_last: of(&|l| l.knows_last),
+        };
+        Plan::kept(&mut self.plan, facts)?;
+        Ok(self.plan.take().expect("just made"))
+    }
+
+    /// Carry out one operation of a step of the coarsest level by `dt`.
+    pub(super) fn perform(&mut self, op: &Op, dt: f64, equations: Equations) -> Result<(), String> {
+        let numbers = |level: usize, stage: usize| Numbers::of(equations, stage, dt * 0.5f64.powi(level as i32));
+        match *op {
+            Op::Begin { level } => self.keep_old(level),
+            Op::Inner { level, stage, wait } => self.stage(level, stage, false, wait, &numbers(level, stage))?,
+            Op::Border { level, stage, wait } => self.stage(level, stage, true, wait, &numbers(level, stage))?,
+            Op::Band { level, stage, at } => self.fill_bands(level, stage, at)?,
+            Op::Finish { level } => self.end_step(level, &equations)?,
+            Op::Hand { level } => self.levels[level].has_older.fill(true),
+            Op::Restrict { level } => self.send_restricted(level)?,
+            Op::SendHalos { level, stage } => self.send_halos(level, stage)?,
+            Op::ReceiveHalos { level, stage } => self.receive_halos(level, stage)?,
+            Op::SwapPatches { level } => self.swap_patches(level),
+            Op::SendPatches { level, which } => self.send_patches(level, which)?,
+            Op::ReceivePatches { level, which } => self.deliver_patches(level, which, false)?,
+            Op::ReceiveRestricted { level, started } => self.receive_restricted(level, started)?,
+            Op::Mend { level } => self.mend_halos(level)?,
+            // (the coarsest box's edge is computed with its stages; the states after the step stay where they are)
+            Op::Edge { .. } | Op::Keep { .. } | Op::Release { .. } => {}
         }
         Ok(())
     }
@@ -661,9 +646,6 @@ impl BlockedTree {
 
     /// Send the halos of the states that stage k of level l reads, and fill those that come from the same card.
     pub(super) fn send_halos(&mut self, l: usize, k: usize) -> Result<(), String> {
-        if self.left_out == LeftOut::Halos(l) {
-            return Ok(());
-        }
         let (Level { blocks, halos, has_children, .. }, work, nf) = (&mut self.levels[l], &mut self.work, self.nf);
         let read = blocks.iter().map(|b| match flow(has_children[b.spot.bx], k).0 {
             At::State => b.u.as_view(),
@@ -682,9 +664,6 @@ impl BlockedTree {
 
     /// Fill the halos that come from other cards.
     pub(super) fn receive_halos(&mut self, l: usize, k: usize) -> Result<(), String> {
-        if self.left_out == LeftOut::Halos(l) {
-            return Ok(());
-        }
         let (Level { blocks, halos, has_children, .. }, work, nf) = (&mut self.levels[l], &mut self.work, self.nf);
         for (i, b) in blocks.iter_mut().enumerate() {
             let state = flow(has_children[b.spot.bx], k).0;
@@ -695,37 +674,30 @@ impl BlockedTree {
         Ok(())
     }
 
-    /// A state of level l − 1 into the patches of level l: sent, and filled from the same card; [`BlockedTree::fetch_patches`]
-    /// does the rest. The state before their step (`Old`) is taken from filled halos too, so it is sent after the first exchange
-    /// of that step. The state before last is there already as the last step's `Old`, unless the boxes are new or have moved.
-    pub(super) fn gather(&mut self, l: usize, which: Patch) -> Result<(), String> {
-        let level = &mut self.levels[l];
-        if matches!(which, Patch::Older) {
-            if !level.has_older.contains(&true) {
-                return Ok(());
-            }
-            if level.knows_last {
-                for band in level.blocks.iter_mut().filter_map(|b| b.band.as_mut()).filter(|_| self.left_out != LeftOut::PatchesStay) {
-                    std::mem::swap(&mut band.old, &mut band.older);
-                }
-                return Ok(());
-            }
-            // it takes the room in which the parents' own patches may still lie
-            self.fetch_patches(l - 1)?;
+    /// The patches of the parents' states before their last step are those that the last step had for the states before it.
+    fn swap_patches(&mut self, l: usize) {
+        for band in self.levels[l].blocks.iter_mut().filter_map(|b| b.band.as_mut()) {
+            std::mem::swap(&mut band.old, &mut band.older);
         }
+    }
+
+    /// Send a state of level l − 1 to the patches of level l, and fill those that come from the same card. The state before their step
+    /// (`Old`) is taken from filled halos too.
+    fn send_patches(&mut self, l: usize, which: Patch) -> Result<(), String> {
         let (above, below) = self.levels.split_at_mut(l);
         let level = &mut below[0];
+        // (whatever is not brought now is NaN in emulation)
+        for b in level.blocks.iter_mut() {
+            if let Some(band) = &mut b.band {
+                spoil(&self.cards[b.spot.card], &mut band.patch_mut(which).as_view_mut());
+            }
+        }
         let (post, room) = route_of(&level.patches, &level.from_halos, which);
         // (the start state of the step that begins has already become `old`)
         let now = matches!(which, Patch::New);
         post.send(&self.cards, &mut self.mail, room, above[l - 1].blocks.iter().map(|b| if now { b.u.as_view() } else { b.old.as_view() }), Tag::new(What::Patches, l, which as usize), self.left_out)?;
         self.deliver_patches(l, which, true)?;
-        self.levels[l].on_the_way.push(which);
-        match which {
-            Patch::Older => self.fetch_patches(l)?,
-            Patch::Old => self.levels[l].knows_last = true,
-            Patch::New => {}
-        }
+        self.levels[l].knows_last |= matches!(which, Patch::Old);
         Ok(())
     }
 
@@ -735,12 +707,7 @@ impl BlockedTree {
         let (post, room) = route_of(patches, from_halos, which);
         for (i, b) in blocks.iter_mut().enumerate() {
             let Some(band) = b.band.as_mut() else { continue };
-            let patch = &mut match which {
-                Patch::Older => &mut band.older,
-                Patch::Old => &mut band.old,
-                Patch::New => &mut band.new,
-            }
-            .as_view_mut();
+            let patch = &mut band.patch_mut(which).as_view_mut();
             if near {
                 post.deliver_near(&self.cards, &self.mail, room, i, patch)?;
             } else {
@@ -750,28 +717,17 @@ impl BlockedTree {
         Ok(())
     }
 
-    /// The patches of level l sent since its last step, from other cards.
-    pub(super) fn fetch_patches(&mut self, l: usize) -> Result<(), String> {
-        std::mem::take(&mut self.levels[l].on_the_way).into_iter().try_for_each(|which| self.deliver_patches(l, which, false))
-    }
-
-    /// `Refined::restrict` of every box of level l into its parent: sent, and done for blocks of the same card;
-    /// [`BlockedTree::fetch_restricted`] does the rest.
-    pub(super) fn restrict(&mut self, l: usize) -> Result<(), String> {
-        // these points may be among those that the next finer level restricts
-        self.fetch_restricted(false)?;
+    /// The points of level l into their parents: sent, and done for blocks of the same card.
+    fn send_restricted(&mut self, l: usize) -> Result<(), String> {
         let (above, below) = self.levels.split_at_mut(l);
         let post = below[0].restriction.as_ref().expect("a refined level");
         let room = post.room(Room::Restricted);
         post.send(&self.cards, &mut self.mail, room, below[0].blocks.iter().map(|b| b.u.as_view()), Tag::new(What::Restriction, l, 0), self.left_out)?;
-        self.restricting = (room == Room::Restricted).then_some(l);
         above[l - 1].blocks.iter_mut().enumerate().try_for_each(|(i, b)| post.deliver_near(&self.cards, &self.mail, room, i, &mut b.u.as_view_mut()))
     }
 
-    /// What other cards restricted, if it has not been fetched: into the parents' states, or (`stepping`) into the start states of the
-    /// step they have begun.
-    pub(super) fn fetch_restricted(&mut self, stepping: bool) -> Result<(), String> {
-        let Some(l) = self.restricting.take() else { return Ok(()) };
+    /// The points of level l from other cards, into the parents' states or (`stepping`) their start states.
+    fn receive_restricted(&mut self, l: usize, stepping: bool) -> Result<(), String> {
         #[cfg(test)]
         if !stepping {
             self.mail.did.push(super::route::Did::ReadsRestricted);
@@ -791,9 +747,6 @@ impl BlockedTree {
 
     /// The restricted points of other cards into the halos of level l, which were sent before those had come.
     fn mend_halos(&mut self, l: usize) -> Result<(), String> {
-        if self.left_out == LeftOut::Mending {
-            return Ok(());
-        }
         let (above, below) = self.levels.split_at_mut(l + 1);
         let (post, blocks) = (below[0].restriction.as_ref().expect("a refined level"), &mut above[l].blocks);
         let first = blocks.len();
@@ -820,7 +773,7 @@ impl BlockedTree {
     /// First the inner pieces of every block (without those that read restricted points, if these are `missing`), then (`border`) the
     /// others.
     pub(super) fn stage(&mut self, l: usize, k: usize, border: bool, missing: bool, numbers: &Numbers) -> Result<(), String> {
-        let (nf, newrad, left_out) = (self.nf, self.newrad, self.left_out);
+        let (nf, newrad) = (self.nf, self.newrad);
         let Level { plan, blocks, has_children, .. } = &mut self.levels[l];
         for b in blocks.iter_mut() {
             let (card, bx, children) = (&self.cards[b.spot.card], &plan.boxes[b.spot.bx], has_children[b.spot.bx]);
@@ -835,11 +788,7 @@ impl BlockedTree {
                 // only the pieces are written: an emulated halo or band read before it is filled is NaN
                 spoil(card, &mut out);
             }
-            let first = match left_out {
-                LeftOut::BorderEarly => b.pieces.all.len(),
-                _ if missing && left_out != LeftOut::RestrictedEarly => b.pieces.inner,
-                _ => b.pieces.near,
-            };
+            let first = if missing { b.pieces.inner } else { b.pieces.near };
             #[cfg(test)]
             if !border && b.pieces.inner > 0 {
                 self.mail.did.push(super::route::Did::Inner { level: l, stage: k });
@@ -860,6 +809,24 @@ impl BlockedTree {
         let done = f(self);
         let copying = self.mail.timed(false);
         done.map(|_| copying)
+    }
+
+    /// The bytes of all arrays it holds on each card of this computer, added up from their lengths.
+    pub fn held(&self) -> Vec<u64> {
+        use super::bytes;
+        let block = |b: &Block| {
+            let band = b.band.as_ref().map_or(0, |b| bytes(&b.from.at) + bytes(&b.from.base) + bytes(&b.from.weights) + bytes(&b.old) + bytes(&b.new) + bytes(&b.older));
+            bytes(&b.u) + bytes(&b.old) + bytes(&b.w) + band
+        };
+        let on = |c: usize| {
+            let level = |l: &Level| {
+                let posts = [Some(&l.halos), l.patches.as_ref(), l.from_halos.as_ref(), l.restriction.as_ref()];
+                l.blocks.iter().filter(|b| b.spot.card == c).map(block).sum::<u64>() + posts.into_iter().flatten().map(|p| p.held(c)).sum::<u64>()
+            };
+            let work = &self.work[c];
+            self.levels.iter().map(level).sum::<u64>() + bytes(&work.stage[0]) + bytes(&work.stage[1]) + bytes(&work.sums) + self.mail.held(c)
+        };
+        self.cards.numbers().map(on).collect()
     }
 
     /// Wait until every card has finished.

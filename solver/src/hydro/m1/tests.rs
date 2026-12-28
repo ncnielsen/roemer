@@ -63,8 +63,7 @@ impl Slab {
                     }
                 }
             };
-            let r = step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], None, dt, &mut f);
-            fallbacks += r.fallbacks;
+            fallbacks += step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], dt, &mut f);
             self.rad = rad;
             self.chi = chi;
         }
@@ -480,8 +479,12 @@ fn hot_box(levels: usize, cowling: bool, m1: Option<M1>) -> FluidTree {
 /// bound, 10⁻¹² of the totals, is the round-off of the sums themselves (some 4 × 10⁴ cells, ~10⁻¹⁸ per sum here).
 #[test]
 fn coupling_conserves_energy_momentum_and_lepton_number() {
+    coupling_conserves(crate::hydro::neutrinos::Leakage::default());
+}
+
+fn coupling_conserves(rates: crate::hydro::neutrinos::Leakage) {
     for (initial, frozen) in [(Initial::Zero, true), (Initial::Equilibrium, true), (Initial::Zero, false)] {
-        let mut ft = hot_box(2, true, Some(M1 { initial, ..Default::default() }));
+        let mut ft = hot_box(2, true, Some(M1 { rates, initial, ..Default::default() }));
         ft.radiation_only = frozen;
         let c0 = ft.conserved_with_radiation();
         for _ in 0..6 {
@@ -820,4 +823,59 @@ fn trapped_neutrinos_reach_the_weak_equilibrium_in_one_long_step() {
     let rho_t = 1e8 / crate::hydro::eos::DENSITY_UNIT_CGS;
     let ct = table.composition_at(rho_t, y, ye);
     assert_eq!(coefficients(&on, rho_t, y, ye, &ct, &none, 1e-6, Some(table)), coefficients(&off, rho_t, y, ye, &ct, &none, 1e-6, Some(table)));
+}
+
+/// Both nucleons' final states in the beta processes (`verification/neutrino-blocking/PLAN.md`, criterion 12 and the M1 part of
+/// 7): the totals are kept; matter and trapped radiation in weak equilibrium stay there, whichever factors the rates have;
+/// ν_e and ν̄_e are emitted at κ_a B; and how much Y_e changes in the hot box, for the record.
+#[test]
+fn m1_with_both_nucleons_blocked() {
+    use crate::hydro::eos::tabulated::{H_Z0, H_ZL};
+    use crate::hydro::neutrinos::Leakage;
+    let both = Leakage { both_nucleons: true, ..Default::default() };
+    coupling_conserves(both);
+    let table = leak_table();
+    let range = (table.data[H_Z0], table.data[H_ZL]);
+    let m = flat_metric();
+    let fr = frame(&m, [0.0; 3]);
+    let zero = [0.0; NR];
+    for rho_cgs in [1e13, 3e13, 1e14] {
+        let rho = rho_cgs / crate::hydro::eos::DENSITY_UNIT_CGS;
+        let mut absorption = Vec::new();
+        for rates in [Leakage::default(), both] {
+            let prm = M1 { rates, ..Default::default() }.params(range);
+            let (y, ye) = weak_equilibrium(&prm, table, rho, crate::hydro::eos::ln(10.0), 0.3, &[[0.0; 2]; NS]).unwrap();
+            let comp = table.composition_at(rho, y, ye);
+            let eq = equilibrium(&prm, y, &comp);
+            let start = equilibrium_state(&eq, &fr, 1.0);
+            let nj: [[f64; 2]; NS] = std::array::from_fn(|s| [eq[s][1], eq[s][0]]);
+            for dt in [1e-4, 0.2] {
+                let co = coefficients(&prm, rho, y, ye, &comp, &nj, dt, Some(table));
+                let (_, delta, _) = update_cell(&prm, &start, &zero, dt, &co, &fr, &m);
+                let ex = exchange_of(&delta);
+                assert!((ex[4] / rho).abs() < 1e-9 && (ex[0] / (rho * table.eps_at(rho, y, ye))).abs() < 1e-8, "{rho_cgs:e}, dt {dt}: {ex:?}");
+                if dt < 0.1 {
+                    // (short beside the equilibration time or not, B is here the matter's own to rounding; at the last bit without the second blackbody)
+                    let mut plain = prm.clone();
+                    plain[Q_WEQ] = 0.0;
+                    let co = coefficients(&plain, rho, y, ye, &comp, &nj, dt, Some(table));
+                    for s in 0..2 {
+                        assert_eq!(co[s * NK + K_ETA].to_bits(), (co[s * NK + K_KA] * eq[s][0]).to_bits());
+                        assert_eq!(co[s * NK + K_ETA0].to_bits(), (co[s * NK + K_KA0] * eq[s][1]).to_bits());
+                    }
+                    absorption.push([co[K_KA], co[NK + K_KA]]);
+                }
+            }
+        }
+        println!("M1 at {rho_cgs:.0e} g/cm^3 in weak equilibrium: absorption opacity with both nucleons blocked over that with one: nu_e {:.4}, anti-nu_e {:.4}", absorption[1][0] / absorption[0][0], absorption[1][1] / absorption[0][1]);
+    }
+    let change = |rates: Leakage| {
+        let mut ft = hot_box(2, true, Some(M1 { rates, ..Default::default() }));
+        let y0 = ft.total_ye();
+        for _ in 0..6 {
+            ft.step(0.025).unwrap();
+        }
+        (ft.total_ye() - y0) / y0
+    };
+    println!("hot box with M1 from no radiation, to t = 0.15: relative change of the matter's lepton number {:.4e} with one nucleon blocked, {:.4e} with both", change(Leakage::default()), change(both));
 }

@@ -4,7 +4,7 @@ use super::super::between::{in_a_step, Between, Count};
 use super::super::layout::{BoxAt, LevelPlan};
 use super::super::machine::{self, Machine};
 use super::*;
-use numerical_relativity::mesh::refinement_tree::Cube;
+use roemer_core::mesh::refinement_tree::Cube;
 
 /// A binary of `domain_decomposition_model.py`: 4 common levels of `points`³ from spacing h0, then boxes of `chain`³ round each hole.
 struct Run {
@@ -75,7 +75,7 @@ const LINKS: [(&str, [f64; 2]); 2] = [("15 GB/s", [40.0, 15.0]), ("2.5 Gb/s", [1
 /// Cards 1 / `speeds` times slower than the saved set's, with this between any two.
 fn machine_of(speeds: &[f64], link: [f64; 2]) -> Machine {
     let mut set = Machine::of_speeds(speeds).as_set();
-    set.links = vec![(numerical_relativity::run::machine::Between::Cards, link.map(Some))];
+    set.links = vec![(roemer_core::run::machine::Between::Cards, link.map(Some))];
     let names = vec![(0, "a card".to_string()); speeds.len()];
     Machine::complete(22, &names, &[machine::Layer::new("a test", set)]).unwrap()
 }
@@ -341,12 +341,10 @@ fn what_is_left_out_between_levels_is_noticed() {
     for _ in 0..2 {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
-    let scattered = Options { pieces: Some(true), ..about(8, 2) };
-    let whole = Options { assign: by_level, ..about(41, 0) };
-    let cases = [(scattered, 3, [Nothing, RestrictedEarly, Mending, PatchesStay]), (whole, 2, [Nothing, ArrivalIn(Room::Before), ArrivalIn(Room::After), ArrivalIn(Room::Restricted)])];
-    for (options, cards, left_out) in cases.into_iter().flat_map(|(o, k, l)| l.map(|l| (o, k, l))) {
+    let options = Options { assign: by_level, ..about(41, 0) };
+    for left_out in [Nothing, ArrivalIn(Room::Before), ArrivalIn(Room::After), ArrivalIn(Room::Restricted)] {
         let mut out = two_chains(None);
-        let Some(mut b) = blocked_tree(&out, cards, options) else { return };
+        let Some(mut b) = blocked_tree(&out, 2, options) else { return };
         b.left_out = left_out;
         for _ in 0..2 {
             b.step(0.2, &Z4cParams::default(), 0.1).unwrap();

@@ -17,17 +17,17 @@
 //! takes its metric from the points (the mean of the eight corners, [`crate::hydro::fluid_cells`]).
 //!
 //! **Time integration.** Heun's method (second-order Runge–Kutta) on the states at the evolution's own steps,
-//! every `integrate_every` coarse steps (default 1), with Δ = `integrate_every` × dt:
+//! every `integrate_every_steps` coarse steps (default 1), with Δ = `integrate_every` × dt:
 //! k₁ = V(tₙ, xₙ), x* = xₙ + Δ k₁, k₂ = V(tₙ₊₁, x*), xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2. Each tracer step needs only the
 //! state at its own time (k₁ is kept from the step before), so no fields are stored or interpolated in time and
 //! the stages of the fluid's Runge–Kutta scheme are not touched: tracers sit outside the evolution. The error is
-//! second order in Δ; with `integrate_every` = k it grows as k² (measured in the tests: a circular flow,
+//! second order in Δ; with `integrate_every_steps` = k it grows as k² (measured in the tests: a circular flow,
 //! 4.00 × per doubling of Δ).
 //!
 //! **Processor and graphics card.** The tracers are integrated on the processor, by the same code, from the
 //! state at the tracer steps; a GPU run copies the state back at those steps (as it does for any observer), and
 //! since the GPU's evolution is computationally equivalent (identical to the last bit) to the processor's, so are the
-//! tracer histories. A coarser `integrate_every` trades accuracy for fewer copies on the GPU; the histories still equal
+//! tracer histories. A coarser `integrate_every_steps` trades accuracy for fewer copies on the GPU; the histories still equal
 //! the processor run's with the same run file.
 //!
 //! **Unbound matter.** Two criteria, both from the time component of the four-velocity
@@ -49,6 +49,7 @@
 //! flagged `status` = 1, one entering the excised region of a black hole (hydro-excision: inside the apparent
 //! horizon where α < `[fluid] excision_lapse`) `status` = 2; either stops there, its last state repeated.
 
+use crate::run::registry::{keys::Keys, table::TRACERS};
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{lower, Fluid3d};
 use crate::hydro::fluid_cells::GHOST;
@@ -162,7 +163,7 @@ fn stencil(s: f64, lo: usize, hi: usize) -> Option<(usize, f64)> {
 
 /// α, β^i, γ_ij at the corner (ix, iy, iz) of a Z4c grid.
 fn metric_at(grid: &Z4cGrid, ix: usize, iy: usize, iz: usize) -> [f64; 10] {
-    let chi = grid.get(ix, iy, iz, Z_CHI);
+    let chi = crate::spacetime::z4c_grid::floored_chi(grid.get(ix, iy, iz, Z_CHI));
     let mut m = [0.0; 10];
     m[0] = grid.get(ix, iy, iz, Z_ALPHA);
     for a in 0..3 {
@@ -323,81 +324,25 @@ pub struct TracerSpec {
     pub criterion: UnboundCriterion,
 }
 
-const KEYS: [&str; 9] = ["placement", "count", "rho_min", "box_min", "box_max", "points", "positions", "integrate_every", "unbound"];
-
-fn vec3(v: &toml::Value, what: &str) -> Result<[f64; 3], String> {
-    let a = v.as_array().ok_or(format!("{what} must be [x, y, z]"))?;
-    let x: Vec<f64> = a.iter().filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).collect();
-    if a.len() != 3 || x.len() != 3 {
-        return Err(format!("{what} must be three numbers"));
-    }
-    Ok([x[0], x[1], x[2]])
-}
-
 impl TracerSpec {
     /// The settings from the observer's keys.
     pub fn parse(o: &ObserveSpec) -> Result<Self, String> {
-        for k in o.keys.keys() {
-            if !KEYS.contains(&k.as_str()) {
-                return Err(format!("tracers: unknown key '{k}' (one of {})", KEYS.join(", ")));
+        let t: toml::Table = o.keys.clone().into_iter().collect();
+        let t = Keys::read(&t, "", TRACERS).map_err(|e| format!("tracers: {e}"))?;
+        let rho_min = t.opt_num("rho_min");
+        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
+        let placement = match (t.opt_int("count"), o.keys.get("points"), o.keys.get("positions").and_then(|v| v.as_array())) {
+            (Some(count), None, None) => Placement::Mass { count, rho_min },
+            (None, Some(points), None) => {
+                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
+                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points: vec3(points).map(|x| x as usize), rho_min }
             }
-        }
-        let num = |k: &str| -> Result<Option<f64>, String> {
-            match o.keys.get(k) {
-                None => Ok(None),
-                Some(v) => v.as_float().or(v.as_integer().map(|i| i as f64)).map(Some).ok_or(format!("tracers: {k} must be a number")),
-            }
+            (None, None, Some(a)) if a.is_empty() => return Err("tracers: positions is empty".into()),
+            (None, None, Some(a)) => Placement::Positions(a.iter().map(vec3).collect()),
+            _ => return Err("tracers: give one of count (placed by rest mass), points with box_min and box_max (a lattice) or positions".into()),
         };
-        let int = |k: &str| -> Result<Option<usize>, String> {
-            match o.keys.get(k) {
-                None => Ok(None),
-                Some(v) => v.as_integer().filter(|&i| i >= 1).map(|i| Some(i as usize)).ok_or(format!("tracers: {k} must be a whole number ≥ 1")),
-            }
-        };
-        let rho_min = num("rho_min")?;
-        let given: Vec<&str> = ["count", "points", "positions"].into_iter().filter(|k| o.keys.contains_key(*k)).collect();
-        let kind = match o.keys.get("placement") {
-            Some(v) => v.as_str().ok_or("tracers: placement must be a string")?.to_string(),
-            None => match given.as_slice() {
-                ["count"] => "mass".into(),
-                ["points"] => "lattice".into(),
-                ["positions"] => "positions".into(),
-                _ => return Err("tracers: give one of count (placed by rest mass), points with box_min and box_max (a lattice) or positions".into()),
-            },
-        };
-        let placement = match kind.as_str() {
-            "mass" => Placement::Mass { count: int("count")?.ok_or("tracers: placement = \"mass\" needs count")?, rho_min },
-            "lattice" => {
-                let points = match o.keys.get("points") {
-                    Some(v) if v.is_integer() => [int("points")?.unwrap(); 3],
-                    Some(v) => {
-                        let p = vec3(v, "tracers: points")?;
-                        if p.iter().any(|&x| x < 1.0 || x.fract() != 0.0) {
-                            return Err("tracers: points must be whole numbers ≥ 1".into());
-                        }
-                        p.map(|x| x as usize)
-                    }
-                    None => return Err("tracers: placement = \"lattice\" needs points".into()),
-                };
-                let min = vec3(o.keys.get("box_min").ok_or("tracers: a lattice needs box_min")?, "tracers: box_min")?;
-                let max = vec3(o.keys.get("box_max").ok_or("tracers: a lattice needs box_max")?, "tracers: box_max")?;
-                Placement::Lattice { min, max, points, rho_min }
-            }
-            "positions" => {
-                let a = o.keys.get("positions").and_then(|v| v.as_array()).ok_or("tracers: positions must be a list of [x, y, z]")?;
-                if a.is_empty() {
-                    return Err("tracers: positions is empty".into());
-                }
-                Placement::Positions(a.iter().map(|v| vec3(v, "tracers: each position")).collect::<Result<_, _>>()?)
-            }
-            other => return Err(format!("tracers: placement '{other}' (one of mass, lattice, positions)")),
-        };
-        let criterion = match o.keys.get("unbound").map(|v| v.as_str()) {
-            None | Some(Some("bernoulli")) => UnboundCriterion::Bernoulli,
-            Some(Some("geodesic")) => UnboundCriterion::Geodesic,
-            _ => return Err("tracers: unbound must be \"bernoulli\" or \"geodesic\"".into()),
-        };
-        Ok(Self { placement, integrate_every: int("integrate_every")?.unwrap_or(1), criterion })
+        let criterion = if t.word("unbound") == "geodesic" { UnboundCriterion::Geodesic } else { UnboundCriterion::Bernoulli };
+        Ok(Self { placement, integrate_every: t.int("integrate_every_steps"), criterion })
     }
 }
 
@@ -616,8 +561,8 @@ impl TracerObserver {
 
     /// The observer's work at coarse step `s` (time `t`): place the tracers at the first tracer step (step 0, or
     /// the first of a run branched from a checkpoint with new tracers), advance them at
-    /// every tracer step, and write them when their output (`next`, every `every`) is due.
-    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, out: &mut RunOutput) -> Result<(), String> {
+    /// every tracer step, and write them when their output (`next`, then every `every` counted from `from`) is due.
+    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, from: f64, out: &mut RunOutput) -> Result<(), String> {
         if !self.is_step(s) {
             return Ok(());
         }
@@ -628,7 +573,7 @@ impl TracerObserver {
             self.check_excision(field);
         }
         if t + 1e-9 >= *next {
-            *next += every;
+            *next = crate::run::next_time(*next, every, from);
             self.write(t, out);
         }
         Ok(())

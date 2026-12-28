@@ -1,27 +1,33 @@
+# Converted from format 3; the file in format 3: commit ab327110
 # Layout C2 of gpu/examples/shared/layouts.rs as a run: one hole of mass 1 at rest, its horizon in the finest box (spacing 1/256) found with its
 # spin at every coarse step: what they cost during a run. The horizon grows in these coordinates and leaves that box after about 1 M.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.0
 points = 201
 levels = 9
 [grid.chains]
-from = 8
+first_level = 9
 points = 353
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.001953125, 0.001953125, 0.001953125]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 0.5
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]
 kind = "horizon"
 every = 0.25
-puncture = 1
+body = 1
 level = 9
 r0 = 0.5

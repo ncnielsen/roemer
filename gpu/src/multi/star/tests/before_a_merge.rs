@@ -136,7 +136,7 @@ fn a_stars_memory_with_every_cut() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[ignore = "long in emulation; before every merge that touches gpu/src/multi or a star's kernels, and before every release"]
 fn a_magnetised_run_file_with_m1() {
-    run_file_with_neutrinos("m1", "", "mhd = true\na_b = 4.0\n", 1.25, &["fluid", "neutrinos", "magnetic"], true);
+    run_file_with_neutrinos("m1", "", "[fluid.magnetic]\na_b = 4.0\n", 1.25, &["fluid", "neutrinos", "magnetic"], true);
 }
 
 /// F6-b and F6-c with M1.

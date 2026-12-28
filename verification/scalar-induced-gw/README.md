@@ -95,8 +95,8 @@ fall from 2.853 (N = 256) to 2.591 (N = 1024), within 0.8 % of our second-order 
 grid ourselves. The ratios at 10⁻³ contain the same kind of error and are not a measurement of the suppression by themselves; relative to
 10⁻⁶, on the same grid and field, the peak is lower by 13.7 % (paper, N = 256: 12.7 %).
 
-    cargo run --release -p numerical-relativity --example sigw_second_order -- 256 1 > second_order_n256.csv
-    cargo run --release -p numerical-relativity --example sigw_compare -- RUN.h5 1e-6 second_order_n256.csv reference/fig_s2.csv
+    cargo run --release -p roemer-core --example sigw_second_order -- 256 1 > second_order_n256.csv
+    cargo run --release -p roemer-core --example sigw_compare -- RUN.h5 1e-6 second_order_n256.csv reference/fig_s2.csv
 
 ## Visualisation
 

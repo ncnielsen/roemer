@@ -13,7 +13,7 @@ mod join_order;
 
 use equality::{assert_same, on_gpu, scratch, Ended};
 use join_order::{files, run};
-use numerical_relativity_gpu::gpu_options;
+use roemer_gpu::gpu_options;
 
 /// Two equal cards with given numbers, so that each gets a part, and blocks of about 8 points.
 fn two_cards(text: &str) -> String {
@@ -22,7 +22,7 @@ fn two_cards(text: &str) -> String {
 }
 
 fn everywhere(name: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} skipped: no GPU device");
         return;
     }
@@ -46,7 +46,7 @@ fn everywhere(name: &str) {
     };
     same("card", &go("card", None, &card).0);
     same("card, then processor", &go("card_processor", Some(&card), &f.text).0);
-    let has = numerical_relativity_gpu::device::card_count();
+    let has = roemer_gpu::device::card_count();
     if has < 2 {
         println!("{name}: two cards skipped: {has} of 2 cards");
     } else {

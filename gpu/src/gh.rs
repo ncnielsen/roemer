@@ -11,18 +11,28 @@
 //! simpler to keep equal; the coalescing of the Z4c layout is left for later.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
+use crate::step::{execute, CardBoxes};
 use crate::Gpu;
-use numerical_relativity::spacetime::gh::equations::NF;
-use numerical_relativity::spacetime::gh::grid::BAND;
-use numerical_relativity::spacetime::gh::stencils::FULL;
-use numerical_relativity::spacetime::gh::tree::GhTree;
-use numerical_relativity::spacetime::gh::{GhBoundary, GhGrid, GhParams};
-use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
-use numerical_relativity::analysis::sphere::axis_stencil;
+use roemer_core::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
+use roemer_core::spacetime::gh::equations::NF;
+use roemer_core::spacetime::gh::grid::BAND;
+use roemer_core::spacetime::gh::stencils::FULL;
+use roemer_core::spacetime::gh::tree::GhTree;
+use roemer_core::spacetime::gh::{GhBoundary, GhGrid, GhParams};
+use roemer_core::mesh::place;
+use roemer_core::mesh::refinement::RESTRICT_MARGIN;
+use roemer_core::analysis::sphere::axis_stencil;
 
 /// The kernel source.
 pub(crate) const GH_SRC: &str = include_str!("gh.cu");
 const KERNELS: [&str; 8] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict", "gh_copy"];
+
+/// The same with the equations at a point printed from the processor's, for the gauge of `p`. No run takes it until it has been measured on both kinds of
+/// card (rebuild_equations_others.md, section 7).
+#[cfg(test)]
+pub(crate) fn printed_source(p: &GhParams) -> String {
+    format!("#define GH_PRINTED\n{GH_SRC}\n{}", roemer_core::spacetime::card::harmonic_function(p).source)
+}
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -218,23 +228,16 @@ impl DevGrid {
         unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
-    /// One RK4 step ([`GhGrid::step_rk4_with`]); `stage(self, frac)` after each stage.
-    fn step(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64, prm: &CudaSlice<f64>, mut stage: impl FnMut(&mut DevGrid, f64) -> Result<(), String>) -> Result<(), String> {
+    /// Keep the state before a step in y0.
+    fn begin(&mut self, gpu: &Gpu) -> Result<(), String> {
         std::mem::swap(&mut self.y, &mut self.y0);
-        gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)?;
-        self.rhs(gpu, kr, 0, prm)?;
-        self.stage(gpu, kr, 0, 0.5 * dt)?;
-        stage(self, 0.5)?;
-        self.rhs(gpu, kr, 1, prm)?;
-        self.stage(gpu, kr, 1, 0.5 * dt)?;
-        stage(self, 0.5)?;
-        self.rhs(gpu, kr, 2, prm)?;
-        self.stage(gpu, kr, 2, dt)?;
-        stage(self, 1.0)?;
-        self.rhs(gpu, kr, 3, prm)?;
-        self.finish(gpu, kr, dt)?;
-        stage(self, 1.0)?;
-        self.refill(gpu, kr)
+        gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)
+    }
+
+    /// The rates of y, those of `stage` of a step by dt, and the next stage's y (after the last: the new state).
+    fn rk4_stage(&mut self, gpu: &Gpu, kr: &Kernels, stage: usize, dt: f64, prm: &CudaSlice<f64>) -> Result<(), String> {
+        self.rhs(gpu, kr, stage, prm)?;
+        if stage + 1 < WEIGHTS.len() { self.stage(gpu, kr, stage, NODES[stage + 1] * dt) } else { self.finish(gpu, kr, dt) }
     }
 }
 
@@ -269,7 +272,7 @@ impl GpuGhGrid {
 
     /// One RK4 step by dt (the parameters given at [`Self::new`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
-        self.g.step(&self.gpu, &self.kr, dt, &self.prm, |_, _| Ok(()))
+        execute(Plan::one_box(), dt, &mut OneGh(self))
     }
 
     /// The right-hand side of the current state ([`GhGrid::rhs`]), copied to the host.
@@ -282,6 +285,22 @@ impl GpuGhGrid {
     pub fn download(&self, grid: &mut GhGrid) -> Result<(), String> {
         self.gpu.stream.memcpy_dtoh(&self.g.y, grid.raw_mut()).map_err(err)?;
         self.gpu.stream.synchronize().map_err(err)
+    }
+}
+
+/// One grid for [`execute`].
+struct OneGh<'a>(&'a mut GpuGhGrid);
+
+impl CardBoxes for OneGh<'_> {
+    fn begin(&mut self, _b: BoxId) -> Result<(), String> {
+        self.0.g.begin(&self.0.gpu)
+    }
+    fn stage(&mut self, _b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        let GpuGhGrid { gpu, kr, g, prm } = &mut *self.0;
+        g.rk4_stage(gpu, kr, stage, dt, prm)
+    }
+    fn finish(&mut self, _b: BoxId) -> Result<(), String> {
+        self.0.g.refill(&self.0.gpu, &self.0.kr)
     }
 }
 
@@ -316,6 +335,8 @@ pub struct GpuGhTree {
     nf: usize,
     nodes: Vec<Vec<DevNode>>,
     prm: CudaSlice<f64>,
+    /// What the last step did, in order.
+    plan: Option<Plan>,
     pub t: f64,
 }
 
@@ -348,7 +369,7 @@ fn band_tables(child: &GhGrid, parent: &GhGrid) -> (Vec<i64>, Vec<i64>, Vec<f64>
 /// The restriction of a child into its parent (as [`GhTree::restrict`]).
 fn restriction_tables(parent: &GhGrid, child: &GhGrid) -> (Vec<i64>, Vec<i64>) {
     let (nc, np) = (child.n(), parent.n());
-    let off: [usize; 3] = std::array::from_fn(|a| (((np - 1) / 2) as i64 + ((child.origin[a] - parent.origin[a]) / parent.h()).round() as i64 - ((nc - 1) / 4) as i64) as usize);
+    let off: [usize; 3] = place::first_point(np, nc, place::nearest(parent.origin, child.origin, parent.h())).map(|v| v as usize);
     let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
     let (mut dst, mut src) = (Vec::new(), Vec::new());
     for cx in (lo..nc - lo).step_by(2) {
@@ -372,7 +393,7 @@ impl GpuGhTree {
         let gpu = Gpu::new()?;
         let kr = kernels(&gpu, sys)?;
         let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
-        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, t: tree.t };
+        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, plan: None, t: tree.t };
         me.upload(tree)?;
         Ok(me)
     }
@@ -427,13 +448,6 @@ impl GpuGhTree {
         Ok(())
     }
 
-    fn children(&self, l: usize, i: usize) -> Vec<usize> {
-        match self.nodes.get(l + 1) {
-            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
-            None => Vec::new(),
-        }
-    }
-
     /// The band of `child` from the parent states at time fraction s.
     #[allow(clippy::too_many_arguments)]
     fn fill_band(gpu: &Gpu, kr: &Kernels, child: &mut DevGrid, band: &Band, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: Option<&CudaSlice<f64>>, pn: usize, s: f64) -> Result<(), String> {
@@ -460,65 +474,64 @@ impl GpuGhTree {
         unsafe { b.launch(blocks(band.count * child.nf)) }.map(|_| ()).map_err(err)
     }
 
-    #[allow(clippy::type_complexity)]
-    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<(&CudaSlice<f64>, &CudaSlice<f64>, Option<&CudaSlice<f64>>, f64, f64, usize)>) -> Result<(), String> {
-        let kids = self.children(l, i);
-        let s = self.gpu.stream.clone();
-        let old = if kids.is_empty() {
-            None
-        } else {
-            let mut o = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
-            s.memcpy_dtod(&self.nodes[l][i].g.y, &mut o).map_err(err)?;
-            Some(o)
-        };
-        {
-            let (gpu, kr, prm) = (&self.gpu, &self.kr, &self.prm);
-            let node = &mut self.nodes[l][i];
-            let band = node.band.as_ref();
-            match parent {
-                Some((pold, pnew, polder, s0, ds, pn)) => {
-                    let band = band.expect("a refined box has a band");
-                    node.g.step(gpu, kr, dt, prm, |g, frac| Self::fill_band(gpu, kr, g, band, pold, pnew, polder, pn, s0 + frac * ds))?;
-                }
-                None => node.g.step(gpu, kr, dt, prm, |_, _| Ok(()))?,
-            }
-        }
-        let Some(old) = old else { return Ok(()) };
-        let mut new = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
-        s.memcpy_dtod(&self.nodes[l][i].g.y, &mut new).map_err(err)?;
-        let pn = self.nodes[l][i].g.dims[0];
-        for &c in &kids {
-            let older = self.nodes[l + 1][c].older.take();
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, Some((&old, &new, older.as_ref(), 0.5 * half as f64, 0.5, pn)))?;
-            }
-            let mut keep = s.alloc_zeros::<f64>(old.len()).map_err(err)?;
-            s.memcpy_dtod(&old, &mut keep).map_err(err)?;
-            self.nodes[l + 1][c].older = Some(keep);
-            let (lo, hi) = self.nodes.split_at_mut(l + 1);
-            let (pnode, cnode) = (&mut lo[l][i], &hi[0][c]);
-            let r = cnode.restriction.as_ref().expect("a refined box restricts");
-            let count = r.count as i64;
-            let mut b = s.launch_builder(&self.kr.restrict);
-            b.arg(&mut pnode.g.y);
-            b.arg(&cnode.g.y);
-            b.arg(&r.dst);
-            b.arg(&r.src);
-            b.arg(&count);
-            unsafe { b.launch(blocks(r.count * self.nf)) }.map_err(err)?;
-        }
-        Ok(())
-    }
-
     /// One step of level 0 by dt ([`GhTree::step`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
-        self.advance(0, 0, dt, None)?;
+        let mut plan = self.plan.take();
+        let parents = self.nodes.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect();
+        execute(Plan::kept(&mut plan, parents), dt, self)?;
+        self.plan = plan;
         self.t += dt;
         Ok(())
     }
+
+    /// Wait until the card has finished.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.gpu.stream.synchronize().map_err(err)
+    }
 }
 
-impl numerical_relativity::spacetime::gh::run::GhStepper for GpuGhTree {
+/// While its children step, a box holds its state before the step in y0 and its state after it in k[0], which nothing needs until its next step.
+impl CardBoxes for GpuGhTree {
+    fn begin(&mut self, b: BoxId) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.begin(&self.gpu)
+    }
+    fn stage(&mut self, b: BoxId, stage: usize, dt: f64) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.rk4_stage(&self.gpu, &self.kr, stage, dt, &self.prm)
+    }
+    fn finish(&mut self, b: BoxId) -> Result<(), String> {
+        self.nodes[b.level][b.index].g.refill(&self.gpu, &self.kr)
+    }
+    fn band(&mut self, b: BoxId, p: BoxId, at: f64) -> Result<(), String> {
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (p, DevNode { g, older, band, .. }) = (&up[p.level][p.index].g, &mut here[0][b.index]);
+        Self::fill_band(&self.gpu, &self.kr, g, band.as_ref().ok_or("a refined box has a band")?, &p.y0, &p.k[0], older.as_ref(), p.dims[0], at)
+    }
+    fn keep(&mut self, b: BoxId) -> Result<(), String> {
+        let DevGrid { y, k, .. } = &mut self.nodes[b.level][b.index].g;
+        self.gpu.stream.memcpy_dtod(&*y, &mut k[0]).map_err(err)
+    }
+    fn hand(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let s = self.gpu.stream.clone();
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (before, older) = (&up[p.level][p.index].g.y0, &mut here[0][b.index].older);
+        if older.is_none() {
+            *older = Some(s.alloc_zeros::<f64>(before.len()).map_err(err)?);
+        }
+        s.memcpy_dtod(before, older.as_mut().expect("allocated")).map_err(err)
+    }
+    fn inject(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let (up, here) = self.nodes.split_at_mut(b.level);
+        let (p, c) = (&mut up[p.level][p.index].g, &here[0][b.index]);
+        let r = c.restriction.as_ref().ok_or("a refined box restricts")?;
+        let count = r.count as i64;
+        let mut k = self.gpu.stream.launch_builder(&self.kr.restrict);
+        k.arg(&mut p.y).arg(&c.g.y).arg(&r.dst).arg(&r.src).arg(&count);
+        unsafe { k.launch(blocks(r.count * self.nf)) }.map(|_| ()).map_err(err)
+    }
+}
+
+impl roemer_core::spacetime::gh::run::GhStepper for GpuGhTree {
     fn step(&mut self, dt: f64) -> Result<(), String> {
         GpuGhTree::step(self, dt)
     }
@@ -530,12 +543,12 @@ impl numerical_relativity::spacetime::gh::run::GhStepper for GpuGhTree {
     }
 }
 
-/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::gh::run::run`.
+/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `roemer_core::spacetime::gh::run::run`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GhGpu;
 
-impl numerical_relativity::spacetime::gh::run::GhDevice for GhGpu {
-    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
+impl roemer_core::spacetime::gh::run::GhDevice for GhGpu {
+    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn roemer_core::spacetime::gh::run::GhStepper>, String> {
         Ok(Box::new(GpuGhTree::new(tree, params, eps_ko)?))
     }
 }
@@ -544,9 +557,9 @@ impl numerical_relativity::spacetime::gh::run::GhDevice for GhGpu {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::spacetime::gh::data::{self, KerrSchild};
-    use numerical_relativity::spacetime::gh::testbeds::{initial_grid, GhTestbed};
-    use numerical_relativity::spacetime::gh::Excision;
+    use roemer_core::spacetime::gh::data::{self, KerrSchild};
+    use roemer_core::spacetime::gh::testbeds::{initial_grid, GhTestbed};
+    use roemer_core::spacetime::gh::Excision;
 
     fn same(label: &str, a: &[f64], b: &[f64]) {
         let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
@@ -672,5 +685,139 @@ mod tests {
             same(&format!("GH4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
         }
         assert!(cpu.levels[2][0].grid.raw() != off.levels[2][0].grid.raw(), "the term does nothing");
+    }
+
+    /// A grid whose kernels have the printed equations; `amd`: with the text that AMD's compiler is given.
+    fn printed(g: &GhGrid, p: &GhParams, eps_ko: f64, amd: bool) -> GpuGhGrid {
+        let src = printed_source(p);
+        let src = if amd { format!("#define IN_PIECES\n{src}") } else { src };
+        GpuGhGrid::with_source(g, &Source { src: &src, ..Source::gh(p, eps_ko, g.shift_term()) }).unwrap()
+    }
+
+    /// The gauges, whose texts are different ones, and numbers.
+    fn gauges() -> [(&'static str, GhParams); 4] {
+        let p = GhParams { gamma0: 0.9, velocity: [0.3, -0.2, 0.1], ..GhParams::default() };
+        [("harmonic", p), ("shift", GhParams { mu_s: 0.7, ..p }), ("logarithm", GhParams { mu_l: 0.4, exponent: 0.3, ..p }), ("both", GhParams { gamma0: 1.3, mu_l: 0.4, mu_s: 0.7, ..p })]
+    }
+
+    /// Fields without any smoothness round flat space; `far`: with numbers of 10^−310 to 10^290, a lapse² below zero, a metric without an inverse and zeros of
+    /// either sign.
+    fn fill(g: &mut GhGrid, far: bool) {
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        let mut r = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let third = g.npts() / 3;
+        for (i, u) in g.raw_mut().chunks_mut(NF).enumerate() {
+            u.iter_mut().enumerate().for_each(|(f, v)| *v = GhGrid::flat(f) + 0.2 * r() - 0.1);
+            if far {
+                match (r() * 200.0) as usize {
+                    0 => u[0] = 0.3 * r(),
+                    1 => u[4] = -r(),
+                    2 => u[4..10].fill(0.0),
+                    3..8 => u[(r() * NF as f64) as usize] *= [1e-290, 1e-310, 1e200, 1e290][(r() * 4.0) as usize],
+                    _ => {}
+                }
+                if i < third {
+                    u[1..4].copy_from_slice(&[0.0, -0.0, 0.0]);
+                    u[15] = -0.0;
+                }
+            }
+        }
+    }
+
+    /// The printed equations give the processor's bits, in both texts (O2 of rebuild_equations_others.md).
+    #[test]
+    fn printed_harmonic_equations_give_the_bits_of_the_processor() {
+        if !gpu_available() {
+            println!("skipped: no GPU device");
+            return;
+        }
+        let (mut differ, mut all, mut finite) = (0, 0, 0);
+        for far in [false, true] {
+            for (name, p) in gauges() {
+                let f = roemer_core::spacetime::card::harmonic_function(&p);
+                println!("{name}: {} operations at a point, at most {} numbers at a time, {} lines", f.operations, f.alive, f.source.lines().count());
+                // (NVIDIA's compiler is not given the other text: its pieces are written for AMD's)
+                let texts: &[bool] = if cfg!(any(feature = "hip", feature = "emulate")) { &[false, true] } else { &[false] };
+                for &amd in texts {
+                    for cut in [false, true] {
+                        let mut g = GhGrid::new(if cut { 25 } else { 17 }, 0.2, GhBoundary::Radiative, [0.0; 3]);
+                        fill(&mut g, far);
+                        if cut {
+                            g.set_copy_reach(3).unwrap();
+                            g.set_shift_term(true);
+                            g.set_excision(Some(Excision::sphere([0.1, 0.0, -0.05], 0.75))).unwrap();
+                        }
+                        let (a, b) = (g.rhs(&p, 0.1), printed(&g, &p, 0.1, amd).rhs().unwrap());
+                        let d = a.iter().zip(&b).filter(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).count();
+                        assert_eq!(d, 0, "{name}, far {far}, AMD's text {amd}, excision {cut}");
+                        differ += d;
+                        all += a.len();
+                        finite += a.iter().filter(|a| a.is_finite() && **a != 0.0).count();
+                    }
+                }
+            }
+        }
+        println!("{differ} of {all} values differ ({finite} finite and not zero)");
+        assert!(finite > 500_000);
+    }
+
+    /// On a real card: the time of a step with the equations by hand and printed, in turns, and of the compilation (criteria O5 and O6 of
+    /// rebuild_equations_others.md).
+    #[test]
+    #[ignore = "a measurement on a real card, some minutes"]
+    fn harmonic_speed() {
+        let sizes: &[usize] = if cfg!(feature = "emulate") { &[33] } else { &[65, 129] };
+        for (name, p) in [gauges()[0], gauges()[3]] {
+            for n in sizes.iter().copied() {
+                let mut g = GhGrid::new(n, 0.37, GhBoundary::Radiative, [0.0; 3]);
+                g.fill_with(|x, u| u.iter_mut().enumerate().for_each(|(f, u)| *u = GhGrid::flat(f) + 1e-3 * ((x[0] + 2.0 * x[1] - x[2]) * (f + 3) as f64 * 0.1).sin()));
+                // (the compilation alone, before anything else asks for these programs)
+                let gpu = Gpu::new().unwrap();
+                let src = printed_source(&p);
+                let compile = [GH_SRC, &src].map(|src| {
+                    let start = std::time::Instant::now();
+                    kernels(&gpu, &Source { src, ..Source::gh(&p, 0.1, false) }).unwrap();
+                    start.elapsed().as_secs_f64()
+                });
+                let mut cards = [GpuGhGrid::new(&g, &p, 0.1).unwrap(), printed(&g, &p, 0.1, false)];
+                let steps = |card: &mut GpuGhGrid, count: usize| {
+                    let start = std::time::Instant::now();
+                    (0..count).for_each(|_| card.step(1e-9).unwrap());
+                    card.gpu.stream.synchronize().unwrap();
+                    start.elapsed().as_secs_f64() / count as f64
+                };
+                cards.iter_mut().for_each(|c| {
+                    steps(c, 1);
+                });
+                let bits = cards.each_ref().map(|c| {
+                    let mut back = g.clone();
+                    c.download(&mut back).unwrap();
+                    back
+                });
+                let differ = bits[0].raw().iter().zip(bits[1].raw()).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                let mut times = [vec![], vec![]];
+                for turn in 0..20 {
+                    let one = steps(&mut cards[turn % 2], 2);
+                    times[turn % 2].push(steps(&mut cards[turn % 2], ((0.3 / one) as usize).clamp(1, 2000)));
+                }
+                let [hand, new] = times.map(|mut t| {
+                    t.sort_by(f64::total_cmp);
+                    t[t.len() / 2] / (n * n * n) as f64 * 1e9
+                });
+                println!(
+                    "{name} {n}³: by hand {hand:.3} ns, printed {new:.3} ns a point and step: ratio {:.3}; compiled in {:.2} s, {:.2} s: ratio {:.2}; {differ} of {} values differ",
+                    hand / new,
+                    compile[0],
+                    compile[1],
+                    compile[1] / compile[0],
+                    g.raw().len()
+                );
+            }
+        }
     }
 }

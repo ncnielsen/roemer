@@ -21,6 +21,9 @@ const OUTER: (f64, f64) = (1e-11, 1e-8);
 /// Radial step while the family is followed; the star asked for is then solved with the caller's.
 const COARSE: f64 = 0.025;
 
+/// Relative distance of the central amplitude from a turning point below which the radial step decides whether the stars exist.
+const TURNING: f64 = 1e-7;
+
 /// Which condition names the star.
 #[derive(Clone, Copy)]
 enum Name {
@@ -370,8 +373,124 @@ fn from_weaker(lambda: f64, a_ctr: f64, o: &SolveOptions) -> Result<Profile, Str
     p.with_centre(a_ctr, o.dr, &pot(lambda)).map(|(p, _)| p).ok_or_else(|| "the solution does not converge with this radial step".into())
 }
 
+/// A piece of the family between two of its stars. Which star it is within the piece is told by its half radius or its frequency, whichever changes more:
+/// these go on where the central amplitude turns, so two stars of the same central amplitude differ in them.
+struct Piece<'a> {
+    from: &'a Profile,
+    to: &'a Profile,
+    /// Index in [`Profile::place`].
+    by: usize,
+}
+
+impl<'a> Piece<'a> {
+    fn new(from: &'a Profile, to: &'a Profile) -> Self {
+        let (a, b) = (from.place(), to.place());
+        let by = if (b[2] - a[2]).abs() > (b[1] - a[1]).abs() { 2 } else { 1 };
+        Self { from, to, by }
+    }
+
+    /// The piece from `from` over `middle` to `to`, named by what puts `middle` between the two, if anything does.
+    fn over(from: &'a Profile, middle: &Profile, to: &'a Profile) -> Self {
+        let first = Self::new(from, to);
+        let other = Self { from, to, by: 3 - first.by };
+        if !first.holds(middle) && other.holds(middle) {
+            other
+        } else {
+            first
+        }
+    }
+
+    /// Where the star lies on the piece: 0 at its beginning, 1 at its end.
+    fn part(&self, s: &Profile) -> f64 {
+        let (a, b, x) = (self.from.place()[self.by], self.to.place()[self.by], s.place()[self.by]);
+        (x - a) / (b - a)
+    }
+
+    fn holds(&self, s: &Profile) -> bool {
+        let x = self.part(s);
+        x > 0.0 && x < 1.0
+    }
+
+    /// A star of the piece at about the part `x`, its central amplitude being what it comes out as.
+    fn star(&self, x: f64, pot: &Potential) -> Option<Profile> {
+        let seed = self.to.beyond(self.from, x - 1.0);
+        let r = seed.half_radius();
+        let found = if self.by == 2 {
+            seed.solved(|_| Name::Frequency(seed.nodes[0][4]), COARSE, pot)
+        } else {
+            let name = |p: &Profile| {
+                let k = ((r / p.h).round() as usize).min(p.nodes.len() - 2);
+                Name::At(k, seed.at(k as f64 * p.h)[2])
+            };
+            seed.solved(name, COARSE, pot)
+        };
+        found.map(|(s, _)| s).filter(|s| self.holds(s))
+    }
+
+    /// The star of central amplitude `a` on this piece, whose ends lie on either side of it.
+    fn crossing(&self, a: f64, o: &SolveOptions, pot: &Potential) -> Result<Profile, String> {
+        // with the caller's step it must still be a star of this piece
+        let fine = |s: Profile| s.with_centre(a, o.dr, pot).map(|(s, _)| s).filter(|s| self.holds(s));
+        let t = (a / self.to.centre()).ln() / (self.to.centre() / self.from.centre()).ln();
+        if let Some(s) = self.to.beyond(self.from, t).with_centre(a, COARSE, pot).filter(|(s, _)| self.holds(s)).and_then(|(s, _)| fine(s)) {
+            return Ok(s);
+        }
+        // near a turning point the central amplitude hardly tells the stars apart: close in on it by stars named otherwise
+        let (mut low, mut high) = (self.from.clone(), self.to.clone());
+        for i in 0..60 {
+            let (l, h) = (low.centre() - a, high.centre() - a);
+            let piece = Piece { from: &low, to: &high, by: self.by };
+            // by turns the secant and the middle
+            let x = if i % 2 == 0 { (l / (l - h)).clamp(0.05, 0.95) } else { 0.5 };
+            let Some(s) = piece.star(x, pot).or_else(|| piece.star(0.5 * x, pot)) else { break };
+            if let Some(s) = s.with_centre(a, COARSE, pot).filter(|(s, _)| piece.holds(s)).and_then(|(s, _)| fine(s)) {
+                return Ok(s);
+            }
+            if (s.centre() < a) == (low.centre() < a) {
+                low = s;
+            } else {
+                high = s;
+            }
+        }
+        Err(format!("next to the central amplitude {a:.8} the family of stars turns, and the stars there could not be told apart. Try another central amplitude"))
+    }
+}
+
+/// The star with the largest (`sign` = 1) or smallest (−1) central amplitude on the family from `p` over `q` to `n`, where `q`'s is beyond the other two.
+fn turning(p: &Profile, q: &Profile, n: &Profile, sign: f64, pot: &Potential) -> Option<Profile> {
+    let whole = Piece::over(p, q, n);
+    let (mut p, mut q, mut n) = (p.clone(), q.clone(), n.clone());
+    for _ in 0..60 {
+        let x = whole.part(&q);
+        let (a, b) = (x - whole.part(&p), whole.part(&n) - x);
+        if !(a > 0.0 && b > 0.0) {
+            return None;
+        }
+        if a.max(b) < 1e-3 {
+            break;
+        }
+        // the top of the parabola through the three, or a point in the longer side if that is no news
+        let (u, v) = (q.centre() - p.centre(), q.centre() - n.centre());
+        let mut d = 0.5 * (b * b * u - a * a * v) / (b * u + a * v);
+        if !(d > -0.9 * a && d < 0.9 * b) || d.abs() < 1e-2 * a.max(b) {
+            d = if a > b { -0.3 * a } else { 0.3 * b };
+        }
+        let (from, to) = if d < 0.0 { (&p, &q) } else { (&q, &n) };
+        let s = Piece { from, to, by: whole.by }.star(if d < 0.0 { 1.0 + d / a } else { d / b }, pot)?;
+        let better = sign * (s.centre() - q.centre()) > 0.0;
+        match (d < 0.0, better) {
+            (true, true) => (n, q) = (q, s),
+            (true, false) => p = s,
+            (false, true) => (p, q) = (q, s),
+            (false, false) => n = s,
+        }
+    }
+    Some(q)
+}
+
 /// The stars of central amplitude `a_ctr`, in the order in which the family reaches them from small amplitudes on; at most `most` of them.
-/// Several can exist: with a thin wall the central amplitude first rises, falls and rises again while the star grows.
+/// Several can exist: with a thin wall the central amplitude first rises, falls and rises again while the star grows. Where it passes `a_ctr` there is one;
+/// where it turns between two steps, the turning star is found, and tells whether `a_ctr` was passed there and back. What cannot be decided is an error.
 pub(super) fn stars(pot: &Potential, a_ctr: f64, o: &SolveOptions, most: usize) -> Result<Vec<Profile>, String> {
     if let Potential::SelfInteracting { lambda } = *pot {
         return from_weaker(lambda, a_ctr, o).map(|p| vec![p]);
@@ -400,15 +519,33 @@ pub(super) fn stars(pot: &Potential, a_ctr: f64, o: &SolveOptions, most: usize) 
     let mut found = Vec::new();
     // the family is followed in the logarithms of central amplitude, half radius and frequency, each step named by one that changes much
     let mut length: f64 = 0.02;
+    let mut before: Option<Profile> = None;
     for _ in 0..3000 {
         if (p.centre() < a_ctr) != (q.centre() < a_ctr) {
-            let t = (a_ctr / q.centre()).ln() / (q.centre() / p.centre()).ln();
-            if let Some((s, _)) = q.beyond(&p, t).with_centre(a_ctr, COARSE, pot).and_then(|(s, _)| s.with_centre(a_ctr, o.dr, pot)) {
-                found.push(s);
+            found.push(Piece::new(&p, &q).crossing(a_ctr, o, pot)?);
+        } else if let Some(b) = &before {
+            // a turn at p towards the amplitude asked for, which none of the three reaches
+            let sign = (a_ctr - p.centre()).signum();
+            let (u, v) = (sign * (p.centre() - b.centre()), sign * (p.centre() - q.centre()));
+            // on a parabola through the three the turning star lies beyond p by less than the larger difference times a quarter of the steps' ratio, or of 1
+            let whole = Piece::over(b, &p, &q);
+            let x = whole.part(&p);
+            let ratio = if whole.holds(&p) { (x / (1.0 - x)).max((1.0 - x) / x) } else { 16.0 };
+            if u >= 0.0 && v >= 0.0 && sign * (a_ctr - p.centre()) < 4.0 * ratio * u.max(v) {
+                let turn = turning(b, &p, &q, sign, pot).ok_or("the family of stars could not be followed through a turning point. Try another central amplitude")?;
+                let past = sign * (turn.centre() - a_ctr) / a_ctr;
+                if past.abs() < TURNING {
+                    return Err(format!("this central amplitude is within {TURNING:.0e} of {:.8}, where the family of stars turns: whether there are two stars or none cannot be told. Try another central amplitude", turn.centre()));
+                }
+                if past > 0.0 {
+                    found.push(Piece::new(b, &turn).crossing(a_ctr, o, pot)?);
+                    found.push(Piece::new(&turn, &q).crossing(a_ctr, o, pot)?);
+                }
             }
-            if found.len() >= most {
-                return Ok(found);
-            }
+        }
+        if found.len() >= most {
+            found.truncate(most);
+            return Ok(found);
         }
         if q.centre() > 1.2 * a_ctr {
             break;
@@ -455,7 +592,7 @@ pub(super) fn stars(pot: &Potential, a_ctr: f64, o: &SolveOptions, most: usize) 
         } else if next.1 > 8 {
             length *= 0.7;
         }
-        (p, q) = (q, next.0);
+        before = Some(std::mem::replace(&mut p, std::mem::replace(&mut q, next.0)));
     }
     if found.is_empty() {
         return Err("the family of stars does not reach this central amplitude".into());

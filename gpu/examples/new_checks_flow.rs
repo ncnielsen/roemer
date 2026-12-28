@@ -5,18 +5,18 @@
 //!
 //! A box of 11M a side with CELLS cells along each (100: 0.11M, 150: 0.0733M), from z = −1.1M to 9.9M, so that the line on which the vector
 //! potential of a radial field is singular (x = y = 0, z < 0) leaves the box inside the region that is held at the atmosphere (r < 1.5M).
-use numerical_relativity::convergence::{michel_adm, Michel, MICHEL_EXCISION};
-use numerical_relativity::hydro::{
+use roemer_core::convergence::{michel_adm, Michel, MICHEL_EXCISION};
+use roemer_core::hydro::{
     eos::GammaLaw,
     fluid_options::FluidOptions,
     fluid_scheme::Reconstruction,
     fluid_tree::FluidTree,
     mhd::{MhdParams, OuterPotential},
 };
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity_gpu::GpuFluidTree;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_gpu::GpuFluidTree;
 use rayon::prelude::*;
 
 const SIDE: f64 = 11.0;

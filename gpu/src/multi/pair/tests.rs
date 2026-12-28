@@ -287,7 +287,7 @@ fn beside(second: &Second, t: &RefinedTree) -> Result<BlockedTree, String> {
 /// not depend on what else this machine does.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn with_equal_cards(second: &Second, t: &RefinedTree, options: Options) -> Result<BlockedTree, String> {
-    use numerical_relativity::run::machine::Between;
+    use roemer_core::run::machine::Between;
     let mut given = cases::saved(2);
     given.set.cards.iter_mut().for_each(|c| c.values[0] = None);
     given.set.links = vec![(Between::Computers, [Some(1.0), Some(100.0)])];
@@ -320,7 +320,7 @@ fn the_second_computer_keeps_no_tree() {
 #[test]
 fn a_step_sends_the_bytes_of_the_model() {
     use super::super::link::SLICE;
-    use numerical_relativity::spacetime::{z4c::Z4cParams, z4c_grid::{Z4cBoundary, Z4cGrid}};
+    use roemer_core::spacetime::{z4c::Z4cParams, z4c_grid::{Z4cBoundary, Z4cGrid}};
     let second = Second::start(1, None);
     for n in [33usize, 97] {
         let t = RefinedTree::new(vec![vec![(Z4cGrid::new(n, 0.1, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
@@ -394,9 +394,9 @@ fn shares_fit_cards_of_different_memory() {
 #[test]
 fn layout_b_on_24_and_16_gb() {
     use super::super::{machine::Machine, memory, model::Among, planner, run};
-    use numerical_relativity::run::{registry::Registry, runfile::parse};
-    let hole = |x: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
-    let rf = parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfrom = 4\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n", hole(-3.257), hole(3.257))).unwrap();
+    use roemer_core::run::{registry::Registry, runfile::parse};
+    let hole = |x: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
+    let rf = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfirst_level = 5\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n", hole(-3.257), hole(3.257))).unwrap();
     let mut layouts = Registry::builtin().box_layouts(&rf).unwrap();
     // the plan's own merged boxes: 193 points
     let mut planned = layouts[1].1.clone();
@@ -435,7 +435,7 @@ fn layout_b_on_24_and_16_gb() {
 #[test]
 #[ignore = "about 10 GB of memory; run it alone"]
 fn the_second_computer_keeps_no_fields() {
-    use numerical_relativity::spacetime::z4c::Z4cParams;
+    use roemer_core::spacetime::z4c::Z4cParams;
     let own = |merged: bool| {
         let (second, t) = (Second::start(1, None), cases::r1(merged));
         let points: usize = t.levels.iter().flatten().map(|b| b.grid.n().pow(3)).sum();
@@ -450,4 +450,21 @@ fn the_second_computer_keeps_no_fields() {
     };
     let (small, large) = (own(false), own(true));
     assert!(large < 1_000_000_000 && large as f64 <= 1.1 * small as f64);
+}
+
+/// Every set of options arrives at the other computer as it was sent, and an unknown one is refused.
+#[test]
+fn equations_arrive_as_they_were_sent() {
+    use crate::printed_equations_tests::{all, options};
+    for (p, eps) in all().map(options).flat_map(|(p, eps)| [(p, eps), (p.with_impose_algebraic_constraints(true), eps)]) {
+        let (mut w, sent) = (Writer(Vec::new()), Equations::new(&p, eps));
+        write_equations(&mut w, &sent);
+        let mut r = Reader(&w.0);
+        assert_eq!(read_equations(&mut r).unwrap(), sent);
+        assert!(r.0.is_empty());
+    }
+    let mut w = Writer(Vec::new());
+    write_equations(&mut w, &Equations::default());
+    w.0[0] = 9;
+    assert!(read_equations(&mut Reader(&w.0)).is_err());
 }

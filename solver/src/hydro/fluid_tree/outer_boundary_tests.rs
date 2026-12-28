@@ -1,10 +1,11 @@
-//! The outer boundary of the vector potential (`[fluid] a_outer`) in the simplest problem it can get wrong: a gas at
+//! The outer boundary of the vector potential (`[fluid.magnetic] outer_boundary`) in the simplest problem it can get wrong: a gas at
 //! rest in flat space without a field, but with a vector potential that is a gradient, A_i = ∂_i φ (taken by the
 //! grid's own differences, so that curl A = 0 to round-off). The generalized Lorenz gauge moves A and Φ̃ about as
 //! waves; the field must stay zero. Found with the magnetised star of
 //! verification/frontier-bns/results/magnetised_star.
 
 use super::*;
+use crate::hydro::mhd::OuterPotential;
 use crate::hydro::eos::GammaLaw;
 use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::mhd::MhdParams;

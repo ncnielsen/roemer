@@ -6,7 +6,7 @@ use super::super::route::{Mail, Parcel, Post};
 use super::super::{Card, LeftOut};
 use super::{Block, DEPTHS, FIELD, FLUID, RADIATION, SPECIES};
 use crate::device::{CudaView, CudaViewMut};
-use numerical_relativity::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_KHAT};
+use roemer_core::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_KHAT};
 
 /// What a route carries.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -6,7 +6,7 @@ Rust. Written 14 Dec 2026, for the state of release 0.8 (0.8.1 if published by t
 
 ---
 
-## 1. users.rust-lang.org — "announcements"
+## 1. users.rust-lang.org — "announcements" (not used, 28 Dec)
 
 **Title:** numerical-relativity: Einstein's equations in Rust, on one GPU, bit for bit
 
@@ -42,7 +42,7 @@ Links:
 - Website, with films of a black-hole merger: https://numericalsolution.com
 - Guide: https://numericalsolution.com/docs/index.html
 - Code: https://github.com/ncnielsen/roemer (MIT OR Apache-2.0)
-- crates.io: https://crates.io/crates/numerical-relativity
+- crates.io: https://crates.io/crates/roemer
 
 I'd be glad of feedback on the Rust side: the crate structure, the GPU interop, the API. Questions are welcome
 here or in the project's forum.
@@ -74,4 +74,4 @@ guidelines before posting (AI-written posts may be restricted: put the opening a
 - Names no other codes (our rule).
 - States the AI assistance plainly (authorship rule: Claude's role stated in full, not downplayed).
 - Every number is from the website or the repository; check the "33 card models" and "0.01%" at posting time.
-- Post on users.rust-lang.org first; r/rust the same or next day (which also puts it in front of This Week in Rust's editors).
+- Post on r/rust (which also puts it in front of This Week in Rust's editors).

@@ -1,8 +1,8 @@
 //! Boson and Proca stars in equilibrium against the printed digits of Helfer et al. 2021 (arXiv:2108.11995), Evstafyeva et al.
 //! (arXiv:2212.08023) and Sanchis-Gual et al. 2017 (arXiv:1702.04532); used by `verification/ten-checks`, row 10.
-use numerical_relativity::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
-use numerical_relativity::initial_data::boson_star::{BosonStar, SolveOptions};
-use numerical_relativity::fields::complex_scalar::Potential;
+use roemer_core::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
+use roemer_core::initial_data::boson_star::{BosonStar, SolveOptions};
+use roemer_core::fields::complex_scalar::Potential;
 
 fn main() {
     println!("star,setting,input,M,omega,charge,r99,max_m_over_r");

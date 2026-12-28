@@ -1,7 +1,7 @@
 {
  "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, 23 December 2026 (0.14). Two computers: an RTX 4090 and an RX 9070 XT over a cable, 23 and 24 December 2026 (plan_multi_gpu.md, 4k and 4u). Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
- "as_of": "2026-12-26",
- "code": "release/0.16.0",
+ "as_of": "2026-12-28",
+ "code": "release/0.17.0",
  "statuses": [
   "works today",
   "planned",
@@ -624,7 +624,7 @@
    "item": "C1",
    "version": "0.18",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer. Still to do: two computers, and a better estimate of time and memory.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer, and time and memory are estimated beforehand. Still to do: two computers.",
    "agent_hours": [
     1,
     1.5
@@ -654,7 +654,7 @@
    "item": "V3",
    "version": "open",
    "title": "Domain decomposition: several cards in one computer",
-   "roadmap": "Tested on four A100 cards on 25 December 2026. Still to do: direct copies from card to card, which should help small grids most."
+   "roadmap": "Tested on four A100 cards on 25 December 2026. Since 0.16 NVIDIA cards joined by NVLink copy directly to each other. Still to do: the same between AMD cards."
   },
   {
    "item": "V2",

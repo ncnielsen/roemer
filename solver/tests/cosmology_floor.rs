@@ -5,12 +5,12 @@
 #[path = "common/floored.rs"]
 mod floored;
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::RunOptions;
-use numerical_relativity::spacetime::chi_floor::CHI_FLOOR_ATTR;
-use numerical_relativity::spacetime::cosmology::{cosmo_params, initial, CosmoGauge};
-use numerical_relativity::spacetime::z4c::{Formulation, Z_CHI};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::RunOptions;
+use roemer_core::spacetime::chi_floor::CHI_FLOOR_ATTR;
+use roemer_core::spacetime::cosmology::{cosmo_params, initial, CosmoGauge};
+use roemer_core::spacetime::z4c::{Formulation, Z_CHI};
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {
@@ -21,7 +21,8 @@ fn scratch(name: &str) -> PathBuf {
 
 /// a = 100 τ on 10³ points.
 fn universe(data: &str, formulation: &str, hubble_courant: f64, t_end: f64, every: f64) -> String {
-    format!("format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\n{data}\nh0 = 100.0\n[cosmology]\nhubble_courant = {hubble_courant:?}\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\n[[observe]]\nkind = \"flrw\"\nevery = {every:?}\n")
+    let damping = if formulation == "bssn" { "" } else { "[evolution.damping]\nkappa1 = 0.02\n" };
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\n{data}\nh0 = 100.0\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\nhubble_courant = {hubble_courant:?}\n{damping}[[observe]]\nkind = \"flrw\"\nevery = {every:?}\n")
 }
 
 /// (a_ref, a_V/a_ref − 1) of every output.
@@ -97,8 +98,8 @@ fn a_perturbed_universe_passes_a_thousand() {
     // F7: stopped after a = 1000 and resumed
     let after = |a: f64| {
         let rf = parse(&text).unwrap();
-        let spec = numerical_relativity::spacetime::cosmology::run::CosmologySpec::of(&rf).unwrap();
-        let (taus, _) = numerical_relativity::spacetime::cosmology::run::schedule(&spec.gauge, spec.length / 10.0, rf.evolution.courant, spec.hubble_courant, rf.evolution.t_end);
+        let spec = roemer_core::spacetime::cosmology::run::CosmologySpec::of(&rf).unwrap();
+        let (taus, _) = roemer_core::spacetime::cosmology::run::schedule(&spec.gauge, spec.length / 10.0, rf.evolution.courant, spec.hubble_courant, rf.evolution.t_end);
         taus.iter().position(|t| spec.gauge.a_ref(*t) > a).unwrap()
     };
     let steps = after(1300.0);
@@ -109,7 +110,7 @@ fn a_perturbed_universe_passes_a_thousand() {
     let differ = a.iter().zip(&b).filter(|(a, b)| a != b).count();
     println!("F7: resumed from step {steps}: {differ} of {} values differ", a.len());
     assert!(a.len() == b.len() && differ == 0);
-    for k in [CHI_FLOOR_ATTR, numerical_relativity::spacetime::cosmology::background::BACKGROUND_ATTR] {
+    for k in [CHI_FLOOR_ATTR, roemer_core::spacetime::cosmology::background::BACKGROUND_ATTR] {
         assert_eq!(out.attr(k), resumed.attr(k));
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -124,7 +125,7 @@ fn points_below_a_universe_s_floor_are_counted_and_take_it() {
     let tau = 150.0;
     let floor = gauge.chi_floor(tau);
     ev.tau = tau;
-    numerical_relativity::spacetime::cosmology::FlrwShell { layers: 8 }.impose(ev.grid.raw_mut(), 8, &gauge, tau);
+    roemer_core::spacetime::cosmology::FlrwShell { layers: 8 }.impose(ev.grid.raw_mut(), 8, &gauge, tau);
     assert_eq!(ev.grid.chi_floor_of(floor).points, 0);
     assert_eq!(ev.grid.chi_floor().points, 512, "the floor of every other run would act everywhere");
     let b = ev.grid.index(3, 4, 5);

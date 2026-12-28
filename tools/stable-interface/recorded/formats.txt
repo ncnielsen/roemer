@@ -22,7 +22,8 @@ attr     fluid_excision (solver/src/run/systems/point_star.rs)
 attr     fluid_interventions (solver/src/run/systems/fluid_tree.rs)
 attr     formulation (solver/src/spacetime/gh/run.rs)
 attr     formulation (solver/src/spacetime/sgb/run.rs)
-attr     horizon_centres (solver/src/run/systems/fluid_tree.rs)
+attr     horizon_centres (solver/src/run/observers/stars.rs)
+attr     inputs (solver/src/run/checkpoint/identity.rs)
 attr     level (solver/src/hydro/failure.rs)
 attr     m1_failures (solver/src/hydro/neutrinos/piece.rs)
 attr     m1_fallbacks (solver/src/hydro/neutrinos/piece.rs)
@@ -34,6 +35,8 @@ attr     output_format (solver/src/run/output.rs)
 attr     psi4_vectors (solver/src/analysis/psi4.rs)
 attr     result (solver/src/run/drive.rs)
 attr     resumed_by (solver/src/run/mod.rs)
+attr     run_file_full (solver/src/run/begin.rs)
+attr     settings (solver/src/run/checkpoint/identity.rs)
 attr     source (solver/src/cce/cli.rs)
 attr     spacing (solver/src/analysis/fields_output.rs)
 attr     spacing (solver/src/hydro/failure.rs)
@@ -46,115 +49,22 @@ attr     timing (solver/src/run/drive.rs)
 attr     warning (solver/src/cce/cli.rs)
 attr     worldtube_radius (solver/src/cce/cli.rs)
 attr     {}.radius (solver/src/cce/observer.rs)
+attr     {}_rings (solver/src/run/wave_marks.rs)
 checkpoint CONTAINER_VERSION = 1
 checkpoint END = b"END."
 checkpoint MAGIC = b"ROEMERCK"
-identity key a_b
-identity key a_outer
-identity key adaptive
-identity key atm_temperature
-identity key atm_ye
-identity key b_max
-identity key buffer
-identity key centre
-identity key chain_points
-identity key chains_from
-identity key cold_below
-identity key cold_temperature
-identity key common_points
-identity key courant
-identity key cowling
-identity key criterion
-identity key densities
-identity key dissipation
-identity key dissipation_shift_weight
-identity key dissipation_weight
-identity key divide_by_lapse
-identity key driver_unit
-identity key e_mag
-identity key efficiency
-identity key eta
-identity key evolve_lapse
-identity key evolve_shift
-identity key excision_lapse
-identity key failed_recovery
-identity key file
-identity key fluid
-identity key fluid_ghost_cells
-identity key follow
-identity key follow_from
-identity key gamma
-identity key gamma_th
-identity key gammas
-identity key gauge_from_data
-identity key harmonic
-identity key harmonic_shift
-identity key impose_algebraic_constraints
-identity key initial_lapse
-identity key join_order
-identity key k
-identity key k0
-identity key kappa1
-identity key kappa2
-identity key kind
-identity key lapse_at_puncture
-identity key levels
-identity key mass
-identity key max_box
-identity key max_boxes
-identity key min_box
-identity key momentum
-identity key n_a
-identity key n_b
-identity key n_phi
-identity key n_s
-identity key name
-identity key omega
-identity key outer_edge
-identity key p_cut
-identity key p_limits
-identity key periodic
-identity key points
-identity key position
-identity key positivity
-identity key pressure_factor
-identity key pressure_floor
-identity key profile
-identity key prolongation
-identity key puncture_points
-identity key reconstruction
-identity key regrid_every
-identity key regrid_from
-identity key reset_below
-identity key rho_atm
-identity key rho_c
-identity key rho_floor
-identity key ricci_gamma
-identity key riemann
-identity key scheme
-identity key solved_gauge
-identity key solver
-identity key spacing
-identity key spin
-identity key t_end
-identity key table
-identity key temperature_power
-identity key threshold
-identity key tolerance
-identity key velocity
-identity key w_max
-identity key xi
-identity version 2
-run-file format 3
+identity version 3
+run-file format 4
 section  controller/budget bytes v1
-section  controller/excision f64 v1
 section  controller/excision f64 v2
 section  controller/gh_follow f64 v1
 section  controller/horizon_centres f64 v1
 section  controller/tracking f64 v1
+section  cosmology.state f64 v1
 section  fluid.budget bytes v1
 section  fluid.dye f64 v1
 section  fluid.fall_back_told bytes v1
+section  fluid.fall_back_uncounted f64 v1
 section  fluid.q f64 v1
 section  fluid.temp f64 v1
 section  fluid.u f64 v1
@@ -171,7 +81,6 @@ section  m1.chi f64 v1
 section  m1.counters f64 v1
 section  m1.rad f64 v1
 section  mhd.mag f64 v1
-section  observer/{i}/simulation f64 v1
 section  output bytes v1
 section  simulation.meta f64 v1
 section  tree.fields f64 v1

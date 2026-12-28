@@ -10,6 +10,7 @@
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`between`]: the points that travel between two levels;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
+//! - `step`: a step as one list of what is computed and what travels, and its checker;
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
 //! - `room`: what a run needs and what is free, said before its initial data;
@@ -42,8 +43,9 @@ pub mod route;
 pub mod run;
 mod stage;
 pub mod star;
+mod step;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod tree;
 pub use layout::Options;
 pub use link::Patience;
@@ -53,8 +55,9 @@ pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
 use crate::refine_tree::of_order;
+use crate::stages::Stages;
 use crate::{Gpu, NamedKernels};
-use numerical_relativity::mesh::join::JoinOrder;
+use roemer_core::mesh::join::JoinOrder;
 use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {
@@ -66,7 +69,7 @@ const BLOCK_SRC: &str = include_str!("block.cu");
 
 /// The kernel program of a run in blocks, whose Z4c kernels with their matter are `z4c`.
 pub(crate) fn blocks_source(z4c: &str) -> String {
-    format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
+    format!("#define Z4C_BLOCKS\n{z4c}\n#ifndef Z4C_STAGES\n{}\n#endif\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
 }
 
 /// A kernel that interpolates from the parent, for each order of the joins (`mesh::join`).
@@ -122,6 +125,11 @@ impl Copies {
     }
 }
 
+/// The bytes of an array on a card.
+fn bytes<T>(a: &CudaSlice<T>) -> u64 {
+    std::mem::size_of::<T>() as u64 * a.len() as u64
+}
+
 /// The copies between the cards of this computer in some steps, each exchange waited for: longer than they hold up a run, which computes
 /// meanwhile.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -138,9 +146,8 @@ struct Card {
     copies: Arc<CudaStream>,
     number: usize,
     name: String,
-    /// A stage with the outer band, and without it.
-    stage: CudaFunction,
-    stage_inner: CudaFunction,
+    /// The kernels of a stage.
+    stages: Stages,
     fill_band: ByOrder,
     new_layer: ByOrder,
     pack: CudaFunction,
@@ -157,10 +164,10 @@ impl Card {
         Self::with(gpu, z4c, &[]).map(|c| c.0)
     }
 
-    /// The same with `more` kernels, which `z4c` holds too.
+    /// The same with `more` kernels, which `z4c` holds too (none of a stage: those are asked for from [`Card::stages`]).
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = blocks_source(z4c);
-        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
+        let own = ["block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
         let from_parent = ["block_fill_band", "block_new_layer"].map(ByOrder::names).concat();
         let from_parent: Vec<&str> = from_parent.iter().map(|n| &n[..]).collect();
         let k = gpu.load_named(&src, &[&own, &from_parent[..], more].concat())?;
@@ -169,8 +176,7 @@ impl Card {
             copies: device::copy_stream(&gpu.ctx).map_err(err)?,
             number,
             name,
-            stage: k.get("z4c_rk4_block")?,
-            stage_inner: k.get("z4c_rk4_block_inner")?,
+            stages: Stages::new(&gpu.ctx, &src),
             fill_band: ByOrder::get(&k, "block_fill_band")?,
             new_layer: ByOrder::get(&k, "block_new_layer")?,
             pack: k.get("block_pack")?,
@@ -254,24 +260,10 @@ enum LeftOut {
     Arrival,
     /// The same in one room of the mail.
     ArrivalIn(route::Room),
-    /// What needs the mail is computed with the inner points.
-    BorderEarly,
-    /// What reads restricted points of another card is computed before they are there.
-    RestrictedEarly,
-    /// The halos that were sent before those points had come are not mended.
-    Mending,
-    /// The patches of the parents' states before and before last do not change places.
-    PatchesStay,
-    /// The halos of one level.
-    Halos(usize),
     /// The matter fields in the halos of one level; the metric's travel.
     MatterHalos(usize),
-    /// The parent patches of the state after its step.
-    PatchAfter,
     /// The parent's states before and after its step taken for each other.
     PatchesExchanged,
-    /// The restriction after the children's first half step, not their second.
-    EarlyRestriction,
     /// The new layers of a box that has moved.
     NewLayer,
     /// One brick of kept points of a move.

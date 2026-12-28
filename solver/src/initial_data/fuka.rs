@@ -411,7 +411,7 @@ fn cold_ye(eos: &Eos, rho: f64) -> Option<f64> {
     }
 }
 
-/// The temperature of the evolution EOS's cold slice in MeV (a table's `cold_temperature`, to be FUKA's
+/// The temperature of the evolution EOS's cold slice in MeV (a table's `cold_temperature_mev`, to be FUKA's
 /// `T_beta`); None for EOSs without temperature.
 fn cold_temperature(eos: &Eos) -> Option<f64> {
     match eos {
@@ -510,7 +510,7 @@ pub fn adopt_eos(d: &mut LoreneData, spec: &crate::run::runfile::FukaSpec) -> Re
         && ((info.t_beta - t_cold) / t_cold).abs() > 1e-6
     {
         return Err(format!(
-            "FUKA's β-equilibrium is at T_beta = {} MeV, the run file's cold slice at {t_cold} MeV ([fluid.eos] cold_temperature): use the same temperature",
+            "FUKA's β-equilibrium is at T_beta = {} MeV, the run file's cold slice at {t_cold} MeV ([fluid.eos] cold_temperature_mev): use the same temperature",
             info.t_beta
         ));
     }
@@ -601,17 +601,14 @@ pub fn describe(d: &LoreneData) -> String {
 /// The run file's kind.
 pub const KIND: &str = "fuka";
 
-/// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::run::registry::builtin`]): LORENE's, the
-/// Γ-law's `gamma` and the tolerance of the EOS comparison. The evolution's EOS otherwise comes from `[fluid]`, the
-/// atmosphere's density from `[fluid.atmosphere] rho_atm` and the initial gauge from `[gauge] initial` (format 3; the
-/// parser puts them into the kept table under their format-2 names, `rho_atm` and `initial_gauge`, as given).
+/// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::run::registry::builtin`]): LORENE's and the tolerance of the
+/// comparison of the equations of state. (The kept table has beside them the evolution's `eos`, the table `[fluid.eos]`, and `rho_atm`.)
 pub const KEYS: &[crate::run::registry::KeySpec] = {
-    use crate::run::registry::{KeySpec, KeyType::*};
+    use crate::run::registry::{table::STAR_CENTRE, KeySpec, KeyType::*};
     &[
-        KeySpec { name: "file", ty: Text, doc: "the values of fuka-export (at the points of roemer fuka-points)" },
-        KeySpec { name: "star_centre", ty: Tables, doc: "the stars' centres (position), as fuka-export --centres prints them" },
-        KeySpec { name: "gamma", ty: Number, doc: "a single polytrope as a Γ-law gas (else [fluid] eos)" },
-        KeySpec { name: "eos_tolerance", ty: Number, doc: "the largest relative difference of FUKA's pressure from the evolution's (default 0.01)" },
+        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("star_centre", Tables).doc("the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
+        KeySpec::new("eos_tolerance", Number).doc("the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
     ]
 };
 
@@ -623,7 +620,7 @@ pub const KEYS: &[crate::run::registry::KeySpec] = {
 pub struct FukaImport(pub crate::run::runfile::LoreneSpec);
 
 impl FukaImport {
-    /// From the `[initial_data]` table (without `kind`; `[fluid] eos` and `gamma_th` copied in by the parser).
+    /// From the `[initial_data]` table as the reader keeps it (with the fluid's `eos` and `rho_atm`).
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
         crate::run::runfile::imported_spec(t, KIND).map(Self)
     }

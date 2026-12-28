@@ -2,7 +2,7 @@
 //! processor, and other than with 4. (Run files: `tests/join_order_on_the_card.rs`; two computers: `tests/golden_computers.rs`.)
 
 use super::*;
-use numerical_relativity::mesh::join::JoinOrder;
+use roemer_core::mesh::join::JoinOrder;
 
 /// GM3's tree, vacuum and Maxwell, steps and a move.
 #[test]

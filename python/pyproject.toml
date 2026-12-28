@@ -3,7 +3,7 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "numerical-relativity"
+name = "roemer"
 description = "Roemer from Python: numerical relativity, run files, results as NumPy arrays, waveform analysis (Z4c, mesh refinement, fluids, CPU and GPU)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -29,9 +29,7 @@ Homepage = "https://numericalsolution.com"
 Repository = "https://github.com/ncnielsen/roemer"
 
 [tool.maturin]
-# the Rust extension is numerical_relativity._core; the pure-Python layer is in python/numerical_relativity
+# the Rust extension is roemer._core; the pure-Python layer is in python/roemer
 python-source = "python"
-module-name = "numerical_relativity._core"
-# `import roemer` as well (D18): a second top-level package that re-exports numerical_relativity
-python-packages = ["roemer"]
+module-name = "roemer._core"
 manifest-path = "Cargo.toml"

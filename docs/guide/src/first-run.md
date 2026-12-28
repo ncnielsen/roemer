@@ -11,18 +11,32 @@ A run file says what to set up, how long to evolve it and what to measure along 
 `first.toml`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"         # a star: matter and the spacetime about it
 
 [grid]
 spacing = 0.5            # grid spacing (units G = c = M☉ = 1)
 points = 41              # per side: the box is [-10, 10]³
 
 [initial_data]
-kind = "tov"             # an equilibrium star, polytrope p = K ρ^Γ (K = 100, Γ = 2 by default)
+kind = "tov"             # an equilibrium star, polytrope p = K ρ^Γ
 rho_c = 1.28e-3          # its central density: mass 1.40
+k = 100.0                # K
+
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0              # Γ
+[fluid.atmosphere]
+rho_atm = 1e-10          # the thin gas that fills the empty space
+
+[gauge]
+eta = 2.0                # damping of the shift
 
 [evolution]
 t_end = 50.0
+[evolution.damping]
+kappa1 = 0.02            # damping of the constraints
 
 [[observe]]
 kind = "fluid"           # central density, rest mass, central lapse
@@ -34,7 +48,7 @@ every = 5.0
 r_out = 8.0
 ```
 
-Any key you leave out keeps its default (see the [run-file reference](run-files.md#format-3)).
+Any key you leave out keeps its default (see the [run-file reference](run-files.md)).
 
 ## 2. Check it
 
@@ -49,6 +63,8 @@ up the initial data, so a file meant for a larger computer can be checked on a l
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
 asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
+It then says, as the run's log does before the first step, which mass was asked for and which was obtained: here the star's
+rest mass and that of its matter on the grid. A star whose mass differs from the one asked for by more than 1 % gives a warning.
 
 ## 3. Run it
 

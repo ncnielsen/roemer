@@ -35,6 +35,7 @@ mod convergence;
 #[cfg(test)]
 mod tests;
 
+use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
 use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, CHI_FLOOR, Z4C_FIELDS, Z_ALPHA, Z_KHAT, Z_THETA};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use fluid::{PeriodicLayout, Radiation, RAD_FIELDS};
@@ -196,36 +197,10 @@ impl CosmoEvolver {
         r
     }
 
-    /// One classical RK4 step of size dt (stage times τ, τ + dt/2, τ + dt/2, τ + dt), with the arithmetic of
-    /// [`Z4cGrid::step_rk4`].
+    /// One classical RK4 step of size dt (stage times τ, τ + dt/2, τ + dt/2, τ + dt): the list of one box ([`crate::mesh::step`]).
     pub fn step(&mut self, dt: f64) {
         let tau = self.tau;
-        let n = self.grid.dims()[0];
-        let ext = self.exterior;
-        let gauge = self.gauge;
-        let hold = |g: &mut Z4cGrid, t: f64| {
-            if let Some(e) = ext {
-                e.impose(g.raw_mut(), n, &gauge, t);
-            }
-        };
-        let mut acc = self.rhs_of(&self.grid, tau);
-        let mut stage = self.grid.clone();
-        let y = self.grid.raw();
-        stage.raw_mut().iter_mut().zip(y).zip(&acc).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
-        hold(&mut stage, tau + 0.5 * dt);
-        let k2 = self.rhs_of(&stage, tau + 0.5 * dt);
-        acc.iter_mut().zip(&k2).for_each(|(a, k)| *a += 2.0 * k);
-        stage.raw_mut().iter_mut().zip(y).zip(&k2).for_each(|((s, y), k)| *s = y + 0.5 * dt * k);
-        hold(&mut stage, tau + 0.5 * dt);
-        let k3 = self.rhs_of(&stage, tau + 0.5 * dt);
-        acc.iter_mut().zip(&k3).for_each(|(a, k)| *a += 2.0 * k);
-        stage.raw_mut().iter_mut().zip(y).zip(&k3).for_each(|((s, y), k)| *s = y + dt * k);
-        hold(&mut stage, tau + dt);
-        let k4 = self.rhs_of(&stage, tau + dt);
-        acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
-        self.grid.raw_mut().iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
-        hold(&mut self.grid, tau + dt);
-        self.grid.end_step(&self.params);
+        execute(Plan::one_box(), dt, &mut Universe { ev: self, tau, dt, stage_tau: tau });
         self.tau = tau + dt;
         self.steps += 1;
     }
@@ -252,6 +227,42 @@ impl CosmoEvolver {
     }
 }
 
+/// A universe in its step from `tau` by `dt`; `stage_tau`: the time of its values.
+struct Universe<'a> {
+    ev: &'a mut CosmoEvolver,
+    tau: f64,
+    dt: f64,
+    stage_tau: f64,
+}
+
+impl Boxes for Universe<'_> {
+    fn values(&mut self, _: BoxId) -> &mut [f64] {
+        self.ev.grid.raw_mut()
+    }
+    fn rates(&self, _: BoxId) -> Vec<f64> {
+        self.ev.rhs_of(&self.ev.grid, self.stage_tau)
+    }
+    fn edge(&mut self, at: f64) {
+        self.stage_tau = self.tau + at * self.dt;
+        if let Some(shell) = self.ev.exterior {
+            let n = self.ev.grid.dims()[0];
+            shell.impose(self.ev.grid.raw_mut(), n, &self.ev.gauge, self.stage_tau);
+        }
+    }
+    fn finish(&mut self, _: BoxId) {
+        self.ev.grid.end_step(&self.ev.params);
+    }
+    fn band(&mut self, _: BoxId, _: Interval, _: f64) {
+        unreachable!("a universe is one box")
+    }
+    fn hand(&mut self, _: BoxId, _: Vec<f64>) {
+        unreachable!("a universe is one box")
+    }
+    fn inject(&mut self, _: BoxId) {
+        unreachable!("a universe is one box")
+    }
+}
+
 /// Something that evolves a [`CosmoEvolver`]'s state elsewhere (on the GPU), computationally equivalent to
 /// [`CosmoEvolver::step`].
 pub trait CosmoStepper {
@@ -265,5 +276,5 @@ pub trait CosmoStepper {
     }
 }
 
-/// Makes a [`CosmoStepper`] for an evolver (`roemer`: `numerical_relativity_gpu::cosmology::cosmo_stepper`).
+/// Makes a [`CosmoStepper`] for an evolver (`roemer`: `roemer_gpu::cosmology::cosmo_stepper`).
 pub type CosmoStepperFactory = fn(&CosmoEvolver) -> Result<Box<dyn CosmoStepper>, String>;

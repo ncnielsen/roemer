@@ -12,12 +12,12 @@
 //!
 //! SR_KAPPA: the damping of the Gauss constraint (1). SR_DAMP=SIGMA,R_D: after every step the Proca fields at Kerr radius r < R_D are multiplied by e^{−σ w(r) dt}, w = 1 below R_D − 0.1M and
 //! falling as cos² to 0 at R_D (a test: inside the horizon nothing reaches the outside).
-use numerical_relativity::fields::proca::{ProcaField, P_FIELDS, P_Z};
-use numerical_relativity::fields::superradiance::{blob, flat, ProcaKernel, NF};
-use numerical_relativity::spacetime::gh::data::KerrSchild;
-use numerical_relativity::spacetime::gh::grid::GhBoundary;
-use numerical_relativity::spacetime::gh::tree::GhTree;
-use numerical_relativity::spacetime::gh::Excision;
+use roemer_core::fields::proca::{ProcaField, P_FIELDS, P_Z};
+use roemer_core::fields::superradiance::{blob, flat, ProcaKernel, NF};
+use roemer_core::spacetime::gh::data::KerrSchild;
+use roemer_core::spacetime::gh::grid::GhBoundary;
+use roemer_core::spacetime::gh::tree::GhTree;
+use roemer_core::spacetime::gh::Excision;
 
 fn kerr_r(x: [f64; 3], a: f64) -> f64 {
     let b = x[0] * x[0] + x[1] * x[1] + x[2] * x[2] - a * a;

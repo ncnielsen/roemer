@@ -29,13 +29,6 @@ impl Damping {
     /// No damping (κ₁ = κ₂ = 0), as BSSN.
     pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0, divide_by_lapse: false };
 
-    /// How the right-hand sides multiply by the lapse: (the κ₁ inside a bracket that α multiplies, the factor of κ₁ in the
-    /// other terms, the κ₁ of the terms outside the bracket). Off: (κ₁, α, 0); on: (0, 1, κ₁).
-    #[inline(always)]
-    pub(crate) fn split(&self, alpha: f64) -> (f64, f64, f64) {
-        if self.divide_by_lapse { (0.0, 1.0, self.kappa1) } else { (self.kappa1, alpha, 0.0) }
-    }
-
     /// The fastest rate of the damping terms per unit of coordinate time where the lapse is `alpha`: κ₁ max(2, 2+κ₂) α
     /// (Θ decays with κ₁(2+κ₂)α, Γ̃ⁱ with 2κ₁α), without α with `divide_by_lapse`.
     pub fn fastest_rate(&self, alpha: f64) -> f64 {

@@ -52,38 +52,26 @@ impl Fields {
         let spec = &self.writer.spec;
         let dims = g.dims();
         let x00 = g.point(0, 0, 0);
-        let mut idx: [Vec<usize>; 3] = std::array::from_fn(|a| (0..dims[a]).step_by(spec.stride).collect());
-        if let Some((a, at)) = spec.plane {
-            let k = ((at.unwrap_or(self.writer.centre[a]) - x00[a]) / g.h()).round();
-            if k < 0.0 || k > (dims[a] - 1) as f64 {
-                return None;
-            }
-            idx[a] = vec![k as usize];
-        }
+        let cut = self.writer.cut(dims, |a, at| (at - x00[a]) / g.h(), false)?;
         let nf = g.raw().len() / (dims[0] * dims[1] * dims[2]);
         let data = spec
             .fields
             .iter()
             .map(|f| {
-                let mut v = Vec::with_capacity(idx[0].len() * idx[1].len() * idx[2].len());
-                for &iz in &idx[2] {
-                    for &iy in &idx[1] {
-                        for &ix in &idx[0] {
-                            let p = g.index(ix, iy, iz);
-                            let u = &g.raw()[p * nf..(p + 1) * nf];
-                            v.push(match (g.active(p), f.as_str()) {
-                                (false, _) => f64::NAN,
-                                (true, "phi") => u[PHI],
-                                (true, _) => lapse(&u[G..G + 10]),
-                            });
-                        }
+                let value = |[ix, iy, iz]: [usize; 3]| {
+                    let p = g.index(ix, iy, iz);
+                    let u = &g.raw()[p * nf..(p + 1) * nf];
+                    match (g.active(p), f.as_str()) {
+                        (false, _) => f64::NAN,
+                        (true, "phi") => u[PHI],
+                        (true, _) => lapse(&u[G..G + 10]),
                     }
-                }
-                (f.clone(), v)
+                };
+                (f.clone(), cut.points().map(value).collect())
             })
             .collect();
-        let x0 = g.point(idx[0][0], idx[1][0], idx[2][0]);
-        Some(Block { level, index: 0, x0, dx: g.h() * spec.stride as f64, dims: std::array::from_fn(|a| idx[a].len()), data })
+        let [ix, iy, iz] = cut.first();
+        Some(Block { level, index: 0, x0: g.point(ix, iy, iz), dx: g.h() * spec.stride as f64, dims: cut.dims(), data })
     }
 }
 

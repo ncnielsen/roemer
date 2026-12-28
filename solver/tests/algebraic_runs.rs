@@ -12,8 +12,8 @@ mod imposed;
 
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
 use imposed::{assert_holds, assert_moved, files, run, violation};
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
 
 fn both_constraints_hold_and_a_resumed_run_equals_a_straight_one(name: &str) {
     let f = files().into_iter().find(|f| f.name == name).unwrap();
@@ -87,14 +87,14 @@ fn a_checkpoint_without_the_key_is_branched_and_not_resumed() {
     run(&off, &dir.join("run"), RunOptions::default(), Some(2));
     let on = parse(&f.text).unwrap();
     let refused = run_with(&on, equality::NAME, &dir.join("run"), &[], &RunOptions::default(), |_| {}).unwrap_err().to_string();
-    assert!(refused.contains("impose_algebraic_constraints") || refused.contains("numerics differ"), "{refused}");
+    assert!(refused.contains("[evolution] impose_algebraic_constraints was"), "{refused}");
     let from = equality::checkpoint_path(&dir.join("run"));
     run(&f.text, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
     assert_holds(&f, &Ended::read(&dir.join("branch")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `[evolution] ricci_gamma = "from-metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
+/// `[evolution] ricci_gamma = "from_metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
 /// the run, and a resume with the other form is refused by name, both ways; a branch is not.
 #[test]
 fn with_the_metrics_gamma_in_the_ricci_tensor() {
@@ -137,9 +137,9 @@ fn other_formulations_refuse_the_key() {
 fn refused_by_name(key: &str, value: &str) {
     for (kind, text) in [("gh", equality::gh(false)), ("sgb", equality::SGB.to_string())] {
         let with = text.replace("[evolution]\n", &format!("[evolution]\n{key} = {value}\n"));
-        let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
+        let read = |t: &str| if kind == "gh" { roemer_core::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { roemer_core::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains(&format!("[evolution] {key}")), "{kind}: {e}");
+        assert!(e.contains(&format!("[evolution] unknown key '{key}'")), "{kind}: {e}");
     }
 }

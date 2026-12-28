@@ -6,9 +6,10 @@ use super::cuts::{along_curve, Assign, Brick, Cuts, HALO};
 use super::machine::Machine;
 use super::model::{self, Among};
 use super::route::Copy;
+use super::stage::Equations;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
-use numerical_relativity::mesh::join::JoinOrder;
+use roemer_core::mesh::join::JoinOrder;
 
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]
@@ -19,11 +20,13 @@ pub struct Options {
     pub assign: Assign,
     /// Blocks next to another card's are computed in pieces ([`LevelPlan::pieces`]); None: where the model finds it quicker.
     pub pieces: Option<bool>,
+    /// The equations the cards are timed with; None: the default ones. (With others than the run's the stages are compiled twice.)
+    pub equations: Option<Equations>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { block_points: None, assign: along_curve, pieces: None }
+        Self { block_points: None, assign: along_curve, pieces: None, equations: None }
     }
 }
 

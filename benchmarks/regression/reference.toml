@@ -16,7 +16,7 @@
 #   peak_value    the same parabola's value at its vertex (the peak amplitude)
 #   max_value     the largest finite value of `series`.`column`
 #   waves_extrapolated_energy / _jz   E_rad / J_z,rad extrapolated to infinity, exactly as
-#                 `roemer waves FILE --mass M --order K` computes them (numerical_relativity::analysis::waveforms::analyse)
+#                 `roemer waves FILE --mass M --order K` computes them (roemer_core::analysis::waveforms::analyse)
 #   attribute     the number stored in the output's attribute `key`
 #   spectrum_peak / spectrum_peak_k   on a spectrum written per shell (`gw_spectrum`: omega_1 … and the shells' k in
 #                 `<series>_k`): the largest value of the last row over the shells with k < `k_max`, divided by

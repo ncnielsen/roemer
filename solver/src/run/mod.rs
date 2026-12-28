@@ -5,12 +5,12 @@
 //! - [`System`] is what it evolves: [`systems::single_grid`] (the library's [`crate::run::simulation::Simulation`]),
 //!   [`systems::vacuum_tree`] (black holes on refinement boxes), [`systems::point_star`] (a star on one level) and
 //!   [`systems::fluid_tree`] (stars on refinement boxes).
-//! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
+//! - [`Observer`]s measure (one per `[[observe]]`; those of black holes and stars are in [`observers`]), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
+//! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
+//! - [`finished`] knows the runs that are completed already.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
-//! - Checkpoints are one container format ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
-//!   [`crate::run::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
-//!   `<name>.ckpt.v09`.
+//! - Checkpoints are one container format ([`crate::run::checkpoint`]).
 //!
 //! The behaviours in which the systems differ are each system's [`Policy`].
 //!
@@ -26,19 +26,24 @@ pub mod runfile;
 pub mod runner;
 pub mod simulation;
 internals! {
+    mod begin;
     mod cards;
     mod checkpoint;
     mod clock;
     mod coarse_holes;
     mod controller;
     mod drive;
+    mod finished;
     mod wave_marks;
     mod horizon_marks;
     mod horizon_search;
     mod machine;
+    mod masses;
     mod observer;
+    mod observers;
     mod residency;
     mod resume;
+    mod state;
     mod system;
     mod systems;
 }
@@ -47,9 +52,9 @@ pub use observer::{ObserveCx, Observer, Shared};
 pub use system::{Need, Restore, SystemKind, SystemView};
 pub use systems::{fluid_tree::FluidTreeSystem, point_star::PointStar, single_grid::GridView, vacuum_tree::VacuumTree};
 #[cfg(not(feature = "internals"))]
-pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
+pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
 #[cfg(feature = "internals")]
-pub use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
+pub use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
 
 use crate::run::output::RunOutput;
 use std::path::PathBuf;
@@ -83,6 +88,16 @@ impl<'a> Env<'a> {
     /// A line in the run's log.
     pub fn log(&mut self, line: &str) {
         (self.log)(line)
+    }
+
+    /// The holes' and stars' masses at the start of a run, a line each, and the warnings about them.
+    pub(crate) fn log_masses(&mut self, masses: &[masses::Mass]) {
+        for m in masses {
+            for said in std::iter::once(m.line()).chain(m.warning()) {
+                let line = format!("{}: {said}", self.name);
+                self.log(&line);
+            }
+        }
     }
 
     /// The log, for code that takes a closure.

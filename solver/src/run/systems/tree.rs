@@ -1,93 +1,117 @@
-//! The checkpoint sections of a refinement tree, shared by the vacuum and the fluid trees (the layout of
-//! [`crate::run::checkpoint::legacy`], so that a checkpoint of 0.9 restores the same way).
+//! The checkpoint sections of a refinement tree, shared by the vacuum and the fluid trees.
 //!
-//! `tree.layout` (bytes: per level per box the points per side, origin and parent, [`legacy::layout`]),
+//! `tree.layout` (bytes: per level per box the points per side, origin and parent, [`layout_of`]),
 //! `tree.fields` (every box's values, level by level), `tree.older` (the boxes' earlier states that exist, same
-//! order; each its parent's size), `tree.older.present` (bytes: 1 or 0 per box), `tree.time` (the tree's own time, `RefinedTree::t`; a 0.9
-//! checkpoint keeps it as the clock's `t`).
+//! order; each its parent's size), `tree.older.present` (bytes: 1 or 0 per box), `tree.time` (the tree's own time, `RefinedTree::t`).
 
-use crate::run::checkpoint::legacy;
-use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Payload, Section};
+use crate::run::state::{self, boxes, values_of, Saved};
 use crate::mesh::refinement_tree::RefinedTree;
 
-/// The tree's sections.
-pub fn save(r: &RefinedTree) -> Vec<Section> {
-    let layout: Vec<Vec<(usize, [f64; 3], usize)>> = r.levels.iter().map(|lv| lv.iter().map(|n| (n.grid.n(), n.origin, n.parent)).collect()).collect();
-    let mut fields = Vec::new();
-    for n in r.levels.iter().flatten() {
-        fields.extend_from_slice(n.grid.raw());
+/// The boxes of a layout: per level, per box (points per side, origin, parent index).
+type Layout = Vec<Vec<(usize, [f64; 3], usize)>>;
+
+/// Read a `tree.layout` section.
+fn layout_of(section: &Section) -> Result<Layout, String> {
+    let bytes = section.as_bytes().ok_or("tree.layout is not a bytes section")?;
+    let mut words = bytes.chunks(8).map(|w| w.try_into().map(u64::from_le_bytes).ok());
+    let mut next = || words.next().flatten().ok_or("tree.layout ends early".to_string());
+    let mut out = Layout::new();
+    for _ in 0..next()? {
+        let mut level = Vec::new();
+        for _ in 0..next()? {
+            level.push((next()? as usize, [f64::from_bits(next()?), f64::from_bits(next()?), f64::from_bits(next()?)], next()? as usize));
+        }
+        out.push(level);
     }
-    let mut older = Vec::new();
-    let mut present = Vec::new();
-    for (l, lv) in r.levels.iter().enumerate() {
-        for i in 0..lv.len() {
-            match r.older(l, i) {
-                Some(v) => {
-                    older.extend_from_slice(v);
-                    present.push(1u8);
-                }
-                None => present.push(0),
-            }
+    Ok(out)
+}
+
+/// Write a `tree.layout` section (little-endian, 8 bytes per number).
+fn encode_layout(layout: &Layout) -> Vec<u8> {
+    let mut b = (layout.len() as u64).to_le_bytes().to_vec();
+    for level in layout {
+        b.extend((level.len() as u64).to_le_bytes());
+        for (n, origin, parent) in level {
+            b.extend((*n as u64).to_le_bytes());
+            origin.iter().for_each(|x| b.extend(x.to_le_bytes()));
+            b.extend((*parent as u64).to_le_bytes());
         }
     }
+    b
+}
+
+/// The tree's pieces, in the order of the checkpoint.
+pub fn saved() -> Vec<Saved<RefinedTree>> {
     vec![
-        Section::bytes("tree.layout", 1, legacy::encode_layout(&layout)),
-        Section::f64("tree.fields", 1, fields),
-        Section::f64("tree.older", 1, older),
-        Section::bytes("tree.older.present", 1, present),
-        Section::f64("tree.time", 1, vec![r.t]),
+        // (the layout and which earlier states there are give the tree its shape: read before the rest, by [`shape`])
+        Saved::note(
+            "tree.layout",
+            |r: &RefinedTree| Some(Payload::Bytes(encode_layout(&r.levels.iter().map(|lv| lv.iter().map(|n| (n.grid.n(), n.origin, n.parent)).collect()).collect::<Vec<Vec<_>>>()))),
+            |_, _| Ok(()),
+        ),
+        values_of!("tree.fields", RefinedTree, |r| boxes levels => n.grid raw),
+        Saved::values(
+            "tree.older",
+            |r: &RefinedTree| boxes(&r.levels).filter_map(|(at, n)| Some((at, n.older()?))).collect(),
+            |r: &mut RefinedTree| r.levels.iter_mut().flatten().filter_map(|n| n.older_mut()).collect(),
+        ),
+        Saved::note("tree.older.present", |r: &RefinedTree| Some(Payload::Bytes(r.levels.iter().flatten().map(|n| n.older().is_some() as u8).collect())), |_, _| Ok(())),
+        Saved::note(
+            "tree.time",
+            |r: &RefinedTree| Some(Payload::F64(vec![r.t])),
+            |r, p| {
+                if let Some(Payload::F64(t)) = p
+                    && let [t] = t[..]
+                {
+                    r.t = t;
+                }
+                Ok(())
+            },
+        ),
     ]
 }
 
-fn f64s<'c>(ck: &'c Checkpoint, name: &str) -> Result<&'c [f64], String> {
-    ck.section(name).and_then(|s| s.as_f64()).ok_or_else(|| format!("checkpoint: no section {name}"))
+/// The tree's sections.
+pub fn save(r: &RefinedTree) -> Vec<Section> {
+    state::save(r, &saved())
 }
 
-/// Restore the tree from `ck` (its layout, fields, earlier states and time; `clock_t`, the clock's `t`, when
-/// there is no `tree.time`). `origins_only`: the 0.9 formats with one box per level (NRCKPT02, 03), whose boxes
-/// are moved, not laid out again, as 0.9 did.
-pub fn restore(ck: &Checkpoint, r: &mut RefinedTree, clock_t: Option<f64>, origins_only: bool) -> Result<(), String> {
-    let layout = legacy::layout(ck.section("tree.layout").ok_or("checkpoint: no section tree.layout")?).map_err(|e| e.to_string())?;
-    if origins_only {
-        for (l, lv) in layout.iter().enumerate() {
-            r.levels.get_mut(l).ok_or("checkpoint: the levels differ from the run file")?[0].origin = lv[0].1;
-        }
-    } else {
-        r.set_layout(&layout)?;
-    }
-    let fields = f64s(ck, "tree.fields")?;
-    let older = f64s(ck, "tree.older")?;
+/// Give the tree the layout of `ck` and room for the earlier states it holds (see [`restore`]).
+fn shape(ck: &Checkpoint, r: &mut RefinedTree) -> Result<(), String> {
+    let layout = layout_of(ck.section("tree.layout").ok_or("checkpoint: no section tree.layout")?).map_err(|e| e.to_string())?;
+    r.set_layout(&layout)?;
     let present = ck.section("tree.older.present").and_then(|s| s.as_bytes()).ok_or("checkpoint: no section tree.older.present")?;
-    let boxes: usize = r.levels.iter().map(Vec::len).sum();
-    if present.len() != boxes {
+    if present.len() != r.levels.iter().map(Vec::len).sum::<usize>() {
         return Err("checkpoint: the boxes differ from the layout".into());
     }
-    let (mut at, mut at_old, mut k) = (0usize, 0usize, 0usize);
+    let mut present = present.iter();
     for l in 0..r.levels.len() {
         for i in 0..r.levels[l].len() {
-            let len = r.levels[l][i].grid.raw().len();
-            let v = fields.get(at..at + len).ok_or("checkpoint: grid sizes differ")?;
-            r.levels[l][i].grid.raw_mut().copy_from_slice(v);
-            at += len;
-            let o = if present[k] == 1 {
-                // (a box's earlier state is its parent's state at the previous parent time)
-                let len = if l == 0 { len } else { r.levels[l - 1].get(r.levels[l][i].parent).ok_or("checkpoint: a box's parent is missing")?.grid.raw().len() };
-                let v = older.get(at_old..at_old + len).ok_or("checkpoint: the earlier states differ in size")?;
-                at_old += len;
-                Some(v.to_vec())
-            } else {
-                None
+            // (a box's earlier state is its parent's state at the previous parent time)
+            let of = if l == 0 { Some(&r.levels[0][i]) } else { r.levels[l - 1].get(r.levels[l][i].parent) };
+            let older = match present.next() {
+                Some(1) => Some(vec![0.0; of.ok_or("checkpoint: a box's parent is missing")?.grid.raw().len()]),
+                _ => None,
             };
-            r.set_older(l, i, o);
-            k += 1;
+            r.set_older(l, i, older);
         }
     }
-    if at != fields.len() || at_old != older.len() {
-        return Err("checkpoint: grid sizes differ".into());
-    }
-    r.t = match ck.section("tree.time").and_then(|s| s.as_f64()) {
-        Some(t) if t.len() == 1 => t[0],
-        _ => clock_t.ok_or("checkpoint: no tree time")?,
-    };
     Ok(())
+}
+
+/// Restore the tree from `ck`: its layout, fields, earlier states and time.
+pub fn restore(ck: &Checkpoint, r: &mut RefinedTree) -> Result<(), String> {
+    shape(ck, r)?;
+    state::restore(r, &saved(), ck)
+}
+
+/// Forget the boxes' earlier states: in a branch with another time step they are a step of the original apart, and the
+/// first step interpolates linearly in time, as after a regrid.
+pub fn forget_older(r: &mut RefinedTree) {
+    for l in 0..r.levels.len() {
+        for i in 0..r.levels[l].len() {
+            r.set_older(l, i, None);
+        }
+    }
 }

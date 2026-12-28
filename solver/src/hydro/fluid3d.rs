@@ -520,18 +520,8 @@ impl Fluid3d {
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
-        self.stage_dt = dt;
-        let lin = |a: &[Cons5], ca: f64, b: &[Cons5], cb: f64, k: &[Cons5], ck: f64| -> Vec<Cons5> {
-            a.iter().zip(b).zip(k).map(|((a, b), k)| std::array::from_fn(|v| ca * a[v] + cb * b[v] + ck * k[v])).collect()
-        };
-        let u0 = self.u.clone();
-        let k0 = self.rhs(&u0)?;
-        let u1 = lin(&u0, 1.0, &u0, 0.0, &k0, dt);
-        let k1 = self.rhs(&u1)?;
-        let u2 = lin(&u0, 0.75, &u1, 0.25, &k1, 0.25 * dt);
-        let k2 = self.rhs(&u2)?;
-        self.u = lin(&u0, 1.0 / 3.0, &u2, 2.0 / 3.0, &k2, 2.0 / 3.0 * dt);
-        self.update_primitives()
+        let before = self.u.clone();
+        step_by_list(self, None, dt).inspect_err(|_| self.u = before)
     }
 
     /// Primitives from the conserved variables; atmosphere cells made consistent.
@@ -750,7 +740,7 @@ impl<'a> Valencia<'a> {
     ///
     /// With a tabulated EOS at the cell's Y_e (`self.ye`, so that D Y_e is kept with D): ε(ρ, T_atm, Y_e) and
     /// p(ρ, T_atm, Y_e), the atmosphere's temperature that the cold recovery takes ([`Eos::cold_recovery_enthalpy_y`],
-    /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature`, clamped to the table, default
+    /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature_mev`, clamped to the table, default
     /// 0.01 MeV); the cell's ln T is then T_atm's ([`crate::hydro::fluid_cells`]). For the others the same operations as
     /// before (their Y_e unused).
     pub(crate) fn kept_density(self, d: f64, smag: f64) -> (f64, f64, f64) {
@@ -875,46 +865,63 @@ pub struct FluidZ4c {
 }
 
 impl FluidZ4c {
-    fn rates(&mut self) -> Result<(Vec<f64>, Vec<Cons5>), String> {
-        self.fluid.refresh_metric(&self.grid);
-        let u = self.fluid.u.clone();
-        let kf = self.fluid.rhs(&u)?;
-        self.grid.set_source(Some(std::sync::Arc::new(self.fluid.stress_energy())));
-        let kz = self.grid.rhs(&self.params, self.eps_ko);
-        Ok((kz, kf))
-    }
-
     /// One TVD RK3 step of both.
     pub fn step(&mut self, dt: f64) -> crate::Result<()> {
         self.step_s(dt).map_err(crate::Error::numerics)
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
-        self.fluid.stage_dt = dt;
-        let (z0, u0) = (self.grid.raw().to_vec(), self.fluid.u.clone());
-        let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {
-            for i in 0..out.len() {
-                out[i] = a * x[i] + b * y[i] + c * k[i];
-            }
-        };
-        let combf = |a: f64, x: &[Cons5], b: f64, y: &[Cons5], c: f64, k: &[Cons5]| -> Vec<Cons5> {
-            x.iter().zip(y).zip(k).map(|((x, y), k)| std::array::from_fn(|v| a * x[v] + b * y[v] + c * k[v])).collect()
-        };
-        let (kz, kf) = self.rates()?;
-        comb(1.0, &z0, 0.0, &z0, dt, &kz, self.grid.raw_mut());
-        self.fluid.u = combf(1.0, &u0, 0.0, &u0, dt, &kf);
-        let (z1, u1) = (self.grid.raw().to_vec(), self.fluid.u.clone());
-        let (kz, kf) = self.rates()?;
-        comb(0.75, &z0, 0.25, &z1, 0.25 * dt, &kz, self.grid.raw_mut());
-        self.fluid.u = combf(0.75, &u0, 0.25, &u1, 0.25 * dt, &kf);
-        let (z2, u2) = (self.grid.raw().to_vec(), self.fluid.u.clone());
-        let (kz, kf) = self.rates()?;
-        comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, self.grid.raw_mut());
-        self.fluid.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
-        self.grid.end_step(&self.params);
-        self.fluid.refresh_metric(&self.grid);
-        self.fluid.update_primitives()
+        step_by_list(&mut self.fluid, Some((&mut self.grid, &self.params, self.eps_ko)), dt)
     }
+}
+
+/// One TVD RK3 step of a star on one grid (the list of [`crate::mesh::step::matter`] for one box), with its spacetime if that evolves.
+fn step_by_list(fluid: &mut Fluid3d, mut spacetime: Option<(&mut Z4cGrid, &crate::spacetime::z4c::Z4cParams, f64)>, dt: f64) -> Result<(), String> {
+    use crate::mesh::step::{matter, Op, Plan};
+    let plan = Plan::of_matter(vec![vec![0]], matter::Matter { spacetime: spacetime.is_some(), ..Default::default() });
+    let (mut z0, mut u0) = (Vec::new(), Vec::new());
+    let (mut kz, mut ku) = (Vec::new(), Vec::new());
+    for op in plan.ops() {
+        match *op {
+            // (the outer points stay fixed, and nothing is summed or kept)
+            Op::Enter { .. } | Op::Fluxes { .. } | Op::Edge { .. } | Op::Record { .. } | Op::Leave { .. } | Op::Release { .. } => {}
+            Op::Metric { .. } => {
+                if let Some((grid, ..)) = &spacetime {
+                    fluid.refresh_metric(grid);
+                }
+            }
+            Op::Begin { .. } => {
+                fluid.stage_dt = dt;
+                u0 = fluid.u.clone();
+                z0 = spacetime.as_ref().map_or(Vec::new(), |(grid, ..)| grid.raw().to_vec());
+            }
+            Op::Rates { .. } => {
+                let u = std::mem::take(&mut fluid.u);
+                let rates = fluid.rhs(&u);
+                fluid.u = u;
+                ku = rates?;
+                if let Some((grid, params, eps_ko)) = &mut spacetime {
+                    grid.set_source(Some(std::sync::Arc::new(fluid.stress_energy())));
+                    kz = grid.rhs(params, *eps_ko);
+                }
+            }
+            Op::Combine { stage, .. } => {
+                let w = matter::mean(stage, dt);
+                matter::combine(fluid.u.as_flattened_mut(), w, u0.as_flattened(), ku.as_flattened());
+                if let Some((grid, ..)) = &mut spacetime {
+                    matter::combine(grid.raw_mut(), w, &z0, &kz);
+                }
+            }
+            Op::Finish { .. } => {
+                if let Some((grid, params, _)) = &mut spacetime {
+                    grid.end_step(params);
+                }
+            }
+            Op::Recover { .. } => fluid.update_primitives()?,
+            _ => unreachable!("one box without neutrinos has no such operation: {op:?}"),
+        }
+    }
+    Ok(())
 }
 
 /// A TOV star in isotropic coordinates, with a polytropic equation of state p = K ρ^Γ or a cold piecewise

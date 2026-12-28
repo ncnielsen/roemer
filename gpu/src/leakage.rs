@@ -1,4 +1,4 @@
-//! Neutrino leakage on the GPU: the kernels of `numerical_relativity::hydro::neutrinos` (`leakage.cu`),
+//! Neutrino leakage on the GPU: the kernels of `roemer_core::hydro::neutrinos` (`leakage.cu`),
 //! compiled after `fluid.cu` and `fluid_cells.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the opacities,
 //! the optical-depth sweeps and the sources of every box, with the processor's operations in the processor's order,
 //! so that the evolution is computationally equivalent to the processor's (identical to the last bit). The rates' constants come from
@@ -19,9 +19,9 @@ pub(crate) fn upload_params(gpu: &Gpu, params: &[f64]) -> Result<CudaSlice<f64>,
 pub(crate) mod tests {
     use super::*;
     use crate::device::PushKernelArg;
-    use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic, Table};
-    use numerical_relativity::hydro::eos::{self, Eos};
-    use numerical_relativity::hydro::neutrinos::{cell_rates, model_composition, Leakage, NP};
+    use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic, Table};
+    use roemer_core::hydro::eos::{self, Eos};
+    use roemer_core::hydro::neutrinos::{cell_rates, model_composition, Leakage, NP};
 
     /// The synthetic table of the leakage tests (as the processor's: the ideal model with the closed-form
     /// composition `model_composition`).
@@ -56,7 +56,7 @@ EOS_FN void lk_eval_one(const double* lp, const double* in, double* out) {
         let mut v = Vec::new();
         for &rho_cgs in &[1e6, 3e10, 2e13, 3e14, 9e14] {
             for &t in &[0.02, 0.7, 5.0, 30.0] {
-                for &ye in &[0.04, 0.25, 0.52] {
+                for &ye in &[0.04, 0.25, 0.49998, 0.5, 0.52] {
                     for (k, tau) in [[0.0; 6], [0.2, 0.5, 1.0, 0.3, 0.8, 2.0], [30.0, 50.0, 80.0, 40.0, 70.0, 120.0]].iter().enumerate() {
                         let rho = rho_cgs / eos::DENSITY_UNIT_CGS;
                         let mut x = [rho, eos::ln(t), ye, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (k == 1) as i32 as f64];
@@ -150,36 +150,38 @@ int main() {
         let exe = dir.join("leak_check");
         let out = std::process::Command::new(&cxx).args(["-O2", "-std=c++17", "-ffp-contract=off", "-o"]).arg(&exe).arg(dir.join("main.cpp")).output().unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-        let p = Leakage::default().params();
         let xs = inputs();
         let tb = &leak_table().data;
-        let mut stdin = format!("{} ", tb.len());
-        stdin += &tb.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
-        stdin += " ";
-        stdin += &p.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
-        stdin += &format!(" {}\n", xs.len());
-        for x in &xs {
-            stdin += &x.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
-            stdin += "\n";
-        }
-        use std::io::Write;
-        let mut child = std::process::Command::new(&exe).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
-        child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
-        let res = child.wait_with_output().unwrap();
-        let text = String::from_utf8(res.stdout).unwrap();
         let (mut differ, mut total) = (0, 0);
-        for (x, line) in xs.iter().zip(text.lines()) {
-            let want = eval_rust(&p, x);
-            for (j, (w, got)) in want.iter().zip(line.split_whitespace()).enumerate() {
-                total += 1;
-                if hex(*w) != got {
-                    differ += 1;
-                    println!("input {x:?}, value {j}: Rust {w:e}, C++ {got}");
+        for both_nucleons in [false, true] {
+            let p = Leakage { both_nucleons, ..Default::default() }.params();
+            let mut stdin = format!("{} ", tb.len());
+            stdin += &tb.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
+            stdin += " ";
+            stdin += &p.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
+            stdin += &format!(" {}\n", xs.len());
+            for x in &xs {
+                stdin += &x.iter().map(|v| hex(*v)).collect::<Vec<_>>().join(" ");
+                stdin += "\n";
+            }
+            use std::io::Write;
+            let mut child = std::process::Command::new(&exe).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+            child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+            let res = child.wait_with_output().unwrap();
+            let text = String::from_utf8(res.stdout).unwrap();
+            for (x, line) in xs.iter().zip(text.lines()) {
+                let want = eval_rust(&p, x);
+                for (j, (w, got)) in want.iter().zip(line.split_whitespace()).enumerate() {
+                    total += 1;
+                    if hex(*w) != got {
+                        differ += 1;
+                        println!("input {x:?}, value {j}: Rust {w:e}, C++ {got}");
+                    }
                 }
             }
         }
         println!("GF22 (C++): {total} values of the leakage's device functions compiled as C++ (-ffp-contract=off), {differ} differ from the Rust");
-        assert_eq!(total, NOUT * xs.len());
+        assert_eq!(total, 2 * NOUT * xs.len());
         assert_eq!(differ, 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -206,28 +208,30 @@ int main() {
         let e = leak_eos();
         crate::eos::set_eos(&gpu, &k[0], &e).unwrap();
         let _table = crate::eos::set_table(&gpu, &k[1], &e).unwrap();
-        let p = Leakage::default().params();
-        let lp = upload_params(&gpu, &p).unwrap();
         let xs = inputs();
         let flat: Vec<f64> = xs.iter().flatten().copied().collect();
         let din = gpu.stream.clone_htod(&flat).unwrap();
-        let mut dout = gpu.stream.alloc_zeros::<f64>(NOUT * xs.len()).unwrap();
-        let n = xs.len() as i32;
-        let mut b = gpu.stream.launch_builder(&k[2]);
-        b.arg(&lp).arg(&din).arg(&mut dout).arg(&n);
-        unsafe { b.launch(crate::blocks(xs.len())) }.unwrap();
-        let out = gpu.stream.clone_dtoh(&dout).unwrap();
         let mut differ = 0;
-        for (i, x) in xs.iter().enumerate() {
-            let want = eval_rust(&p, x);
-            for j in 0..NOUT {
-                if want[j].to_bits() != out[NOUT * i + j].to_bits() {
-                    differ += 1;
-                    println!("input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[NOUT * i + j]);
+        for both_nucleons in [false, true] {
+            let p = Leakage { both_nucleons, ..Default::default() }.params();
+            let lp = upload_params(&gpu, &p).unwrap();
+            let mut dout = gpu.stream.alloc_zeros::<f64>(NOUT * xs.len()).unwrap();
+            let n = xs.len() as i32;
+            let mut b = gpu.stream.launch_builder(&k[2]);
+            b.arg(&lp).arg(&din).arg(&mut dout).arg(&n);
+            unsafe { b.launch(crate::blocks(xs.len())) }.unwrap();
+            let out = gpu.stream.clone_dtoh(&dout).unwrap();
+            for (i, x) in xs.iter().enumerate() {
+                let want = eval_rust(&p, x);
+                for j in 0..NOUT {
+                    if want[j].to_bits() != out[NOUT * i + j].to_bits() {
+                        differ += 1;
+                        println!("input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[NOUT * i + j]);
+                    }
                 }
             }
         }
-        println!("GF22: {} values of the leakage on the GPU ({}), {differ} differ from the processor", NOUT * xs.len(), crate::device::BACKEND);
+        println!("GF22: {} values of the leakage on the GPU ({}), {differ} differ from the processor", 2 * NOUT * xs.len(), crate::device::BACKEND);
         assert_eq!(differ, 0);
     }
 }

@@ -11,12 +11,12 @@
 #[allow(dead_code)]
 mod trumpet;
 
-use numerical_relativity::analysis::sphere::interpolate;
-use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::boundary::OuterEdge;
-use numerical_relativity::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::analysis::sphere::interpolate;
+use roemer_core::mesh::refinement::RESTRICT_MARGIN;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::boundary::OuterEdge;
+use roemer_core::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use trumpet::Trumpet;
 
 const N: usize = 65;

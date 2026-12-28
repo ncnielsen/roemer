@@ -5,9 +5,9 @@
 //!
 //! `cargo test --release -p roemer-core --test convergence_algebraic -- --nocapture`
 
-use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};
-use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};
+use roemer_core::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 #[path = "common/teukolsky.rs"]
 mod teukolsky;
@@ -164,9 +164,9 @@ fn orders_in_time(run: impl Fn(usize) -> Vec<f64>) -> (Vec<f64>, [f64; 2]) {
 /// The order in time of the stars' TVD RK3 with the option (`FluidZ4c::step`, an atmosphere almost without weight).
 #[test]
 fn the_stars_integrator_keeps_its_order_in_time() {
-    use numerical_relativity::hydro::eos::GammaLaw;
-    use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c};
-    use numerical_relativity::hydro::fluid_options::FluidOptions;
+    use roemer_core::hydro::eos::GammaLaw;
+    use roemer_core::hydro::fluid3d::{Fluid3d, FluidZ4c};
+    use roemer_core::hydro::fluid_options::FluidOptions;
     let (d, o) = orders_in_time(|steps| {
         let grid = distorted_grid();
         let fluid = Fluid3d::new(&grid, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-14), |_| [1e-14, 0.0, 0.0, 0.0, 1e-20]);

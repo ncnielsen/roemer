@@ -1,6 +1,6 @@
 # 0.17: the rebuild
 
-Decision D118 (26 December 2026). **Accepted by the Author** (2026-12-26 07:49, D119). Step 0 runs beside 0.16; the others start when 0.16 is out. The IDs are those of the review of 25 December
+Decision D118 (26 December 2026). **Accepted by the Author** (2026-12-26 07:49, D119). All steps approved in advance on 26 December (D133); begun the same evening (D132). Step 0 runs beside 0.16; the others start when 0.16 is out. The IDs are those of the review of 25 December
 (branch `review/rewrite-2026-12-25`, folder `REVIEW_2026-12-25_rewrite`: 01_questions.md, 03_architecture.md, 07_migration.md).
 
 ## The aim
@@ -25,9 +25,10 @@ Each equation is written once, the time step is written once, and every kind of 
 | 3. **The deciding point** | RW-5b, RW-6b | The same on one card. If the speed on the RTX 4090 and the RX 9070 XT is not at least that of today, stop here, keep today's kernels and say so | yes |
 | 4. Several cards | RW-6c, RW-7 | Several cards and two computers run the same list; positions as whole numbers | yes |
 | 5. Matter | RW-6d, RW-5c, RW-14 | Fluids, magnetic fields, neutrinos, the other systems; less memory on the card | yes |
-| 6. Outside | RW-9, RW-12, RW-11 | Observers, extensions that work in blocks and on the card (breaking), crates by layer | yes |
+| 6. Outside | RW-9, RW-12, RW-11 | Observers, extensions that work in blocks and on the card (breaking), layers inside `roemer-core` with a test of their directions (D137) | yes |
+| 7. Names | D141, D142 | `roemer_core::` and `roemer_gpu::` in Rust code, the Python packages in the `roemer` family of names (both breaking), last, when every other branch is merged | yes |
 
-RW-15 (the edge of a refined box, filled once per step of its parent) stands alone and can come at any time. RW-20 to RW-27 change results and are not part of the rebuild; each has its own decision. RW-20 has its decision (D125): it is built in 0.17, in step 5, after a comparison with GR-Athena++. The neutrinos' blocking by both nucleons (D127) comes in the same step.
+RW-15 (the edge of a refined box, filled once per step of its parent) stands alone and can come at any time. RW-20 to RW-27 change results and are not part of the rebuild; each has its own decision. RW-20 (D125) moved to 0.18 (D140): it needs a comparison with GR-Athena++ first. The neutrinos' blocking by both nucleons (D127) comes in the same step.
 
 ## Open
 

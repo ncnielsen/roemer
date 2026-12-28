@@ -1,7 +1,7 @@
 //! Convergence of the cosmology module on cheap problems with known answers: measured orders against
 //! the expected ones. Each test prints a line `K<n> …` with the errors and orders.
 //!
-//! - K1: the homogeneous radiation universe through a format-3 run file (registry, run loop): a = H₀τ, i.e.
+//! - K1: the homogeneous radiation universe through a run file (registry, run loop): a = H₀τ, i.e.
 //!   a ∝ t^{1/2} in cosmic time t = H₀τ²/2, H = 1/(2t) = 1/(H₀τ²), at three resolutions with Δτ = C_CFL Δx.
 //!   Homogeneous: the spatial differences vanish and the error is RK4's, fourth order in Δτ.
 //! - K2: a linear tensor mode on that universe, h₊ = ε j₀(kτ) cos(kx) (the radiation-era solution of
@@ -19,7 +19,7 @@ use std::f64::consts::PI;
 
 fn run_file(points: usize, spacing: f64) -> String {
     format!(
-        "format = 3\n[grid]\npoints = {points}\nspacing = {spacing:?}\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[cosmology]\nhubble_courant = 100.0\n[evolution]\nt_end = 3.0\ncourant = 0.25\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"flrw\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 1.0\n"
+        "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = {points}\nspacing = {spacing:?}\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 3.0\ncourant = 0.25\ndissipation = 0.0\nformulation = \"bssn\"\nhubble_courant = 100.0\n[[observe]]\nkind = \"flrw\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 1.0\n"
     )
 }
 

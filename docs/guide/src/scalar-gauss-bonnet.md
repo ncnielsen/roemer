@@ -42,35 +42,40 @@ the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run 
 ## Run files
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "scalar_gauss_bonnet"
 [grid]
-spacing = 3.2            # level 0; the finest of 6 levels has 0.1
+spacing = 3.2            # level 1; the finest of 6 levels has 0.1
 points = 65
 levels = 6
+[scalar_gauss_bonnet]
+lambda = 0.07
+switch_off = [1.5, 1.9]
 [initial_data]
 kind = "kerr_schild"     # a hole at rest at the origin, the scalar zero
 mass = 1.0
-spin = 0.0
-[evolution]
-formulation = "sgb"
-t_end = 100.0
-dissipation = 0.5
-[evolution.sgb]
-lambda = 0.07
+kerr_a = 0.0
+[gauge]
 a_tilde = 0.2
 a_hat = 0.4
-kappa = -1.0             # constraint damping; default −1/mass
+[evolution]
+t_end = 100.0
+dissipation = 0.5
 shift_term = true
-[excision]
+[evolution.damping]
+kappa = 1.0              # constraint damping; default 1/mass
+[[excision]]
+body = 1
 radius = 1.1
-switch_off = [1.5, 1.9]
 [device]
 kind = "gpu"             # or "cpu"
 [[observe]]
 kind = "horizon"
 every = 1.6
 [[observe]]
-kind = "constraint"
+kind = "constraints"
+name = "constraint"
 every = 1.6
 ```
 

@@ -110,12 +110,7 @@ impl Fields {
     fn block(&self, ev: &CosmoEvolver) -> Result<Block, String> {
         let spec = &self.writer.spec;
         let (g, n) = (&ev.grid, ev.grid.dims()[0]);
-        let mut idx: [Vec<usize>; 3] = std::array::from_fn(|_| (0..n).step_by(spec.stride).collect());
-        if let Some((a, at)) = spec.plane {
-            // the box is periodic: the nearest layer of points, or its image
-            let k = (at.unwrap_or(self.writer.centre[a]) / g.h()).round();
-            idx[a] = vec![(k as i64).rem_euclid(n as i64) as usize];
-        }
+        let cut = self.writer.cut([n; 3], |_, at| at / g.h(), true).expect("a periodic box has an image of every plane");
         let m = gw::volume_measures(ev);
         let prims = spec.fields.iter().any(|f| f == "rho" || f == "delta").then(|| ev.primitives());
         let tt: Vec<usize> = spec.fields.iter().filter_map(|f| component(f)).collect();
@@ -136,17 +131,10 @@ impl Fields {
                         _ => strain[tt.iter().position(|&c| Some(c) == component(f)).expect("a component of the wave")][p],
                     }
                 };
-                // z slowest, x fastest, as every `fields` file
-                let mut v = Vec::with_capacity(idx[0].len() * idx[1].len() * idx[2].len());
-                for &iz in &idx[2] {
-                    for &iy in &idx[1] {
-                        v.extend(idx[0].iter().map(|&ix| value((ix * n + iy) * n + iz)));
-                    }
-                }
-                (f.clone(), v)
+                (f.clone(), cut.points().map(|[ix, iy, iz]| value((ix * n + iy) * n + iz)).collect())
             })
             .collect();
-        Ok(Block { level: 0, index: 0, x0: std::array::from_fn(|a| g.coord(idx[a][0])), dx: g.h() * spec.stride as f64, dims: std::array::from_fn(|a| idx[a].len()), data })
+        Ok(Block { level: 0, index: 0, x0: cut.first().map(|i| g.coord(i)), dx: g.h() * spec.stride as f64, dims: cut.dims(), data })
     }
 }
 
@@ -218,7 +206,7 @@ mod tests {
         assert!(worst < 1e-15, "{worst:e}");
     }
 
-    const RUN: &str = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.4\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
+    const RUN: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.4\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
 
     /// Field output changes nothing else of a run (every series computationally equivalent, identical to the last bit,
     /// the checkpoint's state too as the run goes on from it), a stopped and resumed run writes the same files byte for
@@ -228,7 +216,7 @@ mod tests {
     fn output_changes_nothing_and_resumes() {
         let dir = std::env::temp_dir().join(format!("nr_cosmo_fields_{}", std::process::id()));
         let all = FIELDS.map(|f| format!("\"{f}\"")).join(", ");
-        let text = format!("{RUN}[[observe]]\nkind = \"fields\"\nevery = 0.1\nplane = \"xz\"\n[[observe]]\nkind = \"fields\"\nevery = 0.1\nfields = [{all}]\n");
+        let text = format!("{RUN}[[observe]]\nkind = \"fields\"\nname = \"fields_plane\"\nevery = 0.1\nplane = \"xz\"\n[[observe]]\nkind = \"fields\"\nname = \"fields_volume\"\nevery = 0.1\nfields = [{all}]\n");
         let parse = |t: &str| crate::run::runfile::parse(t).unwrap();
         run(&parse(RUN), "u", &dir.join("without"), &[], |_| {}).unwrap();
         run(&parse(&text), "u", &dir.join("with"), &[], |_| {}).unwrap();

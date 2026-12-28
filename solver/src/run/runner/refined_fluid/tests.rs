@@ -4,23 +4,33 @@ use crate::hydro::fluid_options::FluidOptions;
 /// Two stars, one chain of boxes each (a small, short run): the run file parses, `check` describes the chains and
 /// the fluid's memory, the boxes start on the stars, and the run gives the observers' columns.
 const TWO_STARS: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "stars"
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [-10.0, 0.0, 0.0]
 velocity = [0.0, 0.05, 0.0]
+k = 100.0
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 1.0
 cowling = true
@@ -43,7 +53,7 @@ fn check_counts_the_merged_box_the_tree_makes() {
     use crate::mesh::refinement_tree::RefinedTree;
     use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     for (chain, common, hc) in [(57usize, 81usize, 0.375), (81, 113, 0.25), (109, 145, 0.1875)] {
-        let text = format!("format = 3\n[grid]\nspacing = {}\npoints = {common}\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = {chain}\n{}", 2.0 * hc, &TWO_STARS[TWO_STARS.find("[initial_data]").unwrap()..TWO_STARS.find("[evolution]").unwrap()]);
+        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = {}\npoints = {common}\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = {chain}\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n{}", 2.0 * hc, &TWO_STARS[TWO_STARS.find("[initial_data]").unwrap()..TWO_STARS.find("[evolution]").unwrap()]);
         let rf = crate::run::runfile::parse(&(text + "[evolution]\nt_end = 1.0\n")).unwrap();
         let said = crate::run::runner::grid_layout(&rf, 2, true)[1][0].0;
         // small boxes of the same shape: the size in cells is what counts, so the spacing is the only field that matters
@@ -66,13 +76,12 @@ fn two_stars_with_chains_from_a_run_file() {
     println!("{d}");
     assert!(d.contains("levels 2.. one box of 21³ per star") && d.contains("fluid on every box (cell-centred, refluxing at the level interfaces, Cowling)"), "{d}");
     // on the GPU, `check` also gives the card's memory
-    let g = describe(&crate::run::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap());
+    let g = describe(&crate::run::runfile::parse(&format!("{TWO_STARS}[device]\nkind = \"gpu\"\n")).unwrap());
     println!("{g}");
-    assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.51 GB of its memory at the start (0.11 GB of buffers, 0.40 GB the driver's context), 0.64 GB after the stars' finest boxes merge into one of 53³"), "{g}");
-    // with RAM expansion (roadmap 0.10, format 3's [device]): `check` gives the plan at the start and after the merger, here
-    // for a budget too small even for streaming every box, and for the card `check` assumes
-    let f3 = crate::run::runfile::upgrade::upgrade_2_to_3(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap().text;
-    let expanded = |keys: &str| describe(&crate::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"{keys}"))).unwrap());
+    assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.50 GB of its memory at the start (0.10 GB of buffers, 0.40 GB the driver's context), 0.64 GB after the stars' finest boxes merge into one of 53³"), "{g}");
+    // with RAM expansion `check` gives the plan at the start and after the merger, here for a budget too small even for
+    // streaming every box, and for the card `check` assumes
+    let expanded = |keys: &str| describe(&crate::run::runfile::parse(&format!("{TWO_STARS}[device]\nkind = \"gpu\"\nram_expansion = true{keys}\n")).unwrap());
     let o = expanded("\nmemory_budget_gb = 0.03");
     println!("{o}");
     assert!(o.contains("at the start with RAM expansion: levels 1–2 in host memory") && o.contains("more than the budget") && o.contains("after the merger with RAM expansion:") && o.contains("planned for the run file's memory_budget_gb"), "{o}");
@@ -120,7 +129,7 @@ impl crate::run::observer::Observer for Direct {
         let at = self.0.unwrap_or(cx.shared.tracked[0]);
         let bi = v.ft.tree.levels[l].iter().position(|n| n.contains(at)).unwrap();
         let nd = &v.ft.tree.levels[l][bi];
-        let (w, n) = (super::point_source(&v.ft.fluids[l][bi]), nd.grid.n());
+        let (w, n) = ({ let f = &v.ft.fluids[l][bi]; f.at_points(&f.u) }, nd.grid.n());
         let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
             let w = w[(ix * n + iy) * n + iz];
             ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
@@ -143,7 +152,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
     assert!(about.is_none_or(|c| c == ABOUT));
     reg.as_owner("test", |r| r.observer(if about.is_some() { ObserverEntry::new("direct", |_| built(Some(ABOUT))) } else { ObserverEntry::new("direct", |_| built(None)) }.systems(&[crate::run::SystemKind::FluidTree]))).unwrap();
     let reg = std::sync::Arc::new(reg);
-    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"direct\"\nevery = 0.5\n"), &reg).unwrap();
+    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"test:direct\"\nevery = 0.5\n"), &reg).unwrap();
     let dir = std::env::temp_dir().join(format!("nr_shell_{tag}_{}", std::process::id()));
     let mut log = Vec::new();
     let mut go = |d: &str, stop: Option<usize>| run_with(&rf, "star", &dir.join(d), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).registry(reg.clone()), |l| log.push(l.to_string())).unwrap();
@@ -152,7 +161,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
     go("b", None);
     let read = |d: &str| RunOutput::read(&dir.join(d).join("star.h5")).unwrap();
     let (a, b) = (read("a"), read("b"));
-    let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("direct").unwrap().rows);
+    let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("test:direct").unwrap().rows);
     println!("{tag}: {rows:?}\n{direct:?}");
     assert_eq!((rows.len(), direct.len()), (9, 9));
     for (r, d) in rows.iter().zip(direct) {
@@ -167,7 +176,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
 /// centre, where neither box has a point).
 #[test]
 fn the_constraint_shell_of_two_stars_moves_with_the_first() {
-    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "").replace("t_end = 1.0", "t_end = 4.0");
+    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "[evolution.damping]\nkappa1 = 0.02\n[gauge]\neta = 2.0\n").replace("t_end = 1.0", "t_end = 4.0");
     let (moved, log) = shell_against_direct("two", &text, None);
     assert!(log.iter().any(|l| l.contains("the shell lies about the middle of star 1's box")) && !log.iter().any(|l| l.contains("NaN")), "{log:?}");
     assert!(moved.abs() >= 1.0, "the box did not move");
@@ -177,11 +186,11 @@ fn the_constraint_shell_of_two_stars_moves_with_the_first() {
 /// boxes stand still lies about the grid's centre.
 #[test]
 fn the_constraint_shell_of_one_star_moves_with_its_box() {
-    let one = |grid: &str| format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\ncentre = [1.0, 0.0, 0.0]\n{grid}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n");
-    let (moved, log) = shell_against_direct("follow", &one("follow = 1"), None);
+    let one = |grid: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\ncentre = [1.0, 0.0, 0.0]\n{grid}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 4.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n");
+    let (moved, log) = shell_against_direct("follow", &one("[grid.follow]\nbody = 1"), None);
     assert!(log.iter().any(|l| l.contains("the box of level 2 follows the star")), "{log:?}");
     assert!(moved.abs() >= 1.0, "the box did not move");
-    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfrom = 1\npoints = 41"), None);
+    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfirst_level = 2\npoints = 41"), None);
     assert!(moved.abs() >= 1.0, "the box did not move");
     let (moved, log) = shell_against_direct("still", &one(""), Some(ABOUT));
     assert!(moved == 0.0 && !log.iter().any(|l| l.contains("follows the star")), "{log:?}");
@@ -193,17 +202,30 @@ fn the_constraint_shell_of_one_star_moves_with_its_box() {
 #[test]
 fn a_refined_star_stops_and_resumes_bit_for_bit() {
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -222,10 +244,10 @@ fields = ["rho", "alpha", "H"]
     run(&rf, "star", &a, &[], |_| {}).unwrap();
     // stopped at step 3 by one program, at step 5 by a second (the first checkpoint kept as .prev), finished by a third
     let prog = |v: &'static str| [("version", v), ("git_commit", "c0ffee")];
-    run_with(&rf, "star", &b, &prog("OLD"), &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    run_with(&rf, "star", &b, &prog("OLD"), &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
     assert!(b.join("checkpoints/star.ckpt").exists());
     assert!(!b.join("checkpoints/star.ckpt.prev").exists());
-    run_with(&rf, "star", &b, &prog("MID"), &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+    run_with(&rf, "star", &b, &prog("MID"), &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
     assert!(b.join("checkpoints/star.ckpt.prev").exists(), "the checkpoint before is kept");
     run(&rf, "star", &b, &prog("NEW"), |_| {}).unwrap();
     assert!(!b.join("checkpoints/star.ckpt").exists() && !b.join("checkpoints/star.ckpt.prev").exists(), "removed at the end");
@@ -261,20 +283,20 @@ fields = ["rho", "alpha", "H"]
 
 /// What a refined star's log and checkpoints must not leave unsaid: a run that was on several cards for a time says
 /// since when it counts the ghost cells that fall back; an excised radius that cannot be read is refused; a checkpoint
-/// written under an earlier default is recognised from its `.prev` when the newest file is damaged; a star in which no
+/// of another value is recognised from its `.prev` when the newest file is damaged; a star in which no
 /// matter is found is named.
 #[test]
 fn a_refined_star_leaves_nothing_unsaid() {
     use crate::run::checkpoint::{read, save, Section};
     let file = |more: &str, atm: f64| {
-        let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[fluid.atmosphere]\nrho_atm = {atm:e}\n{more}[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
+        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.atmosphere]\nrho_atm = {atm:e}\n{more}[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
         crate::run::runfile::parse(&text).unwrap()
     };
     let (rf, old) = (file("", 1e-10), file("failed_recovery = \"atmosphere\"\n", 1e-10));
     let base = std::env::temp_dir().join(format!("nr_unsaid_{}", std::process::id()));
     let go = |rf: &crate::run::runfile::RunFile, dir: &str, stop: Option<usize>| {
         let mut log = Vec::new();
-        let r = run_with(rf, "star", &base.join(dir), &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: stop, ..Default::default() }, |l| log.push(l.to_string()));
+        let r = run_with(rf, "star", &base.join(dir), &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: stop, ..Default::default() }, |l| log.push(l.to_string()));
         (r, log)
     };
     let end = |log: &[String]| log.iter().find(|l| l.contains(": fall-back to t = ")).cloned().unwrap_or_default();
@@ -301,15 +323,15 @@ fn a_refined_star_leaves_nothing_unsaid() {
         std::fs::remove_dir_all(base.join("excision")).ok();
         with("excision", Section::f64("controller/excision", version, v));
         let e = go(&rf, "excision", None).0.unwrap_err();
-        assert!(e.contains("controller/excision is damaged"), "{e}");
+        assert!(e.contains("controller/excision is missing or damaged"), "{e}");
     }
-    // started with the earlier default, the newest checkpoint damaged
+    // the newest checkpoint damaged: the one before it is read, and refused with another value of a key, which is named
     go(&old, "default", Some(2)).0.unwrap();
     go(&old, "default", Some(3)).0.unwrap();
     std::fs::write(ck("default"), b"not a checkpoint").unwrap();
-    let (r, log) = go(&rf, "default", None);
-    r.unwrap();
-    assert!(log.iter().any(|l| l.contains("started with [fluid.atmosphere] failed_recovery = \"atmosphere\"")), "{log:?}");
+    let e = go(&rf, "default", None).0.unwrap_err().to_string();
+    assert!(e.contains("star.ckpt.prev") && e.contains("[fluid.atmosphere] failed_recovery was \"atmosphere\""), "{e}");
+    go(&old, "default", None).0.unwrap();
     // an atmosphere so dense that no matter counts as the star's
     let (r, log) = go(&file("", 2.56e-5), "lost", None);
     r.unwrap();
@@ -326,17 +348,30 @@ fn a_refined_star_leaves_nothing_unsaid() {
 #[test]
 fn a_branch_from_a_checkpoint() {
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -353,7 +388,7 @@ count = 6
     let base = std::env::temp_dir().join(format!("nr_branch_{}", std::process::id()));
     let (a, b) = (base.join("straight"), base.join("stopped"));
     run(&rf, "star", &a, &[], |_| {}).unwrap();
-    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
     let ck = base.join("star_t0.75.ckpt");
     std::fs::rename(b.join("checkpoints/star.ckpt"), &ck).unwrap();
     let from = RunOptions { branch_from: Some(ck.clone()), ..Default::default() };
@@ -376,15 +411,15 @@ count = 6
     assert_eq!(os.attr("branch_time"), Some("0.75"));
     assert!(os.attr("branch_from").unwrap().ends_with("star_t0.75.ckpt"));
     assert_eq!(os.attr("branch_observers_continued"), Some("1, 2, 3"));
-    assert!(os.attr("branch_original_run_file").unwrap().contains("RunFile {"), "no run_file attribute in the original: its identity");
+    assert!(os.attr("branch_original_run_file").unwrap().contains("[grid] spacing = 1.0"), "no run_file attribute in the original: its settings");
     assert!(os.attr("branch_t0").is_none());
     // other numerics: dissipation 0.3, Courant 0.2 (dt = 0.2: steps from t = 0.75), fluid observed every 0.75 (new: at the
     // multiples of 0.75 from the branch time on: 0.75 and the first step past 1.5),
     // the tracers integrated every second step (new: placed at the branch's time); stopped and resumed on the way
-    let other = text.replace("t_end = 1.5", "t_end = 1.55\ndissipation = 0.3\ncourant = 0.2").replace("every = 0.25\n[[observe]]\nkind = \"constraints\"", "every = 0.75\n[[observe]]\nkind = \"constraints\"").replace("count = 6", "count = 6\nintegrate_every = 2");
+    let other = text.replace("t_end = 1.5", "t_end = 1.55\ndissipation = 0.3\ncourant = 0.2").replace("every = 0.25\n[[observe]]\nkind = \"constraints\"", "every = 0.75\n[[observe]]\nkind = \"constraints\"").replace("count = 6", "count = 6\nintegrate_every_steps = 2");
     let rf2 = crate::run::runfile::parse(&other).unwrap();
     let br = base.join("other");
-    run_with(&rf2, "star", &br, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(2), ..from.clone() }, |_| {}).unwrap();
+    run_with(&rf2, "star", &br, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(2), ..from.clone() }, |_| {}).unwrap();
     assert!(br.join("checkpoints/star.ckpt").exists());
     run_with(&rf2, "star", &br, &[], &from, |l| println!("{l}")).unwrap();
     let ob = RunOutput::read(&br.join("star.h5")).unwrap();
@@ -406,14 +441,16 @@ count = 6
     let grid = crate::run::runfile::parse(&text.replace("points = 25", "points = 29")).unwrap();
     let e = run_with(&grid, "star", &base.join("grid"), &[], &from, |_| {}).unwrap_err();
     println!("{e}");
-    assert!(e.contains("cannot branch from this checkpoint: [grid] differs (points"), "{e}");
+    assert!(e.contains("cannot branch from this checkpoint: [grid] points was 25 and is 29"), "{e}");
     println!("branch: {compared} rows equal the straight run's from t = 0.75; dissipation/Courant branch ran to t = 1.55");
     std::fs::remove_dir_all(&base).ok();
 }
 
 /// The run file of the ignored test `a_refined_collapse_continues_past_horizon_formation` (parsed by a quick test, so that it cannot rot unseen).
 const REFINED_COLLAPSE_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 25
@@ -421,12 +458,19 @@ levels = 3
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.15
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.15
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 45.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -482,7 +526,9 @@ fn coarse_collapse(fast: Option<f64>, t_end: f64) -> String {
     let fast = fast.map_or(String::new(), |f| format!("fast_below_lapse = {f}\n"));
     format!(
         r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 2.0
 points = 33
@@ -490,17 +536,24 @@ levels = 4
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.15
+radial_velocity = -0.15
+[gauge]
+eta = 2.0
 [evolution]
 t_end = {t_end}
 dissipation = 0.5
+[evolution.damping]
+kappa1 = 0.02
 [fluid]
 reconstruction = "wenoz"
 riemann = "hllc"
 positivity = true
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -560,20 +613,6 @@ fn the_ignored_tests_run_files_are_accepted() {
     }
 }
 
-/// The excised radius of a resumed run is the largest found so far (kept in `excision_radius`, written with `{:?}`
-/// so that it reads back to the same bits), not the last one found: a horizon whose coordinate radius shrank since
-/// (the coarse benchmark: 1.80 at most, 0.86 at the end) is excised as in the run straight through. Without a horizon
-/// or with nothing kept (checkpoints of earlier builds) the radius is the horizons'.
-#[test]
-fn the_excised_radius_survives_a_resume() {
-    let largest = 1.8000000000000003_f64;
-    let r = super::resumed_excision_radius(0.86, Some(largest));
-    assert_eq!(r.to_bits(), largest.to_bits());
-    assert_eq!(super::resumed_excision_radius(1.9, Some(largest)), 1.9);
-    assert_eq!(super::resumed_excision_radius(0.86, None), 0.86);
-    assert_eq!(super::resumed_excision_radius(0.0, Some(largest)), 0.0, "no horizon (or the excision off): nothing excised");
-}
-
 /// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints), computationally
 /// equivalent; a value of another length (an older checkpoint, other observers) is not used.
 #[test]
@@ -597,22 +636,6 @@ fn the_boxes_follow_the_horizon_once_there_is_one() {
     assert!(follow_targets(&[], Some([0.0; 3])).is_empty());
 }
 
-/// The budget's state travels in the output attribute `fluid_budget_pending` (so in checkpoints), computationally
-/// equivalent.
-#[test]
-fn the_budget_pending_round_trip() {
-    let mut cur = crate::hydro::fluid_budget::FluidBudget::default();
-    cur.cells[2] = 5;
-    cur.mass[2] = -1.0 / 3.0;
-    cur.outflow = 2e-9;
-    let last = crate::hydro::fluid_budget::FluidBudget { zero_fluxes: 4, first_zero_flux: Some([1.0, 2.0, 3.0, 4.0]), ..Default::default() };
-    for m in [None, Some(1.0 / 7.0)] {
-        let (c, l, mm) = parse_pending(&pending_text(&cur, &last, m)).unwrap();
-        assert_eq!((c.to_text(), l.to_text(), mm.map(f64::to_bits)), (cur.to_text(), last.to_text(), m.map(f64::to_bits)));
-    }
-    assert!(parse_pending("garbage").is_none());
-}
-
 /// A TOV star from a tabulated EOS through a run file (roadmap 0.10): `[fluid.eos] kind = "tabulated"` with a
 /// synthetic table written in the stellarcollapse.org layout; the keys are checked (the table read, densities and
 /// temperatures against its range, the polytrope's keys refused alongside, LORENE and the XCTS star refused), one
@@ -626,19 +649,22 @@ fn a_table_star_from_a_run_file() {
     synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
     let text = format!(
         r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.8
 points = 29
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-rho_atm = 1e-10
 [fluid.eos]
 kind = "tabulated"
 table = "{}"
-cold_temperature = 0.001
-atm_temperature = 0.001
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.001
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 2.0
 cowling = true
@@ -654,18 +680,20 @@ every = 0.4
     assert!(eos.is_tabulated());
     println!("{}", eos.describe());
     for (bad, want) in [
-        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "k describes the single polytrope: leave it out with [fluid.eos]"),
+        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "[initial_data] k is K of a star of p = K ρ^Γ: leave it out"),
         (text.replace("rho_atm = 1e-10", "rho_atm = 1e-16"), "below the table's lowest density"),
         (text.replace("rho_c = 1.28e-3", "rho_c = 0.5"), "above the table's highest density"),
-        (text.replace("cold_temperature = 0.001", "cold_temperature = 1000.0"), "outside the table"),
-        (text.replace("synthetic.h5", "missing.h5"), "missing.h5"),
-        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "use \"piecewise\" (with k0, gammas, densities) or \"tabulated\""),
+        (text.replace("cold_temperature_mev = 0.001", "cold_temperature_mev = 1000.0"), "outside the table"),
+        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "kind = \"sly\": use \"gamma_law\", \"piecewise\""),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
     }
+    // (a table that is not here is no error of the run file: the run says so)
+    let missing = crate::run::runfile::parse(&text.replace("synthetic.h5", "missing.h5")).unwrap();
+    assert!(run(&missing, "star", &dir.join("missing"), &[], |_| {}).unwrap_err().to_string().contains("missing.h5"));
     let lorene = text.replace("kind = \"tov\"\nrho_c = 1.28e-3", "kind = \"lorene\"\nfile = \"x.values\"");
-    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("not supported with a table"));
+    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("is kind = \"from_data\""));
     let full = dir.join("full");
     run(&rf, "star", &full, &[], |_| {}).unwrap();
     let o = RunOutput::read(&full.join("star.h5")).unwrap();
@@ -694,7 +722,9 @@ fn leakage_from_a_run_file_stops_and_resumes_bit_for_bit() {
     t.write_stellarcollapse(&table, 0.0).unwrap();
     let text = format!(
         r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
@@ -702,13 +732,14 @@ levels = 2
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-rho_atm = 1e-10
 pressure_factor = 1.1
 [fluid.eos]
 kind = "tabulated"
 table = "{}"
-cold_temperature = 0.001
-atm_temperature = 0.001
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.001
+[fluid.atmosphere]
+rho_atm = 1e-10
 [neutrinos]
 scheme = "leakage"
 sweeps = 1
@@ -731,11 +762,11 @@ every = 0.4
     println!("{d}");
     assert!(d.contains("neutrinos: leakage") && d.contains("processes: beta, pair, plasmon, bremsstrahlung"), "{d}");
     for (bad, want) in [
-        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "unknown key 'sweeps'"),
-        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\", \"m1\" or \"none\""),
-        (text.replace("sweeps = 1", "closure = \"minerbo\""), "unknown key 'closure'"),
-        (text.replace("sweeps = 1", "sweeps = 0"), "at least 1"),
-        (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
+        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "sweeps belongs to scheme = \"leakage\" only"),
+        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "use \"leakage\" or \"m1\""),
+        (text.replace("sweeps = 1", "closure = \"minerbo\""), "closure belongs to scheme = \"m1\" only"),
+        (text.replace("sweeps = 1", "sweeps = 0"), "sweeps = 0: use a whole number ≥ 1"),
+        (text.replace("sweeps = 1", "processes = [\"urca\"]"), "processes: 'urca' is not known"),
         (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
         (text.replace("[neutrinos]\nscheme = \"leakage\"\nsweeps = 1\n", ""), "neutrinos: needs [neutrinos]"),
         (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nradii = [6.0]"), "radii has no effect with [neutrinos] scheme = \"leakage\""),
@@ -744,7 +775,9 @@ every = 0.4
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
     }
-    let no_table = text.replace(&format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", table.display()), "").replace("rho_atm = 1e-10", "rho_atm = 1e-10\nk = 100.0\ngamma = 2.0");
+    let no_table = text
+        .replace(&format!("kind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n", table.display()), "kind = \"gamma_law\"\ngamma = 2.0\n")
+        .replace("rho_c = 1.28e-3\n", "rho_c = 1.28e-3\nk = 100.0\n");
     assert!(crate::run::runfile::parse(&no_table).unwrap_err().contains("needs a tabulated equation of state"));
     let only_beta = crate::run::runfile::parse(&text.replace("sweeps = 1", "processes = [\"beta\"]")).unwrap();
     let n = *crate::hydro::neutrinos::piece::of(&only_beta).unwrap().unwrap().rates();
@@ -800,7 +833,9 @@ fn m1_from_a_run_file_stops_and_resumes_bit_for_bit() {
     t.write_stellarcollapse(&table, 0.0).unwrap();
     let text = format!(
         r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
@@ -808,13 +843,14 @@ levels = 2
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-rho_atm = 1e-10
 pressure_factor = 1.1
 [fluid.eos]
 kind = "tabulated"
 table = "{}"
-cold_temperature = 0.001
-atm_temperature = 0.001
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.001
+[fluid.atmosphere]
+rho_atm = 1e-10
 [neutrinos]
 scheme = "m1"
 initial = "equilibrium"
@@ -842,10 +878,10 @@ levels = [2]
     println!("{d}");
     assert!(d.contains("neutrinos: M1 transport") && d.contains("Minerbo closure"), "{d}");
     for (bad, want) in [
-        (text.replace("initial = \"equilibrium\"", "sweeps = 2"), "unknown key 'sweeps'"),
+        (text.replace("initial = \"equilibrium\"", "sweeps = 2"), "sweeps belongs to scheme = \"leakage\" only"),
         (text.replace("initial = \"equilibrium\"", "initial = \"hot\""), "\"zero\" or \"equilibrium\""),
         (text.replace("initial = \"equilibrium\"", "closure = \"levermore\""), "\"minerbo\" or \"eddington\""),
-        (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance must lie"),
+        (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance = 0.5: use a number > 0 and < 0.01"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = 1"), "true or false"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = false\ncorrection_max = 10.0"), "correction_max has no effect"),
         (text.replace("radii = [6.0, 9.0]", "radii = [6.0, 12.5]"), "the sphere of radius 12.5 does not lie inside"),
@@ -898,17 +934,30 @@ levels = [2]
 
 /// A refined star (two levels, coupled to Z4c, the finer box following it): the run file of test 5.
 const REFINED_STAR: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -928,7 +977,7 @@ fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
     }
 }
 
-/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid] mhd = true` without an
+/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid.magnetic]` without an
 /// amplitude) gives output computationally equivalent to the hydrodynamic run's (the field's code paths reduce to the
 /// hydrodynamic operations: the run of test 5, coupled to Z4c, its box following the star).
 #[test]
@@ -936,8 +985,8 @@ fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
     let base = std::env::temp_dir().join(format!("nr_mhd_zero_{}", std::process::id()));
     // (the hydrodynamic run with the magnetised run's treatment of a failed recovery, "atmosphere": the default
     // without the field is keep_density since 0.10)
-    let hydro = crate::run::runfile::parse(&format!("{REFINED_STAR}[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n")).unwrap();
-    let mhd = crate::run::runfile::parse(&format!("{REFINED_STAR}[fluid]\nmhd = true\n[[observe]]\nkind = \"magnetic\"\nevery = 0.5\n")).unwrap();
+    let hydro = crate::run::runfile::parse(&REFINED_STAR.replace("rho_atm = 1e-10", "rho_atm = 1e-10\nfailed_recovery = \"atmosphere\"")).unwrap();
+    let mhd = crate::run::runfile::parse(&format!("{REFINED_STAR}[fluid.magnetic]\n[[observe]]\nkind = \"magnetic\"\nevery = 0.5\n")).unwrap();
     assert!(describe(&mhd).contains("magnetic field (ideal GRMHD"), "{}", describe(&mhd));
     run(&hydro, "star", &base.join("hydro"), &[], |_| {}).unwrap();
     run(&mhd, "star", &base.join("mhd"), &[], |_| {}).unwrap();
@@ -955,13 +1004,13 @@ fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
 /// resumed is computationally equivalent to the run straight through (the magnetic state is in the checkpoint).
 #[test]
 fn a_magnetised_star_from_a_run_file() {
-    let text = format!("{REFINED_STAR}[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n");
+    let text = format!("{REFINED_STAR}[fluid.magnetic]\nb_max = 1e-4\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n");
     let rf = crate::run::runfile::parse(&text).unwrap();
     println!("{}", describe(&rf));
     let base = std::env::temp_dir().join(format!("nr_mhd_star_{}", std::process::id()));
     let (a, b) = (base.join("straight"), base.join("resumed"));
     run(&rf, "star", &a, &[], |_| {}).unwrap();
-    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
     run(&rf, "star", &b, &[], |_| {}).unwrap();
     let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
     same_series(&oa, &ob, &["fluid", "constraints", "magnetic"]);
@@ -988,7 +1037,7 @@ fn a_magnetic_energy_from_a_run_file_and_the_field_in_3d_output() {
     assert!((e_target / 1.399e-5 - 1.0).abs() < 1e-3, "{e_target:e}");
     let fields = "[[observe]]\nkind = \"fields\"\nevery = 0.5\nfields = [\"rho\", \"B\", \"b2\", \"divB\"]\nlevels = [2]\n";
     let text =
-        format!("{}[fluid]\nmhd = true\ne_mag = {e_target:e}\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n{fields}", REFINED_STAR.replace("t_end = 1.5", "t_end = 0.5"));
+        format!("{}[fluid.magnetic]\ne_mag = {e_target:e}\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n{fields}", REFINED_STAR.replace("t_end = 1.5", "t_end = 0.5"));
     let rf = crate::run::runfile::parse(&text).unwrap();
     let base = std::env::temp_dir().join(format!("nr_mhd_emag_{}", std::process::id()));
     run(&rf, "star", &base, &[], |_| {}).unwrap();
@@ -1038,7 +1087,7 @@ fn m1_counters_are_a_checkpoint_section() {
         f.enable_m1(crate::hydro::m1::M1::default()).unwrap();
         f
     };
-    let phys = crate::hydro::neutrinos::piece::Neutrinos { spec: Some(crate::hydro::neutrinos::piece::NeutrinoSpec::M1(crate::hydro::m1::M1::default())) };
+    let phys = crate::hydro::neutrinos::piece::Neutrinos { spec: crate::hydro::neutrinos::piece::NeutrinoSpec::M1(crate::hydro::m1::M1::default()) };
     let mut a = make();
     (a.m1_fallbacks, a.m1_failures) = (11, 7);
     a.m1_left = [1.0, 2.0, 3.0, 4.0, 5.0];

@@ -6,21 +6,21 @@ use super::*;
 use crate::fluid_tree::tests::{assert_equal_mhd, blob, differing_mhd as differing, hot_star, hot_leaking_star, hot_m1_star, star_field, totals, tree, twisted, ye_blob, FLAT};
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
-use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::failure::BoxState;
-use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Tov};
-use numerical_relativity::hydro::fluid_cells::Prolongation;
-use numerical_relativity::hydro::fluid_budget::{scenario, FluidBudget, Path};
-use numerical_relativity::hydro::fluid_options::FluidOptions;
-use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
-use numerical_relativity::mesh::refinement_tree::FollowTarget;
-use numerical_relativity::run::runner::RefinedFluidStepper;
-use numerical_relativity::hydro::m1::{ClosureKind, Initial, M1};
-use numerical_relativity::hydro::mhd::{MhdParams, OuterPotential};
-use numerical_relativity::hydro::neutrinos::Leakage;
-use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_KHAT};
-use numerical_relativity::spacetime::z4c::{Shift, Z4cParams};
+use roemer_core::hydro::eos::GammaLaw;
+use roemer_core::hydro::failure::BoxState;
+use roemer_core::hydro::fluid3d::{Atmosphere, FailedRecovery, Tov};
+use roemer_core::hydro::fluid_cells::Prolongation;
+use roemer_core::hydro::fluid_budget::{scenario, FluidBudget, Path};
+use roemer_core::hydro::fluid_options::FluidOptions;
+use roemer_core::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+use roemer_core::hydro::fluid_tree::stars::MovingStar;
+use roemer_core::mesh::refinement_tree::FollowTarget;
+use roemer_core::run::runner::RefinedFluidStepper;
+use roemer_core::hydro::m1::{ClosureKind, Initial, M1};
+use roemer_core::hydro::mhd::{MhdParams, OuterPotential};
+use roemer_core::hydro::neutrinos::Leakage;
+use roemer_core::spacetime::z4c::{Z_ALPHA, Z_KHAT};
+use roemer_core::spacetime::z4c::{Shift, Z4cParams};
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 const N: usize = 25;
@@ -647,8 +647,8 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
 /// Two stars on orbits, each in a box of its own; the boxes move toward each other by three cells a step and merge.
 /// Two stars in boxes that merge once they follow [`nearer`].
 fn merging_stars() -> FluidTree {
-    let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\n[evolution]\nt_end = 1.0\n";
-    numerical_relativity::run::runner::build_fluid_tree(&numerical_relativity::run::runfile::parse(text).unwrap()).unwrap()
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\nk = 100.0\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    roemer_core::run::runner::build_fluid_tree(&roemer_core::run::runfile::parse(text).unwrap()).unwrap()
 }
 
 /// Where the boxes of [`merging_stars`] go after a step.
@@ -803,7 +803,7 @@ fn memory_is_as_estimated(sizes: &[Option<usize>], cards: std::ops::RangeInclusi
     let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)()), ("leakage", hot_leaking_star(&two_hot_boxes(), false, few_sweeps())), ("magnetised, M1", hot_magnetised(true))];
     for (name, ft) in &trees {
         let f = &ft.fluids[0][0];
-        let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
+        let table = if let roemer_core::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
         let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         for &points in sizes {
@@ -864,7 +864,7 @@ fn magnetised_star(steps: usize) -> Case {
 
 /// GF20's stars, whose magnetic pressure reaches the gas pressure.
 fn strongly_magnetised(on_two: bool) -> Case {
-    use numerical_relativity::hydro::eos::{Eos, Hybrid, PiecewisePolytrope};
+    use roemer_core::hydro::eos::{Eos, Hybrid, PiecewisePolytrope};
     let eos = Eos::Hybrid(Hybrid { cold: PiecewisePolytrope::builtin("sly").unwrap(), gamma_th: 1.75 });
     let tov = Tov::solve_eos(&eos, 0.0, 1.45e-3);
     let (boxes, how) = match on_two {
@@ -901,7 +901,7 @@ fn magnetised_boxes_that_merge() -> Case {
         let mut f = (plain.start)();
         let centre = |x: [f64; 3]| [9.0f64.copysign(x[0]), 0.0, 0.0];
         let most = f.fluids.iter().flatten().flat_map(|b| b.q.iter().map(|q| q[4])).fold(0.0, f64::max);
-        let potential = |x: [f64; 3], p: f64| numerical_relativity::hydro::mhd::star_potential(x, centre(x), p, 0.04 * most, 1.0, 4.0);
+        let potential = |x: [f64; 3], p: f64| roemer_core::hydro::mhd::star_potential(x, centre(x), p, 0.04 * most, 1.0, 4.0);
         f.enable_mhd(MhdParams::new(1.5), |x, p| [potential(x, p).0, potential(x, p).1, 0.0]).unwrap();
         f
     })
@@ -1040,14 +1040,14 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn two_stars_on_several_cards_have_the_processors_constraints() {
-    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
-    let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n{}{}[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
+    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n{}{}[evolution]\nt_end = 1.5\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
     run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
 }
 
 /// A star that crosses the middle of a coarse cell on the way; its box follows it.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
-const FOLLOWED: &str = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
+const FOLLOWED: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.follow]\nbody = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.5\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
 
 /// One star whose box follows it: the `constraints` shell lies about that box, which moves by a coarse cell.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
@@ -1061,14 +1061,14 @@ fn a_followed_star_on_several_cards_has_the_processors_constraints() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_followed_star_on_one_card_has_the_processors_constraints() {
-    use numerical_relativity::run::{output::RunOutput, runfile::parse, runner::{run_with, RunOptions}};
+    use roemer_core::run::{output::RunOutput, runfile::parse, runner::{run_with, RunOptions}};
     crate::refusal_tests::run_file_on_both("followed_star", FOLLOWED, &["track", "constraints"]);
     let dir = std::env::temp_dir().join(format!("nr_followed_{}", std::process::id()));
     let rows = |name: &str, text: &str| {
         run_with(&parse(text).unwrap(), name, &dir, &[], &RunOptions::default(), |_| {}).unwrap();
         RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap().series("constraints").unwrap().rows.clone()
     };
-    let (moves, stands) = (rows("moves", FOLLOWED), rows("stands", &FOLLOWED.replace("follow = 1\n", "")));
+    let (moves, stands) = (rows("moves", FOLLOWED), rows("stands", &FOLLOWED.replace("[grid.follow]\nbody = 1\n", "")));
     println!("{moves:?}\n{stands:?}");
     assert!(moves[0] == stands[0] && moves.last() != stands.last());
     std::fs::remove_dir_all(&dir).ok();
@@ -1082,12 +1082,12 @@ fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
     run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"], true);
 }
 
-/// The same with `a_outer = "gradient"`.
+/// The same with `outer_boundary = "gradient"`.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_magnetised_run_file_with_the_gradient_boundary_on_several_cards_writes_the_processors_output() {
-    let text = crate::fluid_tree::tests::MAGNETISED_RUN.replace("mhd = true\n", "mhd = true\na_outer = \"gradient\"\n");
-    assert!(text.contains("a_outer"));
+    let text = crate::fluid_tree::tests::MAGNETISED_RUN.replace("[fluid.magnetic]\n", "[fluid.magnetic]\nouter_boundary = \"gradient\"\n");
+    assert!(text.contains("outer_boundary"));
     run_on_cards_and_processor("mhd_gradient", &text, &["fluid", "constraints", "magnetic"], true);
 }
 
@@ -1095,12 +1095,12 @@ fn a_magnetised_run_file_with_the_gradient_boundary_on_several_cards_writes_the_
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str], stopped: bool) {
     use crate::fluid_tree::tests::run_file_tests::bits;
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::run_with;
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::run_with;
     let base = std::env::temp_dir().join(format!("nr_cards_{name}_star_{}", std::process::id()));
-    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{}\n[device]\n{device}\n", text.replace("format = 2", "format = 3"))).unwrap();
+    let on = |device: &str| roemer_core::run::runfile::parse(&format!("{text}\n[device]\n{device}\n")).unwrap();
     let (cpu, two, three) = (on("kind = \"cpu\""), on("kind = \"gpu\"\ngpus = 2\nblock_points = 8"), on("kind = \"gpu\"\ngpus = 3\nblock_points = 12"));
-    let run = |dir: &str, legs: &[&numerical_relativity::run::runfile::RunFile]| {
+    let run = |dir: &str, legs: &[&roemer_core::run::runfile::RunFile]| {
         let (dir, mut log) = (base.join(dir), Vec::new());
         for (k, rf) in legs.iter().enumerate() {
             // (counted from the start of the run, not of the leg)
@@ -1174,13 +1174,58 @@ fn merging_hot_stars() -> FluidTree {
         q
     };
     let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10), hot, Z4cParams::default(), 0.1, true).unwrap();
-    f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    f.set_ye_with(|_, rho, lt| roemer_core::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
     f.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
     f
 }
 
 fn radiating_boxes_that_merge() -> Case {
     Case::following("two hot stars with M1 whose boxes merge", 0.25, 4, Some((1, nearer)), merging_hot_stars)
+}
+
+/// What goes to a card comes back: every array of the fluid's state with a value of its own in every place, up and down
+/// again without a step, on one card and in blocks on two. So an array that one of the two ways forgets shows itself,
+/// also one added later (each is named by [`Kept`]).
+#[test]
+fn every_array_of_the_state_comes_back() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let mut seen = Vec::new();
+    for m1 in [false, true] {
+        let kept = FluidPhysics { mhd: true, table: true, leakage: !m1, m1, ..Default::default() }.kept();
+        let mut given = hot_magnetised(m1);
+        let mut x = 0.0;
+        for f in given.fluids.iter_mut().flatten() {
+            for &k in &kept {
+                for v in f.kept_mut(k) {
+                    x += 1.0;
+                    *v = 1.0 + x * 1e-9;
+                }
+            }
+        }
+        let same = |way: &str, back: &FluidTree| {
+            for (a, b) in given.fluids.iter().flatten().zip(back.fluids.iter().flatten()) {
+                for &k in &kept {
+                    assert!(a.kept(k).iter().zip(b.kept(k)).all(|(a, b)| a.to_bits() == b.to_bits()), "{way}: {k:?} does not come back");
+                }
+            }
+        };
+        let mut back = hot_magnetised(m1);
+        GpuFluidTree::new(&given).unwrap().download_into(&mut back).unwrap();
+        same("one card", &back);
+        if let Some(cards) = open(2) {
+            back.fluids.iter_mut().flatten().for_each(|f| kept.iter().for_each(|&k| f.kept_mut(k).fill(0.0)));
+            BlockedFluidTree::on(&given, cards, about(Some(8), 0), LeftOut::Nothing).unwrap().download_into(&mut back).unwrap();
+            same("blocks", &back);
+        }
+        seen.extend(kept);
+    }
+    // (all nine were there)
+    for k in Kept::of_matter(true, true).into_iter().chain(Kept::of_neutrinos(true, true)) {
+        assert!(seen.contains(&k), "{k:?}");
+    }
 }
 
 /// F5-c: leakage and M1 on two levels, each with a magnetic field: every kernel and every message.
@@ -1258,7 +1303,7 @@ fn run_file_with_neutrinos(scheme: &str, keys: &str, fluid: &str, t_end: f64, se
     let table = dir.join("table.h5");
     crate::leakage::tests::leak_table().write_stellarcollapse(&table, 0.0).unwrap();
     let observe = series.iter().map(|k| format!("[[observe]]\nkind = \"{k}\"\nevery = 0.25\n")).collect::<String>();
-    let text = format!("format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[evolution]\nt_end = {t_end:?}\n[fluid]\n{fluid}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end:?}\n[evolution.damping]\nkappa1 = 0.02\n{fluid}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
     run_on_cards_and_processor(&format!("{scheme}_{t_end}"), &text, series, stopped);
     std::fs::remove_dir_all(&dir).ok();
 }

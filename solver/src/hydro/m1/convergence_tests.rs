@@ -56,7 +56,7 @@ impl Box3 {
             let (mut rad, mut chi) = (std::mem::take(&mut self.rad), std::mem::take(&mut self.chi));
             let g = self.cells();
             let mut f = |u: &mut [Rad], _frac: f64| outflow(&g, u);
-            fallbacks += step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], None, dt, &mut f).fallbacks;
+            fallbacks += step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], dt, &mut f);
             self.rad = rad;
             self.chi = chi;
         }

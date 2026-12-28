@@ -1,7 +1,7 @@
 //! The boxes that the examples `decomposition_speed` (measured) and `planned_times` (calculated) are about: pairs of holes, and a
 //! single hole whose finest box holds its horizon.
 
-use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
+use roemer_core::mesh::refinement_tree::{Cube, RefinedTree};
 
 /// Levels of one box round both holes; the finer ones have a box round each until they merge.
 pub const COMMON: usize = 4;

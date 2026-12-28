@@ -22,7 +22,7 @@
 //! | `--machine NUMBERS.toml` | with `--estimate`: calculated with these numbers (`[device] machine`), not the saved RTX 4090's |
 //! | `--commit`, `--out` | noted in the results; the file they are added to (default: printed) |
 //!
-//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`numerical_relativity_gpu::multi::Copies`), noted in the results.
+//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`roemer_gpu::multi::Copies`), noted in the results.
 //!
 //! Every layout and path gives a line `"kind": "layout"` and, per level and card, lines `"kind": "level"`. One that does not
 //! fit is refused before anything is allocated, with a line that says so. The data are two black holes at rest
@@ -32,20 +32,20 @@
 mod layouts;
 
 use layouts::{Layout, LAYOUTS};
-use numerical_relativity::analysis::horizon::{find_horizon, horizon_akv, horizon_spin, HorizonSettings};
-use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
-use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
-use numerical_relativity::run::cards::{Cards, Which};
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity_gpu::multi::layout::LevelPlan;
-use numerical_relativity_gpu::multi::machine::{Layer, Machine};
-use numerical_relativity_gpu::multi::parts::{blocked_step, loads, one_card_step, Clock, Load};
-use numerical_relativity_gpu::multi::pair::Partner;
-use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Copies, Copying, Options, Patience};
-use numerical_relativity_gpu::{device, Gpu, GpuRefinedTree};
+use roemer_core::analysis::horizon::{find_horizon, horizon_akv, horizon_spin, HorizonSettings};
+use roemer_core::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
+use roemer_core::mesh::refinement_tree::{Cube, RefinedTree};
+use roemer_core::run::cards::{Cards, Which};
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_gpu::multi::layout::LevelPlan;
+use roemer_gpu::multi::machine::{Layer, Machine};
+use roemer_gpu::multi::parts::{blocked_step, loads, one_card_step, Clock, Load};
+use roemer_gpu::multi::pair::Partner;
+use roemer_gpu::multi::{memory, planner, run, BlockedTree, Copies, Copying, Options, Patience};
+use roemer_gpu::{device, Gpu, GpuRefinedTree};
 use std::io::Write;
 use std::time::Instant;
 
@@ -235,7 +235,7 @@ fn digest(t: &RefinedTree) -> (u64, bool) {
 
 fn measure<T: Timed>(make: impl FnOnce(&RefinedTree) -> Res<T>, t: &mut RefinedTree, holes: &[[f64; 3]], a: &Args, parts: bool, cards: &[Gpu]) -> Res<Measured> {
     let (p, dt, steps) = (Z4cParams::default(), COURANT * a.layout.h0, a.steps);
-    let e = |e: numerical_relativity::Error| e.to_string();
+    let e = |e: roemer_core::Error| e.to_string();
     let before = free(cards)?;
     let start = Instant::now();
     let mut g = make(t)?;
@@ -508,7 +508,7 @@ fn main() -> Res<()> {
                 measure(|t| GpuRefinedTree::new(t).map_err(|e| e.to_string()), &mut t, &holes, &a, a.parts, &cards[..1])
             } else if let Some(at) = &a.computers {
                 let both = Cards { which: Which::Count(a.cards), computers: vec![at.clone()], ..Cards::default() };
-                measure(|t| Partner::call(&both, Patience::default(), &mut |l| println!("  {l}"))?.tree(t), &mut t, &holes, &a, false, &cards)
+                measure(|t| Partner::call(&both, Patience::default(), &mut |l| println!("  {l}"))?.tree(t, &Z4cParams::default(), EPS), &mut t, &holes, &a, false, &cards)
             } else {
                 let make = |t: &RefinedTree| BlockedTree::new(t, (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()?, Options::default());
                 measure(make, &mut t, &holes, &a, a.parts, &cards)
@@ -549,7 +549,7 @@ fn main() -> Res<()> {
 mod tests {
     use super::*;
     use layouts::COMMON;
-    use numerical_relativity::mesh::refinement_tree::Cube;
+    use roemer_core::mesh::refinement_tree::Cube;
 
     /// The boxes' sizes are those of `benchmarks/tools/domain_decomposition_model.py`, and the tree takes them as they are.
     #[test]

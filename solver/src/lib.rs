@@ -3,7 +3,7 @@
 #![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
 //! # Roemer
 //!
-//! Roemer is open numerical-relativity software in Rust; this crate, `roemer-core` (in code `numerical_relativity`), is its core (the
+//! Roemer is open numerical-relativity software in Rust; this crate, `roemer-core` (in code `roemer_core`), is its core (the
 //! facade crate `roemer` re-exports it). The name honours Ole Rømer, who first measured the speed of light.
 //!
 //! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (also CCZ4, Z4cc and BSSN; 1+log or
@@ -16,7 +16,7 @@
 //!   boxes per object merged when they meet, and adaptive regridding from an error criterion.
 //! - **Matter:** [`spacetime::matter::Matter`], with [`spacetime::matter::Maxwell`], a real scalar field and the complex scalar field of boson
 //!   stars ([`fields::complex_scalar`], [`initial_data::boson_star`]) and the Proca field of Proca stars ([`fields::proca`]) built in. Your own matter (a scalar field, a fluid)
-//!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
+//!   is best written as a [`spacetime::matter::PointMatter`]: functions of a point, once for the processor and for cards.
 //! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`hydro::fluid3d`]) and on
 //!   refined grids ([`hydro::fluid_tree`]), set up from one [`hydro::fluid_options::FluidOptions`], with higher-order
 //!   numerics ([`hydro::fluid_scheme`]), equations of state ([`hydro::eos`]: piecewise polytropes, tables), magnetic
@@ -58,7 +58,7 @@
 //! ## The modules
 //!
 //! The crate is grouped into a few modules; [`prelude`] brings the common types
-//! into scope with one `use numerical_relativity::prelude::*;`.
+//! into scope with one `use roemer_core::prelude::*;`.
 //!
 //! | Module | What is in it |
 //! |---|---|
@@ -101,6 +101,7 @@ internals! {
     /// Cauchy-characteristic extraction: the worldtube observer and the characteristic evolution to null infinity.
     mod cce;
     mod convergence;
+    mod flat;
 }
 pub mod initial_data;
 pub mod mesh;

@@ -22,6 +22,7 @@
 //! The experiment (`magnetised_star`) is ignored and run by hand; its settings are environment variables (see [`Case`]).
 //! The field's equilibrium has a test of its own, which runs with the others.
 
+use crate::hydro::fluid_cells::CellFluid;
 use super::*;
 use crate::hydro::fluid3d::lower;
 use rayon::prelude::*;
@@ -279,7 +280,7 @@ fn state(ft: &mut FluidTree, cowling: bool) -> Vec<&mut [f64]> {
 /// EMS_EVERY: end and output interval; EMS_B: the field's factor (1: E_mag = 6.995e-6); EMS_FIELD: `cut` (A_φ ∝
 /// max(P − P_cut, 0)², EMS_PCUT = 0.4) or `balanced` (EMS_RC its radius); EMS_FROZEN = 1: the fluid held at rest;
 /// EMS_LIVE = 1: four levels coupled to Z4c instead of one on the fixed spacetime; EMS_CKPT: a checkpoint file,
-/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`.
+/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `outer_boundary`.
 ///
 ///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p roemer-core magnetised_star::experiment -- --ignored --nocapture
 #[test]
@@ -294,17 +295,39 @@ fn experiment() {
     let rho_c = 1.173917e-3;
     let head = if live {
         format!(
-            "format = 3\n[grid]\nspacing = {}\npoints = 49\nlevels = 4\n[grid.chains]\nfrom = 3\ncommon_points = 49\npoints = {n}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = {rho_c}\nposition = [0.0, 0.0, 0.0]\n\
-             [gauge]\neta = 0.2\n[evolution]\ndissipation = 0.5\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\nkappa2 = 0.0\n",
+            "format = 4\n\
+             defaults = \"0.16\"\n\
+             system = \"fluid\"\n\
+             [grid]\n\
+             spacing = {}\n\
+             points = 49\n\
+             levels = 4\n\
+             [grid.chains]\n\
+             first_level = 4\n\
+             common_points = 49\n\
+             points = {n}\n\
+             [initial_data]\n\
+             kind = \"stars\"\n\
+             [[initial_data.star]]\n\
+             rho_c = {rho_c}\n\
+             position = [0.0, 0.0, 0.0]\n\
+             [gauge]\n\
+             eta = 0.2\n\
+             [evolution]\n\
+             dissipation = 0.5\n\
+             t_end = {t_end}\n\
+             [evolution.damping]\n\
+             kappa1 = 0.02\n\
+             kappa2 = 0.0\n",
             8.0 * h
         )
     } else {
-        format!("format = 3\n[grid]\nspacing = {h}\npoints = {n}\n[initial_data]\nkind = \"tov\"\nrho_c = {rho_c}\n[evolution]\nt_end = {t_end}\ncowling = true\n")
+        format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = {h}\npoints = {n}\n[initial_data]\nkind = \"tov\"\nrho_c = {rho_c}\n[evolution]\nt_end = {t_end}\ncowling = true\n")
     };
     let amplitude = if field == "cut" { format!("e_mag = {e_mag:e}\nn_s = 2\np_cut = {}\n", env("EMS_PCUT", 0.4)) } else { String::new() };
     let text = format!(
-        "{head}[fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\nmhd = true\nxi = 0.1875\na_outer = \"{}\"\n{amplitude}\
-         [fluid.eos]\nkind = \"tabulated\"\ntable = \"{table}\"\ncold_temperature = 0.01\natm_temperature = 0.01\n\
+        "{head}[fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\n[fluid.magnetic]\nxi = 0.1875\nouter_boundary = \"{}\"\n{amplitude}\
+         [fluid.eos]\nkind = \"tabulated\"\ntable = \"{table}\"\ncold_temperature_mev = 0.01\natm_temperature_mev = 0.01\n\
          [fluid.atmosphere]\nrho_atm = 9.99e-14\nprofile = {{ r0 = 50.11, power = 6.0 }}\nrho_floor = \"table\"\ntemperature_power = 0.4\n",
         env_s("EMS_OUTER", "extrapolate")
     );
