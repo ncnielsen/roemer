@@ -7,8 +7,7 @@ use super::{err, Card};
 use crate::algebraic::{impose, Region};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{kernel_numbers, RkStage, BAND};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z_BETA};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 
 /// The equations of a run.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,13 +127,12 @@ impl Launch<'_> {
 
 /// `nf` fields of a cube of `n` points per side to time stages with: flat space and a shift, with a small wave in every field. Where a
 /// field is constant its derivatives are exactly 0, and dividing a 0 takes a card longer than dividing any other number (a routine of
-/// its own); without a shift the kernels skip the advection. Neither happens in a run.
+/// its own); without a shift the kernels skip the advection; with χ, the lapse or det γ̃ near 0 every group of threads computes the equations
+/// twice (`z4c_point_exact`). None of this happens in a run.
 pub(super) fn waves(nf: usize, n: usize) -> Vec<f64> {
-    // (every point of flat space is the same)
-    let flat = Z4cGrid::new(2 * HALO + 1, 0.1, Z4cBoundary::Sommerfeld);
-    let (fields, npts) = (flat.raw().len() / flat.n().pow(3), n.pow(3));
+    let npts = n.pow(3);
     let mut mean = vec![0.0; nf];
-    mean[..fields].copy_from_slice(&flat.raw()[..fields]);
+    [Z_CHI, Z_GT, Z_GT + 3, Z_GT + 5, Z_ALPHA].into_iter().for_each(|f| mean[f] = 1.0);
     mean[Z_BETA..Z_BETA + 3].copy_from_slice(&[0.01, -0.01, 0.005]);
     let mut state = Vec::with_capacity(nf * npts);
     for (f, mean) in mean.into_iter().enumerate() {
@@ -222,7 +220,7 @@ pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+    use numerical_relativity::spacetime::z4c::{Z_GAM, Z_KHAT, Z_THETA};
 
     /// A card divides in line only if the numerator is larger than this (read from the machine code of the kernels, NVIDIA's compiler).
     const IN_LINE: f64 = 2.004168360008973e-292;
@@ -363,6 +361,57 @@ mod tests {
             crate::multi::measure::first_launches(card, equations, nf).unwrap();
         }
         card.synchronize().unwrap();
+    }
+
+    /// The timed blocks run what a step runs: the program that a step takes from the cache, without one of their own, and like a run's points none
+    /// of theirs computes the equations a second time. (In 0.17's first version all groups of the timed block did, and the predictions were twice
+    /// the measured steps.)
+    #[test]
+    fn the_timed_blocks_take_the_path_of_a_step() {
+        use super::super::planner::tests::card_boxes;
+        if !crate::gpu_available() {
+            return;
+        }
+        let (p, eps) = (Z4cParams::default(), 0.1);
+        let source = crate::multi::blocks_source(&crate::default_z4c_source());
+        for (name, mut tree) in card_boxes(true) {
+            let mut b = crate::multi::BlockedTree::on(&tree, crate::multi::tests::open(1).unwrap(), Default::default(), None, None).unwrap();
+            assert_eq!(b.cards.iter().next().unwrap().stages.count("z4c_rk4_block"), 1, "{name}: timed");
+            b.step(1e-3, &p, eps).unwrap();
+            assert_eq!(b.cards.iter().next().unwrap().stages.count("z4c_rk4_block"), 1, "{name}: a step takes another program than the timing");
+            // the same program, which gives 1 instead of every rate where it computes the point again
+            let card = b.cards.iter().next().unwrap();
+            let text = crate::stages::program(&source, "z4c_rk4_block", &p, eps, 22);
+            let rates = "for (int f = 0; f < 22; f++) rv_out[f] = rv[f];";
+            assert_eq!(text.matches(rates).count(), 1);
+            card.stages.put("z4c_rk4_block", &p, eps, 22, &text.replace(rates, "for (int f = 0; f < 22; f++) rv_out[f] = outside != 0;"));
+            let again = |sample: &mut Sample, state: &[f64], n: usize| {
+                sample.launch(card, 128).unwrap();
+                let out = card.gpu.stream.clone_dtoh(&sample.out).unwrap();
+                let at = |i: usize| ((i / (n * n)), (i / n) % n, i % n);
+                let inside = |i: usize| [at(i).0, at(i).1, at(i).2].iter().all(|v| (HALO..n - HALO).contains(v));
+                (0..n.pow(3)).filter(|i| inside(*i) && out[*i] - state[*i] > 5e-10).count()
+            };
+            for side in [12, 27] {
+                let n = side + 2 * HALO;
+                let mut sample = Sample::new(card, &Equations::new(&p, eps), 22, side).unwrap();
+                assert_eq!(again(&mut sample, &waves(22, n), n), 0, "the timed block of {side}³");
+                // (that it is noticed: the same waves about 0)
+                let zero: Vec<f64> = waves(22, n).chunks(n.pow(3)).flat_map(|f| f.iter().map(|v| v - f[0].round()).collect::<Vec<_>>()).collect();
+                sample.x = card.numbers(&zero, "test").unwrap();
+                let found = again(&mut sample, &zero, n);
+                println!("{side}³ of waves about 0: {found} of {} points compute the equations again", side.pow(3));
+                assert!(found > 0);
+            }
+            tree.step(1e-3, &p, eps);
+            for g in tree.levels.iter().flatten().map(|b| &b.grid).filter(|g| g.n() > 2 * HALO) {
+                let (n, raw) = (g.n(), g.raw());
+                let state: Vec<f64> = (0..22).flat_map(|f| raw.iter().skip(f).step_by(22).copied()).collect();
+                let mut sample = Sample::new(card, &Equations::new(&p, eps), 22, n - 2 * HALO).unwrap();
+                sample.x = card.numbers(&state, "test").unwrap();
+                assert_eq!(again(&mut sample, &state, n), 0, "{name}: a box of the run");
+            }
+        }
     }
 
     /// Q-b: the timed blocks divide as a run does, and flat space does not.
