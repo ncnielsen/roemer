@@ -7,11 +7,6 @@ mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
 
 # Observers read the run file's keys and the run's views of a system themselves.
-spacetime::cosmology::fields -> run
-spacetime::cosmology::fields -> run::observer
-spacetime::cosmology::fields -> run::runfile
-spacetime::cosmology::fields -> run::system
-spacetime::cosmology::fields -> spacetime::cosmology::run
 spacetime::sgb::fields -> run
 spacetime::sgb::fields -> run::observer
 spacetime::sgb::fields -> run::runfile

@@ -52,10 +52,12 @@ use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use super::background::{good_hubble_courant, BackgroundError, BACKGROUND_ATTR};
 use std::path::Path;
 
+pub mod fields;
+
 /// The initial-data kinds of a cosmological run.
 pub const KINDS: [&str; 3] = ["curvature_perturbation", "curvature_bump", "flrw"];
 /// The observers of a cosmological run (`constraints` and `fields` are the built-in kinds, measured here on the
-/// periodic grid; the latter's fields in [`super::fields`]).
+/// periodic grid; the latter's fields in [`fields`]).
 pub const OBSERVERS: [&str; 4] = ["constraints", "fields", "flrw", "gw_spectrum"];
 /// Whether `rf` is a cosmological run (its `[initial_data] kind` one of [`KINDS`]).
 pub fn is_cosmological(rf: &RunFile) -> bool {
@@ -218,7 +220,7 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
             return Err(format!("[[observe {}]] constraints: a cosmological run's constraints take no keys (the whole periodic box)", i + 1));
         }
         if o.kind == "fields" {
-            let f = super::fields::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            let f = fields::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
             if let Some((_, Some(at))) = f.plane
                 && !(at >= -0.5 * g.spacing && at < (g.points as f64 - 0.5) * g.spacing)
             {
@@ -315,7 +317,7 @@ pub fn describe(rf: &RunFile) -> String {
         np * np * np * 872.0 / 1e9
     );
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "fields") {
-        if let Ok(f) = super::fields::parse(o) {
+        if let Ok(f) = fields::parse(o) {
             let (bytes, outputs) = crate::analysis::fields_output::disk_estimate(&f, &[(0, n)], o.every, rf.evolution.t_end - g.tau_ini());
             s += &format!("; field output (observer {}): about {:.1} MB per output × {outputs} outputs = {:.2} GB", i + 1, bytes / 1e6, bytes * outputs as f64 / 1e9);
         }
@@ -616,7 +618,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
             (_, Some(b)) => (b.columns, b.observer),
             ("constraints", None) => (vec!["t".into(), "H_l2".into(), "M_l2".into()], Box::new(Constraints { t_end })),
             ("fields", None) => {
-                let f = super::fields::Fields::new(o, &series, name, out_dir, rf)?;
+                let f = fields::Fields::new(o, &series, name, out_dir, rf)?;
                 f.declare(&mut out);
                 slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: tau0, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
                 continue;
