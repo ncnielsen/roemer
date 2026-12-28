@@ -145,7 +145,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
 runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
-first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
+first card, and a file that asks for more is refused.
 
 For two computers, start the helper on the second one first:
 

@@ -76,7 +76,7 @@ A black hole with a field no longer ends in values that are not numbers beside i
   - *What changes:* nothing without the key. With it, at 10¹⁴ g/cm³, 10 MeV and Y_e = 0.1, the emission of electron neutrinos and the absorption of electron antineutrinos fall to a third; the reverse two rise by 4 % with the SFHo table (`verification/neutrino-blocking`). It has not run in a merger.
   - *Library:* `Leakage::both_nucleons`; code that lists every field of `Leakage` needs it.
 - **`[checkpoint] minutes`:** the time between two checkpoints, 15 by default, also for generalized harmonic and scalar–Gauss–Bonnet runs (they had 30).
-- **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run.
+- **Generalized harmonic and scalar–Gauss–Bonnet runs can branch** (`roemer run --from`), with the time step of the checkpoint's run, and take `[checkpoint] keep_last`, so a completed one can be continued.
 
 ### Changed
 - **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
@@ -185,7 +185,8 @@ A black hole with a field no longer ends in values that are not numbers beside i
 - **Neutrino rates in very dense matter are partly too large by default.** `[neutrinos] nucleon_blocking = "both"` counts both nucleons; it has not run in a merger, so it is not the default.
 - **The leakage's luminosities need cells of about 0.04 M_sun,** far smaller than a star's grid usually has. No warning is given.
 - **What 0.16.0 lists as known limitations still holds,** except for its boson stars with a thin wall and the GPU test that was wrong. The guide's page [Running the tests](docs/guide/src/validation.md#known-limitations) has all of them.
-- **Two computers:** no run on two computers has been made with this version. In the tests both are processes on one computer.
+- **Several cards and two computers:** on real cards a development version ran a binary's boxes, one large grid and a universe with radiation, four steps each, on two and four RTX 4090s in one computer: no value differs from the order of work of 0.16. Stars on several cards were tested in emulation only.
+  No run on two computers has been made with this version. In the tests both are processes on one computer.
 - **What ran on a real card with this version:** TO FILL
 
 ## [0.16.1] — 2026-12-27
