@@ -22,7 +22,7 @@ The measurement on the RX 9070 XT is in section 4; the RTX 4090 is open. Several
 | F3 | met, nothing recorded anew. Processor: all 32 tests of recorded runs, options, defaults and tracking pass. Emulated card: 23 of 23 golden runs |
 | F4 | met. 200 random layouts, each with 24 combinations of the physics, are accepted. In 5 small layouts with all 24 combinations 1,543,996 faults were planted: 71,469 of these change nothing in the list, 1,542,792 faults were refused, 1,204 accepted, all of them harmless in the model, 0 missed |
 | F5 | met. A lapse that is not a number in one of the finest boxes: the text, the box and the state left behind are the same in the program before and in the new one (4 cases), and on the emulated card by hand and from the list. A card refuses a star's list it cannot carry out before a kernel starts |
-| F6 | **missed in two of four cases**, by medians within the noise; table below. The Author decides |
+| F6 | Third reading, on a quiet computer by a rule written before it: **met in all four cases**, with every interval below 1.02. The first two readings, on a busy laptop, **missed** it: the first in two of four cases, the second for the star on a tree. All three are below; the Author decides |
 | F7 | RX 9070 XT: met in all four cases, section 4. RTX 4090: open |
 | F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. Processor: the largest memory is 7 to 25 % smaller in all four cases, table below. On the RX 9070 XT the driver's figure is told in section 4, without a verdict |
 | F9 | told, tests and measuring programs apart. Processor: 1,178 lines new, 578 gone; 614 of the new ones are the list, its checker and what they need (`mesh/step.rs`, `mesh/step/matter.rs`). Card, with the order by hand removed: 656 new, 476 gone. The program is not shorter; what is gained is one order instead of several and a check of it |
@@ -37,6 +37,15 @@ The measurement on the RX 9070 XT is in section 4; the RTX 4090 is open. Several
 | star on one grid | 39 | 1.081 | 1.016 | 0.9700 | 0.934–1.000 | met | 337 | 252 |
 
 **Second reading** (rule below), 45 pairs: star on a tree 3.623 s old, 4.209 s new, ratio **1.0290** (0.968–1.131), also above 1.02. The star with transport 10.935 s old, 10.660 s new, ratio 1.0173 (0.791–1.124), below 1.02. Neither replaces the first reading, and all intervals are wide. For a few pairs of the star the measuring program of the card ran on the same two processors.
+
+**Third reading** (rule below), 28 December 2026, Ryzen 7 9800X3D with nothing else running, 2 threads, `e7aa190a` against `562186cb`, 45 pairs each:
+
+| Case | Old, s | New, s | Ratio new/old | 95 % interval | F6 | Largest memory old, MB | New, MB |
+|---|---|---|---|---|---|---|---|
+| star on a tree | 1.496 | 1.462 | 0.9774 | 0.9758–0.9783 | met | 254 | 229 |
+| magnetised star on a tree | 2.101 | 2.060 | 0.9804 | 0.9792–0.9816 | met | 279 | 262 |
+| star with transported neutrinos | 2.750 | 2.745 | 0.9982 | 0.9973–0.9991 | met | 174 | 157 |
+| star on one grid | 0.411 | 0.407 | 0.9909 | 0.9893–0.9924 | met | 329 | 246 |
 
 **To repeat F6 on a quieter computer.** Old side: branch `measure/before-step-list-matter-0.17`, commit `e7aa190a` (the program before, with only the comparison program added). New side: `562186cb`. In both: `cargo build --release -p numerical-relativity --example matter_steps`, then `RAYON_NUM_THREADS=2 python3 solver/examples/matter_steps_pairs.py OLD NEW 45` with the paths of the two built programs (the script is in the old side). It prints one line per case.
 
@@ -56,7 +65,7 @@ The measurement on the RX 9070 XT is in section 4; the RTX 4090 is open. Several
 
 ## 3. The removal
 
-Branch `rebuild/step-list-matter-remove-0.17`, one commit on top of this branch: the star's order by hand on one card goes, with the tests that compare it and the measuring program. It is to be merged only when F2, F7 and F8 are met on both real cards. Tested on the emulated card: 37 tests card against processor and 7 of the list and of stars in blocks pass.
+Branch `rebuild/step-list-matter-remove-0.17b`, one commit on top of `try/step12-0.17` (before: `rebuild/step-list-matter-remove-0.17`, on top of this branch): the star's order by hand on one card goes, with the tests that compare it and the measuring program. It is to be merged only when F2, F7 and F8 are met on both real cards. Tested on the emulated card: 37 tests card against processor and 7 of the list and of stars in blocks pass.
 
 ## 4. The real cards
 
