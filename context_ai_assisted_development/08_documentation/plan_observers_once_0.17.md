@@ -134,3 +134,5 @@ lies changes the time by some per cent.
 The plane of a star's density and velocity was repeated in new processes: 1.06, 1.05 and 0.71, and with the fluid's values read without asking each time whether they are borrowed 1.01, 1.03, 1.07 and 1.06. That change made no difference (0.988 [0.974, 1.014] against the program without it) and was taken back. So it is slower by about 0.1 to 0.4 ms of 3 to 8 ms for each file. The cause is not found.
 
 `track` copies the positions twice, 0.05 µs before and about 0.07 µs now, below what the clock resolves well.
+
+**Joined with the rest of 0.17** (d620d0db, 28 December: the matter equations, extensions' matter, the harmonic equations): the same 11 runs against the program of 34a7e936: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte; the Rust interface is as recorded. Parts D and E, and with them O5 and O8, are left for 0.18.
