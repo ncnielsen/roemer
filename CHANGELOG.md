@@ -11,7 +11,7 @@ All notable changes are recorded here. The format follows
   - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.
   - `initial_data::lorene::points_of` is `run::import_points::points_of`.
   - `hydro::tracers::observers` is gone; `TracerObserver::new` makes one observer.
-  - `spacetime::cosmology::fields::{parse, Fields}` are in `spacetime::cosmology::run::fields`.
+  - `spacetime::cosmology::fields::{parse, Fields}` are in `spacetime::cosmology::run::fields`, and those of `spacetime::sgb::fields` in `spacetime::sgb::run::fields`.
 
 ## [0.17.0] — 2026-12-28
 

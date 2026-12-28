@@ -5,10 +5,3 @@ mesh::refinement -> spacetime::z4c_grid
 mesh::refinement_tree -> spacetime::matter
 mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
-
-# Observers read the run file's keys and the run's views of a system themselves.
-spacetime::sgb::fields -> run
-spacetime::sgb::fields -> run::observer
-spacetime::sgb::fields -> run::runfile
-spacetime::sgb::fields -> run::system
-spacetime::sgb::fields -> spacetime::sgb::run
