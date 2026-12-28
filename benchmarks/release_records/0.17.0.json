@@ -1,0 +1,98 @@
+{
+ "format": 1,
+ "version": "0.17.0",
+ "released": null,
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --release --workspace --exclude roemer-python",
+   "commit": "10b0a1e74a08f60ac16740ff1005809b35792ebd",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 12
+   },
+   "passed": 1313,
+   "failed": 0,
+   "ignored": 129,
+   "wall_time_s": 3001.5,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated",
+   "command": "cargo test --release -p roemer-gpu --features emulate",
+   "commit": "10b0a1e74a08f60ac16740ff1005809b35792ebd",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 12
+   },
+   "passed": 423,
+   "failed": 0,
+   "ignored": 51,
+   "wall_time_s": 2370.47,
+   "verdict": "passed"
+  },
+  {
+   "name": "Golden runs on the card",
+   "command": "cargo test --release -p roemer-gpu --test golden_gpu -- --test-threads 1",
+   "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 23,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 527.86,
+   "verdict": "passed"
+  },
+  {
+   "name": "Run files on both devices",
+   "command": "cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1",
+   "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 6,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 198.36,
+   "verdict": "passed"
+  },
+  {
+   "name": "Options on the card",
+   "command": "cargo test --release -p roemer-gpu --test '*_on_the_card' -- --test-threads 1; cargo test --release -p roemer --test scalar_field_extension -- --test-threads 1",
+   "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 51,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 1829.49,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated, with the address checker",
+   "command": "tools/memory-check.sh",
+   "commit": "10b0a1e74a08f60ac16740ff1005809b35792ebd",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 8
+   },
+   "passed": 419,
+   "failed": 0,
+   "ignored": 51,
+   "wall_time_s": 5265.0,
+   "repeated": [
+    {
+     "test": "multi::stage::tests::a_box_too_small_for_its_stencils_is_refused_by_name",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 23.19,
+     "why": "it gave its kernels a number of fields that they are not made for, and they wrote past the end of an array; the test is corrected in a668dd24 and passed there with 0 reports"
+    }
+   ],
+   "verdict": "passed",
+   "note": "multi::stage::tests::a_box_too_small_for_its_stencils_is_refused_by_name failed at first and passed when repeated: it gave its kernels a number of fields that they are not made for, and they wrote past the end of an array; the test is corrected in a668dd24 and passed there with 0 reports."
+  }
+ ]
+}

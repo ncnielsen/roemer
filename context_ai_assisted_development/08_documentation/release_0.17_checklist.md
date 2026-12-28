@@ -85,7 +85,7 @@ scp gpu:runs/suite_release_0.17.0-core_cpu.log $LOGS/cpu.log; scp gpu:runs/suite
 cat $LOGS/card017/status                                         # every part "exit 0"
 grep "^test result" $LOGS/{cpu,emulated}.log $LOGS/card017/{new,golden,options,runfiles,integration}.log $LOGS/card017/{four,timed,cost}/*.log | grep -v " 0 failed"      # nothing, or only tests that passed when repeated
 cat $LOGS/card017/again.list                                     # the tests that needed a repeat: each is named in step 4, with the reason
-git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock      # nothing
+git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock      # only gpu/src/multi/stage.rs, two lines of a test (a668dd24)
 ```
 
 ## 3. The integration test
