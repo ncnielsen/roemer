@@ -49,13 +49,11 @@
 //! flagged `status` = 1, one entering the excised region of a black hole (hydro-excision: inside the apparent
 //! horizon where α < `[fluid] excision_lapse`) `status` = 2; either stops there, its last state repeated.
 
-use crate::run::registry::{keys::Keys, table::TRACERS};
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{lower, Fluid3d};
 use crate::hydro::fluid_cells::GHOST;
 use crate::hydro::fluid_tree::FluidTree;
 use crate::run::output::RunOutput;
-use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 use crate::spacetime::z4c_grid::Z4cGrid;
 
@@ -316,34 +314,12 @@ pub enum UnboundCriterion {
     Geodesic,
 }
 
-/// The settings of one `kind = "tracers"` observer.
+/// The settings of one `kind = "tracers"` observer (read by `run::observers`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TracerSpec {
     pub placement: Placement,
     pub integrate_every: usize,
     pub criterion: UnboundCriterion,
-}
-
-impl TracerSpec {
-    /// The settings from the observer's keys.
-    pub fn parse(o: &ObserveSpec) -> Result<Self, String> {
-        let t: toml::Table = o.keys.clone().into_iter().collect();
-        let t = Keys::read(&t, "", TRACERS).map_err(|e| format!("tracers: {e}"))?;
-        let rho_min = t.opt_num("rho_min");
-        let vec3 = |v: &toml::Value| std::array::from_fn(|i| v.get(i).and_then(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).unwrap_or(f64::NAN));
-        let placement = match (t.opt_int("count"), o.keys.get("points"), o.keys.get("positions").and_then(|v| v.as_array())) {
-            (Some(count), None, None) => Placement::Mass { count, rho_min },
-            (None, Some(points), None) => {
-                let corner = |k: &str| t.opt_vec3(k).ok_or(format!("tracers: a lattice needs {k}"));
-                Placement::Lattice { min: corner("box_min")?, max: corner("box_max")?, points: vec3(points).map(|x| x as usize), rho_min }
-            }
-            (None, None, Some(a)) if a.is_empty() => return Err("tracers: positions is empty".into()),
-            (None, None, Some(a)) => Placement::Positions(a.iter().map(vec3).collect()),
-            _ => return Err("tracers: give one of count (placed by rest mass), points with box_min and box_max (a lattice) or positions".into()),
-        };
-        let criterion = if t.word("unbound") == "geodesic" { UnboundCriterion::Geodesic } else { UnboundCriterion::Bernoulli };
-        Ok(Self { placement, integrate_every: t.int("integrate_every_steps"), criterion })
-    }
 }
 
 /// A tracer's state: position, its coordinate velocity there (Heun's k₁), its last sample and status.
@@ -388,11 +364,6 @@ pub struct TracerObserver {
 }
 
 impl TracerObserver {
-    /// The observer `o`, its series named `name`, on an evolution with (coarse) time step `dt`.
-    pub fn new(o: &ObserveSpec, name: &str, dt: f64) -> Result<Self, String> {
-        Ok(Self { name: name.to_string(), spec: TracerSpec::parse(o)?, tracers: Vec::new(), mass_per_tracer: f64::NAN, dt, placed: false })
-    }
-
     /// Whether coarse step `s` is a tracer step.
     pub fn is_step(&self, s: usize) -> bool {
         s.is_multiple_of(self.spec.integrate_every)
@@ -528,7 +499,7 @@ impl TracerObserver {
     }
 
     /// The excised region may grow over a tracer that has not moved: check where they are.
-    fn check_excision(&mut self, field: &dyn FluidField) {
+    pub(crate) fn check_excision(&mut self, field: &dyn FluidField) {
         for tr in self.tracers.iter_mut().filter(|t| t.status == 0) {
             if field.probe(tr.x) == Probe::Excised {
                 tr.status = 2;
@@ -557,26 +528,6 @@ impl TracerObserver {
             out.push(&self.series_name(k), &row);
         }
         out.push(&self.name, &[t, counts[0] as f64, counts[1] as f64, counts[2] as f64, counts[3] as f64, counts[3] as f64 * self.mass_per_tracer]);
-    }
-
-    /// The observer's work at coarse step `s` (time `t`): place the tracers at the first tracer step (step 0, or
-    /// the first of a run branched from a checkpoint with new tracers), advance them at
-    /// every tracer step, and write them when their output (`next`, then every `every` counted from `from`) is due.
-    pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, from: f64, out: &mut RunOutput) -> Result<(), String> {
-        if !self.is_step(s) {
-            return Ok(());
-        }
-        if !self.placed {
-            self.place(field, out)?;
-        } else {
-            self.advance(field, self.spec.integrate_every as f64 * self.dt);
-            self.check_excision(field);
-        }
-        if t + 1e-9 >= *next {
-            *next = crate::run::next_time(*next, every, from);
-            self.write(t, out);
-        }
-        Ok(())
     }
 
     /// The state for a checkpoint.
@@ -616,16 +567,6 @@ impl TracerObserver {
             .collect();
         Ok(())
     }
-}
-
-/// The tracer observers of a run (None for the other observers), named as their series.
-pub fn observers(observe: &[ObserveSpec], names: &[String], dt: f64) -> Result<Vec<Option<TracerObserver>>, String> {
-    observe
-        .iter()
-        .zip(names)
-        .enumerate()
-        .map(|(i, (o, n))| (o.kind == "tracers").then(|| TracerObserver::new(o, n, dt).map_err(|e| format!("[[observe {}]] {e}", i + 1))).transpose())
-        .collect()
 }
 
 #[cfg(test)]

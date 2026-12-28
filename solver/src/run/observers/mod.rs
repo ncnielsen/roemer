@@ -10,6 +10,7 @@ pub(crate) mod holes;
 mod psi4;
 mod rows;
 mod stars;
+mod tracers;
 
 use crate::analysis::sampler::Sampler;
 use crate::hydro::fluid_budget;
@@ -89,7 +90,7 @@ pub(crate) fn make(s: &Start, out: &mut RunOutput, ext: Vec<Option<BuiltObserver
         false => {
             declare_fields(out);
             let series: Vec<String> = observe.iter().map(|o| o.name.clone()).collect();
-            crate::hydro::tracers::observers(observe, &series, s.dt())?
+            tracers::observers(observe, &series, s.dt())?
         }
     };
     let mut kinds = Vec::new();
