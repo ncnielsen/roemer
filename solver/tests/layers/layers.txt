@@ -7,7 +7,7 @@ flat
 spacetime::real
 spacetime::oplist
 analysis::sphere
-analysis::near
+analysis::stencil_points
 cce::complex
 cce::swsh
 initial_data::multigrid

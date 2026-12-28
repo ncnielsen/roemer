@@ -12,10 +12,9 @@
 use super::swsh::Grid;
 use super::worldtube::{columns, pack};
 use crate::analysis::waveforms::default_worldtube_rings;
-use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::registry::keys::Keys;
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
-use crate::run::{ObserveCx, Observer, SystemView};
+use crate::run::{ObserveCx, Observer};
 
 const KEYS: &[KeySpec] = &[
     KeySpec::new("radius", KeyType::Number).doc("the worldtube's radius").required().above(0.0).unit("L"),
@@ -57,11 +56,8 @@ fn build(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
 
 impl Observer for CceWorldtube {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let (tree, centre) = match cx.view {
-            SystemView::Tree(v) => (&v.r, self.centre.unwrap_or(v.grid_centre)),
-            SystemView::FluidTree(f) => (&f.ft.tree, self.centre.unwrap_or(f.centre)),
-            _ => return Err("cce_worldtube observes refinement boxes".into()),
-        };
+        let boxes = cx.view.sampler().ok_or("cce_worldtube observes refinement boxes")?;
+        let (centre, radius) = (self.centre.unwrap_or(boxes.centre), self.radius);
         if self.grid.is_none() {
             cx.out.set_attr(&format!("{}.radius", cx.series), &format!("{}", self.radius));
             let rings = self.n_theta.unwrap_or_else(|| default_worldtube_rings(self.l_max));
@@ -69,39 +65,17 @@ impl Observer for CceWorldtube {
             self.grid = Some(Grid::with_rings(self.l_max, rings));
         }
         let grid = self.grid.as_ref().expect("made above");
-        let nodal = sample_tree(tree, centre, self.radius, grid)?;
+        let points: Vec<[f64; 3]> = grid.unit_vectors().iter().map(|n| std::array::from_fn(|a| centre[a] + radius * n[a])).collect();
+        let place = boxes.finest_with_derivatives(&points).ok_or_else(|| format!("no box holds the worldtube of radius {radius} about {centre:?} with the stencils' margin"))?;
+        let nodal = sample_grid(place.grid, place.origin, centre, radius, grid);
         let mut row = vec![cx.t];
         row.extend(pack(grid, &nodal));
         Ok(Some(row))
     }
 }
 
-/// The twenty functions of a worldtube record ([`super::worldtube::FUNCTIONS`]) at the points of `grid` on the sphere
-/// of `radius` about `centre`.
-pub fn sample_tree(tree: &RefinedTree, centre: [f64; 3], radius: f64, grid: &Grid) -> Result<[Vec<f64>; 20], String> {
-    let pts: Vec<[f64; 3]> = grid.unit_vectors().iter().map(|n| [centre[0] + radius * n[0], centre[1] + radius * n[1], centre[2] + radius * n[2]]).collect();
-    // the finest box that holds every point with the margin of the stencils (interpolation ±2, differences ±2)
-    let fits = |g: &crate::spacetime::z4c_grid::Z4cGrid, origin: [f64; 3]| {
-        let (n, h) = (g.n(), g.h());
-        g.dims() == [n, n, n]
-            && pts.iter().all(|x| {
-                (0..3).all(|a| {
-                    let s = (x[a] - origin[a]) / h + 0.5 * (n as f64 - 1.0);
-                    s.floor() >= 3.0 && s.floor() + 4.0 <= (n - 1) as f64
-                })
-            })
-    };
-    let node = tree
-        .levels
-        .iter()
-        .rev()
-        .flat_map(|lv| lv.iter())
-        .find(|nd| fits(&nd.grid, nd.origin))
-        .ok_or_else(|| format!("no box holds the worldtube of radius {radius} about {centre:?} with the stencils' margin"))?;
-    Ok(sample_grid(&node.grid, node.origin, centre, radius, grid))
-}
-
-/// [`sample_tree`] on one box (centred at `origin`).
+/// The twenty functions of a worldtube record ([`super::worldtube::FUNCTIONS`]) at the points of `grid` on the sphere of `radius` about
+/// `centre`, from the box `g` centred at `origin`.
 pub fn sample_grid(g: &crate::spacetime::z4c_grid::Z4cGrid, origin: [f64; 3], centre: [f64; 3], radius: f64, grid: &Grid) -> [Vec<f64>; 20] {
     use rayon::prelude::*;
     let (n, h) = (g.n(), g.h());

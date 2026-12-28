@@ -19,6 +19,7 @@
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
 use crate::run::registry::{keys::Keys, table as rows};
+use super::sampler::Cut;
 use crate::run::output::RunOutput;
 use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
@@ -265,31 +266,21 @@ impl FieldsObserver {
         write_atomic(&self.xdmf_path(), self.xdmf(out).as_bytes())
     }
 
+    /// The points kept of a box of `dims` points; `place(axis, x)`: where the coordinate x lies on the axis, in points from the box's first. `None` if
+    /// the plane misses the box.
+    pub(crate) fn cut(&self, dims: [usize; 3], place: impl Fn(usize, f64) -> f64, periodic: bool) -> Option<Cut> {
+        Cut::new(dims, self.spec.stride, self.spec.plane.map(|(a, at)| (a, place(a, at.unwrap_or(self.centre[a])))), periodic)
+    }
+
     /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest; with a plane, on the layer
     /// of points nearest to it (`None` if the plane misses the box by more than half a cell).
     fn sample(&self, b: &BoxView) -> Option<Block> {
         let g = b.grid;
         let [nx, ny, nz] = g.dims();
-        let s = self.spec.stride;
-        // the indices kept along each axis
-        let mut idx: [Vec<usize>; 3] = [(0..nx).step_by(s).collect(), (0..ny).step_by(s).collect(), (0..nz).step_by(s).collect()];
-        if let Some((a, at)) = self.spec.plane {
-            let at = at.unwrap_or(self.centre[a]);
-            let k = ((at - b.origin[a] - g.coord(0)) / g.h()).round();
-            if k < 0.0 || k > ([nx, ny, nz][a] - 1) as f64 {
-                return None;
-            }
-            idx[a] = vec![k as usize];
-        }
-        let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(idx[a][0]));
-        let dims = [idx[0].len(), idx[1].len(), idx[2].len()];
-        // the points in output order (z slowest, x fastest)
-        let mut pts: Vec<[usize; 3]> = Vec::with_capacity(dims[0] * dims[1] * dims[2]);
-        for &iz in &idx[2] {
-            for &iy in &idx[1] {
-                pts.extend(idx[0].iter().map(|&ix| [ix, iy, iz]));
-            }
-        }
+        let cut = self.cut(g.dims(), |a, at| (at - b.origin[a] - g.coord(0)) / g.h(), false)?;
+        let first = cut.first();
+        let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(first[a]));
+        let pts: Vec<[usize; 3]> = cut.points().collect();
         let at = |p: &[usize; 3]| (p[0] * ny + p[1]) * nz + p[2];
         let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
         let psi4: Option<Vec<[f64; 2]>> = self.spec.fields.iter().any(|f| f.contains("psi4")).then(|| {
@@ -349,7 +340,7 @@ impl FieldsObserver {
             }
             data.push((f.clone(), v));
         }
-        Some(Block { level: b.level, index: b.index, x0, dx: g.h() * s as f64, dims, data })
+        Some(Block { level: b.level, index: b.index, x0, dx: g.h() * self.spec.stride as f64, dims: cut.dims(), data })
     }
 
     fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {

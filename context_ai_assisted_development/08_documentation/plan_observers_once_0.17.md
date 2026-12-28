@@ -18,7 +18,7 @@ are computed in the whole box first: 2.1 million points for the 17,000 that the 
 
 **Added on 28 December, after decision D144 on extensions** (`rebuild_extensions.md`, branch `rebuild/extensions-0.17`, section 7). Nothing is built for extensions in this step, but three things are kept possible: the matter's source is asked for
 through one function of the sampler, so that a function of the fields and their derivatives at a point can take the place of today's `MatterPoint`; the sampler always knows the box and the grid points around a place, so that it can supply first and second
-derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct `Near` of part A is renamed in part B, because the
+derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct of part A that was called `Near` is `StencilPoints` from part B on, because the
 extensions' argument has that name.
 
 ## 3. The parts, each to be merged alone, the smallest risk first
@@ -57,7 +57,7 @@ extensions' argument has that name.
 
 ### Part A, quantities on spheres (28 December)
 
-`solver/src/analysis/near.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
+`solver/src/analysis/stencil_points.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
 use it for all systems that have them. Three functions of a point moved from `analysis/psi4` below the grid, where the layers want them; two known exceptions of the layers are gone (39 to 37).
 
 | | Result | |
@@ -83,3 +83,17 @@ The first version failed on the small box: 1.56 for five spheres of 48 rings and
 Both were measured again from the start; the table shows only the last measurement.
 
 **Found on the way, not changed.** `komar_angular_momentum_z` (library only, no run uses it) gives a meaningless number on a periodic grid whose coordinates begin at a corner, because the sphere is taken about the middle. It gives the same number as before.
+
+### Part B, the sampler's boxes, places and planes (28 December)
+
+`solver/src/analysis/sampler.rs`, in the layer `measure`: a box with its level and its place (`Place`), the boxes of a run (`Sampler`), the finest box in which derivatives can be interpolated to given points, and the points that a plane or a thinned box keeps
+(`Cut`). `SystemView::sampler` hands over the boxes, the only `match` for it. Users: `cce_worldtube` and `noether` for their boxes, the search for a horizon for its places, and the 3D output of all systems for its points, which three files chose before.
+`track` reads no box, so that nothing of it changes before part C.
+
+| | Result | |
+|---|---|---|
+| O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit | **passed**, but for the continued run (part C) |
+| O2 | processor: 100 tests of the library (3D output, worldtube, horizon, Ψ₄, scalar Gauss-Bonnet, cosmology), wave spheres, extensions. Not run for this part alone, but with part C on top: golden runs, resumed runs, emulated card | **passed** so far |
+| O4 | measured with part C | open |
+| O6 | 49 lines more, 20 of them a test | told |
+| O7 | the extension test passes unchanged | **passed** |

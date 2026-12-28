@@ -1,6 +1,7 @@
 //! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
 
 use super::Env;
+use crate::analysis::sampler::Sampler;
 use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
@@ -153,6 +154,17 @@ pub enum SystemView<'a> {
     /// A system defined outside `run/` (the GH system of 0.11, `crate::spacetime::gh::run`): observers downcast it.
     Ext(&'a dyn std::any::Any),
     Cosmology(&'a crate::spacetime::cosmology::run::CosmoSystem),
+}
+
+impl<'a> SystemView<'a> {
+    /// The system's boxes, for the observers that read refinement boxes.
+    pub(crate) fn sampler(&self) -> Option<Sampler<'a>> {
+        match *self {
+            SystemView::Tree(v) => Some(Sampler { tree: &v.r, centre: v.grid_centre }),
+            SystemView::FluidTree(v) => Some(Sampler { tree: &v.ft.tree, centre: v.centre }),
+            _ => None,
+        }
+    }
 }
 
 /// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).

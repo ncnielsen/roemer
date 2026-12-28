@@ -9,7 +9,8 @@ use crate::spacetime::gh::run::{non_finite, one_step, restore_tree, tree_section
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
 use crate::run::horizon_marks::{look_at, ReadFrom};
-use crate::run::horizon_search::{find, report, Before, Place};
+use crate::analysis::sampler::Place;
+use crate::run::horizon_search::{find, report, Before};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::runner::RunOptions;
