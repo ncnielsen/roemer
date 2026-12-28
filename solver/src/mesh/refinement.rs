@@ -81,7 +81,13 @@ impl Refined {
     pub fn new_centred(levels: Vec<Z4cGrid>, centre: [f64; 3]) -> Self {
         let mut r = Self::new(levels);
         r.origins = vec![centre; r.levels.len()];
+        r.tell_origins();
         r
+    }
+
+    /// The grids' own copy of their places ([`Z4cGrid::set_origin`]).
+    fn tell_origins(&mut self) {
+        self.levels.iter_mut().zip(&self.origins).for_each(|(g, o)| g.set_origin(*o));
     }
 
     /// Everything besides the grids' fields that a checkpoint must keep: the time, the levels'
@@ -105,6 +111,7 @@ impl Refined {
         }
         self.origins = origins;
         self.older = older;
+        self.tell_origins();
     }
 
     /// Global position of level `l`'s centre.
@@ -178,6 +185,7 @@ impl Refined {
 
     /// One step of the coarsest level by `dt` (finer levels take 2^l steps).
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
+        self.tell_origins(); // (the grids are public)
         let parts = self.levels.iter_mut().zip(self.origins.iter().zip(&self.cells)).zip(&mut self.older);
         let levels = parts.map(|((grid, (origin, cells)), older)| vec![Z4cBox { grid, origin: *origin, cells: *cells, parent: 0, older }]).collect();
         let mut boxes = Z4cBoxes { levels, join: JoinOrder::Four, params, eps_ko };
@@ -216,6 +224,7 @@ impl Refined {
         }
         let offset = self.offset(l);
         let g = &mut self.levels[l];
+        g.set_origin(self.origins[l]);
         let hc = g.h();
         let coord = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * hc;
         for ix in 0..n {

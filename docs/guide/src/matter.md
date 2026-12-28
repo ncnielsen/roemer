@@ -54,6 +54,8 @@ Then hand it to the grid:
 let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
 
+`p.x` is the point in the coordinates of the run, the same on every box: with `[grid] centre`, on refinement boxes, and after a box has moved. (A grid's own `point(ix, iy, iz)` counts from the middle of its box.)
+
 The matter fields are stored after the 22 Z4c fields at every point. Only first
 derivatives are provided, so you'll need to write second-order equations in first-order form.
 `radiative(f)` sets a field's outer-boundary data (asymptotic value and speed; by default

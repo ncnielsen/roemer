@@ -49,7 +49,13 @@ pub struct Node {
 }
 
 impl Node {
+    fn new(mut grid: Z4cGrid, origin: [f64; 3], cells: Cells, parent: usize, older: Option<Vec<f64>>) -> Self {
+        grid.set_origin(origin);
+        Self { grid, origin, cells, parent, older }
+    }
+
     fn for_step(&mut self) -> Z4cBox<'_> {
+        self.grid.set_origin(self.origin); // (both are public)
         Z4cBox { grid: &mut self.grid, origin: self.origin, cells: self.cells, parent: self.parent, older: &mut self.older }
     }
 
@@ -221,7 +227,7 @@ impl RefinedTree {
                     g.set_prescribed_boundary(true);
                     (i, cells)
                 };
-                nodes.push(Node { grid: g, origin, cells, parent, older: None });
+                nodes.push(Node::new(g, origin, cells, parent, None));
             }
             tree.levels.push(nodes);
         }
@@ -558,7 +564,7 @@ impl RefinedTree {
                         g
                     }
                 };
-                nodes.push(Node { grid, origin, cells, parent, older: None });
+                nodes.push(Node::new(grid, origin, cells, parent, None));
             }
             self.levels[l] = nodes;
         }
@@ -617,6 +623,7 @@ impl RefinedTree {
         let new_origin = self.moved_origin(l, i, cells);
         let d = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
         (self.levels[l][i].origin, self.levels[l][i].cells) = (new_origin, place);
+        self.levels[l][i].grid.set_origin(new_origin);
         for c in self.children(l, i) {
             self.levels[l + 1][c].older = None;
         }
@@ -722,7 +729,7 @@ impl RefinedTree {
             }
         }
         let older = self.levels[l][a].older.take();
-        self.levels[l][a] = Node { grid: g, origin, cells, parent: p, older };
+        self.levels[l][a] = Node::new(g, origin, cells, p, older);
         self.levels[l].remove(b);
         if let Some(next) = self.levels.get_mut(l + 1) {
             for c in next.iter_mut() {
