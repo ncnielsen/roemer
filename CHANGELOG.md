@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 ### Breaking
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
-  - `initial_data::fuka::KEYS` is gone: `Registry::builtin()` has the keys in its entry `fuka`.
+  - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.
 
 ## [0.17.0] — 2026-12-28
 

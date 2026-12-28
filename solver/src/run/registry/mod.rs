@@ -28,6 +28,7 @@
 
 mod boson_star;
 mod fuka;
+mod fuka_hole;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 pub(crate) mod keys;

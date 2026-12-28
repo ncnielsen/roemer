@@ -6,12 +6,6 @@ mesh::refinement_tree -> spacetime::matter
 mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
 
-# Reading the run file's keys belongs into run::registry, as registry/boson_star.rs does it. A list of keys is a name of this module.
-initial_data::fuka_hole -> run::registry
-initial_data::fuka_hole -> run::registry::keys
-initial_data::fuka_hole -> run::runfile
-initial_data::fuka_hole -> run::runner
-
 # points_of lays out the boxes of a run file.
 initial_data::lorene -> run::runfile
 initial_data::lorene -> run::runner

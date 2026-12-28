@@ -242,7 +242,7 @@ fn noether(a: &super::ObserverArgs) -> crate::Result<super::BuiltObserver> {
 fn imported(r: &mut Registry) -> Result<(), String> {
     r.initial_data(InitialDataEntry {
         kind: crate::initial_data::fuka_hole::FUKA_HOLE,
-        keys: crate::initial_data::fuka_hole::KEYS,
+        keys: FUKA_HOLE,
         systems: VACUUM,
         start: Start::Data,
         doc: "a single black hole imported from FUKA (evaluated by fuka-export), its inside filled smoothly",
