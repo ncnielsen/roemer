@@ -55,4 +55,31 @@ extensions' argument has that name.
 
 ## 6. What came out
 
-(filled in part by part)
+### Part A, quantities on spheres (28 December)
+
+`solver/src/analysis/near.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
+use it for all systems that have them. Three functions of a point moved from `analysis/psi4` below the grid, where the layers want them; two known exceptions of the layers are gone (39 to 37).
+
+| | Result | |
+|---|---|---|
+| O1 | 11 runs of all systems with up to 15 observers each, the program of 34a7e936 against this one, run without a stop: 0 of 50,878,251 values of series and checkpoints differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit. A run stopped by the old program and continued by the new one is not made yet: part A changes nothing in a checkpoint, part C will | **passed**, but for the continued run |
+| O2 | processor: 18 golden runs, the runs of all systems, resumed and branched runs, thread counts, tracking, extensions, wave spheres and the release regression, 25 test programs; not run again: the convergence tests and the options of the step (join order, dissipation weight, outer edge). Emulated card: all 23 golden runs, Weyl tensor, Ψ₄, worldtube, horizon search. 0 failed, no digest recorded anew | **passed** |
+| O3 | 120 random spheres on five boxes: 0 of 165,752 values differ from the whole box; one that does not fit is refused | **passed** |
+| O4 | see below | **passed**, at the third version |
+| O6 | 77 lines more without tests (353 new, 276 gone), 281 lines of tests | told |
+| O7 | the extension test passes unchanged. The list of the Rust interface has three lines more and none less: `weyl_eb`, `physical_metric` and `MetricFields` keep their names in `analysis::psi4` as re-exports | **passed** |
+| O9 | one box of 129 points a side, 5 pairs: median 1577 MB before and 1578 MB now, single runs 1552 to 1579 MB. Three levels of 97, 4 pairs: medians 1763 and 1769 MB, single runs 1758 to 1771 MB | 0.1 and 0.4 % more, less than runs of one program differ among themselves; **as written, not met** |
+
+**Speed.** Laptop, 2 threads, not quiet (load 6 to 11 from other work); milliseconds of processor time, medians of 15 pairs in turns, each 4 observations; the ratio is the median of the ratios. "Whole box" is what the library's own `Simulation` still uses, measured with a program
+of each version, 45 pairs.
+
+| Points a side | One sphere, 12 / 24 / 48 rings | Five spheres, 12 / 24 / 48 rings | Mass and J, 12 / 24 / 48 rings | Whole box |
+|---|---|---|---|---|
+| 33 | 0.61 / 0.67 / 0.81 | 0.68 / 0.80 / 0.93 | 0.21 / 0.32 / 0.56 | 0.996 (95 %: 0.971 to 1.043) |
+| 65 | 0.42 / 0.53 / 0.58 | 0.51 / 0.59 / 0.70 | 0.09 / 0.18 / 0.24 | 1.007 (0.948 to 1.085) |
+| 97 | 0.16 / 0.34 / 0.38 | 0.33 / 0.47 / 0.59 | 0.03 / 0.09 / 0.14 | 0.990 (0.947 to 1.032) |
+
+The first version failed on the small box: 1.56 for five spheres of 48 rings and 2.6 for the mass, because the points were found by sorting and short runs along z cost as much as long ones. The second gave 1.03 to 1.04 for the whole box after 21 pairs; instead of adding pairs, K_ij is now computed for 8 neighbours at a time.
+Both were measured again from the start; the table shows only the last measurement.
+
+**Found on the way, not changed.** `komar_angular_momentum_z` (library only, no run uses it) gives a meaningless number on a periodic grid whose coordinates begin at a corner, because the sphere is taken about the middle. It gives the same number as before.
