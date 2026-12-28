@@ -88,7 +88,7 @@ radiation-filled expanding universe. Every key: [Run files](https://numericalsol
 
 ```toml
 [dependencies]
-roemer = { version = "0.16", default-features = false }   # the library only, without the program
+roemer = { version = "0.17", default-features = false }   # the library only, without the program
 ```
 
 This crate re-exports the core crate [`roemer-core`](https://crates.io/crates/roemer-core)

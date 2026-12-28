@@ -20,8 +20,8 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-roemer-core = "0.16"    # in your code: roemer_core
-roemer-gpu = "0.16"     # optional: GPU backend (CUDA and HIP); in your code: roemer_gpu
+roemer-core = "0.17"    # in your code: roemer_core
+roemer-gpu = "0.17"     # optional: GPU backend (CUDA and HIP); in your code: roemer_gpu
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
@@ -30,7 +30,7 @@ feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
 [dependencies]
-roemer = { version = "0.16", default-features = false }
+roemer = { version = "0.17", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
@@ -39,7 +39,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "roemer-core", version = "0.16" }
+roemer = { package = "roemer-core", version = "0.17" }
 ```
 
 ## GPU requirements

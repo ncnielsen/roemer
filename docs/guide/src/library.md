@@ -88,7 +88,7 @@ changes without notice, and only the cargo feature `internals` opens it:
 
 ```toml
 [dependencies]
-roemer-core = { version = "0.16", features = ["internals"] }
+roemer-core = { version = "0.17", features = ["internals"] }
 ```
 
 The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
