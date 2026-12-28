@@ -33,17 +33,17 @@ impl<T: Real> Sources<T> {
         Self { rho: z, s_i: [z; 3], s_ij: [z; 6], s: z }
     }
     /// With another source of matter beside it.
-    pub fn and(self, o: &Self) -> Self {
+    pub(crate) fn and(self, o: &Self) -> Self {
         Self { rho: self.rho + o.rho, s_i: std::array::from_fn(|i| self.s_i[i] + o.s_i[i]), s_ij: std::array::from_fn(|c| self.s_ij[c] + o.s_ij[c]), s: self.s + o.s }
     }
     /// From the numbers of [`Self::numbers`].
-    pub fn from_numbers(v: impl Fn(usize) -> T) -> Self {
+    pub(crate) fn from_numbers(v: impl Fn(usize) -> T) -> Self {
         Self { rho: v(0), s_i: std::array::from_fn(|i| v(1 + i)), s_ij: std::array::from_fn(|c| v(4 + c)), s: v(10) }
     }
 }
 
 impl Sources<f64> {
-    pub fn numbers(m: &Z4cMatter) -> [f64; SOURCES] {
+    pub(crate) fn numbers(m: &Z4cMatter) -> [f64; SOURCES] {
         let ([x, y, z], [a, b, c, d, e, f]) = (m.s_i, m.s_ij);
         [m.rho, x, y, z, a, b, c, d, e, f, m.s]
     }

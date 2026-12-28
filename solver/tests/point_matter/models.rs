@@ -31,6 +31,38 @@ impl PointMatter for Scalar {
     }
 }
 
+/// A scalar field in the potential V = m² (1 − exp(−φ²))/2, with ln(1 + Π²) and, to reach every case of the logarithm, ln φ as fields beside it.
+pub struct Exponential {
+    pub m: f64,
+    /// With ∇²φ in the rates.
+    pub wave: bool,
+}
+
+impl PointMatter for Exponential {
+    fn name(&self) -> &str {
+        "exponential"
+    }
+    fn field_names(&self) -> &[&'static str] {
+        &["phi", "pi", "log", "any"]
+    }
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        let v = T::c(0.5 * self.m * self.m) * (T::c(1.0) - (-(at.f(0) * at.f(0))).exp());
+        at.stress_energy(v, [T::c(0.0); 3], |a, b| -v * at.gamma(a, b))
+    }
+    fn rates<T: Real>(&self, at: &Near<T>, out: &mut [T]) {
+        let (phi, pi) = (at.f(0), at.f(1));
+        out[0] = at.alpha * pi;
+        out[1] = -T::c(self.m * self.m) * phi * (-(phi * phi)).exp();
+        if self.wave {
+            out[1] += at.laplacian(0);
+        }
+        out[2] = (T::c(1.0) + pi * pi).ln() / phi.exp() - at.f(2);
+        let l = phi.ln();
+        // (−∞ and what is not a number would spread over the box)
+        out[3] = T::choose(phi.gt(T::c(0.0)), l.max(T::c(-1e3)), T::c(0.0)) - at.f(3);
+    }
+}
+
 const PAIRS: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
 
 fn sym(i: usize, j: usize) -> usize {

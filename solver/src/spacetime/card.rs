@@ -1,7 +1,7 @@
 //! The spacetime's equations as functions for a graphics card, printed from the one text of them that the processor uses too
 //! (`z4c_rates`, `weyl`).
 
-use super::oplist::card_text::{Names, HELPERS};
+use super::oplist::card_text::{Names, HELPERS, OWN_FUNCTIONS};
 use super::weyl;
 use super::z4c::Z4C_FIELDS;
 pub use super::matter_rates::{listed::Listed, Written};
@@ -42,9 +42,11 @@ impl PointFunction {
         let (given, given_type) = if matter { ("x, ", "const double* x, ") } else { ("", "") };
         let fields: String = (0..all).map(|f| format!("const double* __restrict__ f{f} = u + {f} * npts + p;\n")).collect();
         let matter = if matter { format!("double x[{count}];\n{}", own.replace("@FIELDS@", &fields)) } else { String::new() };
+        // (only where they are called: every other text stays as it is)
+        let functions = if [&text.exact, &matter].iter().any(|t| t.contains("own_exp(") || t.contains("own_ln(")) { OWN_FUNCTIONS } else { "" };
         let numbers = NUMBERS.map(|n| format!("double {n}")).join(", ");
         let source = format!(
-            "{HELPERS}
+            "{HELPERS}{functions}
 // the same operations with every division as one, for a point with numbers out of the usual range
 APART __device__ void z4c_point_exact(const double* __restrict__ u, long long npts, long long p, int sx, int sy, {numbers}, {given_type}double* rv) {{
 #ifdef IN_PIECES

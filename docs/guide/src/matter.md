@@ -70,7 +70,7 @@ the processor for many points at a time, together with the spacetime's equations
 - a constant and a parameter of the model enter through `T::c`;
 - what depends on a field's value is decided with `T::choose(mask, a, b)`, with a mask from `gt`, `ge` or `ne`. An `if` on a field does not compile;
 - loops over indices, functions of your own and an `if` on a parameter are as usual;
-- the operations are + − × ÷, `sqrt`, `abs`, `max` and `choose`;
+- the operations are + − × ÷, `sqrt`, `exp`, `ln`, `abs`, `max` and `choose`;
 - the functions must do the same whenever they are called: no clock, no random numbers, no files.
 
 The matter fields are stored after the 22 fields of the spacetime at every point, at most 32 of them. `radiative(f)` sets a field's data at the outer boundary: the

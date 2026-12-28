@@ -70,57 +70,11 @@ pub const LENGTH_UNIT_CGS: f64 = GM_SUN_CGS / (C_CGS * C_CGS);
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const DENSITY_UNIT_CGS: f64 = M_SUN_CGS / (LENGTH_UNIT_CGS * LENGTH_UNIT_CGS * LENGTH_UNIT_CGS);
 
-/// ln 2 split in two (fdlibm): the high part has 32 significant bits, so k · LN2_HI is exact.
-const LN2_HI: f64 = 0.693_147_180_369_123_8;
-const LN2_LO: f64 = 1.908_214_929_270_587_7e-10;
-const INV_LN2: f64 = std::f64::consts::LOG2_E;
-const SQRT2: f64 = std::f64::consts::SQRT_2;
 /// The smallest positive normal double.
-const MIN_NORMAL: f64 = 2.225_073_858_507_201_4e-308;
+const MIN_NORMAL: f64 = f64::MIN_POSITIVE;
 
-/// ln x for a positive normal x, with the operations of `eos_ln` in `gpu/src/eos.cu`.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn ln(x: f64) -> f64 {
-    let bits = x.to_bits();
-    let mut e = ((bits >> 52) & 0x7ff) as i64 - 1023;
-    let mut m = f64::from_bits((bits & 0x000f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000);
-    if m > SQRT2 {
-        m *= 0.5;
-        e += 1;
-    }
-    // ln m = 2 atanh s = 2 (s + s³/3 + s⁵/5 + …), s = (m − 1)/(m + 1), |s| ≤ 0.172: to s²⁵ the rest is below 10⁻¹⁹
-    let s = (m - 1.0) / (m + 1.0);
-    let t = s * s;
-    let mut poly = 1.0 / 25.0;
-    let mut k = 11;
-    while k >= 0 {
-        poly = poly * t + 1.0 / (2 * k + 1) as f64;
-        k -= 1;
-    }
-    let ef = e as f64;
-    ef * LN2_HI + (2.0 * s * poly + ef * LN2_LO)
-}
-
-/// e^y, with the operations of `eos_exp` in `gpu/src/eos.cu`: y = k ln 2 + r with |r| ≤ ½ ln 2, e^r by its Taylor
-/// series to r¹⁷ (the rest below 10⁻²⁰), times 2^k built from its bits.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn exp(y: f64) -> f64 {
-    if y < -708.0 {
-        return 0.0;
-    }
-    if y > 709.0 {
-        return f64::INFINITY;
-    }
-    let k = (y * INV_LN2).round();
-    let r = (y - k * LN2_HI) - k * LN2_LO;
-    let mut acc = 1.0;
-    let mut i = 17;
-    while i >= 1 {
-        acc = 1.0 + r * acc / i as f64;
-        i -= 1;
-    }
-    acc * f64::from_bits(((k as i64 + 1023) as u64) << 52)
-}
+pub use crate::spacetime::real::{exp, ln};
 
 /// x^y for x ≥ 0 (0 for x below the smallest normal double), with the operations of `eos_pow` in `gpu/src/eos.cu`.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]

@@ -6,7 +6,7 @@ pub(crate) mod models;
 use super::*;
 use crate::multi::{tests::open, BlockedTree, Options};
 use crate::printed_equations_tests::{compare_grids, different, fields, Random};
-use models::{Proca, Scalar, Solitonic};
+use models::{Exponential, Proca, Scalar, Solitonic};
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
@@ -46,8 +46,8 @@ fn point_functions_give_the_bits_of_the_processor_everywhere() {
         return;
     }
     let (n, h, dt, eps, p) = (33, 0.37, 1e-3, 0.1, Z4cParams::default());
-    let models: [Arc<dyn Matter>; 5] =
-        [Arc::new(Scalar { m: 0.7 }), Arc::new(Solitonic { sigma0: 0.2 }), Arc::new(Proca { mu: 0.4, kappa: 1.0 }), Arc::new(Decaying::<3>), Arc::new(Decaying::<0>)];
+    let models: [Arc<dyn Matter>; 6] =
+        [Arc::new(Exponential { m: 0.7, wave: true }), Arc::new(Scalar { m: 0.7 }), Arc::new(Solitonic { sigma0: 0.2 }), Arc::new(Proca { mu: 0.4, kappa: 1.0 }), Arc::new(Decaying::<3>), Arc::new(Decaying::<0>)];
     for m in models {
         let nf = Z4C_FIELDS + m.field_names().len();
         let (differ, all) = compare_grids([0; 6], Z4cGrid::new_with_matter(17, h, Z4cBoundary::Sommerfeld, m.clone()), None, false);

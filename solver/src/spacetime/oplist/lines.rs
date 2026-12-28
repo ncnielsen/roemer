@@ -57,6 +57,8 @@ impl Node {
             Node::Neg(a) => Node::Neg(to(a)),
             Node::Sqrt(a) => Node::Sqrt(to(a)),
             Node::Abs(a) => Node::Abs(to(a)),
+            Node::Exp(a) => Node::Exp(to(a)),
+            Node::Ln(a) => Node::Ln(to(a)),
             Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
         }
     }
@@ -89,6 +91,8 @@ impl Lines {
                 Node::Neg(a) => Number(-x(a)),
                 Node::Sqrt(a) => Number(x(a).sqrt()),
                 Node::Abs(a) => Number(x(a).abs()),
+                Node::Exp(a) => Number(x(a).exp()),
+                Node::Ln(a) => Number(x(a).ln()),
                 Node::Choose(m, a, b) => Number(T::choose(v[m as usize].answer(), x(a), x(b))),
                 Node::Param(_) | Node::Field(..) => unreachable!("not in `Lines`"),
             };
@@ -109,6 +113,8 @@ impl Lines {
                 Node::Neg(a) => format!("u{a:x}"),
                 Node::Sqrt(a) => format!("r{a:x}"),
                 Node::Abs(a) => format!("b{a:x}"),
+                Node::Exp(a) => format!("e{a:x}"),
+                Node::Ln(a) => format!("l{a:x}"),
                 Node::Choose(m, a, b) => format!("w{m:x}:{a:x}:{b:x}"),
                 Node::Param(_) | Node::Field(..) => unreachable!("not in `Lines`"),
             })
@@ -131,6 +137,8 @@ impl Lines {
                 ('u', &[a]) => Node::Neg(before(a)?),
                 ('r', &[a]) => Node::Sqrt(before(a)?),
                 ('b', &[a]) => Node::Abs(before(a)?),
+                ('e', &[a]) => Node::Exp(before(a)?),
+                ('l', &[a]) => Node::Ln(before(a)?),
                 ('w', &[m, a, b]) => Node::Choose(before(m)?, before(a)?, before(b)?),
                 (k, &[a, b]) => Node::Bin(NAMES.iter().find(|(_, name)| *name == k)?.0, before(a)?, before(b)?),
                 _ => return None,

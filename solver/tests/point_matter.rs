@@ -2,7 +2,7 @@
 #[path = "point_matter/models.rs"]
 mod models;
 
-use models::{Proca, Scalar, Solitonic};
+use models::{Exponential, Proca, Scalar, Solitonic};
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
@@ -109,7 +109,29 @@ fn the_list_does_what_the_functions_do() {
         };
         compare("solitonic", &grid(Arc::new(Solitonic { sigma0: 0.3 })), &grid(Arc::new(Asked(Solitonic { sigma0: 0.3 }))));
         compare("proca", &grid(Arc::new(Proca { mu: 0.7, kappa: 0.3 })), &grid(Arc::new(Asked(Proca { mu: 0.7, kappa: 0.3 }))));
+        compare("exponential", &grid(Arc::new(Exponential { m: 0.7, wave: false })), &grid(Arc::new(Asked(Exponential { m: 0.7, wave: false }))));
     }
+}
+
+/// Within 3 units in the last place of the standard library's, and the edges.
+#[test]
+fn own_exponential_and_logarithm() {
+    let ulps = |a: f64, b: f64| (a.to_bits() as i64 - b.to_bits() as i64).abs();
+    let (mut worst_e, mut worst_l) = (0, 0);
+    for i in -70_000..=70_000 {
+        let y = i as f64 * 0.010_1;
+        if y.abs() < 707.0 {
+            worst_e = worst_e.max(ulps(Real::exp(y), f64::exp(y)));
+            let x = f64::exp(y);
+            // near 1 the logarithm is small: there the error is against 1
+            worst_l = worst_l.max(((Real::ln(x) - f64::ln(x)).abs() / f64::ln(x).abs().max(1.0) / f64::EPSILON).ceil() as i64);
+        }
+    }
+    println!("largest difference: exp {worst_e}, ln {worst_l} units in the last place");
+    assert!(worst_e <= 3 && worst_l <= 3);
+    assert_eq!([Real::exp(-800.0), Real::exp(0.0), Real::exp(800.0)], [0.0, 1.0, f64::INFINITY]);
+    assert_eq!([Real::ln(0.0), Real::ln(1.0), Real::ln(f64::INFINITY)], [f64::NEG_INFINITY, 0.0, f64::INFINITY]);
+    assert!(<f64 as Real>::ln(-1.0).is_nan() && <f64 as Real>::ln(f64::NAN).is_nan() && <f64 as Real>::exp(f64::NAN).is_nan());
 }
 
 /// φ = A cos x cos y cos z cos ωt in a periodic box of flat space, ω² = 3 + m².

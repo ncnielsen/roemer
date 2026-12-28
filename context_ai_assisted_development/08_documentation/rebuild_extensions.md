@@ -196,6 +196,8 @@ leaves, no place and no time in `Near` for now.
 | E10 | after the join with the matter equations |
 | E11 | layers and build time: after the join with the matter equations |
 
+Part D: `exp` and `ln` are the two functions that the equation of state had, moved to the number type, so the list, the kernels and the fluid use the same. They differ from the standard library's by at most 1 unit in the last place (for ln: of the larger of 1 and |ln x|) between 10^−307 and 10^307.
+
 Found by the tests on the way: the place `x` given to a user's `Matter` was counted from the middle of its box (repaired apart, on `fix/matter-place-0.17`); a `MatterEntry`'s
 table counted as present in files that do not have it; the first version of the test on cards compared fields that were not numbers any more, and says now how many are finite.
 
