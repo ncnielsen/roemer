@@ -22,10 +22,10 @@ fn matter_of(source: &str) -> Option<Written> {
     source.lines().find_map(|l| Written::from_line(l.strip_prefix(MATTER)?))
 }
 
-/// The options that decide the text for `nf` fields per point; of `matter` only if its fields are there.
+/// The options that decide the text for `nf` fields per point; `matter` is printed only if they are its fields: else its functions are asked at each point.
 fn options(p: &Z4cParams, eps_ko: f64, nf: usize, matter: Option<Written>) -> Options {
     let others = nf - Z4C_FIELDS;
-    let matter = matter.filter(|_| others > 0);
+    let matter = matter.filter(|m| m.fields() == others);
     Options::new(p, eps_ko, others > 0 && matter.is_none(), others, matter)
 }
 
