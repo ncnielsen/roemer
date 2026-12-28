@@ -351,7 +351,8 @@ mod tests {
         }
         let cards = crate::multi::BlockedTree::ready(crate::multi::tests::open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
         let card = cards.iter().next().unwrap();
-        for nf in [22, 24] {
+        // (22, or 28 with the Maxwell field of these kernels: with another number its rates would be written past their place)
+        for nf in [22, 28] {
             let equations = &Equations::default();
             let e = Sample::of_box(card, equations, nf, 6).unwrap().launch(card, 128).unwrap_err();
             println!("{e}");
