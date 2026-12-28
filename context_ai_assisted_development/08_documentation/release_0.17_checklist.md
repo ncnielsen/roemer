@@ -112,20 +112,18 @@ $R show 0.17.0 | head -12                                        # every suite "
 
 The suite "GPU suite on the card" has 303 tests, that is all 304 without `sets`. If `sets` has run by then, add its logs to that line and say so in the note.
 There is no suite "GPU suite on an AMD card" in this record; `check` does not ask for it. When it has run after the release it is added.
-Four places are filled by hand:
-
-1. `CHANGELOG.md`: the date in the heading `## [0.17.0] — 20XX-XX-XX`, the only open date;
-2. `CHANGELOG.md`, the last known limitation ("What ran on a real card with this version"): the numbers from the record;
-3. `CITATION.cff`: a new line `date-released: "$DAY"`, with the day written out, below `version:`;
-4. [`release_0.17_notes.md`](release_0.17_notes.md): the numbers under "Tested on NVIDIA RTX 4090 cards", and its first paragraph.
+The date and all numbers are filled by a script that is not in the repository (`FILL`): changelog, `CITATION.cff`, notes, [test record](release_0.17_test_record.md), `scaling_matrix.json` and the website's branch. It reads the numbers from the record and writes nothing if a suite is missing or did not pass.
 
 ```sh
-git grep -nE "TO FILL|20XX|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'      # nothing
-sed '1,/^---$/d' $DOC/release_0.17_notes.md | grep "TO FILL"     # nothing
+export FILL=/tmp/claude-1000/s/960162158906/scratchpad/release_0.17_fill.py SITE=/home/ncn/git/live/www-release17
+cat $LOGS/card017/status | grep "^long exit"                     # "28 of 28 passed"
+git -C $SITE status --short                                      # nothing
+git -C $SITE reset --hard release-0.17~1 && git -C $SITE rebase main      # drops the commit of built pages, keeps the one of texts; conflicts only where main changed the same text
+python3 $FILL $DAY --long 28/28 --check-only                     # what would change; add --address N/N if the address checker is not in the record
+python3 $FILL $DAY --long 28/28                                  # "no place left"; the row of the Python package waits for step 6
+git diff                                                         # read it
 mdbook build -d "$PWD/target/guide" docs/guide                   # no warnings
 ```
-
-Then `code` and `as_of` in `scaling_matrix.json`, and there what ran on real cards with 0.17.
 
 ```sh
 git add -A benchmarks CHANGELOG.md CITATION.cff docs context_ai_assisted_development && git status --short
@@ -163,7 +161,8 @@ cargo build --release -p roemer                                  # one test comp
 target/rel017/bin/python -m pytest python/tests 2>&1 | tee $LOGS/python.log      # 0 failed
 $R add 0.17.0 --name "Python packages" --command "python -m pytest python/tests" --processor "Intel Core i7-1185G7" --threads 4 --commit $(git rev-parse HEAD) --log $LOGS/python.log
 $R check 0.17.0                                                  # complete, and every suite passed
-git add benchmarks/release_records && git commit -m "Release 0.17.0: the Python package in the test record" && git status --short    # nothing
+python3 $FILL $DAY --long 28/28                                  # fills the last row of the test record
+git add benchmarks/release_records $DOC && git commit -m "Release 0.17.0: the Python package in the test record" && git status --short    # nothing
 ```
 
 ## 7. The crates, without uploading
@@ -178,12 +177,12 @@ The folder must be new for each commit: cargo keeps the unpacked crates of an ea
 ## 8. The website, prepared
 
 ```sh
-cd $WWW && git status --short && git branch --show-current       # nothing; main
-CODE_REPO=$REL GUIDE_REPO=$REL ./deploy.sh --dry-run </dev/null  # "0 problems", "dry run: nothing uploaded"
+cd $SITE && CODE_REPO=$REL GUIDE_REPO=$REL ./deploy.sh --dry-run </dev/null      # "0 problems", nothing waits, "dry run: nothing uploaded"
+git add -A && git commit -m "Release 0.17.0: the pages, built"
 ```
 
-By hand in the site's texts and `data/`: the list `website_0.17.md` that was made beside this checklist; the release and its news (from [release_0.17_notes.md](release_0.17_notes.md)); the numbers of tests on the RTX 4090 and of the regression tests. The line of the AMD card stays at 0.16 and says so.
-Look at `index.html`, `verification.html`, `verification/releases/0.17.0.html`, `verification/open-problems.html`, `scalability/multi-gpu.html` and `docs/validation.html` in a browser. Do not commit yet: step 12 builds the pages again.
+The texts are on the local branch `release-0.17` of the website (worktree `$SITE`), and the numbers came with step 4.
+Look at `index.html`, `verification.html`, `verification/releases/0.17.0.html`, `verification/open-problems.html`, `scalability/multi-gpu.html` and `docs/validation.html` in a browser. Step 12 builds the pages again.
 
 ## 9. STOP: may it be published?
 
@@ -239,7 +238,8 @@ git -C $GUIDE status --short                                     # nothing
 git -C $GUIDE merge --no-ff -s ours v0.17.0 -m "The guide of 0.17.0" && git -C $GUIDE read-tree -u --reset v0.17.0 && git -C $GUIDE commit --amend --no-edit
 git -C $GUIDE diff --stat v0.17.0                                # nothing: the guide is the tag's
 git push origin guide-release
-cd $WWW && ./deploy.sh --dry-run </dev/null                      # now from main and the guide's worktree: "0 problems", nothing waits
+cd $WWW && git status --short && git merge --ff-only release-0.17      # nothing; if main has moved again: git -C $SITE rebase main first
+./deploy.sh --dry-run </dev/null                                 # now from main and the guide's worktree: "0 problems", nothing waits
 git add -A && git status --short | head && git commit -m "Release 0.17.0"
 ./deploy.sh </dev/null                                           # uploads
 git push origin main
