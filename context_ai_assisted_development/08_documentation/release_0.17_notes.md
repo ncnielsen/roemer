@@ -1,4 +1,4 @@
-The text below the line is that of the release page and, shortened, of the website's news. Before the release: every place that says TO FILL gets its number from the test record, and the line on two neutron stars stays only if condition g of the checklist holds.
+The text below the line is that of the release page and, shortened, of the website's news. Before the release: every place that says TO FILL gets its number from the test record.
 
 ---
 
@@ -11,7 +11,7 @@ The inside of the program is rebuilt. Processors, NVIDIA and AMD cards take the 
 - On one processor core with AVX2 the spacetime's equations take about a third of the time (Z4c 3.6 times faster, CCZ4 3.2, generalized harmonic 2.6), and the curvature from which waves are read a tenth.
 - A step of a spacetime without matter is 1.16 to 1.28 times as fast on an RTX 4090 and 1.31 to 1.45 times on an RX 9070 XT (measured with development versions).
 - Runs without matter take a quarter to a third less of a card's memory: one grid of 289³ points needs 17.3 GB instead of 25.8 and fits on a card of 24 GB.
-- Two neutron stars on seven levels start with 25.2 GB instead of 41.4 (calculated by `roemer check`).
+- Two neutron stars on seven levels start with 25.2 GB instead of 41.4 (calculated by `roemer check`), and a step of a star on refined boxes takes 13 % less time on an RTX 4090 for that reason alone.
 
 **New**
 - Your own matter is written once, in Rust, as functions of a point, and runs on the processor and on cards. An extension brings it to run files with one entry.

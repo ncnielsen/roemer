@@ -18,11 +18,8 @@ It goes out as soon as the tests have passed, at any hour, without asking again 
 | d | one run on both computers, and the GPU suite on the AMD card: not made with 0.17 unless that computer is free. The texts say so | – |
 | e | the lists of the interface agree (step 5) | here |
 | f | the address checker on the kernels: 0 reports (last section). `gpu/src/z4c.cu` has changed much since 0.16 | the checker's `summary.log` |
-| g | less card memory for matter: 0 values differ, and a step takes at most 1/0.98 of the time before (criteria M1 and M3 of [plan_card_memory_0.17.md](plan_card_memory_0.17.md)), on the RTX 4090. If not: "To take out" below | the measurement on that card |
-| h | the saved speeds of the RTX 4090 (`gpu/src/multi/machine/rtx-4090.toml`) are the new ones, merged **before** the tests; the planner's timing test passes in part `timed` | `~/runs/card017/timed.results` |
-
-**To take out if g fails:** the branch `rebuild/card-memory-0.17` (joined state ad3a6361; its code is in 998b735b, d7cd244b and 95b15c71, its joins with the other branches are be13e32b and 000d86fe). Revert the three commits of the code, newest first, and build. Do not revert the joins: they carry other work. Conflicts are to be expected, and the reverting has not been tried.
-Everything of a, b, c and f then runs on the new commit. The texts that go with it: the changelog's entry "A star needs less of the card's memory"; in the guide the 1.7 kB per point of `fluids.md` and, in `gpu.md`, the example of `roemer check` and the message with 25.62 GB, each measured anew with the program; in the notes the line on two neutron stars; the same on the website.
+| g | less card memory for matter: **met on both cards** on 28 December (M1 and M3, [rebuild_card_memory.md](rebuild_card_memory.md)); it stays in | done |
+| h | the saved speeds of the RTX 4090 are the new ones: **in d716b43e**; the planner's timing test passes in part `timed` | `~/runs/card017/timed.results` |
 
 **Decisions that this release rests on** ([distribution_plan.md](distribution_plan.md)):
 
@@ -43,7 +40,7 @@ Everything of a, b, c and f then runs on the new commit. The texts that go with 
 export MAIN=/home/ncn/git/tensor.new GUIDE=/home/ncn/git/tensor-guide.new WWW=/home/ncn/git/live/NumericalSolutionWWW      # never /home/ncn/git/tensor: that is the old history
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.17.0-core]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export SUITE=TO_FILL                # the commit of all suites, in full
+export SUITE=$(git -C $REL rev-parse d716b43e)      # the commit of all suites; everything after it is text
 export DAY=TO_FILL                  # the day of the release, YYYY-MM-DD
 export THREADS=12                   # the two processor suites: RAYON_NUM_THREADS=12, NR_EMULATE_THREADS=12, cargo test -j 24, nice 19, on 32 threads
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS

@@ -106,6 +106,9 @@ A black hole with a field no longer ends in values that are not numbers beside i
 - **A star needs less of the card's memory.** The stress-energy is stored once per card, not in every copy of the spacetime, and the boxes of a tree share one set of Runge–Kutta arrays, since they step one after the other.
   For two neutron stars on seven levels of 133³ and less (`verification/neutron-star-merger/runs/bns_g2_45km_n96s.toml`) `roemer check` says 25.2 GB at the start in place of 41.4, and 39.2 GB after the stars' boxes merge in place of 58.0.
   - *Where:* the stress-energy for every star on a card, also with `ram_expansion` and in blocks on several cards; the Runge–Kutta arrays for a star on one card (with `ram_expansion` they were shared before).
+  - *Measured* against the version just before, on seven cases of 40 to 100 million values: a star on refined boxes takes 13 % less time for a step on an RTX 4090 and 15 % less on an RX 9070 XT, with a magnetic field 10 and 12 %, with the leakage 8 %, with transported neutrinos 3 and 4 %,
+    on one grid 15 and 7 %. On a fixed spacetime nothing changes. With `ram_expansion` and every box in main memory a step takes 12 % less on the RTX 4090 and 1.7 % more on the RX 9070 XT, and the card holds 78 and 178 MB more between the steps
+    (`context_ai_assisted_development/08_documentation/rebuild_card_memory.md`).
   - *What stays the same:* every value, to the last bit.
 - **Stars, with magnetic fields and neutrinos, follow such a list as well, on the processor and on one card,** and universes on the processor. The check before the first step also covers the flux corrections between boxes, the recovery with its resets to
   the atmosphere, and the neutrinos' substeps.
@@ -144,6 +147,9 @@ A black hole with a field no longer ends in values that are not numbers beside i
   - *Measured:* a step of Z4c in vacuum is 1.16, 1.28 and 1.24 times as fast on an RTX 4090 in a box of 65³, 129³ and 193³ points, and 1.31, 1.41 and 1.45 times on an RX 9070 XT
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On AMD cards it takes about as long as before, for black holes on several of them up to one and a half times as long, but only once: the compiler keeps the result.
+- **`roemer check` predicts the time of a step with new saved speeds of the RTX 4090,** which it uses for cards that are not there. They were measured with the faster kernels.
+  - *Measured:* the boxes of a black-hole binary, apart and merged, and single boxes of 97³ and 193³ points are predicted within 2 % on that card.
+  - *What changes:* no value of any run, but the cuts and the shares that are planned for several cards, and so the memory on each: the 512³ points of a universe need 21.2 GB on each of six cards instead of 21.3.
 
 ### Fixed
 - **A run with a field and a black hole no longer ends in values that are not numbers beside the puncture.** χ can fall to 0 or below there. The spacetime's equations take 10⁻⁶ then, but matter was given χ as it was, and √γ was not a number. Matter is now given the same χ as the spacetime,
