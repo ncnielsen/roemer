@@ -202,13 +202,21 @@ pub(crate) fn of_cube(data: &[f64], stride: usize, h: f64, near: &Near, inside: 
                 for (ix, iy, zs) in (xs.start - REACH..xs.end + REACH).flat_map(|ix| (y0 - REACH..ys.end + REACH).map(move |iy| (ix, iy))).flat_map(|(ix, iy)| read.iter().map(move |r| (ix, iy, r.clone()))) {
                     let from = &data[((ix * n + iy) * n + zs.start) * stride..][..zs.len() * stride];
                     let rows = &mut tile[column(ix, iy)..][..READS * row];
-                    for (e, to) in EVOLVED.iter().zip(rows.chunks_exact_mut(row)) {
-                        to[zs.clone()].iter_mut().zip(from.chunks_exact(stride)).for_each(|(to, u)| *to = u[*e]);
-                    }
-                    let k_rows = &mut rows[EVOLVED.len() * row..];
-                    for (iz, u) in zs.zip(from.chunks_exact(stride)) {
-                        for (c, k) in k_physical(|f| u[f]).into_iter().enumerate() {
-                            k_rows[c * row + iz] = k;
+                    // (some neighbours at a time, field by field, so that the compiler takes them together)
+                    const SOME: usize = 8;
+                    for (from, z0) in from.chunks(SOME * stride).zip(zs.step_by(SOME)) {
+                        let mut u = [[1.0; SOME]; Z4C_FIELDS];
+                        for (i, from) in from.chunks_exact(stride).enumerate() {
+                            (0..Z4C_FIELDS).for_each(|f| u[f][i] = from[f]);
+                        }
+                        let mut k_ij = [[0.0; SOME]; 6];
+                        for i in 0..SOME {
+                            let k = k_physical(|f| u[f][i]);
+                            (0..6).for_each(|c| k_ij[c][i] = k[c]);
+                        }
+                        let count = from.len() / stride;
+                        for (from, to) in EVOLVED.iter().map(|e| &u[*e]).chain(&k_ij).zip(rows.chunks_exact_mut(row)) {
+                            to[z0..z0 + count].copy_from_slice(&from[..count]);
                         }
                     }
                 }
