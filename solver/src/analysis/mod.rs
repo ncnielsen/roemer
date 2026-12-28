@@ -4,6 +4,7 @@
 //! Hamiltonian and momentum constraints and the ADM mass are methods of [`crate::spacetime::z4c_grid::Z4cGrid`].
 
 pub mod horizon;
+pub(crate) mod near;
 pub mod psi4;
 pub mod sphere;
 pub mod waveforms;

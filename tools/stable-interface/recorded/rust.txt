@@ -1572,6 +1572,9 @@ roemer-core: type   numerical_relativity::run::registry::SectionBuild: fn(&Table
 roemer-core: type   numerical_relativity::spacetime::matter::StressEnergy: Z4cMatter
 roemer-core: use    numerical_relativity::Error = error::Error
 roemer-core: use    numerical_relativity::Result = error::Result
+roemer-core: use    numerical_relativity::analysis::psi4::MetricFields = crate::spacetime::weyl::MetricFields
+roemer-core: use    numerical_relativity::analysis::psi4::physical_metric = crate::spacetime::weyl::physical_metric
+roemer-core: use    numerical_relativity::analysis::psi4::weyl_eb = crate::spacetime::weyl::weyl_eb
 roemer-core: use    numerical_relativity::hydro::fluid_options::Prolongation = crate::hydro::fluid_cells::Prolongation
 roemer-core: use    numerical_relativity::mesh::refinement_tree::PunctureTags = adaptive::PunctureTags
 roemer-core: use    numerical_relativity::mesh::refinement_tree::RefineCriterion = adaptive::RefineCriterion
