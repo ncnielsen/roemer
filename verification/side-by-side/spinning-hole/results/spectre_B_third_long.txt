@@ -1,0 +1,13 @@
+
+B_third_long, to t = 1500: mean from 100M to 200M, growth to the last 100M in %, begins at
+  Outside      | constraint 2.17e-10 +19986.9  1060.0 | metric 8.19e-10 +2756897.2  540.0 | three-index 8.48e-09  +1531.5  1240.0 | four-index 9.84e-09   +274.1  1360.0
+  Shell0       | constraint 1.66e-08   +715.6  1300.0 | metric 2.03e-08 +5945677.9  640.0 | three-index 1.18e-06     +0.0  None | four-index 1.69e-06     +0.0  None
+  Shell1       | constraint 2.81e-09  +2404.3  1220.0 | metric 4.05e-09 +9031657.3  620.0 | three-index 1.59e-07     +0.0  None | four-index 2.07e-07     +0.0  None
+  Shell2       | constraint 6.24e-10  +6015.3  1160.0 | metric 1.07e-09 +7814415.9  600.0 | three-index 1.96e-08     +0.0  None | four-index 2.42e-08     -0.0  None
+  Shell3       | constraint 2.45e-10 +14380.1  1100.0 | metric 5.68e-10 +4147855.6  620.0 | three-index 4.96e-09     +0.2  None | four-index 3.91e-09     +0.1  None
+  Shell4       | constraint 1.47e-10 +30238.6  1000.0 | metric 8.18e-10 +1137691.5  500.0 | three-index 3.90e-09  +3684.2  580.0 | four-index 9.50e-10  +3870.9  1180.0
+
+B_third_long to 1500M. Control, level at 100M to 200M and 900M to 1000M against B_third: 0.00e+00 (inside 1 %)
+g: +19986.9 %: grows
+r: factor e in 74M, coarse 109M: kept
+p: +2404.3 % from 2.1M to 4.2M: at the hole too

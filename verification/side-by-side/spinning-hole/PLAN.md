@@ -6,6 +6,8 @@
 Check 5 failed: a hole of spin (0.1, 0.2, 0.3)M, cut out of the grid at 1.5M, in the generalized harmonic formulation, stands to 1000M, but its constraint error grows by 148, 361 and 256 % on the three grids. 1 % is allowed.
 SpECTRE solves the same equations with a more accurate method. It runs the same hole, on two resolutions, **with our settings and with its own.** We compare where and when the two errors part. No cause is named here; that place names it.
 
+**Answer, 28 December (section 15):** the hole grows in SpECTRE too, at the hole as well. That is no evidence of a fault of ours, and it does not clear our program: the two growths look different. The check stays failed.
+
 ## 1. What is known before
 - Ours: `../../new-checks-0.16c/results`. The error of the metric grows too, on the coarsest grid from 6.3·10⁻³ to 2.4·10⁻².
 - A published run of this hole by another spectral code of the same group holds to 0.7 % for 10 000M (check 5's source, arXiv:gr-qc/0512093), with an outer edge that preserves the constraints.
@@ -188,3 +190,22 @@ g together with the coarse run (+270 %) gives two grids with the same word, as s
 In no case is a mark changed or a row removed.
 **Known when this is written:** all of `B_third` to 1000M. From it: the error rises by e in about 80M over 800M to 980M; the constraint has just begun to turn up; at the hole it grows by 0.1 %. **Prediction: case 2** (75 %); case 1 (20 %).
 **Not separated by this:** the exact edge, the gauge and the start data. Setup C, with another edge, grew faster still.
+
+## 15. B at 1500M: case 1 by the rules, 28 December, 06:20
+`results/spectre_B_third_long.txt`; 13.1 hours. **Control:** up to 1000M the same numbers as `B_third`, to every digit compared. The rules of section 14 were not touched.
+
+| | Measured | Word |
+|---|---|---|
+| g | the constraint outside 2.1M, 1400M to 1500M over 100M to 200M: **201 times** (+19 987 %) | *grows*, as on the coarse grid |
+| r | the metric's error rises by a factor e in **74M**; coarse grid 109M | *kept* |
+| p | the constraint from 2.1M to 4.2M: **25 times** (+2404 %) | *at the hole too* |
+
+**Case 1.** These data with an exact outer edge grow in SpECTRE too, and there also at the hole. By section 14 the growth in check 5 is no evidence of a fault of ours; **the check stays failed, no mark is changed,** and the Author is asked. My prediction was case 2 (75 %): wrong.
+
+![Growth by shell in both codes](results/long.png)
+
+**What it does not show (seen after the judgement, outside the rules)**
+- **It does not clear our program either.** The two growths do not look alike. In SpECTRE one clean exponential fills the whole ball, with the same 74M to 75M in all four shells drawn. Ours rises more slowly and in waves: the metric's error by a factor e in 185M to 460M over its last 200M on the middle grid.
+- **The order is not the same.** In SpECTRE the outermost shell is first, in the metric (500M) and in the constraint (1000M), and the hole last in the constraint (1220M). In ours on the middle grid the hole is first (200M and 460M).
+- **Within check 5's own 1000M the finest SpECTRE run gained 13 %,** ours 148 to 361 %. SpECTRE starts from errors many orders smaller, so the same growth would show there later; that this explains the difference is not shown.
+- **Not separated:** the exact edge, the gauge and the start data. That the outer edge drives it is not shown by these runs.
