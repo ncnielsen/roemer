@@ -37,6 +37,7 @@ internals! {
     mod wave_marks;
     mod horizon_marks;
     mod horizon_search;
+    mod import_points;
     mod machine;
     mod masses;
     mod observer;

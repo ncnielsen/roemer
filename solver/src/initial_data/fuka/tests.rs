@@ -11,7 +11,8 @@
 use super::*;
 use crate::hydro::fluid3d::Tov;
 use crate::hydro::fluid_tree::stars::MovingStar;
-use crate::initial_data::lorene::{points_of, write_points_in};
+use crate::initial_data::lorene::write_points_in;
+use crate::run::import_points::points_of;
 use crate::run::runfile::InitialDataSpec;
 
 /// The digests of the series of the runs of [`branch_tip_digests`] at the branch tip (9d1102d, through the 0.9 run

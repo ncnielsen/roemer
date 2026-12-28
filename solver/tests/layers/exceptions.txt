@@ -6,10 +6,6 @@ mesh::refinement_tree -> spacetime::matter
 mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
 
-# points_of lays out the boxes of a run file.
-initial_data::lorene -> run::runfile
-initial_data::lorene -> run::runner
-
 # Observers read the run file's keys and the run's views of a system themselves.
 analysis::fields_output -> run::registry::keys
 analysis::fields_output -> run::registry::table

@@ -3,8 +3,8 @@
 
 use super::{keys::Keys, table as rows, FillCx, InitialData};
 use crate::initial_data::fuka_hole::{shell_points, HoleData, HoleSpec, FUKA_HOLE};
-use crate::initial_data::lorene::points_of;
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::import_points::points_of;
 use crate::run::runfile::{InitialDataSpec, RunFile};
 use crate::run::runner::layout;
 
