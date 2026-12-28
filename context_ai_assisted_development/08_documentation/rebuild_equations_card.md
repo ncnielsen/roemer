@@ -209,3 +209,13 @@ on it, nothing else on the card:
 - *Not affected:* universes, whose timed block added the ones itself. Stars are planned with the same timing as boxes in vacuum.
 - *P-c.* The first of five measurements took 9.08 s, the others at most 3.02 s. The first one compiles the kernel, which 0.16.1 did before the clock started. P-c's own words leave compiling out, but the test counts it; neither was changed.
 
+**After the repair** (RTX 4090, 1cf1c0b0, 28 December, nothing else on the card): P-a is met in all four cases, and P-d, P-h, O-d and O-e are met. P-c is **missed** by the first measurement, which compiles the kernel (13.41 s); the other four took at most 3.04 s.
+
+| Case | Measured | Predicted | Off |
+|---|---|---|---|
+| R1 apart | 1.5093 s | 1.4964 s | -0.9 % |
+| R1 merged | 4.9499 s | 4.9967 s | +0.9 % |
+| 97³ | 0.0441 s | 0.0445 s | +0.9 % |
+| 193³ | 0.3207 s | 0.3144 s | -2.0 % |
+
+The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says.
