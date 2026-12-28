@@ -7,12 +7,12 @@ use super::*;
 use crate::multi::{tests::open, BlockedTree, Options};
 use crate::printed_equations_tests::{compare_grids, different, fields, Random};
 use models::{Exponential, Proca, Scalar, Solitonic};
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_CHI, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 use std::sync::Arc;
 
 /// Fields that tend to other values than 0 and at other speeds than light's, and none at all.

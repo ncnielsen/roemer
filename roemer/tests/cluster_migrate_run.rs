@@ -3,9 +3,9 @@
 //! state of the last step are identical in every bit to those of the run that was never stopped.
 #![cfg(feature = "cluster")]
 
-use numerical_relativity::run::checkpoint;
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::checkpoint;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -53,7 +53,7 @@ const STEPS: usize = 30;
 fn first_start() {
     let Ok(job) = std::env::var("ROEMER_TEST_MIGRATED_JOB") else { return };
     let job = PathBuf::from(job);
-    let rf = numerical_relativity::run::runfile::parse(&std::fs::read_to_string(job.join("bh.toml")).unwrap()).unwrap();
+    let rf = roemer_core::run::runfile::parse(&std::fs::read_to_string(job.join("bh.toml")).unwrap()).unwrap();
     run_with(&rf, "bh", &job.join("out"), &[], &RunOptions::default().checkpoint_minutes(0.0), |l| {
         println!("{l}");
         if l.contains(" / 3 (") {
@@ -101,7 +101,7 @@ impl Drop for Cluster {
 
 /// The step a checkpoint was written before.
 fn step_of(path: &Path) -> usize {
-    numerical_relativity::run::resume::open(path, &mut |_| {}).unwrap().unwrap().clock.step
+    roemer_core::run::resume::open(path, &mut |_| {}).unwrap().unwrap().clock.step
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn a_real_run_migrates_and_equals_the_straight_one() {
     // every series, and the state of the last step
     let read = |d: &Path| RunOutput::read(&d.join("bh.h5")).unwrap();
     let (a, b) = (read(&straight), read(&result.join("out")));
-    assert!(b.attr(numerical_relativity::run::RESUMED_BY).is_some() && a.attr(numerical_relativity::run::RESUMED_BY).is_none());
+    assert!(b.attr(roemer_core::run::RESUMED_BY).is_some() && a.attr(roemer_core::run::RESUMED_BY).is_none());
     assert_eq!(a.attr("result"), b.attr("result"));
     assert!(a.attr("result").unwrap().starts_with("completed"));
     let bits = |rows: &[Vec<f64>]| rows.iter().map(|r| r.iter().map(|v| v.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>();

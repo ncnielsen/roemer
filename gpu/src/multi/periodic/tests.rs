@@ -5,10 +5,10 @@ use super::super::tests::{assignments, differing, in_order, open, ASSIGNMENTS};
 use super::*;
 use crate::cosmology::GpuPeriodic;
 use crate::gpu_available;
-use numerical_relativity::spacetime::cosmology::random_field::Lognormal;
-use numerical_relativity::spacetime::cosmology::{cosmo_params, initial};
-use numerical_relativity::spacetime::z4c::{Damping, Formulation, Lapse};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::cosmology::random_field::Lognormal;
+use roemer_core::spacetime::cosmology::{cosmo_params, initial};
+use roemer_core::spacetime::z4c::{Damping, Formulation, Lapse};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 
@@ -150,8 +150,8 @@ fn a_late_universe_with_points_below_its_floor_matches() {
         println!("GM10 (floor) skipped: no GPU device");
         return;
     }
-    use numerical_relativity::spacetime::cosmology::{fluid, FlrwShell};
-    use numerical_relativity::spacetime::z4c::{CHI_FLOOR, Z_CHI, Z_KHAT};
+    use roemer_core::spacetime::cosmology::{fluid, FlrwShell};
+    use roemer_core::spacetime::z4c::{CHI_FLOOR, Z_CHI, Z_KHAT};
     let (n, tau, gauge) = (16, 150.0, CosmoGauge { h0: 10.0, mu_l: 4.0 });
     for scheme in [Formulation::Bssn, Formulation::Z4c, Formulation::Ccz4] {
         let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, None, cosmo_params(scheme, 0.02, 0.0), 0.05, gauge);

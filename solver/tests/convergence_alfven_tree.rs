@@ -5,8 +5,8 @@
 //! the initial state; what that sets off does not reach the measured cube |x|, |y|, |z| ≤ 0.5 by then). The mean
 //! |v^z − v^z_exact| falls at second order. (The periodic two-dimensional version over a whole period is
 //! `mhd::tests::oblique`.)
-use numerical_relativity::convergence;
-use numerical_relativity::hydro::mhd::OuterPotential;
+use roemer_core::convergence;
+use roemer_core::hydro::mhd::OuterPotential;
 use std::time::Instant;
 
 #[test]

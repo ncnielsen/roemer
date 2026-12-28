@@ -29,9 +29,9 @@
 //! that those act.
 #![allow(dead_code)]
 
-use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::checkpoint::sha256::{hex, Sha256};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 
 /// One run of the corpus.
@@ -896,7 +896,7 @@ pub fn digest_files(dir: &Path, name: &str) -> (String, Vec<String>) {
 
 /// Run `rf` text as case `name` into `dir` with `opts`; the outcome as text.
 pub fn run_text(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> String {
-    let mut rf = numerical_relativity::run::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let mut rf = roemer_core::run::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
     // (its digest was recorded with the sphere of `adm` at 8, two cells from the face, which a run file may not have)
     if name == "tov_tracers_fields" {
         rf.observe.iter_mut().find(|o| o.kind == "adm").unwrap().keys.insert("radius".into(), 8.0.into());
@@ -1006,21 +1006,21 @@ pub fn keep_last_continues(name: &str, t_end: &str, t1: &str, base: &RunOptions,
     });
     let ck = first.join(format!("checkpoints/{name}.ckpt"));
     assert!(ck.exists(), "{name}: the checkpoint at t1 is kept");
-    assert!(!numerical_relativity::run::checkpoint::prev_path(&ck).exists(), "{name}: only the last checkpoint is kept");
-    let open = |p: &Path| numerical_relativity::run::resume::open(p, &mut |_| {}).unwrap().unwrap();
-    let rf1 = numerical_relativity::run::runfile::parse(&short).unwrap();
+    assert!(!roemer_core::run::checkpoint::prev_path(&ck).exists(), "{name}: only the last checkpoint is kept");
+    let open = |p: &Path| roemer_core::run::resume::open(p, &mut |_| {}).unwrap().unwrap();
+    let rf1 = roemer_core::run::runfile::parse(&short).unwrap();
     let dt = rf1.evolution.courant * rf1.grid.spacing;
     let at_t1 = open(&ck);
     assert_eq!(at_t1.clock.step, (rf1.evolution.t_end / dt).round() as usize, "{name}: the kept checkpoint is that of the last step");
     // the default: no checkpoint left
-    assert!(!plain.join(format!("checkpoints/{name}.ckpt")).exists() && !numerical_relativity::run::checkpoint::prev_path(&plain.join(format!("checkpoints/{name}.ckpt"))).exists(), "{name}: without keep_last the checkpoints are removed");
+    assert!(!plain.join(format!("checkpoints/{name}.ckpt")).exists() && !roemer_core::run::checkpoint::prev_path(&plain.join(format!("checkpoints/{name}.ckpt"))).exists(), "{name}: without keep_last the checkpoints are removed");
     // continued to t_end
     let mut from = opts.clone();
     from.branch_from = Some(ck.clone());
     in_pool(c.serial, || assert_eq!(run_text(&keep, name, &cont, &from), "completed"));
     let (a, b) = (open(&straight.join(format!("checkpoints/{name}.ckpt"))), open(&cont.join(format!("checkpoints/{name}.ckpt"))));
     assert_eq!(a.clock.step, b.clock.step, "{name}: both end at the same step");
-    let names = |o: &numerical_relativity::run::resume::Opened| o.ck.sections.iter().map(|s| s.name.clone()).filter(|n| n != "output" && !n.contains("budget")).collect::<Vec<_>>();
+    let names = |o: &roemer_core::run::resume::Opened| o.ck.sections.iter().map(|s| s.name.clone()).filter(|n| n != "output" && !n.contains("budget")).collect::<Vec<_>>();
     assert_eq!(names(&a), names(&b), "{name}: the same sections");
     for n in names(&a) {
         assert!(a.ck.section(&n) == b.ck.section(&n), "{name}: section {n} differs between the straight and the continued run");

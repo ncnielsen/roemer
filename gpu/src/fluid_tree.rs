@@ -1,5 +1,5 @@
 //! Stars on refined grids on the GPU: [`GpuFluidTree`] evolves a
-//! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
+//! `roemer_core::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
 //! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, computationally equivalent to the processor (identical to the last bit).
 //!
 //! **Built from the existing paths.** Each box's spacetime is a [`GpuZ4c`] whose kernels read the fluid's stress-energy
@@ -38,20 +38,20 @@
 //! for the band and ghost cells; per child the restriction and refluxing into it; the box's primitives) and gives it
 //! back after. Same kernels, same order: computationally equivalent results.
 
-use numerical_relativity::mesh::step::{matter, Plan};
+use roemer_core::mesh::step::{matter, Plan};
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::fluid::{failed_point, kernel_source, STRESS};
 use crate::refine::{band_points, REFINE_SRC};
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
-use numerical_relativity::hydro::fluid_budget::{FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_cells::Kept;
-use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
-use numerical_relativity::run::residency::{self, FluidPhysics, GpuMemory};
+use roemer_core::hydro::fluid_budget::{FluidBudget, PATHS};
+use roemer_core::hydro::fluid_cells::Kept;
+use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
+use roemer_core::run::residency::{self, FluidPhysics, GpuMemory};
 use Access::{Read, ReadWrite, Write};
-use numerical_relativity::run::runner::RefinedFluidStepper;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::run::runner::RefinedFluidStepper;
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
@@ -425,7 +425,7 @@ struct MhdWork {
     /// IllinoisGRMHD's limits for the recovery kernels [w_max, p_limits, k_cold] (MhdParams), and the level-0 outer
     /// boundary of the magnetic state (extrapolated or held).
     lim: CudaSlice<f64>,
-    outer: numerical_relativity::hydro::mhd::OuterPotential,
+    outer: roemer_core::hydro::mhd::OuterPotential,
 }
 
 /// Arrays that a box needs only while it steps ([`FBox::work`]).
@@ -618,8 +618,8 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 
 impl GpuFluidTree {
     /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, without RAM expansion.
-    pub fn new(ft: &FluidTree) -> numerical_relativity::Result<Self> {
-        Self::new_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn new(ft: &FluidTree) -> roemer_core::Result<Self> {
+        Self::new_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn new_s(ft: &FluidTree) -> Result<Self, String> {
@@ -713,7 +713,7 @@ impl GpuFluidTree {
             rad2: s.alloc_zeros::<f64>(1).map_err(err)?,
         };
         let m1 = match &ft.m1 {
-            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == numerical_relativity::hydro::m1::ClosureKind::Eddington) as i32)),
+            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == roemer_core::hydro::m1::ClosureKind::Eddington) as i32)),
             None => None,
         };
         let leak = match &ft.leakage {
@@ -750,8 +750,8 @@ impl GpuFluidTree {
             fail_ring_copies: false,
             tab: f0.eos.is_tabulated(),
             prolong_mode: match f0.prolongation {
-                numerical_relativity::hydro::fluid_cells::Prolongation::Minmod => 0,
-                numerical_relativity::hydro::fluid_cells::Prolongation::Mc => 1,
+                roemer_core::hydro::fluid_cells::Prolongation::Minmod => 0,
+                roemer_core::hydro::fluid_cells::Prolongation::Mc => 1,
             },
             _table: table,
             leak,
@@ -1124,8 +1124,8 @@ impl GpuFluidTree {
     /// Replace the GPU state by `ft`'s: every box's spacetime and time history, fluid, the time and the layout
     /// (the boxes of a level whose layout changed are made anew), the excision; the cells' metric from the
     /// spacetime (in a Cowling run the one the processor holds; otherwise it is recomputed before it is used).
-    pub fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
-        self.upload_from_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn upload_from(&mut self, ft: &FluidTree) -> roemer_core::Result<()> {
+        self.upload_from_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn upload_from_s(&mut self, ft: &FluidTree) -> Result<(), String> {
@@ -1323,8 +1323,8 @@ impl GpuFluidTree {
     /// (on the processor it is recomputed from the spacetime before it is next used; Cowling: it does not change),
     /// except with neutrinos or a magnetic field, whose observers on the processor read it: then it is the metric
     /// of the downloaded spacetime.
-    pub fn download_into(&self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
-        self.download_into_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn download_into(&self, ft: &mut FluidTree) -> roemer_core::Result<()> {
+        self.download_into_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn download_into_s(&self, ft: &mut FluidTree) -> Result<(), String> {
@@ -1381,8 +1381,8 @@ impl GpuFluidTree {
     }
 
     /// Copy D and ρ of every cell into `ft` (`u[·][0]`, `q[·][0]`; nothing else).
-    pub fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
-        self.download_density_s(ft).map_err(numerical_relativity::Error::device)
+    pub fn download_density(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
+        self.download_density_s(ft).map_err(roemer_core::Error::device)
     }
 
     fn download_density_s(&mut self, ft: &mut FluidTree) -> Result<(), String> {
@@ -1487,7 +1487,7 @@ impl GpuFluidTree {
 
     /// The ring's states, downloaded (oldest first; no primitives).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::hydro::failure::BoxState>, String> {
+    pub fn failure_ring(&self) -> Result<Vec<roemer_core::hydro::failure::BoxState>, String> {
         let s = self.stream();
         let mut v = Vec::new();
         for e in &self.ring {
@@ -1496,7 +1496,7 @@ impl GpuFluidTree {
                 None => vec![f64::NAN; Z4C_FIELDS * e.n * e.n * e.n],
             };
             let u = chunk(&s.clone_dtoh(&e.u).map_err(err)?);
-            v.push(numerical_relativity::hydro::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
+            v.push(roemer_core::hydro::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
         }
         Ok(v)
     }
@@ -1518,8 +1518,8 @@ impl GpuFluidTree {
     }
 
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step` (a failure in a box
-    /// names it: `numerical_relativity::Error::in_box`).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    /// names it: `roemer_core::Error::in_box`).
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
         self.step_by_list(dt)?;
         // the boxes' budgets into the run's, in (level, index) order (FluidTree's collect_budget)
@@ -1528,7 +1528,7 @@ impl GpuFluidTree {
             let mut acc = std::mem::take(&mut b.acc);
             acc.first_zero_flux = b.zero_first.take().map(|k| {
                 let n3 = b.cells();
-                let x = numerical_relativity::hydro::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
+                let x = roemer_core::hydro::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
                 [t, x[0], x[1], x[2]]
             });
             self.budget.add(&acc);
@@ -1834,7 +1834,7 @@ impl GpuFluidTree {
             kb.arg(&self.w.faces).arg(&mut self.w.rows).arg(&nc).arg(&ghost);
             unsafe { kb.launch(blocks(6 * m)) }.map_err(err)?;
             let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
-            self.budget.outflow += numerical_relativity::hydro::fluid_budget::stage_outflow(&rows, weight, b.h);
+            self.budget.outflow += roemer_core::hydro::fluid_budget::stage_outflow(&rows, weight, b.h);
         }
         let (k, w) = (&self.k, &self.w);
         let b = &mut self.boxes[l][i];
@@ -1894,8 +1894,8 @@ impl GpuFluidTree {
         if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
             // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
             // +z, then −x, −y, −z, one launch each (in stream order)
-            if mw.outer != numerical_relativity::hydro::mhd::OuterPotential::Fixed {
-                let gradient = (mw.outer == numerical_relativity::hydro::mhd::OuterPotential::Gradient) as i32;
+            if mw.outer != roemer_core::hydro::mhd::OuterPotential::Fixed {
+                let gradient = (mw.outer == roemer_core::hydro::mhd::OuterPotential::Gradient) as i32;
                 let b = &mut self.boxes[l][i];
                 let mb = b.mag.as_mut().unwrap();
                 let (nc, g) = (b.nc as i32, b.ghost as i32);
@@ -2139,16 +2139,16 @@ pub(crate) fn failure(l: usize, i: usize, c: [usize; 3], nc: usize, h: f64, orig
 }
 
 impl RefinedFluidStepper for GpuFluidTree {
-    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         GpuFluidTree::step(self, dt)
     }
-    fn download_into(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::download_into(self, ft).map_err(Into::into)
     }
-    fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+    fn download_density(&mut self, ft: &mut FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::download_density(self, ft).map_err(Into::into)
     }
-    fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, ft: &FluidTree) -> roemer_core::Result<()> {
         GpuFluidTree::upload_from(self, ft).map_err(Into::into)
     }
     fn excised(&self) -> bool {
@@ -2175,7 +2175,7 @@ impl RefinedFluidStepper for GpuFluidTree {
     fn set_failure_ring(&mut self, depth: usize) {
         GpuFluidTree::set_failure_ring(self, depth)
     }
-    fn failure_ring(&mut self) -> numerical_relativity::Result<Vec<numerical_relativity::hydro::failure::BoxState>> {
+    fn failure_ring(&mut self) -> roemer_core::Result<Vec<roemer_core::hydro::failure::BoxState>> {
         GpuFluidTree::failure_ring(self).map_err(Into::into)
     }
     fn memory_report(&self, traffic: bool) -> Option<String> {

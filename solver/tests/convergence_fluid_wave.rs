@@ -10,9 +10,9 @@
 //! start with the wave's cell means and are measured against them (`convergence::wave_tree`). The orders asserted
 //! are those between the two finer grids (the coarsest, 11 points per wavelength along an axis, is not yet in the
 //! asymptotic range for every scheme).
-use numerical_relativity::convergence::{self, wave_steps, wave_time};
-use numerical_relativity::hydro::fluid_options::Prolongation;
-use numerical_relativity::hydro::fluid_scheme::Reconstruction;
+use roemer_core::convergence::{self, wave_steps, wave_time};
+use roemer_core::hydro::fluid_options::Prolongation;
+use roemer_core::hydro::fluid_scheme::Reconstruction;
 
 const NS: [usize; 3] = [17, 33, 65];
 

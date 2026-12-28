@@ -76,14 +76,14 @@
 //! 1 refused before anything ran, or a command other than `run` and `testbed` failed; 2 the command line is not
 //! understood; 3 a run failed (`run`, `testbed`; the other files were run). Failures are said on stderr.
 //!
-//! Run files: format 4 (any evolution the software can do, `numerical_relativity::run::runfile`), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
+//! Run files: format 4 (any evolution the software can do, `roemer_core::run::runfile`), one HDF5 output per run. Other run files are read by extensions (`roemer_core::run::extension::Extension`),
 //! compiled in: `roemer` itself has none, and any program can call [`main_with`] with its own list.
-use numerical_relativity::Error;
-use numerical_relativity::cce::cli::{arguments, number, Failed};
-use numerical_relativity::run::cards::Cards;
-use numerical_relativity::run::finished::{self, Before};
-pub use numerical_relativity::run::extension::{Extension, Prepared};
-pub use numerical_relativity::run::registry::Registry;
+use roemer_core::Error;
+use roemer_core::cce::cli::{arguments, number, Failed};
+use roemer_core::run::cards::Cards;
+use roemer_core::run::finished::{self, Before};
+pub use roemer_core::run::extension::{Extension, Prepared};
+pub use roemer_core::run::registry::Registry;
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
@@ -149,7 +149,7 @@ enum Ahead {
 /// An extension's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
 /// as in the run that would otherwise solve the data itself (the same results; with one thread, computationally equivalent, identical to the last bit).
 /// A pool that cannot be built means no preparation: the run then solves its data itself.
-fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<numerical_relativity::Result<Prepared>> {
+fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<roemer_core::Result<Prepared>> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
     pool.install(|| p.prepare(name, text, out))
 }
@@ -157,15 +157,15 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
 /// Run one parsed run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `[device] kind = "gpu"`),
 /// resumable from `out/checkpoints/`. Progress lines go to `log`. The error says its kind
-/// ([`numerical_relativity::Error`]); its text is what `roemer run` prints.
-pub fn run_file(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+/// ([`roemer_core::Error`]); its text is what `roemer run` prints.
+pub fn run_file(rf: &roemer_core::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> roemer_core::Result<()> {
     run_file_with(rf, text, name, out, None, None, log)
 }
 
 /// [`run_file`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when the run
 /// has no checkpoint of its own, else it resumes from that), with the pieces of a program's extensions (`registry`: the
-/// registry the file was parsed with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
-pub fn run_file_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+/// registry the file was parsed with, [`roemer_core::run::runfile::parse_with`]; `None`: the built-in pieces).
+pub fn run_file_with(rf: &roemer_core::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> roemer_core::Result<()> {
     if rf.device.is_gpu() {
         card_here()?;
     }
@@ -173,38 +173,38 @@ pub fn run_file_with(rf: &numerical_relativity::run::runfile::RunFile, text: &st
         log(UNKNOWN_COMMIT);
     }
     let attrs = attributes(text);
-    let mut opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
+    let mut opts = roemer_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
     if let Some(r) = registry {
         opts = opts.registry(r);
     }
-    numerical_relativity::run::runner::run_with(rf, name, out, &attrs, &opts, log)
+    roemer_core::run::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
 /// The attributes that every run gives its output.
 fn attributes(text: &str) -> [(&'static str, &str); 4] {
     const FORMAT: &str = "4";
-    const _: () = assert!(numerical_relativity::run::runfile::FORMAT == 4);
+    const _: () = assert!(roemer_core::run::runfile::FORMAT == 4);
     [("format", FORMAT), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)]
 }
 
 /// Run a generalized harmonic run file (`[evolution] formulation = "gh"`) as [`run_file_with`] does.
-pub fn run_gh(text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    if numerical_relativity::spacetime::gh::runfile::parse(text).map_err(Error::run_file)?.device == "gpu" {
+pub fn run_gh(text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> roemer_core::Result<()> {
+    if roemer_core::spacetime::gh::runfile::parse(text).map_err(Error::run_file)?.device == "gpu" {
         card_here()?;
     }
-    let device: std::sync::Arc<dyn numerical_relativity::spacetime::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
-    let opts = numerical_relativity::run::runner::RunOptions::default().branch_from(from.map(Path::to_path_buf));
-    numerical_relativity::spacetime::gh::run::run(text, name, out, &attributes(text), Some(device), &opts, &mut log)
+    let device: std::sync::Arc<dyn roemer_core::spacetime::gh::run::GhDevice> = std::sync::Arc::new(roemer_gpu::gh::GhGpu);
+    let opts = roemer_core::run::runner::RunOptions::default().branch_from(from.map(Path::to_path_buf));
+    roemer_core::spacetime::gh::run::run(text, name, out, &attributes(text), Some(device), &opts, &mut log)
 }
 
 /// Run a scalar–Gauss–Bonnet run file (`system = "scalar_gauss_bonnet"`) as [`run_file_with`] does.
-pub fn run_sgb(text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    if numerical_relativity::spacetime::sgb::runfile::parse(text).map_err(Error::run_file)?.device == "gpu" {
+pub fn run_sgb(text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> roemer_core::Result<()> {
+    if roemer_core::spacetime::sgb::runfile::parse(text).map_err(Error::run_file)?.device == "gpu" {
         card_here()?;
     }
-    let device: std::sync::Arc<dyn numerical_relativity::spacetime::sgb::run::SgbDevice> = std::sync::Arc::new(numerical_relativity_gpu::sgb::SgbGpu);
-    let opts = numerical_relativity::run::runner::RunOptions::default().branch_from(from.map(Path::to_path_buf));
-    numerical_relativity::spacetime::sgb::run::run(text, name, out, &attributes(text), Some(device), &opts, &mut log)
+    let device: std::sync::Arc<dyn roemer_core::spacetime::sgb::run::SgbDevice> = std::sync::Arc::new(roemer_gpu::sgb::SgbGpu);
+    let opts = roemer_core::run::runner::RunOptions::default().branch_from(from.map(Path::to_path_buf));
+    roemer_core::spacetime::sgb::run::run(text, name, out, &attributes(text), Some(device), &opts, &mut log)
 }
 
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
@@ -217,7 +217,7 @@ fn no_gpu(why: &str) -> String {
 }
 
 /// An error, with the driver's reason, when no GPU can be opened here.
-fn card_here() -> numerical_relativity::Result<()> {
+fn card_here() -> roemer_core::Result<()> {
     why_no_gpu().map_or(Ok(()), |why| Err(Error::device(no_gpu(&why))))
 }
 
@@ -229,7 +229,7 @@ pub fn gpu_usable() -> bool {
 /// Why no GPU can be opened here, in the driver's words; None when one can.
 #[doc(hidden)]
 pub fn why_no_gpu() -> Option<String> {
-    numerical_relativity_gpu::why_no_gpu()
+    roemer_gpu::why_no_gpu()
 }
 
 /// `--gpus` and `--computers` for a kind of run evolved on the first card only.
@@ -238,7 +238,7 @@ fn one_card(given: &[&Option<Cards>], what: &str) -> Result<(), String> {
 }
 
 /// `rf` on the cards of `--gpus` and `--computers`, if given, instead of its own.
-fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option<Cards>, computers: &Option<Cards>) -> Result<numerical_relativity::run::runfile::RunFile, String> {
+fn with_cards(mut rf: roemer_core::run::runfile::RunFile, gpus: &Option<Cards>, computers: &Option<Cards>) -> Result<roemer_core::run::runfile::RunFile, String> {
     if let Some(c) = gpus {
         if !rf.device.is_gpu() {
             return Err("--gpus needs [device] kind = \"gpu\" in the run file".into());
@@ -251,7 +251,7 @@ fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option
         }
         rf.device.cards.computers = c.computers.clone();
     }
-    match numerical_relativity::run::cards::refusal(&rf) {
+    match roemer_core::run::cards::refusal(&rf) {
         Some(e) => Err(e),
         None => Ok(rf),
     }
@@ -259,7 +259,7 @@ fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option
 
 /// `--measure`: time these cards of this computer and write their numbers to `to`, for `[device] machine_file`.
 fn write_numbers(to: &Path, cards: Cards) -> Result<(), String> {
-    let (set, notes) = numerical_relativity_gpu::multi::run::measure(&cards)?;
+    let (set, notes) = roemer_gpu::multi::run::measure(&cards)?;
     let head = "# measured by roemer check --measure; for [device] machine_file = \"…\" in a run file. Any number may be changed.\n\n";
     std::fs::write(to, format!("{head}{}", set.to_text())).map_err(|e| format!("{}: {e}", to.display()))?;
     println!("measured {} card{}: {}", set.cards.len(), if set.cards.len() == 1 { "" } else { "s" }, to.display());
@@ -283,7 +283,7 @@ fn until_it_works<T>(mut listen: impl FnMut() -> Result<T, String>, wait: std::t
 
 /// `roemer assist`.
 fn assist(args: &[String]) -> Result<(), Failed> {
-    use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
+    use roemer_gpu::multi::{pair::Assistant, Patience};
     let (mut listen, mut from, mut cards, mut again) = (None, None, Cards::default(), false);
     let other = arguments(args, "address", |a, val| {
         match a {
@@ -300,7 +300,7 @@ fn assist(args: &[String]) -> Result<(), Failed> {
     }
     let listen = &listen.ok_or(Failed::Arguments("--listen ADDRESS:PORT is needed".into()))?;
     let from = &from.ok_or(Failed::Arguments("--listen needs --from ADDRESS, the computer with the run: the connection is neither encrypted nor signed".into()))?;
-    cards.numbers(numerical_relativity_gpu::device::card_count())?;
+    cards.numbers(roemer_gpu::device::card_count())?;
     let mut served = false;
     loop {
         // (at the first time an error is a wrong address; later the address went away with the cable)
@@ -332,15 +332,15 @@ fn available_memory_gb() -> Option<f64> {
 /// A run file that this program reads itself.
 enum Own {
     /// Of most systems.
-    Main(Box<numerical_relativity::run::runfile::RunFile>),
-    Gh(Box<numerical_relativity::spacetime::gh::runfile::GhRunFile>),
-    Sgb(Box<numerical_relativity::spacetime::sgb::runfile::SgbRunFile>),
+    Main(Box<roemer_core::run::runfile::RunFile>),
+    Gh(Box<roemer_core::spacetime::gh::runfile::GhRunFile>),
+    Sgb(Box<roemer_core::spacetime::sgb::runfile::SgbRunFile>),
 }
 
 impl Own {
     /// Read `text`, a file in `folder`, with the cards of `--gpus` and `--computers` in place of its own.
     fn read(text: &str, folder: &Path, registry: &Registry, gpus: &Option<Cards>, computers: &Option<Cards>) -> Result<Self, String> {
-        use numerical_relativity::spacetime::{gh, sgb};
+        use roemer_core::spacetime::{gh, sgb};
         if gh::runfile::is_gh(text) {
             let rf = gh::runfile::parse(text)?;
             one_card(&[gpus, computers], "generalized harmonic runs")?;
@@ -350,12 +350,12 @@ impl Own {
             one_card(&[gpus, computers], "scalar–Gauss–Bonnet runs")?;
             Ok(Self::Sgb(rf.into()))
         } else {
-            let rf = numerical_relativity::run::runfile::parse_in(text, folder, registry).map_err(|e| e.to_string())?;
+            let rf = roemer_core::run::runfile::parse_in(text, folder, registry).map_err(|e| e.to_string())?;
             Ok(Self::Main(with_cards(rf, gpus, computers)?.into()))
         }
     }
 
-    fn main(&self) -> Option<&numerical_relativity::run::runfile::RunFile> {
+    fn main(&self) -> Option<&roemer_core::run::runfile::RunFile> {
         match self {
             Self::Main(rf) => Some(rf),
             _ => None,
@@ -371,7 +371,7 @@ impl Own {
     }
 
     /// What the output of the run `name` in `out` means for this run.
-    fn before(&self, out: &Path, name: &str) -> numerical_relativity::Result<Before> {
+    fn before(&self, out: &Path, name: &str) -> roemer_core::Result<Before> {
         let (identity, inputs) = match self {
             Self::Main(rf) => (&rf.identity, &rf.inputs[..]),
             Self::Gh(rf) => (&rf.identity, &[][..]),
@@ -380,7 +380,7 @@ impl Own {
         finished::before(out, name, identity, inputs, env!("CARGO_PKG_VERSION"))
     }
 
-    fn run(&self, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: &std::sync::Arc<Registry>) -> numerical_relativity::Result<()> {
+    fn run(&self, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: &std::sync::Arc<Registry>) -> roemer_core::Result<()> {
         let say = |l: &str| println!("{l}");
         match self {
             Self::Main(rf) => run_file_with(rf, text, name, out, from, Some(registry.clone()), say),
@@ -391,7 +391,7 @@ impl Own {
 }
 
 /// `roemer run` of one file: skipped when it is completed, unless `rerun`; branched from the checkpoint `from`.
-fn run_own(rf: &Own, text: &str, name: &str, out: &Path, from: Option<&Path>, rerun: bool, registry: &std::sync::Arc<Registry>) -> numerical_relativity::Result<()> {
+fn run_own(rf: &Own, text: &str, name: &str, out: &Path, from: Option<&Path>, rerun: bool, registry: &std::sync::Arc<Registry>) -> roemer_core::Result<()> {
     if rerun {
         finished::forget(out, name);
     } else {
@@ -420,7 +420,7 @@ pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
 /// The message about a text that nothing reads.
 #[doc(hidden)]
 pub fn not_a_run_file(text: &str) -> String {
-    use numerical_relativity::run::runfile;
+    use roemer_core::run::runfile;
     match runfile::format_of(text) {
         // (the reader's own message names the release that reads the older formats)
         Some(_) => runfile::parse(text).err().map(|e| e.to_string()).unwrap_or_default(),
@@ -498,7 +498,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return ended(cmd, waves(&args[1..]));
     }
     if cmd == "cce" {
-        return ended(cmd, numerical_relativity::cce::cli::run(&args[1..]));
+        return ended(cmd, roemer_core::cce::cli::run(&args[1..]));
     }
     if !["run", "check", "convert"].contains(&cmd.as_str()) {
         eprintln!("roemer: unknown {} '{cmd}'\n{USAGE}", if cmd.starts_with('-') { "option" } else { "command" });
@@ -559,7 +559,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return misuse(cmd, e);
     }
     if let Some(to) = &measure {
-        if let Err(e) = write_numbers(to, gpus.clone().unwrap_or(Cards { which: numerical_relativity::run::cards::Which::All, ..Cards::default() })) {
+        if let Err(e) = write_numbers(to, gpus.clone().unwrap_or(Cards { which: roemer_core::run::cards::Which::All, ..Cards::default() })) {
             eprintln!("--measure: {e}");
             return ExitCode::FAILURE;
         }
@@ -586,22 +586,22 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         };
-        if numerical_relativity::run::runfile::is_run_file(&text) {
+        if roemer_core::run::runfile::is_run_file(&text) {
             let folder = f.parent().unwrap_or(Path::new(""));
             match Own::read(&text, folder, &registry, &gpus, &computers) {
                 Ok(mut rf) => {
                     // (what has just been measured, unless the file gives numbers of its own)
                     if let (Some(to), Own::Main(rf)) = (&measure, &mut rf) {
-                        rf.device.cards.machine.get_or_insert(numerical_relativity::run::machine::Given::File(to.display().to_string()));
+                        rf.device.cards.machine.get_or_insert(roemer_core::run::machine::Given::File(to.display().to_string()));
                     }
-                    for n in numerical_relativity::run::runfile::notes(&text, folder, &registry) {
+                    for n in roemer_core::run::runfile::notes(&text, folder, &registry) {
                         eprintln!("{}: note: {n}", f.display());
                     }
                     own.push((f.clone(), text, rf))
                 }
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
-        } else if let Some(p) = match numerical_relativity::run::extension::claimant(extensions, &text) {
+        } else if let Some(p) = match roemer_core::run::extension::claimant(extensions, &text) {
             Ok(p) => p,
             Err(e) => {
                 bad.push(format!("{}: {e}", f.display()));
@@ -633,18 +633,18 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 let rf = match rf {
                     Own::Main(rf) => rf,
                     Own::Gh(rf) => {
-                        println!("{name}: format {}: generalized harmonic run file{without_data}", numerical_relativity::run::runfile::FORMAT);
+                        println!("{name}: format {}: generalized harmonic run file{without_data}", roemer_core::run::runfile::FORMAT);
                         rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
                         rf.ends_beside().iter().for_each(|e| println!("{name}: the run ends at t = {e}"));
                         continue;
                     }
                     Own::Sgb(rf) => {
-                        println!("{name}: format {}: scalar–Gauss–Bonnet run file{without_data}", numerical_relativity::run::runfile::FORMAT);
+                        println!("{name}: format {}: scalar–Gauss–Bonnet run file{without_data}", roemer_core::run::runfile::FORMAT);
                         rf.ends_beside().iter().for_each(|e| println!("{name}: the run ends at t = {e}"));
                         continue;
                     }
                 };
-                println!("{name}: format {}: {}", numerical_relativity::run::runfile::FORMAT, registry.describe(rf));
+                println!("{name}: format {}: {}", roemer_core::run::runfile::FORMAT, registry.describe(rf));
                 rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
@@ -657,7 +657,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     println!("{name}: warning: {}; roemer run stops on this file here", no_gpu(why));
                 }
                 if rf.device.is_gpu() {
-                    match numerical_relativity_gpu::multi::run::check(rf, &registry) {
+                    match roemer_gpu::multi::run::check(rf, &registry) {
                         Ok(lines) => lines.iter().for_each(|l| println!("{name}: {l}")),
                         Err(e) => {
                             bad.push(format!("{name}: {e}"));
@@ -670,7 +670,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     (true, false) => registry.check_layout(rf),
                     (true, true) => registry
                         .check_layout(rf)
-                        .and_then(|_| numerical_relativity::run::runner::initial_masses(rf, &registry))
+                        .and_then(|_| roemer_core::run::runner::initial_masses(rf, &registry))
                         .map(|masses| masses.iter().flat_map(|m| std::iter::once(m.line()).chain(m.warning())).for_each(|said| println!("{name}: {said}"))),
                 };
                 match r {
@@ -679,7 +679,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                         eprintln!("{}", bad.last().unwrap());
                     }
                     // (what the run's log will say before its first step)
-                    Ok(_) => numerical_relativity::run::runner::notes_before(rf).iter().for_each(|w| println!("{name}: {w}")),
+                    Ok(_) => roemer_core::run::runner::notes_before(rf).iter().for_each(|w| println!("{name}: {w}")),
                 }
             }
             for (f, text, p) in &specs {
@@ -739,7 +739,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             // processor (roadmap 3w-a): one file ahead, so at most one extra state in memory
             let threads = rayon::current_num_threads();
             std::thread::scope(|scope| {
-                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<numerical_relativity::Result<Prepared>>>)> = None;
+                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<roemer_core::Result<Prepared>>>)> = None;
                 for (i, (f, text, p)) in specs.iter().enumerate() {
                     let name = name_of(f);
                     let ready = match pending.take() {
@@ -801,11 +801,11 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
     })?;
     let file = PathBuf::from(file.ok_or(Failed::Arguments(NO_FILE.into()))?);
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let rf = numerical_relativity::run::runfile::parse_in(&text, file.parent().unwrap_or(Path::new("")), Registry::builtin()).map_err(|e| format!("{}: {e}", file.display()))?;
-    if let (true, Some(hole)) = (fuka, numerical_relativity::initial_data::fuka_hole::HoleSpec::of(&rf)) {
+    let rf = roemer_core::run::runfile::parse_in(&text, file.parent().unwrap_or(Path::new("")), Registry::builtin()).map_err(|e| format!("{}: {e}", file.display()))?;
+    if let (true, Some(hole)) = (fuka, roemer_core::initial_data::fuka_hole::HoleSpec::of(&rf)) {
         let out = out.unwrap_or_else(|| Path::new(&hole.file).with_extension("points"));
         let pts = hole.points(&rf).map_err(|e| format!("{}: {e}", file.display()))?;
-        numerical_relativity::initial_data::lorene::write_points_in(&out, &pts, numerical_relativity::initial_data::fuka::km_per_unit())?;
+        roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
         println!("{}: {} points written to {} (with those on the spheres about the horizon, for the filling inside)", name_of(&file), pts.len(), out.display());
         println!("next: fuka-export -j 4 BH_TOTAL_BC.info {} {}   (the hole of FUKA 3, its .dat beside it; see the guide)", out.display(), hole.file);
         return Ok(());
@@ -817,11 +817,11 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
         return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()).into());
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
-    let pts = numerical_relativity::initial_data::lorene::points_of(&rf)?;
+    let pts = roemer_core::initial_data::lorene::points_of(&rf)?;
     if fuka {
-        numerical_relativity::initial_data::lorene::write_points_in(&out, &pts, numerical_relativity::initial_data::fuka::km_per_unit())?;
+        roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
     } else {
-        numerical_relativity::initial_data::lorene::write_points(&out, &pts)?;
+        roemer_core::initial_data::lorene::write_points(&out, &pts)?;
     }
     println!("{}: {} points written to {}", name_of(&file), pts.len(), out.display());
     if fuka {
@@ -836,14 +836,14 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
-    use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
-    use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
-    use numerical_relativity::spacetime::z4c::{DissipationWeight, RicciGamma};
+    use roemer_core::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
+    use roemer_core::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use roemer_core::spacetime::z4c::{DissipationWeight, RicciGamma};
     use std::io::Write;
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut divide_by_lapse = false;
     let mut gauge = TestbedGauge::Specified;
-    let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
+    let mut formulation = roemer_core::spacetime::z4c::Formulation::Z4c;
     let mut impose = false;
     let mut ricci = RicciGamma::Evolved;
     let mut weight = DissipationWeight::One;
@@ -859,7 +859,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--ricci-gamma" => ricci = val().and_then(|v| RicciGamma::parse(&v).ok_or(format!("--ricci-gamma {v}: evolved or from_metric")))?,
             "--dissipation-weight" => weight = val().and_then(|v| DissipationWeight::parse(&v).ok_or(format!("--dissipation-weight {v}: one or sqrt_chi")))?,
             "--gauge" => gauge = val().and_then(|v| TestbedGauge::parse(&v).ok_or(format!("--gauge {v}: specified, puncture or puncture-ch")))?,
-            "--scheme" => formulation = val().and_then(|v| numerical_relativity::spacetime::z4c::Formulation::parse(&v).ok_or(format!("--scheme {v}: z4c, ccz4, z4cc or bssn")))?,
+            "--scheme" => formulation = val().and_then(|v| roemer_core::spacetime::z4c::Formulation::parse(&v).ok_or(format!("--scheme {v}: z4c, ccz4, z4cc or bssn")))?,
             "--out" => out = PathBuf::from(val()?),
             _ => return Ok(false),
         }
@@ -892,7 +892,7 @@ fn testbed(args: &[String]) -> ExitCode {
     let mut status = ExitCode::SUCCESS;
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
-        let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
+        let sname = if formulation == roemer_core::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
         let iname = format!("{}{}{}", if impose { "_imposed" } else { "" }, if ricci == RicciGamma::FromMetric { "_ricci-from-metric" } else { "" }, if weighted { "_weighted" } else { "" });
         let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, divide_by_lapse, gauge, formulation };
@@ -951,7 +951,7 @@ fn testbed(args: &[String]) -> ExitCode {
     status
 }
 
-/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::analysis::waveforms::analyse`).
+/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `roemer_core::analysis::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), Failed> {
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
     let mut formula = false;
@@ -975,10 +975,10 @@ fn waves(args: &[String]) -> Result<(), Failed> {
     })?;
     let file = file.ok_or(Failed::Arguments("give a run's output".into()))?;
     let mass: f64 = mass.ok_or(Failed::Arguments("--mass M (the total mass, for the areal radius and the retarded time) is required".into()))?;
-    let o = numerical_relativity::run::output::RunOutput::read(Path::new(&file))?;
+    let o = roemer_core::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
-    let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| format!("{file}: {e}"))?;
-    let w = numerical_relativity::analysis::waveforms::analyse(s, vectors, mass, order, omega0)?;
+    let vectors = roemer_core::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| format!("{file}: {e}"))?;
+    let w = roemer_core::analysis::waveforms::analyse(s, vectors, mass, order, omega0)?;
     if w.resampled {
         println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
     }
@@ -992,7 +992,7 @@ fn waves(args: &[String]) -> Result<(), Failed> {
     );
     println!(
         "  angular vectors of Ψ₄: {vectors}{}",
-        if vectors == numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal { "" } else { " (Ψ₄ taken with flat vectors is divided by (1 + M/2r)⁴ here)" }
+        if vectors == roemer_core::analysis::psi4::Psi4Vectors::Orthonormal { "" } else { " (Ψ₄ taken with flat vectors is divided by (1 + M/2r)⁴ here)" }
     );
     for (k, rad) in w.radii.iter().enumerate() {
         println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
@@ -1084,7 +1084,7 @@ mod tests {
     /// for every other kind.
     #[test]
     fn gpus_on_the_command_line() {
-        use numerical_relativity::run::{cards::Which, runfile::parse};
+        use roemer_core::run::{cards::Which, runfile::parse};
         let gpus = |v: &str| {
             let mut c = Cards::default();
             c.set_from_argument(v).unwrap();
@@ -1126,7 +1126,7 @@ mod tests {
         let ck = dir.join("checkpoints/a.ckpt");
         std::fs::create_dir_all(ck.parent().unwrap()).unwrap();
         std::fs::write(&ck, b"x").unwrap();
-        let mut o = numerical_relativity::run::output::RunOutput::new();
+        let mut o = roemer_core::run::output::RunOutput::new();
         o.set_attr("result", "stopped at step 3");
         o.write(&dir.join("a.h5")).unwrap();
         finished::forget(&dir, "a");

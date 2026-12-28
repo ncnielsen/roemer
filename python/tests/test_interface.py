@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import numerical_relativity as nr
+import roemer as nr
 
 REPO = Path(__file__).resolve().parents[2]
 BINARY = REPO / "verification" / "orbiting-binary" / "results" / "binary_r1m.h5"
@@ -50,9 +50,17 @@ def test_exceptions_hierarchy():
         assert issubclass(e, ValueError)
     for e in (nr.InitialDataError, nr.CheckpointError, nr.RunError, nr.ExtensionError):
         assert issubclass(e, RuntimeError)
-    import roemer
 
-    assert roemer.RunFileError is nr.RunFileError and roemer.Check is nr.Check
+
+def test_the_package_that_held_the_folder_before_is_named(monkeypatch):
+    """numerical-relativity up to 0.16.1 also owns roemer/__init__.py: removing it takes the file away."""
+    from importlib import metadata
+
+    asked = []
+    monkeypatch.setattr(metadata, "version", lambda name: asked.append(name) or "0.16.1")
+    with pytest.warns(UserWarning, match="pip uninstall numerical-relativity"):
+        nr._warn_of_the_old_package()
+    assert asked == ["numerical-relativity"]
 
 
 def test_only_the_file_is_positional():

@@ -3,7 +3,7 @@
 //! equivalent to the processor (identical to the last bit). The potential's parameters are compiled in as exact bit patterns.
 
 use crate::GpuMatter;
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
 
 /// The CUDA of the field's matter functions, operation for operation as `ComplexScalarField`'s Rust.
 pub(crate) const COMPLEX_SCALAR_FIELD_CUDA: &str = r#"

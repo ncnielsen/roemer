@@ -6,21 +6,21 @@
 //! `star_memory time CASE [quick]`: for each line with a number of steps on its input, one with the seconds per step.
 //! Cases: star, field, leakage, transport, fixed, grid, streamed. `quick`: small grids.
 
-use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
-use numerical_relativity::hydro::eos::{Eos, GammaLaw, Tabulated};
-use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
-use numerical_relativity::hydro::fluid_options::{FluidOptions, Prolongation};
-use numerical_relativity::hydro::fluid_tree::FluidTree;
-use numerical_relativity::hydro::m1::M1;
-use numerical_relativity::hydro::mhd::{star_potential, MhdParams};
-use numerical_relativity::hydro::neutrinos::{model_beta_ye, model_composition, Leakage};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::run::residency::GpuMemory;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity_gpu::fluid::GpuFluidZ4c;
-use numerical_relativity_gpu::fluid_tree::GpuFluidTree;
-use numerical_relativity_gpu::Gpu;
+use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic};
+use roemer_core::hydro::eos::{Eos, GammaLaw, Tabulated};
+use roemer_core::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
+use roemer_core::hydro::fluid_options::{FluidOptions, Prolongation};
+use roemer_core::hydro::fluid_tree::FluidTree;
+use roemer_core::hydro::m1::M1;
+use roemer_core::hydro::mhd::{star_potential, MhdParams};
+use roemer_core::hydro::neutrinos::{model_beta_ye, model_composition, Leakage};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::run::residency::GpuMemory;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_gpu::fluid::GpuFluidZ4c;
+use roemer_gpu::fluid_tree::GpuFluidTree;
+use roemer_gpu::Gpu;
 use std::io::{BufRead, Write};
 use std::time::Instant;
 
@@ -129,7 +129,7 @@ fn on_one_grid(quick: bool) -> Res<Star> {
 /// What the emulated card has given out to this program, and the most so far (0 on a real one).
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn given_out() -> (u64, u64) {
-    numerical_relativity_gpu::device::card_bytes(0)
+    roemer_gpu::device::card_bytes(0)
 }
 #[cfg(not(all(feature = "emulate", not(feature = "hip"))))]
 fn given_out() -> (u64, u64) {

@@ -19,8 +19,13 @@ pip install roemer
 import roemer as nr
 ```
 
-The package `numerical-relativity` is the same software under the library's name (`pip install numerical-relativity`,
-`import numerical_relativity`); `roemer` and `numerical_relativity` are the same module.
+If the package `numerical-relativity` is installed too, remove it, and install `roemer` again afterwards: both hold the folder `roemer`,
+and removing one takes files of the other with it. `import roemer` warns when it finds that package.
+
+```text
+pip uninstall numerical-relativity
+pip install --force-reinstall --no-deps roemer
+```
 
 To build it yourself from the repository, use [maturin](https://www.maturin.rs) (needs Rust, see
 [Installation](installation.md)):
@@ -29,7 +34,7 @@ To build it yourself from the repository, use [maturin](https://www.maturin.rs) 
 pip install maturin
 cd python
 maturin build --release          # a wheel in target/wheels/
-pip install ../target/wheels/numerical_relativity-*.whl
+pip install ../target/wheels/roemer-*.whl
 ```
 
 or `maturin develop --release` inside a virtual environment. GPU runs need the same as `roemer`: an NVIDIA
@@ -85,7 +90,7 @@ software are subclasses of `RoemerError`:
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
 | `ExtensionError` | an extension built into the module cannot be registered (two claim one kind or table) | `RuntimeError` |
 
-A missing file is `FileNotFoundError`. The class is the kind of the core's error (`numerical_relativity::Error`, see
+A missing file is `FileNotFoundError`. The class is the kind of the core's error (`roemer_core::Error`, see
 [Using the library](library.md#errors)), not read from its message: `RunFile` (and `Eos`) is `RunFileError`,
 `InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
 `Waveform` `WaveformError`, `Extension` `ExtensionError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
@@ -95,7 +100,7 @@ runs on the processor when no GPU is present (a progress line says so; the resul
 `device="cpu"` or `device="gpu"` overrides the file; `"gpu"` without a GPU is an error.
 
 **Progress.** The run's progress lines (one per output time, and the summary at the end) go to the logger
-`"numerical_relativity"` at level INFO; to see them in a notebook, `logging.basicConfig(level=logging.INFO)`. Or
+`"roemer"` at level INFO; to see them in a notebook, `logging.basicConfig(level=logging.INFO)`. Or
 pass a function, `progress=print`. The run releases Python's global interpreter lock, so other threads keep
 running. Ctrl-C (or an exception raised in `progress`) stops the run at its next progress line; the run resumes
 from its last checkpoint when started again.

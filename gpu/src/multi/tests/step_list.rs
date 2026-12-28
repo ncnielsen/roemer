@@ -6,7 +6,7 @@ use super::super::cuts::Cuts;
 use super::super::layout::{BoxAt, LevelPlan};
 use super::super::step::{Facts, Op, Plan};
 use super::super::tree::Patch;
-use numerical_relativity::mesh::place;
+use roemer_core::mesh::place;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// Pseudo-random numbers below a bound.

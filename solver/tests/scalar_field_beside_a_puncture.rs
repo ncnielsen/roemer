@@ -2,12 +2,12 @@
 //! (`context_ai_assisted_development/08_documentation/matter_chi_floor.md`):
 //! `cargo test --release -p roemer-core --test scalar_field_beside_a_puncture -- --ignored --nocapture --test-threads 1`
 
-use numerical_relativity::fields::complex_scalar::{self, ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::{self, ProcaField};
-use numerical_relativity::spacetime::matter::{Matter, Maxwell, MaxwellCleaning, ScalarField};
-use numerical_relativity::spacetime::z4c::*;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::fields::complex_scalar::{self, ComplexScalarField, Potential};
+use roemer_core::fields::proca::{self, ProcaField};
+use roemer_core::spacetime::matter::{Matter, Maxwell, MaxwellCleaning, ScalarField};
+use roemer_core::spacetime::z4c::*;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 #[path = "point_matter/models.rs"]

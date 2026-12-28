@@ -2,12 +2,12 @@
 //! user's own model (a `PointMatter`), identical in every bit to one card and to the processor.
 
 use super::*;
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::{star as proca_star, ProcaField};
-use numerical_relativity::initial_data::boson_star::{self, BosonStar, BosonStarData, Superposition};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::proca::{star as proca_star, ProcaField};
+use roemer_core::initial_data::boson_star::{self, BosonStar, BosonStarData, Superposition};
 use crate::point_matter_tests::models::{Scalar, Solitonic};
-use numerical_relativity::spacetime::matter::{MatterDerivs, MatterPoint, MaxwellCleaning, StressEnergy};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::spacetime::matter::{MatterDerivs, MatterPoint, MaxwellCleaning, StressEnergy};
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 const SOLITONIC: Potential = Potential::Solitonic { sigma0: 0.2 };
 const CLEANING: MaxwellCleaning = MaxwellCleaning::new(1.0);

@@ -4,7 +4,7 @@ use super::super::between::{in_a_step, Between, Count};
 use super::super::layout::{BoxAt, LevelPlan};
 use super::super::machine::{self, Machine};
 use super::*;
-use numerical_relativity::mesh::refinement_tree::Cube;
+use roemer_core::mesh::refinement_tree::Cube;
 
 /// A binary of `domain_decomposition_model.py`: 4 common levels of `points`³ from spacing h0, then boxes of `chain`³ round each hole.
 struct Run {
@@ -75,7 +75,7 @@ const LINKS: [(&str, [f64; 2]); 2] = [("15 GB/s", [40.0, 15.0]), ("2.5 Gb/s", [1
 /// Cards 1 / `speeds` times slower than the saved set's, with this between any two.
 fn machine_of(speeds: &[f64], link: [f64; 2]) -> Machine {
     let mut set = Machine::of_speeds(speeds).as_set();
-    set.links = vec![(numerical_relativity::run::machine::Between::Cards, link.map(Some))];
+    set.links = vec![(roemer_core::run::machine::Between::Cards, link.map(Some))];
     let names = vec![(0, "a card".to_string()); speeds.len()];
     Machine::complete(22, &names, &[machine::Layer::new("a test", set)]).unwrap()
 }

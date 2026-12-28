@@ -4,8 +4,8 @@
 //!     sigw_compare RUN.h5 A_ZETA second_order.csv verification/scalar-induced-gw/reference/fig_s2.csv
 //!
 //! The paper's realization is another one, so single shells differ by the sample variance, most at small k.
-use numerical_relativity::spacetime::cosmology::gw::{integrated, SpectrumBin};
-use numerical_relativity::run::output::RunOutput;
+use roemer_core::spacetime::cosmology::gw::{integrated, SpectrumBin};
+use roemer_core::run::output::RunOutput;
 
 const K_STAR: f64 = 20.0;
 

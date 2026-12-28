@@ -5,9 +5,9 @@
 //! stand still, or are known, so the results are judged by physics and not by recorded values. The bounds are two to five times what
 //! these coarse grids give.
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::run::runfile;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::run::runfile;
 use std::path::PathBuf;
 
 enum System {
@@ -29,8 +29,8 @@ fn run(system: System, name: &str, text: &str) -> RunOutput {
             let file = runfile::parse(text).unwrap();
             run_with(&file, name, &dir, &[], &RunOptions::default(), &mut log).unwrap()
         }
-        System::Harmonic => numerical_relativity::spacetime::gh::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
-        System::GaussBonnet => numerical_relativity::spacetime::sgb::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
+        System::Harmonic => roemer_core::spacetime::gh::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
+        System::GaussBonnet => roemer_core::spacetime::sgb::run::run(text, name, &dir, &[], None, &RunOptions::default(), &mut log).unwrap(),
     }
     let out = RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

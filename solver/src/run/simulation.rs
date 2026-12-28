@@ -2,8 +2,8 @@
 //! [`Observer`]s measuring it, and checkpoints for pausing and resuming.
 //!
 //! ```no_run
-//! use numerical_relativity::run::simulation::{CpuZ4c, Gauge, Integrator, Simulation};
-//! use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+//! use roemer_core::run::simulation::{CpuZ4c, Gauge, Integrator, Simulation};
+//! use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 //! let mut grid = Z4cGrid::new_with_maxwell(65, 0.2, Z4cBoundary::Sommerfeld);
 //! grid.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
 //! let evolver = CpuZ4c::new(grid, Gauge::default(), Integrator::Rk4, 0.1);

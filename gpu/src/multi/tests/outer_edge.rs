@@ -3,7 +3,7 @@
 //! stars too: `tests/outer_edge_on_the_card.rs`; two computers: `tests/golden_computers.rs`.)
 
 use super::*;
-use numerical_relativity::run::runfile::parse;
+use roemer_core::run::runfile::parse;
 
 /// GM3's tree, vacuum and Maxwell.
 #[test]

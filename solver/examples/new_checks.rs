@@ -3,12 +3,12 @@
 //!     new_checks laws NAME…                        # cold matter laws of Read et al. 2009: greatest mass, radius at 1.4 solar masses
 //!     new_checks gauge AMPLITUDE RHO T_END EVERY   # gauge wave, generalized harmonic, dissipation 0.1, gamma0 1: errors of g_xx
 //!     new_checks series FILE SERIES                # one series of a run's output, as CSV
-use numerical_relativity::hydro::{
+use roemer_core::hydro::{
     eos::{PiecewisePolytrope, LENGTH_UNIT_CGS},
     fluid3d::Tov,
 };
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::spacetime::gh::{
+use roemer_core::run::output::RunOutput;
+use roemer_core::spacetime::gh::{
     data::{GaugeWave, Spacetime},
     equations::G,
     testbeds::{initial_grid, GhTestbed},

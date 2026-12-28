@@ -1,10 +1,10 @@
-//! A star's step on one card: the list of [`numerical_relativity::mesh::step::matter`] carried out on the boxes of a [`GpuFluidTree`].
+//! A star's step on one card: the list of [`roemer_core::mesh::step::matter`] carried out on the boxes of a [`GpuFluidTree`].
 //! With RAM expansion a box's arrays are on the card from `Enter` to `Leave`; a child's and its parent's while the parent takes from the child.
 
 use super::*;
-use numerical_relativity::mesh::step::matter::{Matter, Neutrinos};
-use numerical_relativity::mesh::step::{BoxId, Op, Plan};
-use numerical_relativity::Error;
+use roemer_core::mesh::step::matter::{Matter, Neutrinos};
+use roemer_core::mesh::step::{BoxId, Op, Plan};
+use roemer_core::Error;
 
 /// Which boxes the arrays on the card belong to, with RAM expansion.
 #[derive(Default)]
@@ -27,7 +27,7 @@ impl GpuFluidTree {
     }
 
     /// The step of the coarsest box by `dt`, from the list.
-    pub(super) fn step_by_list(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    pub(super) fn step_by_list(&mut self, dt: f64) -> roemer_core::Result<()> {
         let (parents, matter) = self.facts();
         let mut slot = self.list.take();
         let plan = Plan::kept_matter(&mut slot, parents, matter);

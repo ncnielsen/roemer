@@ -1,9 +1,9 @@
 //! A horizon read on too coarse a grid, and one that keeps an expansion (`run::horizon_marks`): the log says it once per observer, the
 //! output counts the rows, also through a resume; `roemer check` says beforehand what it can.
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 
 /// A hole of mass 1 on three levels, the coarsest of `spacing`: at the start its horizon has the radius 0.5.

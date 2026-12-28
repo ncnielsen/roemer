@@ -45,7 +45,7 @@ hdf5-pure = "=0.48.0"
 [features]
 # The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_file), with the GPU
 # backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare
-# library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
+# library facade (`pub use roemer_core::*`) without the GPU crate and the cluster.
 default = ["cli", "cluster"]
 # as the core crate's (on with `cli`: the program uses them)
 internals = ["roemer-core/internals"]

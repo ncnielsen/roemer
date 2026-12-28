@@ -3,7 +3,7 @@
 #![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
 //! # Roemer
 //!
-//! Roemer is open numerical-relativity software in Rust; this crate, `roemer-core` (in code `numerical_relativity`), is its core (the
+//! Roemer is open numerical-relativity software in Rust; this crate, `roemer-core` (in code `roemer_core`), is its core (the
 //! facade crate `roemer` re-exports it). The name honours Ole Rømer, who first measured the speed of light.
 //!
 //! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (also CCZ4, Z4cc and BSSN; 1+log or
@@ -58,7 +58,7 @@
 //! ## The modules
 //!
 //! The crate is grouped into a few modules; [`prelude`] brings the common types
-//! into scope with one `use numerical_relativity::prelude::*;`.
+//! into scope with one `use roemer_core::prelude::*;`.
 //!
 //! | Module | What is in it |
 //! |---|---|

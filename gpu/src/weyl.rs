@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 /// The program; `slab`: for slabs of a grid that the host keeps.
 pub(crate) fn program(slab: bool) -> String {
     let define = if slab { "#define WEYL_SLAB\n" } else { "" };
-    format!("{define}{}\n{}", include_str!("weyl.cu"), numerical_relativity::spacetime::card::weyl_functions())
+    format!("{define}{}\n{}", include_str!("weyl.cu"), roemer_core::spacetime::card::weyl_functions())
 }
 
 /// Its two kernels, K_ij and then E_ij and B_ij, for one card; clones share what is compiled.

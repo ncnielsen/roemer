@@ -1,5 +1,5 @@
 //! The relativistic perfect fluid on the GPU: [`GpuFluid`] on a fixed spacetime
-//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, computationally equivalent to `numerical_relativity::hydro::fluid3d::Fluid3d`
+//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, computationally equivalent to `roemer_core::hydro::fluid3d::Fluid3d`
 //! and `FluidZ4c` (identical to the last bit; kernels in `fluid.cu`, written line by line from the Rust).
 //!
 //! The fluid's stress-energy (ρ, S_i, S_ij, S) is written into an array of its own before every right-hand side of the
@@ -7,10 +7,10 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuZ4c, Storage};
-use numerical_relativity::hydro::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
-use numerical_relativity::run::runner::StarStepper;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
-use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
+use roemer_core::hydro::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
+use roemer_core::run::runner::StarStepper;
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
+use roemer_core::spacetime::z4c_grid::Z4cGrid;
 
 /// The kernel source.
 pub(crate) const FLUID_SRC: &str = include_str!("fluid.cu");
@@ -203,8 +203,8 @@ pub struct GpuFluid {
 
 impl GpuFluid {
     /// The fluid `f` on the (fixed) metric of `grid`, the grid `f` was made on.
-    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> numerical_relativity::Result<Self> {
-        Self::new_s(f, grid).map_err(numerical_relativity::Error::device)
+    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> roemer_core::Result<Self> {
+        Self::new_s(f, grid).map_err(roemer_core::Error::device)
     }
 
     fn new_s(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String> {
@@ -216,8 +216,8 @@ impl GpuFluid {
     }
 
     /// One TVD RK3 step (Fluid3d::step).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
+        self.step_s(dt).map_err(roemer_core::Error::numerics)
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
@@ -225,8 +225,8 @@ impl GpuFluid {
     }
 
     /// (u, q), point-major, as `Fluid3d::u` and `Fluid3d::q`.
-    pub fn download(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
-        self.download_s().map_err(numerical_relativity::Error::device)
+    pub fn download(&self) -> roemer_core::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_s().map_err(roemer_core::Error::device)
     }
 
     fn download_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
@@ -247,8 +247,8 @@ pub struct GpuFluidZ4c {
 }
 
 impl GpuFluidZ4c {
-    pub fn new(fz: &FluidZ4c) -> numerical_relativity::Result<Self> {
-        Self::new_s(fz).map_err(numerical_relativity::Error::device)
+    pub fn new(fz: &FluidZ4c) -> roemer_core::Result<Self> {
+        Self::new_s(fz).map_err(roemer_core::Error::device)
     }
 
     fn new_s(fz: &FluidZ4c) -> Result<Self, String> {
@@ -267,8 +267,8 @@ impl GpuFluidZ4c {
     }
 
     /// One TVD RK3 step of both (FluidZ4c::step).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
+        self.step_s(dt).map_err(roemer_core::Error::numerics)
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
@@ -276,8 +276,8 @@ impl GpuFluidZ4c {
     }
 
     /// The fluid's (u, q), point-major.
-    pub fn download_fluid(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
-        self.download_fluid_s().map_err(numerical_relativity::Error::device)
+    pub fn download_fluid(&self) -> roemer_core::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_fluid_s().map_err(roemer_core::Error::device)
     }
 
     fn download_fluid_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
@@ -285,8 +285,8 @@ impl GpuFluidZ4c {
     }
 
     /// The Z4c state, point-major with the 22 Z4c fields per point (as `Z4cGrid::raw`).
-    pub fn download_z4c(&self) -> numerical_relativity::Result<Vec<f64>> {
-        self.download_z4c_s().map_err(numerical_relativity::Error::device)
+    pub fn download_z4c(&self) -> roemer_core::Result<Vec<f64>> {
+        self.download_z4c_s().map_err(roemer_core::Error::device)
     }
 
     fn download_z4c_s(&self) -> Result<Vec<f64>, String> {
@@ -306,9 +306,9 @@ struct Spacetime<'a> {
     eps_ko: f64,
 }
 
-/// One TVD RK3 step of a star on one grid: the list of [`numerical_relativity::mesh::step::matter`] for one box.
+/// One TVD RK3 step of a star on one grid: the list of [`roemer_core::mesh::step::matter`] for one box.
 fn step_by_list(core: &mut FluidCore, mut spacetime: Option<Spacetime>, dt: f64) -> Result<(), String> {
-    use numerical_relativity::mesh::step::{matter, Op, Plan};
+    use roemer_core::mesh::step::{matter, Op, Plan};
     let plan = Plan::of_matter(vec![vec![0]], matter::Matter { spacetime: spacetime.is_some(), ..Default::default() });
     let (s, flen) = (core.gpu.stream.clone(), 5 * core.npts());
     for op in plan.ops() {
@@ -371,10 +371,10 @@ pub(crate) fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarS
 }
 
 impl StarStepper for GpuFluid {
-    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         GpuFluid::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> roemer_core::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download()?;
         fz.fluid.excised = self.core.excised;
         Ok(())
@@ -388,10 +388,10 @@ impl StarStepper for GpuFluid {
 }
 
 impl StarStepper for GpuFluidZ4c {
-    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         GpuFluidZ4c::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> roemer_core::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download_fluid()?;
         fz.grid.raw_mut().copy_from_slice(&self.download_z4c()?);
         // the fluid's metric follows the grid, as after a processor step
@@ -409,12 +409,12 @@ impl StarStepper for GpuFluidZ4c {
 
 #[cfg(test)]
 mod tests {
-    use numerical_relativity::hydro::fluid_options::FluidOptions;
+    use roemer_core::hydro::fluid_options::FluidOptions;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::hydro::eos::GammaLaw;
-    use numerical_relativity::hydro::fluid3d::Tov;
-    use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
+    use roemer_core::hydro::eos::GammaLaw;
+    use roemer_core::hydro::fluid3d::Tov;
+    use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 
     /// The standard star (K = 100, Γ = 2, ρ_c = 1.28e-3) on a coarse grid that holds it.
     fn star(n: usize, h: f64) -> (Z4cGrid, Fluid3d) {
@@ -541,11 +541,11 @@ mod tests {
 pub(crate) mod scheme_tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::hydro::eos::GammaLaw;
-    use numerical_relativity::hydro::fluid_options::FluidOptions;
-    use numerical_relativity::hydro::fluid3d::Tov;
-    use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-    use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
+    use roemer_core::hydro::eos::GammaLaw;
+    use roemer_core::hydro::fluid_options::FluidOptions;
+    use roemer_core::hydro::fluid3d::Tov;
+    use roemer_core::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 
     fn count_diff(a: &[[f64; 5]], b: &[[f64; 5]]) -> usize {
         a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
@@ -648,8 +648,8 @@ pub(crate) mod scheme_tests {
 #[cfg(test)]
 mod run_file_tests {
     use crate::gpu_available;
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
 
     /// GF3: a star run file with `[device] kind = "gpu"` writes series computationally equivalent to the processor's,
     /// coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
@@ -705,8 +705,8 @@ integrate_every_steps = 3
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
             let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true").replace("[gauge]\neta = 2.0\n", "").replace("[evolution.damping]\nkappa1 = 0.02\n", "") } else { text.to_string() };
-            let cpu_rf = numerical_relativity::run::runfile::parse(&t).unwrap();
-            let gpu_rf = numerical_relativity::run::runfile::parse(&t.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+            let cpu_rf = roemer_core::run::runfile::parse(&t).unwrap();
+            let gpu_rf = roemer_core::run::runfile::parse(&t.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
             let opts = crate::gpu_options();
             let (dc, dg, dr) = (base.join(format!("cpu{cowling}")), base.join(format!("gpu{cowling}")), base.join(format!("resume{cowling}")));
             run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

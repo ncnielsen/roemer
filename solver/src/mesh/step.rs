@@ -6,7 +6,7 @@
 //! which something is missing, comes twice, or is out of order or for the wrong time. `execute` carries it out on the processor for
 //! whatever implements `Boxes`: the vacuum systems of Z4c, CCZ4 and BSSN, those of the generalized harmonic code, and a universe. A star goes
 //! through its list in [`crate::hydro::fluid_tree`] and [`crate::hydro::fluid3d`]. A card goes through the same lists with its own kernels
-//! (`step.rs` and `fluid_tree.rs` of `numerical-relativity-gpu`).
+//! (`step.rs` and `fluid_tree.rs` of `roemer-gpu`).
 //!
 //! The scheme: a box takes two steps per step of its parent. Its band is filled from the parent at every stage, between the parent's values
 //! before and after the parent's step (and those one step earlier, once there are any). When it has caught up, the parent takes its values

@@ -276,5 +276,5 @@ pub trait CosmoStepper {
     }
 }
 
-/// Makes a [`CosmoStepper`] for an evolver (`roemer`: `numerical_relativity_gpu::cosmology::cosmo_stepper`).
+/// Makes a [`CosmoStepper`] for an evolver (`roemer`: `roemer_gpu::cosmology::cosmo_stepper`).
 pub type CosmoStepperFactory = fn(&CosmoEvolver) -> Result<Box<dyn CosmoStepper>, String>;

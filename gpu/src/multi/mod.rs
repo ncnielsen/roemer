@@ -57,7 +57,7 @@ use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
 use crate::refine_tree::of_order;
 use crate::stages::Stages;
 use crate::{Gpu, NamedKernels};
-use numerical_relativity::mesh::join::JoinOrder;
+use roemer_core::mesh::join::JoinOrder;
 use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {

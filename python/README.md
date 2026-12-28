@@ -91,7 +91,7 @@ The whole Python interface: [Python](https://numericalsolution.com/docs/python.h
 - [Research](https://numericalsolution.com/research.html): research projects done with Roemer
 - Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
 
-This package is also published as [`roemer`](https://pypi.org/project/roemer/) (`pip install roemer`); `import roemer`
-and `import numerical_relativity` are the same module.
+If the package `numerical-relativity` is installed too, run `pip uninstall numerical-relativity` and then
+`pip install --force-reinstall --no-deps roemer`: both hold the folder `roemer`.
 
 The name honours Ole Rømer, who showed in 1676 that light takes time to travel.

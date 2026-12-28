@@ -1,4 +1,4 @@
-// The M1 neutrino transport on the GPU (roadmap 0.10): the device functions and kernels of numerical_relativity::m1,
+// The M1 neutrino transport on the GPU (roadmap 0.10): the device functions and kernels of roemer_core::m1,
 // written line by line from the Rust so that every value equals the processor's bit for bit (no contraction: fmad
 // off; sums from +0.0 where the Rust starts them at 0.0; f64::min/max as fmin/fmax). The constants come from the host
 // (M1::params: the leakage's LK_ values, then M1_ below, the array `prm`); the rates are leakage.cu's lk_rates.

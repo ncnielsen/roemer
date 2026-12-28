@@ -2,12 +2,12 @@
 //! the entries, a matter model as functions of a point ([`PointMatter`]), and the software's [`Result`]. `Result` takes the place of the standard library's: write
 //! `std::result::Result` for that one.
 
-pub use numerical_relativity::mesh::refinement_tree::RefinedTree;
-pub use numerical_relativity::run::extension::Extension;
-pub use numerical_relativity::run::registry::{
+pub use roemer_core::mesh::refinement_tree::RefinedTree;
+pub use roemer_core::run::extension::Extension;
+pub use roemer_core::run::registry::{
     number, toml, BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, MatterEntry, ObserverArgs, ObserverEntry, Physics, Registry, SectionEntry, Start, SystemKind,
 };
-pub use numerical_relativity::run::runfile::RunFile;
-pub use numerical_relativity::run::{ObserveCx, Observer, SystemView};
-pub use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Near, PointMatter, Real, StressEnergy};
-pub use numerical_relativity::{Error, Result};
+pub use roemer_core::run::runfile::RunFile;
+pub use roemer_core::run::{ObserveCx, Observer, SystemView};
+pub use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Near, PointMatter, Real, StressEnergy};
+pub use roemer_core::{Error, Result};

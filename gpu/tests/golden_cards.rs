@@ -9,11 +9,11 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
-use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::run::runner::{run_with, Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::run::runfile::parse;
+use roemer_core::mesh::refinement_tree::{FollowTarget, RefinedTree};
+use roemer_core::run::runfile::RunFile;
+use roemer_core::run::runner::{run_with, Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use roemer_core::spacetime::z4c::Z4cParams;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -39,7 +39,7 @@ fn run_from(name: &str, out: &Path, device: &str, stop: Option<usize>, branch: O
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let mut opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+        let mut opts = roemer_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
         opts.branch_from = branch;
         match run_with(&rf, name, out, &[], &opts, |l| log.push(l.to_string())) {
             Ok(()) => "completed".to_string(),
@@ -62,7 +62,7 @@ fn two_alike() -> String {
 
 /// Whether the machine has `n` cards.
 fn present(n: usize) -> bool {
-    let has = numerical_relativity_gpu::device::card_count();
+    let has = roemer_gpu::device::card_count();
     if has < n {
         println!("skipped: {has} of {n} cards");
     }
@@ -228,7 +228,7 @@ fn a_processors_checkpoint_on_two_cards() {
 /// S5-d: more cards than there are, or one that is not there: an error that says how many there are, and no run.
 #[test]
 fn too_few_cards_is_an_error() {
-    let has = numerical_relativity_gpu::device::card_count();
+    let has = roemer_gpu::device::card_count();
     let dir = scratch("cards_too_few");
     // (on a machine without a card, the first one is already one that is not there)
     let missing = [format!("{}", has + 1), if has == 0 { "[0]".into() } else { format!("[0, {has}]") }];
@@ -245,7 +245,7 @@ fn too_few_cards_is_an_error() {
 #[cfg(feature = "emulate")]
 #[test]
 fn too_little_memory_is_an_error() {
-    use numerical_relativity_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
+    use roemer_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
     let dir = scratch("cards_memory");
     let given = two_alike();
     reset_device_peak();
@@ -289,7 +289,7 @@ fn refused_in_blocks(result: &str) -> usize {
 #[cfg(feature = "emulate")]
 #[test]
 fn memory_is_asked_before_the_initial_data() {
-    use numerical_relativity_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
+    use roemer_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
     let dir = scratch("cards_before");
     let one = "kind = \"gpu\"".to_string();
     let with = |name: &str, device: &str, most: u64| {
@@ -329,7 +329,7 @@ fn memory_is_asked_before_the_initial_data() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-type Res<T> = numerical_relativity::Result<T>;
+type Res<T> = roemer_core::Result<T>;
 
 /// The steppers of `[device] gpus`, and what the run asks of them.
 #[derive(Clone, Debug, Default)]
@@ -338,14 +338,14 @@ struct Watched(Arc<Mutex<Vec<&'static str>>>);
 struct WatchedTree(Box<dyn RefinedStepper>, Watched);
 
 impl Backend for Watched {
-    fn star(&self, _: &numerical_relativity::hydro::fluid3d::FluidZ4c, _: &RunFile) -> Res<Box<dyn StarStepper>> {
+    fn star(&self, _: &roemer_core::hydro::fluid3d::FluidZ4c, _: &RunFile) -> Res<Box<dyn StarStepper>> {
         unreachable!()
     }
-    fn fluid_tree(&self, _: &numerical_relativity::hydro::fluid_tree::FluidTree, _: &RunFile) -> Res<Box<dyn RefinedFluidStepper>> {
+    fn fluid_tree(&self, _: &roemer_core::hydro::fluid_tree::FluidTree, _: &RunFile) -> Res<Box<dyn RefinedFluidStepper>> {
         unreachable!()
     }
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Res<Box<dyn RefinedStepper>> {
-        Ok(Box::new(WatchedTree(numerical_relativity_gpu::multi::run::stepper(r, rf)?, self.clone())))
+        Ok(Box::new(WatchedTree(roemer_gpu::multi::run::stepper(r, rf)?, self.clone())))
     }
 }
 
@@ -395,7 +395,7 @@ fn time_histories_only_for_checkpoints() {
     let (name, dir, seen) = ("fx_vacuum", scratch("cards_watched"), Watched::default());
     let text = text_on(&the_case(name), &cards(2));
     for (stop, histories) in [(Some(2), 1), (None, 0)] {
-        let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9).stop_after_steps(stop);
+        let opts = roemer_core::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9).stop_after_steps(stop);
         run_with(&parse(&text).unwrap(), name, &dir, &[], &opts, |_| ()).unwrap();
         let asked = std::mem::take(&mut *seen.0.lock().unwrap());
         println!("{asked:?}");
@@ -413,8 +413,8 @@ fn time_histories_only_for_checkpoints() {
 /// on all cards together.
 #[test]
 fn layout_b_fits_in_40_gb() {
-    use numerical_relativity::run::registry::Registry;
-    use numerical_relativity_gpu::multi::{memory, run::plan};
+    use roemer_core::run::registry::Registry;
+    use roemer_gpu::multi::{memory, run::plan};
     let hole = |x: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
     let rf = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfirst_level = 5\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n", hole(-3.257), hole(3.257))).unwrap();
     let mut layouts = Registry::builtin().box_layouts(&rf).unwrap();
@@ -543,7 +543,7 @@ plane = "xy"
 /// Run `text` in `out` with this `[device]` table until it ends or reaches step `stop`; the log.
 fn run_text(text: &str, out: &Path, device: &str, stop: Option<usize>) -> Vec<String> {
     let mut log = Vec::new();
-    let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+    let opts = roemer_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
     run_with(&parse(&format!("{text}\n[device]\n{device}\n")).unwrap(), "star", out, &[], &opts, |l| log.push(l.to_string())).unwrap();
     log
 }
@@ -614,7 +614,7 @@ fn boxes_follow_a_boson_star_on_two_cards() {
     let seen = Watched::default();
     let dir = scratch("cards_star_watched");
     let rf = parse(&format!("{FOLLOWED}\n[device]\n{}\n", in_blocks(2, Some(8)))).unwrap();
-    let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9);
+    let opts = roemer_core::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9);
     run_with(&rf, "star", &dir, &[], &opts, |_| ()).unwrap();
     assert_eq!(digest_dir(&dir, "star", "completed").output, expected, "2 cards");
     let _ = std::fs::remove_dir_all(&dir);
@@ -629,8 +629,8 @@ fn boxes_follow_a_boson_star_on_two_cards() {
 /// values in it.
 #[test]
 fn check_counts_the_stars_field() {
-    use numerical_relativity::run::registry::Registry;
-    use numerical_relativity_gpu::multi::{memory, run::{check, plan}};
+    use roemer_core::run::registry::Registry;
+    use roemer_gpu::multi::{memory, run::{check, plan}};
     let rf = parse(&format!("{BOSON}\n[device]\n{}\n", two_alike())).unwrap();
     let lines = check(&rf, Registry::builtin()).unwrap();
     let line = lines.iter().find(|l| l.contains("blocks (on each card)")).unwrap();
@@ -641,7 +641,7 @@ fn check_counts_the_stars_field() {
     // and it is what the run holds
     #[cfg(feature = "emulate")]
     {
-        use numerical_relativity_gpu::device::{card_bytes, reset_device_peak};
+        use roemer_gpu::device::{card_bytes, reset_device_peak};
         let dir = scratch("cards_star_memory");
         reset_device_peak();
         run_text(BOSON, &dir, &two_alike(), Some(2));

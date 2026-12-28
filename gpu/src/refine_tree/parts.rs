@@ -3,7 +3,7 @@
 use super::*;
 use crate::multi::parts::Clock;
 use crate::step::carry_out;
-use numerical_relativity::mesh::step::Op;
+use roemer_core::mesh::step::Op;
 
 /// `GpuRefinedTree::step`, each operation of its list timed; what joins two levels counts for the finer one.
 pub(crate) fn one_card_step(t: &mut GpuRefinedTree, clock: &mut Clock, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String> {

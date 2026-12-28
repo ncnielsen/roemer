@@ -10,10 +10,10 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::runner::RunOptions;
+use roemer_core::run::runner::RunOptions;
 
 fn gpu_options() -> RunOptions {
-    numerical_relativity_gpu::gpu_options()
+    roemer_gpu::gpu_options()
 }
 
 fn the_case(name: &str) -> Case {
@@ -21,7 +21,7 @@ fn the_case(name: &str) -> Case {
 }
 
 fn straight(name: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} on the GPU skipped: no GPU device");
         return;
     }
@@ -46,7 +46,7 @@ fn straight(name: &str) {
 
 /// The case stopped before step `step` on the processor, continued on the GPU.
 fn continued(name: &str, step: usize) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} continued on the GPU skipped: no GPU device");
         return;
     }
@@ -91,7 +91,7 @@ fn a_branch_from_the_processor() {
 
 /// `[checkpoint] keep_last` on the GPU: a run kept at t1 and continued equals the run straight through.
 fn keep_last(name: &str, t_end: &str, t1: &str) {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("{name} keep_last on the GPU skipped: no GPU device");
         return;
     }

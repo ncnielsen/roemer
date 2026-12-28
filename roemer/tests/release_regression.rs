@@ -13,8 +13,8 @@
 //! ```
 //!
 //! `benchmarks/regression/run.sh` runs it on the GPU machine and keeps the log. The quantities are computed from
-//! the HDF5 output with the code paths of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`,
-//! `numerical_relativity::cce::cli::run` is `roemer cce`). The test that is not ignored, `plumbing_on_a_tiny_cpu_run`,
+//! the HDF5 output with the code paths of the tools (`roemer_core::analysis::waveforms::analyse` is `roemer waves`,
+//! `roemer_core::cce::cli::run` is `roemer cce`). The test that is not ignored, `plumbing_on_a_tiny_cpu_run`,
 //! proves the running, measuring, comparing and recording on a run of a few steps on the processor; the other tests
 //! that are not ignored check the measures one by one.
 //!
@@ -22,7 +22,7 @@
 //! quantities compare with the paper's number within the pass mark agreed before the comparison (the reference is the
 //! paper's value, the tolerance the mark), others pin the judged run's own numbers.
 #![cfg(feature = "cli")]
-use numerical_relativity::run::output::RunOutput;
+use roemer_core::run::output::RunOutput;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -100,19 +100,19 @@ fn parse_reference(text: &str) -> Result<Vec<Case>, String> {
 /// A run file of one of the kinds `roemer run` reads (the common reader's, the generalized harmonic formulation, or
 /// scalar–Gauss–Bonnet gravity), parsed.
 enum RunKind {
-    Main(Box<numerical_relativity::run::runfile::RunFile>),
+    Main(Box<roemer_core::run::runfile::RunFile>),
     Gh(String),
     Sgb(String),
 }
 
 impl RunKind {
     fn of(text: &str) -> Result<RunKind, String> {
-        if numerical_relativity::spacetime::gh::runfile::is_gh(text) {
-            Ok(RunKind::Gh(numerical_relativity::spacetime::gh::runfile::parse(text)?.device))
-        } else if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) {
-            Ok(RunKind::Sgb(numerical_relativity::spacetime::sgb::runfile::parse(text)?.device))
+        if roemer_core::spacetime::gh::runfile::is_gh(text) {
+            Ok(RunKind::Gh(roemer_core::spacetime::gh::runfile::parse(text)?.device))
+        } else if roemer_core::spacetime::sgb::runfile::is_sgb(text) {
+            Ok(RunKind::Sgb(roemer_core::spacetime::sgb::runfile::parse(text)?.device))
         } else {
-            Ok(RunKind::Main(Box::new(numerical_relativity::run::runfile::parse(text).map_err(|e| e.to_string())?)))
+            Ok(RunKind::Main(Box::new(roemer_core::run::runfile::parse(text).map_err(|e| e.to_string())?)))
         }
     }
 
@@ -182,7 +182,7 @@ fn source<'o>(o: &'o RunOutput, q: &Quantity, cx: &'o mut Cx) -> Result<&'o RunO
             let out = cx.work.join(format!("cce_{series}_{}.h5", cx.cce.len()));
             let mut args = vec![h5.display().to_string(), "--series".into(), series.to_string(), "--out".into(), out.display().to_string()];
             args.extend(extra.iter().cloned());
-            numerical_relativity::cce::cli::run(&args).map_err(|e| format!("roemer cce {}: {e}", args.join(" ")))?;
+            roemer_core::cce::cli::run(&args).map_err(|e| format!("roemer cce {}: {e}", args.join(" ")))?;
             RunOutput::read(&out).map_err(|e| e.to_string())
         })();
         cx.cce.insert(key.clone(), made);
@@ -397,7 +397,7 @@ fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
             if let Some(t) = t_max {
                 sr.rows.retain(|r| r[0] <= t + 1e-9);
             }
-            let a = numerical_relativity::analysis::waveforms::analyse(&sr, numerical_relativity::analysis::psi4::Psi4Vectors::of(o)?, f("mass")?, order, None)?;
+            let a = roemer_core::analysis::waveforms::analyse(&sr, roemer_core::analysis::psi4::Psi4Vectors::of(o)?, f("mass")?, order, None)?;
             let x = a.extrapolated.ok_or(format!("{}: no extrapolation of order {order} from {} radii; {}", q.name, a.radii.len(), a.notes.join("; ")))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
         }
@@ -699,7 +699,7 @@ fn release_regression() {
     let outputs: Vec<PathBuf> = std::env::var("NR_REGRESSION_OUTPUTS").map(|v| std::env::split_paths(&v).map(|p| base.join(p)).collect()).unwrap_or_default();
     if outputs.is_empty() && cases.iter().any(|c| c.gpu) {
         assert!(
-            numerical_relativity_gpu::gpu_available(),
+            roemer_gpu::gpu_available(),
             "the release integration test runs its cases on the GPU, and no GPU device can be opened here (build with the backend of this machine; run it on the RTX 4090)"
         );
     }
@@ -790,7 +790,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
     // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
-    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).unwrap(), 1.0, 1, None).unwrap();
+    let a = roemer_core::analysis::waveforms::analyse(o.series("waves").unwrap(), roemer_core::analysis::psi4::Psi4Vectors::of(&o).unwrap(), 1.0, 1, None).unwrap();
     assert_eq!(v("e_rad"), a.extrapolated.as_ref().unwrap().e_rad);
     assert_eq!(v("j_rad"), a.extrapolated.as_ref().unwrap().j_z);
     let e = verdict(&rows, &ref_path, false).unwrap_err();

@@ -9,7 +9,7 @@ use super::stage::Equations;
 use super::step::Op;
 use super::BlockedTree;
 use crate::GpuRefinedTree;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c::Z4cParams;
 use std::time::Instant;
 
 /// One part of the steps of one level: its seconds and how often it was done.
@@ -144,7 +144,7 @@ pub(super) mod tests {
     use super::super::*;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::mesh::refinement_tree::RefinedTree;
+    use roemer_core::mesh::refinement_tree::RefinedTree;
 
     impl Clock {
         /// The parts of all levels together.

@@ -64,7 +64,7 @@ fn counted(name: &str, start: &FluidTree, dt: f64, copy: impl Fn() -> FluidTree)
             found[l][i].push(launch);
         }
     }
-    let above = |f: &numerical_relativity::hydro::fluid_cells::CellFluid, p: usize| f.q[p][0] > 1.000001 * f.rho_atm;
+    let above = |f: &roemer_core::hydro::fluid_cells::CellFluid, p: usize| f.q[p][0] > 1.000001 * f.rho_atm;
     let matter = after.fluids.iter().map(|l| l.iter().map(|f| (0..f.nc.pow(3)).map(|p| above(f, p)).collect()).collect()).collect();
     Counted { name: name.into(), boxes, launches: found, matter }
 }

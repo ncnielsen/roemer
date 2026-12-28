@@ -27,10 +27,10 @@ On 25 December 2026 the public history of this repository was replaced. It now b
 
 | Folder | Contents |
 |---|---|
-| `solver/` | crate `roemer-core` (in Rust code: `numerical_relativity`) |
-| `gpu/` | crate `roemer-gpu` |
+| `solver/` | crate `roemer-core` (in Rust code: `roemer_core`) |
+| `gpu/` | crate `roemer-gpu` (in Rust code: `roemer_gpu`) |
 | `roemer/` | crate `roemer`: the program `roemer` (`cargo install roemer`) and a facade of the core |
-| `python/` | the Python package `numerical-relativity` (`import roemer`) |
+| `python/` | the Python package `roemer` (`import roemer`) |
 | `research/` | research projects, one folder each ([`research/README.md`](https://github.com/ncnielsen/roemer/blob/main/research/README.md)) |
 | `verification/` | reproductions of published papers, one folder each ([`verification/README.md`](https://github.com/ncnielsen/roemer/blob/main/verification/README.md)) |
 | `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/roemer/blob/main/benchmarks/README.md)) |

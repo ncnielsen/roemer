@@ -2,9 +2,9 @@
 //! both are computationally equivalent (identical to the last bit). Two punctures (Brill–Lindquist, separation 2) on nested cubes.
 //!
 //!     cargo run --release -p roemer-gpu --example refined_speed -- [n] [levels] [steps] [cpu|gpu|both]
-use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity_gpu::GpuRefined;
+use roemer_core::mesh::refinement::{nested_cubes, Refined};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_gpu::GpuRefined;
 
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -12,7 +12,7 @@ fn main() -> Result<(), String> {
     let (n, nl, steps) = (num(0, 65), num(1, 4), num(2, 4));
     let mode = a.get(3).map(String::as_str).unwrap_or("both");
     let h0 = 16.0 / (n - 1) as f64; // coarse half-width 8
-    use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
+    use roemer_core::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
     // the punctures between grid points of every level
     let hf = h0 / (1u64 << (nl - 1)) as f64;
     let (p1, p2) = (staggered([0.0, 0.0, 1.0], hf), staggered([0.0, 0.0, -1.0], hf));

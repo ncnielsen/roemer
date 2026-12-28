@@ -5,11 +5,11 @@
 //!
 //!     cargo run --release -p roemer-core --example tov_oscillation -- \
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
-use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
-use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z_ALPHA};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity::hydro::fluid_options::FluidOptions;
+use roemer_core::hydro::eos::GammaLaw;
+use roemer_core::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
+use roemer_core::spacetime::z4c::{Formulation, Z4cParams, Z_ALPHA};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::hydro::fluid_options::FluidOptions;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -1,5 +1,5 @@
 //! Mesh refinement with several boxes per level on the GPU: [`GpuRefinedTree`] evolves a
-//! `numerical_relativity::mesh::refinement_tree::RefinedTree` on the graphics card, computationally equivalent to the processor
+//! `roemer_core::mesh::refinement_tree::RefinedTree` on the graphics card, computationally equivalent to the processor
 //! (identical to the last bit), with the kernels of [`crate::refine`].
 //!
 //! Every box is a [`GpuZ4c`] on one stream sharing the compiled Z4c kernels; the steps are those of
@@ -21,13 +21,13 @@ use crate::cosmology::GpuPeriodic;
 use crate::refine::{band_points, REFINE_SRC};
 use crate::step::{execute, fused, CardBoxes};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
-use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
-use numerical_relativity::mesh::step::{BoxId, Plan};
-use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::place;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::mesh::refinement::RESTRICT_MARGIN;
+use roemer_core::mesh::step::{BoxId, Plan};
+use roemer_core::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::place;
+use roemer_core::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
 
@@ -40,7 +40,7 @@ fn err(e: device::DriverError) -> String {
 /// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
 pub(crate) fn one_matter(r: &RefinedTree) -> Result<(), String> {
     let root = crate::grid_source(&r.levels[0][0].grid)?;
-    let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
+    let name = |g: &roemer_core::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
     for (l, boxes) in r.levels.iter().enumerate() {
         for (i, b) in boxes.iter().enumerate() {
             if crate::grid_source(&b.grid).ok().as_ref() != Some(&root) || b.grid.matter().is_some() != r.levels[0][0].grid.matter().is_some() {
@@ -81,8 +81,8 @@ pub struct GpuRefinedTree {
 impl GpuRefinedTree {
     /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a matter model on its boxes, as
     /// [`GpuZ4c::for_grid`] takes it.
-    pub fn new(r: &RefinedTree) -> numerical_relativity::Result<Self> {
-        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    pub fn new(r: &RefinedTree) -> roemer_core::Result<Self> {
+        Self::new_s(r).map_err(roemer_core::Error::device)
     }
 
     fn new_s(r: &RefinedTree) -> Result<Self, String> {
@@ -124,8 +124,8 @@ impl GpuRefinedTree {
 
     /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
     /// it changed); the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
-        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    pub fn upload_from(&mut self, r: &RefinedTree) -> roemer_core::Result<()> {
+        self.upload_from_s(r).map_err(roemer_core::Error::device)
     }
 
     fn upload_from_s(&mut self, r: &RefinedTree) -> Result<(), String> {
@@ -213,8 +213,8 @@ impl GpuRefinedTree {
     /// equivalent to it. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
     /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
     /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
-    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
-        self.follow_s(r, from, target).map_err(numerical_relativity::Error::device)
+    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> roemer_core::Result<bool> {
+        self.follow_s(r, from, target).map_err(roemer_core::Error::device)
     }
 
     fn follow_s(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
@@ -269,8 +269,8 @@ impl GpuRefinedTree {
     }
 
     /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
-    pub fn download_into(&self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
-        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    pub fn download_into(&self, r: &mut RefinedTree) -> roemer_core::Result<()> {
+        self.download_into_s(r).map_err(roemer_core::Error::device)
     }
 
     fn download_into_s(&self, r: &mut RefinedTree) -> Result<(), String> {
@@ -304,8 +304,8 @@ impl GpuRefinedTree {
     }
 
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
-        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(roemer_core::Error::device)
     }
 
     fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
@@ -460,20 +460,20 @@ pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3],
 }
 
 impl RefinedStepper for GpuRefinedTree {
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
         GpuRefinedTree::step(self, dt, params, eps_ko).map_err(Into::into)
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         GpuRefinedTree::download_into(self, r).map_err(Into::into)
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> roemer_core::Result<()> {
         for (i, b) in self.levels[l].iter().enumerate() {
             b.z.download_state(r.levels[l][i].grid.raw_mut())?;
         }
         Ok(())
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
-        use numerical_relativity::spacetime::z4c::Z_BETA;
+    fn download_shift(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
+        use roemer_core::spacetime::z4c::Z_BETA;
         for (l, level) in self.levels.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
                 let z = &b.z;
@@ -490,10 +490,10 @@ impl RefinedStepper for GpuRefinedTree {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, r: &RefinedTree) -> roemer_core::Result<()> {
         GpuRefinedTree::upload_from(self, r).map_err(Into::into)
     }
-    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> roemer_core::Result<bool> {
         GpuRefinedTree::follow(self, r, from, target).map_err(Into::into)
     }
 }
@@ -501,7 +501,7 @@ impl RefinedStepper for GpuRefinedTree {
 /// The GPU stepper of the run-file runner (`[device] kind = "gpu"` for punctures and flat runs, with
 /// one box per level or chains of boxes; [`crate::GpuBackend`]); one periodic grid through [`PeriodicTree`].
 pub(crate) fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
-    if r.levels[0][0].grid.boundary() == numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic {
+    if r.levels[0][0].grid.boundary() == roemer_core::spacetime::z4c_grid::Z4cBoundary::Periodic {
         return Ok(Box::new(PeriodicTree::new(r)?));
     }
     Ok(Box::new(GpuRefinedTree::new(r)?))
@@ -524,26 +524,26 @@ impl PeriodicTree {
 }
 
 impl RefinedStepper for PeriodicTree {
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
         self.g.set_params(*params, eps_ko);
         self.g.step(dt, self.t)?;
         self.t += dt;
         Ok(())
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         self.download_level(0, r)?;
         r.set_older(0, 0, None);
         r.t = self.t;
         Ok(())
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> roemer_core::Result<()> {
         self.g.download(r.levels[l][0].grid.raw_mut()).map_err(Into::into)
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_shift(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         // (the whole state: one small grid)
         self.download_level(0, r)
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, r: &RefinedTree) -> roemer_core::Result<()> {
         self.g.upload(r.levels[0][0].grid.raw())?;
         self.t = r.t;
         Ok(())
@@ -554,7 +554,7 @@ impl RefinedStepper for PeriodicTree {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let r2a = (x[0] + 4.8) * (x[0] + 4.8) + x[1] * x[1] + x[2] * x[2];
@@ -702,7 +702,7 @@ mod tests {
     /// and every box and time history is computationally equivalent to the processor tree's after every step.
     #[test]
     fn gpu_adaptive_regrid_matches_cpu() {
-        use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
+        use roemer_core::mesh::refinement_tree::{RefineCriterion, RegridSettings};
         if !gpu_available() {
             println!("GR7 skipped: no GPU device");
             return;
@@ -806,7 +806,7 @@ mod tests {
             println!("GR11 skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::Maxwell));
+        tree_with_light_matches_cpu(std::sync::Arc::new(roemer_core::spacetime::matter::Maxwell));
     }
 
     /// GR11 with Maxwell plus divergence cleaning (S4's `MaxwellCleaning`, eight fields: with kernels of its own).
@@ -816,11 +816,11 @@ mod tests {
             println!("GR11 (cleaning) skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning::new(1.0)));
+        tree_with_light_matches_cpu(std::sync::Arc::new(roemer_core::spacetime::matter::MaxwellCleaning::new(1.0)));
     }
 
-    fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::spacetime::matter::Matter>) {
-        use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
+    fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn roemer_core::spacetime::matter::Matter>) {
+        use roemer_core::mesh::refinement_tree::{RefineCriterion, RegridSettings};
         let params = Z4cParams::default();
         let em = |x: [f64; 3]| {
             let g = 1e-2 * (-((x[0] - 1.0) * (x[0] - 1.0) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
@@ -868,7 +868,7 @@ mod tests {
                 regrids += a.changed as usize;
             }
             gpu.download_into(&mut mirror).unwrap();
-            let st = numerical_relativity::spacetime::z4c::Z4C_FIELDS + m.field_names().len();
+            let st = roemer_core::spacetime::z4c::Z4C_FIELDS + m.field_names().len();
             assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == st * n.grid.n().pow(3)));
             let (diff, total) = differing(&cpu, &mirror);
             assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
@@ -886,7 +886,7 @@ mod tests {
             println!("GR10 skipped: no GPU device");
             return;
         }
-        let params = Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Bssn);
+        let params = Z4cParams::default().with_formulation(roemer_core::spacetime::z4c::Formulation::Bssn);
         let mut cpu = two_chains();
         let mut mirror = two_chains();
         let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
@@ -956,7 +956,7 @@ mod tests {
             println!("GR12 skipped: no GPU device");
             return;
         }
-        for formulation in [numerical_relativity::spacetime::z4c::Formulation::Z4c, numerical_relativity::spacetime::z4c::Formulation::Ccz4] {
+        for formulation in [roemer_core::spacetime::z4c::Formulation::Z4c, roemer_core::spacetime::z4c::Formulation::Ccz4] {
             let off = Z4cParams::default().with_formulation(formulation).with_damping(0.5, 0.0);
             let params = off.with_damping_divided_by_lapse(true);
             let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
@@ -982,7 +982,7 @@ mod tests {
             println!("GR13 skipped: no GPU device");
             return;
         }
-        let params = Z4cParams::default().with_ricci_gamma(numerical_relativity::spacetime::z4c::RicciGamma::FromMetric);
+        let params = Z4cParams::default().with_ricci_gamma(roemer_core::spacetime::z4c::RicciGamma::FromMetric);
         let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
         let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
         for step in 0..8 {

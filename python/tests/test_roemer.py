@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import numerical_relativity as nr
+import roemer as nr
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -84,7 +84,7 @@ def test_run_and_load(tmp_path, caplog):
     assert res["fluid"] is fl
     assert "fluid: 5 samples" in repr(res)
     # running again: the run is complete, its output is rewritten from the same run file; logging by default
-    with caplog.at_level(logging.INFO, logger="numerical_relativity"):
+    with caplog.at_level(logging.INFO, logger="roemer"):
         nr.run(f, out=tmp_path / "again")
     assert any("completed" in r.getMessage() for r in caplog.records)
     np.testing.assert_array_equal(nr.load(tmp_path / "again" / "star.h5").series["fluid"]["rho_c"], fl["rho_c"])

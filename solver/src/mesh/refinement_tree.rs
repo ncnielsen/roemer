@@ -411,8 +411,8 @@ impl RefinedTree {
     /// place where `start` alone would take it. None if that place lies outside every box.
     ///
     /// ```no_run
-    /// # fn go(tree: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, mut x: [f64; 3], dt: f64) -> Option<()> {
-    /// # let params = numerical_relativity::spacetime::z4c::Z4cParams::default();
+    /// # fn go(tree: &mut roemer_core::mesh::refinement_tree::RefinedTree, mut x: [f64; 3], dt: f64) -> Option<()> {
+    /// # let params = roemer_core::spacetime::z4c::Z4cParams::default();
     /// let start = tree.shift_at(x)?;
     /// tree.step(dt, &params, 0.1);
     /// x = tree.track_from(x, start, dt)?;

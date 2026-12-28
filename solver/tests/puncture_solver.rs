@@ -7,10 +7,10 @@
 mod equality;
 
 use equality::{checkpoint_path, scratch, NAME};
-use numerical_relativity::initial_data::punctures::BowenYork;
-use numerical_relativity::initial_data::two_punctures::{SpectralResolution, TwoPunctures};
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, run_with, RunOptions};
+use roemer_core::initial_data::punctures::BowenYork;
+use roemer_core::initial_data::two_punctures::{SpectralResolution, TwoPunctures};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, run_with, RunOptions};
 
 /// Two holes on an orbit, with coarse boxes.
 const BINARY: &str = r#"format = 4

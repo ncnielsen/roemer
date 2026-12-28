@@ -125,7 +125,7 @@ the new values with `NR_REGRESSION_RECORD=1` (the file keeps its comments), chec
 without recording: the second run shows the run-to-run variation the tolerances must cover. A comparison with a paper keeps
 the paper's number and its pass mark; recording never overwrites them. With
 `NR_REGRESSION_OUTPUTS=dir1:dir2` the test measures existing outputs (`<run file name>.h5`) instead of running.
-The quantities are computed with the code of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`).
+The quantities are computed with the code of the tools (`roemer_core::analysis::waveforms::analyse` is `roemer waves`).
 
 The results of all these suites for a release (counts, times, hardware, and this test's quantities) are in its test record,
 `benchmarks/release_records/<version>.json`.

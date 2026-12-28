@@ -4,7 +4,7 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::runner::RunOptions;
+use roemer_core::run::runner::RunOptions;
 
 fn the_case(name: &str) -> Case {
     cases().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no case {name}"))

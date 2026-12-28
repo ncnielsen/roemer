@@ -12,7 +12,7 @@ use super::route::{List, Major, Slots};
 use super::stage::{Equations, Sample};
 use super::tree::{launch_band, FromParent};
 use super::{err, periodic, Card};
-use numerical_relativity::run::machine::{self as set, Between, Machine as Set};
+use roemer_core::run::machine::{self as set, Between, Machine as Set};
 use std::time::Instant;
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));

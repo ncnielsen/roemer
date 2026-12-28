@@ -2,14 +2,14 @@
 //!
 //! `cargo test --release -p roemer-gpu --features emulate --test worldtube_on_the_card`
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::run_with;
-use numerical_relativity_gpu::gpu_options;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::run_with;
+use roemer_gpu::gpu_options;
 
 #[test]
 fn the_worldtube_is_read_alike_on_the_card() {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("skipped: no GPU device");
         return;
     }

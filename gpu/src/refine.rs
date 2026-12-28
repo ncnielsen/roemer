@@ -1,5 +1,5 @@
 //! Mesh refinement on the GPU: [`GpuRefined`] evolves the levels of a
-//! `numerical_relativity::mesh::refinement::Refined` hierarchy on the graphics card, computationally equivalent to the
+//! `roemer_core::mesh::refinement::Refined` hierarchy on the graphics card, computationally equivalent to the
 //! processor (identical to the last bit; kernels in `refine.cu`).
 //!
 //! Every level is a [`GpuZ4c`] on one stream, sharing the compiled Z4c kernels: level 0 with its outer
@@ -16,12 +16,12 @@ use crate::device::{self, CudaFunction, CudaSlice};
 use crate::refine_tree::{fill_band, restrict_into, MISSING};
 use crate::step::{execute, fused, CardBoxes};
 use crate::{to_field_major, to_point_major, GpuZ4c, Storage};
-use numerical_relativity::mesh::refinement::Refined;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::mesh::step::{BoxId, Plan};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::analysis::sphere::axis_stencil;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::mesh::refinement::Refined;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::mesh::step::{BoxId, Plan};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::analysis::sphere::axis_stencil;
+use roemer_core::spacetime::z4c::Z4cParams;
 
 /// The kernel source.
 pub(crate) const REFINE_SRC: &str = concat!(include_str!("band.cu"), include_str!("refine.cu"));
@@ -56,8 +56,8 @@ pub struct GpuRefined {
 
 impl GpuRefined {
     /// The hierarchy `r` (its levels' fields, time, origins and time history) on the GPU.
-    pub fn new(r: &Refined) -> numerical_relativity::Result<Self> {
-        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    pub fn new(r: &Refined) -> roemer_core::Result<Self> {
+        Self::new_s(r).map_err(roemer_core::Error::device)
     }
 
     fn new_s(r: &Refined) -> Result<Self, String> {
@@ -89,8 +89,8 @@ impl GpuRefined {
 
     /// Replace the GPU state by `r`'s (after a move or a restart from a checkpoint): fields, time,
     /// origins and time history; the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &Refined) -> numerical_relativity::Result<()> {
-        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    pub fn upload_from(&mut self, r: &Refined) -> roemer_core::Result<()> {
+        self.upload_from_s(r).map_err(roemer_core::Error::device)
     }
 
     fn upload_from_s(&mut self, r: &Refined) -> Result<(), String> {
@@ -136,8 +136,8 @@ impl GpuRefined {
 
     /// Copy the GPU state into `r` (fields, time, origins, time history), e.g. for observers or a
     /// checkpoint.
-    pub fn download_into(&self, r: &mut Refined) -> numerical_relativity::Result<()> {
-        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    pub fn download_into(&self, r: &mut Refined) -> roemer_core::Result<()> {
+        self.download_into_s(r).map_err(roemer_core::Error::device)
     }
 
     fn download_into_s(&self, r: &mut Refined) -> Result<(), String> {
@@ -157,8 +157,8 @@ impl GpuRefined {
     }
 
     /// One step of the coarsest level by dt (level l takes 2^l steps), as `Refined::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
-        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(roemer_core::Error::device)
     }
 
     fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
@@ -235,10 +235,10 @@ pub fn chain_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String>
 }
 
 impl RefinedStepper for GpuRefined {
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> roemer_core::Result<()> {
         GpuRefined::step(self, dt, params, eps_ko).map_err(Into::into)
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_into(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
         for (l, z) in self.levels.iter().enumerate() {
             z.download_state(r.levels[l][0].grid.raw_mut())?;
             r.levels[l][0].origin = self.origins[l];
@@ -256,11 +256,11 @@ impl RefinedStepper for GpuRefined {
         r.t = self.t;
         Ok(())
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> roemer_core::Result<()> {
         self.levels[l].download_state(r.levels[l][0].grid.raw_mut()).map_err(Into::into)
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
-        use numerical_relativity::spacetime::z4c::Z_BETA;
+    fn download_shift(&mut self, r: &mut RefinedTree) -> roemer_core::Result<()> {
+        use roemer_core::spacetime::z4c::Z_BETA;
         for (z, lev) in self.levels.iter().zip(r.levels.iter_mut()) {
             let npts = z.n * z.n * z.n;
             let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
@@ -274,7 +274,7 @@ impl RefinedStepper for GpuRefined {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+    fn upload_from(&mut self, r: &RefinedTree) -> roemer_core::Result<()> {
         GpuRefined::upload_from(self, &chain_of(r)?).map_err(Into::into)
     }
 }
@@ -284,7 +284,7 @@ mod tests {
     use super::*;
     use crate::device::PushKernelArg;
     use crate::{blocks, gpu_available};
-    use numerical_relativity::mesh::refinement::nested_cubes;
+    use roemer_core::mesh::refinement::nested_cubes;
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
@@ -398,8 +398,8 @@ mod tests {
 #[cfg(test)]
 mod run_file_tests {
     use crate::gpu_available;
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
 
     /// GR2: a black-hole run file with every observer (constraints, horizon, track, adm, psi4 with its
     /// flux) and `[device] kind = "gpu"` writes series computationally equivalent to the processor's, also when
@@ -454,8 +454,8 @@ every = 0.2
 radius = 2.4
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+        let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+        let gpu_rf = roemer_core::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -488,8 +488,8 @@ radius = 2.4
 #[cfg(test)]
 mod follow_tests {
     use crate::gpu_available;
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
 
     /// GR3: boxes that follow a puncture placed off their centre (`follow = 1`): the processor and the
     /// GPU write computationally equivalent series; the horizon is found around the moved boxes.
@@ -537,8 +537,8 @@ r_in = 1.5
 r_out = 2.2
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_follow_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+        let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+        let gpu_rf = roemer_core::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -602,8 +602,8 @@ level = 1
 r_out = 6.0
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_adaptive_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+        let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+        let gpu_rf = roemer_core::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

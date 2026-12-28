@@ -12,8 +12,8 @@ use super::{halo_above, outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECO
 use crate::fluid::STRESS;
 use crate::fluid_tree::{FDSZ, MSZ, VMSZ, VSZ};
 use crate::BAND;
-use numerical_relativity::hydro::{m1::NMP, neutrinos::NP};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::{m1::NMP, neutrinos::NP};
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 /// What a star's memory depends on, beside its boxes.
 #[derive(Clone, Copy, Debug)]
@@ -161,7 +161,7 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
     Ok((describe_blocks(plans.iter().map(|p| p.spots()), cards), (0..cards).map(total).collect()))
 }
 
-/// [`numerical_relativity::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
+/// [`roemer_core::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
 fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
     crate::refine_tree::restrict_offset(p.n, p.h, p.origin, b.n, b.origin).map(|v| v as usize)
 }

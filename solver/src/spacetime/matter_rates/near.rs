@@ -13,7 +13,7 @@ use crate::spacetime::z4c_rates::StressEnergy;
 /// [`Matter`](crate::spacetime::matter::Matter), and is given to a grid or a tree as one.
 ///
 /// ```
-/// use numerical_relativity::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
+/// use roemer_core::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
 ///
 /// /// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
 /// struct Scalar {
@@ -47,7 +47,7 @@ use crate::spacetime::z4c_rates::StressEnergy;
 /// What depends on a field's value is decided with [`Real::choose`]; an `if` on it does not compile:
 ///
 /// ```compile_fail,E0369
-/// # use numerical_relativity::spacetime::matter::Real;
+/// # use roemer_core::spacetime::matter::Real;
 /// fn floor<T: Real>(x: T) -> T {
 ///     if x > T::c(0.0) { x } else { T::c(0.0) }
 /// }

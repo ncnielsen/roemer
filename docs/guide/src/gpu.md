@@ -286,7 +286,7 @@ the tests then fail at the first step.
 
 Initial data with electromagnetic fields need a constraint solve (CTT)
 made of a dozen Poisson problems, each taking hundreds of conjugate-gradient iterations over the whole
-grid. In the library, `numerical_relativity_gpu::poisson::solve_with_momentum` does it on the card.
+grid. In the library, `roemer_gpu::poisson::solve_with_momentum` does it on the card.
 
 It gives numbers computationally equivalent to the processor's. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The

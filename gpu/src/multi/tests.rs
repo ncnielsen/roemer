@@ -14,11 +14,11 @@ use super::cuts::Cuts;
 use super::*;
 use crate::z4c_tests::{em_grid, test_grid};
 use crate::{gpu_available, GpuRefinedTree, GpuZ4c};
-use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefineCriterion, RefinedTree, RegridSettings};
-use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::spacetime::matter::{Matter, Maxwell};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement_tree::{FollowTarget, RefineCriterion, RefinedTree, RegridSettings};
+use roemer_core::run::runner::RefinedStepper;
+use roemer_core::spacetime::matter::{Matter, Maxwell};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 const N: usize = 33;
@@ -54,7 +54,7 @@ fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTr
 
 /// The saved set for k cards, whatever computer they are in: tests of values need no measurement.
 pub(super) fn saved(k: usize) -> machine::Layer {
-    use numerical_relativity::run::machine::Between;
+    use roemer_core::run::machine::Between;
     let mut set = machine::Machine::of_saved(22, k).as_set();
     set.links = vec![(Between::Computers, [Some(100.0), Some(0.3)]), (Between::Cards, [Some(40.0), Some(15.0)])];
     machine::Layer::new("a saved set", set)
@@ -781,7 +781,7 @@ pub(super) fn r1(merged: bool) -> RefinedTree {
 
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
-    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+    let level = |l: &Vec<roemer_core::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
     let boxes: Vec<Vec<layout::BoxAt>> = t.levels.iter().map(level).collect();
     planner::plan(&boxes, &Options { block_points, ..Options::default() }, &machine::Machine::of_saved(22, cards), t.levels[0][0].grid.radpower().is_some()).unwrap().levels
 }

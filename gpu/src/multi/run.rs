@@ -9,18 +9,18 @@ use super::periodic::{self, PeriodicPlan};
 use super::stage::Equations;
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
-use numerical_relativity::error::ResultExt;
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::place::nearest;
-use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
-use numerical_relativity::run::cards::{self, Cards, Which};
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
-use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
-use numerical_relativity::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::error::ResultExt;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::place::nearest;
+use roemer_core::mesh::refinement_tree::{Cube, RefinedTree};
+use roemer_core::run::cards::{self, Cards, Which};
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runfile::RunFile;
+use roemer_core::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
+use roemer_core::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use roemer_core::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Mutex;
 
 /// The numbers of the cards asked for; an error if this machine has too few.
@@ -106,21 +106,21 @@ impl WithPartner {
 }
 
 impl Backend for WithPartner {
-    fn room_for(&self, rf: &RunFile, reg: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+    fn room_for(&self, rf: &RunFile, reg: &Registry, log: &mut dyn FnMut(&str)) -> roemer_core::Result<()> {
         match self.0.lock().expect("the other computer").as_mut() {
-            Some(p) => p.room_for(rf, reg, log).or_kind(numerical_relativity::Error::device),
+            Some(p) => p.room_for(rf, reg, log).or_kind(roemer_core::Error::device),
             None => Ok(()),
         }
     }
-    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> numerical_relativity::Result<Box<dyn StarStepper>> {
+    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> roemer_core::Result<Box<dyn StarStepper>> {
         crate::GpuBackend.star(fz, rf)
     }
-    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedFluidStepper>> {
+    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedFluidStepper>> {
         crate::GpuBackend.fluid_tree(ft, rf)
     }
-    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedStepper>> {
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedStepper>> {
         match self.0.lock().expect("the other computer").take() {
-            Some(p) => Ok(Box::new(p.tree(r, &rf.gauge.params, rf.evolution.dissipation).map_err(numerical_relativity::Error::device)?)),
+            Some(p) => Ok(Box::new(p.tree(r, &rf.gauge.params, rf.evolution.dissipation).map_err(roemer_core::Error::device)?)),
             None => crate::GpuBackend.tree(r, rf),
         }
     }
@@ -248,19 +248,19 @@ pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
 /// line to `log` if it may not.
-pub fn room_for(rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+pub fn room_for(rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> roemer_core::Result<()> {
     super::room::before(rf, registry, None, log)
 }
 
 /// `roemer check`'s lines on the memory of a run on the first card alone; else on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
 /// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
-/// An error of the file or of an extension keeps its kind; one of the cards is a [`numerical_relativity::Error::Device`].
-pub fn check(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
-    check_in(rf, registry).or_kind(numerical_relativity::Error::device)
+/// An error of the file or of an extension keeps its kind; one of the cards is a [`roemer_core::Error::Device`].
+pub fn check(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String>> {
+    check_in(rf, registry).or_kind(roemer_core::Error::device)
 }
 
-fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
+fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String>> {
     let (cards, present) = (&rf.device.cards, device::card_count());
     if cards.first_card_only() {
         return super::room::check_one_card(rf, registry);

@@ -1,7 +1,7 @@
 //! The warning of a constraint damping too strong for the time step (`spacetime::damping`): what `roemer check` prints
 //! (`RunFile::warnings`), and what a run logs, and why it stops, when the lapse it finds makes the damping too strong.
 
-use numerical_relativity::run::runfile::{is_run_file, parse, RunFile};
+use roemer_core::run::runfile::{is_run_file, parse, RunFile};
 use std::path::{Path, PathBuf};
 
 fn toml_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -97,7 +97,7 @@ fn a_run_whose_lapse_grows_warns_once_and_in_time() {
     let dir = std::env::temp_dir().join(format!("roemer_damping_{}", std::process::id()));
     let run = |name: &str, rf: &RunFile| {
         let mut lines = Vec::new();
-        let r = numerical_relativity::run::runner::run(rf, name, &dir, &[], |l| lines.push(l.to_string()));
+        let r = roemer_core::run::runner::run(rf, name, &dir, &[], |l| lines.push(l.to_string()));
         (r.map_err(|e| e.to_string()), lines.into_iter().filter(|l| l.contains("constraint damping")).collect::<Vec<_>>())
     };
     let strong = universe("kappa1 = 1.0");
@@ -108,7 +108,7 @@ fn a_run_whose_lapse_grows_warns_once_and_in_time() {
     assert!(w[0].contains("divide_by_lapse = true"));
     let e = r.unwrap_err();
     assert!(e.contains("stopped at t = ") && e.contains("kappa1 = 1") && e.contains("stable up to 2.785"), "{e}");
-    let result = numerical_relativity::run::output::RunOutput::read(&dir.join("strong.h5")).unwrap().attr("result").unwrap().to_string();
+    let result = roemer_core::run::output::RunOutput::read(&dir.join("strong.h5")).unwrap().attr("result").unwrap().to_string();
     assert!(e.contains(&result), "the output has the reason: {result}");
     let divided = universe("kappa1 = 1.0\ndivide_by_lapse = true");
     assert!(divided.warnings().is_empty());

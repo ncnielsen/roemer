@@ -3,7 +3,7 @@
 use super::super::cuts::Cuts;
 use super::super::layout::LevelPlan;
 use super::*;
-use numerical_relativity::run::runfile::parse;
+use roemer_core::run::runfile::parse;
 
 fn hole(x: f64, mass: f64) -> String {
     format!("[[initial_data.puncture]]\nbare_mass = {mass:?}\nposition = [{x:?}, 0.05, 0.05]\n")
@@ -96,7 +96,7 @@ fn one_card_holds_what_is_estimated() {
         let dir = std::env::temp_dir().join(format!("nr_room_{}", std::process::id()));
         reset_device_peak();
         let before = card_bytes(0).0;
-        numerical_relativity::run::runner::run_with(&rf, "x", &dir, &[], &crate::gpu_options().stop_after_steps(Some(2)), |_| ()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        roemer_core::run::runner::run_with(&rf, "x", &dir, &[], &crate::gpu_options().stop_after_steps(Some(2)), |_| ()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let _ = std::fs::remove_dir_all(&dir);
         let held = card_bytes(0).1 - before;
         println!("V-c {name}: {} estimated, {} held, {:+.2} %", size(need), size(held), 100.0 * (need as f64 / held as f64 - 1.0));

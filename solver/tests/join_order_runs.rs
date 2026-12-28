@@ -12,9 +12,9 @@ mod join_order;
 
 use equality::{assert_same, scratch, Ended};
 use join_order::{files, run, without_the_key, File, KEY};
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, check_layout, run_with, RunOptions};
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, check_layout, run_with, RunOptions};
 
 fn file(name: &str) -> File {
     files().into_iter().find(|f| f.name == name).unwrap()
@@ -114,14 +114,14 @@ fn what_is_refused() {
     }
     let mut rf = parse(&one(near)).unwrap();
     rf.evolution.join_order = JoinOrder::Six;
-    let e = numerical_relativity::run::runner::validate(&rf).unwrap_err().to_string();
+    let e = roemer_core::run::runner::validate(&rf).unwrap_err().to_string();
     assert!(e.contains("join_order = 6 has no effect with one level"), "{e}");
     let star = join_order::imposed::files().into_iter().find(|f| f.name == "star_mc").unwrap().text;
     let e = parse(&star.replace(join_order::imposed::KEY, KEY)).map_err(|e| e.to_string()).and_then(|rf| check_layout(&rf).map_err(|e| e.to_string())).unwrap_err();
     assert!(e.contains("[evolution] join_order = 6 is for runs without a fluid"), "{e}");
     let with = |t: &str| t.replace("[evolution]\n", &format!("[evolution]\n{KEY}"));
-    let gh = numerical_relativity::spacetime::gh::runfile::parse(&with(&equality::gh(false))).map(|_| ()).unwrap_err().to_string();
-    let sgb = numerical_relativity::spacetime::sgb::runfile::parse(&with(equality::SGB)).map(|_| ()).unwrap_err().to_string();
+    let gh = roemer_core::spacetime::gh::runfile::parse(&with(&equality::gh(false))).map(|_| ()).unwrap_err().to_string();
+    let sgb = roemer_core::spacetime::sgb::runfile::parse(&with(equality::SGB)).map(|_| ()).unwrap_err().to_string();
     assert!(gh.contains("join_order") && sgb.contains("join_order"), "{gh}\n{sgb}");
     for wrong in ["join_order = 5\n", "join_order = 8\n", "join_order = \"6\"\n"] {
         let e = parse(&six.replace(KEY, wrong)).map(|_| ()).unwrap_err().to_string();

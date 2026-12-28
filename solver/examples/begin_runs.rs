@@ -15,12 +15,12 @@ mod equality;
 mod imposed;
 
 use equality::NAME;
-use numerical_relativity::run::checkpoint::{self, Checkpoint, Payload};
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::run::simulation::{CheckpointConfig, ConstraintNorms, CpuZ4c, Integrator, Simulation};
-use numerical_relativity::spacetime::{gh, sgb};
+use roemer_core::run::checkpoint::{self, Checkpoint, Payload};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::run::simulation::{CheckpointConfig, ConstraintNorms, CpuZ4c, Integrator, Simulation};
+use roemer_core::spacetime::{gh, sgb};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -58,7 +58,7 @@ fn cases() -> Vec<Case> {
 }
 
 fn library(dir: &Path, config: &str, steps: usize, observers: usize, stop: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let mut g = Z4cGrid::new(13, 0.5, Z4cBoundary::Sommerfeld);
     g.fill_from_adm(|x| ([1.0 + 1e-3 * (-(x[0] * x[0] + x[1] * x[1])).exp(), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
     let mut s = Simulation::new(Box::new(CpuZ4c::new(g, Default::default(), Integrator::Rk4, 0.05)), steps as f64 * 0.125, 0.25);
@@ -105,7 +105,7 @@ fn run(kind: Kind, text: &str, dir: &Path, from: Option<&Path>, stop: Option<usi
 }
 
 /// The kind of an error, as its `Debug` form names it.
-fn variant(e: &numerical_relativity::Error) -> String {
+fn variant(e: &roemer_core::Error) -> String {
     format!("{e:?}").chars().take_while(|c| c.is_alphanumeric()).collect()
 }
 

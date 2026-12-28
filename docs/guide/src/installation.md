@@ -20,8 +20,8 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-roemer-core = "0.16"    # in your code: numerical_relativity
-roemer-gpu = "0.16"     # optional: GPU backend (CUDA and HIP); in your code: numerical_relativity_gpu
+roemer-core = "0.16"    # in your code: roemer_core
+roemer-gpu = "0.16"     # optional: GPU backend (CUDA and HIP); in your code: roemer_gpu
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's

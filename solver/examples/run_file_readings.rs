@@ -9,10 +9,10 @@
 //! reading the file, the change and `ok` with a digest of every setting read, or `refused` with the message; for the unchanged
 //! files the settings themselves.
 
-use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
-use numerical_relativity::run::runfile::{self, RunFile};
-use numerical_relativity::run::runner;
-use numerical_relativity::spacetime::{gh, sgb};
+use roemer_core::run::checkpoint::sha256::{hex, sha256};
+use roemer_core::run::runfile::{self, RunFile};
+use roemer_core::run::runner;
+use roemer_core::spacetime::{gh, sgb};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -22,10 +22,10 @@ use toml::{Table, Value};
 /// Every setting of a run file, and what its pieces make of theirs.
 fn settings(rf: &RunFile) -> String {
     let mut s = format!("{rf:?}\n");
-    if let Ok(Some(b)) = numerical_relativity::run::registry::Registry::builtin().initial_data_of(rf) {
+    if let Ok(Some(b)) = roemer_core::run::registry::Registry::builtin().initial_data_of(rf) {
         let _ = writeln!(s, "built {}", b.describe());
     }
-    if let Ok(all) = numerical_relativity::run::registry::Registry::builtin().physics_of(rf) {
+    if let Ok(all) = roemer_core::run::registry::Registry::builtin().physics_of(rf) {
         for (name, p) in all {
             let _ = writeln!(s, "[{name}] {}", p.describe());
         }

@@ -119,9 +119,9 @@ generalisation of Evstafyeva et al. 2023 is an open item).
 ## In code
 
 ```rust,no_run
-use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 let star = Arc::new(BosonStar::solve(Potential::Mini, 0.05, SolveOptions::default()).unwrap());
@@ -132,6 +132,6 @@ data.fill_grid(&mut g, [0.0; 3]);
 println!("N on the grid = {}", noether_charge(&g));
 ```
 
-On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::GpuZ4c::for_grid`, or
+On the GPU the field's kernels come with the grid (`roemer_gpu::GpuZ4c::for_grid`, or
 `complex_scalar::complex_scalar_cuda` for your own use); tests GF26, GF27 and GR28 compare every value with the
 processor's.

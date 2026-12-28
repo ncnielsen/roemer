@@ -14,10 +14,10 @@ use super::{bricks, err, measure, pair, planner, Card, Copies, Copying, LeftOut}
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::{band_weights, one_matter};
 use crate::{blocks, grid_source, newrad_weights, Gpu};
-use numerical_relativity::mesh::join::JoinOrder;
-use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
-use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
+use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::refinement_tree::{Node, RefinedTree};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
+use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 use std::cell::Cell;
 use std::net::TcpStream;
 use std::ops::Range;

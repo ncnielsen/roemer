@@ -1,5 +1,5 @@
 // The electric and magnetic parts E_ij, B_ij of the Weyl tensor over a whole grid (Z4cGrid::weyl_fields) or a slab of it (WEYL_SLAB). What is computed at a point
-// is printed from the equations as they are written once (numerical_relativity::spacetime::card::weyl_functions) and stands after this file.
+// is printed from the equations as they are written once (roemer_core::spacetime::card::weyl_functions) and stands after this file.
 // Fields as in z4c.cu: u[f * npl + pl] with npl points per field, those that are held.
 
 // K_ij of point pl, 6 fields

@@ -10,12 +10,12 @@
 //! another command is refused.
 //!
 //! SR_BLOB set: a Gaussian with every m instead of East's data; SR_KAPPA: the damping of the Gauss constraint (1). EXCISION_RADIUS is Kerr's radial coordinate on the excised spheroid; EVERY: measure each so many M.
-use numerical_relativity::fields::proca::{ProcaField, P_A, P_B, P_E, P_FIELDS, P_PHI, P_Z};
-use numerical_relativity::fields::superradiance::{amplitude_tree, azimuthal, blob, energy_and_spin_tree, flat, initial_data, shells, ProcaKernel, NF};
-use numerical_relativity::spacetime::gh::data::KerrSchild;
-use numerical_relativity::spacetime::gh::excision::Excision;
-use numerical_relativity::spacetime::gh::grid::GhBoundary;
-use numerical_relativity::spacetime::gh::tree::GhTree;
+use roemer_core::fields::proca::{ProcaField, P_A, P_B, P_E, P_FIELDS, P_PHI, P_Z};
+use roemer_core::fields::superradiance::{amplitude_tree, azimuthal, blob, energy_and_spin_tree, flat, initial_data, shells, ProcaKernel, NF};
+use roemer_core::spacetime::gh::data::KerrSchild;
+use roemer_core::spacetime::gh::excision::Excision;
+use roemer_core::spacetime::gh::grid::GhBoundary;
+use roemer_core::spacetime::gh::tree::GhTree;
 use rayon::prelude::*;
 use std::io::{Read, Seek, Write};
 
@@ -115,7 +115,7 @@ fn main() {
     }
     // the finest box must hold the ergoregion (0.13); SR_ANY_LAYOUT=1 for the diagnostics of a layout that breaks the rule
     if std::env::var("SR_ANY_LAYOUT").map_or(true, |v| v != "1") {
-        if let Err(e) = numerical_relativity::fields::superradiance_layout::check(&tree, &ks) {
+        if let Err(e) = roemer_core::fields::superradiance_layout::check(&tree, &ks) {
             eprintln!("{e} (SR_ANY_LAYOUT=1 runs it anyway)");
             std::process::exit(1);
         }
@@ -148,7 +148,7 @@ fn main() {
     let mut sh = open(&format!("{}.shells", a[1]), mark.as_ref().map(|m| m.shells));
     let edges = [1.0 + (1.0 - spin * spin).sqrt(), 1.5, 2.0, 3.0, 5.0, 10.0, 20.0, 1e9];
     let (dt, t0) = (0.25 * h0, std::time::Instant::now());
-    let mut gpu = numerical_relativity_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
+    let mut gpu = roemer_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
     let mut saved = std::time::Instant::now();
     let filter = std::env::var("SR_FILTER").ok().filter(|_| mark.as_ref().is_none_or(|m| m.phase == 0));
     if let Some(v) = filter {
@@ -188,7 +188,7 @@ fn main() {
         }
         // the filter's boxes leave the card first: both sets together need twice the memory (121 points: 2 × 19 GB)
         drop(gpu);
-        gpu = numerical_relativity_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
+        gpu = roemer_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
         println!("start data filtered at {omega} over {w0} to {w1}, {:.0} s", t0.elapsed().as_secs_f64());
     }
     let every = ((f(10) / dt).round() as usize).max(1);

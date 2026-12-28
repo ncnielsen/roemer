@@ -5,15 +5,15 @@
 #[path = "../../solver/tests/common/small_box.rs"]
 mod small_box;
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::run_with;
-use numerical_relativity_gpu::gpu_options;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::run_with;
+use roemer_gpu::gpu_options;
 use small_box::{hole, observer, TIGHT, TOO_SMALL};
 
 #[test]
 fn the_search_is_the_processors() {
-    if !numerical_relativity_gpu::gpu_available() {
+    if !roemer_gpu::gpu_available() {
         println!("skipped: no GPU device");
         return;
     }

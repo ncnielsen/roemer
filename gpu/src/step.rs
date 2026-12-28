@@ -1,10 +1,10 @@
-//! A time step on one card: the list of operations of [`numerical_relativity::mesh::step`], the same as the processor's, carried out by kernels.
+//! A time step on one card: the list of operations of [`roemer_core::mesh::step`], the same as the processor's, carried out by kernels.
 //!
 //! What a list says of the rates and of the next stage's values is one kernel on the card, so the two operations are joined: the first is noted,
 //! the second starts the kernel. A list in which they do not follow each other is refused.
 
 use crate::RkStage;
-use numerical_relativity::mesh::step::{BoxId, Op, Plan, NODES, WEIGHTS};
+use roemer_core::mesh::step::{BoxId, Op, Plan, NODES, WEIGHTS};
 
 type Done = Result<(), String>;
 

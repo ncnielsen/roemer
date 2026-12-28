@@ -7,7 +7,7 @@ use super::{err, Card};
 use crate::algebraic::{impose, Region};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{kernel_numbers, RkStage, BAND};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c::{Z4cParams, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 
 /// The equations of a run.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -220,7 +220,7 @@ pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use numerical_relativity::spacetime::z4c::{Z_GAM, Z_KHAT, Z_THETA};
+    use roemer_core::spacetime::z4c::{Z_GAM, Z_KHAT, Z_THETA};
 
     /// A card divides in line only if the numerator is larger than this (read from the machine code of the kernels, NVIDIA's compiler).
     const IN_LINE: f64 = 2.004168360008973e-292;

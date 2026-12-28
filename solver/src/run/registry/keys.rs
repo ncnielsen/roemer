@@ -173,7 +173,7 @@ pub(crate) const fn need_beyond_default(when: When, say: &'static str) -> Need {
 /// One key of a table: its name, type and a line of documentation, and what else is known of it.
 ///
 /// ```
-/// use numerical_relativity::run::registry::{KeySpec, KeyType};
+/// use roemer_core::run::registry::{KeySpec, KeyType};
 /// const KEYS: &[KeySpec] = &[
 ///     KeySpec::new("amplitude", KeyType::Number).required().doc("A"),
 ///     KeySpec::new("width", KeyType::Number).above(0.0).or(1.0).unit("L").doc("w"),

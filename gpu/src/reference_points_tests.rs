@@ -8,11 +8,11 @@ mod reader;
 
 use crate::device::{CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuZ4c, Storage};
-use numerical_relativity::spacetime::gh::equations::GhParams;
-use numerical_relativity::spacetime::gh::grid::{GhBoundary, GhGrid};
-use numerical_relativity::spacetime::sgb::equations::MghParams;
-use numerical_relativity::spacetime::sgb::grid::{flat, SgbKernel};
-use numerical_relativity::spacetime::z4c::*;
+use roemer_core::spacetime::gh::equations::GhParams;
+use roemer_core::spacetime::gh::grid::{GhBoundary, GhGrid};
+use roemer_core::spacetime::sgb::equations::MghParams;
+use roemer_core::spacetime::sgb::grid::{flat, SgbKernel};
+use roemer_core::spacetime::z4c::*;
 use reader::{fluid as shared, grid, middle, operators as shared_operators, read, Comparison, Point, GRID, GRID_GH, SPACING};
 
 /// Whether to run: a card, or the emulation.

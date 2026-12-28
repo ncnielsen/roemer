@@ -1,4 +1,4 @@
-// The fluid's equation of state on the GPU (roadmap 5e): the device functions of numerical_relativity::eos, written
+// The fluid's equation of state on the GPU (roadmap 5e): the device functions of roemer_core::eos, written
 // line by line from the Rust so that every value equals the processor's bit for bit (no contraction: fmad off /
 // -ffp-contract=off). The fluid kernels (fluid.cu) call them with their `gamma` argument: for the Γ-law (EOS_TAB[0]
 // = 0, the default of a freshly loaded module) they are the expressions of fluid.cu before 0.9; for a piecewise
@@ -9,7 +9,7 @@
 // additions, multiplications, divisions and bit operations only), as eos::pow: the library pow functions of the
 // processor and the GPU differ in the last bits.
 //
-// A tabulated nuclear EOS (EOS_TAB[0] = 2, roadmap 0.10; numerical_relativity::eos::tabulated): EOS_TAB[1] = ln T
+// A tabulated nuclear EOS (EOS_TAB[0] = 2, roadmap 0.10; roemer_core::eos::tabulated): EOS_TAB[1] = ln T
 // of the atmosphere, EOS_TAB[2] its Y_e (negative: β-equilibrium); the table itself (Table::data: header, axes,
 // node values, Y_e^β) is a device array whose address the host writes with eos_set_table. A table has no Γ: the
 // functions here that take `gamma` read it as the state's electron fraction (the recovery and the cold recovery,

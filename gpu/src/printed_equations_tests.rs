@@ -1,12 +1,12 @@
-//! The card's right-hand side, printed from the equations as they are written once ([`numerical_relativity::spacetime::card`]), against the
+//! The card's right-hand side, printed from the equations as they are written once ([`roemer_core::spacetime::card`]), against the
 //! processor's: the same bits, for every kind of option, in vacuum and with matter.
 
 use super::*;
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, MaxwellCleaning, ScalarField, StressEnergy};
-use numerical_relativity::spacetime::z4c::*;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, MaxwellCleaning, ScalarField, StressEnergy};
+use roemer_core::spacetime::z4c::*;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 pub(crate) struct Random(pub u64);
 
@@ -69,7 +69,7 @@ pub(crate) fn different(a: &[f64], b: &[f64]) -> (usize, usize) {
 const KINDS: [usize; 6] = [5, 3, 4, 2, 4, 2];
 
 pub(crate) fn options(c: [usize; 6]) -> (Z4cParams, f64) {
-    use numerical_relativity::spacetime::dissipation_weight::DissipationWeight;
+    use roemer_core::spacetime::dissipation_weight::DissipationWeight;
     let p = Z4cParams::default()
         .with_formulation([Formulation::Z4c, Formulation::Bssn, Formulation::Ccz4, Formulation::Z4cc, Formulation::Z4c][c[0]])
         .with_ricci_gamma(if c[0] == 4 { RicciGamma::FromMetric } else { RicciGamma::Evolved })
@@ -390,7 +390,7 @@ fn every_macro_is_defined_for_both_compilers() {
         assert!(left(&for_amd, nvidia).contains(&"PIECE".to_string()), "{what}");
     }
     for (mu_l, mu_s) in [(0.0, 0.0), (0.3, 0.3)] {
-        let source = crate::gh::printed_source(&numerical_relativity::spacetime::gh::GhParams { gamma0: 1.0, mu_l, mu_s, ..Default::default() });
+        let source = crate::gh::printed_source(&roemer_core::spacetime::gh::GhParams { gamma0: 1.0, mu_l, mu_s, ..Default::default() });
         for (program, compiler) in [(source.clone(), nvidia), (format!("#define IN_PIECES\n{source}"), amd)] {
             assert_eq!(left(&program, compiler), [""; 0], "generalized harmonic, {mu_l}, {compiler}");
         }

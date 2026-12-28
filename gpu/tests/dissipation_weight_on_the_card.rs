@@ -14,12 +14,12 @@ mod weighted;
 
 use equality::{assert_same, on_gpu, scratch, Ended};
 use weighted::{files, run};
-use numerical_relativity::hydro::fluid_budget::FluidBudget;
-use numerical_relativity::run::checkpoint::Payload;
-use numerical_relativity_gpu::gpu_options;
+use roemer_core::hydro::fluid_budget::FluidBudget;
+use roemer_core::run::checkpoint::Payload;
+use roemer_gpu::gpu_options;
 
 fn no_device(test: &str) -> bool {
-    let none = !numerical_relativity_gpu::gpu_available();
+    let none = !roemer_gpu::gpu_available();
     if none {
         println!("{test} skipped: no GPU device");
     }
@@ -71,7 +71,7 @@ fn everywhere(name: &str, blocks: bool) {
         let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
         println!("{name}: {what}: {} rows and {} values of the state equal the processor's", c.rows, c.values);
     }
-    let has = numerical_relativity_gpu::device::card_count();
+    let has = roemer_gpu::device::card_count();
     if blocks && has < 2 {
         println!("{name}: two cards skipped: {has} of 2 cards");
     }
@@ -98,7 +98,7 @@ fn star_on_one_level() {
 /// A star on two levels with RAM expansion, every box in host memory between its steps.
 #[test]
 fn a_star_with_ram_expansion() {
-    use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
+    use roemer_core::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
     if no_device("a star with RAM expansion") {
         return;
     }

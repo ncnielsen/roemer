@@ -1,8 +1,8 @@
 //! The warnings of a black hole with too few cells per mass and of a large dissipation without a weight (`run::coarse_holes`): in
 //! `roemer check` (`RunFile::warnings`) and in the log at the start of a run.
 
-use numerical_relativity::run::runfile::{parse, RunFile};
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::runfile::{parse, RunFile};
+use roemer_core::run::runner::{run_with, RunOptions};
 
 /// A hole at (0.03, 0.03, 0.03) on three levels, finest spacing 0.125.
 fn hole(mass: f64, evolution: &str) -> RunFile {

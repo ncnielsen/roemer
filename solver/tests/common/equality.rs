@@ -4,8 +4,8 @@
 //! and by the GPU crate's `tests/run_files_on_both_devices.rs`, with the run files both use.
 #![allow(dead_code)]
 
-use numerical_relativity::run::checkpoint::{self, Payload, Section};
-use numerical_relativity::run::output::RunOutput;
+use roemer_core::run::checkpoint::{self, Payload, Section};
+use roemer_core::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
 /// Every run of these tests is called this.
@@ -240,9 +240,9 @@ pub fn assert_scalar_grew(e: &Ended) {
 
 /// A synthetic table with the neutrino rates' composition, written to `dir`, for [`hot_star`].
 pub fn write_table(dir: &Path) -> PathBuf {
-    use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
+    use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic};
     let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [61, 21, 11], 1e-3);
-    t.set_composition(numerical_relativity::hydro::neutrinos::model_composition);
+    t.set_composition(roemer_core::hydro::neutrinos::model_composition);
     let path = dir.join("table.h5");
     t.write_stellarcollapse(&path, 0.0).unwrap();
     path

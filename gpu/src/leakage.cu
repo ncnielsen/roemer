@@ -1,4 +1,4 @@
-// Neutrino leakage on the GPU (roadmap 0.10): the device functions and kernels of numerical_relativity::neutrinos,
+// Neutrino leakage on the GPU (roadmap 0.10): the device functions and kernels of roemer_core::neutrinos,
 // written line by line from the Rust so that every value equals the processor's bit for bit (no contraction: fmad
 // off). The rates' constants come from the host (Leakage::params, LK_ indices below, the array `lp`), every
 // exponential is eos_exp (eos.cu), the composition is eos_tb_comp (the table's μ_e, μ_p, μ_n, X_n, X_p).

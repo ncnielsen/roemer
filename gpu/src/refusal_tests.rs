@@ -2,10 +2,10 @@
 //! on one grid, and matter models recognised by what they are, not by how many fields they have.
 
 use crate::{gpu_available, GpuRefinedTree, GpuZ4c, Storage};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, ScalarField, StressEnergy};
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, ScalarField, StressEnergy};
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 /// Six fields, as Maxwell has, but other equations: every field decays.
@@ -41,11 +41,11 @@ fn differing(a: &Z4cGrid, b: &Z4cGrid) -> usize {
 /// A run file on the processor, on the GPU, and stopped and resumed on the GPU: every series and every 3D output of
 /// the same bits.
 pub(crate) fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
-    use numerical_relativity::run::output::RunOutput;
-    use numerical_relativity::run::runner::{run_with, RunOptions};
+    use roemer_core::run::output::RunOutput;
+    use roemer_core::run::runner::{run_with, RunOptions};
     let base = std::env::temp_dir().join(format!("nr_gpu_{tag}_{}", std::process::id()));
-    let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
+    let cpu_rf = roemer_core::run::runfile::parse(text).unwrap();
+    let gpu_rf = roemer_core::run::runfile::parse(&format!("{text}[device]\nkind = \"gpu\"\n")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resumed"));
     run_with(&cpu_rf, "r", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -150,7 +150,7 @@ every = 0.4
 #[test]
 fn six_fields_are_not_taken_for_maxwell() {
     use crate::evolvers::{GpuZ4cEvolver, RamExpansionZ4cEvolver};
-    use numerical_relativity::run::simulation::Integrator;
+    use roemer_core::run::simulation::Integrator;
     if !gpu_available() {
         println!("six fields skipped: no GPU device");
         return;
@@ -170,7 +170,7 @@ fn six_fields_are_not_taken_for_maxwell() {
     let six = || -> Arc<dyn Matter> { Arc::new(SixDecayingFields) };
     refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()).map_err(Into::into));
     refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()).map_err(Into::into));
-    refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()).map_err(Into::into));
+    refused("GpuRefined::new", crate::GpuRefined::new(&roemer_core::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()).map_err(Into::into));
     let periodic = Z4cGrid::new_with_matter(13, 0.4, Z4cBoundary::Periodic, six());
     refused("GpuPeriodic::of_grid", crate::cosmology::GpuPeriodic::of_grid(&periodic, p, 0.1).map(|_| ()));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1).map(|_| ()).map_err(|e| e.to_string()));
@@ -220,7 +220,7 @@ fn a_users_matter_on_a_tree_equals_the_processors() {
 /// histories included. A tree of one box gives the values of one grid with the same model.
 #[test]
 fn a_users_matter_on_boxes_that_merge_equals_the_processors() {
-    use numerical_relativity::mesh::refinement_tree::FollowTarget;
+    use roemer_core::mesh::refinement_tree::FollowTarget;
     if !gpu_available() {
         println!("user matter on moving boxes skipped: no GPU device");
         return;
@@ -294,7 +294,7 @@ fn a_users_matter_on_boxes_that_merge_equals_the_processors() {
 /// A tree whose boxes have different models, or one with different parameters, is refused by name.
 #[test]
 fn mixed_trees_are_refused() {
-    use numerical_relativity::spacetime::matter::MaxwellCleaning;
+    use roemer_core::spacetime::matter::MaxwellCleaning;
     if !gpu_available() {
         println!("other parameters skipped: no GPU device");
         return;
@@ -314,7 +314,7 @@ fn mixed_trees_are_refused() {
 #[test]
 fn radiative_evolvers_refuse_a_periodic_grid() {
     use crate::evolvers::{GpuZ4cEvolver, RamExpansionZ4cEvolver};
-    use numerical_relativity::run::simulation::Integrator;
+    use roemer_core::run::simulation::Integrator;
     if !gpu_available() {
         println!("periodic grid refused: skipped, no GPU device");
         return;
@@ -335,9 +335,9 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
 /// the device's). Needs no card.
 #[test]
 fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
-    use numerical_relativity::run::registry::{InitialData, InitialDataEntry, Registry};
-    use numerical_relativity::Error;
-    use numerical_relativity::run::registry::{toml::Table, FillCx};
+    use roemer_core::run::registry::{InitialData, InitialDataEntry, Registry};
+    use roemer_core::Error;
+    use roemer_core::run::registry::{toml::Table, FillCx};
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     // (as a table on disk that is damaged after the file was read)
     static DAMAGED: AtomicBool = AtomicBool::new(false);
@@ -346,17 +346,17 @@ fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
         fn describe(&self) -> String {
             "data".into()
         }
-        fn fill_tree(&self, _: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, _: &FillCx) -> numerical_relativity::Result<()> {
+        fn fill_tree(&self, _: &mut roemer_core::mesh::refinement_tree::RefinedTree, _: &FillCx) -> roemer_core::Result<()> {
             Ok(())
         }
     }
-    fn broken(_: &Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+    fn broken(_: &Table) -> roemer_core::Result<Box<dyn InitialData>> {
         if DAMAGED.load(Relaxed) { Err(Error::eos("the table is broken")) } else { Ok(Box::new(Data)) }
     }
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken))).unwrap();
     let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"ext:broken\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
-    let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
+    let rf = roemer_core::run::runfile::parse_with(text, &r).unwrap();
     DAMAGED.store(true, Relaxed);
     let e = crate::multi::run::check(&rf, &r).unwrap_err();
     assert!(matches!(e, Error::Eos { .. }), "{e:?}");

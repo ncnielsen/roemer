@@ -1,4 +1,4 @@
-//! Neutrino leakage on the GPU: the kernels of `numerical_relativity::hydro::neutrinos` (`leakage.cu`),
+//! Neutrino leakage on the GPU: the kernels of `roemer_core::hydro::neutrinos` (`leakage.cu`),
 //! compiled after `fluid.cu` and `fluid_cells.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the opacities,
 //! the optical-depth sweeps and the sources of every box, with the processor's operations in the processor's order,
 //! so that the evolution is computationally equivalent to the processor's (identical to the last bit). The rates' constants come from
@@ -19,9 +19,9 @@ pub(crate) fn upload_params(gpu: &Gpu, params: &[f64]) -> Result<CudaSlice<f64>,
 pub(crate) mod tests {
     use super::*;
     use crate::device::PushKernelArg;
-    use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic, Table};
-    use numerical_relativity::hydro::eos::{self, Eos};
-    use numerical_relativity::hydro::neutrinos::{cell_rates, model_composition, Leakage, NP};
+    use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic, Table};
+    use roemer_core::hydro::eos::{self, Eos};
+    use roemer_core::hydro::neutrinos::{cell_rates, model_composition, Leakage, NP};
 
     /// The synthetic table of the leakage tests (as the processor's: the ideal model with the closed-form
     /// composition `model_composition`).

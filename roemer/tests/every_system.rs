@@ -1,8 +1,8 @@
 //! For a small run of every system: stopped and continued, branched, refused with another value, and not computed twice.
 #![cfg(feature = "cli")]
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runner::{RunOptions, run_with};
-use numerical_relativity::spacetime::{gh, sgb};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runner::{RunOptions, run_with};
+use roemer_core::spacetime::{gh, sgb};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -37,7 +37,7 @@ fn stopped(text: &str, out: &Path, steps: usize) {
     } else if sgb::runfile::is_sgb(text) {
         sgb::run::run(text, "run", out, &[], None, &opts, log).unwrap();
     } else {
-        run_with(&numerical_relativity::run::runfile::parse(text).unwrap(), "run", out, &[], &opts, log).unwrap();
+        run_with(&roemer_core::run::runfile::parse(text).unwrap(), "run", out, &[], &opts, log).unwrap();
     }
 }
 
@@ -48,7 +48,7 @@ fn full(text: &str) -> String {
     } else if sgb::runfile::is_sgb(text) {
         sgb::runfile::parse(text).unwrap().full_text
     } else {
-        numerical_relativity::run::runfile::parse(text).unwrap().full_text
+        roemer_core::run::runfile::parse(text).unwrap().full_text
     }
 }
 

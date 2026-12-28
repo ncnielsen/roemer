@@ -53,7 +53,7 @@ fn registry(exts: &[&dyn Extension]) -> Arc<Registry> {
 fn run(text: &str, dir: &Path, stop: Option<usize>) {
     let reg = registry(&[&ScalarField]);
     let rf = parse_with(text, &reg).unwrap();
-    let options = if rf.device.is_gpu() { numerical_relativity_gpu::gpu_options() } else { RunOptions::default() };
+    let options = if rf.device.is_gpu() { roemer_gpu::gpu_options() } else { RunOptions::default() };
     run_with(&rf, NAME, dir, &[], &options.registry(reg).stop_after_steps(stop), |_| {}).unwrap();
 }
 
@@ -71,9 +71,9 @@ fn it_runs_on_every_device_with_the_same_bits() {
     assert!(rows.len() == 5 && rows.iter().flatten().all(|v| v.is_finite()), "{rows:?}");
 
     let mut files = vec![("cpu".to_string(), FILE.to_string())];
-    if numerical_relativity_gpu::gpu_available() {
+    if roemer_gpu::gpu_available() {
         files.push(("one card".into(), on_gpu(FILE)));
-        if numerical_relativity_gpu::device::card_count() >= 2 {
+        if roemer_gpu::device::card_count() >= 2 {
             files.push(("two cards".into(), on_gpu(FILE) + "gpus = 2\nblock_points = 8\n"));
         }
     } else {

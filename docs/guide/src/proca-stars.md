@@ -2,7 +2,7 @@
 
 A complex massive vector field (a Proca field) is built-in matter, and Proca stars, its
 self-gravitating equilibrium solutions, are a kind of initial data: single stars, boosted stars and superposed
-stars, on the processor and on the graphics card (computationally equivalent, identical to the last bit). The code is one module, `numerical_relativity::fields::proca`
+stars, on the processor and on the graphics card (computationally equivalent, identical to the last bit). The code is one module, `roemer_core::fields::proca`
 (the field and its charge) with `proca::star` (the stars). The run-file kind `proca_star` and the observer `noether`
 are entries of the run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
@@ -98,9 +98,9 @@ star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 mi
 ## In code
 
 ```rust,no_run
-use numerical_relativity::fields::proca::star::{PlacedStar, ProcaStar, ProcaStarData, SolveOptions};
-use numerical_relativity::fields::proca::{noether_charge, ProcaField};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::fields::proca::star::{PlacedStar, ProcaStar, ProcaStarData, SolveOptions};
+use roemer_core::fields::proca::{noether_charge, ProcaField};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 let star = Arc::new(ProcaStar::with_frequency(0.9, SolveOptions::default()).unwrap());
@@ -111,8 +111,8 @@ data.fill_grid(&mut g, [0.0; 3]);
 println!("Q on the grid = {}", noether_charge(&g));
 ```
 
-On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::GpuZ4c::for_grid`, or
-`numerical_relativity_gpu::proca::proca_cuda` for your own use).
+On the GPU the field's kernels come with the grid (`roemer_gpu::GpuZ4c::for_grid`, or
+`roemer_gpu::proca::proca_cuda` for your own use).
 
 ## Open items
 
@@ -121,7 +121,7 @@ stars and binaries with an adjusted superposition are not done yet.
 
 ## Superradiance round a spinning black hole (validated at one configuration)
 
-`numerical_relativity::fields::superradiance`, an [internal module](library.md#what-you-can-rely-on), evolves the Proca field as a test field on a fixed Kerr background in
+`roemer_core::fields::superradiance`, an [internal module](library.md#what-you-can-rely-on), evolves the Proca field as a test field on a fixed Kerr background in
 Cartesian Kerr–Schild coordinates, on the boxes and the excision of the generalized harmonic module (a spheroid
 inside the horizon, its surface points copying time derivatives along the ingoing null direction). The program
 `gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the

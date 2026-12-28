@@ -1,7 +1,7 @@
 //! Matter models as an extension writes them, through the public interface only: a real scalar field with mass, and copies of two built-in models.
 #![allow(dead_code, clippy::needless_range_loop)]
 
-use numerical_relativity::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
+use roemer_core::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
 
 /// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
 pub struct Scalar {

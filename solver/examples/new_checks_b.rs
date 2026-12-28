@@ -5,16 +5,16 @@
 //!     new_checks_b trumpet FOLDER NAME                              # points of the finest box from a run's `fields` and `track` output (check 7)
 //!     new_checks_b robinson A L_MAX DT T_END                        # Robinson-Trautman waves at null infinity (check 10)
 //!     new_checks_b robinson-start A L_MAX                           # only the worldtube data on the first slice against the exact Bondi values
-use numerical_relativity::cce::{
+use roemer_core::cce::{
     boundary::{bondi_boundary, CartesianWorldtube},
     complex::C64,
     evolve::{Cce, CceParams, WorldtubeSource},
     swsh::{eth_coefficients, ethbar_coefficients, mode_index, Grid},
 };
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::spacetime::testbeds::{Testbed, TestbedGauge};
-use numerical_relativity::spacetime::z4c::{Formulation, Z_CHI, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
+use roemer_core::run::output::RunOutput;
+use roemer_core::spacetime::testbeds::{Testbed, TestbedGauge};
+use roemer_core::spacetime::z4c::{Formulation, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
 
 // --- check 3: the gauge wave --------------------------------------------------------------------------------------
@@ -363,7 +363,7 @@ impl RobinsonTrautman {
                     }
                 }
                 let (gamma, alpha, beta) =
-                    numerical_relativity::cce::analytic::adm_from_4metric(&g);
+                    roemer_core::cce::analytic::adm_from_4metric(&g);
                 assert!(
                     alpha.is_finite() && alpha > 0.0,
                     "the slices t = const are not spacelike here: a smaller amplitude is needed"

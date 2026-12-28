@@ -5,9 +5,9 @@
 //!     sgb_hair OUT SPIN LAMBDA H_FINEST POINTS LEVELS T_END EXCISION_RADIUS
 //!
 //! Writes OUT.csv (t, ⟨φ⟩ on the horizon, M_irr, J, M, mean coordinate radius) and OUT.ckpt, from which it resumes.
-use numerical_relativity::spacetime::gh::{data::KerrSchild, tree::GhTree, Excision, GhBoundary};
-use numerical_relativity::analysis::horizon::{find_horizon, horizon_spin, HorizonSettings};
-use numerical_relativity::spacetime::sgb::{equations::MghParams, grid, horizon::average_scalar};
+use roemer_core::spacetime::gh::{data::KerrSchild, tree::GhTree, Excision, GhBoundary};
+use roemer_core::analysis::horizon::{find_horizon, horizon_spin, HorizonSettings};
+use roemer_core::spacetime::sgb::{equations::MghParams, grid, horizon::average_scalar};
 use std::io::{Read, Write};
 
 fn save(path: &str, tree: &GhTree) -> std::io::Result<()> {

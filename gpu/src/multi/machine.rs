@@ -1,9 +1,9 @@
 //! The numbers a run on several cards is planned with: of every card, every connection and every computer, each with its
 //! source. They come from measurements ([`super::measure`]) and from what the user gives
-//! ([`numerical_relativity::run::machine`]); nothing known about one card is taken for another.
+//! ([`roemer_core::run::machine`]); nothing known about one card is taken for another.
 
-use numerical_relativity::run::machine::{self as set, Between, Machine as Set};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::run::machine::{self as set, Between, Machine as Set};
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use std::sync::Arc;
 
 /// A number and where it comes from ("measured", "from the run file", …).

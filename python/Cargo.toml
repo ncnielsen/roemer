@@ -8,11 +8,11 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
-# published to PyPI as `numerical-relativity` (maturin, pyproject.toml), not to crates.io
+# published to PyPI as `roemer` (maturin, pyproject.toml), not to crates.io
 publish = false
 
 [lib]
-# the Python extension module numerical_relativity._core
+# the Python extension module roemer._core
 name = "_core"
 crate-type = ["cdylib"]
 path = "src/lib.rs"

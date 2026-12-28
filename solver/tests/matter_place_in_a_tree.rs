@@ -1,10 +1,10 @@
 //! The place that a matter model of a user's own is given (`MatterPoint::x`): that of the run's coordinates, in every box, in the
 //! rates and in the constraints, also after a box has moved, boxes have merged, or a layout has been put back.
-use numerical_relativity::mesh::refinement::Refined;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
-use numerical_relativity::spacetime::z4c::{Gauge, Z4cParams};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::mesh::refinement::Refined;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use roemer_core::spacetime::z4c::{Gauge, Z4cParams};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::{Arc, Mutex};
 
 const N: usize = 25;

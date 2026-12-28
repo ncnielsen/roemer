@@ -3,9 +3,9 @@
 #![allow(dead_code)]
 
 use super::equality::Ended;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::spacetime::z4c::{det, inverse, sym6, Z_AT, Z_GT};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::spacetime::z4c::{det, inverse, sym6, Z_AT, Z_GT};
 use std::path::Path;
 
 pub const KEY: &str = "impose_algebraic_constraints = true\n";
@@ -82,7 +82,7 @@ pub fn assert_holds(f: &File, e: &Ended) {
 /// Assert that a box of the run `f` has moved: its place at the end is not the one the run file gives it.
 pub fn assert_moved(f: &File, e: &Ended) {
     let layout = e.sections.iter().find(|s| s.name == "tree.layout").and_then(|s| s.as_bytes()).expect("a tree's layout");
-    let start = numerical_relativity::run::runner::build(&parse(&f.text).unwrap()).unwrap();
+    let start = roemer_core::run::runner::build(&parse(&f.text).unwrap()).unwrap();
     // (levels, then per level its boxes, each points per side, centre, parent: eight bytes a number)
     let mut numbers = layout.chunks_exact(8).map(|b| b.try_into().unwrap()).map(u64::from_le_bytes);
     let mut next = || numbers.next().unwrap();

@@ -1,12 +1,12 @@
 //! GF16 convergence (decision D30): the tabulated EOS on the GPU at three table spacings. The tables of the
 //! processor's test (`solver/tests/convergence_tabulated_eos.rs`: a cold polytrope plus a thermal part,
-//! [`numerical_relativity::convergence::eos_table`]); at its 2000 points (at rest, Y_e of the point passed per launch
+//! [`roemer_core::convergence::eos_table`]); at its 2000 points (at rest, Y_e of the point passed per launch
 //! as the GPU's `gamma`) the device functions give h and c_s² from (ρ, p, Y_e) (the temperature inversion, then
 //! ε, χ, κ interpolated) and the recovery: every value is computationally equivalent to the processor's (identical to the last bit), and the errors of
 //! ε = h − 1 − p/ρ and of c_s² against the closed form fall at second order.
 
 use super::*;
-use numerical_relativity::convergence::{self, EOS_MODEL};
+use roemer_core::convergence::{self, EOS_MODEL};
 
 /// The kernel program of the test below.
 pub(crate) fn eval_y_program() -> String {

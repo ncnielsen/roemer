@@ -11,7 +11,7 @@
 //!
 //! `NR_FMODE_SERIES=DIR` writes the central density's series. Five F periods on the finest grid take hours on a laptop, so the convergence runs are ignored (run them with
 //! `--ignored`, or on a GPU); the regular test is the coarsest grid only.
-use numerical_relativity::convergence::{self, TOV_F_COUPLED_KHZ, TOV_F_COWLING_KHZ, TOV_OVERTONES_COWLING_KHZ};
+use roemer_core::convergence::{self, TOV_F_COUPLED_KHZ, TOV_F_COWLING_KHZ, TOV_OVERTONES_COWLING_KHZ};
 use std::time::Instant;
 
 /// The F-mode frequency in kHz of the star with finest spacing `hf`, Cowling or coupled, over `periods` periods

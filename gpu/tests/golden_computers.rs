@@ -9,10 +9,10 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::cards::Cards;
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::run_with;
-use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
+use roemer_core::run::cards::Cards;
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::run_with;
+use roemer_gpu::multi::{pair::Assistant, Patience};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -59,7 +59,7 @@ fn run(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64) 
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
+        let opts = roemer_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
         match run_with(&rf, name, out, &[], &opts, |l| log.push(l.to_string())) {
             Ok(()) => "completed".to_string(),
             Err(e) => format!("error: {e}"),
@@ -130,7 +130,7 @@ fn the_second_process() {
         return;
     }
     #[cfg(feature = "emulate")]
-    numerical_relativity_gpu::device::set_card_limit(std::env::var("ROEMER_TEST_LIMIT").ok().and_then(|v| v.parse().ok()));
+    roemer_gpu::device::set_card_limit(std::env::var("ROEMER_TEST_LIMIT").ok().and_then(|v| v.parse().ok()));
     let mut at = "127.0.0.1:0".to_string();
     loop {
         let here = Assistant::listen(&at, "127.0.0.1").unwrap();
@@ -156,7 +156,7 @@ fn is_the_recorded(name: &str, out: &Path, result: &str) {
 }
 
 fn no_card() -> bool {
-    let none = numerical_relativity_gpu::device::card_count() == 0;
+    let none = roemer_gpu::device::card_count() == 0;
     if none {
         println!("skipped: no card");
     }
@@ -290,7 +290,7 @@ const ONE: &str = "kind = \"gpu\"";
 #[cfg(feature = "emulate")]
 #[test]
 fn memory_is_asked_before_the_initial_data() {
-    use numerical_relativity_gpu::device::set_card_limit;
+    use roemer_gpu::device::set_card_limit;
     let little = "\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n";
     for (limit, given, says) in [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])] {
         let (dir, second) = (scratch("computers_before"), Second::limited(false, limit));

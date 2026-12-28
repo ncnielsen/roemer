@@ -996,7 +996,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
 /// without breaking callers):
 ///
 /// ```
-/// use numerical_relativity::run::runner::RunOptions;
+/// use roemer_core::run::runner::RunOptions;
 /// let opts = RunOptions::default().checkpoint_minutes(30.0).stop_after_steps(Some(100));
 /// assert_eq!(opts.checkpoint_minutes, Some(30.0));
 /// ```
@@ -1010,7 +1010,7 @@ pub struct RunOptions {
     /// for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
-    /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
+    /// crate (`roemer`: `roemer_gpu::GpuBackend`).
     pub backend: Option<std::sync::Arc<dyn Backend>>,
     /// Tags for adaptive refinement (`[grid.adaptive]`) set by a research project or a matter model,
     /// added to the criterion's and the punctures'.

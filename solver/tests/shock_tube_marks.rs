@@ -1,8 +1,8 @@
 //! Martí & Müller's Problem 1 at 400 zones against the marks of verification/soft-checks/plan_marks.md (check 4; from
 //! arXiv:astro-ph/9906333, Sec. 6.2.1 and Table 7): the constant state between rarefaction and shock within 0.1 % of the exact
 //! solution, the shell's density within 5 %, the contact discontinuity at most 14 zones wide.
-use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid::{Fluid1d, Prim};
+use roemer_core::hydro::eos::GammaLaw;
+use roemer_core::hydro::fluid::{Fluid1d, Prim};
 
 /// The exact solution, from benchmarks/tools/srhd_riemann_exact.py.
 const P: f64 = 1.447685806;

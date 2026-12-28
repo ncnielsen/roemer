@@ -5,5 +5,5 @@
 //! ```
 
 fn main() {
-    print!("{}", numerical_relativity::run::registry::keys_page());
+    print!("{}", roemer_core::run::registry::keys_page());
 }

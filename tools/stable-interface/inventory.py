@@ -37,7 +37,7 @@ CRATES = [
     ("roemer-gpu", "gpu", []),
     ("roemer", "roemer", []),
 ]
-LIB = {"roemer-core": "numerical_relativity", "roemer-gpu": "numerical_relativity_gpu", "roemer": "roemer"}  # names in Rust code
+LIB = {"roemer-core": "roemer_core", "roemer-gpu": "roemer_gpu", "roemer": "roemer"}  # names in Rust code
 STR = r'"((?:[^"\\]|\\.)*)"'
 
 
@@ -129,7 +129,7 @@ def formats(root):
 
 
 def python(root):
-    tree = ast.parse((root / "python/python/numerical_relativity/__init__.py").read_text())
+    tree = ast.parse((root / "python/python/roemer/__init__.py").read_text())
     public, lines = set(), []
     for n in tree.body:
         if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "__all__":
@@ -390,9 +390,9 @@ def guide_paths(root):
             block = re.sub(r"^# ", "", block, flags=re.M)
             block = re.sub(r"//.*", "", block)
             uses = re.findall(r"^\s*use ([\w:]+(?:\{.*?\})?(?:\*)?);", block, re.S | re.M)
-            for u in uses + re.findall(r"\b((?:numerical_relativity|numerical_relativity_gpu|roemer)::[\w:]+)", block):
+            for u in uses + re.findall(r"\b((?:roemer_core|roemer_gpu|roemer)::[\w:]+)", block):
                 for path in each("", u):
-                    if path.split("::")[0] in ("numerical_relativity", "numerical_relativity_gpu", "roemer"):
+                    if path.split("::")[0] in ("roemer_core", "roemer_gpu", "roemer"):
                         out.setdefault(path, chapter.name)
     return out
 
@@ -410,7 +410,7 @@ def not_promised(root, rust):
 
     def known(path):
         path = re.sub(r"::(\*|self)?$", "", path)
-        return path in items or path.startswith("roemer::") and "numerical_relativity::" + path[8:] in items
+        return path in items or path.startswith("roemer::") and "roemer_core::" + path[8:] in items
 
     return {p: c for p, c in guide_paths(root).items() if not known(p)}
 

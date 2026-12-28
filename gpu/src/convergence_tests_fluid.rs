@@ -1,5 +1,5 @@
 //! Convergence on the GPU (decision D30; convergence audit of 19 Dec 2026, gaps 1, 2 and 4): the problems with known
-//! answers of the processor's convergence tests ([`numerical_relativity::convergence`]) run through the GPU's code
+//! answers of the processor's convergence tests ([`roemer_core::convergence`]) run through the GPU's code
 //! paths at three resolutions. On the coarsest grid the processor runs the same problem and every value must be
 //! computationally equivalent (identical to the last bit); the GPU's own errors must fall at the expected order. With `--features emulate` the kernels
 //! run as C++ on the processor (minutes), on a card in seconds.
@@ -7,10 +7,10 @@
 use crate::fluid::GpuFluid;
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
-use numerical_relativity::convergence::{self, wave_steps, wave_time};
-use numerical_relativity::hydro::fluid_scheme::Reconstruction;
-use numerical_relativity::hydro::fluid_options::Prolongation;
-use numerical_relativity::hydro::fluid_tree::FluidTree;
+use roemer_core::convergence::{self, wave_steps, wave_time};
+use roemer_core::hydro::fluid_scheme::Reconstruction;
+use roemer_core::hydro::fluid_options::Prolongation;
+use roemer_core::hydro::fluid_tree::FluidTree;
 
 const NS: [usize; 3] = [17, 33, 65];
 

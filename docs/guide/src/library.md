@@ -6,10 +6,10 @@ library. The idea is simple: a simulation is an **evolver** (a system on a backe
 **observers** measuring it. Here's a complete program that sets one up and runs it:
 
 ```rust,no_run
-use numerical_relativity::run::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::run::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-fn main() -> numerical_relativity::Result<()> {
+fn main() -> roemer_core::Result<()> {
     // 1. The grid and its initial data: here a small lapse perturbation of flat space.
     let mut grid = Z4cGrid::new(65, 0.2, Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(4.0)); // NewRad outer boundary
@@ -38,9 +38,9 @@ The software is four crates. Most programs need only the core, or `roemer`, whic
 
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
-| `roemer-core` | the core, in Rust code `numerical_relativity`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
+| `roemer-core` | the core, in Rust code `roemer_core`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
 | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
-| `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
+| `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `roemer_core::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
 The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
 
@@ -97,7 +97,7 @@ internal modules too: go by the documentation, not by what compiles.
 The common types come in one import, the prelude:
 
 ```rust
-use numerical_relativity::prelude::*;
+use roemer_core::prelude::*;
 
 let params = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::Harmonic, shift: Shift::Frozen });
 let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
@@ -117,7 +117,7 @@ of one term of the Ricci tensor). The lapse is
 ∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
 
 ```rust
-use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
+use roemer_core::spacetime::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 let moving_puncture = Z4cParams::default();
 let ccz4 = Z4cParams::default().with_formulation(Formulation::Ccz4).with_damping(0.1, 0.0);
@@ -143,14 +143,14 @@ fluid of one level (`fluid3d::Fluid3d`), the cell fluid of a box (`fluid_cells::
 (`fluid_tree::FluidTree`, which also takes the spacetime's parameters and whether it stays fixed):
 
 ```rust
-use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, Tov};
-use numerical_relativity::hydro::fluid_options::FluidOptions;
-use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
-use numerical_relativity::hydro::fluid_tree::FluidTree;
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::Z4cParams;
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::hydro::eos::GammaLaw;
+use roemer_core::hydro::fluid3d::{FailedRecovery, Fluid3d, Tov};
+use roemer_core::hydro::fluid_options::FluidOptions;
+use roemer_core::hydro::fluid_scheme::{Reconstruction, Riemann};
+use roemer_core::hydro::fluid_tree::FluidTree;
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 # fn main() -> Result<(), String> {
 let tov = Tov::solve(100.0, 2.0, 1.28e-3);
@@ -218,13 +218,13 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
-# fn resume(mut sim: numerical_relativity::run::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
-use numerical_relativity::run::simulation::CheckpointConfig;
+# fn resume(mut sim: roemer_core::run::simulation::Simulation, my_config_text: String) -> roemer_core::Result<()> {
+use roemer_core::run::simulation::CheckpointConfig;
 // every 15 minutes; a resume under a different configuration is refused
 sim.checkpoint(CheckpointConfig::new("run.ckpt", 15.0, my_config_text), &mut |l| println!("{l}"))?;
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
-numerical_relativity::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
+roemer_core::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
 # Ok(())
 # }
 ```
@@ -233,7 +233,7 @@ A checkpoint is written atomically, and the previous one is kept as `.prev`. A s
 has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
-`Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
+`Simulation` steps through the same run loop as the run-file runners (`roemer_core::run`: one
 loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
 header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,
 `simulation.meta` with your `meta` numbers, one per observer), each with a checksum. A damaged checkpoint falls back
@@ -241,10 +241,10 @@ to `.prev`.
 
 ### Run files from Rust
 
-`numerical_relativity::run::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
+`roemer_core::run::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
 `RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`, `registry`);
-for `[device] kind = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
-`numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
+for `[device] kind = "gpu"` pass a GPU backend, `roemer_gpu::GpuBackend` (or
+`roemer_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
 `runner::Backend`, that makes the GPU stepper of each system from the processor objects and the run file.
 
 A run file that uses an extension's pieces (its initial data, tables or observers) is read against the program's
@@ -255,7 +255,7 @@ and the runner's functions without one know the built-in pieces. See
 
 ## Errors
 
-The public functions return `numerical_relativity::Result<T>`, whose error is one type, `numerical_relativity::Error`,
+The public functions return `roemer_core::Result<T>`, whose error is one type, `roemer_core::Error`,
 with a variant for each kind of problem:
 
 | Variant | When |
@@ -278,8 +278,8 @@ return the same type, and the kind they name arrives with the caller of the run 
 message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
-use numerical_relativity::Error;
-match numerical_relativity::run::runfile::parse("format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
+use roemer_core::Error;
+match roemer_core::run::runfile::parse("format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
     Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
     Err(e) => eprintln!("{e}"),
     Ok(_) => {}

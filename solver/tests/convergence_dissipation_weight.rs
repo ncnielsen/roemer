@@ -4,10 +4,10 @@
 //!
 //! `cargo test --release -p roemer-core --test convergence_dissipation_weight -- --nocapture`
 
-use numerical_relativity::spacetime::dissipation_weight::DissipationWeight::{self, One, SqrtChi};
-use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};
-use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::dissipation_weight::DissipationWeight::{self, One, SqrtChi};
+use roemer_core::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRun};
+use roemer_core::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 #[path = "common/teukolsky.rs"]
 mod teukolsky;

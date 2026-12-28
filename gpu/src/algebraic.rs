@@ -1,10 +1,10 @@
-//! det γ̃ = 1 and tr Ã = 0 imposed after each step on the card, as `numerical_relativity::spacetime::algebraic` does on the
+//! det γ̃ = 1 and tr Ã = 0 imposed after each step on the card, as `roemer_core::spacetime::algebraic` does on the
 //! processor, to the same bits: one kernel for a whole grid, a slab of one and a block. It reads and writes one point at a
 //! time, so blocks need no exchange for it.
 
 use crate::device::{self, CudaFunction, CudaStream, CudaViewMut, PushKernelArg};
 use crate::GpuZ4c;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c::Z4cParams;
 use std::sync::Arc;
 
 /// Compiled with the Z4c kernels ([`crate::z4c_source`]).

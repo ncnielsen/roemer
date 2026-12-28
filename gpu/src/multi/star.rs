@@ -29,13 +29,13 @@ use crate::leakage::LEAKAGE_SRC;
 use crate::m1::M1_SRC;
 use crate::{newrad_weights, Gpu};
 use launch::{at, On, Stage, MC};
-use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
-use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
-use numerical_relativity::hydro::m1::ClosureKind;
-use numerical_relativity::hydro::mhd::MhdParams;
-use numerical_relativity::run::residency::FluidPhysics;
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
+use roemer_core::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
+use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
+use roemer_core::hydro::m1::ClosureKind;
+use roemer_core::hydro::mhd::MhdParams;
+use roemer_core::run::residency::FluidPhysics;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
 use plan::{cells, Matter, StarPlan, Upward};
 use ring::Ring;
@@ -421,7 +421,7 @@ struct Level {
 /// error.
 struct Failure {
     when: Vec<usize>,
-    error: numerical_relativity::Error,
+    error: roemer_core::Error,
     /// No box that one card steps before the one that failed can still fail: the step stops here, as on one card.
     first: bool,
 }
@@ -1037,7 +1037,7 @@ impl BlockedFluidTree {
     /// One step of the coarsest level by `dt`, as `FluidTree::step`. A failed recovery stops the step at once if no box that one card steps
     /// earlier can still fail; else the step is completed and the failure that one card meets first is reported (what the blocks then
     /// hold is not what one card holds, whose other boxes have not stepped on).
-    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+    pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
         self.failure = None;
         self.ring.next_step();
         self.advance(0, dt, 0.0, 0.0, &mut Vec::new())?;
@@ -1307,7 +1307,7 @@ impl BlockedFluidTree {
         if let Some(cell) = flags.iter().find_map(|f| failed_point(f[FLAGS - 1])) {
             let when = self.when(l, i, closing, halves);
             if self.failure.as_ref().is_none_or(|f| when < f.when) {
-                self.failure = Some(Failure { when, error: numerical_relativity::Error::in_box(l, i, self.message(l, i, cell)?), first: self.is_first(l, i) });
+                self.failure = Some(Failure { when, error: roemer_core::Error::in_box(l, i, self.message(l, i, cell)?), first: self.is_first(l, i) });
             }
         }
         let level = &mut self.levels[l];

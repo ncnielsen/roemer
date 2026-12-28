@@ -18,11 +18,11 @@ use super::{err, measure, model, planner, run, stage, Card, Copies, Copying, Lef
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{kernel_numbers, Gpu, RkStage};
-use numerical_relativity::run::machine::Machine as Set;
-use numerical_relativity::mesh::step::NODES;
+use roemer_core::run::machine::Machine as Set;
+use roemer_core::mesh::step::NODES;
 use rayon::prelude::*;
-use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS, Z_BETA, Z_THETA};
+use roemer_core::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
+use roemer_core::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS, Z_BETA, Z_THETA};
 
 use std::sync::LazyLock;
 

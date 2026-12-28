@@ -5,9 +5,9 @@ yourself. Gravity sees matter only through its stress-energy in
 the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its own evolution equations on the
 curved slice.
 
-Built in are Maxwell's field, a massless scalar field (`numerical_relativity::spacetime::matter::ScalarField`), a complex scalar field with
-a potential, the matter of boson stars (`numerical_relativity::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
-and a complex massive vector field, the matter of Proca stars (`numerical_relativity::fields::proca`, see
+Built in are Maxwell's field, a massless scalar field (`roemer_core::spacetime::matter::ScalarField`), a complex scalar field with
+a potential, the matter of boson stars (`roemer_core::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
+and a complex massive vector field, the matter of Proca stars (`roemer_core::fields::proca`, see
 [Proca stars](proca-stars.md)).
 The rest of this chapter shows how to write your own model, with a scalar field with mass as the example. To use it in run files, see
 [extensions](extensions.md).
@@ -18,7 +18,7 @@ You name the model and its fields, and write two functions: its stress-energy at
 once. The processor and graphics cards (NVIDIA and AMD) then run the same operations, and give the same results to the last bit.
 
 ```rust
-use numerical_relativity::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
+use roemer_core::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
 
 /// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
 struct Scalar { m: f64 }
@@ -47,7 +47,7 @@ impl PointMatter for Scalar {
 }
 
 // a grid with this matter
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 let grid = Z4cGrid::new_with_matter(17, 0.5, Z4cBoundary::Sommerfeld, std::sync::Arc::new(Scalar { m: 0.5 }));
 ```
 
@@ -78,7 +78,7 @@ value it tends to and the speed of its waves; by default 0 and the speed of ligh
 
 All boxes of a refinement tree have one model with the same parameters. A box with another is refused when the tree is made.
 
-On a card there is nothing more to do: `GpuZ4c::for_grid`, `GpuRefinedTree::new` and the evolvers of `numerical_relativity_gpu` take the grid or the tree as it is.
+On a card there is nothing more to do: `GpuZ4c::for_grid`, `GpuRefinedTree::new` and the evolvers of `roemer_gpu` take the grid or the tree as it is.
 For a model with more than 10 fields (measured with 22, on 65³ and 129³ points) the first step takes about 13 s on an RTX 4090 and 29 s on an RX 9070 XT, as the kernels are compiled then, and every later step takes 9 to 14 % longer on the RTX 4090, and 12 to 13 % less time on the RX 9070 XT, than with functions written by hand for the card.
 A run on two computers evolves vacuum or Maxwell's field only.
 
@@ -89,7 +89,7 @@ anything. They are called at every point, which takes longer, and they run on th
 `PointMatter` is a `Matter` too.
 
 ```rust
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use roemer_core::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 
 struct Decaying;
 

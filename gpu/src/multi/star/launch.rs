@@ -10,8 +10,8 @@ use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FIELD, FLAGS,
 use crate::device::PushKernelArg;
 use crate::refine_tree::band_weights;
 use crate::{blocks, BAND};
-use numerical_relativity::hydro::mhd::OuterPotential;
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use roemer_core::hydro::mhd::OuterPotential;
+use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 /// `fc_ghosts`' modes: minmod slopes, MC slopes, the parent's value.
 const MINMOD: i32 = 0;

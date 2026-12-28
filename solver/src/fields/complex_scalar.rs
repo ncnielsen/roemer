@@ -25,7 +25,7 @@
 //! N = ∫ √−g J^t d³x = ∫ √γ (φ_R Π_I − φ_I Π_R) d³x, positive for a star φ = A(r) e^{iωt}, ω > 0
 //! (the sign convention of L&P eq. 32 and Helfer et al. eq. 22).
 //!
-//! On the GPU the field runs with the CUDA of `numerical_relativity_gpu::complex_scalar`, which equals this code
+//! On the GPU the field runs with the CUDA of `roemer_gpu::complex_scalar`, which equals this code
 //! operation for operation (computationally equivalent, identical to the last bit).
 
 #![allow(clippy::needless_range_loop)] // index loops in the tensors' notation (and the CUDA's order)

@@ -9,7 +9,7 @@ use super::route::Copy;
 use super::stage::Equations;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
-use numerical_relativity::mesh::join::JoinOrder;
+use roemer_core::mesh::join::JoinOrder;
 
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]

@@ -592,7 +592,7 @@ fn every_run_file_of_the_guide_is_read() {
         return;
     }
     let mut pages: Vec<_> = std::fs::read_dir(&guide).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "md")).collect();
-    pages.extend(["README.md", "python/README.md", "roemer/README.md", "packaging/pypi-roemer/README.md"].map(|p| root.join(p)));
+    pages.extend(["README.md", "python/README.md", "roemer/README.md"].map(|p| root.join(p)));
     let keys = std::fs::read_to_string(guide.join("run-file-keys.md")).unwrap();
     let (mut bad, mut whole, mut parts) = (Vec::new(), 0, 0);
     for page in pages {

@@ -1,4 +1,4 @@
-// The Proca test field on a stored, stationary background (numerical_relativity::fields::superradiance::ProcaKernel), for the grids of gh.cu
+// The Proca test field on a stored, stationary background (roemer_core::fields::superradiance::ProcaKernel), for the grids of gh.cu
 // with 32 fields: 22 Proca fields, then g_ab. After gh.cu and the Proca field's functions (gpu/src/proca.rs), with the structs they
 // take. Operation for operation as the Rust. prm[0] = eps_KO.
 

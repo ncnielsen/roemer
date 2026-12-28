@@ -9,8 +9,8 @@
 //! (`model_composition`), whose nucleons are not degenerate. Free rates and opacities in transparent matter (all optical
 //! depths 0), in the units of Ruffert, Janka & Schäfer 1996.
 
-use numerical_relativity::hydro::eos::{ln, tabulated, DENSITY_UNIT_CGS, LENGTH_UNIT_CGS};
-use numerical_relativity::hydro::neutrinos::{cell_rates, model_composition, nucleons, Leakage};
+use roemer_core::hydro::eos::{ln, tabulated, DENSITY_UNIT_CGS, LENGTH_UNIT_CGS};
+use roemer_core::hydro::neutrinos::{cell_rates, model_composition, nucleons, Leakage};
 
 fn main() {
     let table = std::env::args().nth(1).map(|p| tabulated::load(std::path::Path::new(&p), 0.1).expect("a table of stellarcollapse.org"));

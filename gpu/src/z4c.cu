@@ -43,7 +43,7 @@ __device__ __forceinline__ double d1(const double* u, long long q, long long s, 
     return (-u[q + 2 * s] + 8.0 * u[q + s] - 8.0 * u[q - s] + u[q - 2 * s]) / (12.0 * h);
 }
 
-#define CHI_FLOOR 1e-6  // = numerical_relativity::z4c::CHI_FLOOR
+#define CHI_FLOOR 1e-6  // = roemer_core::z4c::CHI_FLOOR
 
 struct Matter { double rho, s_i[3], s_ij[6], s; };
 
@@ -129,7 +129,7 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // nf = fields per point (22: vacuum). Writes r at interior points only.
 // the right-hand side of all nf fields at one interior point (ix, iy, iz),
 // including KO dissipation, written to rv[0..nf)
-// ---- matter interface (the Rust trait numerical_relativity::matter::Matter) ----
+// ---- matter interface (the Rust trait roemer_core::matter::Matter) ----
 // The host prepends `#define MATTER_NF k` and appends the matter model's device
 // functions (Maxwell's by default; see GpuMatter in lib.rs), or, with MATTER_LISTED, its matter_radiative alone.
 // A star's stress-energy is not matter of this kind: it is an array of its own, 11 values per point at the places of u's. Then the host prepends
@@ -216,7 +216,7 @@ __device__ void matter_at_point(const double* __restrict__ u, long long npts, lo
 #endif
 
 // The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
-// equations as they are written once (numerical_relativity::spacetime::card), which the host appends. The options of the run are fixed in it.
+// equations as they are written once (roemer_core::spacetime::card), which the host appends. The options of the run are fixed in it.
 // chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its matter is given
 // (Z4cGrid::rhs_with_floor); 0: CHI_FLOOR.
 __device__ void z4c_rhs_point(GIVEN const double* __restrict__ u, int ix, int iy, int iz,

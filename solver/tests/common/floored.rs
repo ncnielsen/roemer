@@ -1,7 +1,7 @@
 // Run files in which the floor of χ acts (`spacetime::chi_floor`), shared by the processor's and the card's tests.
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runner::{run_with, RunOptions};
 use std::path::Path;
 
 /// A black hole's puncture so close to a grid point that χ = ψ⁻⁴ is below 10⁻⁶ there (ψ > 31.6: r < M/61), on two levels.
@@ -14,7 +14,7 @@ pub fn hole(device: &str) -> String {
 
 /// The output of `text`, and the lines of its log about the floor.
 pub fn run(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> (RunOutput, Vec<String>) {
-    let rf = numerical_relativity::run::runfile::parse(text).unwrap();
+    let rf = roemer_core::run::runfile::parse(text).unwrap();
     let mut lines = Vec::new();
     run_with(&rf, name, dir, &[], opts, |l| lines.push(l.to_string())).unwrap();
     let out = RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap_or_default();

@@ -2,13 +2,13 @@
 //! grid, in a homogeneous and in a perturbed universe; the log, the output, a resume and `roemer check`. The marks are in
 //! `verification/cosmology-step/PLAN.md`.
 
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::runfile::{is_run_file, parse};
-use numerical_relativity::run::runner::{run_with, RunOptions};
-use numerical_relativity::spacetime::cosmology::background::{Background, BackgroundError, BACKGROUND_ATTR, BACKGROUND_TOLERANCE};
-use numerical_relativity::spacetime::cosmology::run::{initial_state, schedule, CosmologySpec};
-use numerical_relativity::spacetime::cosmology::{cosmo_params, CosmoGauge, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::{Formulation, Z_ALPHA, Z_CHI, Z_KHAT};
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::runfile::{is_run_file, parse};
+use roemer_core::run::runner::{run_with, RunOptions};
+use roemer_core::spacetime::cosmology::background::{Background, BackgroundError, BACKGROUND_ATTR, BACKGROUND_TOLERANCE};
+use roemer_core::spacetime::cosmology::run::{initial_state, schedule, CosmologySpec};
+use roemer_core::spacetime::cosmology::{cosmo_params, CosmoGauge, COSMO_FIELDS};
+use roemer_core::spacetime::z4c::{Formulation, Z_ALPHA, Z_CHI, Z_KHAT};
 use std::path::{Path, PathBuf};
 
 const GAUGE: CosmoGauge = CosmoGauge { h0: 10.0, mu_l: 4.0 };

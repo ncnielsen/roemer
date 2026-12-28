@@ -11,8 +11,8 @@ mod equality;
 mod outer_edge;
 
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
-use numerical_relativity::run::runfile::parse;
-use numerical_relativity::run::runner::{build, run_with, RunOptions};
+use roemer_core::run::runfile::parse;
+use roemer_core::run::runner::{build, run_with, RunOptions};
 use outer_edge::{files, run, without_the_key, File, KEY};
 
 const DEFAULT: &str = "[boundary]\nkind = \"interior_rate\"\n";
@@ -122,7 +122,7 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
 fn what_is_refused() {
     for (kind, text) in [("gh", equality::gh(false)), ("sgb", equality::SGB.to_string())] {
         let with = text.replace("[evolution]\n", &format!("{DEFAULT}[evolution]\n"));
-        let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
+        let read = |t: &str| if kind == "gh" { roemer_core::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { roemer_core::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
         assert!(e.contains("[boundary] kind") && e.contains("interior_rate"), "{kind}: {e}");

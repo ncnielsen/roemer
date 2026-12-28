@@ -1,6 +1,0 @@
-- **New names in Rust code.** `numerical_relativity::` is `roemer_core::` and `numerical_relativity_gpu::` is `roemer_gpu::`, as the crates `roemer-core` and `roemer-gpu` are called. *What to change:* these two words in your `use` lines and paths, nothing else;
-  `sed -i 's/\bnumerical_relativity_gpu\b/roemer_gpu/g; s/\bnumerical_relativity\b/roemer_core/g'` does it. Code that uses the facade (`roemer::…`) stays as it is.
-- **One Python package: `roemer`.** `pip install roemer` installs the code itself, `import roemer` is the only import, and `import numerical_relativity` is gone. The project `numerical-relativity` on PyPI gets no new versions.
-  - *What to change:* `import numerical_relativity as nr` to `import roemer as nr`; a dependency on `numerical-relativity` to `roemer`; the logger's name `"numerical_relativity"` to `"roemer"`.
-  - *Upgrading from 0.16.1 or older:* `pip uninstall numerical-relativity roemer`, then `pip install roemer`. After a plain `pip install --upgrade roemer` the old package stays beside the new one. It works, but both hold the folder `roemer`, and removing the old one later
-    takes a file of the new one with it: then `pip install --force-reinstall --no-deps roemer`. `import roemer` warns as long as the old package is there.

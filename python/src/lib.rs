@@ -1,6 +1,6 @@
-//! `numerical_relativity._core`: the compiled part of the Python interface.
+//! `roemer._core`: the compiled part of the Python interface.
 //!
-//! The Python package `numerical_relativity` (python/python/numerical_relativity/) wraps these functions in a
+//! The Python package `roemer` (python/python/roemer/) wraps these functions in a
 //! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `extensions` and typed exceptions. This
 //! module keeps to plain values (strings, dicts, NumPy arrays). Its errors are one exception, `_core.CoreError`, with
 //! the arguments `(kind, message)`; the package raises the exception class of `kind` (`"run_file"`: RunFileError,
@@ -11,11 +11,11 @@
 //! Run files are read with the registry of the built-in pieces and the built-in extensions'
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and
 //! `[neutrinos]` parse from Python as from the program.
-use numerical_relativity::Error;
-use numerical_relativity::run::output::RunOutput;
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_in, FORMAT};
-use numerical_relativity::analysis::waveforms::analyse;
+use roemer_core::Error;
+use roemer_core::run::output::RunOutput;
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_in, FORMAT};
+use roemer_core::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
@@ -171,7 +171,7 @@ pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: 
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
+    match roemer_core::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
         Some(p) => {
             let d = p.check(name, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))?;
             Ok(CheckInfo {
@@ -320,7 +320,7 @@ fn run(py: Python<'_>, text: String, name: String, folder: PathBuf, out: PathBuf
     let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
     let mut first: Vec<String> = notes(&text, &folder, &reg).into_iter().map(|n| format!("{name}: note: {n}")).collect();
     first.extend(device_note(&name, rf.device.kind.name(), &used));
-    // the checkpoint identity holds no device ([`numerical_relativity::run::runfile::RunFile::identity`]), so a run resumes on whichever it gets
+    // the checkpoint identity holds no device ([`roemer_core::run::runfile::RunFile::identity`]), so a run resumes on whichever it gets
     rf.device.kind = if used == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {
@@ -385,7 +385,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
         .detach(|| -> Result<_, Failure> {
             let o = RunOutput::read(&path).map_err(with_kind)?;
             let s = o.series(&series).ok_or(("output", format!("{}: no series '{series}'", path.display())))?;
-            let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
+            let vectors = roemer_core::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
             analyse(s, vectors, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
         })
         .map_err(core_err)?;
@@ -419,7 +419,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
     Ok(d)
 }
 
-/// The module `numerical_relativity._core`.
+/// The module `roemer._core`.
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CoreError", m.py().get_type::<CoreError>())?;
@@ -489,11 +489,11 @@ mod tests {
         let ck = dir.join("checkpoints");
         std::fs::create_dir_all(&ck).unwrap();
         std::fs::write(ck.join("star.ckpt"), b"not a checkpoint").unwrap();
-        let rf = numerical_relativity::run::runfile::parse(STAR).unwrap();
-        let e = numerical_relativity::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
+        let rf = roemer_core::run::runfile::parse(STAR).unwrap();
+        let e = roemer_core::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "checkpoint", "{e}");
-        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
-        let e = numerical_relativity::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
+        let gpu = roemer_core::run::runfile::parse(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
+        let e = roemer_core::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "device", "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }

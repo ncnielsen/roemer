@@ -7,7 +7,7 @@
 //! has come. Two computers go through the same list, each for its own blocks.
 
 use super::tree::Patch;
-use numerical_relativity::mesh::step::{Op as Scheme, Plan as SchemePlan, NODES, WEIGHTS};
+use roemer_core::mesh::step::{Op as Scheme, Plan as SchemePlan, NODES, WEIGHTS};
 
 /// What the copies of a step depend on, besides the number of levels. Entry l of each is about level l and the one above it (the first
 /// means nothing).
@@ -193,7 +193,7 @@ fn with_copies(scheme: &SchemePlan, facts: &Facts) -> Vec<Op> {
 impl Op {
     /// The operation of the scheme it carries out; None for a copy.
     fn scheme(&self) -> Option<Scheme> {
-        let b = |level| numerical_relativity::mesh::step::BoxId { level, index: 0 };
+        let b = |level| roemer_core::mesh::step::BoxId { level, index: 0 };
         Some(match *self {
             Op::Begin { level } => Scheme::Begin { b: b(level) },
             Op::Inner { level, stage, .. } => Scheme::Rates { b: b(level), stage },

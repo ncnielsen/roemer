@@ -12,14 +12,14 @@
 //! size, and no function left separate (one gave wrong values on a card without an error, see `device::options`).
 
 use crate::GpuMatter;
-use numerical_relativity::spacetime::cosmology::fluid::Radiation;
-use numerical_relativity::spacetime::gh::GhParams;
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::fields::superradiance::ProcaKernel;
-use numerical_relativity::spacetime::matter::Matter;
-use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS};
-use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
+use roemer_core::spacetime::cosmology::fluid::Radiation;
+use roemer_core::spacetime::gh::GhParams;
+use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
+use roemer_core::fields::proca::ProcaField;
+use roemer_core::fields::superradiance::ProcaKernel;
+use roemer_core::spacetime::matter::Matter;
+use roemer_core::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS};
+use roemer_core::spacetime::matter::{MaxwellCleaning, ScalarField};
 
 /// Every program: its name and source, as the crate hands it to the compiler.
 fn programs() -> Vec<(String, String)> {

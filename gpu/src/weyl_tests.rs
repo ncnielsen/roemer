@@ -3,7 +3,7 @@
 use super::*;
 use crate::printed_equations_tests::{different, fields, Random};
 use crate::{GpuZ4c, RamExpansionZ4c};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 impl Weyl {
     /// The same with the functions by hand.

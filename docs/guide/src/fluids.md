@@ -845,11 +845,11 @@ the stars are tracked. When a box has to move, the whole state comes back, the p
 rebuilds their fluids as above, and the result goes back up; that happens when a star has moved half a parent cell,
 not every step. And observers and checkpoints read a copy of the state, as for every other GPU run.
 
-In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
+In code, `roemer_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
 
 ```rust,no_run
-# fn evolve(mut ft: numerical_relativity::hydro::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
-use numerical_relativity_gpu::GpuFluidTree;
+# fn evolve(mut ft: roemer_core::hydro::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
+use roemer_gpu::GpuFluidTree;
 let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
 for _ in 0..steps { g.step(dt)?; }
 g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
@@ -970,13 +970,13 @@ refined.
 ## On the GPU
 
 A long oscillation run is where a graphics card pays off.
-`numerical_relativity_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
+`roemer_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
 the same star on the graphics card, computationally equivalent to `Fluid3d` and `FluidZ4c`: they start from the
 processor objects and return the same arrays.
 
 ```rust,no_run
-# fn evolve(fz: numerical_relativity::hydro::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
-use numerical_relativity_gpu::GpuFluidZ4c;
+# fn evolve(fz: roemer_core::hydro::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
+use roemer_gpu::GpuFluidZ4c;
 let mut gz = GpuFluidZ4c::new(&fz)?;      // fz: a FluidZ4c set up as on the processor
 for _ in 0..steps { gz.step(dt)?; }
 let (u, q) = gz.download_fluid()?;       // conserved and primitive variables, as Fluid3d::u and ::q

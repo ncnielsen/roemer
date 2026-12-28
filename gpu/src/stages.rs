@@ -1,11 +1,11 @@
 //! The kernels with the spacetime's rates at a point: one program for each kernel and each set of options (formulation, gauge, damping,
 //! dissipation, matter), compiled when a run first asks for it and kept with the grid, its siblings or the card.
 //!
-//! The rates are printed from the equations as they are written once ([`numerical_relativity::spacetime::card`]); the options are fixed in the text.
+//! The rates are printed from the equations as they are written once ([`roemer_core::spacetime::card`]); the options are fixed in the text.
 
 use crate::device::{self, CudaContext, CudaFunction};
-use numerical_relativity::spacetime::card::{Options, PointFunction, Written};
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::spacetime::card::{Options, PointFunction, Written};
+use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::{Arc, Mutex};
 
 /// The kernels of `z4c.cu`, `multi/block.cu`, `multi/periodic.cu` and `multi/star.cu` that need the rates: each stands there behind

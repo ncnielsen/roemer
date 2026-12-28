@@ -29,7 +29,7 @@ Before you write one, check whether you need to. Often you don't:
 
 ## The interface
 
-The whole interface is one trait. An extension implements `numerical_relativity::run::extension::Extension`:
+The whole interface is one trait. An extension implements `roemer_core::run::extension::Extension`:
 
 | Method | What it does |
 |---|---|
@@ -64,8 +64,8 @@ connects them to `roemer`:
 #     pub fn parse(_text: &str) -> Result<Spec, String> { todo!() }
 #     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
 # }
-use numerical_relativity::run::extension::Extension;
-use numerical_relativity::Result;
+use roemer_core::run::extension::Extension;
+use roemer_core::Result;
 use std::path::Path;
 
 pub struct MyProject;
@@ -97,12 +97,12 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 ```rust,no_run
 # mod my_project {
 #     pub struct MyProject;
-#     impl numerical_relativity::run::extension::Extension for MyProject {
+#     impl roemer_core::run::extension::Extension for MyProject {
 #         fn name(&self) -> &'static str { "my_project" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
-#         fn check(&self, _name: &str, _text: &str) -> numerical_relativity::Result<String> { todo!() }
-#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> { todo!() }
+#         fn check(&self, _name: &str, _text: &str) -> roemer_core::Result<String> { todo!() }
+#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> roemer_core::Result<()> { todo!() }
 #     }
 # }
 // src/main.rs
@@ -136,7 +136,7 @@ Often a research project needs only one new piece in otherwise ordinary runs: it
 measurement. An extension adds such pieces to run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
-The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
+The pieces a program knows are held in a **registry** (`roemer_core::run::registry::Registry`). The built-in
 ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punctures`, `tov`, …, the observers
 `constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`.
 A run file names them after the extension, so that no name can be taken twice: an initial-data kind or an observer is `"EXTENSION:PIECE"`
@@ -282,11 +282,11 @@ processor only. Write it as a `PointMatter` to run on a card, or choose kind = "
 Here is an extension that registers one of each:
 
 ```rust,no_run
-use numerical_relativity::run::extension::Extension;
-use numerical_relativity::spacetime::matter::{Matter, Maxwell};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::run::registry::*;
-use numerical_relativity::run::{ObserveCx, Observer, SystemView};
+use roemer_core::run::extension::Extension;
+use roemer_core::spacetime::matter::{Matter, Maxwell};
+use roemer_core::mesh::refinement_tree::RefinedTree;
+use roemer_core::run::registry::*;
+use roemer_core::run::{ObserveCx, Observer, SystemView};
 use std::sync::Arc;
 
 /// `[extension.my_light]`: electromagnetic fields on every box.
@@ -300,7 +300,7 @@ impl Physics for Light {
 struct Pulse { amplitude: f64 }
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a toroidal electric field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> roemer_core::Result<()> {
         r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         let a = self.amplitude;
         r.fill_em(|x| {
@@ -314,21 +314,21 @@ impl InitialData for Pulse {
 /// `kind = "my_light:div_e"`: the divergence of E inside a ball, on the coarsest box.
 struct DivE { radius: f64 }
 impl Observer for DivE {
-    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> roemer_core::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("div_e observes refinement boxes".into()) };
-        let c = numerical_relativity::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
+        let c = roemer_core::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
         Ok(Some(vec![cx.t, c.div_e_rms, c.div_e_max]))
     }
 }
 
 const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).from(0.0).or(1e-3).doc("A")];
-fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+fn pulse(t: &toml::Table) -> roemer_core::Result<Box<dyn InitialData>> {
     let amplitude = t["amplitude"].as_float().unwrap(); // a number: the key's row says so, with its default
     Ok(Box::new(Pulse { amplitude }))
 }
 
 const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).above(0.0).or(4.0).doc("the ball")];
-fn div_e(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
+fn div_e(a: &ObserverArgs) -> roemer_core::Result<BuiltObserver> {
     Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap() }))
 }
 
@@ -336,7 +336,7 @@ pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my_light" }
     fn about(&self) -> &'static str { "light on the boxes" }
-    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
+    fn register(&self, r: &mut Registry) -> roemer_core::Result<()> {
         r.section(SectionEntry::new("my_light", |_t| Ok(Box::new(Light))).doc("Maxwell on every box"))?;
         r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
         r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
@@ -401,11 +401,11 @@ resumed run and a run on the GPU give computationally equivalent results.
 From your own Rust code, parse with the program's registry and pass it to the runner:
 
 ```rust,no_run
-# fn f(text: &str, exts: &[&dyn numerical_relativity::run::extension::Extension]) -> numerical_relativity::Result<()> {
-use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runner::{run_with, RunOptions};
+# fn f(text: &str, exts: &[&dyn roemer_core::run::extension::Extension]) -> roemer_core::Result<()> {
+use roemer_core::run::registry::Registry;
+use roemer_core::run::runner::{run_with, RunOptions};
 let reg = std::sync::Arc::new(Registry::with(exts)?);
-let rf = numerical_relativity::run::runfile::parse_with(text, &reg)?;
+let rf = roemer_core::run::runfile::parse_with(text, &reg)?;
 println!("{}", reg.describe(&rf));
 run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default().registry(reg.clone()), |l| println!("{l}"))?;
 # Ok(())
@@ -417,7 +417,7 @@ packages on PyPI.
 
 ### Errors of an extension
 
-The functions of an extension return `numerical_relativity::Result`. `Err("a text".into())` is enough: the error gets the kind
+The functions of an extension return `roemer_core::Result`. `Err("a text".into())` is enough: the error gets the kind
 of the place that called the function.
 
 | Function | Kind of an error made from a text |

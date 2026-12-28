@@ -1,7 +1,7 @@
 # Automatic checks (review 5.8): the CPU test suite, clippy and the user guide, for releases, pull requests, weekly and by hand.
 #
 # - Tests: `cargo test --release` over the workspace except the Python crate (it needs a Python toolchain and is
-#   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
+#   built with maturin and tested at release). GPU tests skip themselves when no card can be opened,
 #   and nothing here needs the network beyond fetching crates. Tests marked #[ignore] (long runs, the release
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
 #   crate's unit tests about 35), so it is split into seven jobs that run side by side,

@@ -12,9 +12,9 @@
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
-use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
-use numerical_relativity::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, RicciGamma, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
-use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
+use roemer_core::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
+use roemer_core::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, RicciGamma, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use roemer_core::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, PartialEq)]
