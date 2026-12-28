@@ -210,6 +210,9 @@ pages.
 - <a id="ccz4-spin"></a>**With `formulation = "ccz4"` a spinning black hole can shrink and disappear, at first without a message. Do not use CCZ4 for spinning holes until this is understood.** Seen in one run: a hole of spin 0.84 at rest, finest spacing 0.024M,
   `kappa1 = 0.02`. Its irreducible mass, which should stay at 0.88 to 0.89, was 0.86 at t = 98, 0.58 at t = 200 and 0.29 at t = 258; then no horizon was found, and the run stopped at t = 366 with numbers that were not finite. The log said nothing before t = 138.
   The same run with Z4c, the default, kept the mass to 0.2 %. The cause is open. Look at `M_irr` of the observer `horizon` over time: it must not fall.
+- <a id="matter-place"></a>**Matter of your own (`Matter`, `GpuMatter`) is given a wrong place on boxes that are not centred on (0, 0, 0).** `MatterPoint::x` counts from the middle of the box, not in the run's coordinates, and nothing says so.
+  A matter that reads `x` there gets wrong rates and wrong constraints, and the values of finer boxes are copied to coarser ones. Do not read `x` on such boxes; the matter is not told which box it is in, so it cannot correct the place.
+  No built-in matter reads `x`: runs without an extension are not affected.
 - <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is not its value at infinity.** In every code whose tetrad belongs to the grid's observers it is larger by 1/(1 − 2M/R), with R the areal radius: 7 % at r = 30M,
   4 % at 50M, 2 % at 100M; the near zone changes it further. `roemer waves` prints the values at infinity ([Waveforms](run-files.md)); [`roemer cce`](null-infinity.md) computes them.
   **An output without the attribute `psi4_vectors` has a further error:** its angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the
