@@ -175,6 +175,18 @@ pub use super::z4c_rates::{advect_upwind4, ricci_conformal};
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CHI_FLOOR: f64 = 1e-6;
 
+/// χ for the physical metric of the matter (γ_ij = γ̃_ij/χ and its derivatives, [`adm_gauge_at`](super::z4c_grid::Z4cGrid::adm_gauge_at),
+/// [`adm_with_derivatives`](super::z4c_grid::Z4cGrid::adm_with_derivatives)) and of what the observers write: at least [`CHI_FLOOR`], as in the right-hand side. Brügmann et al.
+/// 2008 (Phys. Rev. D 77, 024027, sec. II.C): "χ is consistently replaced … by max(χ, ε) … wherever divisions by χ
+/// occur", against "divisions by zero or discontinuities arising out of unphysically negative values of χ" at a
+/// puncture. Without it a corner with χ ≤ 0 next to a collapse's puncture gives the cell an indefinite mean metric
+/// (√γ NaN); above the floor nothing changes. A NaN stays NaN (z4c.cu, fluid.cu and fluid_cells.cu alike).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn floored_chi<T: super::real::Real>(chi: T) -> T {
+    let floor = T::c(CHI_FLOOR);
+    T::choose(floor.gt(chi), floor, chi)
+}
+
 pub const Z4C_FIELDS: usize = 22;
 /// Field offsets: χ, γ̃ (6), K̂, Ã (6), Θ, Γ̃ (3), α, β (3).
 pub const Z_CHI: usize = 0;

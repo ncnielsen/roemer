@@ -1153,7 +1153,7 @@ impl Z4cGrid {
     /// 3-Ricci tensor on horizons ([`crate::analysis::horizon::horizon_akv`]).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_second_derivatives(&self, ix: usize, iy: usize, iz: usize) -> [[[f64; 6]; 3]; 3] {
-        let chi = self.get(ix, iy, iz, Z_CHI);
+        let chi = floored_chi(self.get(ix, iy, iz, Z_CHI));
         let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
         let mut out = [[[0.0; 6]; 3]; 3];
         for a in 0..3 {
@@ -1173,7 +1173,12 @@ impl Z4cGrid {
     }
 
     fn adm_point(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
-        self.adm_point_with(ix, iy, iz, |c| c)
+        self.adm_point_with(ix, iy, iz, |c| self.chi_of_observers(c))
+    }
+
+    /// χ as the written numbers divide by it: [`floored_chi`], but as it is in a periodic box, a universe's χ falling below that with the expansion.
+    fn chi_of_observers(&self, chi: f64) -> f64 {
+        if self.boundary == Z4cBoundary::Periodic { chi } else { floored_chi(chi) }
     }
 
     /// [`Self::adm_point`] with χ taken as `chi(χ)`.
@@ -1252,7 +1257,7 @@ impl Z4cGrid {
                         continue;
                     }
                     let (gamma, ginv, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
-                    let chi = self.get(ix, iy, iz, Z_CHI);
+                    let chi = self.chi_of_observers(self.get(ix, iy, iz, Z_CHI));
                     let phi = [-x[1], x[0], 0.0];
                     // ∂_a γ_ij = ∂_a γ̃_ij / χ − γ_ij ∂_a χ / χ
                     let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
@@ -1333,11 +1338,11 @@ impl Z4cGrid {
                         let f = |k: isize| {
                             let (a, b, c) = self.shifted(ix, iy, iz, i, k);
                             let base = self.base(a, b, c);
-                            self.data[base + Z_CHI].powf(-1.5) * self.data[base + off + i]
+                            self.chi_of_observers(self.data[base + Z_CHI]).powf(-1.5) * self.data[base + off + i]
                         };
                         div += (-f(2) + 8.0 * f(1) - 8.0 * f(-1) + f(-2)) / (12.0 * self.h);
                     }
-                    div *= self.get(ix, iy, iz, Z_CHI).powf(1.5);
+                    div *= self.chi_of_observers(self.get(ix, iy, iz, Z_CHI)).powf(1.5);
                     sum += div * div;
                     count += 1;
                 }
@@ -1354,16 +1359,8 @@ impl Z4cGrid {
     }
 }
 
-/// χ for the physical metric of the matter (γ_ij = γ̃_ij/χ and its derivatives, [`Z4cGrid::adm_gauge_at`],
-/// [`Z4cGrid::adm_with_derivatives`]): at least [`crate::spacetime::z4c::CHI_FLOOR`], as in the right-hand side. Brügmann et al.
-/// 2008 (Phys. Rev. D 77, 024027, sec. II.C): "χ is consistently replaced … by max(χ, ε) … wherever divisions by χ
-/// occur", against "divisions by zero or discontinuities arising out of unphysically negative values of χ" at a
-/// puncture. Without it a corner with χ ≤ 0 next to a collapse's puncture gives the cell an indefinite mean metric
-/// (√γ NaN); above the floor nothing changes. A NaN stays NaN (z4c.cu, fluid.cu and fluid_cells.cu alike).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn floored_chi(chi: f64) -> f64 {
-    at_least(chi, crate::spacetime::z4c::CHI_FLOOR)
-}
+pub use super::z4c::floored_chi;
 
 /// χ, at least `floor`; a χ that is not a number stays so.
 #[inline]

@@ -135,6 +135,10 @@ All notable changes are recorded here. The format follows
   - *Who is affected:* runs of a puncture together with Maxwell's field (with or without cleaning), the scalar, complex scalar or Proca field, also if the field is 0, up to 0.16.1. In our tests with 10 and 16 cells per mass the run failed within t = 0.4, unless the puncture lay
     half a cell off the grid's points along each axis (with 10 cells). A hole that forms in a collapse can meet it too. Stars of fluid had the floor already.
   - *What changes:* results of a run with one of these fields, or matter of your own, in which χ falls below 10⁻⁶ somewhere (the log says so, and the output's attribute `chi_floor`). Every other run is the same to the last bit.
+- **What the observers write no longer has values that are not numbers where χ is 0 or below beside a puncture.** They now divide by χ no smaller than 10⁻⁶, as the evolution does: the constraints, E_ij, B_ij and Ψ₄, the Noether charge of the complex scalar and the Proca field, Proca's Gauss constraint,
+  the divergence of E and B, the Komar angular momentum, the Ricci tensor on horizons and the metric of a fluid's tracers.
+  - *Who is affected:* outputs that take in a point next to a puncture where χ is below 10⁻⁶, for vacuum too, up to 0.16.1. The evolution itself was not touched by this.
+  - *What changes:* those numbers. Where χ is at least 10⁻⁶ they are the same to the last bit. In a periodic box the constraints take χ as it is, since a universe's χ falls with the expansion.
 - **Matter of your own is given the right place on every box.** `MatterPoint::x` counted from the middle of the box, not in the coordinates of the run. On a box whose middle is not (0, 0, 0) a `Matter` that reads `x` got a wrong place, without a message,
   in its rates and in the stress-energy of the constraints; and since the values of a finer box are copied to the coarser one, wrong values reached there too. Now `x` is the point in the run's coordinates everywhere: on refinement boxes, with `[grid] centre`,
   after a box has moved or merged, and after a checkpoint.

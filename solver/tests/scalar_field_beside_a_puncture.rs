@@ -2,8 +2,8 @@
 //! (`context_ai_assisted_development/08_documentation/matter_chi_floor.md`):
 //! `cargo test --release -p roemer-core --test scalar_field_beside_a_puncture -- --ignored --nocapture --test-threads 1`
 
-use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::fields::proca::ProcaField;
+use numerical_relativity::fields::complex_scalar::{self, ComplexScalarField, Potential};
+use numerical_relativity::fields::proca::{self, ProcaField};
 use numerical_relativity::spacetime::matter::{Matter, Maxwell, MaxwellCleaning, ScalarField};
 use numerical_relativity::spacetime::z4c::*;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
@@ -127,6 +127,49 @@ fn a_field_stays_finite_where_chi_falls_below_zero() {
         }
     }
     assert!(lowest < 0.0, "chi stayed at {lowest}: the test has lost its case");
+}
+
+/// What the observers write of `g`, each with its name.
+fn observed(g: &Z4cGrid, name: &str) -> Vec<(&'static str, Vec<f64>)> {
+    let n = g.n();
+    let c = g.constraints(3.0);
+    let (ham, mom) = g.constraint_fields(None);
+    let inside = |v: &[f64]| points(n).filter(|p| [p.0, p.1, p.2].iter().all(|i| (4..n - 4).contains(i))).map(|(i, j, k)| v[(i * n + j) * n + k]).collect::<Vec<_>>();
+    let metric = points(n).flat_map(|(i, j, k)| g.physical_metric_at(i, j, k)).collect();
+    let mut all = vec![
+        ("the constraints' norms", vec![c.hamiltonian_rms, c.momentum_rms, c.phi_momentum]),
+        ("H", inside(&ham)),
+        ("|M|", inside(&mom)),
+        ("E_ij and B_ij", g.weyl_fields()),
+        ("the metric of Psi_4", metric),
+        ("Komar's angular momentum", vec![g.komar_angular_momentum_z(1.0, 8)]),
+        ("the defect of the Killing vector", g.killing_defect_storage(&[2.0])),
+    ];
+    match name {
+        "Maxwell" | "Maxwell with cleaning" => all.push(("div E and div B", vec![g.divergence_in_ball(Z4C_FIELDS, 2.0), g.divergence_in_ball(Z4C_FIELDS + 3, 2.0)])),
+        "complex scalar field" => all.push(("the Noether charge", vec![complex_scalar::noether_charge(g)])),
+        "Proca" => {
+            all.push(("the Noether charge", vec![proca::noether_charge(g)]));
+            all.push(("Gauss' constraint", proca::gauss_constraint_rms(g, 1.0, 2.0).to_vec()));
+        }
+        _ => {}
+    }
+    all
+}
+
+#[test]
+fn what_the_observers_write_is_finite_where_chi_falls_below_zero() {
+    let (mut lowest, mut wrong) = (f64::INFINITY, Vec::new());
+    for (what, m) in models() {
+        let mut g = start(25, &m, 1e-3);
+        for step in 0..4 {
+            lowest = lowest.min(g.chi_floor().smallest);
+            wrong.extend(observed(&g, what).into_iter().filter(|w| !w.1.iter().all(|v| v.is_finite())).map(|w| format!("{what}, step {step}: {}", w.0)));
+            g.step_rk4(0.25 * H, &Z4cParams::default(), EPS);
+        }
+    }
+    assert!(lowest < 0.0, "chi stayed at {lowest}: the test has lost its case");
+    assert!(wrong.is_empty(), "not finite: {wrong:#?}");
 }
 
 /// One step as `step_rk4` does it, and after each right-hand side what is not finite in it.

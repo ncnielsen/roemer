@@ -35,7 +35,7 @@ pub use crate::spacetime::matter_rates::complex_scalar::{Potential, CS_FIELDS};
 use crate::spacetime::matter_rates::Written;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::{Z_CHI, Z4C_FIELDS};
-use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::spacetime::z4c_grid::{floored_chi, Z4cGrid};
 
 /// The complex scalar field: 10 evolved fields per point, in the order of [`FIELD_NAMES`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,7 +84,7 @@ impl Matter for ComplexScalarField {
 /// The Noether-charge density √γ (φ_R Π_I − φ_I Π_R) at a point of a grid whose matter is a
 /// [`ComplexScalarField`] (√γ = χ^{-3/2}, since det γ̃ = 1).
 fn charge_density(row: &[f64]) -> f64 {
-    let chi = row[Z_CHI];
+    let chi = floored_chi(row[Z_CHI]);
     let m = &row[Z4C_FIELDS..];
     let sqrtg = 1.0 / (chi * chi.sqrt());
     sqrtg * (m[CS_PHI] * m[CS_PI + 1] - m[CS_PHI + 1] * m[CS_PI])

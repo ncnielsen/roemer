@@ -41,7 +41,7 @@ pub use crate::spacetime::matter_rates::proca::{P_A, P_B, P_E, P_FIELDS, P_PHI, 
 use crate::spacetime::matter_rates::Written;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::{Z_CHI, Z4C_FIELDS};
-use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::spacetime::z4c_grid::{floored_chi, Z4cGrid};
 
 pub mod star;
 
@@ -92,7 +92,7 @@ impl Matter for ProcaField {
 /// The Noether-charge density √γ (E_I^i a_Ri − E_R^i a_Ii) at a point of a grid whose matter is a [`ProcaField`]
 /// (√γ = χ^{-3/2}, since det γ̃ = 1).
 fn charge_density(row: &[f64]) -> f64 {
-    let chi = row[Z_CHI];
+    let chi = floored_chi(row[Z_CHI]);
     let m = &row[Z4C_FIELDS..];
     let sqrtg = 1.0 / (chi * chi.sqrt());
     let mut s = 0.0;
@@ -163,7 +163,7 @@ pub fn gauss_constraint_rms(g: &Z4cGrid, mu: f64, r_out: f64) -> [f64; 2] {
     let raw = g.raw();
     let val = |ix: usize, iy: usize, iz: usize, c: usize, i: usize| -> f64 {
         let row = &raw[g.index(ix, iy, iz)..g.index(ix, iy, iz) + st];
-        let chi = row[Z_CHI];
+        let chi = floored_chi(row[Z_CHI]);
         row[Z4C_FIELDS + P_E + 3 * c + i] / (chi * chi.sqrt())
     };
     let mut sum = [0.0; 2];
@@ -176,7 +176,7 @@ pub fn gauss_constraint_rms(g: &Z4cGrid, mu: f64, r_out: f64) -> [f64; 2] {
                     continue;
                 }
                 let row = &raw[g.index(ix, iy, iz)..g.index(ix, iy, iz) + st];
-                let chi = row[Z_CHI];
+                let chi = floored_chi(row[Z_CHI]);
                 let sqrtg = 1.0 / (chi * chi.sqrt());
                 for c in 0..2 {
                     let d4 = |m2: f64, m1: f64, p1: f64, p2: f64| (m2 - 8.0 * m1 + 8.0 * p1 - p2) / (12.0 * h);
