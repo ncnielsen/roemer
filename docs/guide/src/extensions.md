@@ -439,8 +439,7 @@ an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are
 `InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
 (`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
 `noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
-their matter lives in the core crates, where the GPU crate knows its device functions (so the entries say
-`gpu: true`), and because every program, the Python module and `roemer cluster` should read these files without a
+their matter lives in the core crates, whose kernels for graphics cards are built in, and because every program, the Python module and `roemer cluster` should read these files without a
 list of extensions. Their code (`solver/src/run/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
@@ -468,16 +467,14 @@ and the run-file reader contain no neutrino code. Its `Physics`:
 | `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
 
 The operator-split sources act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
-why the entries are built in (with `gpu: true`): a plug-in cannot yet bring a processor and a GPU half of its own.
+why the entries are built in: a source that acts inside a step of the fluid cannot come from an extension.
 
 **Limits.**
 
 - An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
   any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
-- On the GPU, an extension's initial data and tables run only if their entries say `gpu: true`, which is right when
-  the GPU crate knows the matter they put on the boxes (vacuum, `Maxwell`, `MaxwellCleaning`, and the built-in
-  `ComplexScalarField` and `ProcaField`). New matter on the GPU needs
-  its device functions in the GPU crate.
+- On a graphics card run vacuum, the built-in matter and every `PointMatter`. A `Matter` with functions of its own runs on the
+  processor only; a file that asks for a card with it is refused, with the name of the matter and of its table.
 - Boxes that follow objects (`[grid.follow]`) follow punctures and stars; an extension's objects get chains of
   boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of

@@ -14,9 +14,9 @@ on the extraction spheres on the card every step.
 
 The figures below are for one uniform grid:
 
-- **Classical RK4:** about 1 kB per grid point.
+- **Classical RK4:** 0.7 to 0.85 kB per grid point in vacuum. A run from a run file with 289³ points takes 17.3 GB.
 - **Low-storage RK** (LSRK): the 5-stage 4th-order scheme of Carpenter and
-  Kennedy, using half the memory.
+  Kennedy, using about half the memory.
 
 Each RK stage computes the right-hand side at a point and updates that point's stage state at
 once, in one pass through memory, with the same operations in the same order as the processor,
@@ -37,7 +37,7 @@ With RAM expansion, one run on one graphics card can have a grid larger than the
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
 One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
-Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
+Run files have it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
