@@ -1,0 +1,85 @@
+# Observers written once (RW-9)
+
+Step 6 of [`plan_rebuild_0.17.md`](plan_rebuild_0.17.md), branch `rebuild/observers-once-0.17`, begun on 27 December 2026 from 34a7e936.
+Sections 1 to 5 were written before any program and any measurement. Section 6 holds what came out.
+
+## 1. How it is today
+
+Every system has observers of its own: black holes on a tree, a star on one grid, a fluid on a tree, the generalized harmonic system, scalar Gauss-Bonnet gravity, cosmology, and the library's single grid. The same quantity
+(constraints, mass, horizon, waves, 3D output) is asked for in up to six places, each with its own list of columns and its own `match` over the kind; about 15 files look into `SystemView` for a concrete system. Quantities on a sphere
+are computed in the whole box first: 2.1 million points for the 17,000 that the default sphere needs on a box of 129 points a side.
+
+## 2. What is built
+
+1. **One sampler.** A system says which boxes it has (level, place, grid, the matter's source), which objects (place, mass) and a few facts (centre, periodic or not). From this one piece of code answers: values on a sphere, on a plane or a
+   thinned grid, in a box or a whole level. It knows which grid points a place needs and computes only those. A place without a box around it is an error with its reason, never a number.
+2. **One list of kinds.** For each kind: its columns, what it needs from the system, its state in the checkpoint, and the function that makes a row from the sampler. The systems hand over their boxes and hold no observers.
+3. **The same for all hardware.** Observers read the host's copy, which `System::sync` brings up to date from the card, the blocks or several cards. The sampler works on that copy, so nothing of it is written a second time for a card.
+
+**Added on 28 December, after decision D144 on extensions** (`rebuild_extensions.md`, branch `rebuild/extensions-0.17`, section 7). Nothing is built for extensions in this step, but three things are kept possible: the matter's source is asked for
+through one function of the sampler, so that a function of the fields and their derivatives at a point can take the place of today's `MatterPoint`; the sampler always knows the box and the grid points around a place, so that it can supply first and second
+derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct `Near` of part A is renamed in part B, because the
+extensions' argument has that name.
+
+## 3. The parts, each to be merged alone, the smallest risk first
+
+| | Part | Touches |
+|---|---|---|
+| A | Quantities on spheres (Ψ₄, ADM mass and angular momentum) computed only at the grid points that the sphere needs | the functions below the observers; no observer changes |
+| B | The sampler's boxes, places and planes; first users: `cce_worldtube`, `track`, `noether`, and the choice of points of the 3D output, which exists three times | one new module, the small observers |
+| C | One observer each for `constraints`, `adm`, `waves`, `horizon`, `fields` of the Z4c family: black holes, one star, fluid on a tree | three systems |
+| D | The generalized harmonic system, scalar Gauss-Bonnet, cosmology and the library's single grid through the same list | four systems |
+| E | One place that makes the observers of a run; no `match` over `SystemView` left inside the program | registry, start of runs |
+
+## 4. Not part of this step
+
+- Whatever changes a number: the horizon's spin about the surface's centre (ANA-9), leaving out the observer `psi4` (ANA-12), the sign of the strain and the outermost surface (ANA-1, ANA-2), centred stencils (ANA-4).
+- The step for matter and what matter gives to the equations (other branches).
+- **Left for RW-12:** extensions keep `Observer`, `ObserveCx`, `SystemView` and `ObserverEntry::build` as they are. RW-12 may give them the sampler and named functions of a point instead of a concrete tree; then `SystemView` can go.
+  RUNL-16 (the last horizon handed to an extension's observer is not in the checkpoint) needs another entry in the checkpoint and is decided there.
+- Asking a card for only the points of a sphere instead of a level: the sampler will know these points; the transfer is a matter of the card's step.
+
+## 5. Criteria, fixed on 27 December before any program ran
+
+| | Question | Criterion |
+|---|---|---|
+| O1 | Same results? | run files that together use every built-in kind of observer on every system that allows it, run by the program before (34a7e936) and after: 0 values differ in any bit in any series, attribute, 3D output file, or checkpoint; names, order and columns of the series are the same; a run stopped by the old program and continued by the new one ends in the same values |
+| O2 | The recorded results | golden runs, identities, checkpoints of old versions and the emulated card pass; nothing recorded anew |
+| O3 | Points on spheres | for at least 100 spheres drawn at random (radius, rings, size of the box, periodic or not) the values are those from the whole box, bit for bit; the largest sphere that fits is among them, and one that does not fit is refused as today |
+| O4 | Speed | processor time of one observation, old and new in turns, 2 threads, at least 15 pairs: the median of the ratios new/old is at most 1.02 for every kind changed in the part, on a small box (33 points a side) and a larger one (97 or more). If the 95 % interval of the median contains 1.02, pairs are added up to 45; then the median decides |
+| O5 | Time to compile | full release build of `roemer`, old and new in turns, 3 pairs: median ratio at most 1.05 after part E |
+| O6 | Size | after part E fewer lines than before, tests apart; every part says its own count, also when it adds lines |
+| O7 | Extensions | `roemer/tests/registry_extension.rs` and the guide's example compile and pass unchanged; the list of the stable interface is unchanged or only grows |
+| O8 | One definition | after part E no `match` over `SystemView` outside the place that hands over the boxes, the extensions' interface and tests; every kind's columns stand in one place |
+| O9 | Memory | the largest memory of a run with `waves` does not grow |
+
+## 6. What came out
+
+### Part A, quantities on spheres (28 December)
+
+`solver/src/analysis/near.rs` finds the grid points that the interpolation to some places reads. Ψ₄, the ADM mass (also for a metric with another constant far away) and the angular momenta are computed at these points only; the observers `waves`, `psi4` and `adm`
+use it for all systems that have them. Three functions of a point moved from `analysis/psi4` below the grid, where the layers want them; two known exceptions of the layers are gone (39 to 37).
+
+| | Result | |
+|---|---|---|
+| O1 | 11 runs of all systems with up to 15 observers each, the program of 34a7e936 against this one, run without a stop: 0 of 50,878,251 values of series and checkpoints differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit. A run stopped by the old program and continued by the new one is not made yet: part A changes nothing in a checkpoint, part C will | **passed**, but for the continued run |
+| O2 | processor: 18 golden runs, the runs of all systems, resumed and branched runs, thread counts, tracking, extensions, wave spheres and the release regression, 25 test programs; not run again: the convergence tests and the options of the step (join order, dissipation weight, outer edge). Emulated card: all 23 golden runs, Weyl tensor, Ψ₄, worldtube, horizon search. 0 failed, no digest recorded anew | **passed** |
+| O3 | 120 random spheres on five boxes: 0 of 165,752 values differ from the whole box; one that does not fit is refused | **passed** |
+| O4 | see below | **passed**, at the third version |
+| O6 | 77 lines more without tests (353 new, 276 gone), 281 lines of tests | told |
+| O7 | the extension test passes unchanged. The list of the Rust interface has three lines more and none less: `weyl_eb`, `physical_metric` and `MetricFields` keep their names in `analysis::psi4` as re-exports | **passed** |
+| O9 | one box of 129 points a side, 5 pairs: median 1577 MB before and 1578 MB now, single runs 1552 to 1579 MB. Three levels of 97, 4 pairs: medians 1763 and 1769 MB, single runs 1758 to 1771 MB | 0.1 and 0.4 % more, less than runs of one program differ among themselves; **as written, not met** |
+
+**Speed.** Laptop, 2 threads, not quiet (load 6 to 11 from other work); milliseconds of processor time, medians of 15 pairs in turns, each 4 observations; the ratio is the median of the ratios. "Whole box" is what the library's own `Simulation` still uses, measured with a program
+of each version, 45 pairs.
+
+| Points a side | One sphere, 12 / 24 / 48 rings | Five spheres, 12 / 24 / 48 rings | Mass and J, 12 / 24 / 48 rings | Whole box |
+|---|---|---|---|---|
+| 33 | 0.61 / 0.67 / 0.81 | 0.68 / 0.80 / 0.93 | 0.21 / 0.32 / 0.56 | 0.996 (95 %: 0.971 to 1.043) |
+| 65 | 0.42 / 0.53 / 0.58 | 0.51 / 0.59 / 0.70 | 0.09 / 0.18 / 0.24 | 1.007 (0.948 to 1.085) |
+| 97 | 0.16 / 0.34 / 0.38 | 0.33 / 0.47 / 0.59 | 0.03 / 0.09 / 0.14 | 0.990 (0.947 to 1.032) |
+
+The first version failed on the small box: 1.56 for five spheres of 48 rings and 2.6 for the mass, because the points were found by sorting and short runs along z cost as much as long ones. The second gave 1.03 to 1.04 for the whole box after 21 pairs; instead of adding pairs, K_ij is now computed for 8 neighbours at a time.
+Both were measured again from the start; the table shows only the last measurement.
+
+**Found on the way, not changed.** `komar_angular_momentum_z` (library only, no run uses it) gives a meaningless number on a periodic grid whose coordinates begin at a corner, because the sphere is taken about the middle. It gives the same number as before.

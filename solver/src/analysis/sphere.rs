@@ -30,7 +30,7 @@
 // ---------------------------------------------------------------------------
 
 /// Points per axis in the interpolation stencil.
-const STENCIL: usize = 4;
+pub(crate) const STENCIL: usize = 4;
 
 /// Error returned when a point is too close to the grid edge for the
 /// 4-point stencil.

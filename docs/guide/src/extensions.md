@@ -266,6 +266,9 @@ every = 0.5
 radius = 4.0
 ```
 
+**Coordinates.** What the program gives your code as a place is in the coordinates of the run: `fill_from_adm` and `fill_em` of the tree, `MatterPoint::x` in a `Matter`, and `positions`. What you read from a box
+yourself is not: `node.grid.point(ix, iy, iz)` and the centre of `grid.constraints` count from the middle of the box, which lies at `node.origin` in the run.
+
 `roemer extensions` lists each extension's pieces with their keys, `roemer check` describes and checks the file
 (the memory counts the matter's fields), and `roemer run` runs, checkpoints and resumes it. The keys of the extension's table and
 initial data, their defaults included, are part of the checkpoint's identity, so a resume with other values is refused.

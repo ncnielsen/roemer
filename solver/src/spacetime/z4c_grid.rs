@@ -18,6 +18,8 @@ use crate::spacetime::matter::MAX_MATTER_FIELDS;
 use crate::spacetime::oplist::{Strides, LANES, PART};
 use crate::spacetime::weyl;
 use crate::spacetime::z4c_rates::{self, Numbers, Options, RowRates, Sources, SOURCES};
+use crate::analysis::near::Near;
+use crate::analysis::sphere::SphereQuadrature;
 use rayon::prelude::*;
 
 const BAND: usize = 3;
@@ -88,6 +90,8 @@ pub struct Z4cGrid {
     boundary: Z4cBoundary,
     /// A periodic box whose coordinates count from its middle ([`Z4cGrid::set_centred`]).
     centred: bool,
+    /// Where the point 0 of the grid's coordinates lies in the run's ([`Z4cGrid::set_origin`]): for matter, which is given the place in the run's.
+    origin: [f64; 3],
     /// Fields per point: 22, or 28 with Maxwell.
     stride: usize,
     data: Vec<f64>,
@@ -108,7 +112,7 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -119,7 +123,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, origin: [0.0; 3], stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// Fields per point: the 22 of Z4c and the matter's.
@@ -151,7 +155,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::spacetime::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::spacetime::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, centred: false, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, origin: [0.0; 3], stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
     /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
@@ -165,6 +169,7 @@ impl Z4cGrid {
         g.radpower = self.radpower;
         g.prescribed = self.prescribed;
         g.centred = self.centred;
+        g.origin = self.origin;
         g
     }
 
@@ -460,7 +465,7 @@ impl Z4cGrid {
                         alpha: u[Z_ALPHA],
                         beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
                         ktr,
-                        x,
+                        x: self.place(ix, iy, iz),
                     };
                     let se = m.stress_energy(&p);
                     (se.rho, se.s_i)
@@ -606,6 +611,18 @@ impl Z4cGrid {
 
     pub fn point(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
         [self.coord(ix), self.coord(iy), self.coord(iz)]
+    }
+
+    /// Of a box on a refinement tree: its centre in the coordinates of the run. The tree sets it wherever it places a box. The grid's own
+    /// coordinates ([`Self::point`]) stay as they are.
+    pub(crate) fn set_origin(&mut self, origin: [f64; 3]) {
+        self.origin = origin;
+    }
+
+    /// A point in the coordinates of the run.
+    fn place(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
+        let x = self.point(ix, iy, iz);
+        std::array::from_fn(|a| x[a] + self.origin[a])
     }
 
     #[inline]
@@ -907,7 +924,7 @@ impl Z4cGrid {
                 alpha: u[Z_ALPHA],
                 beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
                 ktr: u[Z_KHAT] + 2.0 * u[crate::spacetime::z4c::Z_THETA],
-                x: [self.coord(ix), self.coord(iy), self.coord(iz)],
+                x: self.place(ix, iy, iz),
             };
             matter = m.stress_energy(&p);
             m.rhs(&p, &md, out);
@@ -926,23 +943,32 @@ impl Z4cGrid {
         matter
     }
 
-    /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::analysis::psi4::weyl_eb`],
+    /// Electric and magnetic Weyl parts E_ij, B_ij ([`weyl::weyl_eb`],
     /// vacuum form) at every interior point: 12 values per point (E then B,
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
-        let at = self.weyl_range();
-        weyl::of_cube(&self.data, self.stride, self.cube(), self.h, [at.start, at.end])
+        self.weyl_near(&Near::cube(self.cube(), self.weyl_range()))
     }
 
-    /// Where the metric lies in [`Self::raw`], for [`crate::analysis::psi4::sample_psi4`].
-    pub fn metric_fields(&self) -> crate::analysis::psi4::MetricFields<'_> {
-        crate::analysis::psi4::MetricFields::point_major(&self.data, self.stride)
+    /// [`Self::weyl_fields`] at the points `near`; the others are not to be read.
+    pub(crate) fn weyl_near(&self, near: &Near) -> Vec<f64> {
+        weyl::of_cube(&self.data, self.stride, self.h, near, self.weyl_range())
+    }
+
+    /// The grid points that the interpolation to `spheres` reads.
+    pub(crate) fn near(&self, spheres: &[SphereQuadrature]) -> Near {
+        Near::places(spheres.iter().flat_map(|s| s.nodes.iter().map(|q| q.x)), self.cube(), self.h).expect("sphere outside the grid")
+    }
+
+    /// Where the metric lies in [`Self::raw`], for `analysis::psi4::sample_psi4`.
+    pub fn metric_fields(&self) -> weyl::MetricFields<'_> {
+        weyl::MetricFields::point_major(&self.data, self.stride)
     }
 
     /// The physical metric γ_ij = γ̃_ij/χ at a point.
     pub fn physical_metric_at(&self, ix: usize, iy: usize, iz: usize) -> [f64; 6] {
-        crate::analysis::psi4::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
+        weyl::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
     }
 
     /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally
@@ -979,84 +1005,73 @@ impl Z4cGrid {
     /// It is exact only as R → ∞; at finite R the error is O(M/R).
     /// The sphere must lie [`ADM_MARGIN`] cells inside the grid.
     pub fn adm_mass(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.cube();
-        let inner = self.interior();
-        let (lo, hi) = (inner.start, inner.end);
-        let mut v = vec![0.0; n * n * n * 3];
-        v.par_chunks_mut(n * n * 3).enumerate().for_each(|(ix, slab)| {
-            if ix < lo || ix >= hi {
-                return;
-            }
-            for iy in lo..hi {
-                for iz in lo..hi {
-                    let b = self.base(ix, iy, iz);
-                    let chi = self.data[b + Z_CHI];
-                    // ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ²
-                    let mut dg = [[0.0; 6]; 3];
-                    for k in 0..3 {
-                        let dchi = self.d1(ix, iy, iz, k, Z_CHI);
-                        for c in 0..6 {
-                            dg[k][c] = self.d1(ix, iy, iz, k, Z_GT + c) / chi - self.data[b + Z_GT + c] * dchi / (chi * chi);
-                        }
-                    }
-                    let o = (iy * n + iz) * 3;
-                    for i in 0..3 {
-                        let mut s = 0.0;
-                        for j in 0..3 {
-                            s += dg[j][sym6(i, j)] - dg[i][sym6(j, j)];
-                        }
-                        slab[o + i] = s;
-                    }
+        let flux = self.flux_through(radius, n_theta, |dg| {
+            std::array::from_fn(|i| {
+                let mut s = 0.0;
+                for j in 0..3 {
+                    s += dg[j][sym6(i, j)] - dg[i][sym6(j, j)];
                 }
-            }
+                s
+            })
         });
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(radius, n_theta);
-        let mut m = 0.0;
-        for q in &sphere.nodes {
+        flux * radius * radius / (16.0 * std::f64::consts::PI)
+    }
+
+    /// ∮ v_i n^i dΩ on the sphere of radius `radius` with `n_theta` rings, v from the derivatives ∂_kγ_ij (`[k][ij]`) of the physical metric.
+    fn flux_through(&self, radius: f64, n_theta: usize, v: impl Fn(&[[f64; 6]; 3]) -> [f64; 3] + Sync) -> f64 {
+        let sphere = [SphereQuadrature::new(radius, n_theta)];
+        let v = self.near(&sphere).values(self.interior(), |ix, iy, iz| {
+            let b = self.base(ix, iy, iz);
+            let chi = self.data[b + Z_CHI];
+            // ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ²
+            v(&std::array::from_fn(|k| {
+                let dchi = self.d1(ix, iy, iz, k, Z_CHI);
+                std::array::from_fn(|c| self.d1(ix, iy, iz, k, Z_GT + c) / chi - self.data[b + Z_GT + c] * dchi / (chi * chi))
+            }))
+        });
+        let mut sum = 0.0;
+        for q in &sphere[0].nodes {
             let mut flux = 0.0;
             for i in 0..3 {
-                let vi = crate::analysis::sphere::interpolate(&v, n, self.h, 3, i, q.x).expect("sphere outside the grid");
+                let vi = crate::analysis::sphere::interpolate(&v, self.cube(), self.h, 3, i, q.x).expect("sphere outside the grid");
                 flux += vi * q.x[i] / radius;
             }
-            m += q.weight * flux;
+            sum += q.weight * flux;
         }
-        m * radius * radius / (16.0 * std::f64::consts::PI)
+        sum
     }
 
     /// ADM angular momentum about the z axis from the surface integral
     /// J_z = (1/8π) ∮ (K_ij − K γ_ij) φ^i n^j dS, φ = (−y, x, 0), on a
     /// coordinate sphere of radius `radius` (`n_theta` Gauss–Legendre rings).
     pub fn adm_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.cube();
-        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
-        let f: Vec<f64> = (0..n * n * n)
-            .into_par_iter()
-            .map(|p| {
-                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-                let x = [pts[ix], pts[iy], pts[iz]];
-                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
-                if r == 0.0 {
-                    return 0.0;
+        self.moment_z(radius, n_theta, |[ix, iy, iz], x, r| {
+            let u = &self.data[self.base(ix, iy, iz)..][..F];
+            let chi = u[Z_CHI];
+            let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+            let phi = [-x[1], x[0], 0.0];
+            let mut s = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    let c = sym6(i, j);
+                    let gamma = u[Z_GT + c] / chi;
+                    let k = u[Z_AT + c] / chi + gamma * ktr / 3.0;
+                    s += (k - ktr * gamma) * phi[i] * x[j] / r;
                 }
-                let b = p * self.stride;
-                let u = &self.data[b..b + F];
-                let chi = u[Z_CHI];
-                let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
-                let phi = [-x[1], x[0], 0.0];
-                let mut s = 0.0;
-                for i in 0..3 {
-                    for j in 0..3 {
-                        let c = sym6(i, j);
-                        let gamma = u[Z_GT + c] / chi;
-                        let k = u[Z_AT + c] / chi + gamma * ktr / 3.0;
-                        s += (k - ktr * gamma) * phi[i] * x[j] / r;
-                    }
-                }
-                s
-            })
-            .collect();
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(radius, n_theta);
-        let integral = sphere.integrate_field(&f, n, self.h, 1, 0).expect("sphere outside the grid");
+            }
+            s
+        })
+    }
+
+    /// (1/8π) ∮ f dS on the sphere of radius `radius` with `n_theta` rings; `f(point, x, |x|)` at grid points off the centre.
+    fn moment_z(&self, radius: f64, n_theta: usize, f: impl Fn([usize; 3], [f64; 3], f64) -> f64 + Sync) -> f64 {
+        let sphere = [SphereQuadrature::new(radius, n_theta)];
+        let f = self.near(&sphere).values(0..self.cube(), |ix, iy, iz| {
+            let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
+            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            [if r == 0.0 { 0.0 } else { f([ix, iy, iz], x, r) }]
+        });
+        let integral = sphere[0].integrate_field(&f, self.cube(), self.h, 1, 0).expect("sphere outside the grid");
         integral * radius * radius / (8.0 * std::f64::consts::PI)
     }
 
@@ -1160,34 +1175,24 @@ impl Z4cGrid {
     /// Differs from [`Self::adm_angular_momentum_z`] (flat measure, flat normal,
     /// trace term) at second order in ε, the order of that term itself.
     pub fn komar_angular_momentum_z(&self, radius: f64, n_theta: usize) -> f64 {
-        let n = self.cube();
-        let pts: Vec<f64> = (0..n).map(|i| self.coord(i)).collect();
         let shell = 4.0 * self.h;
-        let f: Vec<f64> = (0..n * n * n)
-            .into_par_iter()
-            .map(|p| {
-                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-                let x = [pts[ix], pts[iy], pts[iz]];
-                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
-                if r == 0.0 || (r - radius).abs() > shell {
-                    return 0.0;
-                }
-                let (_, ginv, k, _, sqrtg) = self.adm_point(ix, iy, iz);
-                let phi = [-x[1], x[0], 0.0];
-                let mut s = 0.0;
-                for i in 0..3 {
-                    for j in 0..3 {
-                        for l in 0..3 {
-                            s += k[sym6(i, j)] * ginv[sym6(j, l)] * phi[i] * x[l] / r;
-                        }
+        self.moment_z(radius, n_theta, |[ix, iy, iz], x, r| {
+            // (only on a periodic grid, whose coordinates begin at a corner)
+            if (r - radius).abs() > shell {
+                return 0.0;
+            }
+            let (_, ginv, k, _, sqrtg) = self.adm_point(ix, iy, iz);
+            let phi = [-x[1], x[0], 0.0];
+            let mut s = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    for l in 0..3 {
+                        s += k[sym6(i, j)] * ginv[sym6(j, l)] * phi[i] * x[l] / r;
                     }
                 }
-                sqrtg * s
-            })
-            .collect();
-        let sphere = crate::analysis::sphere::SphereQuadrature::new(radius, n_theta);
-        let integral = sphere.integrate_field(&f, n, self.h, 1, 0).expect("sphere outside the grid");
-        integral * radius * radius / (8.0 * std::f64::consts::PI)
+            }
+            sqrtg * s
+        })
     }
 
     /// The Killing-defect term of the Komar integral as a volume integral,
@@ -2433,3 +2438,7 @@ mod tests {
         assert!(d < 1e-13 && dx > 1e-6, "(b) {d:e} {dx:e}");
     }
 }
+
+#[cfg(test)]
+#[path = "on_spheres_tests.rs"]
+mod on_spheres_tests;
