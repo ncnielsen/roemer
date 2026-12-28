@@ -39,7 +39,7 @@ The software is four crates. Most programs need only the core, or `roemer`, whic
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
 | `roemer-core` | the core, in Rust code `numerical_relativity`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
-| `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
+| `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
 The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):

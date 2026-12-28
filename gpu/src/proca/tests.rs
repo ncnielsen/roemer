@@ -1,4 +1,4 @@
-use crate::{gpu_available, verify_matter, GpuZ4c, Storage};
+use crate::{gpu_available, rhs_on_both, GpuZ4c, Storage};
 use numerical_relativity::fields::proca::star::{PlacedStar, ProcaStar, ProcaStarData, SolveOptions};
 use numerical_relativity::fields::proca::{noether_charge, ProcaField};
 use numerical_relativity::spacetime::z4c::Z4cParams;
@@ -41,7 +41,7 @@ fn gpu_proca_rhs_matches_cpu() {
     for kappa in [0.0, 1.0] {
         let g = star_grid(21, 0.6, kappa);
         for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
-            let (d, s) = verify_matter(&ProcaField::new(1.0, kappa), &g, &p, 0.1).unwrap();
+            let (d, s) = rhs_on_both(&g, &p, 0.1);
             println!("GF29 κ = {kappa} ({label}): max |CPU − GPU| right-hand side = {d:.1e} (scale {s:.2e})");
             assert_eq!(d, 0.0, "κ = {kappa} ({label}): the GPU right-hand side differs from the processor's");
         }

@@ -1,12 +1,12 @@
 //! V2 (`plan_multi_gpu.md`, 4q): matter in blocks: the fields of boson and Proca stars, Maxwell with divergence cleaning, and a
-//! user's own model (`GpuMatter`), identical in every bit to one card and to the processor.
+//! user's own model (a `PointMatter`), identical in every bit to one card and to the processor.
 
 use super::*;
-use crate::GpuMatter;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::{star as proca_star, ProcaField};
 use numerical_relativity::initial_data::boson_star::{self, BosonStar, BosonStarData, Superposition};
-use numerical_relativity::spacetime::matter::{MatterDerivs, MatterPoint, MaxwellCleaning, ScalarField, StressEnergy};
+use crate::point_matter_tests::models::{Scalar, Solitonic};
+use numerical_relativity::spacetime::matter::{MatterDerivs, MatterPoint, MaxwellCleaning, StressEnergy};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 const SOLITONIC: Potential = Potential::Solitonic { sigma0: 0.2 };
@@ -16,8 +16,6 @@ const CLEANING: MaxwellCleaning = MaxwellCleaning::new(1.0);
 struct Kind {
     name: &'static str,
     matter: Arc<dyn Matter>,
-    /// The device functions, for a model that is not built in.
-    given: Option<&'static dyn GpuMatter>,
     fill: Box<dyn Fn(&mut RefinedTree)>,
 }
 
@@ -43,7 +41,7 @@ fn boson(name: &'static str, potential: Potential, amplitude: f64) -> Kind {
     let star = Arc::new(BosonStar::solve(potential, amplitude, boson_star::SolveOptions { dr: 2e-3, ..Default::default() }).unwrap());
     let placed = boson_star::PlacedStar { star, position: [4.9, -0.3, 0.2], velocity: [0.25, 0.1, -0.05], phase: 0.7 };
     let data = BosonStarData::new(vec![placed], Superposition::Plain).unwrap();
-    Kind { name, matter: Arc::new(ComplexScalarField::new(potential)), given: None, fill: Box::new(move |t| data.fill_tree(t)) }
+    Kind { name, matter: Arc::new(ComplexScalarField::new(potential)), fill: Box::new(move |t| data.fill_tree(t)) }
 }
 
 fn proca() -> Kind {
@@ -55,15 +53,20 @@ fn proca() -> Kind {
         data.fill_tree(t);
         ripple(t, 20, 1e-3);
     };
-    Kind { name: "a Proca star", matter: Arc::new(ProcaField::new(1.0, 1.0)), given: None, fill: Box::new(fill) }
+    Kind { name: "a Proca star", matter: Arc::new(ProcaField::new(1.0, 1.0)), fill: Box::new(fill) }
 }
 
 fn cleaning() -> Kind {
-    Kind { name: "Maxwell with cleaning", matter: Arc::new(CLEANING), given: None, fill: Box::new(|t| ripple(t, 0, 1e-2)) }
+    Kind { name: "Maxwell with cleaning", matter: Arc::new(CLEANING), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
 }
 
 fn users() -> Kind {
-    Kind { name: "a user's scalar field", matter: Arc::new(ScalarField), given: Some(&ScalarField), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
+    Kind { name: "a user's scalar field", matter: Arc::new(Scalar { m: 0.5 }), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
+}
+
+/// The boson star with a copy of its field written as a user would.
+fn copied() -> Kind {
+    Kind { name: "a boson star with a user's field", matter: Arc::new(Solitonic { sigma0: 0.2 }), ..solitonic() }
 }
 
 fn solitonic() -> Kind {
@@ -102,15 +105,12 @@ impl Kind {
     }
 
     fn one_card(&self, t: &RefinedTree) -> GpuRefinedTree {
-        match self.given {
-            Some(m) => GpuRefinedTree::with_matter(t, m).unwrap(),
-            None => GpuRefinedTree::new(t).unwrap(),
-        }
+        GpuRefinedTree::new(t).unwrap()
     }
 
     /// On k cards, if the machine has them; planned with the saved numbers, so that all get a part whatever else this machine does.
     fn blocks(&self, t: &RefinedTree, k: usize, options: Options) -> Option<BlockedTree> {
-        Some(BlockedTree::of(t, self.given, open(k)?, options, Some(saved(k)), None).unwrap())
+        Some(BlockedTree::on(t, open(k)?, options, Some(saved(k)), None).unwrap())
     }
 
     fn fields(&self) -> usize {
@@ -209,6 +209,7 @@ fn maxwell_with_cleaning_in_blocks_matches_one_card() {
 #[test]
 fn a_users_matter_in_blocks_matches_one_card() {
     a_tree_with(users());
+    a_tree_with(copied());
 }
 
 /// GM10, the whole matrix: every model, 1 to 4 cards, every assignment, pieces and whole, random orders; and each way of cutting
@@ -216,7 +217,7 @@ fn a_users_matter_in_blocks_matches_one_card() {
 #[test]
 #[ignore = "long in emulation; run it before a merge"]
 fn matter_in_blocks_matches_one_card_whole_matrix() {
-    let kinds = [solitonic(), boson("a boson star (mini)", Potential::Mini, 0.07), boson("a boson star (self-interacting)", Potential::SelfInteracting { lambda: 40.0 }, 0.05), proca(), cleaning(), users()];
+    let kinds = [solitonic(), boson("a boson star (mini)", Potential::Mini, 0.07), boson("a boson star (self-interacting)", Potential::SelfInteracting { lambda: 40.0 }, 0.05), proca(), cleaning(), users(), copied()];
     for kind in kinds {
         let after = expected(&kind, Kind::wide, 3);
         let mut seed = 0;
@@ -360,7 +361,7 @@ impl Matter for SixDecayingFields {
     }
 }
 
-/// V2-h: refused by name: a model without device functions, another's, other parameters, two models in one tree.
+/// V2-h: refused by name: a model with functions of its own, two models in one tree, also if only a parameter differs.
 #[test]
 fn unknown_matter_is_refused_by_name() {
     if open(2).is_none() {
@@ -368,36 +369,32 @@ fn unknown_matter_is_refused_by_name() {
     }
     let tree = |a: Arc<dyn Matter>, b: Arc<dyn Matter>| {
         let grid = |n, h, m| vec![(Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m), [0.0; 3])];
-        RefinedTree::new(vec![grid(17, 0.4, a), grid(17, 0.2, b)]).unwrap()
+        RefinedTree::new(vec![grid(17, 0.4, a), grid(17, 0.2, b)]).map_err(|e| e.to_string())
     };
     let same = |m: Arc<dyn Matter>| tree(m.clone(), m);
-    let refused = |r: RefinedTree, given: Option<&dyn GpuMatter>, says: &[&str]| {
-        let cards = open(2).unwrap();
-        let e = match given {
-            Some(m) => BlockedTree::with_matter(&r, cards, Options::default(), m),
-            None => BlockedTree::new(&r, cards, Options::default()),
-        };
-        let e = e.map(|_| ()).expect_err("refused");
+    let refused = |r: Result<RefinedTree, String>, says: &[&str]| {
+        let e = r.and_then(|r| BlockedTree::new(&r, open(2).unwrap(), Options::default()).map(|_| ())).expect_err("refused");
         println!("{e}");
         assert!(says.iter().all(|s| e.contains(s)), "no {says:?} in: {e}");
     };
-    refused(same(Arc::new(SixDecayingFields)), None, &["six-decaying-fields", "GpuMatter"]);
-    refused(same(Arc::new(ScalarField)), None, &[ScalarField.name(), "GpuMatter"]);
-    refused(same(Arc::new(ScalarField)), Some(&Maxwell), &[ScalarField.name(), Maxwell.name()]);
-    refused(same(Arc::new(CLEANING)), Some(&MaxwellCleaning::new(0.5)), &[CLEANING.name(), "parameters"]);
-    refused(tree(Arc::new(Maxwell), Arc::new(SixDecayingFields)), None, &["level 1 box 0", "six-decaying-fields", Maxwell.name()]);
+    refused(same(Arc::new(SixDecayingFields)), &["six-decaying-fields", "PointMatter"]);
+    refused(tree(Arc::new(CLEANING), Arc::new(MaxwellCleaning::new(0.5))), &["level 1", CLEANING.name(), "parameters"]);
+    refused(tree(Arc::new(Scalar { m: 1.0 }), Arc::new(Scalar { m: 0.5 })), &["level 1", "massive-scalar", "parameters"]);
+    refused(tree(Arc::new(Maxwell), Arc::new(SixDecayingFields)), &["level 1", "six-decaying-fields", Maxwell.name()]);
 }
 
 /// V2-h: on two computers a field whose parameters the other one does not know is refused on both, before a card is given work.
 #[test]
 fn two_computers_refuse_a_field_with_parameters() {
-    let Some(cards) = open(1) else { return };
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let socket = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
-    let other = std::thread::spawn(move || pair::assist(listener.accept().unwrap().0, open(1).unwrap(), Patience::default()));
-    let here = BlockedTree::on_two_computers(&cleaning().small(4.8), cards, Options::default(), socket, Patience::default()).map(|_| ());
-    for e in [here, other.join().unwrap()] {
-        let e = e.expect_err("refused");
-        assert!(e.contains("this run's matter needs one computer"), "{e}");
+    for kind in [cleaning(), users()] {
+        let Some(cards) = open(1) else { return };
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let socket = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let other = std::thread::spawn(move || pair::assist(listener.accept().unwrap().0, open(1).unwrap(), Patience::default()));
+        let here = BlockedTree::on_two_computers(&kind.small(4.8), cards, Options::default(), socket, Patience::default()).map(|_| ());
+        for e in [here, other.join().unwrap()] {
+            let e = e.expect_err("refused");
+            assert!(e.contains("this run's matter needs one computer"), "{}: {e}", kind.name);
+        }
     }
 }

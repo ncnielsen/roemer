@@ -100,24 +100,25 @@ fn inside(n: usize, all: &[f64]) -> Vec<f64> {
 
 /// (values that differ, values compared) for one set of options and the matter of `cpu`: the right-hand side with and without a floor of χ, and, if
 /// asked for, two whole steps with each outer boundary; on both sets of fields, with the text for NVIDIA's compiler and with the one for AMD's.
-fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
+fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, asked: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
     let (p, eps) = options(c);
     let (n, h, nf) = (cpu.n(), cpu.h(), cpu.raw().len() / cpu.n().pow(3));
     let mut r = Random(0x2545_f491_4f6c_dd1d);
     let data = [("usual", fields(&mut r, n, nf, false)), ("far", fields(&mut r, n, nf, true))];
-    let mut card = match matter {
-        None => GpuZ4c::new(n, h, nf, &data[0].1).unwrap(),
+    let mut card = match asked {
+        None => GpuZ4c::for_grid(&cpu, Storage::Rk4).unwrap(),
         Some(m) => GpuZ4c::with_matter(n, h, &data[0].1, Storage::Rk4, m).unwrap(),
     };
     let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
     pieces.stages = card.stages.in_pieces();
     let mut cards = [("", &mut card), (", in pieces", &mut pieces)];
+    let of = cpu.matter().map_or("vacuum".to_string(), |m| m.name().to_string());
     let mut sum = (0, 0);
     let mut add = |what: String, a: &[f64], b: &[f64]| {
         let (d, all) = different(a, b);
         if d > 0 {
             let first = a.iter().zip(b).position(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).unwrap();
-            println!("{c:?} {} {what}: {d} of {all} differ, first {first}: {:e} {:e}", matter.map_or("vacuum", |m| m.name()), a[first], b[first]);
+            println!("{c:?} {} {what}: {d} of {all} differ, first {first}: {:e} {:e}", of, a[first], b[first]);
         }
         sum = (sum.0 + d, sum.1 + all);
     };
@@ -150,7 +151,12 @@ fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>
 
 const SIZE: (usize, f64) = (11, 0.37);
 
-fn compare_matter<M: GpuMatter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
+fn compare_matter<M: Matter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
+    let m = std::sync::Arc::new(m);
+    compare_grids(c, Z4cGrid::new_with_matter(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld, m), None, false)
+}
+
+fn compare_asked<M: GpuMatter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
     let m = std::sync::Arc::new(m);
     compare_grids(c, Z4cGrid::new_with_matter(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld, m.clone()), Some(&*m), false)
 }
@@ -224,7 +230,7 @@ fn printed_equations_give_the_bits_of_the_processor_with_matter() {
             ("complex scalar field, mini", compare_matter(set, complex(Potential::Mini))),
             ("complex scalar field, self-interacting", compare_matter(set, complex(Potential::SelfInteracting { lambda: 100.0 }))),
             ("complex scalar field, solitonic", compare_matter(set, complex(Potential::Solitonic { sigma0: 0.2 }))),
-            ("Proca, asked at each point", compare_matter(set, Asked(ProcaField::new(0.4, 1.0)))),
+            ("Proca, asked at each point", compare_asked(set, Asked(ProcaField::new(0.4, 1.0)))),
         ]
     };
     // (default options; and CCZ4 with other gauges, damping and dissipation)

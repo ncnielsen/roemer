@@ -45,7 +45,7 @@ mod stage;
 pub mod star;
 mod step;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod tree;
 pub use layout::Options;
 pub use link::Patience;

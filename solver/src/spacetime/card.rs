@@ -4,7 +4,7 @@
 use super::oplist::card_text::{Names, HELPERS};
 use super::weyl;
 use super::z4c::Z4C_FIELDS;
-pub use super::matter_rates::Written;
+pub use super::matter_rates::{listed::Listed, Written};
 pub use super::z4c_rates::Options;
 use super::z4c_rates::{write_down, write_down_matter, SOURCES};
 

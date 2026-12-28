@@ -9,7 +9,7 @@
 //! The fundamental fields ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
 //! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
 //! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
-//! their matter lives in the core crates, where the GPU crate's `builtin_gpu_matter` knows it, and every program, the
+//! every program, the
 //! Python module and `roemer cluster` should read these files without a list of extensions.
 
 use super::table::*;
@@ -188,8 +188,7 @@ pub(super) fn registry() -> Registry {
 /// The fundamental fields: `kind = "boson_star"` (the complex scalar field of
 /// [`crate::fields::complex_scalar`] on every box, [`crate::initial_data::boson_star::BosonStarSpec`]), `kind = "proca_star"` (the Proca
 /// field of [`crate::fields::proca`], [`crate::fields::proca::star::ProcaStarSpec`]) and the observer `noether` of either. On refinement
-/// boxes of vacuum spacetime, on the processor and the GPU (`numerical_relativity_gpu::builtin_gpu_matter` knows both
-/// fields).
+/// boxes of vacuum spacetime, on the processor and the GPU.
 fn fields(r: &mut Registry) -> Result<(), String> {
     r.initial_data(InitialDataEntry {
         kind: "boson_star",

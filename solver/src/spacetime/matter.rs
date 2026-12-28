@@ -4,11 +4,10 @@
 //! (ρ, S_i, S_ij, S), the role the `TmunuBase` interface plays in the Einstein
 //! Toolkit. A [`Matter`] brings its own evolved fields (stored after the Z4c fields
 //! at every grid point), says how they source gravity, and how they evolve on the
-//! curved slice. [`Maxwell`] is the built-in implementation; users implement the
-//! trait for their own matter (a scalar field, a fluid, …).
+//! curved slice. [`Maxwell`] and [`ScalarField`] are built in.
 //!
-//! On the GPU, a matter model also supplies CUDA device functions (see the GPU
-//! crate's `GpuMatter`), checked against this Rust implementation.
+//! Write your own matter as a [`PointMatter`]: functions of a point over a number type, which run on the processor and on cards. A type that
+//! implements [`Matter`] itself, with functions of `f64` that may do anything, runs on the processor only.
 
 use crate::spacetime::matter_rates::listed::Listed;
 pub use crate::spacetime::matter_rates::near::{Near, PointMatter};
@@ -84,8 +83,7 @@ pub trait Matter: Send + Sync {
     fn radiative(&self, _f: usize) -> (f64, f64) {
         (0.0, 1.0)
     }
-    /// The model as `Any`, for code that needs its concrete type (e.g. the GPU crate choosing a built-in model's
-    /// device functions for a run file). Default: `None`.
+    /// The model as `Any`, for code that needs its concrete type (e.g. an observer of one model). Default: `None`.
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
     }
@@ -209,9 +207,7 @@ impl Matter for MaxwellCleaning {
 /// Ψ_i = ∂_i φ, with fields `phi`, `pi`, `psi_x`, `psi_y`, `psi_z`:
 ///   ∂_t φ = α Π + β^i Ψ_i,  ∂_t Ψ_i = ∂_i(α Π + β^j Ψ_j),
 ///   ∂_t Π = β^i ∂_i Π + γ^{-1/2} ∂_i(α √γ γ^ij Ψ_j) + α K Π,
-/// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². On the GPU it runs with the CUDA of
-/// its `numerical_relativity_gpu::GpuMatter::cuda_source`, which is computationally equivalent (identical to the last
-/// bit) to this code.
+/// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². It runs on the processor and on cards, with the same bits.
 pub struct ScalarField;
 
 impl Matter for ScalarField {

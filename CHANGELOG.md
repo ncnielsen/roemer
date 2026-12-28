@@ -7,6 +7,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **Matter for cards is written once, in Rust.** `GpuMatter`, `verify_matter`, `builtin_gpu_matter`, `GpuZ4c::with_matter` and `for_grid_with`, `GpuRefinedTree::with_matter` and `RamExpansionZ4c::with_matter` are gone, and `GpuZ4cEvolver::new` and
+  `RamExpansionZ4cEvolver::new` have lost their last argument.
+  - *What to do:* write the model as a `PointMatter` ([Your own matter](docs/guide/src/matter.md)), delete its CUDA C, and give the grid or the tree with this matter to `GpuZ4c::for_grid`, `GpuRefinedTree::new` or an evolver. There is nothing to check any more: the card
+    runs the same operations. A `Matter` with functions of its own runs on the processor as before.
 - **Run files are in format 4, and no other format is read.** A file of format 3 or 2 is refused, and the message names 0.16 as the last release that reads it. There is no program that rewrites a file: the guide's
   [run-file reference](docs/guide/src/run-files.md) and its page of [every key](docs/guide/src/run-file-keys.md) say what a file looks like, and the messages of `roemer check` name every key that is missing or unknown, all at once.
   - *The first lines:* `format = 4`, `defaults = "0.17"` (the version whose defaults hold for what the file leaves out: a file keeps its meaning when a later version changes one) and
@@ -32,7 +36,7 @@ All notable changes are recorded here. The format follows
   `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
 
 ### Added
-- **A matter model can be written as functions of a point, once for all hardware** (`spacetime::matter::PointMatter`, with `Near` and `Real`). The model gives its stress-energy and the rates of its fields over a number type `T`; `Near` holds
+- **A matter model can be written as functions of a point, once for the processor, NVIDIA and AMD cards** (`spacetime::matter::PointMatter`, with `Near` and `Real`). The model gives its stress-energy and the rates of its fields over a number type `T`; `Near` holds
   the spacetime and the fields at the point, with first and second derivatives, and has the inverse metric, Γ^c_ab, D_aD_b and the like as functions. So a wave equation needs two fields, not five. The operations are written down once, when a grid gets the
   model, and carried out for many points at once: a scalar field with mass runs 1.8 times as fast as with the same functions called at each point. A `PointMatter` is a `Matter`, and is given to a grid or a tree as one. A `Matter` with functions of its own goes on as before.
   - *Refused:* boxes of a refinement tree whose models differ, also if only a parameter does. The message names the level.
@@ -106,7 +110,6 @@ All notable changes are recorded here. The format follows
   - *Measured:* a step of Z4c in vacuum is 1.16, 1.28 and 1.24 times as fast on an RTX 4090 in a box of 65³, 129³ and 193³ points, and 1.31, 1.41 and 1.45 times on an RX 9070 XT
     (`context_ai_assisted_development/08_documentation/rebuild_equations_card.md`). Other formulations and matter were not timed. Fluids and the outer boundary take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit. A run compiles the kernels for its own options at its first step, and NVIDIA's compiler no longer makes machine code that was thrown away: it needs less time than before. On AMD cards it takes about as long as before, for black holes on several of them up to one and a half times as long, but only once: the compiler keeps the result.
-  - *Library:* a matter model for cards is written as before.
 
 ### Fixed
 - **Matter of your own is given the right place on every box.** `MatterPoint::x` counted from the middle of the box, not in the coordinates of the run. On a box whose middle is not (0, 0, 0) a `Matter` that reads `x` got a wrong place, without a message,
@@ -115,7 +118,7 @@ All notable changes are recorded here. The format follows
   - *Who is affected:* only programs with a `Matter` of their own that reads `x`, on boxes away from (0, 0, 0): with refinement boxes about another centre since 0.2.0, with trees of boxes and run files since 0.10.0, up to 0.16.1.
     No built-in matter reads `x`, so no run of `roemer` or of the Python package without an extension is affected.
   - *In those releases:* do not read `x` on such boxes. The matter is not told which box it is in, so it cannot correct the place itself.
-  - *On cards:* the `x` of a `GpuMatter`'s CUDA C counts from the middle of the box too, since 0.1.0. That is not repaired.
+  - *On cards:* the `x` of a `GpuMatter`'s CUDA C counts from the middle of the box too, since 0.1.0. `GpuMatter` is gone (see Breaking).
   - *What changes:* nothing on a box about (0, 0, 0), to the last bit.
 - **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
   states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
