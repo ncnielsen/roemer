@@ -182,3 +182,42 @@ So on NVIDIA the one kernel, with the second copy of the equations as it now is,
 
 **Saved speeds.** The numbers of the RTX 4090 that the program holds for plans without a card, and for a card whose timing is disturbed, were measured with the kernel by hand. They are now too slow by about the factor above and have to be measured again. On the RTX 4090 with nothing else running: `cargo run --release -p roemer -- check --measure rtx4090.toml`, three times. The middle values of `launch_us`, `point_ns`, `halo_point_ns`, `band_point_ns` and `outer_point_ns` go into `gpu/src/multi/machine/rtx-4090.toml`;
 its name, the nominal memory and the two links, which are assumed, stay. The tests of the planner in `gpu/src/multi/machine.rs` and `gpu/src/multi/planner/tests.rs` hold the old numbers as text (13.7 and those beside it), and some check which plan follows from them: they are to be looked at in the same commit.
+
+**The timing of the cards was wrong with the printed kernel** (found and repaired on 28 December, 1cf1c0b0). Three measurements for the saved speeds of the RTX 4090 gave 22.4 ns a point and stage, where `block_speed` had given 11 to 14.5 on the same card. They were not saved, and 0.16.1 and this branch (34a7e936) were run in turns
+on it, nothing else on the card:
+
+| | 0.16.1 | 34a7e936 |
+|---|---|---|
+| time per launch, µs | 110 | 224 |
+| time per point and stage, ns | 13.34 to 13.37 | 22.43 to 22.45 |
+| more at the outer boundary, ns | 18.66 to 18.85 | 11.43 to 11.53 |
+| a border's and a band's point, ns | 0.78, 18.7 | the same |
+
+`the_planners_marks_on_real_cards` at 34a7e936 missed P-a in all four cases, always too slow:
+
+| Case | Measured | Predicted | Off |
+|---|---|---|---|
+| R1 apart | 1.5102 s | 2.6413 s | +75 % |
+| R1 merged | 4.9532 s | 9.7351 s | +97 % |
+| 97³ | 0.0441 s | 0.0923 s | +109 % |
+| 193³ | 0.3208 s | 0.6862 s | +114 % |
+
+- *Cause.* Program, options, shape and groups of threads of the timed block are a step's. Its numbers were not: it was described as flat space with small waves, but `Z4cGrid::new` fills a grid with zeros, so χ, the lapse and det γ̃ were waves about 0, half of them negative. The kernel by hand had one path for all numbers. The printed one
+  computes a point again, with every division as one, where a divisor is out of the usual range. In the block of 64³ points that were 131,107 of 262,144 points, and every group of 32 threads had one. No run was slower for it, only the prediction was wrong.
+- *A mistake on the way.* A first count on the processor gave 0 such points and seemed to rule this out. It took the description for the state and used ones where the block had zeros. A second one used another floor of χ than the kernel and gave too many (184,783). The count above agrees with the emulated card's in the two sizes compared (846 of 1,728 and 9,850 of 19,683).
+- *Repair.* The waves are about flat space. `the_timed_blocks_take_the_path_of_a_step` asks, on the emulated card, that a step takes the program that the timing compiled, and that no point of the timed blocks or of a run's boxes is computed again; the old numbers are noticed.
+- *Not affected:* universes, whose timed block added the ones itself. Stars are planned with the same timing as boxes in vacuum.
+- *P-c.* The first of five measurements took 9.08 s, the others at most 3.02 s. The first one compiles the kernel, which 0.16.1 did before the clock started. P-c's own words are "compiling not counted", but since 0.17 the test counted it.
+
+**After the repair** (RTX 4090, 1cf1c0b0, 28 December, nothing else on the card): P-a is met in all four cases, and P-d, P-h, O-d and O-e are met. P-c is **missed** by the first measurement, which compiles the kernel (13.41 s); the other four took at most 3.04 s.
+
+| Case | Measured | Predicted | Off |
+|---|---|---|---|
+| R1 apart | 1.5093 s | 1.4964 s | -0.9 % |
+| R1 merged | 4.9499 s | 4.9967 s | +0.9 % |
+| 97³ | 0.0441 s | 0.0445 s | +0.9 % |
+| 193³ | 0.3207 s | 0.3144 s | -2.0 % |
+
+The middle values of its five measurements: 103.5 µs per launch, 9.60 ns per point and stage, 0.785 ns per border point, 18.79 ns per band point, 7.98 ns more at the outer boundary. The saved speeds wait for three runs of `roemer check --measure` with this repair, as the rule above says; until then the old ones stay.
+
+**P-c's test after that miss.** It is brought back to the criterion's words: the kernel of the timed blocks is compiled before the clock starts, as in 0.16.1, and the test checks that none is compiled while it runs. The 5 s stay. Today's miss stays on record, and P-c is **open** until the changed test has run on a real card.

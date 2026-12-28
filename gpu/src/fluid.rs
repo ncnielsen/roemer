@@ -268,27 +268,6 @@ impl GpuFluid {
         step_by_list(&mut self.core, None, dt)
     }
 
-    /// [`Self::step`] in the order written by hand, for the comparison with the list.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.by_hand(dt).map_err(numerical_relativity::Error::numerics)
-    }
-
-    fn by_hand(&mut self, dt: f64) -> Result<(), String> {
-        let c = &mut self.core;
-        let len = 5 * c.npts();
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u0).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0, &c.u0, 0.0, &c.k, dt, len)?;
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 0.75, &c.u1, 0.25, &c.k, 0.25 * dt, len)?;
-        c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs(dt)?;
-        lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0 / 3.0, &c.u1, 2.0 / 3.0, &c.k, 2.0 / 3.0 * dt, len)?;
-        c.update_primitives()
-    }
-
     /// (u, q), point-major, as `Fluid3d::u` and `Fluid3d::q`.
     pub fn download(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
         self.download_s().map_err(numerical_relativity::Error::device)
@@ -333,15 +312,6 @@ impl GpuFluidZ4c {
         Ok(Self { core, z, z0, z1, params: fz.params, eps_ko: fz.eps_ko })
     }
 
-    /// The right-hand sides of both at the current stage (FluidZ4c::rates): the metric of the
-    /// Z4c state, the fluid's, its stress-energy into the source fields, then Z4c's (into z.r).
-    fn rates(&mut self, dt: f64) -> Result<(), String> {
-        self.core.metric(&self.z.u)?;
-        self.core.rhs(dt)?;
-        self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
-        self.z.rhs(&self.params, self.eps_ko).map_err(Into::into)
-    }
-
     /// One TVD RK3 step of both (FluidZ4c::step).
     pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         self.step_s(dt).map_err(numerical_relativity::Error::numerics)
@@ -349,39 +319,6 @@ impl GpuFluidZ4c {
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
         step_by_list(&mut self.core, Some(Spacetime { z: &mut self.z, z0: &mut self.z0, z1: &mut self.z1, params: &self.params, eps_ko: self.eps_ko }), dt)
-    }
-
-    /// [`Self::step`] in the order written by hand, for the comparison with the list.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn step_by_hand(&mut self, dt: f64) -> numerical_relativity::Result<()> {
-        self.by_hand(dt).map_err(numerical_relativity::Error::numerics)
-    }
-
-    fn by_hand(&mut self, dt: f64) -> Result<(), String> {
-        let zlen = self.z.nf * self.core.npts();
-        let flen = 5 * self.core.npts();
-        let s = self.z.gpu.stream.clone();
-        s.memcpy_dtod(&self.z.u, &mut self.z0).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u0).map_err(err)?;
-        self.rates(dt)?;
-        let (g, fl) = (&self.core.gpu, self.core.f_lin.clone());
-        lin(g, &fl, &mut self.z.u, &self.z0, 1.0, &self.z0, 0.0, &self.z.r, dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0, &self.core.u0, 0.0, &self.core.k, dt, flen)?;
-        s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates(dt)?;
-        let g = &self.core.gpu;
-        lin(g, &fl, &mut self.z.u, &self.z0, 0.75, &self.z1, 0.25, &self.z.r, 0.25 * dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 0.75, &self.core.u1, 0.25, &self.core.k, 0.25 * dt, flen)?;
-        s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
-        s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates(dt)?;
-        let g = &self.core.gpu;
-        lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
-        lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
-        self.z.end_step(&self.params)?;
-        self.core.metric(&self.z.u)?;
-        self.core.update_primitives()
     }
 
     /// The fluid's (u, q), point-major.

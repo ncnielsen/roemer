@@ -187,7 +187,7 @@ leaves, no place and no time in `Near` for now.
 | E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards, each alone in its computer: 0 differ on the RX 9070 XT (commit ed92efb5) and on the RTX 4090 (46675879), on one card, in slabs and in blocks on that card; blocks on several real cards are not tested |
 | E2 | the copies of the solitonic scalar and of the Proca field give the bits of the built-in models: 0 values differ in 24 cases (two boundaries, with and without dissipation, two floors of χ, usual and extreme numbers); the recorded list gives the bits of the functions called at each point |
 | E3 | (a) orders 3.98 and 3.98; (b) 3.06 and 3.82, the largest difference of φ 1.0 % at 65 points |
-| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below; met by the solitonic field on both, **missed by Proca on both** |
+| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below; met by the solitonic field on both cards, both models printed; Proca met on the RX 9070 XT with the form chosen afterwards, **missed on the RTX 4090** |
 | E5 | `golden_runs` 18 of 18, nothing recorded anew; the emulated card's: before the merge into the release branch |
 | E6 | the guide's program: the same series and final state in every bit on the processor, one emulated card and two, and stopped on each and resumed on each |
 | E7 | each refusal has a test and names the piece |
@@ -272,8 +272,8 @@ RTX 4090, the same commit with the limit raised (every extension model in one te
 0 values differ in both. So the two cards ask for opposite forms: one text makes the copy of Proca's field faster than the kernels by hand on the RX 9070 XT and slower still on the RTX 4090. There it misses the criterion in both forms, by the least with a text of its own (a step takes 9 to 14 % longer than by hand).
 The solitonic field is met on both cards against the built-in model as printed. The Author decides.
 
-**The choice brought to the Author:** for a model with more than 10 fields, a text of its own on NVIDIA cards and one text on AMD cards, with the miss on the RTX 4090 on record. It is prepared beside the branch (`rebuild/extensions-text-by-card-0.17`, commit acb18e67);
-on the emulated card both forms give the processor's bits for all models of E1 and E2.
+**Decided by the Author on 28 December, 08:13:** a model with more than 10 fields has a text of its own on NVIDIA cards and one text with the spacetime's on AMD cards; the miss on the RTX 4090 (8 to 12 % slower than by hand) stays on record. E4 is so met by Proca on the RX 9070 XT, from the
+measurement with the limit raised, and missed on the RTX 4090. On the emulated card both forms give the processor's bits for all models of E1 and E2. Joined in commit acb18e67.
 
 **When the built-in complex scalar field goes by hand too** (written on 28 December, before it is measured against the copy). After the RTX 4090's measurement of the built-in models, only Maxwell's equations and the models of extensions stay printed on cards. The ratio of the solitonic field then
 compares the copy with kernels by hand, and `point_functions_speed` says in each line which form the built-in model has.
