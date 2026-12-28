@@ -741,7 +741,9 @@ mod tests {
             for (name, p) in gauges() {
                 let f = roemer_core::spacetime::card::harmonic_function(&p);
                 println!("{name}: {} operations at a point, at most {} numbers at a time, {} lines", f.operations, f.alive, f.source.lines().count());
-                for amd in [false, true] {
+                // (NVIDIA's compiler is not given the other text: its pieces are written for AMD's)
+                let texts: &[bool] = if cfg!(any(feature = "hip", feature = "emulate")) { &[false, true] } else { &[false] };
+                for &amd in texts {
                     for cut in [false, true] {
                         let mut g = GhGrid::new(if cut { 25 } else { 17 }, 0.2, GhBoundary::Radiative, [0.0; 3]);
                         fill(&mut g, far);
