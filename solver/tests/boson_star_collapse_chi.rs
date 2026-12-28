@@ -6,11 +6,11 @@ use numerical_relativity::spacetime::z4c::*;
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
 
 /// Mini star, A_ctr = 0.12 (the largest mass is at 0.077), field and momenta raised by 1 %, as `unstable_star_collapses` in the crate's own tests, here
-/// with 5 levels: the finest spacing gives 10 cells per mass of the hole (star's mass about 0.6).
+/// with 4 and 5 levels: 4 and 8 cells of the finest spacing per mass of the hole (star's mass about 0.6).
 #[test]
 #[ignore = "a measurement, some minutes"]
 fn chi_when_a_star_collapses() {
-    for (n, h0, levels) in [(33usize, 0.96, 5usize), (33, 1.2, 4)] {
+    for (n, h0, levels) in [(25usize, 1.2, 4usize), (25, 1.2, 5)] {
         let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = {levels}\n[complex_scalar]\npotential = \"mini\"\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.12\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 60.0\n[evolution.damping]\nkappa1 = 0.02\n");
         let rf = numerical_relativity::run::runfile::parse(&text).unwrap();
         let mut r = numerical_relativity::run::runner::build(&rf).unwrap();
