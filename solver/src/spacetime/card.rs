@@ -6,14 +6,14 @@ use super::weyl;
 use super::z4c::Z4C_FIELDS;
 pub use super::matter_rates::Written;
 pub use super::z4c_rates::Options;
-use super::z4c_rates::{write_down, write_down_matter, SOURCES};
+use super::z4c_rates::{write_down, SOURCES};
 
 /// `z4c_rhs_point` of the kernels (`gpu/src/z4c.cu`) for the options of a run. Of matter that is not [`Written`] the
 /// stress-energy and the rates of its own fields come from `matter_at_point` there, which calls the model's functions.
 pub struct PointFunction {
     /// CUDA C, to stand after the kernels.
     pub source: String,
-    /// Operations in double precision at a point in the spacetime's text (without a model that has its own), a division counted as 8.
+    /// Operations in double precision at a point, a division counted as 8.
     pub operations: usize,
     /// The most numbers a point keeps at a time in the order of the text, before a compiler changes it.
     pub alive: usize,
@@ -24,24 +24,13 @@ const NUMBERS: [&str; 8] = ["h", "eps_ko", "ko_shift", "floor", "kappa1", "kappa
 
 impl PointFunction {
     pub fn new(o: &Options) -> Self {
-        let names = Names { params: &NUMBERS };
+        let text = write_down(o).card_text(&Names { params: &NUMBERS });
         let all = Z4C_FIELDS + o.others();
-        // what matter gives: nothing or part of the text; or its own text, every division one; or a user's functions
-        let apart = o.apart();
-        let o = &apart.map_or(*o, |(_, rest)| rest);
-        let text = write_down(o).card_text(&names);
-        let count = SOURCES + o.others();
-        let (own, matter) = match &apart {
-            Some((m, _)) => {
-                let own = write_down_matter(m).exact_text(&names);
-                (format!("{{\ndouble rv[{count}];\n@FIELDS@{own}for (int k = 0; k < {count}; k++) x[k] = rv[k];\n}}\n"), true)
-            }
-            None if o.has_inputs() => (format!("matter_at_point(u, npts, p, S, ix, iy, iz, n, {}, h, chi_floor, x);\n", o.others()), true),
-            None => (String::new(), false),
+        let (matter, given, given_type) = match o.others() {
+            _ if !o.has_inputs() => (String::new(), "", ""),
+            m => (format!("double x[{}];\nmatter_at_point(u, npts, p, S, ix, iy, iz, n, {m}, h, chi_floor, x);\n", SOURCES + m), "x, ", "const double* x, "),
         };
-        let (given, given_type) = if matter { ("x, ", "const double* x, ") } else { ("", "") };
         let fields: String = (0..all).map(|f| format!("const double* __restrict__ f{f} = u + {f} * npts + p;\n")).collect();
-        let matter = if matter { format!("double x[{count}];\n{}", own.replace("@FIELDS@", &fields)) } else { String::new() };
         let numbers = NUMBERS.map(|n| format!("double {n}")).join(", ");
         let source = format!(
             "{HELPERS}

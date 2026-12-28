@@ -224,7 +224,7 @@ fn printed_equations_give_the_bits_of_the_processor_with_matter() {
             ("complex scalar field, mini", compare_matter(set, complex(Potential::Mini))),
             ("complex scalar field, self-interacting", compare_matter(set, complex(Potential::SelfInteracting { lambda: 100.0 }))),
             ("complex scalar field, solitonic", compare_matter(set, complex(Potential::Solitonic { sigma0: 0.2 }))),
-            ("Proca, asked at each point", compare_matter(set, Asked(ProcaField::new(0.4, 1.0)))),
+            ("Maxwell, asked at each point", compare_matter(set, Asked(Maxwell))),
         ]
     };
     // (default options; and CCZ4 with other gauges, damping and dissipation)
@@ -278,9 +278,8 @@ impl<M: GpuMatter> GpuMatter for Asked<M> {
 fn only_built_in_models_are_printed() {
     let p = Z4cParams::default();
     let asks = |source: &str, nf: usize| stages::program(source, "z4c_rk4_interior", &p, 0.1, nf).contains("\nmatter_at_point(u,");
-    let proca = ProcaField::new(0.4, 1.0);
-    assert!(!asks(&default_z4c_source(), 28) && !asks(&matter_source(&proca), 44) && !asks(&default_z4c_source(), 22));
-    assert!(asks(&matter_source(&Asked(proca)), 44) && asks(&multi::blocks_source(&matter_source(&Asked(Maxwell))), 28));
+    assert!(!asks(&default_z4c_source(), 28) && !asks(&default_z4c_source(), 22));
+    assert!(asks(&matter_source(&ProcaField::new(0.4, 1.0)), 44) && asks(&multi::blocks_source(&matter_source(&Asked(Maxwell))), 28));
     assert!(!asks(&multi::blocks_source(&matter_source(&Maxwell)), 28));
 }
 
@@ -335,5 +334,4 @@ fn matter_speed() {
     measure(Maxwell);
     measure(MaxwellCleaning::new(0.1));
     measure(ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
-    measure(ProcaField::new(0.4, 1.0));
 }

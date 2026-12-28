@@ -64,9 +64,9 @@ All notable changes are recorded here. The format follows
   Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: between 1.2 and 1.7 times as fast with Maxwell's field, 1.8 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
-- **A card computes a spacetime with a built-in field in it from the same equations as the processor.** The kernels of Maxwell's field, the scalar, the complex scalar and the Proca field are printed from them, for the parameters of the run.
+- **A card computes a spacetime with Maxwell's field, the scalar or the complex scalar field in it from the same equations as the processor.** The kernels are printed from them, for the parameters of the run.
   - *Measured:* a step on an RX 9070 XT takes 9 to 13 % less time with Maxwell's field or the complex scalar field (65³ and 129³ points). The first step waits up to 1.25 times as long for the compiler (17.5 s instead of 14).
-  - *What changes:* no value of any run; they are the same to the last bit. A model of your own is compiled in as before.
+  - *What changes:* no value of any run; they are the same to the last bit. Proca fields and a model of your own take as long as before.
 - **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
   They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
   - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).

@@ -702,7 +702,7 @@ pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
 /// The kernel source for this model. A built-in model whose equations are printed with the spacetime's is named in its first line, which
 /// [`stages`] reads: so it is known wherever the text goes, also on another computer.
 pub(crate) fn matter_source(m: &dyn GpuMatter) -> String {
-    let named = m.written().map_or_else(String::new, |w| format!("{}{}\n", stages::MATTER, w.line()));
+    let named = m.written().filter(|w| w.printed_on_cards()).map_or_else(String::new, |w| format!("{}{}\n", stages::MATTER, w.line()));
     named + &z4c_source(&m.cuda_source(), m.field_names().len())
 }
 
