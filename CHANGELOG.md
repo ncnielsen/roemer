@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] — 20XX-XX-XX
+
+**The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and
+their values are the same to the last bit, but for the repairs and the two new defaults below. Run files have a new format, 4, and no older one is read. Matter of your own is written once, in Rust, and runs on cards too. The names in Rust code and the Python package are `roemer…`.
+A black hole with a field no longer ends in values that are not numbers beside its puncture.
+
 ### Breaking
 - **New names in Rust code.** `numerical_relativity::` is `roemer_core::` and `numerical_relativity_gpu::` is `roemer_gpu::`, as the crates `roemer-core` and `roemer-gpu` are called. *What to change:* these two words in your `use` lines and paths, nothing else;
   `sed -i 's/\bnumerical_relativity_gpu\b/roemer_gpu/g; s/\bnumerical_relativity\b/roemer_core/g'` does it. Code that uses the facade (`roemer::…`) stays as it is.
@@ -123,6 +129,10 @@ All notable changes are recorded here. The format follows
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit.
     `analysis::psi4::weyl_eb` takes any number type of the core; calls with `f64` stay as they are.
+- **The observers `waves`, `psi4` and `adm` compute only the grid points that their spheres need,** not the whole box, and every kind of observer is written once for black holes, single stars and stars on refined grids.
+  - *Measured:* on two threads of a laptop, with 48 rings, in a box of 97³ points: Ψ₄ on one sphere takes 0.38 of the processor time, on five 0.59, mass and angular momentum 0.14; in a box of 33³ points 0.81, 0.93 and 0.56. This comes on top of the faster
+    Weyl fields (`context_ai_assisted_development/08_documentation/plan_observers_once_0.17.md`). The other observers take as long as before; a plane of a star's density and velocity takes 4 % longer to write, at most 0.4 ms a file.
+  - *What changes:* no value of any run, and no name or column of an output.
 - **The processor computes the generalized harmonic system about two and a half times faster.** Its equations are carried out for up to 64 points at a time, an operation that occurs twice only once, and the differences of all fields at a point are taken together.
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 4.8 µs a point instead of 12.7, with the damped-wave gauge 5.0 instead of 13.5 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
     Points next to an excised region gain less.
@@ -168,6 +178,15 @@ All notable changes are recorded here. The format follows
 - **Boxes far from the centre are placed without rounding.** Whether a box fits into its parent, meets another or shares its points is decided by whole numbers of cells; before, positions were compared within 10⁻¹².
   - *What changes:* no value of any run that started before. With a coarsest box that reaches 30,000 or farther, boxes exactly at the smallest allowed margin were refused at random; they are accepted now.
     A checkpoint whose boxes do not lie on the points of the level above is refused with the position.
+
+### Known limitations
+- **With `formulation = "ccz4"` a spinning black hole can shrink and disappear.** Seen in one run, with a hole of spin 0.84 at rest: its irreducible mass fell from 0.89 to 0.29 by t = 258, and the run stopped at t = 366. Z4c, the default, kept the mass
+  to 0.2 % in the same run. The cause is open. Do not use CCZ4 for spinning holes until it is understood. The run now warns when the mass has fallen by 1 %, if it has a `horizon` observer.
+- **Neutrino rates in very dense matter are partly too large by default.** `[neutrinos] nucleon_blocking = "both"` counts both nucleons; it has not run in a merger, so it is not the default.
+- **The leakage's luminosities need cells of about 0.04 M_sun,** far smaller than a star's grid usually has. No warning is given.
+- **What 0.16.0 lists as known limitations still holds,** except for its boson stars with a thin wall and the GPU test that was wrong. The guide's page [Running the tests](docs/guide/src/validation.md#known-limitations) has all of them.
+- **Two computers:** no run on two computers has been made with this version. In the tests both are processes on one computer.
+- **What ran on a real card with this version:** TO FILL
 
 ## [0.16.1] — 2026-12-27
 
