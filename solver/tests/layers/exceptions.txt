@@ -6,13 +6,7 @@ mesh::refinement_tree -> spacetime::matter
 mesh::refinement_tree -> spacetime::z4c_grid
 mesh::step::z4c -> spacetime::z4c_grid
 
-# Reading the run file's keys belongs into run::registry, as registry/boson_star.rs does it.
-fields::proca::star -> run::registry
-fields::proca::star -> run::registry::keys
-fields::proca::star -> run::registry::table
-fields::proca::star -> run::runfile::checks
-
-# The same, and lists of keys and the run file's LoreneSpec are names of these modules.
+# Reading the run file's keys belongs into run::registry, as registry/boson_star.rs does it. Lists of keys and the run file's LoreneSpec are names of these modules.
 initial_data::fuka -> run::registry
 initial_data::fuka -> run::registry::keys
 initial_data::fuka -> run::registry::table

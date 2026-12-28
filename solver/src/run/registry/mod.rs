@@ -30,6 +30,7 @@ mod boson_star;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 pub(crate) mod keys;
+mod proca_star;
 pub(crate) mod table;
 
 use crate::error::ResultExt;
