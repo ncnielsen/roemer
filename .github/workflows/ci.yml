@@ -72,8 +72,11 @@ jobs:
           - name: generalized harmonic, sgb, testbeds
             packages: --workspace --exclude roemer-python --lib --bins
             filter: "gh:: sgb testbeds --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c"
-          - name: the rest, integration tests
-            packages: --workspace --exclude roemer-python --test '*'
+          - name: the rest, integration tests a to c
+            packages: --workspace --exclude roemer-python --test '[a-c]*'
+            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
+          - name: the rest, integration tests d to z
+            packages: --workspace --exclude roemer-python --test '[!a-c]*'
             filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
           - name: the rest, doc tests
             packages: --workspace --exclude roemer-python --doc
