@@ -1,4 +1,4 @@
-The text below the line is that of the release page and, shortened, of the website's news. Before the release: every place that says TO FILL gets its number from the test record.
+The text below the line is that of the release page and, shortened, of the website's news. Released on 28 December 2026.
 
 ---
 
@@ -38,6 +38,6 @@ The inside of the program is rebuilt. Processors, NVIDIA and AMD cards take the 
 - The whole GPU suite has not run on an AMD card with this version. Parts of it were compared there during the development, with no value different.
 - What 0.16 lists still holds where it is not repaired above: [all known limitations](https://numericalsolution.com/docs/validation.html#known-limitations).
 
-**Tested on NVIDIA RTX 4090 cards:** TO FILL GPU tests, TO FILL regression tests, TO FILL whole run files on both devices, TO FILL tests of options and new parts, and the release integration test with TO FILL quantities within tolerance.
+**Tested on NVIDIA RTX 4090 cards:** 303 GPU tests, 23 regression tests, 6 whole run files on both devices, 51 tests of options and new parts, and the release integration test with 37 quantities within tolerance, all passed. One more test, a measurement of speed for a number that no run uses, missed its limit by 0.2 percentage points.
 
 Everything in detail: [changelog](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md).

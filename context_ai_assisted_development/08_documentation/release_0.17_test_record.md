@@ -1,6 +1,6 @@
 # Release 0.17.0: the test record
 
-Drafted on 28 December 2026 before the suites had ended. The record itself is `benchmarks/release_records/0.17.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs; the commands are in [`release_0.17_checklist.md`](release_0.17_checklist.md), step 4.
+Drafted on 28 December 2026, filled on 28 December 2026. The record itself is `benchmarks/release_records/0.17.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs; the commands are in [`release_0.17_checklist.md`](release_0.17_checklist.md), step 4.
 The final code is 10b0a1e7; after it only texts changed, one test (a668dd24, below) and the record itself. On it ran: both processor suites, the address checker, the release integration test, the tests that measure a time, every test of a universe in blocks and the printed harmonic equations on the card.
 The other tests on the card and the long tests of the processor ran on 3f30d1d4. Between the two only the kernels of a universe in blocks changed (`gpu/src/multi/periodic.cu`), and two tests.
 
@@ -15,19 +15,22 @@ A run takes the number of fields and the kernels from the same model, so no run 
 
 | Suite (its name in the record) | Where | 0.16.0: passed / failed / ignored, time | 0.17.0 |
 |---|---|---|---|
-| Processor suite | Ryzen 9 7950X3D | 1247 / 0 / 110, 4470 s | TO FILL |
-| GPU suite, emulated | the same | 407 / 0 / 44, 2063 s | TO FILL |
-| GPU suite, emulated, with the address checker | the same | 402 / 0, 0 reports, 3218 s | TO FILL |
-| GPU suite on the card | RTX 4090 | 283 of 283 | TO FILL |
-| Golden runs on the card (public name: regression tests) | RTX 4090 | 23 / 0, 1840 s | TO FILL |
-| Run files on both devices | RTX 4090 | 6 / 0, 277 s | TO FILL |
-| Options on the card | RTX 4090 | 48 of 48 | TO FILL |
-| Release integration test | RTX 4090 | 37 of 37 quantities, 15504 s | TO FILL |
-| Long tests of the processor | Ryzen 9 7950X3D | 27 of 27 | TO FILL |
-| Python packages (one since 0.17) | laptop | 20 / 0 / 0 | TO FILL |
+| Processor suite | Ryzen 9 7950X3D | 1247 / 0 / 110, 4470 s | 1313 / 0 / 129, 3002 s |
+| GPU suite, emulated | the same | 407 / 0 / 44, 2063 s | 423 / 0 / 51, 2370 s |
+| GPU suite, emulated, with the address checker | the same | 402 / 0, 0 reports, 3218 s | 419 / 0 / 51, 5265 s, 1 of them in a repeat, 0 reports |
+| GPU suite on the card | RTX 4090 | 283 of 283 | 303 / 0 / 0, 22702 s, 4 of them in a repeat |
+| Golden runs on the card (public name: regression tests) | RTX 4090 | 23 / 0, 1840 s | 23 / 0 / 0, 528 s |
+| Run files on both devices | RTX 4090 | 6 / 0, 277 s | 6 / 0 / 0, 198 s |
+| Options on the card | RTX 4090 | 48 of 48 | 51 / 0 / 0, 1829 s |
+| Release integration test | RTX 4090 | 37 of 37 quantities, 15504 s | 37 of 37 quantities, 11125 s |
+| Long tests of the processor | Ryzen 9 7950X3D | 27 of 27 | 28 of 28 |
+| Python packages (one since 0.17) | laptop | 20 / 0 / 0 | 21 / 0 / 0, 2 s |
+
+**One test failed twice and is released as failed (D153).** `cost_of_matter` predicts the time of a step for a whole star from a box without matter and a box full of it. The criterion F7-d allows 15 %; for M1 the prediction is 15.2 % too low, in the repeat too. In 0.16 it was 13.5 %.
+The step of the whole star is 9 % faster than in 0.16 (157 against 172 ns per point); the box without matter gained more than the box full of it. The limit is not changed. A miss leaves r at 0, as it is for every kind of star, so nothing that a run does depends on it.
 
 ## 2. What is not in it
 
 - The whole GPU suite has not run on the RX 9070 XT, and no run on two computers has been made.
 - `printed_equations_give_the_same_bits_for_every_set_of_options` with all 960 sets of options (part `sets`) runs after the release if it has not run before.
-- 304 tests of the GPU suite are listed on a card with `sets` among them; 303 are asked for.
+- 305 tests of the GPU suite are listed on a card with `sets` among them. 304 are asked for: the 303 of the table and `cost_of_matter`.

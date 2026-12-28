@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.17.0] — 20XX-XX-XX
+## [0.17.0] — 2026-12-28
 
 **The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and
 their values are the same to the last bit, but for the repairs and the two new defaults below. Run files have a new format, 4, and no older one is read. Matter of your own is written once, in Rust, and runs on cards too. The names in Rust code and the Python package are `roemer…`.
@@ -195,7 +195,9 @@ A black hole with a field no longer ends in values that are not numbers beside i
 - **What 0.16.0 lists as known limitations still holds,** except for its boson stars with a thin wall and the GPU test that was wrong. The guide's page [Running the tests](docs/guide/src/validation.md#known-limitations) has all of them.
 - **Several cards and two computers:** on real cards a development version ran a binary's boxes, one large grid and a universe with radiation, four steps each, on two and four RTX 4090s in one computer: no value differs from the order of work of 0.16. Stars on several cards were tested in emulation only.
   No run on two computers has been made with this version. In the tests both are processes on one computer.
-- **What ran on a real card with this version:** TO FILL
+- **One release test missed its criterion, by 0.2 percentage points:** `cost_of_matter`, a measurement of speed on one RTX 4090. From two boxes it predicts the time for a star with M1 neutrinos, which may be off by 15 %; it is off by 15.2 %, in the repeat too (13.5 % in 0.16).
+  No run uses this number, and no result is concerned: it was to decide whether the work on several cards should follow the matter, and that stays off. The other four kinds of star met the criterion.
+- **What ran on a real card with this version:** on RTX 4090s, at git 3f30d1d4 or, where kernels were repaired after it, 10b0a1e7, which also ran the tests that measure a time and the integration test: the GPU suite (303 tests), the regression tests (23), whole run files on both devices (6), the card tests of the options and of what is new (51), and the release integration test (37 quantities, all within tolerance). On an RX 9070 XT only parts of it, with development versions.
 
 ## [0.16.1] — 2026-12-27
 

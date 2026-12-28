@@ -1,7 +1,7 @@
 {
  "format": 1,
  "version": "0.17.0",
- "released": null,
+ "released": "2026-12-28",
  "suites": [
   {
    "name": "Processor suite",
@@ -30,6 +30,50 @@
    "ignored": 51,
    "wall_time_s": 2370.47,
    "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on the card",
+   "command": "cargo test --release -p roemer-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 303,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 22702.06,
+   "repeated": [
+    {
+     "test": "multi::periodic::tests::a_late_universe_with_points_below_its_floor_matches",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 55.11,
+     "why": "NVIDIA's compiler gave two arrays of the kernel of a universe in blocks the same place; repaired in 10b0a1e7 and passed there"
+    },
+    {
+     "test": "multi::periodic::tests::a_periodic_box_in_blocks_matches_one_card",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 30.65,
+     "why": "NVIDIA's compiler gave two arrays of the kernel of a universe in blocks the same place; repaired in 10b0a1e7 and passed there"
+    },
+    {
+     "test": "multi::periodic::tests::a_periodic_box_in_blocks_matches_one_card_whole_matrix",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 793.63,
+     "why": "NVIDIA's compiler gave two arrays of the kernel of a universe in blocks the same place; repaired in 10b0a1e7 and passed there"
+    },
+    {
+     "test": "gh::tests::printed_harmonic_equations_give_the_bits_of_the_processor",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 50.31,
+     "why": "the test gave NVIDIA's compiler the text for AMD's; the test is corrected in 10b0a1e7 and passed there"
+    }
+   ],
+   "verdict": "passed",
+   "note": "Each test in its own process: most of them four at a time, those that measure a time by themselves; the time is the sum over the tests. The tests that measure a time ran at 10b0a1e7, the others at 3f30d1d4; between the two only the kernels of a universe in blocks changed, and all their tests ran again at 10b0a1e7. The test cost_of_matter has a line of its own. multi::periodic::tests::a_late_universe_with_points_below_its_floor_matches, multi::periodic::tests::a_periodic_box_in_blocks_matches_one_card, multi::periodic::tests::a_periodic_box_in_blocks_matches_one_card_whole_matrix failed at first and passed when repeated: NVIDIA's compiler gave two arrays of the kernel of a universe in blocks the same place; repaired in 10b0a1e7 and passed there. gh::tests::printed_harmonic_equations_give_the_bits_of_the_processor failed at first and passed when repeated: the test gave NVIDIA's compiler the text for AMD's; the test is corrected in 10b0a1e7 and passed there."
   },
   {
    "name": "Golden runs on the card",
@@ -423,6 +467,20 @@
    ]
   },
   {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "e22ecf8e9668fab4f4f77f0147a7bfa26e52d09d",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 21,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 2.3,
+   "verdict": "passed"
+  },
+  {
    "name": "Run files on both devices",
    "command": "cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1",
    "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
@@ -471,6 +529,20 @@
    ],
    "verdict": "passed",
    "note": "multi::stage::tests::a_box_too_small_for_its_stencils_is_refused_by_name failed at first and passed when repeated: it gave its kernels a number of fields that they are not made for, and they wrote past the end of an array; the test is corrected in a668dd24 and passed there with 0 reports."
+  },
+  {
+   "name": "Cost of matter, a measurement on the card",
+   "command": "cargo test --release -p roemer-gpu --lib cost_of_matter -- --ignored --test-threads 1",
+   "commit": "10b0a1e74a08f60ac16740ff1005809b35792ebd",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 0,
+   "failed": 1,
+   "ignored": 0,
+   "wall_time_s": 530.17,
+   "verdict": "failed",
+   "note": "For stars with M1 neutrinos the predicted time of a step is 15.2 % too low, where 15 % is allowed; in the repeat too. The other four kinds of star met the criterion. No run uses this number and no result depends on it; the limit is not changed, and the release goes out with this miss on record."
   }
  ]
 }
