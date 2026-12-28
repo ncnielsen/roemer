@@ -1,7 +1,8 @@
 //! The spacetime's equations as functions for a graphics card, printed from the one text of them that the processor uses too
-//! (`z4c_rates`, `weyl`).
+//! (`z4c_rates`, `weyl`, `gh::equations`).
 
 use super::oplist::card_text::{Names, HELPERS};
+use super::gh::equations::{card_names, write_down_for_card, GhParams};
 use super::weyl;
 use super::z4c::Z4C_FIELDS;
 pub use super::matter_rates::Written;
@@ -68,6 +69,41 @@ for (int f = 0; f < {all}; f++) rv_out[f] = rv[f];
         );
         Self { source, operations: text.sizes.0, alive: text.sizes.1 }
     }
+}
+
+/// `gh_rhs_point` of the kernels (`gpu/src/gh.cu`), for the gauge of `p`: to stand after them, with `GH_PRINTED` defined before.
+pub fn harmonic_function(p: &GhParams) -> PointFunction {
+    let params: [String; 7] = std::array::from_fn(|k| format!("prm[{k}]"));
+    let text = write_down_for_card(p).card_text(&Names { params: &params.each_ref().map(|p| p.as_str()) });
+    // the numbers that it reads by the names of the function's arguments
+    let named = |text: &str| card_names().iter().enumerate().fold(text.to_string(), |t, (k, name)| t.replace(&format!("x[{k}]"), name));
+    let arguments = "const double* u, const double dg[3][10], const double ddg[6][10], const double dq[3][10], const double dhs[3][4], const double* prm";
+    // (without the damped-wave gauge nothing is divided twice by the same number, so there is no point to compute again)
+    let (second, outside, again) = if text.fast.contains("outside") {
+        let second = format!("APART __device__ void gh_point_exact({arguments}, double* rv) {{\n{}}}\n", named(&text.exact));
+        (second, "unsigned outside = 0;\n", "if (outside) gh_point_exact(u, dg, ddg, dq, dhs, prm, rv);\n")
+    } else {
+        Default::default()
+    };
+    let source = format!(
+        "{HELPERS}
+#define eos_ln gh_ln
+#ifdef IN_PIECES
+// (AMD's compiler takes several times as long for the other text)
+__device__ void gh_rhs_point({arguments}, double* rv) {{
+const long long p = 0;
+{}}}
+#else
+{second}__device__ void gh_rhs_point({arguments}, double* rv) {{
+{outside}{{
+{}}}
+{again}}}
+#endif
+",
+        named(&text.exact_in_pieces),
+        named(&text.fast)
+    );
+    PointFunction { source, operations: text.sizes.0, alive: text.sizes.1 }
 }
 
 /// `k_physical_point` and `weyl_point` of the kernels (`gpu/src/weyl.cu`): K_ij, and E_ij and B_ij of the Weyl tensor. Every division is one, as in

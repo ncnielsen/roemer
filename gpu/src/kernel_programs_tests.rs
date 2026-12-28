@@ -13,6 +13,7 @@
 
 use crate::GpuMatter;
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
+use numerical_relativity::spacetime::gh::GhParams;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::fields::superradiance::ProcaKernel;
@@ -51,6 +52,10 @@ fn programs() -> Vec<(String, String)> {
     add("weyl", crate::weyl::program(false));
     add("weyl_slab", crate::weyl::program(true));
     add("gh", crate::gh::GH_SRC.to_string());
+    let gauge = GhParams { gamma0: 1.0, ..GhParams::default() };
+    for (name, p) in [("harmonic", gauge), ("shift", GhParams { mu_s: 0.3, ..gauge }), ("logarithm", GhParams { mu_l: 0.3, mu_s: 0.3, ..gauge })] {
+        add(&format!("gh_printed_{name}"), crate::gh::printed_source(&p));
+    }
     add("sgb", crate::sgb::SGB_SRC.to_string());
     add("superradiance", crate::superradiance::source_text(&ProcaKernel(ProcaField::new(0.4, 1.0))));
     add("refine", crate::refine::REFINE_SRC.to_string());

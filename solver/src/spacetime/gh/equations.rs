@@ -421,11 +421,11 @@ const READS: usize = 4 * NF + 6 * Q;
 /// So many points a grid gives to [`ListedRates::run`] at a time.
 pub(super) const GROUP: usize = LANES;
 
-/// The equations written down; the numbers are the parameters γ₀, μ_L, μ_S, p, v.
-fn write_down(gauge: Gauge) -> OpList {
+/// The equations written down; `at(k)` is number k of what they read. The numbers are the parameters γ₀, μ_L, μ_S, p, v.
+fn write_down(gauge: Gauge, at: impl Fn(usize) -> Rec) -> OpList {
     OpList::record(|| {
-        let (at, p) = (|k: usize| Rec::field(k, [0; 3]), Rec::param);
-        let u: [Rec; NF] = std::array::from_fn(at);
+        let p = Rec::param;
+        let u: [Rec; NF] = std::array::from_fn(&at);
         let first = |a: usize, f: usize| at((1 + a) * NF + f);
         let d = GhDerivs {
             dg: std::array::from_fn(|a| std::array::from_fn(|c| first(a, G + c))),
@@ -435,6 +435,22 @@ fn write_down(gauge: Gauge) -> OpList {
         };
         rates(&u, &d, &Numbers { gamma0: p(0), mu_l: p(1), mu_s: p(2), exponent: p(3), velocity: [p(4), p(5), p(6)], gauge }).to_vec()
     })
+}
+
+/// The equations for the gauge of `p` as a card prints them (`card.rs`): what they read are the inputs, in the order of [`card_name`].
+pub(crate) fn write_down_for_card(p: &GhParams) -> OpList {
+    write_down(p.gauge(), Rec::input)
+}
+
+/// The arguments of `gh_rhs_point` of the kernels, for each number that the equations read.
+pub(crate) fn card_names() -> Vec<String> {
+    let first = |a: usize, f: usize| match f {
+        G..Q => format!("dg[{a}][{}]", f - G),
+        Q..H => format!("dq[{a}][{}]", f - Q),
+        _ => format!("dhs[{a}][{}]", f - H),
+    };
+    let fields = (0..NF).map(|f| format!("u[{f}]"));
+    fields.chain((0..3).flat_map(|a| (0..NF).map(move |f| first(a, f)))).chain((0..6 * Q).map(|k| format!("ddg[{}][{}]", k / Q, k % Q))).collect()
 }
 
 /// The equations of a system as a list for many points at once.
@@ -451,7 +467,7 @@ impl ListedRates {
     pub(super) fn harmonic(p: &GhParams) -> Self {
         static LISTS: [OnceLock<Placed>; 3] = [const { OnceLock::new() }; 3];
         let gauge = p.gauge();
-        let list = LISTS[gauge as usize].get_or_init(|| write_down(gauge).place(Strides { x: 0, y: 0, field: GROUP as isize }));
+        let list = LISTS[gauge as usize].get_or_init(|| write_down(gauge, |k| Rec::field(k, [0; 3])).place(Strides { x: 0, y: 0, field: GROUP as isize }));
         Self { list, numbers: p.packed()[..7].to_vec(), reads: READS }
     }
 
