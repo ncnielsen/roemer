@@ -23,11 +23,11 @@ use super::route::{self, Copy, List, Mail, Post, Slots};
 use super::tree::{spoil, FromParent};
 use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
-use crate::fluid::{failed_point, kernel_source, SourceFields};
-use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, NF, VMSZ, VSZ};
+use crate::fluid::{failed_point, kernel_source, STRESS};
+use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, VMSZ, VSZ};
 use crate::leakage::LEAKAGE_SRC;
 use crate::m1::M1_SRC;
-use crate::{newrad_weights, Gpu, GpuMatter};
+use crate::{newrad_weights, Gpu};
 use launch::{at, On, Stage, MC};
 use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
 use numerical_relativity::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
@@ -218,6 +218,8 @@ struct Work {
     faces_ye: CudaSlice<f64>,
     k_ye: CudaSlice<f64>,
     cs: CudaSlice<f64>,
+    /// The stress-energy at the points of the block that calculates, at the places of its spacetime.
+    stress: CudaSlice<f64>,
     code: CudaSlice<i32>,
     dm: CudaSlice<f64>,
     /// `fluid_cells.cu`'s FP_ values.
@@ -455,7 +457,7 @@ pub struct BlockedFluidTree {
 
 /// The spacetime's kernels of a star, for [`super::blocks_source`].
 pub(crate) fn z4c_source() -> String {
-    format!("{}\n{}", crate::z4c_source(&SourceFields.cuda_source(), NF - Z4C_FIELDS), include_str!("star.cu"))
+    format!("{}\n{}", crate::star_z4c_source(), include_str!("star.cu"))
 }
 
 /// The work of a cell with matter beyond that of a point, in points, by which the cards' shares are cut. 0: not measured on a real card
@@ -500,7 +502,7 @@ impl BlockedFluidTree {
 
     #[cfg(test)]
     fn alike(cards: usize) -> Option<Layer> {
-        (cards > 0).then(|| Layer::new("cards alike", Machine::of_saved(NF, cards).as_set()))
+        (cards > 0).then(|| Layer::new("cards alike", Machine::of_saved(Z4C_FIELDS, cards).as_set()))
     }
 
     /// The same with some numbers of the machine `given` (the others are measured).
@@ -529,7 +531,7 @@ impl BlockedFluidTree {
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
         let cards = Card::together(0, all, Copies::asked()?);
-        let machine = measure::machine(&cards, &names, NF, &stage::Equations::new(&ft.params, ft.eps_ko), given, None)?;
+        let machine = measure::machine(&cards, &names, Z4C_FIELDS, &stage::Equations::new(&ft.params, ft.eps_ko), given, None)?;
         let problem = Problem {
             ghost: f.ghost(),
             gamma: f.eos.gamma_arg(),
@@ -697,7 +699,8 @@ impl BlockedFluidTree {
                 k: zeros(FLUID * r.cells)?,
                 faces_ye: zeros(self.problem.ye(3 * r.cells))?,
                 k_ye: zeros(self.problem.ye(r.cells))?,
-                cs: zeros((NF - Z4C_FIELDS) * r.cells)?,
+                cs: zeros(STRESS * r.cells)?,
+                stress: zeros(if self.problem.fixed { 1 } else { STRESS * r.points })?,
                 code: card.indices(&vec![0; r.cells], WHAT)?,
                 dm: zeros(r.cells)?,
                 fp: zeros(17)?,
@@ -770,10 +773,10 @@ impl BlockedFluidTree {
             outer_at.push(face);
         }
         let later = |len: usize| card.zeros(if p.fixed { 1 } else { len }, WHAT);
-        let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, NF)) } else { None };
+        let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, Z4C_FIELDS)) } else { None };
         let before = match before {
             Some(z) => card.numbers(&z, WHAT)?,
-            None => later(NF * points)?,
+            None => later(Z4C_FIELDS * points)?,
         };
         let weights = node.grid.radpower().filter(|_| l == 0).map(|power| newrad_weights(n, node.grid.h(), power));
         let register = |on: bool| (on && p.reflux).then(|| Ok::<_, String>(Fluxes([card.zeros(3 * FLUID * ncells, WHAT)?, card.zeros(p.ye(3 * ncells), WHAT)?, card.zeros(p.with_radiation(3 * RADIATION * ncells), WHAT)?]))).transpose();
@@ -786,7 +789,7 @@ impl BlockedFluidTree {
             at_cells: at(&stored, &own),
             at_points: at(&spot.stored, &spot.own),
             at_region: at(&spot.stored, &region),
-            z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, NF), WHAT)?, before, later(NF * points)?],
+            z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, Z4C_FIELDS), WHAT)?, before, later(Z4C_FIELDS * points)?],
             u: [given(Kept::U)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
             q: given(Kept::Q)?,
             met: card.zeros(MSZ * ncells, WHAT)?,

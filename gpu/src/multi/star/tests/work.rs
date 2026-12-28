@@ -315,7 +315,7 @@ fn shares_that_do_not_fit_are_not_taken() {
     let state = FluidTree::new(tree(&[vec![(49, 0.7, CENTRE)]], |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     let (options, k) = (about(None, 0), 3);
     let with = |bytes: f64| {
-        let mut set = Machine::of_saved(NF, k).as_set();
+        let mut set = Machine::of_saved(Z4C_FIELDS, k).as_set();
         set.cards.iter_mut().for_each(|c| c.values[0] = Some(bytes / 1e9));
         BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, Some(Layer::new("the test", set)), LeftOut::Nothing, 10.0)
     };

@@ -823,8 +823,8 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
 }
 
 // The fluid's stress-energy into the Z4c state's source fields (ρ, S_i, S_ij, S at src, src + 1, …)
-extern "C" __global__ void fluid_stress(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ zu,
-                                        int n, int src, double gamma) {
+extern "C" __global__ void fluid_stress(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ stress,
+                                        int n, double gamma) {
     long long npts = (long long)n * n * n;
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
@@ -838,10 +838,10 @@ extern "C" __global__ void fluid_stress(const double* __restrict__ q, const doub
     double h = fl_enthalpy(gamma, qq);
     double e = qq[0] * h / (1.0 - v2);
     const int ci[6] = {0, 0, 0, 1, 1, 2}, cj[6] = {0, 1, 2, 1, 2, 2};
-    zu[(long long)src * npts + p] = e - qq[4];
-    for (int i = 0; i < 3; i++) zu[(long long)(src + 1 + i) * npts + p] = e * vl[i];
-    for (int c = 0; c < 6; c++) zu[(long long)(src + 4 + c) * npts + p] = e * vl[ci[c]] * vl[cj[c]] + qq[4] * m[MG + c];
-    zu[(long long)(src + 10) * npts + p] = e * v2 + 3.0 * qq[4];
+    stress[p] = e - qq[4];
+    for (int i = 0; i < 3; i++) stress[(long long)(1 + i) * npts + p] = e * vl[i];
+    for (int c = 0; c < 6; c++) stress[(long long)(4 + c) * npts + p] = e * vl[ci[c]] * vl[cj[c]] + qq[4] * m[MG + c];
+    stress[10LL * npts + p] = e * v2 + 3.0 * qq[4];
 }
 
 // Fluid3d::update_primitives: q from u at every point; atmosphere cells made consistent

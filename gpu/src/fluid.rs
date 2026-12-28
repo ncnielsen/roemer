@@ -2,15 +2,12 @@
 //! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, computationally equivalent to `numerical_relativity::hydro::fluid3d::Fluid3d`
 //! and `FluidZ4c` (identical to the last bit; kernels in `fluid.cu`, written line by line from the Rust).
 //!
-//! The coupling uses the matter interface of the Z4c kernels unchanged: the fluid's stress-energy
-//! (ρ, S_i, S_ij, S) is written into 11 extra fields of the GPU Z4c state before every right-hand
-//! side, and a matter model ([`SourceFields`]) hands them to the Z4c equations, as
-//! `Z4cGrid::set_source` does on the processor.
+//! The fluid's stress-energy (ρ, S_i, S_ij, S) is written into an array of its own before every right-hand side of the
+//! spacetime, whose kernels read it there, as `Z4cGrid::set_source` does on the processor.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
-use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
+use crate::{blocks, Gpu, GpuZ4c, Storage};
 use numerical_relativity::hydro::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
-use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 use numerical_relativity::run::runner::StarStepper;
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
@@ -24,49 +21,8 @@ const MSZ: usize = 53;
 pub(crate) fn failed_point(flag: i32) -> Option<usize> {
     (flag != 0).then(|| (i32::MAX - flag) as usize)
 }
-/// Number of stress-energy fields after the Z4c fields: ρ, S_i (3), S_ij (6), S.
-pub(crate) const SOURCE_FIELDS: usize = 11;
-
-/// The stress-energy of an outside source (the fluid) stored as matter fields: ρ, S_i, S_ij, S.
-/// Their own time derivative is zero; they are overwritten before every right-hand side.
-pub struct SourceFields;
-
-const SOURCE_NAMES: [&str; SOURCE_FIELDS] = ["rho", "s_x", "s_y", "s_z", "s_xx", "s_xy", "s_xz", "s_yy", "s_yz", "s_zz", "s"];
-
-impl Matter for SourceFields {
-    fn name(&self) -> &str {
-        "source fields"
-    }
-    fn field_names(&self) -> &[&'static str] {
-        &SOURCE_NAMES
-    }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        let f = p.fields;
-        StressEnergy { rho: f[0], s_i: [f[1], f[2], f[3]], s_ij: [f[4], f[5], f[6], f[7], f[8], f[9]], s: f[10] }
-    }
-    fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, out: &mut [f64]) {
-        out.iter_mut().for_each(|v| *v = 0.0);
-    }
-}
-
-impl GpuMatter for SourceFields {
-    fn cuda_source(&self) -> String {
-        // 0.0 + value: the processor adds the source to a zero Z4cMatter (sign of zero included)
-        r#"
-__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
-    out->rho = 0.0 + p->f[0];
-    for (int i = 0; i < 3; i++) out->s_i[i] = 0.0 + p->f[1 + i];
-    for (int c = 0; c < 6; c++) out->s_ij[c] = 0.0 + p->f[4 + c];
-    out->s = 0.0 + p->f[10];
-}
-__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
-    for (int f = 0; f < 11; f++) out[f] = 0.0;
-}
-__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
-"#
-        .to_string()
-    }
-}
+/// Values of the stress-energy at a point: ρ, S_i (3), S_ij (6), S.
+pub(crate) const STRESS: usize = 11;
 
 pub(crate) fn kernel_source() -> String {
     format!(
@@ -199,11 +155,11 @@ impl FluidCore {
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(err)
     }
 
-    /// The stress-energy of q into the source fields of the Z4c state `zu` (fields src..src + 11).
-    fn stress_into(&self, zu: &mut CudaSlice<f64>, src: usize) -> Result<(), String> {
-        let (n, src) = (self.n as i32, src as i32);
+    /// The stress-energy of q, one quantity after another.
+    fn stress_into(&self, stress: &mut CudaSlice<f64>) -> Result<(), String> {
+        let n = self.n as i32;
         let mut b = self.gpu.stream.launch_builder(&self.f_stress);
-        b.arg(&self.q).arg(&self.met).arg(zu).arg(&n).arg(&src).arg(&self.gamma);
+        b.arg(&self.q).arg(&self.met).arg(stress).arg(&n).arg(&self.gamma);
         unsafe { b.launch(blocks(self.npts())) }.map(|_| ()).map_err(err)
     }
 
@@ -234,9 +190,9 @@ fn lin(gpu: &Gpu, f: &CudaFunction, out: &mut CudaSlice<f64>, x: &CudaSlice<f64>
 }
 
 /// Bytes on the card of a star on one level of n points per side: the fluid's state, primitives, rates and two earlier states, and the
-/// metric; coupled also the spacetime with the fluid's source: state, rates, two earlier states and the outer weights.
+/// metric; coupled also the spacetime (state, rates, two earlier states and the outer weights) and the fluid's stress-energy.
 pub(crate) fn bytes(n: usize, cowling: bool) -> u64 {
-    let spacetime = if cowling { Z4C_FIELDS } else { 4 * (Z4C_FIELDS + SOURCE_FIELDS) + 1 };
+    let spacetime = if cowling { Z4C_FIELDS } else { 4 * Z4C_FIELDS + STRESS + 1 };
     (8 * (25 + MSZ + spacetime) * n.pow(3)) as u64
 }
 
@@ -306,6 +262,7 @@ pub struct GpuFluidZ4c {
     z: GpuZ4c,
     z0: CudaSlice<f64>,
     z1: CudaSlice<f64>,
+    stress: CudaSlice<f64>,
     params: Z4cParams,
     eps_ko: f64,
 }
@@ -317,29 +274,26 @@ impl GpuFluidZ4c {
 
     fn new_s(fz: &FluidZ4c) -> Result<Self, String> {
         let grid = &fz.grid;
-        let (n, nf) = (grid.n(), Z4C_FIELDS + SOURCE_FIELDS);
+        let n = grid.n();
         let npts = n * n * n;
-        let mut pm = vec![0.0; nf * npts];
-        for (p, row) in grid.raw().chunks_exact(Z4C_FIELDS).enumerate() {
-            pm[p * nf..p * nf + Z4C_FIELDS].copy_from_slice(row);
-        }
-        let mut z = GpuZ4c::with_matter(n, grid.h(), &pm, Storage::Rk4, &SourceFields)?;
+        let mut z = GpuZ4c::of_star(n, grid.h(), grid.raw(), Storage::Rk4)?;
         z.set_radpower(grid.radpower())?;
         // one context and one stream for both, so that every kernel runs in order
         let core = FluidCore::new(Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, &fz.fluid)?;
         let s = &z.gpu.stream;
-        let z0 = s.alloc_zeros::<f64>(nf * npts).map_err(err)?;
-        let z1 = s.alloc_zeros::<f64>(nf * npts).map_err(err)?;
-        Ok(Self { core, z, z0, z1, params: fz.params, eps_ko: fz.eps_ko })
+        let z0 = s.alloc_zeros::<f64>(Z4C_FIELDS * npts).map_err(err)?;
+        let z1 = s.alloc_zeros::<f64>(Z4C_FIELDS * npts).map_err(err)?;
+        let stress = s.alloc_zeros::<f64>(STRESS * npts).map_err(err)?;
+        Ok(Self { core, z, z0, z1, stress, params: fz.params, eps_ko: fz.eps_ko })
     }
 
     /// The right-hand sides of both at the current stage (FluidZ4c::rates): the metric of the
-    /// Z4c state, the fluid's, its stress-energy into the source fields, then Z4c's (into z.r).
+    /// Z4c state, the fluid's, its stress-energy, then Z4c's (into z.r).
     fn rates(&mut self, dt: f64) -> Result<(), String> {
         self.core.metric(&self.z.u)?;
         self.core.rhs(dt)?;
-        self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
-        self.z.rhs(&self.params, self.eps_ko).map_err(Into::into)
+        self.core.stress_into(&mut self.stress)?;
+        self.z.rhs_of_star(&self.params, self.eps_ko, &self.stress)
     }
 
     /// One TVD RK3 step of both (FluidZ4c::step).
@@ -348,7 +302,7 @@ impl GpuFluidZ4c {
     }
 
     fn step_s(&mut self, dt: f64) -> Result<(), String> {
-        step_by_list(&mut self.core, Some(Spacetime { z: &mut self.z, z0: &mut self.z0, z1: &mut self.z1, params: &self.params, eps_ko: self.eps_ko }), dt)
+        step_by_list(&mut self.core, Some(Spacetime { z: &mut self.z, z0: &mut self.z0, z1: &mut self.z1, stress: &mut self.stress, params: &self.params, eps_ko: self.eps_ko }), dt)
     }
 
     /// [`Self::step`] in the order written by hand, for the comparison with the list.
@@ -399,10 +353,9 @@ impl GpuFluidZ4c {
     }
 
     fn download_z4c_s(&self) -> Result<Vec<f64>, String> {
-        let nf = self.z.nf;
-        let mut all = vec![0.0; nf * self.core.npts()];
+        let mut all = vec![0.0; Z4C_FIELDS * self.core.npts()];
         self.z.download_state(&mut all)?;
-        Ok(all.chunks_exact(nf).flat_map(|c| c[..Z4C_FIELDS].to_vec()).collect())
+        Ok(all)
     }
 }
 
@@ -411,6 +364,7 @@ struct Spacetime<'a> {
     z: &'a mut GpuZ4c,
     z0: &'a mut CudaSlice<f64>,
     z1: &'a mut CudaSlice<f64>,
+    stress: &'a mut CudaSlice<f64>,
     params: &'a Z4cParams,
     eps_ko: f64,
 }
@@ -444,8 +398,8 @@ fn step_by_list(core: &mut FluidCore, mut spacetime: Option<Spacetime>, dt: f64)
                 }
                 core.rhs(dt)?;
                 if let Some(sp) = &mut spacetime {
-                    core.stress_into(&mut sp.z.u, Z4C_FIELDS)?;
-                    sp.z.rhs(sp.params, sp.eps_ko)?;
+                    core.stress_into(sp.stress)?;
+                    sp.z.rhs_of_star(sp.params, sp.eps_ko, sp.stress)?;
                 }
             }
             Op::Combine { stage, .. } => {

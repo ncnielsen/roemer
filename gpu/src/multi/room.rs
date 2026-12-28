@@ -183,7 +183,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         return Ok(());
     }
     if let Some(run) = super::run::star_physics(rf) {
-        let m = Machine::complete(crate::fluid_tree::NF, &names, &layers)?;
+        let m = Machine::complete(Z4C_FIELDS, &names, &layers)?;
         let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
         for (k, (when, boxes)) in layouts.iter().enumerate() {
             let boxes = boxes_at(boxes, JoinOrder::Four);

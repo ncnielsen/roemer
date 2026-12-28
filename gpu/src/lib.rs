@@ -699,6 +699,12 @@ pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
     format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n#ifndef Z4C_STAGES\n{}\n#endif\n{matter_cuda}\n", algebraic::ALGEBRAIC_SRC)
 }
 
+/// The Z4c kernel source for a star: the 22 fields, and their stress-energy (rho, S_i, S_ij, S at each point, one quantity after another) as an
+/// array of its own.
+pub(crate) fn star_z4c_source() -> String {
+    format!("{}{}", stages::STRESS_GIVEN, z4c_source("", 0)).replace("GIVEN const", "const double* __restrict__ given, const")
+}
+
 /// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
 pub(crate) fn default_z4c_source() -> String {
     z4c_source(MAXWELL_CUDA, 6)
@@ -1009,6 +1015,11 @@ impl GpuZ4c {
         Self::build(gpu, f, stages, weyl, n, h, nf, point_major, storage)
     }
 
+    /// The spacetime of a star: its right-hand sides are [`Self::rhs_of_star`] and [`Self::rhs_interior_of_star`].
+    pub(crate) fn of_star(n: usize, h: f64, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+        Self::with_source(n, h, solver_fields::Z4C, point_major, storage, star_z4c_source())
+    }
+
     /// Another grid (e.g. a refined level) on the same context and stream as `self`, with the same
     /// fields and compiled kernels: its kernels run in order with `self`'s, and nothing is compiled again.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -1104,6 +1115,11 @@ impl GpuZ4c {
 
     fn rhs_s(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior(p, eps_ko)?;
+        self.rhs_band()
+    }
+
+    /// The right-hand side in the boundary band, after that of the interior points.
+    fn rhs_band(&mut self) -> Result<(), String> {
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
         let mut b = self.gpu.stream.launch_builder(&self.band_fn);
@@ -1122,11 +1138,33 @@ impl GpuZ4c {
 
     /// [`Self::rhs_interior`] with the floor of χ of `Z4cGrid::rhs_with_floor`.
     pub(crate) fn rhs_interior_with_floor(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, chi_floor: Option<f64>) -> Result<(), String> {
+        self.launch_interior(p, eps_ko, chi_floor, None)
+    }
+
+    /// [`Self::rhs`] of a star's spacetime with this stress-energy ([`star_z4c_source`]).
+    pub(crate) fn rhs_of_star(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, stress: &CudaSlice<f64>) -> Result<(), String> {
+        self.rhs_interior_of_star(p, eps_ko, stress)?;
+        self.rhs_band()
+    }
+
+    /// [`Self::rhs_interior`] of a star's spacetime with this stress-energy.
+    pub(crate) fn rhs_interior_of_star(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, stress: &CudaSlice<f64>) -> Result<(), String> {
+        self.launch_interior(p, eps_ko, None, Some(stress))
+    }
+
+    fn launch_interior(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, chi_floor: Option<f64>, stress: Option<&CudaSlice<f64>>) -> Result<(), String> {
+        // (the kernel takes one argument more with it, and nothing else would notice)
+        if stress.is_some() != self.stages.stress_given() {
+            return Err("a star's spacetime needs its stress-energy, and no other takes one".into());
+        }
         let floor = chi_floor.unwrap_or(0.0); // (0: none)
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let kn = kernel_numbers(p);
         let f = self.stages.get("z4c_rhs_interior", p, eps_ko, self.nf)?;
         let mut b = self.gpu.stream.launch_builder(&f);
+        if let Some(s) = stress {
+            b.arg(s);
+        }
         b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);

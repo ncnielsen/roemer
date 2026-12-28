@@ -33,7 +33,7 @@ fn programs() -> Vec<(String, String)> {
     for (name, q) in [("mini", Potential::Mini), ("self_interacting", Potential::SelfInteracting { lambda: 100.0 }), ("solitonic", Potential::Solitonic { sigma0: 0.2 })] {
         add(&format!("z4c_complex_scalar_{name}"), with(&ComplexScalarField { potential: q }));
     }
-    add("z4c_fluid_sources", with(&crate::fluid::SourceFields));
+    add("z4c_star", crate::star_z4c_source());
     add("z4c_radiation", with(&Radiation));
     let blocks = |z4c: String| crate::multi::blocks_source(&z4c);
     add("blocks_maxwell", blocks(crate::default_z4c_source()));
@@ -78,7 +78,10 @@ fn programs() -> Vec<(String, String)> {
     stage("proca", &with(&ProcaField::new(0.4, 1.0)), "z4c_rk4_interior", usual, ProcaField::new(0.4, 1.0).field_names().len());
     stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
     stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
-    stage("sources", &blocks(crate::multi::star::z4c_source()), "star_block_stage", usual, crate::fluid::SourceFields.field_names().len());
+    stage("star", &crate::star_z4c_source(), "z4c_rhs_interior", usual, 0);
+    for kernel in ["star_block_stage", "z4c_rk4_block"] {
+        stage("star", &blocks(crate::multi::star::z4c_source()), kernel, usual, 0);
+    }
     for name in crate::stages::NAMES {
         assert!(p.iter().any(|(n, _)| n.starts_with(name)), "{name} is in no program of this test");
     }

@@ -20,7 +20,8 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
     int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
-    lsrk_rhs_point(x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, newrad, rv);
+    // (a star takes this kernel only to time the cards: its stress-energy is then the first fields of x)
+    lsrk_rhs_point(IN_TIMING x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, newrad, rv);
     long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }

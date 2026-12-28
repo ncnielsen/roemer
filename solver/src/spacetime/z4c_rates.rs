@@ -630,6 +630,11 @@ impl Options {
         self.others
     }
 
+    /// Whether the stress-energy is given as such, not by a kind of matter with fields of its own: a fluid's.
+    pub fn stress_given(&self) -> bool {
+        self.sources && self.others == 0
+    }
+
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
         self.sources || self.others > 0

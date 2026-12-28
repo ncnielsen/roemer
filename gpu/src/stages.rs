@@ -14,9 +14,16 @@ use std::sync::{Arc, Mutex};
 pub(crate) const NAMES: [&str; 7] =
     ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab", "z4c_rk4_block", "cosmo_block_stage", "star_block_stage"];
 
+/// The line in the program of a star's spacetime, whose stress-energy is an array of its own.
+pub(crate) const STRESS_GIVEN: &str = "#define STRESS_GIVEN\n";
+
+fn options(source: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Options {
+    Options::new(p, eps_ko, nf > Z4C_FIELDS || source.contains(STRESS_GIVEN), nf - Z4C_FIELDS)
+}
+
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
-    let point = PointFunction::new(&Options::new(p, eps_ko, nf > Z4C_FIELDS, nf - Z4C_FIELDS));
+    let point = PointFunction::new(&options(source, p, eps_ko, nf));
     format!("#define Z4C_STAGES\n#define STAGE_{name}\n{source}\n{}", point.source)
 }
 
@@ -40,6 +47,11 @@ impl Stages {
         Self { ctx: ctx.clone(), source: source.into(), compiled: Default::default() }
     }
 
+    /// Whether the kernels take a star's stress-energy as an array of its own.
+    pub fn stress_given(&self) -> bool {
+        self.source.contains(STRESS_GIVEN)
+    }
+
     /// The same with the text that AMD's compiler is given.
     #[cfg(test)]
     pub fn in_pieces(&self) -> Self {
@@ -54,7 +66,7 @@ impl Stages {
 
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
-        let options = Options::new(p, eps_ko, nf > Z4C_FIELDS, nf - Z4C_FIELDS);
+        let options = options(&self.source, p, eps_ko, nf);
         let mut compiled = self.compiled.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = compiled.iter().find(|c| c.name == name && c.options == options) {
             return Ok(c.kernel.clone());

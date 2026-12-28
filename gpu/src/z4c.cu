@@ -132,6 +132,16 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // ---- matter interface (the Rust trait numerical_relativity::matter::Matter) ----
 // The host prepends `#define MATTER_NF k` and appends the matter model's device
 // functions (Maxwell's by default; see gpu::GpuMatter).
+// A star's stress-energy is not matter of this kind: it is an array of its own, 11 values per point at the places of u's. Then the host prepends
+// `#define STRESS_GIVEN` and puts that array where GIVEN stands; without it GIVEN is nothing.
+#ifdef STRESS_GIVEN
+#define HAND_ON given,
+#define IN_TIMING x,
+#else
+#define GIVEN
+#define HAND_ON
+#define IN_TIMING
+#endif
 #ifndef MATTER_NF
 #define MATTER_NF 6
 #endif
@@ -158,6 +168,12 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 #define STORED_STRIDES(b, n) {(long long)b.ny * b.nz, (long long)b.nz, 1}
 #endif
 #ifdef Z4C_STAGES  // a program with one of the kernels below that need the rates (stages.rs)
+#ifdef STRESS_GIVEN
+// Into x the stress-energy at a point (rho, S_i, S_ij, S). 0.0 + value: the processor adds the source to zeros (sign of zero included)
+__device__ void stress_at_point(const double* __restrict__ given, long long npts, long long p, double* x) {
+    for (int k = 0; k < 11; k++) x[k] = 0.0 + given[(long long)k * npts + p];
+}
+#else
 // The metric and the matter at a point as the matter's functions take them; into x the stress-energy (rho, S_i, S_ij, S), and after it the
 // rates of the matter's fields. chi_floor as in z4c_rhs_point.
 __device__ void matter_at_point(const double* __restrict__ u, long long npts, long long p, const long long* S, int ix, int iy, int iz, int n, int nm, double h, double chi_floor, double* x) {
@@ -196,18 +212,19 @@ __device__ void matter_at_point(const double* __restrict__ u, long long npts, lo
     matter_rhs(&mp, &md, x + 11);
 #undef Q
 }
+#endif
 
 // The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
 // equations as they are written once (numerical_relativity::spacetime::card), which the host appends. The options of the run are fixed in it.
 // chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
 // (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
-__device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
+__device__ void z4c_rhs_point(GIVEN const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta, double* rv_out, double chi_floor = 0.0);
 #endif  // Z4C_STAGES
 
 #ifdef STAGE_z4c_rhs_interior
-extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
+extern "C" __global__ void z4c_rhs_interior(GIVEN const double* __restrict__ u, double* __restrict__ r,
                                             int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta, double chi_floor) {
     int m = n - 2 * band;
@@ -217,7 +234,7 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     long long npts = (long long)n * n * n;
     long long p = ((long long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv, chi_floor);
+    z4c_rhs_point(HAND_ON u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, rv, chi_floor);
     for (int f = 0; f < nf; f++) r[(long long)f * npts + p] = rv[f];
 }
 #endif
@@ -240,7 +257,9 @@ __device__ double d1_axis(const double* u, long long q0, long long s, int i, int
 
 // the radiative data of field f in Z4cGrid::rhs
 __device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
+#ifndef STRESS_GIVEN
     if (f >= NZ4C) { matter_radiative(f - NZ4C, asym, speed); return; }
+#endif
     bool flat = f == CHI || f == ALPHA || f == GT + 0 || f == GT + 3 || f == GT + 5;
     *asym = flat ? 1.0 : 0.0;
     *speed = f == ALPHA ? 1.41421356237309504880 : 1.0;
@@ -424,13 +443,13 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Sto
 // The interior rhs is computed at the point's nearest interior point, which is the point itself inside: one call for both.
 // Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
 // corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
-__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
+__device__ __forceinline__ void lsrk_rhs_point(GIVEN const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
                                int ix, int iy, int iz, long long gp, int n, int band, int nf, double h,
                                double eps_ko, double ko_shift, double kappa1, double kappa2, double eta, int newrad, double* rv) {
     int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
     bool edge = ix != jx || iy != jy || iz != jz;
     double ri[NF_MAX];
-    if (!edge || newrad) z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, ri);
+    if (!edge || newrad) z4c_rhs_point(HAND_ON u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, ri);
     if (edge) {
         band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
     } else {

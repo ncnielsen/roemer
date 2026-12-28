@@ -2618,7 +2618,7 @@ fn fluid_memory_is_the_allocations() {
     println!("GR35 with RAM expansion, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
     // (a box is made with its state on the card before it goes to the pool or the host: one box's state more, for a
     // moment, when boxes are made)
-    let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| NF * b.0.pow(3)).max().unwrap() as u64 * 8;
+    let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| Z4C_FIELDS * b.0.pow(3)).max().unwrap() as u64 * 8;
     assert!(peak <= plan.device_bytes + table + state, "with RAM expansion: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }

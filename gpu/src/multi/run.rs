@@ -288,7 +288,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
-        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source(), &equations(rf)))?;
+        let m = numbers_for_check(cards, asked, own, Z4C_FIELDS, |here| super::measure::here(here, Z4C_FIELDS, &star::z4c_source(), &equations(rf)))?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {

@@ -48,8 +48,9 @@ fn stencil_bytes(n: usize) -> u64 {
     3 * n as u64 * 4 + 12 * n as u64 * F64
 }
 
-/// Fields of a refined fluid box's spacetime on the GPU: Z4c's 22 and the fluid's 11 stress-energy fields.
-const FLUID_NF: u64 = 33;
+/// Fields of a refined fluid box's spacetime on the GPU, and the values of the stress-energy at a point.
+const FIELDS: u64 = crate::spacetime::z4c::Z4C_FIELDS as u64;
+const STRESS: u64 = 11;
 /// Metric values per cell (fluid.cu's MSZ), vertex quantities per point (fluid_cells.cu's VSZ), the magnetic
 /// field's vertex metric per point (mhd.cu's VMSZ) and face data per cell and axis (FDSZ).
 const MSZ: u64 = 53;
@@ -95,18 +96,18 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
     let space = !ph.cowling;
     let (kids, up) = (has_kids as u64, (refined && ph.reflux) as u64);
     let own = (has_kids && ph.reflux) as u64;
-    let older = if space { parent_n.map_or(0, |q| FLUID_NF * (q * q * q) as u64) } else { 0 };
+    let older = if space { parent_n.map_or(0, |q| FIELDS * (q * q * q) as u64) } else { 0 };
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
     // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
     let metric = MSZ * c + mhd * VMSZ * p;
-    let persistent = sp * FLUID_NF * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
-    let window = kids * (sp * 2 * FLUID_NF * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
+    let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
+    let window = kids * (sp * 2 * FIELDS * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
         + own * (15 * c + tab * 3 * c + m1 * 45 * c)
         + up * (15 * c + tab * 3 * c + m1 * 45 * c)
         + if space { metric } else { 0 };
     // the spacetime's right-hand side and its two Runge–Kutta states, the fluid's, D Y_e's and the vector potential's,
     // the leakage's second buffer of optical depths
-    let scratch = sp * 3 * FLUID_NF * p + 10 * c + tab * 2 * c + mhd * 8 * p + leak * 6 * c;
+    let scratch = sp * 3 * FIELDS * p + 10 * c + tab * 2 * c + mhd * 8 * p + leak * 6 * c;
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
@@ -114,7 +115,7 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
 }
 
 /// The work arrays a refined fluid run shares between its boxes, sized for the largest box (n points per side): the
-/// fluid's rates, the face fluxes, the vertex quantities, the cells' stress-energy, D and ρ, the budget's arrays;
+/// fluid's rates, the face fluxes, the vertex quantities, the cells' stress-energy (and unless the spacetime is fixed the points'), D and ρ, the budget's arrays;
 /// with a table D Y_e's rates and fluxes, with leakage the opacities, with M1 the closures, coefficients, fluxes and
 /// substep states, with the field its face and cell fields, face data, gauge scalar and rates.
 pub fn fluid_shared(n: usize, ph: &FluidPhysics) -> u64 {
@@ -123,7 +124,7 @@ pub fn fluid_shared(n: usize, ph: &FluidPhysics) -> u64 {
     let c = nc * nc * nc;
     let (tab, leak, m1, mhd) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64);
     // (the per-cell path of the budget is a 4-byte integer: half a double)
-    let doubles = (5 + 15 + 11 + 2 + 1) * c + VSZ * p + 2 * PATHS * nc * nc + 2 * PATHS * nc;
+    let doubles = (5 + 15 + STRESS + 2 + 1) * c + (VSZ + if ph.cowling { 0 } else { STRESS }) * p + 2 * PATHS * nc * nc + 2 * PATHS * nc;
     let extra = tab * 4 * c + leak * 6 * c + m1 * (42 + 15 + 45 + 15 + 15) * c + mhd * (3 * p + 3 * c + 3 * FDSZ * c + p + 4 * p);
     (doubles + extra) * F64 + 4 * c
 }
@@ -353,10 +354,10 @@ mod tests {
         let (start, s0) = fluid_bytes(&frontier(false), &FRONTIER);
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
-        // the allocations at the start (16.03 GB with the table's 0.33 GB) and after the merger
-        assert!((gb(bytes_without_expansion(&start, s0)) - 15.70).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
+        // the allocations at the start (14.07 GB with the table's 0.33 GB) and after the merger
+        assert!((gb(bytes_without_expansion(&start, s0)) - 13.74).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
         let without_expansion = bytes_without_expansion(&boxes, shared);
-        assert!((gb(without_expansion) - 23.00).abs() < 0.01, "{}", gb(without_expansion));
+        assert!((gb(without_expansion) - 20.60).abs() < 0.01, "{}", gb(without_expansion));
         // pooled, every box on the card: about 20.3 GB, within a 24 GB card's budget (its free memory less 1 GB)
         let all = plan(&boxes, shared, 23_000_000_000);
         assert!(all.all_resident() && gb(all.device_bytes) < 20.5, "{}", all.describe());

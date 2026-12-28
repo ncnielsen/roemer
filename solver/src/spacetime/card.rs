@@ -8,7 +8,7 @@ pub use super::z4c_rates::Options;
 use super::z4c_rates::{write_down, SOURCES};
 
 /// `z4c_rhs_point` of the kernels (`gpu/src/z4c.cu`) for the options of a run. With matter its stress-energy and the rates of its own fields come
-/// from `matter_at_point` there, which calls the model's functions.
+/// from `matter_at_point` there, which calls the model's functions; a star's stress-energy from an array of its own.
 pub struct PointFunction {
     /// CUDA C, to stand after the kernels.
     pub source: String,
@@ -25,9 +25,11 @@ impl PointFunction {
     pub fn new(o: &Options) -> Self {
         let text = write_down(o).card_text(&Names { params: &NUMBERS });
         let all = Z4C_FIELDS + o.others();
-        let (matter, given, given_type) = match o.others() {
-            0 => (String::new(), "", ""),
-            m => (format!("double x[{}];\nmatter_at_point(u, npts, p, S, ix, iy, iz, n, {m}, h, chi_floor, x);\n", SOURCES + m), "x, ", "const double* x, "),
+        // (what is calculated before the rates, its argument to the exact text and that argument's type, and the array that a star gives)
+        let (matter, given, given_type, stress) = match o.others() {
+            0 if o.stress_given() => (format!("double x[{SOURCES}];\nstress_at_point(given, npts, p, x);\n"), "x, ", "const double* x, ", "const double* __restrict__ given, "),
+            0 => (String::new(), "", "", ""),
+            m => (format!("double x[{}];\nmatter_at_point(u, npts, p, S, ix, iy, iz, n, {m}, h, chi_floor, x);\n", SOURCES + m), "x, ", "const double* x, ", ""),
         };
         let fields: String = (0..all).map(|f| format!("const double* __restrict__ f{f} = u + {f} * npts + p;\n")).collect();
         let numbers = NUMBERS.map(|n| format!("double {n}")).join(", ");
@@ -39,7 +41,7 @@ APART __device__ void z4c_point_exact(const double* __restrict__ u, long long np
 {}#else
 {fields}{}#endif
 }}
-__device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz, int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
+__device__ void z4c_rhs_point({stress}const double* __restrict__ u, int ix, int iy, int iz, int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta, double* rv_out, double chi_floor) {{
 const long long npts = STORED_POINTS(nxl, n);
 const long long p = STORED_INDEX(ix, iy, iz, x0, n);
