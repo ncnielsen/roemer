@@ -209,3 +209,5 @@ In no case is a mark changed or a row removed.
 - **The order is not the same.** In SpECTRE the outermost shell is first, in the metric (500M) and in the constraint (1000M), and the hole last in the constraint (1220M). In ours on the middle grid the hole is first (200M and 460M).
 - **Within check 5's own 1000M the finest SpECTRE run gained 13 %,** ours 148 to 361 %. SpECTRE starts from errors many orders smaller, so the same growth would show there later; that this explains the difference is not shown.
 - **Not separated:** the exact edge, the gauge and the start data. That the outer edge drives it is not shown by these runs.
+
+**Decision D150, 28 December:** the check stays failed and its page names this growth beside ours; the hole is run again when an outer edge that preserves the constraints is ready. No further run before that.
