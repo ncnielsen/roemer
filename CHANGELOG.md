@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+- **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
+  - `initial_data::fuka::KEYS` is gone: `Registry::builtin()` has the keys in its entry `fuka`.
+
 ## [0.17.0] — 2026-12-28
 
 **The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and

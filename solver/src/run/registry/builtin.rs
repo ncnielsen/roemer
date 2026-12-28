@@ -250,7 +250,7 @@ fn imported(r: &mut Registry) -> Result<(), String> {
     })?;
     Ok(r.initial_data(InitialDataEntry {
         kind: crate::initial_data::fuka::KIND,
-        keys: crate::initial_data::fuka::KEYS,
+        keys: FUKA,
         systems: FLUIDS,
         start: Start::Data,
         doc: "a binary neutron star imported from FUKA (evaluated by fuka-export), checked against the evolution's equation of state",

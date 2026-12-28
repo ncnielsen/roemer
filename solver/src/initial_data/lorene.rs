@@ -65,6 +65,40 @@ pub mod units {
     }
 }
 
+/// `kind = "lorene"`: a binary neutron star imported from LORENE; also the parsed form of
+/// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
+/// as the registry's [`Other`](crate::run::runfile::InitialDataSpec::Other) and [`imported`](crate::run::runfile::InitialDataSpec::imported) reads.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct LoreneSpec {
+    /// The values file of `lorene-export` (or `fuka-export`).
+    pub file: String,
+    pub rho_atm: f64,
+    /// The initial lapse and shift: from the data set (true, `[gauge] initial = "from_data"`), or `[gauge] initial` one
+    /// or pre-collapsed and zero shift (false).
+    pub gauge_from_data: bool,
+    /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
+    /// boxes that follow the stars and by the `track` observer; empty when not given.
+    pub star_centres: Vec<[f64; 3]>,
+    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
+    /// LORENE (whose polytrope comes from the data set).
+    pub fuka: Option<crate::initial_data::fuka::FukaSpec>,
+}
+
+impl LoreneSpec {
+    /// The run file's kind: "lorene" or "fuka".
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn kind(&self) -> &'static str {
+        if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
+    }
+
+    /// The command that prints the stars' centres, for messages.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn centres_command(&self) -> &'static str {
+        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
+    }
+}
+
 /// The scalars of a data set, in G = c = M_sun = 1 (as stated by LORENE for the whole configuration).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoreneInfo {
@@ -481,11 +515,11 @@ impl LoreneData {
     /// Γ-law gas ([`Self::eos`]); for FUKA the run file's, the data checked against it and the pressures taken
     /// from it ([`crate::initial_data::fuka::adopt_eos`]). The values file must be of the run file's kind.
     /// An error is a [`crate::Error::InitialData`].
-    pub fn load(spec: &crate::run::runfile::LoreneSpec) -> crate::Result<(Self, crate::hydro::eos::Eos)> {
+    pub fn load(spec: &LoreneSpec) -> crate::Result<(Self, crate::hydro::eos::Eos)> {
         Self::load_s(spec).map_err(crate::Error::initial_data)
     }
 
-    fn load_s(spec: &crate::run::runfile::LoreneSpec) -> Result<(Self, crate::hydro::eos::Eos), String> {
+    fn load_s(spec: &LoreneSpec) -> Result<(Self, crate::hydro::eos::Eos), String> {
         let mut d = Self::read(Path::new(&spec.file))?;
         match (&spec.fuka, d.info.fuka.is_some()) {
             (None, false) => {

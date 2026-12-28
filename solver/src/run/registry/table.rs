@@ -319,6 +319,13 @@ pub(crate) const LORENE: &[KeySpec] = &[
     k("file", File, "the values of lorene-export").required(),
     k("star_centre", Tables, "the two stars' centres, for boxes that follow them").keys(STAR_CENTRE),
 ];
+/// `kind = "fuka"`: LORENE's and the tolerance of the comparison of the equations of state. (The kept table has beside them the evolution's `eos`, the
+/// table `[fluid.eos]`, and `rho_atm`.)
+pub(crate) const FUKA: &[KeySpec] = &[
+    k("file", File, "the values of fuka-export (at the points of roemer fuka-points)").required(),
+    k("star_centre", Tables, "the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
+    k("eos_tolerance", Number, "the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
+];
 /// `[complex_scalar]`: the field's equation.
 pub(crate) const COMPLEX_SCALAR: &[KeySpec] = &[
     k("potential", Text, "V(|φ|²): |φ|², with ½λ|φ|⁴ added, or |φ|²(1 − 2|φ|²/σ₀²)²").or_word("mini").words(&["mini", "self_interacting", "solitonic"]),

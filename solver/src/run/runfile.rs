@@ -38,6 +38,8 @@ use crate::error::ResultExt;
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{one_message, File, Keys, Version};
 use crate::run::registry::{table as rows, Registry, Start};
+pub use crate::hydro::eos::spec::{EosSpec, TableSpec};
+pub use crate::initial_data::{fuka::FukaSpec, lorene::LoreneSpec};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -138,63 +140,6 @@ pub struct XctsStarSpec {
     pub eos: Option<EosSpec>,
 }
 
-/// A star's equation of state other than the single polytrope: `[fluid.eos] name = "sly"` (built in,
-/// [`crate::hydro::eos::builtin_names`]) or `[fluid.eos] kind = "piecewise", k0 = …, gammas = […], densities = […]` (explicit
-/// pieces, G = c = M_sun = 1), with the thermal index `[fluid.eos] gamma_th` (default 1.75). Left out (or
-/// `eos = "polytrope"`): the polytrope
-/// p = K ρ^Γ evolved as a Γ-law ideal gas.
-///
-/// A tabulated nuclear EOS is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
-/// ([`TableSpec`]); it is then this spec with the name "tabulated".
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct EosSpec {
-    /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
-    pub name: String,
-    pub k0: f64,
-    pub gammas: Vec<f64>,
-    pub densities: Vec<f64>,
-    pub gamma_th: f64,
-    pub table: Option<TableSpec>,
-}
-
-/// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::hydro::eos::tabulated`]).
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct TableSpec {
-    /// The HDF5 file (relative to where nr-run runs).
-    pub path: String,
-    /// The temperature of the cold, β-equilibrated slice of the initial data, MeV (default 0.01, as Wen et al. 2026).
-    pub cold_temperature: f64,
-    /// The atmosphere's temperature, MeV (default 0.01).
-    pub atm_temperature: f64,
-    /// The atmosphere's Y_e; None: β-equilibrium of the cold slice at the floor density.
-    pub atm_ye: Option<f64>,
-}
-
-impl EosSpec {
-    /// The table's file is on this computer (true without a table).
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn is_here(&self) -> bool {
-        self.table.as_ref().is_none_or(|t| Path::new(&t.path).exists())
-    }
-
-    /// The fluid's equation of state (a table is read once per program run and kept). An error is a
-    /// [`crate::Error::Eos`].
-    pub fn build(&self) -> crate::Result<crate::hydro::eos::Eos> {
-        self.build_s().map_err(crate::Error::eos)
-    }
-
-    fn build_s(&self) -> Result<crate::hydro::eos::Eos, String> {
-        if let Some(t) = &self.table {
-            let table = crate::hydro::eos::tabulated::load(Path::new(&t.path), t.cold_temperature)?;
-            return Ok(crate::hydro::eos::Eos::Tabulated(crate::hydro::eos::Tabulated::new(table, t.atm_temperature, t.atm_ye.unwrap_or(-1.0))));
-        }
-        let cold = if self.name.is_empty() { crate::hydro::eos::PiecewisePolytrope::new(self.k0, &self.gammas, &self.densities)? } else { crate::hydro::eos::PiecewisePolytrope::builtin(&self.name)? };
-        Ok(crate::hydro::eos::Eos::Hybrid(crate::hydro::eos::Hybrid { cold, gamma_th: self.gamma_th }))
-    }
-}
-
 /// The fluid's equation of state: the Γ-law of `gamma` without `eos`, else the piecewise polytrope with its thermal
 /// part (validated when the run file was read).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -265,7 +210,7 @@ pub(crate) fn imported_spec(t: &toml::Table, kind: &str) -> Result<LoreneSpec, S
     let fuka = kind == crate::initial_data::fuka::KIND;
     let mut own = t.clone();
     let [rho_atm, gauge, eos] = ["rho_atm", "gauge_from_data", "eos"].map(|k| own.remove(k));
-    let id = Keys::read(&own, "initial_data", if fuka { crate::initial_data::fuka::KEYS } else { rows::LORENE })?;
+    let id = Keys::read(&own, "initial_data", if fuka { rows::FUKA } else { rows::LORENE })?;
     let star_centres: Vec<_> = id.list("star_centre").iter().map(|c| c.vec3("position")).collect();
     if !(star_centres.is_empty() || star_centres.len() == 2) {
         return Err(format!("[[initial_data.star_centre]]: {} given; a {} binary has two stars", star_centres.len(), if fuka { "FUKA" } else { "LORENE" }));
@@ -325,55 +270,6 @@ pub struct StarSpec {
     pub rho_c: f64,
     pub position: [f64; 3],
     pub velocity: [f64; 3],
-}
-
-/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::initial_data::lorene`]); also the parsed form of
-/// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
-/// as the registry's [`InitialDataSpec::Other`] and [`InitialDataSpec::imported`] reads.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct LoreneSpec {
-    /// The values file of `lorene-export` (or `fuka-export`).
-    pub file: String,
-    pub rho_atm: f64,
-    /// The initial lapse and shift: from the data set (true, `[gauge] initial = "from_data"`), or `[gauge] initial` one
-    /// or pre-collapsed and zero shift (false).
-    pub gauge_from_data: bool,
-    /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
-    /// boxes that follow the stars and by the `track` observer; empty when not given.
-    pub star_centres: Vec<[f64; 3]>,
-    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
-    /// LORENE (whose polytrope comes from the data set).
-    pub fuka: Option<FukaSpec>,
-}
-
-impl LoreneSpec {
-    /// The run file's kind: "lorene" or "fuka".
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn kind(&self) -> &'static str {
-        if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
-    }
-
-    /// The command that prints the stars' centres, for messages.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn centres_command(&self) -> &'static str {
-        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
-    }
-}
-
-/// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
-/// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
-/// gives the evolution's: a piecewise polytrope (`[fluid.eos]`), or a single polytrope evolved as the
-/// Γ-law gas of `[fluid.eos] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct FukaSpec {
-    /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
-    pub eos: Option<EosSpec>,
-    pub gamma: f64,
-    /// The largest relative difference between the data's pressure and the evolution EOS's (cold, β-equilibrated)
-    /// pressure at the data's density allowed (over the points above 10⁻³ of the largest density).
-    pub eos_tolerance: f64,
 }
 
 /// The `[initial_data]` section.
