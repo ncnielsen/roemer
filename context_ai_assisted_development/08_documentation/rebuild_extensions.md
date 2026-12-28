@@ -237,5 +237,17 @@ RX 9070 XT, commit 8ba88424 (after the join), 28 December. The built-in Proca fi
 0 of 184 million values differ. So on this card E4 is met by the model with 10 fields and missed by the one with 22. The RTX 4090 is not measured yet. The decision is the Author's, and nothing is changed before it.
 
 **The alternative, from a measurement that exists** (`rebuild_equations_others.md`, first text of Proca; no new run): with an extension model's equations in one text with the spacetime's, whatever its number of fields, the built-in Proca field took 103.03 and 94.93 ns
-a point and step on the RX 9070 XT, 1.135 and 1.144 times as fast as the kernels by hand, but its first step took 30.2 and 29.2 s instead of 14.4 and 14.6. That was the built-in field's list, not the copy's; the copy does the same physics in one list too, so about the same is expected, not measured.
+a point and step on the RX 9070 XT, 1.135 and 1.144 times as fast as the kernels by hand, but its first step took 30.2 and 29.2 s instead of 14.4 and 14.6. That was the built-in field's list, not the copy's; the copy does the same physics in one list too, so about the same was expected; it is measured below.
 The compilation is paid at the first step of each run for which the card's driver has not kept the kernels.
+
+RX 9070 XT, the alternative with the copy itself, 28 December, after the miss was known: commit 8ba88424 with one change, the limit in `Written::apart_on_cards` raised, so that every extension model stands in one text with the spacetime's equations:
+
+| | built in, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 81.790 | 81.849 | 0.999 | 17.09 s, 17.06 s |
+| solitonic, 129³ | 73.101 | 73.116 | 1.000 | 17.35 s, 17.46 s |
+| Proca, 65³ | 116.561 | 102.704 | 1.135 | 14.37 s, 29.52 s |
+| Proca, 129³ | 108.493 | 94.711 | 1.146 | 14.53 s, 29.14 s |
+
+0 of 184 million values differ. With this change the criterion would be met by both models on this card; the first step of the model with 22 fields is about 13 s longer than with a text of its own. On the RTX 4090 the same pair of measurements, the limit as it is and raised, is still to come. The Author decides between the two
+with both cards' numbers.
