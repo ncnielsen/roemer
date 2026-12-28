@@ -4,7 +4,7 @@
 //! The rates are printed from the equations as they are written once ([`numerical_relativity::spacetime::card`]); the options are fixed in the text.
 
 use crate::device::{self, CudaContext, CudaFunction};
-use numerical_relativity::spacetime::card::{Options, PointFunction};
+use numerical_relativity::spacetime::card::{Options, PointFunction, Written};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::{Arc, Mutex};
 
@@ -14,9 +14,24 @@ use std::sync::{Arc, Mutex};
 pub(crate) const NAMES: [&str; 7] =
     ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab", "z4c_rk4_block", "cosmo_block_stage", "star_block_stage"];
 
+/// So begins the line of a source that names its matter model ([`crate::matter_source`]).
+pub(crate) const MATTER: &str = "#define MATTER_WRITTEN ";
+
+/// The model that `source` names.
+fn matter_of(source: &str) -> Option<Written> {
+    source.lines().find_map(|l| Written::from_line(l.strip_prefix(MATTER)?))
+}
+
+/// The options that decide the text for `nf` fields per point; `matter` is printed only if they are its fields: else its functions are asked at each point.
+fn options(p: &Z4cParams, eps_ko: f64, nf: usize, matter: Option<Written>) -> Options {
+    let others = nf - Z4C_FIELDS;
+    let matter = matter.filter(|m| m.fields() == others);
+    Options::new(p, eps_ko, others > 0 && matter.is_none(), others, matter)
+}
+
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
-    let point = PointFunction::new(&Options::new(p, eps_ko, nf > Z4C_FIELDS, nf - Z4C_FIELDS));
+    let point = PointFunction::new(&options(p, eps_ko, nf, matter_of(source)));
     format!("#define Z4C_STAGES\n#define STAGE_{name}\n{source}\n{}", point.source)
 }
 
@@ -31,13 +46,15 @@ struct Compiled {
 pub(crate) struct Stages {
     ctx: Arc<CudaContext>,
     source: Arc<str>,
+    /// The model that it names.
+    matter: Option<Written>,
     compiled: Arc<Mutex<Vec<Compiled>>>,
 }
 
 impl Stages {
     /// `source`: as in [`program`].
     pub fn new(ctx: &Arc<CudaContext>, source: &str) -> Self {
-        Self { ctx: ctx.clone(), source: source.into(), compiled: Default::default() }
+        Self { ctx: ctx.clone(), source: source.into(), matter: matter_of(source), compiled: Default::default() }
     }
 
     /// The same with the text that AMD's compiler is given.
@@ -54,7 +71,7 @@ impl Stages {
 
     /// Kernel `name` for these options and `nf` fields per point: compiled now if it is asked for the first time.
     pub fn get(&self, name: &'static str, p: &Z4cParams, eps_ko: f64, nf: usize) -> Result<CudaFunction, String> {
-        let options = Options::new(p, eps_ko, nf > Z4C_FIELDS, nf - Z4C_FIELDS);
+        let options = options(p, eps_ko, nf, self.matter);
         let mut compiled = self.compiled.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = compiled.iter().find(|c| c.name == name && c.options == options) {
             return Ok(c.kernel.clone());

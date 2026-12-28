@@ -31,45 +31,11 @@
 #![allow(clippy::needless_range_loop)] // index loops in the tensors' notation (and the CUDA's order)
 
 use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+pub use crate::spacetime::matter_rates::complex_scalar::{Potential, CS_FIELDS};
+use crate::spacetime::matter_rates::Written;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::{Z_CHI, Z4C_FIELDS};
 use crate::spacetime::z4c_grid::Z4cGrid;
-
-/// The self-interaction potential V(|φ|²), μ = 1 (see the module documentation for the conventions).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Potential {
-    /// V = |φ|².
-    Mini,
-    /// V = |φ|² + ½ λ |φ|⁴.
-    SelfInteracting { lambda: f64 },
-    /// V = |φ|² (1 − 2|φ|²/σ₀²)².
-    Solitonic { sigma0: f64 },
-}
-
-impl Potential {
-    /// V and V′ = dV/d|φ|² at a2 = |φ|². The operations are those of the CUDA (`cs_potential`).
-    #[inline]
-    pub fn eval(&self, a2: f64) -> (f64, f64) {
-        match *self {
-            Potential::Mini => (a2, 1.0),
-            Potential::SelfInteracting { lambda } => (a2 + 0.5 * lambda * a2 * a2, 1.0 + lambda * a2),
-            Potential::Solitonic { sigma0 } => {
-                let s2 = sigma0 * sigma0;
-                let f = 1.0 - 2.0 * a2 / s2;
-                (a2 * f * f, f * f - 4.0 * a2 * f / s2)
-            }
-        }
-    }
-
-    /// Short name, as in run files.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Potential::Mini => "mini",
-            Potential::SelfInteracting { .. } => "self_interacting",
-            Potential::Solitonic { .. } => "solitonic",
-        }
-    }
-}
 
 /// The complex scalar field: 10 evolved fields per point, in the order of [`FIELD_NAMES`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,19 +53,6 @@ pub const CS_PHI: usize = 0;
 pub const CS_PI: usize = 2;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CS_PSI: usize = 4;
-/// Number of matter fields.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const CS_FIELDS: usize = 10;
-
-fn cs_sym(i: usize, j: usize) -> usize {
-    [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
-}
-
-fn cs_inverse(g: &[f64; 6]) -> ([f64; 6], f64) {
-    let [xx, xy, xz, yy, yz, zz] = *g;
-    let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
-    ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
-}
 
 impl ComplexScalarField {
     pub fn new(potential: Potential) -> Self {
@@ -118,82 +71,13 @@ impl Matter for ComplexScalarField {
         Some(self)
     }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        let f = p.fields;
-        let (gi, _) = cs_inverse(&p.gamma);
-        let a2 = f[0] * f[0] + f[1] * f[1];
-        let (v, _) = self.potential.eval(a2);
-        let p2 = f[2] * f[2] + f[3] * f[3];
-        let mut q2 = 0.0;
-        for c in 0..2 {
-            let psi = [f[4 + 3 * c], f[5 + 3 * c], f[6 + 3 * c]];
-            for i in 0..3 {
-                for j in 0..3 {
-                    q2 += gi[cs_sym(i, j)] * psi[i] * psi[j];
-                }
-            }
-        }
-        let mut s_ij = [0.0; 6];
-        for i in 0..3 {
-            for j in i..3 {
-                s_ij[cs_sym(i, j)] = f[4 + i] * f[4 + j] + f[7 + i] * f[7 + j] - 0.5 * p.gamma[cs_sym(i, j)] * (q2 - p2 + v);
-            }
-        }
-        let mut s_i = [0.0; 3];
-        for (i, s) in s_i.iter_mut().enumerate() {
-            *s = -f[2] * f[4 + i] - f[3] * f[7 + i];
-        }
-        StressEnergy { rho: 0.5 * (p2 + q2) + 0.5 * v, s_i, s_ij, s: -0.5 * q2 + 1.5 * p2 - 1.5 * v }
+        Written::ComplexScalarField(self.potential).stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
-        let f = p.fields;
-        let (gi, det) = cs_inverse(&p.gamma);
-        let sqrtg = det.sqrt();
-        let a2 = f[0] * f[0] + f[1] * f[1];
-        let (_, dv) = self.potential.eval(a2);
-        let mut dgi = [[0.0; 6]; 3];
-        let mut dsq = [0.0; 3];
-        for k in 0..3 {
-            for a in 0..3 {
-                for b in a..3 {
-                    let mut v = 0.0;
-                    for c in 0..3 {
-                        for e in 0..3 {
-                            v -= gi[cs_sym(a, c)] * d.dgamma[k][cs_sym(c, e)] * gi[cs_sym(e, b)];
-                        }
-                    }
-                    dgi[k][cs_sym(a, b)] = v;
-                }
-            }
-            let mut tr = 0.0;
-            for a in 0..3 {
-                for b in 0..3 {
-                    tr += gi[cs_sym(a, b)] * d.dgamma[k][cs_sym(a, b)];
-                }
-            }
-            dsq[k] = 0.5 * sqrtg * tr;
-        }
-        for c in 0..2 {
-            let (phi, pi) = (f[c], f[2 + c]);
-            let o = 4 + 3 * c;
-            let psi = [f[o], f[o + 1], f[o + 2]];
-            let dpi = d.dfields[2 + c];
-            out[c] = p.alpha * pi + p.beta[0] * psi[0] + p.beta[1] * psi[1] + p.beta[2] * psi[2];
-            for i in 0..3 {
-                let mut v = d.dalpha[i] * pi + p.alpha * dpi[i];
-                for j in 0..3 {
-                    v += d.dbeta[i][j] * psi[j] + p.beta[j] * d.dfields[o + j][i];
-                }
-                out[o + i] = v;
-            }
-            let mut div = 0.0;
-            for i in 0..3 {
-                for j in 0..3 {
-                    let g = gi[cs_sym(i, j)];
-                    div += (d.dalpha[i] * sqrtg * g + p.alpha * dsq[i] * g + p.alpha * sqrtg * dgi[i][cs_sym(i, j)]) * psi[j] + p.alpha * sqrtg * g * d.dfields[o + j][i];
-                }
-            }
-            out[2 + c] = p.beta[0] * dpi[0] + p.beta[1] * dpi[1] + p.beta[2] * dpi[2] + div / sqrtg + p.alpha * p.ktr * pi - p.alpha * dv * phi;
-        }
+        Written::ComplexScalarField(self.potential).rates_at(p, d, out);
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::ComplexScalarField(self.potential))
     }
 }
 

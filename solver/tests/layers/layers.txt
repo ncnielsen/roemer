@@ -16,6 +16,7 @@ run::output
 [point] physics at one point: equations, rates, equations of state
 spacetime::z4c
 spacetime::z4c_rates
+spacetime::matter_rates
 spacetime::weyl
 spacetime::card
 spacetime::damping
