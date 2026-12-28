@@ -45,6 +45,384 @@
    "verdict": "passed"
   },
   {
+   "name": "Release integration test",
+   "command": "benchmarks/regression/run.sh",
+   "commit": "10b0a1e74a08f60ac16740ff1005809b35792ebd",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090",
+    "driver": "580.196.07"
+   },
+   "passed": 1,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 11125.17,
+   "verdict": "passed",
+   "cases": [
+    {
+     "name": "r1",
+     "wall_time_s": 3787.0
+    },
+    {
+     "name": "star",
+     "wall_time_s": 217.0
+    },
+    {
+     "name": "headon",
+     "wall_time_s": 213.0
+    },
+    {
+     "name": "sgb",
+     "wall_time_s": 787.0
+    },
+    {
+     "name": "sigw",
+     "wall_time_s": 4358.0
+    }
+   ],
+   "quantities": [
+    {
+     "case": "r1",
+     "name": "chi",
+     "reference": 0.68754709853684,
+     "value": 0.6875470980664365,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "M_H",
+     "reference": 0.9599478284419735,
+     "value": 0.9599478287651847,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_akv",
+     "reference": 0.6335755183847167,
+     "value": 0.6335755183779301,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "psi4_22_peak_r40",
+     "reference": 212.81498939234365,
+     "value": 212.81498939151115,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "E_rad",
+     "reference": 0.03371252200364889,
+     "value": 0.0337125220035546,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_z_rad",
+     "reference": 0.24156999043211833,
+     "value": 0.24156999043130475,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "common_horizon_from",
+     "reference": 162.0,
+     "value": 162.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r30_news_vs_extcce0001",
+     "reference": 0.0,
+     "value": 4.7438975270708283e-05,
+     "tolerance": 0.01,
+     "tolerance_kind": "absolute",
+     "verdict": "passed",
+     "paper": "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G1, plan_cce_gate.md section 14"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r30_memory_vs_extcce0001",
+     "reference": 1.0,
+     "value": 1.0114771643019855,
+     "tolerance": 0.2,
+     "tolerance_kind": "absolute",
+     "verdict": "passed",
+     "paper": "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G4, plan_cce_gate.md section 14"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r50_news_vs_extcce0001",
+     "reference": 0.0,
+     "value": 9.663965349926418e-05,
+     "tolerance": 0.01,
+     "tolerance_kind": "absolute",
+     "verdict": "passed",
+     "paper": "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G1, plan_cce_gate.md section 14"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r50_memory_vs_extcce0001",
+     "reference": 1.0,
+     "value": 0.9862699620360607,
+     "tolerance": 0.2,
+     "tolerance_kind": "absolute",
+     "verdict": "passed",
+     "paper": "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G4, plan_cce_gate.md section 14"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r30_news22_peak",
+     "reference": 0.1595806441628595,
+     "value": 0.15958064416236162,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r30_news22_peak_time",
+     "reference": 200.14278349033663,
+     "value": 200.1427834886174,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r30_dh20",
+     "reference": 0.06145421309892339,
+     "value": 0.061454213103712116,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r50_news22_peak",
+     "reference": 0.15701823645056825,
+     "value": 0.15701823645030216,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "cce_r50_dh20",
+     "reference": 0.05782603559478451,
+     "value": 0.057826035586621506,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "horizon_from",
+     "reference": 55.0,
+     "value": 55.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "M_irr_t61",
+     "reference": 1.4560538965574876,
+     "value": 1.456053894957933,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rest_mass_outside_t61",
+     "reference": 0.001333944804500443,
+     "value": 0.001333944804500503,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t20",
+     "reference": 0.008638785961983465,
+     "value": 0.008638785961983461,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t40",
+     "reference": 0.011507236764566706,
+     "value": 0.011507236764566726,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t50",
+     "reference": 0.013923649247600124,
+     "value": 0.01392364924760014,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "run_ends_at",
+     "reference": 80.0,
+     "value": 80.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "common_horizon_from",
+     "reference": 6.0,
+     "value": 6.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "M_irr_final",
+     "reference": 0.9986623999035723,
+     "value": 0.9986623770082095,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "E_rad_r10",
+     "reference": 0.00011328406949732538,
+     "value": 0.00011328406949732484,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_vs_er2021",
+     "reference": 0.1308,
+     "value": 0.12985582062121093,
+     "tolerance": 0.02,
+     "tolerance_kind": "relative",
+     "verdict": "passed",
+     "paper": "East & Ripley 2021, Fig. 2: <phi>_AH at 100M, spin 0"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_t100",
+     "reference": 0.12985582062121093,
+     "value": 0.12985582062121093,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_peak",
+     "reference": 0.13729885437335038,
+     "value": 0.13729885437335038,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "mass_t100",
+     "reference": 0.9927230098163222,
+     "value": 0.9927230098163222,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "run_ends_at",
+     "reference": 99.2,
+     "value": 99.2,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "sigw",
+     "name": "peak_shell_vs_ning2026",
+     "reference": 1.15,
+     "value": 1.15,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed",
+     "paper": "Ning et al. 2026, Fig. S2: the peak shell"
+    },
+    {
+     "case": "sigw",
+     "name": "peak_vs_ning2026",
+     "reference": 2.316,
+     "value": 2.209122630515648,
+     "tolerance": 0.075,
+     "tolerance_kind": "relative",
+     "verdict": "passed",
+     "paper": "Ning et al. 2026, Fig. S2: peak of the N = 1024 curve, A_zeta = 1e-3"
+    },
+    {
+     "case": "sigw",
+     "name": "peak",
+     "reference": 2.209122630515648,
+     "value": 2.209122630515648,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sigw",
+     "name": "omega_k10",
+     "reference": 2.8474301410797555e-07,
+     "value": 2.8474301410797555e-07,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sigw",
+     "name": "omega_k40",
+     "reference": 1.2157759855697677e-09,
+     "value": 1.2157759855697677e-09,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sigw",
+     "name": "a_V_end",
+     "reference": 633.8227953435239,
+     "value": 633.8227953435239,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    }
+   ]
+  },
+  {
    "name": "Run files on both devices",
    "command": "cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1",
    "commit": "3f30d1d4ac3f6c422280b8c5c4706acd96581950",
