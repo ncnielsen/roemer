@@ -1,8 +1,7 @@
 //! How far out a box's spheres and shells may lie: checked when a run file is read, so that no sphere takes values
 //! from points where the grid has none (they are zero there, without a word).
 
-use super::{half_width, key_f64};
-use crate::mesh::refinement_tree::RefinedTree;
+use super::key_f64;
 use crate::run::runfile::{ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{ADM_MARGIN, PSI4_MARGIN};
 
@@ -26,12 +25,6 @@ pub(crate) fn adm_radius(o: &ObserveSpec, half: f64, h: f64) -> f64 {
 /// The radius of Ψ₄'s sphere on such a box, where none is given.
 pub(crate) fn psi4_radius(half: f64, h: f64) -> f64 {
     default_radius(half, h, PSI4_MARGIN)
-}
-
-/// The finest level whose first box holds a sphere of Ψ₄ of radius `rad` (centred like level 0); level 0 if none does
-/// (the radii were checked against it).
-pub(crate) fn waves_level(r: &RefinedTree, rad: f64) -> usize {
-    (0..r.levels.len()).rev().find(|&l| rad <= half_width(r, l) - (PSI4_MARGIN - 1e-9) * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0)
 }
 
 /// The spheres of `rf`'s `waves`, `psi4` and `adm` observers with the margin each needs: (observer, radius, cells).
@@ -189,6 +182,8 @@ fn shell(rf: &RunFile, o: &ObserveSpec) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::PSI4_MARGIN;
+    use crate::analysis::sampler::Sampler;
     use crate::run::runfile::parse;
     use crate::run::runner::{build, validate};
 
@@ -357,7 +352,7 @@ mod tests {
         let rf = parse(&format!("{HOLE}kind = \"waves\"\n")).unwrap();
         let r = build(&rf).unwrap();
         for (rad, l) in [(0.5, 2), (0.6, 2), (0.61, 1), (0.85, 1), (1.2, 1), (1.21, 0), (1.75, 0), (2.4, 0)] {
-            assert_eq!(super::waves_level(&r, rad), l, "radius {rad}");
+            assert_eq!(Sampler::of_tree(&r, [0.0; 3]).finest_with_sphere(rad, PSI4_MARGIN), Some(l), "radius {rad}");
         }
     }
 }

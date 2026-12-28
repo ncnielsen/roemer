@@ -177,3 +177,59 @@ Proca's second text 91.4 and 64.3, then 57.7 and 47.8. So at most 1.08 times, as
 **What follows by rule S2** ("A part that misses O5 or O6 on either kind of card keeps its kernel by hand on both, and the document says so"). Maxwell with cleaning and the complex scalar miss O5 on the RTX 4090, so they keep their functions by hand on both kinds of card. On the RX 9070 XT the printed kernels of these two
 were faster, by 10 to 15 % (ratios 1.10 to 1.15): the rule gives that up. The rule speaks of a part, and part 2 is all the models together; it is applied here to each model by itself, as it was to Proca before the RTX 4090 was measured. The scalar was not timed on a card, so O5 is not shown for it and it stays by hand as
 well. **On cards only Maxwell's field without cleaning is printed with the spacetime.** On the processor all models are. There is no second reading: the two ran in turns, no value differs, and nothing in the step times points to a disturbance.
+
+## 7. Part 3: the generalized harmonic system
+
+Branch `rebuild/equations-harmonic-0.17`, begun on 28 December 2026 from 8cb92dd4. The processor's half is a commit of its own (rule S2). Until O5 and O6 are measured on both real cards, a card keeps its kernel by hand.
+
+**What is built.** `solver/src/spacetime/gh/equations.rs` holds the split of the metric, the Christoffel symbols, the gauge source and the rates over the number type. The list reads 156 numbers at a point: the 24 fields and their 132 derivatives. There are three lists: without the damped-wave gauge, with its shift part, with its logarithm. The logarithm is an operation of the list that calls
+the function used until now. That function moved from `hydro::eos` to `spacetime::real`, because the list lies in the lowest layer; its old name stays.
+
+**The differences took longer than the equations**, which section 2 did not foresee: about 9.5 of 13 to 15 µs a point. They stay by hand and outside the list. Where all stencils of a point are centred ones, the processor now takes the 24 fields together. Elsewhere, at an excised surface, it does as before. The dissipation and the shift term take all fields together too. Another system on these grids
+(scalar Gauss–Bonnet, the Proca field round a hole) keeps its differences point by point and gains only that dissipation.
+
+| | | Result of the processor's half | |
+|---|---|---|---|
+| O1 | Same results | against the functions and the sweep as they were (kept in `gh/rates_tests.rs`): whole grids 0 of 28,267,680 values differ, 10,448,033 of them finite and not zero; single points 0 of 473,480. Periodic, fixed and radiative grids; excision copied, one-sided and with the shift term; five sets of options; numbers of 10^−310 to 10^290, a lapse² below zero, no shift | **met** |
+| O3 | The recorded results | `golden_runs` 18 of 18, nothing recorded anew. No recorded run is a harmonic one, so the list is also compared with the kernel by hand on the emulated card: `gh1` to `gh4` (grids and trees with steps, moved boxes, excision, all gauges at once) give the same bits, and one thread gives those of seven | **met** |
+| O4 | At least 1.5 times faster (one core, 65³, in turns, medians of 7, load of the laptop 10 to 12) | 12,663 → 4,830 ns a point without the damped-wave gauge, **2.62**; 13,491 → 5,027 ns with it, **2.68**. "Before" has the new dissipation already and is a little too fast: the code as it was took 15,407 and 15,072 ns, in an earlier run | **met** |
+| O7 | The build of the solver, at most 10 % longer | compiler's processor seconds for `roemer-core`, in turns: 231.6, 246.5, 229.7, 225.6 before and 236.9, 242.1, 230.1, 244.1 after; the medians differ by 3.8 % | **met** |
+| O2, O5, O6 | The card | below | |
+
+The run files of the harmonic system (excision from the horizon, and following boxes with one-sided differences) and of scalar Gauss–Bonnet give the same results on the processor and on the emulated card with its kernels by hand.
+
+**The card's text.** `spacetime::card::harmonic_function` prints `gh_rhs_point` for the gauge of a run, from the same list. The stencils, the shift term and the dissipation stay by hand in `gh.cu`, so the text begins with all 156 numbers at hand; it has 5,088 to 5,597 operations in double precision at a point (a logarithm counted as 60), and keeps at most 381 to 401 numbers at a time.
+There are two texts, as for the Z4 family:
+
+- *NVIDIA:* repeated divisions by one number as multiplications, with a second copy for far numbers. Without the damped-wave gauge no number divides twice, and there is no second copy.
+- *AMD:* every division one, in pieces of 200 lines. The first attempt gave AMD the text for NVIDIA as well. It took its compiler 6.1 to 7.7 s without the damped-wave gauge and 19.8 to 23.5 s with it, where the text by hand takes 4.1 to 4.5 s when little else runs. That was measured on the laptop, before any measurement on a card.
+
+**No run takes the printed text yet.** Only tests do (`gh::printed_source`).
+
+| | | Result of the card's half | |
+|---|---|---|---|
+| O2 | Same results on the card | emulated card against the processor, both texts, four sets of options, with and without excision and the shift term, numbers of 10^−310 to 10^290: 0 of 7,886,592 values differ, 7,663,540 of them finite and not zero | **met** |
+| O5 | Real cards: at least 1.00 | not measured | open |
+| O6 | Compilation, at most 1.25 times | on real cards not measured; the laptop's numbers are below | open |
+
+Processor seconds of the compilers for the whole harmonic program, on the laptop beside other work (load 14 to 16), the smallest of three (NVIDIA: of two). They scatter by up to a factor of two:
+
+| Compiler | By hand | Without the damped-wave gauge | Its shift part | With the logarithm |
+|---|---|---|---|---|
+| AMD, hipRTC of ROCm 10.2 | 4.5 | 4.6 (1.02) | 4.4 (0.98) | 4.9 (1.09) |
+| AMD, hipRTC 7.1.52801, the version of the RX 9070 XT's computer | 6.0 | 6.7 (1.12) | 6.5 (1.08) | 6.8 (1.13) |
+| NVIDIA, text and machine code | 14.9 | 8.9 (0.60) | not measured | 12.9 (0.87) |
+
+O5 and O6 on a real card, with nothing else on it and the compilers' stores off (`CUDA_CACHE_DISABLE=1`, `AMD_COMGR_CACHE=0`): `cargo test --release -p roemer-gpu --lib --features internals harmonic_speed -- --ignored --nocapture` (`--features hip,internals` on an AMD card). It prints both gauges at 65³ and 129³.
+
+**Two logarithms in the list.** The list has e^x and ln x for the models of extensions; its ln x is −∞ at 0 and not a number below 0. The harmonic system has its own operation beside it, `ln_of_positive`: the same function without that check, for a number that the caller guarantees to be positive and normal. For such numbers the two agree in every bit.
+The texts for cards that were measured before both stood in the list are the same afterwards, character for character: vacuum and the other formulations, Maxwell, every built-in matter model and five models of extensions, 54 programs. Only the three that hold `gh.cu` differ, by the seven lines around the kernel by hand that leave room for the printed one.
+One in place of the other would have changed the results of a system in this step, which rule S5 forbids. `ln_of_positive` is not offered to extensions: it is not in the documentation, and a model that takes it stops with a message when its operations are written down.
+
+**A finding for 0.18.** In the damped-wave gauge with the logarithm, a determinant of the spatial metric that is not positive gives a plausible finite logarithm instead of not-a-number, on the processor and on cards: the function does not read the sign, so for a negative number it is ln |x|. What notices such a run today, read from the code and not tried:
+
+- *A lapse² that is not positive:* the check for numbers that are not finite. The lapse is a square root, so it is not a number, or 1/lapse² is infinite; both reach the rates whatever the logarithm gives. The run then stops the next time the state is checked.
+- *A determinant of 0:* the same check, through 1/det.
+- *A negative determinant with a positive lapse²:* nothing for certain. All numbers stay finite. The constraint takes the same logarithm, and the derivatives used with it are those of ln |x|, so this term does not show there. On the way to a negative determinant the inverse metric grows without bound, which can end the run before, but need not.
+
+Proposal: `gh_ln` and the list take the logarithm with the check, measured on both cards first, as it changes the kernel by hand. It covers this gauge only; in the others a negative determinant would still need a check of its own.

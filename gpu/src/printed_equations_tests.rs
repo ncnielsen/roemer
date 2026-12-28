@@ -389,4 +389,10 @@ fn every_macro_is_defined_for_both_compilers() {
         // the check sees a missing one: the text in pieces is AMD's alone
         assert!(left(&for_amd, nvidia).contains(&"PIECE".to_string()), "{what}");
     }
+    for (mu_l, mu_s) in [(0.0, 0.0), (0.3, 0.3)] {
+        let source = crate::gh::printed_source(&numerical_relativity::spacetime::gh::GhParams { gamma0: 1.0, mu_l, mu_s, ..Default::default() });
+        for (program, compiler) in [(source.clone(), nvidia), (format!("#define IN_PIECES\n{source}"), amd)] {
+            assert_eq!(left(&program, compiler), [""; 0], "generalized harmonic, {mu_l}, {compiler}");
+        }
+    }
 }

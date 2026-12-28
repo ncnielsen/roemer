@@ -27,6 +27,13 @@ use numerical_relativity::analysis::sphere::axis_stencil;
 pub(crate) const GH_SRC: &str = include_str!("gh.cu");
 const KERNELS: [&str; 8] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict", "gh_copy"];
 
+/// The same with the equations at a point printed from the processor's, for the gauge of `p`. No run takes it until it has been measured on both kinds of
+/// card (rebuild_equations_others.md, section 7).
+#[cfg(test)]
+pub(crate) fn printed_source(p: &GhParams) -> String {
+    format!("#define GH_PRINTED\n{GH_SRC}\n{}", numerical_relativity::spacetime::card::harmonic_function(p).source)
+}
+
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
@@ -678,5 +685,137 @@ mod tests {
             same(&format!("GH4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
         }
         assert!(cpu.levels[2][0].grid.raw() != off.levels[2][0].grid.raw(), "the term does nothing");
+    }
+
+    /// A grid whose kernels have the printed equations; `amd`: with the text that AMD's compiler is given.
+    fn printed(g: &GhGrid, p: &GhParams, eps_ko: f64, amd: bool) -> GpuGhGrid {
+        let src = printed_source(p);
+        let src = if amd { format!("#define IN_PIECES\n{src}") } else { src };
+        GpuGhGrid::with_source(g, &Source { src: &src, ..Source::gh(p, eps_ko, g.shift_term()) }).unwrap()
+    }
+
+    /// The gauges, whose texts are different ones, and numbers.
+    fn gauges() -> [(&'static str, GhParams); 4] {
+        let p = GhParams { gamma0: 0.9, velocity: [0.3, -0.2, 0.1], ..GhParams::default() };
+        [("harmonic", p), ("shift", GhParams { mu_s: 0.7, ..p }), ("logarithm", GhParams { mu_l: 0.4, exponent: 0.3, ..p }), ("both", GhParams { gamma0: 1.3, mu_l: 0.4, mu_s: 0.7, ..p })]
+    }
+
+    /// Fields without any smoothness round flat space; `far`: with numbers of 10^−310 to 10^290, a lapse² below zero, a metric without an inverse and zeros of
+    /// either sign.
+    fn fill(g: &mut GhGrid, far: bool) {
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        let mut r = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let third = g.npts() / 3;
+        for (i, u) in g.raw_mut().chunks_mut(NF).enumerate() {
+            u.iter_mut().enumerate().for_each(|(f, v)| *v = GhGrid::flat(f) + 0.2 * r() - 0.1);
+            if far {
+                match (r() * 200.0) as usize {
+                    0 => u[0] = 0.3 * r(),
+                    1 => u[4] = -r(),
+                    2 => u[4..10].fill(0.0),
+                    3..8 => u[(r() * NF as f64) as usize] *= [1e-290, 1e-310, 1e200, 1e290][(r() * 4.0) as usize],
+                    _ => {}
+                }
+                if i < third {
+                    u[1..4].copy_from_slice(&[0.0, -0.0, 0.0]);
+                    u[15] = -0.0;
+                }
+            }
+        }
+    }
+
+    /// The printed equations give the processor's bits, in both texts (O2 of rebuild_equations_others.md).
+    #[test]
+    fn printed_harmonic_equations_give_the_bits_of_the_processor() {
+        if !gpu_available() {
+            println!("skipped: no GPU device");
+            return;
+        }
+        let (mut differ, mut all, mut finite) = (0, 0, 0);
+        for far in [false, true] {
+            for (name, p) in gauges() {
+                let f = numerical_relativity::spacetime::card::harmonic_function(&p);
+                println!("{name}: {} operations at a point, at most {} numbers at a time, {} lines", f.operations, f.alive, f.source.lines().count());
+                for amd in [false, true] {
+                    for cut in [false, true] {
+                        let mut g = GhGrid::new(if cut { 25 } else { 17 }, 0.2, GhBoundary::Radiative, [0.0; 3]);
+                        fill(&mut g, far);
+                        if cut {
+                            g.set_copy_reach(3).unwrap();
+                            g.set_shift_term(true);
+                            g.set_excision(Some(Excision::sphere([0.1, 0.0, -0.05], 0.75))).unwrap();
+                        }
+                        let (a, b) = (g.rhs(&p, 0.1), printed(&g, &p, 0.1, amd).rhs().unwrap());
+                        let d = a.iter().zip(&b).filter(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).count();
+                        assert_eq!(d, 0, "{name}, far {far}, AMD's text {amd}, excision {cut}");
+                        differ += d;
+                        all += a.len();
+                        finite += a.iter().filter(|a| a.is_finite() && **a != 0.0).count();
+                    }
+                }
+            }
+        }
+        println!("{differ} of {all} values differ ({finite} finite and not zero)");
+        assert!(finite > 500_000);
+    }
+
+    /// On a real card: the time of a step with the equations by hand and printed, in turns, and of the compilation (criteria O5 and O6 of
+    /// rebuild_equations_others.md).
+    #[test]
+    #[ignore = "a measurement on a real card, some minutes"]
+    fn harmonic_speed() {
+        let sizes: &[usize] = if cfg!(feature = "emulate") { &[33] } else { &[65, 129] };
+        for (name, p) in [gauges()[0], gauges()[3]] {
+            for n in sizes.iter().copied() {
+                let mut g = GhGrid::new(n, 0.37, GhBoundary::Radiative, [0.0; 3]);
+                g.fill_with(|x, u| u.iter_mut().enumerate().for_each(|(f, u)| *u = GhGrid::flat(f) + 1e-3 * ((x[0] + 2.0 * x[1] - x[2]) * (f + 3) as f64 * 0.1).sin()));
+                // (the compilation alone, before anything else asks for these programs)
+                let gpu = Gpu::new().unwrap();
+                let src = printed_source(&p);
+                let compile = [GH_SRC, &src].map(|src| {
+                    let start = std::time::Instant::now();
+                    kernels(&gpu, &Source { src, ..Source::gh(&p, 0.1, false) }).unwrap();
+                    start.elapsed().as_secs_f64()
+                });
+                let mut cards = [GpuGhGrid::new(&g, &p, 0.1).unwrap(), printed(&g, &p, 0.1, false)];
+                let steps = |card: &mut GpuGhGrid, count: usize| {
+                    let start = std::time::Instant::now();
+                    (0..count).for_each(|_| card.step(1e-9).unwrap());
+                    card.gpu.stream.synchronize().unwrap();
+                    start.elapsed().as_secs_f64() / count as f64
+                };
+                cards.iter_mut().for_each(|c| {
+                    steps(c, 1);
+                });
+                let bits = cards.each_ref().map(|c| {
+                    let mut back = g.clone();
+                    c.download(&mut back).unwrap();
+                    back
+                });
+                let differ = bits[0].raw().iter().zip(bits[1].raw()).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                let mut times = [vec![], vec![]];
+                for turn in 0..20 {
+                    let one = steps(&mut cards[turn % 2], 2);
+                    times[turn % 2].push(steps(&mut cards[turn % 2], ((0.3 / one) as usize).clamp(1, 2000)));
+                }
+                let [hand, new] = times.map(|mut t| {
+                    t.sort_by(f64::total_cmp);
+                    t[t.len() / 2] / (n * n * n) as f64 * 1e9
+                });
+                println!(
+                    "{name} {n}³: by hand {hand:.3} ns, printed {new:.3} ns a point and step: ratio {:.3}; compiled in {:.2} s, {:.2} s: ratio {:.2}; {differ} of {} values differ",
+                    hand / new,
+                    compile[0],
+                    compile[1],
+                    compile[1] / compile[0],
+                    g.raw().len()
+                );
+            }
+        }
     }
 }

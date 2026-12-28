@@ -5,7 +5,7 @@ use super::oplist::{OpList, Placed, Rec, Strides, LANES, PART};
 use super::real::Real;
 use super::z4c::{inverse, sym6, Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use super::z4c_rates::{d1, d2, d2_mixed, ricci_conformal};
-use crate::analysis::near::Near;
+use crate::analysis::stencil_points::StencilPoints;
 use std::ops::Range;
 
 /// The evolved fields that [`e_and_b`] reads, by the number it gives them: χ, γ̃, Γ̃. Those of K_ij follow.
@@ -160,12 +160,12 @@ const COLUMNS: usize = 16;
 /// Planes along x.
 const PLANES: usize = 4;
 
-/// E_ij and B_ij at the points `near` of a cube where every index is in `inside`: 12 numbers for each point of the cube. The others hold
+/// E_ij and B_ij at `points` of a cube where every index is in `inside`: 12 numbers for each point of the cube. The others hold
 /// zero, or their value where it comes along at no cost.
 /// `data`: the evolved fields, `stride` numbers for each point. (`inside` stays [`REACH`] points away from the cube's faces.)
-pub(crate) fn of_cube(data: &[f64], stride: usize, h: f64, near: &Near, inside: Range<usize>) -> Vec<f64> {
+pub(crate) fn of_cube(data: &[f64], stride: usize, h: f64, points: &StencilPoints, inside: Range<usize>) -> Vec<f64> {
     use rayon::prelude::*;
-    let n = near.n();
+    let n = points.n();
     let mut out = vec![0.0; n * n * n * 12];
     if inside.is_empty() {
         return out;
@@ -185,7 +185,7 @@ pub(crate) fn of_cube(data: &[f64], stride: usize, h: f64, near: &Near, inside: 
                 let ys = y0..(y0 + COLUMNS).min(inside.end);
                 let mut runs: Vec<(usize, usize, Range<usize>)> = Vec::new();
                 for (ix, iy) in xs.clone().flat_map(|ix| ys.clone().map(move |iy| (ix, iy))) {
-                    for zs in near.column(ix, iy, &inside) {
+                    for zs in points.column(ix, iy, &inside) {
                         // (points between two runs come along where they cost nothing: the list takes PART at a time)
                         let parts = |r: Range<usize>| r.len().div_ceil(PART);
                         match runs.last_mut() {

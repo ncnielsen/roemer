@@ -56,6 +56,7 @@ enum Node {
     Abs(u32),
     Exp(u32),
     Ln(u32),
+    LnOfPositive(u32),
     Choose(u32, u32, u32),
 }
 
@@ -64,7 +65,7 @@ impl Node {
         let o = match self {
             Node::Const(_) | Node::Param(_) | Node::Field(..) | Node::Input(_) => [None; 3],
             Node::Bin(_, a, b) => [Some(a), Some(b), None],
-            Node::Neg(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Exp(a) | Node::Ln(a) => [Some(a), None, None],
+            Node::Neg(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Exp(a) | Node::Ln(a) | Node::LnOfPositive(a) => [Some(a), None, None],
             Node::Choose(m, a, b) => [Some(m), Some(a), Some(b)],
         };
         o.into_iter().flatten()
@@ -197,6 +198,9 @@ impl Real for Rec {
     fn ln(self) -> Rec {
         push(Node::Ln(self.0))
     }
+    fn ln_of_positive(self) -> Rec {
+        push(Node::LnOfPositive(self.0))
+    }
     fn max(self, o: Rec) -> Rec {
         Rec::bin(Bin::Max, self, o)
     }
@@ -250,6 +254,7 @@ enum Act {
     Abs,
     Exp,
     Ln,
+    LnOfPositive,
     /// a where c holds, else b.
     Choose,
     /// c + Σ a_k·b_k over this many of the list's terms.
@@ -401,6 +406,7 @@ impl OpList {
                         Node::Abs(a) => Node::Abs(to(a)),
                         Node::Exp(a) => Node::Exp(to(a)),
                         Node::Ln(a) => Node::Ln(to(a)),
+                        Node::LnOfPositive(a) => Node::LnOfPositive(to(a)),
                         Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
                         n => n,
                     };
@@ -631,6 +637,7 @@ impl Plan {
             Node::Abs(a) => (p.act, p.operands[0]) = (Act::Abs, Some(a)),
             Node::Exp(a) => (p.act, p.operands[0]) = (Act::Exp, Some(a)),
             Node::Ln(a) => (p.act, p.operands[0]) = (Act::Ln, Some(a)),
+            Node::LnOfPositive(a) => (p.act, p.operands[0]) = (Act::LnOfPositive, Some(a)),
             Node::Choose(m, a, b) => (p.act, p.operands) = (Act::Choose, [Some(a), Some(b), Some(m)]),
             Node::Const(_) | Node::Param(_) | Node::Field(..) | Node::Input(_) => return,
         }
@@ -666,6 +673,7 @@ impl Placed {
                 Node::Abs(a) => v(a).abs(),
                 Node::Exp(a) => Real::exp(v(a)),
                 Node::Ln(a) => Real::ln(v(a)),
+                Node::LnOfPositive(a) => Real::ln_of_positive(v(a)),
                 Node::Choose(m, a, b) => if v(m) != 0.0 { v(a) } else { v(b) },
                 Node::Field(..) | Node::Input(_) => unreachable!("not the same at every point"),
             };
@@ -830,6 +838,7 @@ unsafe fn carry_out(l: &Placed, spaces: [*mut f64; 2], points: usize) {
             Act::Abs => each!(|a| a.abs()),
             Act::Exp => each!(|a| Real::exp(a)),
             Act::Ln => each!(|a| Real::ln(a)),
+            Act::LnOfPositive => each!(|a| Real::ln_of_positive(a)),
             Act::Choose => each!(|a, b, m| if m != 0.0 { a } else { b }),
         }
     }

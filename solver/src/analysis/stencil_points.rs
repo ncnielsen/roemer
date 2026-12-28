@@ -1,18 +1,18 @@
-//! The grid points near places: those that the interpolation to the places reads ([`super::sphere::interpolate`]). A quantity wanted on
+//! The grid points that stencils read: those that the interpolation to some places needs ([`super::sphere::interpolate`]). A quantity wanted on
 //! a sphere is computed there and nowhere else in the box.
 
 use super::sphere::{axis_stencil, OutsideGrid, STENCIL};
 use std::ops::Range;
 
 /// Some points of a cube with `n` points along each axis: for every column (x, y) runs along z, in order, that do not touch.
-pub(crate) struct Near {
+pub(crate) struct StencilPoints {
     n: usize,
     /// Where each column's runs begin in `runs`, and the end of the last.
     first: Vec<u32>,
     runs: Vec<[u32; 2]>,
 }
 
-impl Near {
+impl StencilPoints {
     /// The points that the interpolation to `places` reads, each once.
     pub(crate) fn places(places: impl IntoIterator<Item = [f64; 3]>, n: usize, h: f64) -> Result<Self, OutsideGrid> {
         // one bit for each point, the words of a column side by side

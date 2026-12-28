@@ -28,6 +28,10 @@ pub trait Real:
     fn exp(self) -> Self;
     /// The natural logarithm, by the software's own function: −∞ below the smallest normal double (2.2 × 10^−308), not a number below 0.
     fn ln(self) -> Self;
+    /// The natural logarithm of a number that the caller guarantees to be positive and normal; anything else gives a finite number
+    /// without meaning. For the generalized harmonic system only; a model takes [`Real::ln`].
+    #[doc(hidden)]
+    fn ln_of_positive(self) -> Self;
     /// The larger one; of a number and a NaN the number.
     fn max(self, o: Self) -> Self;
     fn ge(self, o: Self) -> Self::Mask;
@@ -59,6 +63,10 @@ impl Real for f64 {
     #[inline(always)]
     fn ln(self) -> f64 {
         ln_of_any(self)
+    }
+    #[inline(always)]
+    fn ln_of_positive(self) -> f64 {
+        ln(self)
     }
     #[inline(always)]
     fn max(self, o: f64) -> f64 {

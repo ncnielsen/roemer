@@ -22,6 +22,7 @@
 //! The experiment (`magnetised_star`) is ignored and run by hand; its settings are environment variables (see [`Case`]).
 //! The field's equilibrium has a test of its own, which runs with the others.
 
+use crate::hydro::fluid_cells::CellFluid;
 use super::*;
 use crate::hydro::fluid3d::lower;
 use rayon::prelude::*;

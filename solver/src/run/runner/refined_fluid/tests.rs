@@ -129,7 +129,7 @@ impl crate::run::observer::Observer for Direct {
         let at = self.0.unwrap_or(cx.shared.tracked[0]);
         let bi = v.ft.tree.levels[l].iter().position(|n| n.contains(at)).unwrap();
         let nd = &v.ft.tree.levels[l][bi];
-        let (w, n) = (super::point_source(&v.ft.fluids[l][bi]), nd.grid.n());
+        let (w, n) = ({ let f = &v.ft.fluids[l][bi]; f.at_points(&f.u) }, nd.grid.n());
         let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
             let w = w[(ix * n + iy) * n + iz];
             ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])

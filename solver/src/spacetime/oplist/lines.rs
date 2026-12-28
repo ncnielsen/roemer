@@ -35,13 +35,13 @@ const NAMES: [(Bin, char); 9] =
     [(Bin::Add, 'a'), (Bin::Sub, 's'), (Bin::Mul, 'm'), (Bin::Div, 'd'), (Bin::Max, 'x'), (Bin::Ge, 'g'), (Bin::Gt, 't'), (Bin::Ne, 'n'), (Bin::Or, 'o')];
 
 impl OpList {
-    /// Its operations that an output needs. Panics if it reads fields or parameters.
+    /// Its operations that an output needs. Panics if it reads fields or parameters, or takes `ln_of_positive`, which only the harmonic system may.
     pub fn lines(&self) -> Lines {
         let needed = self.needed();
         let mut place = vec![0u32; self.nodes.len()];
         let mut nodes = Vec::new();
         for (i, n) in self.nodes.iter().enumerate().filter(|(i, _)| needed[*i] > 0) {
-            assert!(!matches!(n, Node::Field(..) | Node::Param(_)), "a list for `Lines` has inputs and constants only");
+            assert!(!matches!(n, Node::Field(..) | Node::Param(_) | Node::LnOfPositive(_)), "a list for `Lines` has inputs and constants only, and no `ln_of_positive`");
             place[i] = nodes.len() as u32;
             nodes.push(n.moved(|o| place[o as usize]));
         }
@@ -59,6 +59,7 @@ impl Node {
             Node::Abs(a) => Node::Abs(to(a)),
             Node::Exp(a) => Node::Exp(to(a)),
             Node::Ln(a) => Node::Ln(to(a)),
+            Node::LnOfPositive(a) => Node::LnOfPositive(to(a)),
             Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
         }
     }
@@ -94,7 +95,7 @@ impl Lines {
                 Node::Exp(a) => Number(x(a).exp()),
                 Node::Ln(a) => Number(x(a).ln()),
                 Node::Choose(m, a, b) => Number(T::choose(v[m as usize].answer(), x(a), x(b))),
-                Node::Param(_) | Node::Field(..) => unreachable!("not in `Lines`"),
+                Node::Param(_) | Node::Field(..) | Node::LnOfPositive(_) => unreachable!("not in `Lines`"),
             };
             v.push(next);
         }
@@ -116,7 +117,7 @@ impl Lines {
                 Node::Exp(a) => format!("e{a:x}"),
                 Node::Ln(a) => format!("l{a:x}"),
                 Node::Choose(m, a, b) => format!("w{m:x}:{a:x}:{b:x}"),
-                Node::Param(_) | Node::Field(..) => unreachable!("not in `Lines`"),
+                Node::Param(_) | Node::Field(..) | Node::LnOfPositive(_) => unreachable!("not in `Lines`"),
             })
             .collect();
         let outputs: Vec<String> = self.outputs.iter().map(|o| format!("{o:x}")).collect();

@@ -5,7 +5,7 @@
 //! has its point i at `origin + i·h` (the testbeds' convention); any other grid is centred on `origin`, point i
 //! at `origin + (i − (n−1)/2)·h`.
 
-use super::equations::{rhs_point, GhDerivs, GhParams, G, H, NF, Q};
+use super::equations::{rhs_point, GhDerivs, GhParams, ListedRates, G, GROUP, H, NF, Q};
 
 /// The most fields per point a grid holds ([`PointKernel::nf`]).
 pub const MAX_FIELDS: usize = 32;
@@ -32,6 +32,11 @@ pub trait PointKernel: Sync {
     fn dissipated(&self) -> usize;
     /// The time derivatives at a point (`out`: nf values).
     fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]);
+    /// The same as a list for many points at once, if there is one; a grid then does not ask [`Self::rhs`].
+    #[doc(hidden)]
+    fn listed(&self) -> Option<ListedRates> {
+        None
+    }
 }
 
 /// The GH system as a [`PointKernel`]: 24 fields, second derivatives of the 10 metric components, dissipation on ψ and Q.
@@ -72,11 +77,14 @@ impl PointKernel for GhKernel<'_> {
     fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
         out.copy_from_slice(&rhs_point(u, &Self::derivs(d), self.0));
     }
+    fn listed(&self) -> Option<ListedRates> {
+        Some(ListedRates::harmonic(self.0))
+    }
 }
 use super::excision::{self, Excision, Geometry, Refill};
 use super::tree::{GhBox, GhBoxes};
 use crate::mesh::step::{execute, Plan};
-use super::stencils::{self, Stencil, ACTIVE, FULL};
+use super::stencils::{self, Stencil, ACTIVE, D1_C, D2_C, FULL};
 use rayon::prelude::*;
 
 /// Points of the outer band (radiative or fixed): three, the reach of the dissipation.
@@ -436,6 +444,103 @@ impl GhGrid {
         d
     }
 
+    /// What a [`ListedRates`] reads at an evolved point, one after the other: the fields, their first derivatives along x, y, z, and the second ones of the
+    /// leading `second` fields. They have the bits of [`Self::point_derivs`]; where every stencil is centred, all fields are taken together.
+    fn give(&self, idx: [usize; 3], second: usize, given: &mut [f64]) {
+        let nf = self.nf;
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let mut k = 0;
+        let mut row = |values: &[f64]| {
+            given[k..][..values.len()].copy_from_slice(values);
+            k += values.len();
+        };
+        row(&self.data[p * nf..][..nf]);
+        let Some(near) = self.centred(idx) else {
+            let d = self.point_derivs(idx[0], idx[1], idx[2], second);
+            d.d1.iter().for_each(|d| row(&d[..nf]));
+            d.d2.iter().for_each(|d| row(&d[..second]));
+            return;
+        };
+        let i12h = 1.0 / (12.0 * self.h);
+        let i12h2 = 1.0 / (12.0 * self.h * self.h);
+        // the first `count` fields at the point p + o
+        let at = |o: isize, count: usize| &self.data[p.wrapping_add_signed(o) * nf..][..count];
+        let first = |from: isize, along: &[isize; 4], out: &mut [f64]| {
+            let [a, b, c, d] = along.map(|o| at(from + o, out.len()));
+            let [wa, wb, wc, wd] = [D1_C.w[0], D1_C.w[1], D1_C.w[2], D1_C.w[3]];
+            for (f, out) in out.iter_mut().enumerate() {
+                *out = (0.0 + wa * a[f] + wb * b[f] + wc * c[f] + wd * d[f]) * i12h;
+            }
+        };
+        let mut v = [0.0; MAX_FIELDS];
+        for along in &near {
+            first(0, along, &mut v[..nf]);
+            row(&v[..nf]);
+        }
+        for (a, b) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)] {
+            let mut v = [0.0; MAX_SECOND];
+            let v = &mut v[..second];
+            if a == b {
+                let [m2, m1, p1, p2] = near[a].map(|o| at(o, second));
+                let here = at(0, second);
+                let w = D2_C.w;
+                for (f, v) in v.iter_mut().enumerate() {
+                    *v = (0.0 + w[0] * m2[f] + w[1] * m1[f] + w[2] * here[f] + w[3] * p1[f] + w[4] * p2[f]) * i12h2;
+                }
+            } else {
+                for (o, w) in near[a].iter().zip(D1_C.w) {
+                    let mut inner = [0.0; MAX_SECOND];
+                    first(*o, &near[b], &mut inner[..second]);
+                    v.iter_mut().zip(&inner).for_each(|(v, x)| *v += w * x);
+                }
+                v.iter_mut().for_each(|v| *v *= i12h);
+            }
+            row(v);
+        }
+    }
+
+    /// How far away the points at −2, −1, 1, 2 along each axis are, if all differences at the point are centred ones.
+    fn centred(&self, idx: [usize; 3]) -> Option<[[isize; 4]; 3]> {
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let near: [[isize; 4]; 3] = std::array::from_fn(|a| [-2, -1, 1, 2].map(|k| self.nb(idx, a, k) as isize - p as isize));
+        let wide = |q: usize, a: usize| self.codes.is_none() || (stencils::left(self.code(q), a) >= 2 && stencils::right(self.code(q), a) >= 2);
+        let all = self.codes.is_none() || ((0..3).all(|a| wide(p, a)) && [(0, 1), (0, 2), (1, 2)].iter().all(|&(a, b)| near[a].iter().all(|&o| wide(p.wrapping_add_signed(o), b))));
+        all.then_some(near)
+    }
+
+    /// Adds the shift term ([`Self::set_shift_term`]) and the Kreiss–Oliger dissipation, σ h⁵ (D₊D₋)³/64 of the first `dissipated` fields, to the rates of a
+    /// point, along the axes with three evolved points on both sides.
+    fn add_sixth_differences(&self, idx: [usize; 3], row: &mut [f64], second: usize, dissipated: usize, eps_ko: f64) {
+        if !self.shift_term && eps_ko == 0.0 {
+            return;
+        }
+        let nf = self.nf;
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let code = self.code(p);
+        // Σ over the axes of factor · (D₊D₋)³ of the leading fields
+        let sum = |count: usize, factor: Option<[f64; 3]>| {
+            let mut s = [0.0; MAX_FIELDS];
+            for a in (0..3).filter(|&a| stencils::left(code, a) == 3 && stencils::right(code, a) == 3) {
+                let [m3, m2, m1, u, p1, p2, p3]: [&[f64]; 7] = std::array::from_fn(|k| &self.data[self.nb(idx, a, k as i32 - 3) * nf..][..count]);
+                for (f, s) in s[..count].iter_mut().enumerate() {
+                    let v = p3[f] - 6.0 * p2[f] + 15.0 * p1[f] - 20.0 * u[f] + 15.0 * m1[f] - 6.0 * m2[f] + m3[f];
+                    *s += factor.map_or(v, |x| x[a] * v);
+                }
+            }
+            s
+        };
+        if self.shift_term {
+            let b = shift(&self.data[p * nf..p * nf + 10]);
+            let i12h2 = 1.0 / (12.0 * self.h * self.h);
+            let s = sum(second, Some(b.map(|b| b * b)));
+            row[second..].iter_mut().zip(&s[..second]).for_each(|(r, s)| *r += i12h2 * s);
+        }
+        if eps_ko != 0.0 {
+            let scale = eps_ko / (64.0 * self.h);
+            row.iter_mut().zip(&sum(dissipated, None)[..dissipated]).for_each(|(r, s)| *r += scale * s);
+        }
+    }
+
     /// The GH derivatives at an evolved point.
     pub fn derivs(&self, ix: usize, iy: usize, iz: usize) -> GhDerivs {
         GhKernel::derivs(&self.point_derivs(ix, iy, iz, 10))
@@ -462,53 +567,44 @@ impl GhGrid {
         let [_, ny, nz] = self.dims;
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let mut rhs = vec![0.0; self.data.len()];
-        let scale = eps_ko / (64.0 * self.h);
-        let i12h2 = 1.0 / (12.0 * self.h * self.h);
-        rhs.par_chunks_mut(ny * nz * nf).enumerate().for_each(|(ix, slab)| {
-            if !ranges[0].contains(&ix) {
-                return;
-            }
-            for iy in ranges[1].clone() {
-                for iz in ranges[2].clone() {
-                    let p = self.index(ix, iy, iz);
-                    let code = self.code(p);
-                    if code & ACTIVE == 0 {
-                        continue;
-                    }
-                    let d = self.point_derivs(ix, iy, iz, second);
-                    let row = &mut slab[(iy * nz + iz) * nf..(iy * nz + iz + 1) * nf];
-                    kernel.rhs(&self.data[p * nf..p * nf + nf], &d, row);
-                    if self.shift_term {
-                        let idx = [ix, iy, iz];
-                        let b = shift(&self.data[p * nf..p * nf + 10]);
-                        for f in 0..second {
-                            let mut s = 0.0;
-                            for a in 0..3 {
-                                if stencils::left(code, a) == 3 && stencils::right(code, a) == 3 {
-                                    let v = |k: i32| self.data[self.nb(idx, a, k) * nf + f];
-                                    s += b[a] * b[a] * (v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3));
-                                }
+        let listed = kernel.listed();
+        rhs.par_chunks_mut(ny * nz * nf).enumerate().for_each_init(
+            || listed.as_ref().map(ListedRates::prepare),
+            |working, (ix, slab)| {
+                if !ranges[0].contains(&ix) {
+                    return;
+                }
+                let evolved = ranges[1].clone().flat_map(|iy| ranges[2].clone().map(move |iz| [ix, iy, iz])).filter(|&[_, iy, iz]| self.active(self.index(ix, iy, iz)));
+                let place = |[_, iy, iz]: [usize; 3]| (iy * nz + iz) * nf..(iy * nz + iz + 1) * nf;
+                if let (Some(list), Some((work, given))) = (&listed, working) {
+                    let points: Vec<[usize; 3]> = evolved.collect();
+                    for group in points.chunks(GROUP) {
+                        // (some points at a time, so that a line of the cache is written once)
+                        const SOME: usize = 8;
+                        for (n, some) in group.chunks(SOME).enumerate() {
+                            let mut rows = [[0.0; 4 * MAX_FIELDS + 6 * MAX_SECOND]; SOME];
+                            rows.iter_mut().zip(some).for_each(|(row, &idx)| self.give(idx, second, row));
+                            for (k, given) in given.chunks_mut(GROUP).take(list.reads).enumerate() {
+                                given[n * SOME..][..some.len()].iter_mut().zip(&rows).for_each(|(v, row)| *v = row[k]);
                             }
-                            row[second + f] += i12h2 * s;
                         }
-                    }
-                    if eps_ko != 0.0 {
-                        let idx = [ix, iy, iz];
-                        // σ h⁵ (D₊D₋)³/64 along the axes with three evolved points on both sides; ψ and Q only
-                        for (f, rv) in row.iter_mut().enumerate().take(dissipated) {
-                            let mut s = 0.0;
-                            for a in 0..3 {
-                                if stencils::left(code, a) == 3 && stencils::right(code, a) == 3 {
-                                    let v = |k: i32| self.data[self.nb(idx, a, k) * nf + f];
-                                    s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
-                                }
+                        list.run(given, group.len(), work);
+                        for f in 0..nf {
+                            for (&idx, r) in group.iter().zip(list.rate(f, given, work)) {
+                                slab[place(idx).start + f] = *r;
                             }
-                            *rv += scale * s;
                         }
+                        group.iter().for_each(|&idx| self.add_sixth_differences(idx, &mut slab[place(idx)], second, dissipated, eps_ko));
+                    }
+                } else {
+                    for idx @ [ix, iy, iz] in evolved {
+                        let row = &mut slab[place(idx)];
+                        kernel.rhs(self.at(ix, iy, iz), &self.point_derivs(ix, iy, iz, second), row);
+                        self.add_sixth_differences(idx, row, second, dissipated, eps_ko);
                     }
                 }
-            }
-        });
+            },
+        );
         for c in &self.copies {
             for f in 0..nf {
                 rhs[c.point * nf + f] = c.w[0] * rhs[c.src[0] * nf + f] + c.w[1] * rhs[c.src[1] * nf + f];

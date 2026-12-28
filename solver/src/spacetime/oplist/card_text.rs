@@ -108,6 +108,7 @@ impl Lines {
                     Node::Abs(a) => Node::Abs(to(a)),
                     Node::Exp(a) => Node::Exp(to(a)),
                     Node::Ln(a) => Node::Ln(to(a)),
+                    Node::LnOfPositive(a) => Node::LnOfPositive(to(a)),
                     Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
                     n => n,
                 }),
@@ -241,7 +242,7 @@ impl Lines {
         let uses = self.uses();
         let cost = |l: &Line| match l {
             Line::Node(Node::Bin(Bin::Div, ..) | Node::Sqrt(_)) | Line::Inverse(_) => 8,
-            Line::Node(Node::Exp(_) | Node::Ln(_)) => 60,
+            Line::Node(Node::Exp(_) | Node::Ln(_) | Node::LnOfPositive(_)) => 60,
             Line::Node(Node::Bin(Bin::Or, ..)) => 0,
             Line::Node(Node::Bin(..)) | Line::Scaled(..) => 1,
             Line::Quotient(..) => 3,
@@ -587,6 +588,7 @@ fn expression(l: &Lines, i: u32, name: &dyn Fn(u32) -> String, again: &str) -> S
             Node::Abs(a) => format!("fabs({})", name(a)),
             Node::Exp(a) => format!("own_exp({})", name(a)),
             Node::Ln(a) => format!("own_ln({})", name(a)),
+            Node::LnOfPositive(a) => format!("ln_of_positive({})", name(a)),
             Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
             Node::Const(_) | Node::Param(_) | Node::Neg(_) => unreachable!("written where it is used"),
         },

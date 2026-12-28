@@ -627,7 +627,7 @@ pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &c
 
 /// Ψ₄ at the nodes of each of `spheres` on `grid` ([`sample_psi4`]); the Weyl tensor is computed only at the points that these need.
 pub(crate) fn psi4_on(grid: &crate::spacetime::z4c_grid::Z4cGrid, spheres: &[crate::analysis::sphere::SphereQuadrature]) -> Vec<Vec<[f64; 2]>> {
-    let w = grid.weyl_near(&grid.near(spheres));
+    let w = grid.weyl_on(&grid.stencil_points(spheres));
     spheres.iter().map(|s| sample_psi4(&w, grid.metric_fields(), grid.n(), grid.h(), s)).collect()
 }
 

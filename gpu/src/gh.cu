@@ -83,6 +83,11 @@ __device__ double gh_ln(double x) {
 }
 
 // equations::rhs_point. prm: γ₀, μ_L, μ_S, p, v_x, v_y, v_z.
+#ifdef GH_PRINTED
+// (printed from the equations of the processor, after these kernels)
+__device__ void gh_rhs_point(const double* u, const double dg[3][10], const double ddg[6][10], const double dq[3][10],
+                             const double dhs[3][4], const double* prm, double* out);
+#else
 __device__ void gh_rhs_point(const double* u, const double dg[3][10], const double ddg[6][10], const double dq[3][10],
                              const double dhs[3][4], const double* prm, double* out) {
     // split
@@ -221,6 +226,8 @@ __device__ void gh_rhs_point(const double* u, const double dg[3][10], const doub
         out[GH_H + a] = adv;
     }
 }
+
+#endif  // GH_PRINTED
 
 // GhGrid::set_shift_term at one point: + (β^i)² δ_i⁶u/(12h²) to ∂_t² of the first `second` fields (their ∂_t follow them).
 __device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned code, int ix, int iy, int iz, double i12h2, int second) {
