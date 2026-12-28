@@ -20,7 +20,7 @@ A trait `PointMatter`: the fields, the stress-energy at a point, the rates of th
 |---|---|
 | `at.f(i)`, `at.d(i)`, `at.dd(i, a, b)` | field i, its first derivatives, its second derivatives |
 | `at.alpha`, `at.beta`, `at.k`, `at.gamma(a, b)` | lapse, shift, K, γ_ab |
-| `at.dalpha`, `at.dbeta`, `at.dgamma` | their first derivatives |
+| `at.dalpha`, `at.dbeta`, `at.dgamma(c, a, b)` | their first derivatives |
 | `at.up(a, b)`, `at.sqrt_det()`, `at.christoffel(c, a, b)` | γ^ab, √γ, Γ^c_ab |
 | `at.dot(&v, &w)`, `at.along_shift(&v)`, `at.laplacian(i)` | γ^ab v_a w_b, β^a v_a, γ^ab D_aD_b of field i |
 | `at.stress_energy(rho, s_i, s_ij)` | the four sources of gravity, with the trace S worked out from S_ij |
@@ -179,4 +179,32 @@ Not tried yet: the rest of the example (`MatterEntry`, `fill_flat`, `fill_matter
 
 ## 9. Results
 
-(filled in part by part)
+28 December. The Author's decisions are D144 in the distribution plan: `PointMatter` with `Near` beside `Matter`, second derivatives from the start, the old card interface
+leaves, no place and no time in `Near` for now.
+
+| | Result |
+|---|---|
+| E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: to be done |
+| E2 | the copies of the solitonic scalar and of the Proca field give the bits of the built-in models: 0 values differ in 24 cases (two boundaries, with and without dissipation, two floors of χ, usual and extreme numbers); the recorded list gives the bits of the functions called at each point |
+| E3 | (a) orders 3.98 and 3.98; (b) 3.06 and 3.82, the largest difference of φ 1.0 % at 65 points |
+| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: to be measured (`point_functions_speed`) |
+| E5 | `golden_runs` 18 of 18, nothing recorded anew; the emulated card's: before the merge into the release branch |
+| E6 | the guide's program: the same series and final state in every bit on the processor, one emulated card and two, and stopped on each and resumed on each |
+| E7 | each refusal has a test and names the piece |
+| E8 | 49 lines; a test compares the guide's text with the file |
+| E9 | a comparison gives a mask, which `if` does not take |
+| E10 | after the join with the matter equations |
+| E11 | layers and build time: after the join with the matter equations |
+
+Found by the tests on the way: the place `x` given to a user's `Matter` was counted from the middle of its box (repaired apart, on `fix/matter-place-0.17`); a `MatterEntry`'s
+table counted as present in files that do not have it; the first version of the test on cards compared fields that were not numbers any more, and says now how many are finite.
+
+### What E4 compares on real cards (written on 28 December, before any of these measurements)
+
+The test is `point_functions_speed`: a step with the built-in model and one with its copy written as an extension, in turns, medians, 65³ and 129³, on the RTX 4090 and the RX 9070 XT.
+
+- **Solitonic scalar field.** Built-in model and copy, with 10 fields each, are both printed in one text with the spacetime's equations. The measurement of commit ed92efb5 counts for E4.
+- **Proca field, commit ed92efb5.** Both have a text of their own before the spacetime's, so the ratio compares the copy with the same text of the built-in model. It says nothing about the kernels by hand.
+- **Proca field, after the join with `rebuild/equations-matter-0.17`.** The built-in model keeps its kernels by hand on cards; the text of its own stays for models of extensions with more than 10 fields. The ratio then compares the copy with the kernels by hand. This is the measurement that counts for E4, on both cards.
+
+The criterion stays 0.98. A miss is recorded here and left to the Author, and nothing on the card's side is changed to make the Proca copy faster. The time of the first step, which compiles the kernels, is written down as information.
