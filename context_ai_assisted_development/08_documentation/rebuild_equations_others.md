@@ -110,7 +110,7 @@ for the test field round a Kerr hole and until O5 is measured.
 | O4 | Processor: Z4c with Maxwell at least 1.25 times faster | two measurements beside other work: 1.49 and 1.29. With cleaning 1.2 to 1.7, scalar 1.9 to 2.4, complex scalar 1.8 to 2.6, Proca 1.9 to 2.2 | **met** |
 | O5 | Real cards: at least 1.00 | RX 9070 XT below: 1.10 to 1.15 (Proca with its first text, see below); RTX 4090 not measured yet | **met** on AMD but for Proca's new text, open on NVIDIA |
 | O6 | Compilation, at most 1.25 times | RX 9070 XT below: Maxwell 1.08, with cleaning 1.20, complex scalar 1.25, **Proca 2.09**: missed with its first text. The scalar was not run | met but for Proca |
-| O7 | The build of the solver, at most 10 % longer | @O7@ | @O7V@ |
+| O7 | The build of the solver, at most 10 % longer | compiler's processor seconds for `roemer-core`, in turns: 179.4, 185.7, 196.5 before and 187.8, 190.4, 192.3 after; the medians differ by 2.5 % | **met** |
 | O8 | A model of the user's own | its tests pass unchanged on the processor and on the emulated card | **met** |
 
 **RX 9070 XT** (28 December, commit 6ae07139, compiler's store off, `matter_speed`), ns a point and step, and the first step in seconds, which is nearly all compilation; 0 values differ in every row:
@@ -140,3 +140,6 @@ printed in one text. The other models keep theirs. On the laptop, with the versi
 | hipRTC 7.1.52801 | 57.9, 71.2 | 113.1, 100.0 | 66.8, 80.6 |
 
 So the second text takes 1.13 to 1.15 times as long as the functions by hand. The rule's measurement on the card is `AMD_COMGR_CACHE=0 cargo test --release -p roemer-gpu --lib --features hip,internals matter_speed -- --ignored --nocapture`; on the RTX 4090 `CUDA_CACHE_DISABLE=1`, with `--features internals`.
+
+**NVIDIA's compiler** (NVRTC for the RTX 4090, on the laptop beside other work, the text and the driver's machine code together, processor seconds, one round, Proca two): Maxwell 48.6 asked and 32.9 printed, with cleaning 62.4 and 43.3, scalar 40.4 and 32.7, complex scalar 49.3 and 53.1,
+Proca's second text 91.4 and 64.3, then 57.7 and 47.8. So at most 1.08 times, as far as such timings go.
