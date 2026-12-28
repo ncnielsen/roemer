@@ -163,7 +163,8 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 // rates of the matter's fields. chi_floor as in z4c_rhs_point.
 __device__ void matter_at_point(const double* __restrict__ u, long long npts, long long p, const long long* S, int ix, int iy, int iz, int n, int nm, double h, double chi_floor, double* x) {
 #define Q(f) ((long long)(f) * npts + p)
-    double chi = chi_floor > 0.0 && u[Q(CHI)] < chi_floor ? chi_floor : u[Q(CHI)];
+    const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR;
+    double chi = u[Q(CHI)] < floor ? floor : u[Q(CHI)];
     MatterPoint mp;
     for (int c = 0; c < 6; c++) mp.gamma[c] = u[Q(GT + c)] / chi;
     double mf[MATTER_NF_ARR];
@@ -201,8 +202,8 @@ __device__ void matter_at_point(const double* __restrict__ u, long long npts, lo
 
 // The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
 // equations as they are written once (numerical_relativity::spacetime::card), which the host appends. The options of the run are fixed in it.
-// chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
-// (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
+// chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its matter is given
+// (Z4cGrid::rhs_with_floor); 0: CHI_FLOOR.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta, double* rv_out, double chi_floor = 0.0);

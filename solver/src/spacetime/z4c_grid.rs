@@ -814,8 +814,8 @@ impl Z4cGrid {
         self.rhs_with_floor(params, eps_ko, None)
     }
 
-    /// [`Self::rhs`] with χ taken no smaller than `chi_floor`, also in the metric the matter is given. `None`: the spacetime
-    /// takes [`crate::spacetime::z4c::CHI_FLOOR`], and the matter χ as it is.
+    /// [`Self::rhs`] with χ taken no smaller than `chi_floor`, in the spacetime's equations and in the metric the matter is given. `None`:
+    /// [`crate::spacetime::z4c::CHI_FLOOR`].
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs_with_floor(&self, params: &Z4cParams, eps_ko: f64, chi_floor: Option<f64>) -> Vec<f64> {
         let st = self.stride;
@@ -825,15 +825,15 @@ impl Z4cGrid {
         let written = self.written;
         let asked = self.matter.as_deref().filter(|_| written.is_none());
         let options = Options::new(params, eps_ko, asked.is_some() || self.source.is_some(), st - F, written);
+        let floor = chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR);
         let numbers = Numbers {
             h: self.h,
             eps_ko,
             ko_shift_weight: params.ko_shift_weight,
-            chi_floor: chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR),
+            chi_floor: floor,
             kappa1: params.damping.kappa1,
             kappa2: params.damping.kappa2,
             eta: params.eta_or_default(),
-            matter_floor: chi_floor.unwrap_or(f64::NEG_INFINITY),
         };
         // The points are taken in tiles, columns along z: a tile's fields, with the points its stencils reach, are copied to an array
         // that holds the values of each field along z side by side. Few planes make small tiles (which copy more), so that every thread has some.
@@ -863,7 +863,7 @@ impl Z4cGrid {
                             if options.has_inputs() {
                                 for i in 0..count {
                                     let own = &mut out[(z0 + i) * st + F..(z0 + i + 1) * st];
-                                    let matter = self.matter_at(asked, ix, iy, z0 + i, chi_floor, own);
+                                    let matter = self.matter_at(asked, ix, iy, z0 + i, floor, own);
                                     for (g, v) in given.iter_mut().zip(Sources::numbers(&matter).iter().chain(own.iter())) {
                                         g[i] = *v;
                                     }
@@ -928,13 +928,13 @@ impl Z4cGrid {
 
     /// What `matter` sources at a point, with the source from outside; `out` gets the rates of its own fields, without the
     /// dissipation. The metric it sees takes χ no smaller than `chi_floor`.
-    fn matter_at(&self, model: Option<&dyn crate::spacetime::matter::Matter>, ix: usize, iy: usize, iz: usize, chi_floor: Option<f64>, out: &mut [f64]) -> Z4cMatter {
+    fn matter_at(&self, model: Option<&dyn crate::spacetime::matter::Matter>, ix: usize, iy: usize, iz: usize, chi_floor: f64, out: &mut [f64]) -> Z4cMatter {
         use crate::spacetime::matter::{MatterDerivs, MatterPoint};
         let mut matter = Z4cMatter::default();
         if let Some(m) = model {
             let (b, st) = (self.base(ix, iy, iz), self.stride);
             let u = &self.data[b..b + F];
-            let chi = chi_floor.map_or(u[Z_CHI], |f| at_least(u[Z_CHI], f));
+            let chi = at_least(u[Z_CHI], chi_floor);
             let d = |k: usize, f: usize| self.d1(ix, iy, iz, k, f);
             let mut dfields = [[0.0; 3]; MAX_MATTER_FIELDS];
             for (f, df) in dfields.iter_mut().take(st - F).enumerate() {

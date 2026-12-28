@@ -1,4 +1,5 @@
-//! A field beside a puncture where χ falls to 0 or below: which number is the first that is not finite. Measurements, no criteria.
+//! A field beside a puncture where χ falls to 0 or below: matter is given χ no smaller than the spacetime takes it. The test, and two measurements
+//! (`context_ai_assisted_development/08_documentation/matter_chi_floor.md`):
 //! `cargo test --release -p roemer-core --test scalar_field_beside_a_puncture -- --ignored --nocapture --test-threads 1`
 
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
@@ -15,7 +16,7 @@ mod written;
 const N: usize = 49;
 const H: f64 = 1.0 / 3.0;
 const HOLE: [f64; 3] = [0.05, 0.03, 0.02];
-const STEPS: usize = 24;
+const STEPS: usize = 48;
 const EPS: f64 = 0.1;
 
 fn models() -> Vec<(&'static str, Option<Arc<dyn Matter>>)> {
@@ -31,8 +32,8 @@ fn models() -> Vec<(&'static str, Option<Arc<dyn Matter>>)> {
     all
 }
 
-fn points() -> impl Iterator<Item = (usize, usize, usize)> {
-    (0..N).flat_map(|i| (0..N).flat_map(move |j| (0..N).map(move |k| (i, j, k))))
+fn points(n: usize) -> impl Iterator<Item = (usize, usize, usize)> {
+    (0..n).flat_map(move |i| (0..n).flat_map(move |j| (0..n).map(move |k| (i, j, k))))
 }
 
 fn from_hole(x: [f64; 3]) -> ([f64; 3], f64) {
@@ -41,10 +42,10 @@ fn from_hole(x: [f64; 3]) -> ([f64; 3], f64) {
 }
 
 /// A hole of mass 1 at rest, its lapse ψ⁻², and in the first field (with its gradient, where the model has it among its fields) a shell of this amplitude.
-fn start(m: &Option<Arc<dyn Matter>>, amplitude: f64) -> Z4cGrid {
+fn start(n: usize, m: &Option<Arc<dyn Matter>>, amplitude: f64) -> Z4cGrid {
     let mut g = match m {
-        None => Z4cGrid::new(N, H, Z4cBoundary::Sommerfeld),
-        Some(m) => Z4cGrid::new_with_matter(N, H, Z4cBoundary::Sommerfeld, m.clone()),
+        None => Z4cGrid::new(n, H, Z4cBoundary::Sommerfeld),
+        Some(m) => Z4cGrid::new_with_matter(n, H, Z4cBoundary::Sommerfeld, m.clone()),
     };
     g.fill_from_adm(|x| {
         let psi: f64 = 1.0 + 0.5 / from_hole(x).1;
@@ -56,18 +57,16 @@ fn start(m: &Option<Arc<dyn Matter>>, amplitude: f64) -> Z4cGrid {
         "scalar-field" => Some(2),
         _ => None,
     });
-    if let Some(m) = m {
-        // (E and B of Maxwell's field are left at 0: a shell in one component is no solution of its constraints)
-        if gradient.is_some() || m.field_names().len() == 2 {
-            for (i, j, k) in points() {
-                let (d, r) = from_hole(g.point(i, j, k));
-                let at = g.index(i, j, k) + Z4C_FIELDS;
-                let phi = amplitude * (-(r - 3.5) * (r - 3.5)).exp();
-                g.raw_mut()[at] = phi;
-                if let Some(o) = gradient {
-                    for a in 0..3 {
-                        g.raw_mut()[at + o + a] = -2.0 * (r - 3.5) * phi * d[a] / r;
-                    }
+    if m.is_some() {
+        // (of Maxwell's field that is E^x, of Proca's Φ: no solution of the constraints, which does not matter here)
+        for (i, j, k) in points(n) {
+            let (d, r) = from_hole(g.point(i, j, k));
+            let at = g.index(i, j, k) + Z4C_FIELDS;
+            let phi = amplitude * (-(r - 3.5) * (r - 3.5)).exp();
+            g.raw_mut()[at] = phi;
+            if let Some(o) = gradient {
+                for a in 0..3 {
+                    g.raw_mut()[at + o + a] = -2.0 * (r - 3.5) * phi * d[a] / r;
                 }
             }
         }
@@ -86,7 +85,7 @@ fn name(m: &Option<Arc<dyn Matter>>, f: usize) -> String {
 /// The first values that are not finite in `of`, by distance from the hole.
 fn not_finite(g: &Z4cGrid, m: &Option<Arc<dyn Matter>>, of: &[f64]) -> (usize, String, Option<(usize, usize, usize)>) {
     let st = Z4C_FIELDS + m.as_ref().map_or(0, |m| m.field_names().len());
-    let bad: Vec<_> = points().filter(|p| of[g.index(p.0, p.1, p.2)..][..st].iter().any(|v| !v.is_finite())).collect();
+    let bad: Vec<_> = points(g.n()).filter(|p| of[g.index(p.0, p.1, p.2)..][..st].iter().any(|v| !v.is_finite())).collect();
     let first = bad.iter().copied().min_by(|a, b| from_hole(g.point(a.0, a.1, a.2)).1.total_cmp(&from_hole(g.point(b.0, b.1, b.2)).1));
     let names = first.map_or(String::new(), |p| {
         let row = &of[g.index(p.0, p.1, p.2)..][..st];
@@ -103,6 +102,33 @@ fn describe(g: &Z4cGrid, p: (usize, usize, usize)) -> String {
     format!("point {p:?} at {:?}: chi {chi:e}, alpha {:e}, gt {:?}, det of gamma = gt/chi {det:e}, its root {:e}", g.point(p.0, p.1, p.2), u[Z_ALPHA], &u[Z_GT..Z_GT + 6], det.sqrt())
 }
 
+/// The first numbers of each point, those of the spacetime.
+fn spacetime(g: &Z4cGrid) -> Vec<u64> {
+    points(g.n()).flat_map(|p| g.raw()[g.index(p.0, p.1, p.2)..][..Z4C_FIELDS].iter().map(|v| v.to_bits())).collect()
+}
+
+#[test]
+fn a_field_stays_finite_where_chi_falls_below_zero() {
+    let n = 25;
+    let mut vacuum = None;
+    let mut lowest = f64::INFINITY;
+    for (what, m) in models() {
+        for amplitude in [0.0, 1e-3] {
+            let mut g = start(n, &m, amplitude);
+            for _ in 0..4 {
+                g.step_rk4(0.25 * H, &Z4cParams::default(), EPS);
+                lowest = lowest.min(g.chi_floor().smallest);
+            }
+            assert!(g.raw().iter().all(|v| v.is_finite()), "{what}, amplitude {amplitude}");
+            if amplitude == 0.0 {
+                let now = spacetime(&g);
+                assert!(*vacuum.get_or_insert(now.clone()) == now, "{what}: the spacetime of a field that is 0 is not vacuum's");
+            }
+        }
+    }
+    assert!(lowest < 0.0, "chi stayed at {lowest}: the test has lost its case");
+}
+
 /// One step as `step_rk4` does it, and after each right-hand side what is not finite in it.
 #[test]
 #[ignore = "a measurement"]
@@ -110,7 +136,7 @@ fn which_number_is_the_first() {
     let (dt, p) = (0.25 * H, Z4cParams::default());
     for (what, m) in models() {
         for amplitude in [0.0, 1e-3] {
-            let mut g = start(&m, amplitude);
+            let mut g = start(N, &m, amplitude);
             println!("== {what}, amplitude {amplitude}: {N}³, h {H}, hole {HOLE:?}, dt {dt}");
             let (mut seen, mut low, mut lowest) = (false, None, f64::INFINITY);
             for step in 1..=STEPS {
@@ -119,8 +145,8 @@ fn which_number_is_the_first() {
                 let mut sum = vec![0.0; y.len()];
                 let mut stage = g.clone();
                 for (s, (w, ahead)) in [(1.0, 0.5), (2.0, 0.5), (2.0, 1.0), (1.0, 0.0)].into_iter().enumerate() {
-                    let below = points().filter(|p| stage.raw()[stage.index(p.0, p.1, p.2) + Z_CHI] <= 0.0).collect::<Vec<_>>();
-                    lowest = points().map(|p| stage.raw()[stage.index(p.0, p.1, p.2) + Z_CHI]).fold(lowest, f64::min);
+                    let below = points(N).filter(|p| stage.raw()[stage.index(p.0, p.1, p.2) + Z_CHI] <= 0.0).collect::<Vec<_>>();
+                    lowest = points(N).map(|p| stage.raw()[stage.index(p.0, p.1, p.2) + Z_CHI]).fold(lowest, f64::min);
                     if let (None, Some(b)) = (low, below.first()) {
                         low = Some((step, s + 1));
                         println!("   chi <= 0 first in the state of step {step}, stage {}: {} points; {}", s + 1, below.len(), describe(&stage, *b));
@@ -165,8 +191,10 @@ fn at_the_resolution_of_the_guide() {
     // cells per mass, and the hole's place in cells of the finest box
     let half = [0.5; 3];
     let (small, other) = ([0.15, 0.09, 0.06], [0.3, 0.2, 0.4]);
-    for (cells, place) in [(10.0, half), (10.0, small), (10.0, other), (16.0, half), (16.0, small), (20.0, half), (20.0, small)] {
-        for (what, m) in models().into_iter().filter(|m| ["vacuum", "Maxwell", "complex scalar field"].contains(&m.0)) {
+    let mut failed = 0;
+    for (cells, place) in [(10.0, half), (10.0, small), (10.0, other), (16.0, half), (16.0, small)] {
+        let mut vacuum = None;
+        for (what, m) in models() {
             let (n, finest) = (25, 1.0 / cells);
             let hole = place.map(|c| c * finest);
             let grids = (0..3).map(|l| {
@@ -198,8 +226,12 @@ fn at_the_resolution_of_the_guide() {
                     break;
                 }
             }
-            println!("{cells} cells per mass, hole {place:?} cells off a point, {what}: smallest chi after a step {lowest:e} at t = {when}; {}",
+            let now: Vec<u64> = r.levels.iter().flatten().flat_map(|b| spacetime(&b.grid)).collect();
+            let differ = vacuum.get_or_insert(now.clone()).iter().zip(&now).filter(|(a, b)| a != b).count();
+            failed += (stopped.is_some() || differ > 0) as usize;
+            println!("{differ} values of the spacetime differ from vacuum's; {cells} cells per mass, hole {place:?} cells off a point, {what}: smallest chi after a step {lowest:e} at t = {when}; {}",
                 stopped.map_or("finite to t = 4".to_string(), |(t, n)| format!("{n} VALUES NOT FINITE at t = {t}")));
         }
     }
+    assert_eq!(failed, 0);
 }
