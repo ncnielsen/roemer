@@ -184,10 +184,10 @@ leaves, no place and no time in `Near` for now.
 
 | | Result |
 |---|---|
-| E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: below |
+| E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: below; RX 9070 XT: 0 differ on one card |
 | E2 | the copies of the solitonic scalar and of the Proca field give the bits of the built-in models: 0 values differ in 24 cases (two boundaries, with and without dissipation, two floors of χ, usual and extreme numbers); the recorded list gives the bits of the functions called at each point |
 | E3 | (a) orders 3.98 and 3.98; (b) 3.06 and 3.82, the largest difference of φ 1.0 % at 65 points |
-| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below |
+| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below; RX 9070 XT: met by the solitonic field, **missed by Proca** |
 | E5 | `golden_runs` 18 of 18, nothing recorded anew; the emulated card's: before the merge into the release branch |
 | E6 | the guide's program: the same series and final state in every bit on the processor, one emulated card and two, and stopped on each and resumed on each |
 | E7 | each refusal has a test and names the piece |
@@ -224,3 +224,18 @@ RX 9070 XT, commit ed92efb5, 28 December:
 
 0 of 184 million values differ between built-in model and copy. `point_functions_give` (E1): 0 differ for the five models: one card, slabs, and blocks on one card. Blocks on 2 and 4 cards were skipped there: runs on several
 AMD cards are not available, so they are tested on the emulated card and on NVIDIA cards only.
+
+RX 9070 XT, commit 8ba88424 (after the join), 28 December. The built-in Proca field uses its kernels by hand; this is the measurement of Proca that counts:
+
+| | built in, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 81.68 | 81.67 | 1.000, met | 17.2 s, 17.1 s |
+| solitonic, 129³ | 73.06 | 73.17 | 0.999, met | 17.3 s, 17.3 s |
+| Proca, 65³ | 116.64 | 131.58 | **0.886, missed** | 14.2 s, 16.8 s |
+| Proca, 129³ | 108.46 | 127.63 | **0.850, missed** | 14.8 s, 17.0 s |
+
+0 of 184 million values differ. So on this card E4 is met by the model with 10 fields and missed by the one with 22. The RTX 4090 is not measured yet. The decision is the Author's, and nothing is changed before it.
+
+**The alternative, from a measurement that exists** (`rebuild_equations_others.md`, first text of Proca; no new run): with an extension model's equations in one text with the spacetime's, whatever its number of fields, the built-in Proca field took 103.03 and 94.93 ns
+a point and step on the RX 9070 XT, 1.135 and 1.144 times as fast as the kernels by hand, but its first step took 30.2 and 29.2 s instead of 14.4 and 14.6. That was the built-in field's list, not the copy's; the copy does the same physics in one list too, so about the same is expected, not measured.
+The compilation is paid at the first step of each run for which the card's driver has not kept the kernels.
