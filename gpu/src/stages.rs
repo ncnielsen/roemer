@@ -57,10 +57,10 @@ impl Stages {
         Self { ctx: ctx.clone(), source: source.into(), matter: matter_of(source), compiled: Default::default() }
     }
 
-    /// The same with the text that AMD's compiler is given.
+    /// The same with the text that AMD's compiler is given; `None` on an NVIDIA card, which never gets that text and has no definition of its macros.
     #[cfg(test)]
-    pub fn in_pieces(&self) -> Self {
-        Self::new(&self.ctx, &format!("#define IN_PIECES\n{}", self.source))
+    pub fn in_pieces(&self) -> Option<Self> {
+        cfg!(any(feature = "hip", feature = "emulate")).then(|| Self::new(&self.ctx, &format!("#define IN_PIECES\n{}", self.source)))
     }
 
     /// Bytes of stack per thread of each kernel compiled so far, as the driver says.

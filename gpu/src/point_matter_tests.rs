@@ -74,9 +74,12 @@ fn point_functions_give_the_bits_of_the_processor_everywhere() {
         let mut cpu = start.clone();
         cpu.step_rk4(dt, &p, eps);
         let mut card = GpuZ4c::for_grid(&start, Storage::Rk4).unwrap();
-        let mut pieces = card.sibling(n, h, start.raw(), Storage::Rk4).unwrap();
-        pieces.stages = card.stages.in_pieces();
-        for (what, card) in [("one card", &mut card), ("one card, in pieces", &mut pieces)] {
+        let mut pieces = card.stages.in_pieces().map(|stages| {
+            let mut pieces = card.sibling(n, h, start.raw(), Storage::Rk4).unwrap();
+            pieces.stages = stages;
+            pieces
+        });
+        for (what, card) in [("one card", &mut card)].into_iter().chain(pieces.as_mut().map(|p| ("one card, in pieces", p))) {
             card.set_radpower(start.radpower()).unwrap();
             card.step_rk4(dt, &p, eps).unwrap();
             card.download_state(&mut out).unwrap();

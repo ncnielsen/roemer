@@ -109,9 +109,12 @@ pub(crate) fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, asked: Option<&dyn 
         None => GpuZ4c::for_grid(&cpu, Storage::Rk4).unwrap(),
         Some(m) => GpuZ4c::with_matter(n, h, &data[0].1, Storage::Rk4, m).unwrap(),
     };
-    let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
-    pieces.stages = card.stages.in_pieces();
-    let mut cards = [("", &mut card), (", in pieces", &mut pieces)];
+    let mut pieces = card.stages.in_pieces().map(|stages| {
+        let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
+        pieces.stages = stages;
+        pieces
+    });
+    let mut cards: Vec<_> = [("", &mut card)].into_iter().chain(pieces.as_mut().map(|p| (", in pieces", p))).collect();
     let of = cpu.matter().map_or("vacuum".to_string(), |m| m.name().to_string());
     let mut sum = (0, 0);
     let mut add = |what: String, a: &[f64], b: &[f64]| {
@@ -340,4 +343,46 @@ fn matter_speed() {
     measure(Maxwell);
     measure(MaxwellCleaning::new(0.1));
     measure(ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
+}
+
+/// Every macro of a program is defined for the compiler that reads it: none is left after the preprocessor, with what NVIDIA's defines and with what
+/// AMD's does. (The emulated card's compiler takes a branch of its own, so it does not see that one is missing for the others.)
+#[cfg(feature = "emulate")]
+#[test]
+fn every_macro_is_defined_for_both_compilers() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let left = |source: &str, compiler: &str| -> Vec<String> {
+        let mut run = Command::new("g++").args(["-E", "-P", "-x", "c++", "-w", "-", compiler]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut input = run.stdin.take().unwrap();
+        let text = source.to_string();
+        let writer = std::thread::spawn(move || input.write_all(text.as_bytes()).unwrap());
+        let out = run.wait_with_output().unwrap();
+        writer.join().unwrap();
+        assert!(out.status.success());
+        let out = String::from_utf8(out.stdout).unwrap();
+        let words: std::collections::HashSet<&str> = out.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
+        let defined = source.lines().filter_map(|l| l.trim_start().strip_prefix("#define "));
+        let names = defined.map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap());
+        names.filter(|n| words.contains(n)).map(String::from).collect()
+    };
+    let (nvidia, amd) = ("-D__CUDACC_RTC__", "-D__HIPRTC__");
+    let p = Z4cParams::default();
+    let models: [(&str, Option<Arc<dyn Matter>>); 5] = [
+        ("vacuum", None),
+        ("Maxwell", Some(Arc::new(Maxwell))),
+        ("Proca", Some(Arc::new(ProcaField::new(0.4, 1.0)))),
+        ("a list with 10 fields", Some(Arc::new(crate::point_matter_tests::models::Solitonic { sigma0: 0.2 }))),
+        ("a list with 22 fields", Some(Arc::new(crate::point_matter_tests::models::Proca { mu: 0.4, kappa: 1.0 }))),
+    ];
+    for (what, m) in models {
+        let nf = Z4C_FIELDS + m.as_ref().map_or(0, |m| m.field_names().len());
+        let grid = m.map_or_else(|| Z4cGrid::new(9, 0.3, Z4cBoundary::Sommerfeld), |m| Z4cGrid::new_with_matter(9, 0.3, Z4cBoundary::Sommerfeld, m));
+        let program = stages::program(&crate::grid_source(&grid).unwrap(), "z4c_rk4_interior", &p, 0.1, nf);
+        for compiler in [nvidia, amd] {
+            assert_eq!(left(&program, compiler), [""; 0], "{what}, {compiler}");
+        }
+        // the check sees a missing one: the text in pieces is AMD's alone
+        assert!(left(&format!("#define IN_PIECES\n{program}"), nvidia).contains(&"PIECE".to_string()), "{what}");
+    }
 }
