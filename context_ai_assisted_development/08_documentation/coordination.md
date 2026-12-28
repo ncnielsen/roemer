@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-28 23:20  laptop  main  D154: what a small release tests, in force from 0.17.1 (distribution_plan.md): texts only, one separate part, or something shared; larger releases run everything. To do before 0.17.1: the comparison of the card programs of two commits as a command (from gpu/src/kernel_programs_tests.rs); the choice of whole runs exists (NR_REGRESSION_CASES).
 2026-12-28 23:04  laptop  main  D143 decided by the Author: the folders of roemer-core stay by subject. For 0.18: shorten the list of 37 known uses of an upper layer.
 2026-12-28 23:00  laptop  main  PyPI: the old project numerical-relativity is archived by the Author (checked 23:00); roemer 0.17.0 is the package. The published program installs from crates.io and runs the guide's first run file; a run file of format 3 is refused with the name of 0.16.
 2026-12-28 22:57  laptop  main  0.17.0 IS RELEASED, 28 December 22:55 (tag v0.17.0 = d9e78ffe): crates.io, PyPI (only roemer), GitHub, guide and website; one missed criterion on record (D153). The FUKA hole at 0.006 goes on on the RTX 4090 since 22:56 from its state at t = 53.76, about 7 hours: PLEASE LEAVE THE CARD TO IT. The processor of iconia is free for the Toolkit run. Afterwards on the card: night28k, night28l, card017.sh 10b0a1e7 sets.
