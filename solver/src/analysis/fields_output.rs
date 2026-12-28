@@ -18,10 +18,8 @@
 //! two series in the run's main output (`<series>`: t, blocks; `<series>_blocks`: one row per block), which are
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
-use crate::run::registry::{keys::Keys, table as rows};
 use super::sampler::{Cut, Place};
 use crate::run::output::RunOutput;
-use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::path::{Path, PathBuf};
@@ -78,7 +76,7 @@ pub const PHYSICS_FIELDS: [(&str, &str); 2] = [("nu_E", "the M1 transport ([neut
 /// The fields that need the magnetic field (`[fluid.magnetic]`).
 pub const MAGNETIC_FIELDS: [&str; 3] = ["B", "b2", "divB"];
 
-fn field_info(name: &str) -> Option<(usize, bool)> {
+pub(crate) fn field_info(name: &str) -> Option<(usize, bool)> {
     FIELDS.iter().find(|f| f.0 == name).map(|f| (f.1, f.2))
 }
 
@@ -90,7 +88,7 @@ fn components_of(name: &str) -> usize {
 /// The columns of the `<series>_blocks` series.
 pub const BLOCK_COLUMNS: [&str; 10] = ["output", "level", "box", "x0", "y0", "z0", "dx", "nx", "ny", "nz"];
 
-/// The keys of one `fields` observer.
+/// The keys of one `fields` observer (read by `run::observers`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FieldsSpec {
     pub fields: Vec<String>,
@@ -106,60 +104,6 @@ pub struct FieldsSpec {
 }
 
 impl FieldsSpec {
-    /// Parse the observer's keys for a run of `n_levels` levels (`star`: a fluid run, which adds `rho` to the
-    /// default fields and allows the fluid's).
-    pub fn parse(o: &ObserveSpec, n_levels: usize, star: bool) -> Result<Self, String> {
-        let default: &[&str] = if star { &["alpha", "chi", "K", "H", "rho"] } else { &["alpha", "chi", "K", "H"] };
-        Self::parse_with(o, n_levels, default, &|f| match field_info(f) {
-            None => Err(format!("fields observer: unknown field '{f}' (one of {})", FIELDS.iter().map(|f| f.0).collect::<Vec<_>>().join(", "))),
-            Some((_, true)) if !star => Err(format!("fields observer: '{f}' needs a fluid (initial_data kind = \"tov\")")),
-            _ => Ok(()),
-        })
-    }
-
-    /// [`FieldsSpec::parse`] for a system with its own fields: `default` without the key `fields`, `known` refuses a
-    /// name.
-    pub(crate) fn parse_with(o: &ObserveSpec, n_levels: usize, default: &[&str], known: &dyn Fn(&str) -> Result<(), String>) -> Result<Self, String> {
-        let t: toml::Table = o.keys.clone().into_iter().collect();
-        let t = Keys::read(&t, "", rows::FIELDS).map_err(|e| format!("fields observer: {e}"))?;
-        let fields: Vec<String> = t.words("fields").unwrap_or(default.to_vec()).into_iter().map(String::from).collect();
-        if fields.is_empty() {
-            return Err("fields observer: the list of fields is empty".into());
-        }
-        for (i, f) in fields.iter().enumerate() {
-            known(f)?;
-            if fields[..i].contains(f) {
-                return Err(format!("fields observer: '{f}' is listed twice"));
-            }
-        }
-        let levels = match o.keys.get("levels") {
-            None => (0..n_levels).collect(),
-            Some(toml::Value::Array(a)) => {
-                let mut v = Vec::new();
-                for x in a {
-                    match x.as_integer() {
-                        Some(l) if l >= 1 && (l as usize) <= n_levels => v.push(l as usize - 1),
-                        _ => return Err(format!("fields observer: levels must be \"all\" or a list of levels 1 to {n_levels}")),
-                    }
-                }
-                v.sort();
-                v.dedup();
-                if v.is_empty() {
-                    return Err("fields observer: the list of levels is empty".into());
-                }
-                v
-            }
-            Some(_) => (0..n_levels).collect(),
-        };
-        let normal = t.opt_word("plane").and_then(|p| ["yz", "xz", "xy"].iter().position(|n| *n == p));
-        let at = t.opt_num("plane_at");
-        if at.is_some() && normal.is_none() {
-            return Err("fields observer: plane_at needs plane".into());
-        }
-        let (stride, bytes) = (t.int("stride"), if t.word("precision") == "single" { 4 } else { 8 });
-        Ok(Self { fields, levels, stride, bytes, plane: normal.map(|a| (a, at)) })
-    }
-
     /// Values per point (vectors count three).
     pub fn components(&self) -> usize {
         self.fields.iter().map(|f| components_of(f)).sum()
@@ -200,10 +144,6 @@ pub struct FieldsObserver {
 }
 
 impl FieldsObserver {
-    pub fn new(o: &ObserveSpec, series: &str, run_name: &str, out_dir: &Path, n_levels: usize, star: bool, centre: [f64; 3]) -> Result<Self, String> {
-        Ok(Self::with_spec(FieldsSpec::parse(o, n_levels, star)?, series, run_name, out_dir, centre))
-    }
-
     /// The observer with keys already read.
     pub(crate) fn with_spec(spec: FieldsSpec, series: &str, run_name: &str, out_dir: &Path, centre: [f64; 3]) -> Self {
         Self { spec, series: series.to_string(), stem: format!("{run_name}_{series}"), out_dir: out_dir.to_path_buf(), centre }
@@ -831,7 +771,7 @@ precision = "single"
     /// The disk estimate: points kept per box, components, bytes and outputs.
     #[test]
     fn disk_estimate_counts_points_fields_and_outputs() {
-        let o = ObserveSpec { kind: "fields".into(), name: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
+        let o = crate::run::runfile::ObserveSpec { kind: "fields".into(), name: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
         let spec = FieldsSpec::parse(&o, 2, false).unwrap();
         let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
         assert_eq!(n, 21);
