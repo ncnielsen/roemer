@@ -1,4 +1,4 @@
-//! The printed kernels of the Weyl fields against the processor and against the kernels by hand that they replace.
+//! The printed kernels of the Weyl fields against the processor and against the kernels by hand that they replace (with the floor of χ, which came later).
 
 use super::*;
 use crate::printed_equations_tests::{different, fields, Random};
@@ -121,7 +121,7 @@ fn weyl_speed() {
 
 const BY_HAND: &str = r#"
 __device__ void k_physical_point(const double* __restrict__ u, double* __restrict__ kp, long long npl, long long p) {
-    double chi = u[CHI * npl + p];
+    double chi = u[CHI * npl + p] < 1e-6 ? 1e-6 : u[CHI * npl + p];
     double ktr = u[KHAT * npl + p] + 2.0 * u[THETA * npl + p];
     for (int c = 0; c < 6; c++)
         kp[c * npl + p] = u[(AT + c) * npl + p] / chi + u[(GT + c) * npl + p] / chi * ktr / 3.0;
@@ -284,7 +284,7 @@ __device__ void weyl_eb(const double* gamma, const double (*dgamma)[6], const do
 __device__ void weyl_point(const double* __restrict__ u, const double* __restrict__ kp, long long npl, long long pl,
                            const long long* S, double h, double* out) {
 #define Q(f) ((long long)(f) * npl + pl)
-    double chi = u[Q(CHI)];
+    double chi = u[Q(CHI)] < 1e-6 ? 1e-6 : u[Q(CHI)];
     double gt[6], gam[3];
     for (int c = 0; c < 6; c++) gt[c] = u[Q(GT + c)];
     for (int i = 0; i < 3; i++) gam[i] = u[Q(GAM + i)];
