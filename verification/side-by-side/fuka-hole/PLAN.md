@@ -173,3 +173,5 @@ The break lies between t = 9.2 and 12.3; the progress line prints a least lapse 
 **What this costs the comparison:** B2 has a limit of the lapse at the centre, ours has none. If B2's outcome differs from R1's, this difference is on the list of suspects; the plan is then a run of ours with the same limit, which needs a change of the program and is the coordination's to decide.
 
 **B2 passes the place,** 28 December: all values of the metric's line output are finite at t = 12.3 and 15.4, where B1 and D1 were not. The lapse at the centre lies on its limit, 10⁻⁴, at t = 12.3. That fits the inference that the break comes from a lapse of exactly 0; the term itself has not been looked for.
+
+**B2's saved state is good, 28 December, 10:05.** Written at t = 38.6. All its physical fields are finite; 122 book-keeping entries that this run never uses are not (unused centres of the regridding, two estimates of the surfaces), and `tools/saved.py` now counts those apart. A second run started from it gives at t = 39.94 the same metric, lapse and shift on both axes as B2, to every printed digit, and the same horizon.
