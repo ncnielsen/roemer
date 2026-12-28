@@ -81,7 +81,7 @@ A run without waves does not compile that one.
 The stage (11.5 and 7.4 s) is from [`rebuild_equations_card.md`](rebuild_equations_card.md); that of slabs is taken to be the same. The shortest stage of another formulation (6.5 s, NVIDIA) gives 1.06; matter has longer ones, whose ratios are nearer to 1. Several cards: their programs never held these kernels.
 
 **On the RX 9070 XT's own computer** (hipRTC, its store switched off, three times the same) the program that every run needs took 0.81 s before and takes 0.42 s now; the Weyl program takes 1.34 s more once waves are asked for. O6 asks about the whole start, that is with the stage of the step, which is the same
-before and after: with S seconds for it the ratio is (0.42 + S + 1.34)/(0.81 + S), at most 1.25 if S is 3.0 or more. S has not been measured on that computer; the laptop, with 11.5 s for the stage, gives the 1.13 of the table. It is the time of `z4c_rk4_interior_vacuum` in the output of
+before and after: with S seconds for it the ratio is (0.42 + S + 1.34)/(0.81 + S), at most 1.25 if S is 3.0 or more. S = 10.8 s there, so the ratio is 1.08 and O6 is **met**. S is the time of `z4c_rk4_interior_vacuum` in the output of
 `AMD_COMGR_CACHE=0 NR_REQUIRE_HIPRTC=1 cargo test --release -p roemer-gpu --features hip --lib kernel_programs_compile_for_amd -- --nocapture`.
 
 O5 is measured by `cargo test --release -p roemer-gpu --lib --features internals weyl_speed -- --ignored --nocapture` (`--features hip,internals` on an AMD card), with nothing else on the card and the compilers' stores on disk switched off (`CUDA_CACHE_DISABLE=1`, `AMD_COMGR_CACHE=0`). By S2 the commit for the card is
@@ -100,4 +100,43 @@ a built-in model and changes something does not say so, and so is asked. A stres
 **On a card** the first line of the kernels' source names the model and its parameters as bit patterns; the program of a stage reads it and prints the model with the spacetime. So the name goes where the text goes: to every card and to the other computer. The functions by hand still stand in the source,
 for the test field round a Kerr hole and until O5 is measured.
 
-**Results** are entered here as they come. On the processor 0 of 7,959,380 values differ from the functions before (O1), and on the emulated card 0 of 538,000 from the processor (O2), with both texts. O5 is measured by `matter_speed`.
+**Results.**
+
+| | | Result | |
+|---|---|---|---|
+| O1 | Same results on the processor | 0 of 7,959,380 values differ from the functions before (nine sets of a model and its parameters, five of the spacetime's options), 7,594,592 of them finite and not zero | **met** |
+| O2 | Same results on the card | emulated card against the processor, with both texts: 0 of 538,000 differ; vacuum and Maxwell with four sets of options: 0 of 1,137,024 | **met** |
+| O3 | The recorded results | `golden_runs` 18, `golden_gpu` 23, `golden_cards` 30 and `run_files_on_both_devices` 6 tests pass; nothing recorded anew | **met** |
+| O4 | Processor: Z4c with Maxwell at least 1.25 times faster | two measurements beside other work: 1.49 and 1.29. With cleaning 1.2 to 1.7, scalar 1.9 to 2.4, complex scalar 1.8 to 2.6, Proca 1.9 to 2.2 | **met** |
+| O5 | Real cards: at least 1.00 | RX 9070 XT below: 1.10 to 1.15 (Proca with its first text, see below); RTX 4090 not measured yet | **met** on AMD but for Proca's new text, open on NVIDIA |
+| O6 | Compilation, at most 1.25 times | RX 9070 XT below: Maxwell 1.08, with cleaning 1.20, complex scalar 1.25, **Proca 2.09**: missed with its first text. The scalar was not run | met but for Proca |
+| O7 | The build of the solver, at most 10 % longer | @O7@ | @O7V@ |
+| O8 | A model of the user's own | its tests pass unchanged on the processor and on the emulated card | **met** |
+
+**RX 9070 XT** (28 December, commit 6ae07139, compiler's store off, `matter_speed`), ns a point and step, and the first step in seconds, which is nearly all compilation; 0 values differ in every row:
+
+| Model | Points | Asked at each point | Printed | Ratio | First step: asked | printed | ratio |
+|---|---|---|---|---|---|---|---|
+| Maxwell | 65³ | 83.96 | 76.44 | 1.098 | 13.36 | 14.40 | 1.08 |
+| | 129³ | 76.80 | 68.11 | 1.128 | 13.64 | 14.58 | 1.07 |
+| Maxwell with cleaning | 65³ | 88.80 | 79.44 | 1.118 | 14.08 | 16.84 | 1.20 |
+| | 129³ | 81.51 | 71.18 | 1.145 | 14.35 | 16.81 | 1.17 |
+| Complex scalar | 65³ | 90.16 | 81.76 | 1.103 | 13.86 | 17.31 | 1.249 |
+| | 129³ | 82.60 | 73.17 | 1.129 | 14.13 | 17.54 | 1.241 |
+| Proca, first text | 65³ | 116.97 | 103.03 | 1.135 | 14.40 | 30.16 | 2.09 |
+| | 129³ | 108.60 | 94.93 | 1.144 | 14.55 | 29.20 | 2.01 |
+
+The complex scalar meets O6 barely.
+
+**Rule for a second measurement of Proca** (written on 28 December at 00:50, after the first on the RX 9070 XT, where its first step took 30.2 s instead of 14.4, and before any other text was tried on a card). Only the printed text may change, not the equations; at most two hours of work. The new text counts if O1 and O2 still
+give 0, and if on the RX 9070 XT, measured once, O6 (the whole start of a run against the start of this branch) is at most 1.25 and O5 at least 1.00 at 65³ and 129³, for every model whose text changed. Otherwise Proca keeps its functions by hand on both kinds of card. The NVIDIA card is then judged by the same O5 and O6.
+
+**The cause and the second text.** AMD's compiler spends the time on the machine code: Proca's 22 fields beside the spacetime's 22 in one run of statements keep up to 279 numbers at a time, and most of the time went to the usual path, not to the second copy. Proca's stress-energy and rates now
+stand in a text of their own before the spacetime's (`Written::apart_on_cards`), with every division one, so without a second copy; the spacetime's text takes them as it takes a user's model. The operations and their order are the same. Beside a stress-energy from outside, Proca is still
+printed in one text. The other models keep theirs. On the laptop, with the version of hipRTC that the card's computer has (7.1.52801), a stage of Proca takes, in processor seconds of two rounds beside other work:
+
+| Compiler | Asked at each point | First text | Second text |
+|---|---|---|---|
+| hipRTC 7.1.52801 | 57.9, 71.2 | 113.1, 100.0 | 66.8, 80.6 |
+
+So the second text takes 1.13 to 1.15 times as long as the functions by hand. The rule's measurement on the card is `AMD_COMGR_CACHE=0 cargo test --release -p roemer-gpu --lib --features hip,internals matter_speed -- --ignored --nocapture`; on the RTX 4090 `CUDA_CACHE_DISABLE=1`, with `--features internals`.

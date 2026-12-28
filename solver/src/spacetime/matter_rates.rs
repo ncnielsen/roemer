@@ -147,6 +147,12 @@ impl Written {
         }
     }
 
+    /// Whether a card computes it in a text of its own before the spacetime's: one text with both would need so many numbers at a time that
+    /// AMD's compiler takes twice as long.
+    pub fn apart_on_cards(&self) -> bool {
+        matches!(self, Self::ProcaField { .. })
+    }
+
     /// ρ, S_i, S_ij and S of the fields `f`.
     pub fn stress_energy<T: Real>(&self, f: &[T], p: &Point<T>) -> Sources<T> {
         match self {
