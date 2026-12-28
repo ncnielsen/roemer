@@ -103,3 +103,14 @@ A horizon's area cannot shrink. It shrinks on two levels alike (0.096 and 0.048)
 The place of the first bad value is not known: the outputs are 3 apart. The last good one has its extremes at the centre, where the lapse still falls. The program did not stop by itself; its progress lines showed a smallest lapse of 0.0000000 and nothing else. The state saved at t = 12.5 is broken too and is not used.
 **So E1 says nothing yet:** neither about the late rise of H nor about the shrinking hole of R3, which shows only at t = 60 to 74. That both programs have trouble with CCZ4 here does not show that it is the same trouble.
 **The speeds** measured after t = 9.2 (101 minutes and 6.5 minutes for 256 steps) belong to a broken run and may not hold for a sound one. Withdrawn: "14 M an hour alone" and the end that follows from it.
+
+## 10. Changed order, 28 December, 03:36, before these runs
+| | Run | Why |
+|---|---|---|
+| **D1** | E1 again, only to t = 12.3, with outputs every 0.384; nothing else changed; at most 3 hours | when and where the first value stops being finite; also whether something in the common set-up is at fault, which would spoil B1 |
+| **B1** | the Toolkit with its usual equations, BSSN (ML_BSSN), as in the comparison of the hole at rest; the same start fields, boxes, gauge and dissipation; to t = 399.4 | the question of section 1. It starts whatever D1 shows |
+| later | CCZ4 in the Toolkit to t = 100 | only after D1; a setting that has to change is written here before the run |
+
+B1 takes E1's place in section 6, with the same rules and the same g. BSSN does not damp the constraints as Z4c and CCZ4 do, so an outcome "ours" would leave open whether the equations or the program make the difference; that is then the next question, not an answer. A fine run (E2) is decided after B1.
+Every run is stopped at the first metric that is not finite, and every saved state is read through (`tools/run_toolkit.sh`, `tools/saved.py`). E1's saved state fails this check: 1310 of 1544 fields.
+The number of threads (12, 16 or 24) is chosen by timing 64 steps of B1 each; an end is given only from that.

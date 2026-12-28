@@ -1,5 +1,5 @@
 """Parameter files of the plan's runs in the Einstein Toolkit: make_runs.py FOLDER   (from ../../trumpet/tools/trial.par; ../PLAN.md, sections 3 and 4)
-write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps."""
+write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps. After E1 broke (section 10): D1.par is E1 to t = 12.3 with outputs every 0.384; B1.par is the same hole with the Toolkit's usual equations, ML_BSSN."""
 import os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__)); base = open(os.path.join(here, "../../trumpet/tools/trial.par")).read(); LEVELS = 9
@@ -10,14 +10,14 @@ def put(s, key, value):
     return s if n else s + f"{key} = {value}\n"
 
 
-def make(h0, half, points, end=None):
-    s = base.replace("ML_BSSN_Helper", "ML_CCZ4_Helper").replace("ML_BSSN", "ML_CCZ4")
+def make(h0, half, points, end=None, code="ML_CCZ4", dense=False):
+    s = base.replace("ML_BSSN", code)
     s = re.sub(r"(?m)^(IOHDF5|IOASCII|IOBasic|IO)::.*\n|^CarpetRegrid2::(num_levels_1|radius_1).*\n", "", s)
     for a in "xyz":
         s = put(put(put(s, f"CoordBase::{a}min", -half * h0), f"CoordBase::{a}max", half * h0), f"CoordBase::d{a}", h0)
     s = put(put(s, "Carpet::max_refinement_levels", LEVELS), "Carpet::prolongation_order_space", 5) + f"CarpetRegrid2::num_levels_1 = {LEVELS}\n"
     for l in range(1, LEVELS): s += f"CarpetRegrid2::radius_1[{l}] = {points * h0 / 2**l:.12g}\n"
-    for k, v in (("dampk1", 0.02), ("dampk2", 0.0), ("epsDiss", 0.1), ("evolveA", 0), ("evolveB", 0), ("harmonicN", 1), ("harmonicF", 2.0), ("shiftGammaCoeff", 0.75), ("betaDriver", 1.33333333333333)): s = put(s, f"ML_CCZ4::{k}", v)
+    for k, v in (*((("dampk1", 0.02), ("dampk2", 0.0)) if code == "ML_CCZ4" else ()), ("epsDiss", 0.1), ("evolveA", 0), ("evolveB", 0), ("harmonicN", 1), ("harmonicF", 2.0), ("shiftGammaCoeff", 0.75), ("betaDriver", 1.33333333333333)): s = put(s, f"{code}::{k}", v)
     fine = 2 ** (LEVELS - 1); every = round(3.072 / (h0 / 4) * fine)
     s += "IO::out_dir = $parfile\nIOHDF5::one_file_per_group = no\n"
     if end is None:
@@ -68,9 +68,13 @@ SphericalSurface::nphi[0] = 76
 SphericalSurface::nghoststheta[0] = 2
 SphericalSurface::nghostsphi[0] = 2
 '''
+    if dense:
+        s = re.sub(r"(?m)^(IOHDF5::out|IOASCII::out[01]D|AHFinderDirect::find)_every = .*$", lambda m: f"{m[1]}_every = 64", s); s = put(put(s, "IOBasic::outInfo_every", 16), "IOHDF5::checkpoint", "no").replace("levels={5 7}", "levels={6 7 8}")
+    elif code == "ML_BSSN":
+        s = put(put(s, "IO::checkpoint_every_walltime_hours", 2), "IO::checkpoint_keep", 2)
     return s
 
 
 if __name__ == "__main__":
-    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4)}.items():
+    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN")}.items():
         open(os.path.join(sys.argv[1], n + ".par"), "w").write(t)
