@@ -17,6 +17,9 @@ pub(crate) const NAMES: [&str; 7] =
 /// So begins the line of a source that names its matter model ([`crate::matter_source`]).
 pub(crate) const MATTER: &str = "#define MATTER_WRITTEN ";
 
+/// So begins a program that is to have the text for AMD's compiler on another card, for the tests.
+const IN_PIECES: &str = "#define IN_PIECES\n";
+
 /// The model that `source` names.
 fn matter_of(source: &str) -> Option<Written> {
     source.lines().find_map(|l| Written::from_line(l.strip_prefix(MATTER)?))
@@ -31,7 +34,9 @@ fn options(p: &Z4cParams, eps_ko: f64, nf: usize, matter: Option<Written>) -> Op
 
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
-    let point = PointFunction::new(&options(p, eps_ko, nf, matter_of(source)));
+    // (AMD's text has every model in it; the tests ask for that text elsewhere with this first line)
+    let amd = cfg!(feature = "hip") || source.starts_with(IN_PIECES);
+    let point = PointFunction::new(&options(p, eps_ko, nf, matter_of(source)), amd);
     format!("#define Z4C_STAGES\n#define STAGE_{name}\n{source}\n{}", point.source)
 }
 
@@ -60,7 +65,7 @@ impl Stages {
     /// The same with the text that AMD's compiler is given; `None` on an NVIDIA card, which never gets that text and has no definition of its macros.
     #[cfg(test)]
     pub fn in_pieces(&self) -> Option<Self> {
-        cfg!(any(feature = "hip", feature = "emulate")).then(|| Self::new(&self.ctx, &format!("#define IN_PIECES\n{}", self.source)))
+        cfg!(any(feature = "hip", feature = "emulate")).then(|| Self::new(&self.ctx, &format!("{IN_PIECES}{}", self.source)))
     }
 
     /// Bytes of stack per thread of each kernel compiled so far, as the driver says.
