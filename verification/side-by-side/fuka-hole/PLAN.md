@@ -95,7 +95,7 @@ A horizon's area cannot shrink. It shrinks on two levels alike (0.096 and 0.048)
 | t | Lapse at the centre | M_irr | |
 |---|---|---|---|
 | 0 | 0.506 | 0.87823 | |
-| 3.1 | 0.0176 | 0.88201 | 0.88200 |
+| 3.1 | 0.0176 | 0.88201 | |
 | 6.1 | 0.0011 | 0.88602 | R3 has 0.88601 |
 | 9.2 | 0.000019 | 0.88645 | R3 has 0.88642 |
 | 12.3 | – | – | nothing finite on any level |
