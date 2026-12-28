@@ -106,6 +106,7 @@ impl Lines {
                     Node::Neg(a) => Node::Neg(to(a)),
                     Node::Sqrt(a) => Node::Sqrt(to(a)),
                     Node::Abs(a) => Node::Abs(to(a)),
+                    Node::Ln(a) => Node::Ln(to(a)),
                     Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
                     n => n,
                 }),
@@ -550,6 +551,7 @@ fn expression(l: &Lines, i: u32, name: &dyn Fn(u32) -> String, again: &str) -> S
             }
             Node::Sqrt(a) => format!("sqrt({})", name(a)),
             Node::Abs(a) => format!("fabs({})", name(a)),
+            Node::Ln(a) => format!("eos_ln({})", name(a)),
             Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
             Node::Const(_) | Node::Param(_) | Node::Neg(_) => unreachable!("written where it is used"),
         },

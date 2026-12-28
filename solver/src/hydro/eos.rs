@@ -70,36 +70,12 @@ pub const LENGTH_UNIT_CGS: f64 = GM_SUN_CGS / (C_CGS * C_CGS);
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const DENSITY_UNIT_CGS: f64 = M_SUN_CGS / (LENGTH_UNIT_CGS * LENGTH_UNIT_CGS * LENGTH_UNIT_CGS);
 
-/// ln 2 split in two (fdlibm): the high part has 32 significant bits, so k · LN2_HI is exact.
-const LN2_HI: f64 = 0.693_147_180_369_123_8;
-const LN2_LO: f64 = 1.908_214_929_270_587_7e-10;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub use crate::spacetime::real::ln;
+use crate::spacetime::real::{LN2_HI, LN2_LO};
 const INV_LN2: f64 = std::f64::consts::LOG2_E;
-const SQRT2: f64 = std::f64::consts::SQRT_2;
 /// The smallest positive normal double.
 const MIN_NORMAL: f64 = 2.225_073_858_507_201_4e-308;
-
-/// ln x for a positive normal x, with the operations of `eos_ln` in `gpu/src/eos.cu`.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn ln(x: f64) -> f64 {
-    let bits = x.to_bits();
-    let mut e = ((bits >> 52) & 0x7ff) as i64 - 1023;
-    let mut m = f64::from_bits((bits & 0x000f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000);
-    if m > SQRT2 {
-        m *= 0.5;
-        e += 1;
-    }
-    // ln m = 2 atanh s = 2 (s + s³/3 + s⁵/5 + …), s = (m − 1)/(m + 1), |s| ≤ 0.172: to s²⁵ the rest is below 10⁻¹⁹
-    let s = (m - 1.0) / (m + 1.0);
-    let t = s * s;
-    let mut poly = 1.0 / 25.0;
-    let mut k = 11;
-    while k >= 0 {
-        poly = poly * t + 1.0 / (2 * k + 1) as f64;
-        k -= 1;
-    }
-    let ef = e as f64;
-    ef * LN2_HI + (2.0 * s * poly + ef * LN2_LO)
-}
 
 /// e^y, with the operations of `eos_exp` in `gpu/src/eos.cu`: y = k ln 2 + r with |r| ≤ ½ ln 2, e^r by its Taylor
 /// series to r¹⁷ (the rest below 10⁻²⁰), times 2^k built from its bits.

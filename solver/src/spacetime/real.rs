@@ -18,6 +18,8 @@ pub trait Real:
     fn c(x: f64) -> Self;
     fn sqrt(self) -> Self;
     fn abs(self) -> Self;
+    /// [`ln`].
+    fn ln(self) -> Self;
     /// The larger one; of a number and a NaN the number.
     fn max(self, o: Self) -> Self;
     fn ge(self, o: Self) -> Self::Mask;
@@ -43,6 +45,10 @@ impl Real for f64 {
         f64::abs(self)
     }
     #[inline(always)]
+    fn ln(self) -> f64 {
+        ln(self)
+    }
+    #[inline(always)]
     fn max(self, o: f64) -> f64 {
         f64::max(self, o)
     }
@@ -66,4 +72,31 @@ impl Real for f64 {
     fn choose(m: bool, a: f64, b: f64) -> f64 {
         if m { a } else { b }
     }
+}
+
+/// ln 2 split in two (fdlibm): the high part has 32 significant bits, so k · LN2_HI is exact.
+pub(crate) const LN2_HI: f64 = 0.693_147_180_369_123_8;
+pub(crate) const LN2_LO: f64 = 1.908_214_929_270_587_7e-10;
+
+/// ln x for a positive normal x, with the operations of `eos_ln` in `gpu/src/eos.cu`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn ln(x: f64) -> f64 {
+    let bits = x.to_bits();
+    let mut e = ((bits >> 52) & 0x7ff) as i64 - 1023;
+    let mut m = f64::from_bits((bits & 0x000f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000);
+    if m > std::f64::consts::SQRT_2 {
+        m *= 0.5;
+        e += 1;
+    }
+    // ln m = 2 atanh s = 2 (s + s³/3 + s⁵/5 + …), s = (m − 1)/(m + 1), |s| ≤ 0.172: to s²⁵ the rest is below 10⁻¹⁹
+    let s = (m - 1.0) / (m + 1.0);
+    let t = s * s;
+    let mut poly = 1.0 / 25.0;
+    let mut k = 11;
+    while k >= 0 {
+        poly = poly * t + 1.0 / (2 * k + 1) as f64;
+        k -= 1;
+    }
+    let ef = e as f64;
+    ef * LN2_HI + (2.0 * s * poly + ef * LN2_LO)
 }

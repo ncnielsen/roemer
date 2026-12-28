@@ -98,6 +98,10 @@ All notable changes are recorded here. The format follows
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit.
     `analysis::psi4::weyl_eb` takes any number type of the core; calls with `f64` stay as they are.
+- **The processor computes the generalized harmonic system about two and a half times faster.** Its equations are carried out for up to 64 points at a time, an operation that occurs twice only once, and the differences of all fields at a point are taken together.
+  - *Measured:* on one core of a laptop with AVX2, 65³ points, 4.8 µs a point instead of 12.7, with the damped-wave gauge 5.0 instead of 13.5 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
+    Points next to an excised region gain less.
+  - *What changes:* no value of any run; they are the same to the last bit. Graphics cards compute as before.
 - **A card's kernels for the Weyl fields are printed from the same text,** and are compiled when a run first asks for waves. A run without waves starts a little sooner; one with waves waits up to 15 % longer for the compiler,
   and a run of the linear code less than before.
   - *What changes:* no value of any run; they are the same to the last bit.

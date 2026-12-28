@@ -177,3 +177,21 @@ Proca's second text 91.4 and 64.3, then 57.7 and 47.8. So at most 1.08 times, as
 **What follows by rule S2** ("A part that misses O5 or O6 on either kind of card keeps its kernel by hand on both, and the document says so"). Maxwell with cleaning and the complex scalar miss O5 on the RTX 4090, so they keep their functions by hand on both kinds of card. On the RX 9070 XT the printed kernels of these two
 were faster, by 10 to 15 % (ratios 1.10 to 1.15): the rule gives that up. The rule speaks of a part, and part 2 is all the models together; it is applied here to each model by itself, as it was to Proca before the RTX 4090 was measured. The scalar was not timed on a card, so O5 is not shown for it and it stays by hand as
 well. **On cards only Maxwell's field without cleaning is printed with the spacetime.** On the processor all models are. There is no second reading: the two ran in turns, no value differs, and nothing in the step times points to a disturbance.
+
+## 7. Part 3: the generalized harmonic system
+
+Branch `rebuild/equations-harmonic-0.17`, begun on 28 December 2026 from 8cb92dd4. The processor's half is a commit of its own (rule S2). Until O5 and O6 are measured on both real cards, a card keeps its kernel by hand.
+
+**What is built.** `solver/src/spacetime/gh/equations.rs` holds the split of the metric, the Christoffel symbols, the gauge source and the rates over the number type. The list reads 156 numbers at a point: the 24 fields and their 132 derivatives. There are three lists: without the damped-wave gauge, with its shift part, with its logarithm. The logarithm is an operation of the list that calls
+the function used until now. That function moved from `hydro::eos` to `spacetime::real`, because the list lies in the lowest layer; its old name stays.
+
+**The differences took longer than the equations**, which section 2 did not foresee: about 9.5 of 13 to 15 µs a point. They stay by hand and outside the list. Where all stencils of a point are centred ones, the processor now takes the 24 fields together. Elsewhere, at an excised surface, it does as before. The dissipation and the shift term take all fields together too. Another system on these grids
+(scalar Gauss–Bonnet, the Proca field round a hole) keeps its differences point by point and gains only that dissipation.
+
+| | | Result of the processor's half | |
+|---|---|---|---|
+| O1 | Same results | against the functions and the sweep as they were (kept in `gh/rates_tests.rs`): whole grids 0 of 28,267,680 values differ, 10,448,033 of them finite and not zero; single points 0 of 473,480. Periodic, fixed and radiative grids; excision copied, one-sided and with the shift term; five sets of options; numbers of 10^−310 to 10^290, a lapse² below zero, no shift | **met** |
+| O3 | The recorded results | `golden_runs` 18 of 18, nothing recorded anew. No recorded run is a harmonic one, so the list is also compared with the kernel by hand on the emulated card: `gh1` to `gh4` (grids and trees with steps, moved boxes, excision, all gauges at once) give the same bits, and one thread gives those of seven | **met** |
+| O4 | At least 1.5 times faster (one core, 65³, in turns, medians of 7, load of the laptop 10 to 12) | 12,663 → 4,830 ns a point without the damped-wave gauge, **2.62**; 13,491 → 5,027 ns with it, **2.68**. "Before" has the new dissipation already and is a little too fast: the code as it was took 15,407 and 15,072 ns, in an earlier run | **met** |
+| O7 | The build of the solver, at most 10 % longer | compiler's processor seconds for `roemer-core`, in turns: 231.6, 246.5, 229.7, 225.6 before and 236.9, 242.1, 230.1, 244.1 after; the medians differ by 3.8 % | **met** |
+| O2, O5, O6 | The card | not yet | open |
