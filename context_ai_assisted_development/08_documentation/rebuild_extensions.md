@@ -187,7 +187,7 @@ leaves, no place and no time in `Near` for now.
 | E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: below; RX 9070 XT: 0 differ on one card |
 | E2 | the copies of the solitonic scalar and of the Proca field give the bits of the built-in models: 0 values differ in 24 cases (two boundaries, with and without dissipation, two floors of χ, usual and extreme numbers); the recorded list gives the bits of the functions called at each point |
 | E3 | (a) orders 3.98 and 3.98; (b) 3.06 and 3.82, the largest difference of φ 1.0 % at 65 points |
-| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below; RX 9070 XT: met by the solitonic field, **missed by Proca** |
+| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below; met by the solitonic field on both, **missed by Proca on both** |
 | E5 | `golden_runs` 18 of 18, nothing recorded anew; the emulated card's: before the merge into the release branch |
 | E6 | the guide's program: the same series and final state in every bit on the processor, one emulated card and two, and stopped on each and resumed on each |
 | E7 | each refusal has a test and names the piece |
@@ -234,7 +234,7 @@ RX 9070 XT, commit 8ba88424 (after the join), 28 December. The built-in Proca fi
 | Proca, 65³ | 116.64 | 131.58 | **0.886, missed** | 14.2 s, 16.8 s |
 | Proca, 129³ | 108.46 | 127.63 | **0.850, missed** | 14.8 s, 17.0 s |
 
-0 of 184 million values differ. So on this card E4 is met by the model with 10 fields and missed by the one with 22. The RTX 4090 is not measured yet. The decision is the Author's, and nothing is changed before it.
+0 of 184 million values differ. So on this card E4 is met by the model with 10 fields and missed by the one with 22. The RTX 4090 was not measured then. The decision is the Author's, and nothing is changed before it.
 
 **The alternative, from a measurement that exists** (`rebuild_equations_others.md`, first text of Proca; no new run): with an extension model's equations in one text with the spacetime's, whatever its number of fields, the built-in Proca field took 103.03 and 94.93 ns
 a point and step on the RX 9070 XT, 1.135 and 1.144 times as fast as the kernels by hand, but its first step took 30.2 and 29.2 s instead of 14.4 and 14.6. That was the built-in field's list, not the copy's; the copy does the same physics in one list too, so about the same was expected; it is measured below.
@@ -249,8 +249,28 @@ RX 9070 XT, the alternative with the copy itself, 28 December, after the miss wa
 | Proca, 65³ | 116.561 | 102.704 | 1.135 | 14.37 s, 29.52 s |
 | Proca, 129³ | 108.493 | 94.711 | 1.146 | 14.53 s, 29.14 s |
 
-0 of 184 million values differ. With this change the criterion would be met by both models on this card; the first step of the model with 22 fields is about 13 s longer than with a text of its own. On the RTX 4090 the same pair of measurements, the limit as it is and raised, is still to come. The Author decides between the two
-with both cards' numbers.
+0 of 184 million values differ. With this change the criterion would be met by both models on this card; the first step of the model with 22 fields is about 13 s longer than with a text of its own. The same pair on the RTX 4090 follows.
+
+RTX 4090, commit 8ba88424, 28 December, as it is (a text of its own for an extension model with more than 10 fields):
+
+| | built in, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 55.052 | 55.087 | 0.999, met | 8.70 s, 8.20 s |
+| solitonic, 129³ | 59.974 | 60.207 | 0.996, met | 9.09 s, 9.07 s |
+| Proca, 65³ | 75.052 | 81.881 | **0.917, missed** | 16.47 s, 12.07 s |
+| Proca, 129³ | 78.611 | 89.777 | **0.876, missed** | 17.80 s, 13.08 s |
+
+RTX 4090, the same commit with the limit raised (every extension model in one text):
+
+| | built in, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 55.096 | 55.092 | 1.000, met | 9.14 s, 11.28 s |
+| solitonic, 129³ | 60.039 | 60.256 | 0.996, met | 10.91 s, 9.56 s |
+| Proca, 65³ | 74.248 | 97.765 | **0.759, missed** | 17.59 s, 15.58 s |
+| Proca, 129³ | 79.093 | 112.225 | **0.705, missed** | 19.23 s, 16.44 s |
+
+0 values differ in both. So the two cards ask for opposite forms: one text makes the copy of Proca's field faster than the kernels by hand on the RX 9070 XT and slower still on the RTX 4090. There it misses the criterion in both forms, by the least with a text of its own (a step takes 9 to 14 % longer than by hand).
+The solitonic field is met on both cards against the built-in model as printed. The Author decides.
 
 **When the built-in complex scalar field goes by hand too** (written on 28 December, before it is measured against the copy). After the RTX 4090's measurement of the built-in models, only Maxwell's equations and the models of extensions stay printed on cards. The ratio of the solitonic field then
 compares the copy with kernels by hand, and `point_functions_speed` says in each line which form the built-in model has.
