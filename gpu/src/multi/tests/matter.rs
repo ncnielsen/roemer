@@ -64,9 +64,19 @@ fn users() -> Kind {
     Kind { name: "a user's scalar field", matter: Arc::new(Scalar { m: 0.5 }), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
 }
 
-/// The boson star with a copy of its field written as a user would.
+/// The boson star with a copy of its field written as a user would. The star's data ask for the built-in field: they are made on a tree of the same
+/// boxes that has it.
 fn copied() -> Kind {
-    Kind { name: "a boson star with a user's field", matter: Arc::new(Solitonic { sigma0: 0.2 }), ..solitonic() }
+    let star = solitonic();
+    let fill = move |t: &mut RefinedTree| {
+        let same = |g: &Z4cGrid| Z4cGrid::new_with_matter(g.n(), g.h(), Z4cBoundary::Sommerfeld, star.matter.clone());
+        let mut with = RefinedTree::new(t.levels.iter().map(|l| l.iter().map(|b| (same(&b.grid), b.origin)).collect()).collect()).unwrap();
+        (star.fill)(&mut with);
+        for (to, from) in t.levels.iter_mut().flatten().zip(with.levels.iter().flatten()) {
+            to.grid.raw_mut().copy_from_slice(from.grid.raw());
+        }
+    };
+    Kind { name: "a boson star with a user's field", matter: Arc::new(Solitonic { sigma0: 0.2 }), fill: Box::new(fill) }
 }
 
 fn solitonic() -> Kind {
