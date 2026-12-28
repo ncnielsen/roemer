@@ -30,6 +30,13 @@ The table was measured on RW-14 alone (`95b15c71` against `8cb11842`). After the
 
 **Tests of the joined state `be13e32b`, 28 December 2026:** golden runs on the emulated card 30 and 23 passed; 37 tests of stars card against processor; the tests of stars in blocks, of the kernel programs, the printed equations and the reference points; the memory of a star in blocks with every cut. None failed. The run-file tests of stars were not run here: the first was stopped unfinished after about 40 minutes because it is too slow on this computer.
 
+**After the join with `try/step20-0.17` (`000d86fe`):**
+
+- The table above again, every value and every byte the same.
+- The text of all programs without a star is that of `4fbb39c2` after the preprocessor, blanks apart: 43 of 43.
+- The text of the programs with a star is that of `95b15c71` after the preprocessor, with and without the macro for AMD: what is measured on the real cards with that commit holds for the kernels of the joined state. Its order of operations is the list in both; the order by hand is gone.
+- Tests on the emulated card, none failed: golden runs 23, the lower limit of χ 1, harmonic system, matter, point functions and printed equations 41, reference points and refusals 17, extensions in run files 6, memory 3. Not compiled with AMD's compiler, which this computer does not have.
+
 ## The criteria
 
 | | State |
