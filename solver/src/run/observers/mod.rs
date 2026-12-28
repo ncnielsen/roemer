@@ -21,6 +21,7 @@ use crate::run::runner::refined_fluid::FLUID_INTERVENTIONS;
 use crate::run::system::SystemKind;
 use std::path::Path;
 
+pub(crate) use psi4::note_vectors;
 pub(crate) use rows::waves_columns;
 
 /// The run whose observers are made: its file, its name and folder, its boxes as they are at the start and how many objects it tracks.

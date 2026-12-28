@@ -1,17 +1,26 @@
 //! The `psi4` observer: the modes (2, 0) and (2, 2) of Ψ₄ on one sphere of the coarsest level, and the energy radiated through it, for
-//! which Ψ₄ is accumulated at every step.
+//! which Ψ₄ is accumulated at every step. And the note in the output of every run that records Ψ₄.
 
 use super::holes::Kept;
-use crate::analysis::psi4::{psi4_mode, psi4_on, Psi4Flux};
+use crate::analysis::psi4::{psi4_mode, psi4_on, Psi4Flux, Psi4Vectors, PSI4_VECTORS};
 use crate::analysis::sampler::Sampler;
 use crate::analysis::sphere::SphereQuadrature;
 use crate::analysis::waveforms::{modes, RINGS};
 use crate::run::observer::{ObserveCx, Observer};
-use crate::run::runfile::ObserveSpec;
+use crate::run::output::RunOutput;
+use crate::run::runfile::{ObserveSpec, RunFile};
 use crate::run::runner::reach::psi4_radius;
 use crate::run::runner::{key_f64, key_usize};
 use crate::run::system::{Need, Restore};
 use crate::run::wave_marks;
+
+/// Name the vectors in the output of a run that records Ψ₄.
+pub(crate) fn note_vectors(rf: &RunFile, out: &mut RunOutput) {
+    let field = |v: &toml::Value| v.as_str().is_some_and(|s| s.contains("psi4"));
+    if rf.observe.iter().any(|o| matches!(o.kind.as_str(), "waves" | "psi4") || o.keys.get("fields").and_then(|v| v.as_array()).is_some_and(|a| a.iter().any(field))) {
+        out.set_attr(PSI4_VECTORS, &Psi4Vectors::Orthonormal.to_string());
+    }
+}
 
 pub(super) struct Psi4 {
     sphere: SphereQuadrature,
