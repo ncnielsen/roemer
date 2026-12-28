@@ -150,7 +150,8 @@ A black hole with a field no longer ends in values that are not numbers beside i
 - **`roemer check` predicts the time of a step with new saved speeds of the RTX 4090,** which it uses for cards that are not there. They were measured with the faster kernels.
   - *Measured:* the boxes of a black-hole binary, apart and merged, and single boxes of 97³ and 193³ points are predicted within 2 % on that card.
   - *What changes:* no value of any run, but the cuts and the shares that are planned for several cards, and so the memory on each: the 512³ points of a universe need 21.2 GB on each of six cards instead of 21.3.
-
+- **The planner for several cards tries one more way to cut the boxes:** every level for itself, as if copies between cards took no time. With the new speeds such cuts were 0.02 % quicker in one of 92 cases, by prediction (two equal cards, 2.5 Gb/s between them).
+  - *What changes:* no value of any run, and no plan is predicted slower. Runs on one card are planned as before.
 ### Fixed
 - **A run with a field and a black hole no longer ends in values that are not numbers beside the puncture.** χ can fall to 0 or below there. The spacetime's equations take 10⁻⁶ then, but matter was given χ as it was, and √γ was not a number. Matter is now given the same χ as the spacetime,
   on the processor and on cards.
