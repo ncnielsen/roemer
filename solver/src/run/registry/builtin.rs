@@ -226,7 +226,7 @@ struct Noether {
 
 impl crate::run::Observer for Noether {
     fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let r = cx.view.sampler().ok_or("noether observes refinement boxes")?.tree;
+        let r = cx.view.sampler().and_then(|s| s.tree).ok_or("noether observes refinement boxes")?;
         Ok(Some(if self.proca {
             vec![cx.t, crate::fields::proca::noether_charge_tree(r), crate::fields::proca::max_abs_phi_tree(r)]
         } else {

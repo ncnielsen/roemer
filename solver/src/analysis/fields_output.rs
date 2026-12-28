@@ -19,11 +19,11 @@
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
 use crate::run::registry::{keys::Keys, table as rows};
-use super::sampler::Cut;
+use super::sampler::{Cut, Place};
 use crate::run::output::RunOutput;
 use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
-use crate::spacetime::z4c_grid::{ExternalSource, Z4cGrid};
+use crate::spacetime::z4c_grid::Z4cGrid;
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
@@ -176,23 +176,6 @@ impl FieldsSpec {
     }
 }
 
-/// One box to write: its level and index (0-based), grid, global centre, and the fluid's primitives (ρ, v^i, p) at its
-/// points (star runs: the vertex-centred fluid's own, or the cell-centred fluid's averaged to the points) with the
-/// matter source for the constraints.
-pub struct BoxView<'a> {
-    pub level: usize,
-    pub index: usize,
-    pub grid: &'a Z4cGrid,
-    pub origin: [f64; 3],
-    pub fluid: Option<&'a [crate::hydro::fluid3d::Prim5]>,
-    pub source: Option<&'a ExternalSource<'a>>,
-    /// The M1 radiation at the points ([`crate::hydro::fluid_cells::CellFluid::rad_points`]: E per species, then |F|/E).
-    pub rad: Option<&'a [[f64; 6]]>,
-    /// The magnetic field at the points, (B^x, B^y, B^z, b², ∇·B̃) (magnetised runs: the cells' values averaged to the
-    /// points as the fluid's are).
-    pub magnetic: Option<&'a [[f64; 5]]>,
-}
-
 /// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
 pub(crate) struct Block {
     pub(crate) level: usize,
@@ -248,8 +231,8 @@ impl FieldsObserver {
 
     /// Write output at time `t` from `boxes` (those of the chosen levels are kept), record it in `out` and
     /// rewrite the XDMF file.
-    pub fn observe(&self, out: &mut RunOutput, t: f64, boxes: &[BoxView]) -> Result<(), String> {
-        let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
+    pub(crate) fn observe<'a>(&self, out: &mut RunOutput, t: f64, boxes: impl Iterator<Item = &'a Place<'a>>) -> Result<(), String> {
+        let blocks: Vec<Block> = boxes.filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
         self.write(out, t, &blocks)
     }
 
@@ -274,7 +257,7 @@ impl FieldsObserver {
 
     /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest; with a plane, on the layer
     /// of points nearest to it (`None` if the plane misses the box by more than half a cell).
-    fn sample(&self, b: &BoxView) -> Option<Block> {
+    fn sample(&self, b: &Place) -> Option<Block> {
         let g = b.grid;
         let [nx, ny, nz] = g.dims();
         let cut = self.cut(g.dims(), |a, at| (at - b.origin[a] - g.coord(0)) / g.h(), false)?;
@@ -282,7 +265,12 @@ impl FieldsObserver {
         let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(first[a]));
         let pts: Vec<[usize; 3]> = cut.points().collect();
         let at = |p: &[usize; 3]| (p[0] * ny + p[1]) * nz + p[2];
-        let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
+        // (what is averaged from the fluid's cells or needs the neighbours only where it is asked for)
+        let asked = |names: &[&str]| self.spec.fields.iter().any(|f| names.contains(&f.as_str()));
+        let constraints = asked(&["H", "M"]).then(|| g.constraint_fields(b.source().as_deref()));
+        let prims = b.fluid.filter(|_| asked(&["rho", "press", "vel"])).map(|f| f.primitives());
+        let radiation = b.fluid.filter(|_| asked(&["nu_E", "nu_flux_factor"])).and_then(|f| f.radiation());
+        let magnetic = b.fluid.filter(|_| asked(&MAGNETIC_FIELDS)).and_then(|f| f.magnetic());
         let psi4: Option<Vec<[f64; 2]>> = self.spec.fields.iter().any(|f| f.contains("psi4")).then(|| {
             use rayon::prelude::*;
             let ok = g.weyl_range();
@@ -299,9 +287,9 @@ impl FieldsObserver {
                 let [ix, iy, iz] = *pt;
                 let p = at(pt);
                 let get = |c: usize| g.get(ix, iy, iz, c);
-                let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
-                let rad = |c: usize| b.rad.map_or(f64::NAN, |r| r[p][c]);
-                let mag = |c: usize| b.magnetic.map_or(f64::NAN, |m| m[p][c]);
+                let fluid = |c: usize| prims.as_ref().map_or(f64::NAN, |q| q[p][c]);
+                let rad = |c: usize| radiation.as_ref().map_or(f64::NAN, |r| r[p][c]);
+                let mag = |c: usize| magnetic.as_ref().map_or(f64::NAN, |m| m[p][c]);
                 let matter = |c: usize| if stride >= crate::spacetime::z4c::Z4C_FIELDS + 2 { get(crate::spacetime::z4c::Z4C_FIELDS + c) } else { f64::NAN };
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
@@ -443,6 +431,12 @@ pub fn disk_estimate(spec: &FieldsSpec, boxes: &[(usize, usize)], every: f64, t_
 mod tests {
     use super::*;
     use crate::run::runner::{build, describe, run, run_with, validate, RunOptions};
+
+    /// The same bits, or both not a number: in the middle of the tetrad Ψ₄ is 0/0, and the sign of that is the compiler's choice, another one where
+    /// it compiles the same function into two places.
+    fn same(a: f64, b: f64) -> bool {
+        a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+    }
 
     /// A minimal XML reader for the tests (elements, attributes, text; no entities): enough to check the XDMF
     /// files without a new dependency.
@@ -660,7 +654,7 @@ precision = "single"
                                     }
                                     other => panic!("field {other}"),
                                 };
-                                assert_eq!(at(0).to_bits(), want.to_bits(), "{name} {f} at {ix} {iy} {iz}");
+                                assert!(same(at(0), want), "{name} {f} at {ix} {iy} {iz}: {} and {want}", at(0));
                             }
                         }
                     }
@@ -802,7 +796,7 @@ precision = "single"
                             }
                             _ => f64::NAN,
                         };
-                        assert_eq!(got.to_bits(), want.to_bits(), "{} {f} at {ix} {iy}", b.attr("Name"));
+                        assert!(same(got, want), "{} {f} at {ix} {iy}: {got} and {want}", b.attr("Name"));
                     }
                 }
             }

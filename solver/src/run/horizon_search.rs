@@ -106,7 +106,7 @@ mod tests {
         use crate::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
         let mut grid = Z4cGrid::new(33, 0.0396, Z4cBoundary::Sommerfeld);
         grid.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.003, 0.002, 0.004] }], InitialLapse::PreCollapsed));
-        let place = Place { level: 0, origin: [0.0; 3], grid: &grid };
+        let place = Place { level: 0, index: 0, origin: [0.0; 3], grid: &grid, fluid: None };
         let (centre, s) = ([0.003, 0.002, 0.004], HorizonSettings { l_max: 4, n_theta: 10, tol: 1e-7, ..Default::default() });
         assert!(place.room(centre) > 0.5 && 0.98 * place.room(centre) < LEAST_START * 0.5 && keeps_surface(&place, centre, 0.65));
         let mut surface = vec![0.0; 25];
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn a_horizon_that_is_not_found_is_said_once() {
         let grid = Z4cGrid::new(9, 0.5, Z4cBoundary::Sommerfeld);
-        let places = [Place { level: 1, origin: [0.0; 3], grid: &grid }];
+        let places = [Place { level: 1, index: 0, origin: [0.0; 3], grid: &grid, fluid: None }];
         for (expected, notes) in [(false, [0, 0, 1, 1]), (true, [1, 1, 1, 1])] {
             let (mut out, mut shared) = (RunOutput::default(), Shared::default());
             out.declare("horizon", &["t", "M_irr"]);

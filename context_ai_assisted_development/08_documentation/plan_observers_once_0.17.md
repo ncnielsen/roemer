@@ -93,7 +93,20 @@ Both were measured again from the start; the table shows only the last measureme
 | | Result | |
 |---|---|---|
 | O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte; the only attribute that differs is the commit | **passed**, but for the continued run (part C) |
-| O2 | processor: 100 tests of the library (3D output, worldtube, horizon, Ψ₄, scalar Gauss-Bonnet, cosmology), wave spheres, extensions. Not run for this part alone, but with part C on top: golden runs, resumed runs, emulated card | **passed** so far |
+| O2 | processor: 100 tests of the library (3D output, worldtube, horizon, Ψ₄, scalar Gauss-Bonnet, cosmology), wave spheres, extensions. Another 15 of the same filter (four long worldtube evolutions, scalar Gauss-Bonnet) had not ended after 50 minutes and were stopped. Not run for this part alone, but with part C on top: these 15, golden runs, resumed runs, emulated card | **passed** so far |
 | O4 | measured with part C | open |
 | O6 | 49 lines more, 20 of them a test | told |
 | O7 | the extension test passes unchanged | **passed** |
+
+### Part C, one observer of each kind for the Z4c family (28 December)
+
+`solver/src/run/observers/` holds one table of kinds with their columns and one observer for each: `constraints`, `adm`, `waves`, `horizon`, `track`, `psi4`, `fluid`, `magnetic` and the 3D output, for black holes on a tree, a star on one grid and a fluid on a tree. They ask the sampler for boxes, the fluid's values
+and the matter's source (`Place::source`, the one place for it). The three systems hold no observers any more.
+
+| | Result | |
+|---|---|---|
+| O1 | the 11 runs of part A, the program of 34a7e936 against this one: 0 of 50,878,251 values differ, 57 files of the 3D output are the same byte for byte. Eight runs (holes, boxes that adapt, boson star, vector field, three of stars, cosmology) stopped half-way by the old program and continued by the new one, against the old program's runs without a stop: 0 of 44,527,590 values differ, 42 files the same; the attributes and the checkpoint's header differ only in what names the program and the stop. Generalized harmonic, scalar Gauss-Bonnet and the wave spectrum are not among the continued runs: their observers change in part D | **passed** |
+| O2 | processor: 268 of 270 tests of the library's runs, observers and data; the other two compared the bits of Ψ₄ where it is 0/0 and the compiler had chosen another sign of "not a number" in the test's own copy. They now accept either sign, and pass; the files that the two programs write for the same run file are the same byte for byte. 19 other test programs, among them the golden runs, resumed runs, thread counts, extensions and the release regression. No digest recorded anew | **passed**; emulated card: with the merge below |
+| O6 | 152 lines more, tests included: 279 and 766 new, 893 gone | told |
+| O7 | the extension test passes unchanged; the list of the Rust interface is unchanged. In the list of the formats the attribute `horizon_centres` stands under another source file, no name changes | **passed** |
+| O4, O9 | being measured | open |

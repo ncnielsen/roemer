@@ -157,11 +157,25 @@ pub enum SystemView<'a> {
 }
 
 impl<'a> SystemView<'a> {
-    /// The system's boxes, for the observers that read refinement boxes.
+    /// The system's boxes; `None` for a system whose observers are its own.
     pub(crate) fn sampler(&self) -> Option<Sampler<'a>> {
         match *self {
-            SystemView::Tree(v) => Some(Sampler { tree: &v.r, centre: v.grid_centre }),
-            SystemView::FluidTree(v) => Some(Sampler { tree: &v.ft.tree, centre: v.centre }),
+            SystemView::Tree(v) => Some(Sampler::of_tree(&v.r, v.grid_centre).with_holes(v.total_mass, v.far_metric)),
+            SystemView::Star(v) => Some(Sampler::of_star(&v.fz)),
+            SystemView::FluidTree(v) => Some(Sampler::of_stars(&v.ft, v.centre)),
+            _ => None,
+        }
+    }
+
+    /// [`Self::sampler`] of a system whose observers [`super::observers`] makes.
+    pub(crate) fn boxes(&self) -> Sampler<'a> {
+        self.sampler().expect("an observer of boxes on a system that has them")
+    }
+
+    /// The rest-mass budget's counters, of stars on refinement boxes.
+    pub(crate) fn budget(&self) -> Option<crate::hydro::fluid_budget::FluidBudget> {
+        match self {
+            SystemView::FluidTree(v) => Some(v.budget()),
             _ => None,
         }
     }

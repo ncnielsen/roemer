@@ -194,7 +194,7 @@ impl Observer for HorizonObs {
         let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 - 2.0) * g.h();
         let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 2.6 * sys.rf.hole.mass }).min(fit);
         let nothing = vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        let only = [Place { level: sys.tree.levels.len() - 1, origin: [0.0; 3], grid: &z }];
+        let only = [Place { level: sys.tree.levels.len() - 1, index: 0, origin: [0.0; 3], grid: &z, fluid: None }];
         let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
         let found = find(&only[0], [0.0; 3], (r0, (2.6 * sys.rf.hole.mass).min(fit)), &before, &hs);
         if let Err(why) = found {

@@ -1,32 +1,27 @@
 //! `VacuumTree`: vacuum spacetime on refinement boxes (black holes; the vacuum branch of
 //! [`crate::run::runner::run_with`]), on the processor or through a GPU [`RefinedStepper`].
 //!
-//! Observers ([`crate::run::runner`]'s table): `constraints`, `adm`, `horizon` (one puncture's, or the common horizon
-//! with its search state, [`CommonSearch`]), `track`, `psi4` (Ψ₄ accumulated at every step for the radiated
-//! energy), `waves`, `fields`. Controllers, in order: [`TrackPunctures`] (the shift moves the punctures; a puncture
+//! Observers ([`crate::run::observers`]): `constraints`, `adm`, `horizon` (one puncture's, or the common horizon),
+//! `track`, `psi4`, `waves`, `fields`. Controllers, in order: [`TrackPunctures`] (the shift moves the punctures; a puncture
 //! leaving every box ends the run), [`FollowPunctures`] (the boxes follow them, chains merge), [`Regrid`] (adaptive
 //! refinement). Phase timing is on ([`Policy::timing`]).
 //!
 //! Checkpoint sections: the tree's ([`super::tree`]); `controller/tracking` (x y z per puncture);
-//! `observer/<i>/<kind>`: `next, guess, f, [m, flux (m values), energy if f = 1], c, [k, coefficients (k values) if
-//! c = 1], search, separation`.
+//! `observer/<i>/<kind>`: `next`, then [`crate::run::observers::holes::Kept`].
 
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::analysis::horizon::{HorizonSettings, NoHorizon};
 use crate::mesh::refinement::predicted;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::run::controller::Controller;
-use crate::run::horizon_marks::{look_at, ReadFrom};
-use crate::analysis::sampler::Place;
-use crate::run::horizon_search::{find, keeps_surface, report, Before};
-use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::analysis::sampler::Sampler;
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
-use crate::run::runfile::{ObserveSpec, RunFile};
+use crate::run::observers;
+use crate::run::runfile::RunFile;
 use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
-use crate::run::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedStepper, SharedTagger};
+use crate::run::runner::{Backend, RefinedStepper, SharedTagger};
 use std::time::Instant;
 
 /// The system.
@@ -186,388 +181,6 @@ impl System for VacuumTree {
         }
         Ok(())
     }
-}
-
-fn tree_of<'a>(cx: &ObserveCx<'a>) -> &'a VacuumTree {
-    match cx.view {
-        SystemView::Tree(v) => v,
-        _ => unreachable!("a vacuum observer on another system"),
-    }
-}
-
-/// When a common-horizon observer searches. A search that finds nothing tries five starting
-/// surfaces and costs as much as tens of successful ones, and before the common horizon forms every search
-/// fails. So after a failed search the next one waits until the punctures have come closer: their separation
-/// below `retry_shrink` times the separation at the failed search (observer key, off by default: every output
-/// searches, so the first common horizon is found as early as possible). Once a common horizon has been found,
-/// every output searches again (from the last surface), as before.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CommonSearch {
-    /// No search has failed yet: search (once the punctures are within `max_separation`).
-    Open,
-    /// The last search failed: search again once the separation is below this.
-    Below(f64),
-    /// A common horizon has been found: search at every output.
-    Found,
-}
-
-impl CommonSearch {
-    /// Whether to search at puncture separation `sep`.
-    pub fn due(self, sep: f64) -> bool {
-        match self {
-            CommonSearch::Below(s) => sep < s,
-            CommonSearch::Open | CommonSearch::Found => true,
-        }
-    }
-
-    /// The state after a search at separation `sep` that found a horizon or not.
-    pub fn after(self, found: bool, sep: f64, retry_shrink: f64) -> Self {
-        match (found, self) {
-            (true, _) | (false, CommonSearch::Found) => CommonSearch::Found,
-            (false, _) => CommonSearch::Below(retry_shrink * sep),
-        }
-    }
-}
-
-/// The state every vacuum observer keeps in a checkpoint (only `horizon` and `psi4` use
-/// theirs): the horizon search's radius guess, the Ψ₄ flux and radiated energy, the last common horizon's
-/// coefficients, the common search's state.
-#[derive(Clone, Debug, PartialEq)]
-pub struct VacState {
-    pub guess: f64,
-    pub flux: Option<(Vec<f64>, f64)>,
-    pub coefs: Option<Vec<f64>>,
-    pub search: CommonSearch,
-}
-
-impl VacState {
-    fn new(o: &ObserveSpec) -> Self {
-        Self { guess: if o.kind == "horizon" { o.number_or_default("r0") } else { 1.0 }, flux: None, coefs: None, search: CommonSearch::Open }
-    }
-
-    fn encode(&self) -> Vec<f64> {
-        let mut v = vec![self.guess];
-        match &self.flux {
-            Some((f, e)) => {
-                v.extend([1.0, f.len() as f64]);
-                v.extend(f);
-                v.push(*e);
-            }
-            None => v.push(0.0),
-        }
-        match &self.coefs {
-            Some(c) => {
-                v.extend([1.0, c.len() as f64]);
-                v.extend(c);
-            }
-            None => v.push(0.0),
-        }
-        match self.search {
-            CommonSearch::Open => v.extend([0.0, 0.0]),
-            CommonSearch::Below(s) => v.extend([1.0, s]),
-            CommonSearch::Found => v.extend([2.0, 0.0]),
-        }
-        v
-    }
-
-    fn decode(v: &[f64]) -> Result<Self, String> {
-        let bad = || "checkpoint: a vacuum observer's state is damaged".to_string();
-        let mut at = 0usize;
-        let mut take = |n: usize| -> Result<&[f64], String> {
-            let s = v.get(at..at + n).ok_or_else(bad)?;
-            at += n;
-            Ok(s)
-        };
-        let guess = take(1)?[0];
-        let flux = if take(1)?[0] == 1.0 {
-            let m = take(1)?[0] as usize;
-            let f = take(m)?.to_vec();
-            Some((f, take(1)?[0]))
-        } else {
-            None
-        };
-        let coefs = if take(1)?[0] == 1.0 {
-            let k = take(1)?[0] as usize;
-            Some(take(k)?.to_vec())
-        } else {
-            None
-        };
-        let s = take(2)?;
-        let search = match s[0] as u64 {
-            0 => CommonSearch::Open,
-            1 => CommonSearch::Below(s[1]),
-            _ => CommonSearch::Found,
-        };
-        Ok(Self { guess, flux, coefs, search })
-    }
-}
-
-/// A vacuum observer: its kind's measurement and the common state.
-struct VacObserver {
-    spec: ObserveSpec,
-    st: VacState,
-    /// `psi4`: the sphere and the flux accumulator.
-    flux: Option<(crate::analysis::sphere::SphereQuadrature, crate::analysis::psi4::Psi4Flux)>,
-    /// `fields`: the 3D output.
-    fields: Option<crate::analysis::fields_output::FieldsObserver>,
-}
-
-impl VacObserver {
-    fn horizon(&mut self, v: &VacuumTree, cx: &mut ObserveCx) -> Vec<f64> {
-        let (o, r, t) = (&self.spec, &v.r, cx.t);
-        let tracked = &cx.shared.tracked.clone();
-        let fine = r.levels.len() - 1;
-        let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-        let centre = match o.body() {
-            Some(k) if k >= 1 && k <= tracked.len() => tracked[k - 1],
-            _ => v.grid_centre,
-        };
-        // the box of this level holding the puncture; for a common horizon the box holding all punctures (once
-        // the chains have merged), else the one at the centre
-        let place = |l: usize| {
-            let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
-            let bi = match (o.body().is_some(), common_box) {
-                (false, Some(b)) => b,
-                _ => box_at(r, l, centre),
-            };
-            Place { level: l, origin: r.levels[l][bi].origin, grid: &r.levels[l][bi].grid }
-        };
-        // (this level's, and the coarser ones to say which would do for a horizon that does not fit)
-        let places: Vec<Place> = (0..=l).rev().map(place).collect();
-        let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
-        // the common horizon of several punctures (no `body` with a number): from the last surface found, else from
-        // ellipsoids along the punctures' axis, and only once the punctures are within `max_separation` (default
-        // 3 total masses) of each other: a common horizon forms well inside that, and a failing search is expensive
-        let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
-        let near = sep <= key_f64(o, "max_separation", 3.0 * v.total_mass);
-        // (tracked stars without punctures, boson stars, have no total mass to size those ellipsoids: one search from
-        // `r0` at the grid's centre, or at a star with the key `body`)
-        let common = o.body().is_none() && tracked.len() >= 2 && v.total_mass > 0.0;
-        // ... and after a failed search only once they have come closer (CommonSearch)
-        if common && !(near && self.st.search.due(sep)) {
-            let mut row = vec![f64::NAN; 17];
-            row[0] = t;
-            return row;
-        }
-        let (guess, first) = (self.st.guess, o.number_or_default("r0"));
-        let coefs = self.st.coefs.clone();
-        let before = Before::of(cx, guess, coefs.as_deref());
-        let search = |p: &Place, before: &Before| {
-            let start = (1.3 * guess, 1.3 * first);
-            if !common {
-                return find(p, centre, start, before, &hs);
-            }
-            let (grid, local) = (p.grid, p.local(centre));
-            let warm = coefs.clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::analysis::horizon::find_horizon_from(grid, local, c, &hs));
-            if let Some(h) = warm {
-                return Ok(h);
-            }
-            let punctures: Vec<_> = tracked.iter().map(|x| p.local(*x)).collect();
-            crate::analysis::horizon::search_common_horizon(grid, local, &punctures, v.total_mass, &hs).or_else(|why| match before.radius {
-                // (there was one: search as for a single hole)
-                Some(_) => find(p, centre, start, before, &hs),
-                // (where a common horizon would fit well, a surface that leaves the box means that there is none yet)
-                None if matches!(why, NoHorizon::LeftGrid | NoHorizon::StartOutside) && p.room(centre) >= 0.5 * sep + 2.0 * v.total_mass => Err(NoHorizon::NotConverged),
-                None => Err(why),
-            })
-        };
-        let found = search(&places[0], &before);
-        if let Err(why) = found {
-            let size = if common { guess.max(0.5 * sep) } else { guess };
-            // (on other levels the box is larger: an ordinary start)
-            report(cx, &places, why, &before, size, !common && v.total_mass > 0.0, |p| search(p, &Before::default()).ok());
-        }
-        let (found, grid_l) = (found.ok(), places[0].grid);
-        if common {
-            self.st.coefs = found.as_ref().map(|h| h.coefficients.clone());
-            // without `retry_shrink` every output searches (no search is skipped, so the first common horizon is
-            // found as early as before); with it, failed searches are retried only once the punctures came closer
-            self.st.search = match o.number("retry_shrink") {
-                Some(shrink) => self.st.search.after(found.is_some(), sep, shrink),
-                None if found.is_some() => CommonSearch::Found,
-                None => self.st.search,
-            };
-        }
-        match found {
-            Some(h) => {
-                self.st.guess = h.mean_radius;
-                if !common {
-                    self.st.coefs = keeps_surface(&places[0], centre, 1.3 * h.mean_radius).then(|| h.coefficients.clone());
-                }
-                look_at(cx, &h, &ReadFrom { level: l + 1, finest: fine + 1, spacing: grid_l.h() });
-                // for other observers (an extension's light budget or stop condition): the last horizon found
-                if let Some(r) = cx.shared.horizon_r.get_mut(cx.index) {
-                    *r = h.mean_radius;
-                }
-                if let Some(c) = cx.shared.horizon_centre.get_mut(cx.index) {
-                    *c = centre;
-                }
-                let sp = crate::analysis::horizon::horizon_spin(grid_l, &h, hs.n_theta);
-                let (j, mh, chi) = sp.map_or(([f64::NAN; 3], f64::NAN, f64::NAN), |s| (s.angular_momentum, s.mass, s.chi));
-                let mut row = vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, j[0], j[1], j[2], mh, chi];
-                // the approximate Killing vector's spin and the multipoles (basis up to the surface's l_max)
-                match crate::analysis::horizon::horizon_akv(grid_l, &h, hs.n_theta, hs.l_max, 4) {
-                    Some(ak) => row.extend([ak.angular_momentum, ak.lambda[0], ak.mass_multipoles[2], ak.mass_multipoles[3], ak.mass_multipoles[4], ak.spin_multipoles[2], ak.spin_multipoles[3], ak.spin_multipoles[4]]),
-                    None => row.extend([f64::NAN; 8]),
-                }
-                row
-            }
-            None => {
-                let mut row = vec![f64::NAN; 17];
-                row[0] = t;
-                row
-            }
-        }
-    }
-}
-
-impl Observer for VacObserver {
-    fn needs(&self) -> Need {
-        if self.flux.is_some() { Need::Level(0) } else { Need::Nothing }
-    }
-    fn has_every_step(&self) -> bool {
-        self.flux.is_some()
-    }
-    fn every_step(&mut self, cx: &mut ObserveCx) -> crate::Result<()> {
-        // Ψ₄ is accumulated every step for the energy integral
-        let v = tree_of(cx);
-        if let (Some((sphere, flux)), Some((_, e))) = (self.flux.as_mut(), self.st.flux.as_mut()) {
-            let psi4 = crate::analysis::psi4::psi4_on(&v.r.levels[0][0].grid, std::slice::from_ref(sphere)).remove(0);
-            let (de, _) = flux.add(&psi4, cx.dt);
-            *e += de * cx.dt;
-        }
-        Ok(())
-    }
-    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let v = tree_of(cx);
-        let (o, r, t) = (&self.spec, &v.r, cx.t);
-        let fine = r.levels.len() - 1;
-        Ok(Some(match o.kind.as_str() {
-            "constraints" => {
-                let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-                if r.levels[l][0].grid.boundary() == crate::spacetime::z4c_grid::Z4cBoundary::Periodic {
-                    // (every point, across the faces: a periodic box has no middle and no edge)
-                    let c = r.levels[l][0].grid.periodic_constraints();
-                    return Ok(Some(vec![t, c.hamiltonian_l2, c.momentum_l2]));
-                }
-                let hw = half_width(r, l);
-                let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], o.number_or_default("r_in"), key_f64(o, "r_out", 0.8 * hw));
-                vec![t, c.hamiltonian_rms, c.momentum_rms]
-            }
-            "adm" => {
-                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, half_width(r, 0), r.levels[0][0].grid.h()), crate::run::wave_marks::adm_rings(cx, o));
-                let mut row = vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)];
-                // (a run resumed from a checkpoint written before this column existed goes on without it)
-                if let Some(far) = v.far_metric.filter(|_| cx.out.series(cx.series).is_some_and(|s| s.columns.len() == 4)) {
-                    row.push(r.levels[0][0].grid.adm_mass_far(rad, nt, &far));
-                }
-                row
-            }
-            "horizon" => self.horizon(v, cx),
-            "track" => std::iter::once(t).chain(cx.shared.tracked.iter().flat_map(|p| *p)).collect(),
-            "fields" => {
-                // every box of every level (the observer keeps the levels it was asked for)
-                let views: Vec<crate::analysis::fields_output::BoxView> = r
-                    .levels
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::analysis::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None, magnetic: None }))
-                    .collect();
-                self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
-                return Ok(None);
-            }
-            "waves" => waves_row(o, r, cx),
-            "psi4" => {
-                let (sphere, _) = self.flux.as_ref().expect("a psi4 observer");
-                let psi4 = crate::analysis::psi4::psi4_on(&r.levels[0][0].grid, std::slice::from_ref(sphere)).remove(0);
-                crate::run::wave_marks::keep(cx, sphere.n_theta);
-                // (the orders up to 4, as many as `waves` reads where nothing is given)
-                let modes = crate::analysis::waveforms::modes(sphere, &psi4, 4);
-                // (an earlier row holds |ψ₄₂₀| and |ψ₄₂₂|; (2,−2) is taken as (2,2))
-                crate::run::wave_marks::look_at(cx, &[crate::run::wave_marks::carried(sphere, &psi4, &modes)], sphere.n_theta, 4, |r, _| (r[1] * r[1] + 2.0 * r[2] * r[2]).sqrt());
-                let m = |l: i64, mm: i64| {
-                    let v = crate::analysis::psi4::psi4_mode(sphere, &psi4, l, mm);
-                    (v[0] * v[0] + v[1] * v[1]).sqrt()
-                };
-                vec![t, m(2, 0), m(2, 2), self.st.flux.as_ref().map_or(0.0, |f| f.1)]
-            }
-            k => unreachable!("observer {k} on a vacuum run"),
-        }))
-    }
-    fn save(&self) -> Vec<f64> {
-        let mut st = self.st.clone();
-        if let (Some((_, flux)), Some(f)) = (self.flux.as_ref(), st.flux.as_mut()) {
-            f.0 = flux.checkpoint_state();
-        }
-        st.encode()
-    }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
-        let st = VacState::decode(v)?;
-        if let (Some((sphere, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
-            if crate::analysis::psi4::Psi4Flux::rings_of_state(f) != Some(sphere.n_theta) {
-                return Err(crate::Error::checkpoint("a psi4 observer's integrals are not those of its sphere"));
-            }
-            flux.restore_state(f);
-        }
-        // (an observer without a flux keeps none)
-        self.st = VacState { flux: if self.flux.is_some() { st.flux.or(self.st.flux.take()) } else { None }, ..st };
-        Ok(())
-    }
-}
-
-/// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
-/// observers ([`crate::run::registry::Registry::ext_observers`]; none: only built-in kinds).
-pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize, far_metric: bool) -> Result<Vec<ObserverSlot<'static>>, String> {
-    let names: Vec<String> = rf.observe.iter().map(|o| o.name.clone()).collect();
-    let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
-    // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
-    let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
-        .observe
-        .iter()
-        .zip(&names)
-        .map(|(o, n)| (o.kind == "fields").then(|| crate::analysis::fields_output::FieldsObserver::new(o, n, name, out_dir, r.levels.len(), false, rf.grid.centre)).transpose())
-        .collect::<Result<_, _>>()?;
-    for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
-        if o.kind == "fields" {
-            continue;
-        }
-        let cols: Vec<String> = match o.kind.as_str() {
-            _ if x.is_some() => x.as_ref().map(|b| b.columns.clone()).unwrap_or_default(),
-            "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
-            "adm" if far_metric => vec!["t".into(), "M_ADM".into(), "J_z".into(), "M_ADM_f".into()],
-            "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
-            "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
-            "track" => std::iter::once("t".to_string()).chain((1..=n_tracked).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
-            "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
-            "waves" => waves_columns(o, r),
-            "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
-            k => return Err(format!("observer {k}")),
-        };
-        let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
-        out.declare(n, &refs);
-    }
-    for f in fobs.iter().flatten() {
-        f.declare(out);
-    }
-    Ok(rf
-        .observe
-        .iter()
-        .zip(names)
-        .zip(fobs)
-        .zip(ext.iter_mut())
-        .map(|(((o, series), fields), x)| {
-            if let Some(b) = x.take() {
-                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
-            }
-            let mut st = VacState::new(o);
-            let flux = (o.kind == "psi4").then(|| {
-                let s = crate::analysis::sphere::SphereQuadrature::new(key_f64(o, "radius", crate::run::runner::reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())), key_usize(o, "n_theta", crate::analysis::waveforms::RINGS));
-                st.flux = Some((Vec::new(), 0.0));
-                (s.clone(), crate::analysis::psi4::Psi4Flux::new(s))
-            });
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::Next, obs: Box::new(VacObserver { spec: o.clone(), st, flux, fields }) as Box<dyn Observer> }
-        })
-        .collect())
 }
 
 /// The punctures move with the shift ([`RefinedTree::track_from`]: the mean of its values at the step's start and end). A puncture that leaves every box, or whose position is no longer finite,
@@ -732,7 +345,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     };
     let tracked = stars.as_ref().map_or_else(|| rf.initial_data.puncture_positions(), |s| s.1.clone());
     let far_metric = if rf.observe.iter().any(|o| o.kind == "adm") { idata.as_ref().and_then(|d| d.far_metric()) } else { None };
-    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext, tracked.len(), far_metric.is_some())?;
+    let boxes = Sampler::of_tree(&r, rf.grid.centre).with_holes(rf.initial_data.puncture_mass(), far_metric);
+    let mut slots = observers::make(&observers::Start { rf, name, out_dir, system: SystemKind::VacuumTree, boxes, tracked: tracked.len() }, &mut out, ext)?;
     let mut sys = VacuumTree::new(rf, r, None, name);
     sys.far_metric = far_metric;
     let track: Box<dyn Controller<VacuumTree>> = match (stars, reg.initial_data_of(rf)?) {
@@ -758,7 +372,3 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     Begin::of_file(rf, &identity, files, attrs, opts, &masses).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "star_horizon_tests.rs"]
-mod star_horizon_tests;

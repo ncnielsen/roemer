@@ -2,7 +2,7 @@
 //! an XCTS star or imported LORENE data), coupled to Z4c or on the fixed spacetime (`[evolution] cowling = true`),
 //! on the processor or through a GPU [`StarStepper`].
 //!
-//! Observers: `constraints` (with the fluid as the source), `adm`, `fluid` (t, ρ_c, ρ_max, rest mass, α_c),
+//! Observers ([`crate::run::observers`]): `constraints` (with the fluid as the source), `adm`, `fluid` (t, ρ_c, ρ_max, rest mass, α_c),
 //! `horizon` (about the centre, from the last radius found; with the rest mass outside), `fields`, `tracers`.
 //! Controller: [`ExcisionLastFound`] (the fluid is excised inside the largest of the horizons *last found*, which can
 //! shrink; the refined runs keep the largest ever, a difference kept as it was).
@@ -13,17 +13,15 @@
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::run::state::{self, values_of, Saved};
 use crate::hydro::fluid3d::FluidZ4c;
-use crate::analysis::horizon::HorizonSettings;
 use crate::run::controller::Controller;
-use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::masses::Mass;
-use crate::analysis::sampler::Place;
-use crate::run::horizon_search::{find, report, Before};
-use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::analysis::sampler::Sampler;
+use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observers;
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
-use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
-use crate::run::runner::{key_f64, key_usize, Backend, StarStepper};
+use crate::run::runfile::{InitialDataSpec, RunFile};
+use crate::run::runner::{Backend, StarStepper};
 use crate::initial_data::punctures::InitialLapse;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use crate::spacetime::chi_floor::FloorCount;
@@ -143,81 +141,6 @@ impl System for PointStar {
             env.out.set_attr("fluid_excision", &note);
         }
         Ok(())
-    }
-}
-
-fn star_of<'a>(cx: &ObserveCx<'a>) -> &'a PointStar {
-    match cx.view {
-        SystemView::Star(v) => v,
-        _ => unreachable!("a star observer on another system"),
-    }
-}
-
-/// An observer of a star on one level.
-struct StarObserver {
-    spec: ObserveSpec,
-    fields: Option<crate::analysis::fields_output::FieldsObserver>,
-}
-
-impl Observer for StarObserver {
-    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let v = star_of(cx);
-        let (o, fz, t, hw) = (&self.spec, &v.fz, cx.t, v.half);
-        Ok(Some(match o.kind.as_str() {
-            "constraints" => {
-                // with the fluid's E = (τ + D)/√γ and S_i/√γ as the source (the vacuum constraints would report the
-                // matter itself inside the star)
-                let (n, u) = (fz.grid.n(), &fz.fluid.u);
-                let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
-                    let w = u[(ix * n + iy) * n + iz];
-                    ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
-                };
-                let cs = fz.grid.constraints_in_shell_with([0.0; 3], o.number_or_default("r_in"), key_f64(o, "r_out", 0.8 * hw), Some(&src));
-                vec![t, cs.hamiltonian_rms, cs.momentum_rms]
-            }
-            "adm" => {
-                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, hw, fz.grid.h()), crate::run::wave_marks::adm_rings(cx, o));
-                vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
-            }
-            "fields" => {
-                // the fluid's E = (τ + D)/√γ and S_i/√γ as the constraints' source, as for `constraints`
-                let (n, u) = (fz.grid.n(), &fz.fluid.u);
-                let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
-                    let w = u[(ix * n + iy) * n + iz];
-                    ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
-                };
-                let view = crate::analysis::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), rad: None, magnetic: None };
-                self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &[view])?;
-                return Ok(None);
-            }
-            "horizon" => {
-                // an apparent horizon about the centre (a collapse): searched from the last one found, else from
-                // r0; with the rest mass outside the mean radius
-                let i = cx.index;
-                let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
-                let hr = cx.shared.horizon_r[i];
-                let r0 = if hr > 0.0 { hr } else { o.number_or_default("r0") };
-                let only = [Place { level: 0, origin: [0.0; 3], grid: &fz.grid }];
-                let before = Before::of(cx, hr, None);
-                let found = find(&only[0], [0.0; 3], (r0, o.number_or_default("r0")), &before, &hs);
-                if let Err(why) = found {
-                    report(cx, &only, why, &before, r0, false, |_| None);
-                }
-                match found.ok() {
-                    Some(h) => {
-                        look_at(cx, &h, &ReadFrom { level: 1, finest: 1, spacing: fz.grid.h() });
-                        cx.shared.horizon_r[i] = h.mean_radius;
-                        vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, fz.fluid.rest_mass_outside(h.mean_radius)]
-                    }
-                    None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
-                }
-            }
-            _ => {
-                let c = v.centre;
-                let rho_max = fz.fluid.q.iter().fold(0.0f64, |m, q| m.max(q[0]));
-                vec![t, fz.fluid.central_density(), rho_max, fz.fluid.rest_mass(), fz.grid.get(c, c, c, crate::spacetime::z4c::Z_ALPHA)]
-            }
-        }))
     }
 }
 
@@ -424,54 +347,6 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
     Ok((fz, star, half, mass))
 }
 
-/// The observers of a star on one level, with their series declared in `out` (the 3D output's first; the tracers'
-/// when they are placed, at the first step).
-pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
-    let names: Vec<String> = rf.observe.iter().map(|o| o.name.clone()).collect();
-    let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
-    let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
-        .observe
-        .iter()
-        .zip(&names)
-        .map(|(o, n)| (o.kind == "fields").then(|| crate::analysis::fields_output::FieldsObserver::new(o, n, name, out_dir, 1, true, [0.0; 3])).transpose())
-        .collect::<Result<_, _>>()?;
-    for f in fobs.iter().flatten() {
-        f.declare(out);
-    }
-    let tobs = crate::hydro::tracers::observers(&rf.observe, &names, rf.evolution.courant * rf.grid.spacing)?;
-    for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
-        if o.kind == "fields" || o.kind == "tracers" {
-            continue;
-        }
-        if let Some(b) = x {
-            out.declare(n, &b.columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());
-            continue;
-        }
-        let cols: &[&str] = match o.kind.as_str() {
-            "constraints" => &["t", "H_rms", "M_rms"],
-            "adm" => &["t", "M_ADM", "J_z"],
-            "horizon" => &["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"],
-            _ => &["t", "rho_c", "rho_max", "rest_mass", "alpha_c"],
-        };
-        out.declare(n, cols);
-    }
-    Ok(rf
-        .observe
-        .iter()
-        .zip(names)
-        .zip(fobs.into_iter().zip(tobs))
-        .zip(ext.iter_mut())
-        .map(|(((o, series), (fields, tracers)), x)| {
-            let obs: Box<dyn Observer> = match (x.take(), tracers) {
-                (Some(b), _) => b.observer,
-                (None, Some(tb)) => Box::new(Tracers(tb)),
-                (None, None) => Box::new(StarObserver { spec: o.clone(), fields }),
-            };
-            ObserverSlot { kind: o.kind.clone(), series, every: o.every, from: 0.0, next: 0.0, layout: SlotLayout::NextRadius, obs }
-        })
-        .collect())
-}
-
 /// Run the star on one level of `rf` (the one-level fluid branch of [`crate::run::runner::run_with`]).
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::error::ResultExt;
@@ -485,7 +360,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     crate::analysis::psi4::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
-    let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
+    let mut slots = observers::make(&observers::Start { rf, name, out_dir, system: SystemKind::PointStar, boxes: Sampler::of_star(&fz), tracked: 0 }, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
     let mut sys = PointStar::new(rf, fz, half, name);
     let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse })];
