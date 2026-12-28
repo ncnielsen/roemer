@@ -1,7 +1,7 @@
 //! The extension registry: the pieces a run file
 //! can name, built in or added by extensions.
 //!
-//! Three kinds of piece, each an *entry*: plain data (names, keys, documentation) and function pointers, so that a
+//! Four kinds of piece, each an *entry*: plain data (names, keys, documentation) and function pointers, so that a
 //! C interface can wrap them later without changing them.
 //!
 //! - [`InitialDataEntry`]: a `[initial_data] kind`. Built-in kinds (`flat`, `punctures`, `tov`, `stars`, `xcts`,
@@ -12,7 +12,8 @@
 //! - [`ObserverEntry`]: an `[[observe]] kind`, with its keys and the systems it observes. An extension's observer is
 //!   an [`Observer`](crate::run::Observer) of the one run loop, with its own columns.
 //! - [`SectionEntry`]: a top-level table of the run file (built in: `[grid]`, `[gauge]`, …). An extension's table
-//!   is built into a [`Physics`]: for example the matter every box carries.
+//!   is built into a [`Physics`].
+//! - [`MatterEntry`]: a table that gives every box its matter, and does nothing else.
 //!
 //! A [`Registry`] holds the entries. [`Registry::builtin`] has the built-in ones; [`Registry::with`] adds those of a
 //! program's extensions ([`crate::run::extension::Extension::register`]). A name registered twice is an error naming both
@@ -22,8 +23,8 @@
 //! without a registry use the built-in one.
 //!
 //! An extension's initial data, tables and observers run on refinement boxes of vacuum spacetime
-//! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. On the GPU an extension's
-//! initial data run only when their entry says so ([`InitialDataEntry::gpu`]: the GPU crate knows the matter).
+//! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. A run with an extension's pieces is
+//! computed on a card if its matter is built in or a [`PointMatter`](crate::spacetime::matter::PointMatter).
 
 mod boson_star;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -32,7 +33,7 @@ pub(crate) mod keys;
 pub(crate) mod table;
 
 use crate::error::ResultExt;
-use crate::spacetime::matter::Matter;
+use crate::spacetime::matter::{Matter, MAX_MATTER_FIELDS};
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::Observer;
@@ -229,6 +230,8 @@ pub trait Physics: Send + Sync {
 pub type InitialDataBuild = fn(&toml::Table) -> crate::Result<Box<dyn InitialData>>;
 /// Builds an extension's physics from its top-level table.
 pub type SectionBuild = fn(&toml::Table) -> crate::Result<Box<dyn Physics>>;
+/// Makes an extension's matter from its table.
+pub type MatterBuild = fn(&toml::Table) -> crate::Result<Arc<dyn Matter>>;
 /// Builds an extension's observer for one `[[observe]]` of a run.
 pub type ObserverBuild = fn(&ObserverArgs) -> crate::Result<BuiltObserver>;
 
@@ -255,9 +258,6 @@ pub struct InitialDataEntry {
     pub keys: &'static [KeySpec],
     /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] only).
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve them (`[device] kind = "gpu"` allowed): their matter is one the GPU crate
-    /// knows (vacuum, `Maxwell`, `MaxwellCleaning`, `ComplexScalarField`, `ProcaField`).
-    pub gpu: bool,
     /// Where the lapse and shift at the start come from.
     pub start: Start,
     pub doc: &'static str,
@@ -266,9 +266,9 @@ pub struct InitialDataEntry {
 }
 
 impl InitialDataEntry {
-    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes.
     pub const fn new(kind: &'static str, build: InitialDataBuild) -> Self {
-        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "", build: Some(build) }
+        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "", build: Some(build) }
     }
 
     /// Its keys (default: none).
@@ -280,12 +280,6 @@ impl InitialDataEntry {
     /// The systems it applies to (default: [`SystemKind::VacuumTree`]).
     pub const fn systems(mut self, systems: &'static [SystemKind]) -> Self {
         self.systems = systems;
-        self
-    }
-
-    /// Whether the GPU backend can evolve it (default: no).
-    pub const fn gpu(mut self, gpu: bool) -> Self {
-        self.gpu = gpu;
         self
     }
 
@@ -374,18 +368,17 @@ pub struct SectionEntry {
     pub keys: &'static [KeySpec],
     /// The systems it applies to.
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve what it sets up (`[device] kind = "gpu"` allowed): the matter it supplies, if
-    /// any, is one the GPU crate knows (`Maxwell`, `MaxwellCleaning`).
-    pub gpu: bool,
     pub doc: &'static str,
-    /// `None`: a built-in table, read by [`crate::run::runfile`] itself.
+    /// `None`: a built-in table, read by [`crate::run::runfile`] itself, or one of a [`MatterEntry`].
     pub build: Option<SectionBuild>,
+    /// Of a [`MatterEntry`].
+    pub(crate) matter: Option<MatterBuild>,
 }
 
 impl SectionEntry {
-    /// A table built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    /// A table built by `build`: without keys, for vacuum spacetime on refinement boxes.
     pub const fn new(table: &'static str, build: SectionBuild) -> Self {
-        Self { table, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(build) }
+        Self { table, keys: &[], systems: &[SystemKind::VacuumTree], doc: "", build: Some(build), matter: None }
     }
 
     /// Its keys (default: none).
@@ -400,9 +393,58 @@ impl SectionEntry {
         self
     }
 
-    /// Whether the GPU backend can evolve it (default: no).
-    pub const fn gpu(mut self, gpu: bool) -> Self {
-        self.gpu = gpu;
+    /// Its line of documentation (`roemer extensions`).
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
+    }
+
+    /// Whether it is built from its table by [`Self::built`].
+    pub(crate) fn is_built(&self) -> bool {
+        self.build.is_some() || self.matter.is_some()
+    }
+
+    /// The physics of the table `t`; `None`: read by the package itself.
+    pub(crate) fn built(&self, t: &toml::Table) -> Option<crate::Result<Box<dyn Physics>>> {
+        match self.matter {
+            Some(m) => Some(m(t).map(|m| Box::new(Supplied(m)) as Box<dyn Physics>)),
+            None => self.build.map(|b| b(t)),
+        }
+    }
+}
+
+/// The physics of a [`MatterEntry`].
+struct Supplied(Arc<dyn Matter>);
+
+impl Physics for Supplied {
+    fn describe(&self) -> String {
+        format!("the matter {} ({} fields)", self.0.name(), self.0.field_names().len())
+    }
+    fn matter(&self) -> Option<Arc<dyn Matter>> {
+        Some(self.0.clone())
+    }
+}
+
+/// A table that gives every box its matter: for a run of vacuum spacetime on refinement boxes, whose initial data then hold the matter's fields too.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct MatterEntry {
+    pub table: &'static str,
+    /// Its keys (checked before [`Self::build`] is called).
+    pub keys: &'static [KeySpec],
+    pub doc: &'static str,
+    pub build: MatterBuild,
+}
+
+impl MatterEntry {
+    /// The table `table`, from whose keys `build` makes the model.
+    pub const fn new(table: &'static str, build: MatterBuild) -> Self {
+        Self { table, keys: &[], doc: "", build }
+    }
+
+    /// Its keys (default: none).
+    pub const fn keys(mut self, keys: &'static [KeySpec]) -> Self {
+        self.keys = keys;
         self
     }
 
@@ -411,6 +453,13 @@ impl SectionEntry {
         self.doc = doc;
         self
     }
+}
+
+/// The number under `key` in the table that a build function gets. The key's row makes sure that there is one: a [`KeyType::Number`] or
+/// [`KeyType::Integer`] that is required or has a default; else this panics.
+pub fn number(t: &toml::Table, key: &str) -> f64 {
+    let v = t.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
+    v.unwrap_or_else(|| panic!("the key `{key}`: its row must be a number that is required or has a default"))
 }
 
 /// What an extension's observer is built with.
@@ -569,18 +618,24 @@ impl Registry {
         self.section_s(e).map_err(crate::Error::extension)
     }
 
+    /// Add a table that gives every box its matter.
+    /// An error is a [`crate::Error::Extension`].
+    pub fn matter(&mut self, e: MatterEntry) -> crate::Result<()> {
+        self.section(SectionEntry { table: e.table, keys: e.keys, systems: &[SystemKind::VacuumTree], doc: e.doc, build: None, matter: Some(e.build) })
+    }
+
     fn section_s(&mut self, e: SectionEntry) -> Result<(), String> {
         let name = section_name(self.owner, e.table);
         if let Some(p) = self.sections.iter().find(|p| p.name == name) {
             return Err(Self::taken("run-file table", &name, p.owner, self.owner));
         }
         check_name(e.table)?;
-        if e.build.is_none() && self.owner != BUILTIN {
+        if !e.is_built() && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's entry needs a build function", e.table));
         }
         // (the built-in tables with build functions, `[neutrinos]`, apply to stars on refinement boxes: their physics
         // lives in the core crates, where the fluid tree and the GPU crate know it)
-        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
+        if e.is_built() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's tables apply to vacuum_tree only (set systems = [SystemKind::VacuumTree])", e.table));
         }
         self.sections.push(Piece { owner: self.owner, name, entry: e });
@@ -700,8 +755,8 @@ impl Registry {
             .iter()
             .map(|(name, t)| {
                 let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
-                let b = e.build.ok_or_else(|| format!("[{name}] is read by the package"))?;
-                Ok((name.clone(), b(t).map_err(|e| e.map_message(|m| format!("[{name}] {m}")))?))
+                let built = e.built(t).ok_or_else(|| format!("[{name}] is read by the package"))?;
+                Ok((name.clone(), built.map_err(|e| e.map_message(|m| format!("[{name}] {m}")))?))
             })
             .collect()
     }
@@ -713,6 +768,11 @@ impl Registry {
     }
 
     fn matter_of_s(&self, rf: &RunFile) -> crate::Result<Option<Arc<dyn Matter>>> {
+        Ok(self.supplied(rf)?.map(|(_, m)| m))
+    }
+
+    /// The piece that supplies the matter, and the matter.
+    fn supplied(&self, rf: &RunFile) -> crate::Result<Option<(String, Arc<dyn Matter>)>> {
         let mut found: Vec<(String, Arc<dyn Matter>)> = Vec::new();
         if let Some(d) = self.initial_data_of(rf)?
             && let Some(m) = d.matter()
@@ -726,7 +786,7 @@ impl Registry {
         }
         match found.len() {
             0 => Ok(None),
-            1 => Ok(found.pop().map(|(_, m)| m)),
+            1 => Ok(found.pop()),
             _ => Err(format!("{} and {} both supply the boxes' matter; a run carries one", found[0].0, found[1].0).into()),
         }
     }
@@ -792,9 +852,19 @@ impl Registry {
             }
         }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
-            let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
-            if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)").into());
+            self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
+        }
+        if let Some((piece, m)) = self.supplied(rf)? {
+            let (name, n) = (m.name(), m.field_names().len());
+            if n > MAX_MATTER_FIELDS {
+                return Err(format!("{piece}: the matter \"{name}\" has {n} fields, and at most {MAX_MATTER_FIELDS} can be evolved").into());
+            }
+            // (a universe's matter has kernels of its own)
+            if rf.device.is_gpu() && system != SystemKind::Cosmology && m.written().is_none() {
+                return Err(format!(
+                    "[device] kind = \"gpu\": the matter \"{name}\" of {piece} is a `Matter` with functions of its own, which run on the processor only. Write it as a `PointMatter` to run on a card, or choose kind = \"cpu\""
+                )
+                .into());
             }
         }
         for (name, p) in self.physics_of(rf)? {
@@ -802,9 +872,6 @@ impl Registry {
         }
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
-            if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)").into());
-            }
             if !e.systems.contains(&system) {
                 return Err(format!("[{name}] applies to {} runs, and this file runs as {}", systems_text(e.systems), system.name()).into());
             }
@@ -987,7 +1054,7 @@ pub(crate) fn for_tests() -> Registry {
     let mut r = Registry::builtin().clone();
     r.as_owner("test", |r| {
         for kind in ["my_extension", "my_kind"] {
-            r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
+            r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], start: Start::Chosen, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
         }
         Ok(())
     })

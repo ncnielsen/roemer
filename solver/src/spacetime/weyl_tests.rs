@@ -191,7 +191,7 @@ fn e_and_b_have_the_bits_of_the_functions_before() {
         for far in [false, true] {
             let g = Cube::random(n, stride, far);
             let range = [lo, n - lo];
-            let (a, b) = (before(&g, range), of_cube(&g.data, stride, g.h, &Near::cube(n, range[0]..range[1]), range[0]..range[1]));
+            let (a, b) = (before(&g, range), of_cube(&g.data, stride, g.h, &StencilPoints::cube(n, range[0]..range[1]), range[0]..range[1]));
             assert_eq!(a.len(), b.len());
             all += a.len();
             finite += a.iter().filter(|a| a.is_finite() && **a != 0.0).count();
@@ -211,7 +211,7 @@ fn e_and_b_speed() {
     for _ in 0..7 {
         for (k, t) in t.iter_mut().enumerate() {
             let start = std::time::Instant::now();
-            std::hint::black_box(if k == 0 { before(&g, [5, 60]) } else { of_cube(&g.data, 22, g.h, &Near::cube(65, 5..60), 5..60) });
+            std::hint::black_box(if k == 0 { before(&g, [5, 60]) } else { of_cube(&g.data, 22, g.h, &StencilPoints::cube(65, 5..60), 5..60) });
             t.push(start.elapsed().as_secs_f64());
         }
     }

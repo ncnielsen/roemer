@@ -9,13 +9,20 @@ use super::z4c::*;
 use std::f64::consts::PI;
 use std::sync::{Arc, Mutex};
 
-/// ρ, S_i, S_ij and S at a point ([`Z4cMatter`]).
-pub struct Sources<T> {
+/// Stress-energy in the 3+1 split, as it sources the equations of the spacetime. Components of S_ij: xx, xy, xz, yy, yz, zz.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StressEnergy<T = f64> {
+    /// Energy density ρ.
     pub rho: T,
+    /// Momentum density S_i.
     pub s_i: [T; 3],
+    /// Stress S_ij.
     pub s_ij: [T; 6],
+    /// Its trace S = γ^ij S_ij.
     pub s: T,
 }
+
+pub(crate) use StressEnergy as Sources;
 
 /// Numbers per point of [`Sources`].
 pub const SOURCES: usize = 11;
@@ -26,20 +33,17 @@ impl<T: Real> Sources<T> {
         Self { rho: z, s_i: [z; 3], s_ij: [z; 6], s: z }
     }
     /// With another source of matter beside it.
-    pub fn and(self, o: &Self) -> Self {
+    pub(crate) fn and(self, o: &Self) -> Self {
         Self { rho: self.rho + o.rho, s_i: std::array::from_fn(|i| self.s_i[i] + o.s_i[i]), s_ij: std::array::from_fn(|c| self.s_ij[c] + o.s_ij[c]), s: self.s + o.s }
     }
     /// From the numbers of [`Self::numbers`].
-    pub fn from_numbers(v: impl Fn(usize) -> T) -> Self {
+    pub(crate) fn from_numbers(v: impl Fn(usize) -> T) -> Self {
         Self { rho: v(0), s_i: std::array::from_fn(|i| v(1 + i)), s_ij: std::array::from_fn(|c| v(4 + c)), s: v(10) }
     }
 }
 
 impl Sources<f64> {
-    pub fn of(m: &Z4cMatter) -> Self {
-        Self { rho: m.rho, s_i: m.s_i, s_ij: m.s_ij, s: m.s }
-    }
-    pub fn numbers(m: &Z4cMatter) -> [f64; SOURCES] {
+    pub(crate) fn numbers(m: &Z4cMatter) -> [f64; SOURCES] {
         let ([x, y, z], [a, b, c, d, e, f]) = (m.s_i, m.s_ij);
         [m.rho, x, y, z, a, b, c, d, e, f, m.s]
     }
@@ -645,6 +649,12 @@ impl Options {
         self.sources && self.others == 0
     }
 
+    /// The model that has a text of its own on a card, and the options of the spacetime's text, which is then given the model's numbers.
+    pub fn apart(&self) -> Option<(Written, Self)> {
+        let m = self.matter.filter(|m| m.apart_on_cards() && !self.sources)?;
+        Some((m, Self { sources: true, matter: None, ..*self }))
+    }
+
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
         self.sources || (self.others > 0 && self.matter.is_none())
@@ -661,15 +671,31 @@ pub struct Numbers<T> {
     pub kappa1: T,
     pub kappa2: T,
     pub eta: T,
-    /// The floor of χ in the metric that `matter` is given; −∞: χ as it is.
-    pub matter_floor: T,
 }
 
 impl Numbers<f64> {
-    const COUNT: usize = 8;
+    const COUNT: usize = 7;
     fn list(&self) -> [f64; Self::COUNT] {
-        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta, self.matter_floor]
+        [self.h, self.eps_ko, self.ko_shift_weight, self.chi_floor, self.kappa1, self.kappa2, self.eta]
     }
+}
+
+/// The stress-energy of a model at an interior point and the rates of its fields, without the dissipation; χ no smaller than `floor`, as in the spacetime's rates: next to a
+/// puncture it can fall below 0, where γ̃/χ has no √γ.
+fn matter_here<T: Real>(m: &Written, h: T, floor: T, at: &impl Fn(usize, [isize; 3]) -> T) -> (Sources<T>, Vec<T>) {
+    let here = |f: usize| at(f, [0; 3]);
+    let first = |k: usize, f: usize| d1(|s| at(f, std::array::from_fn(|b| if k == b { s } else { 0 })), h);
+    let chi = T::choose(floor.gt(here(Z_CHI)), floor, here(Z_CHI));
+    let (point, slopes) = seen_by_matter(here, first, chi);
+    let fields = Z4C_FIELDS..Z4C_FIELDS + m.fields();
+    let own: Vec<T> = fields.clone().map(here).collect();
+    let near: Vec<[T; 3]> = fields.map(|f| std::array::from_fn(|k| first(k, f))).collect();
+    let second = |f: usize, c: usize| {
+        let (a, b) = SYM6[c];
+        let near = |i: isize, j: isize| at(Z4C_FIELDS + f, std::array::from_fn(|e| if e == a { i } else if e == b { j } else { 0 }));
+        if a == b { d2(|i| near(i, 0), h) } else { d2_mixed(near, h) }
+    };
+    m.sources_and_rates(&own, &near, second, &point, &slopes)
 }
 
 /// The rates at an interior point: `at(f, offset)` is a field near it, `sources` the stress-energy that the caller gives (beside that of the
@@ -715,14 +741,9 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
             r
         }
         Some(m) => {
-            let chi = T::choose(q.matter_floor.gt(u[Z_CHI]), q.matter_floor, u[Z_CHI]);
-            let (point, slopes) = seen_by_matter(|f| u[f], first, chi);
-            let own: Vec<T> = (0..o.others).map(|f| at(Z4C_FIELDS + f, [0; 3])).collect();
-            let near: Vec<[T; 3]> = (0..o.others).map(|f| std::array::from_fn(|k| first(k, Z4C_FIELDS + f))).collect();
-            let stress = m.stress_energy(&own, &point);
+            let (stress, own) = matter_here(m, h, q.chi_floor, &at);
             let mut r = spacetime(&if o.sources { stress.and(sources) } else { stress });
-            r.resize(Z4C_FIELDS + o.others, n(0.0));
-            m.rates(&own, &near, &point, &slopes, &mut r[Z4C_FIELDS..]);
+            r.extend(own);
             r
         }
     };
@@ -763,9 +784,18 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
 pub fn write_down(o: &Options) -> OpList {
     OpList::record(|| {
         let p = Rec::param;
-        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6), matter_floor: p(7) };
+        let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6) };
         let sources = if o.sources { Sources::from_numbers(Rec::input) } else { Sources::vacuum() };
         interior(o, &q, Rec::field, &sources, |f| Rec::input(SOURCES + f))
+    })
+}
+
+/// [`matter_here`] written down, as [`write_down`] for a caller that gives them takes its inputs; of the numbers only h and the floor of χ are used.
+pub fn write_down_matter(m: &Written) -> OpList {
+    OpList::record(|| {
+        let (s, own) = matter_here(m, Rec::param(0), Rec::param(3), &Rec::field);
+        let ([x, y, z], [a, b, c, d, e, f]) = (s.s_i, s.s_ij);
+        [s.rho, x, y, z, a, b, c, d, e, f, s.s].into_iter().chain(own).collect()
     })
 }
 

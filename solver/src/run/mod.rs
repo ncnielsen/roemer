@@ -5,7 +5,7 @@
 //! - [`System`] is what it evolves: [`systems::single_grid`] (the library's [`crate::run::simulation::Simulation`]),
 //!   [`systems::vacuum_tree`] (black holes on refinement boxes), [`systems::point_star`] (a star on one level) and
 //!   [`systems::fluid_tree`] (stars on refinement boxes).
-//! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
+//! - [`Observer`]s measure (one per `[[observe]]`; those of black holes and stars are in [`observers`]), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
 //! - [`finished`] knows the runs that are completed already.
@@ -40,6 +40,7 @@ internals! {
     mod machine;
     mod masses;
     mod observer;
+    mod observers;
     mod residency;
     mod resume;
     mod state;

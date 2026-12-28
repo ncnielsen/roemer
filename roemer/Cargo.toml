@@ -21,6 +21,11 @@ name = "roemer"
 path = "src/main.rs"
 required-features = ["cli"]
 
+# a program with an extension: matter of its own (the guide's chapter on extensions shows this file)
+[[example]]
+name = "scalar_field"
+required-features = ["cli"]
+
 [dependencies]
 roemer-core = { path = "../solver", version = "0.16.1" }
 roemer-gpu = { path = "../gpu", version = "0.16.1", features = ["internals"], optional = true }

@@ -131,7 +131,7 @@ __device__ void maxwell_rhs(const double* e, const double* b, const double* gamm
 // including KO dissipation, written to rv[0..nf)
 // ---- matter interface (the Rust trait numerical_relativity::matter::Matter) ----
 // The host prepends `#define MATTER_NF k` and appends the matter model's device
-// functions (Maxwell's by default; see gpu::GpuMatter).
+// functions (Maxwell's by default; see GpuMatter in lib.rs), or, with MATTER_LISTED, its matter_radiative alone.
 // A star's stress-energy is not matter of this kind: it is an array of its own, 11 values per point at the places of u's. Then the host prepends
 // `#define STRESS_GIVEN` and puts that array where GIVEN stands; without it GIVEN is nothing.
 #ifdef STRESS_GIVEN
@@ -173,12 +173,13 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 __device__ void stress_at_point(const double* __restrict__ given, long long npts, long long p, double* x) {
     for (int k = 0; k < 11; k++) x[k] = 0.0 + given[(long long)k * npts + p];
 }
-#else
+#elif !defined(MATTER_LISTED)  // (a model of point functions is printed, and has none here)
 // The metric and the matter at a point as the matter's functions take them; into x the stress-energy (rho, S_i, S_ij, S), and after it the
 // rates of the matter's fields. chi_floor as in z4c_rhs_point.
 __device__ void matter_at_point(const double* __restrict__ u, long long npts, long long p, const long long* S, int ix, int iy, int iz, int n, int nm, double h, double chi_floor, double* x) {
 #define Q(f) ((long long)(f) * npts + p)
-    double chi = chi_floor > 0.0 && u[Q(CHI)] < chi_floor ? chi_floor : u[Q(CHI)];
+    const double floor = chi_floor > 0.0 ? chi_floor : CHI_FLOOR;
+    double chi = u[Q(CHI)] < floor ? floor : u[Q(CHI)];
     MatterPoint mp;
     for (int c = 0; c < 6; c++) mp.gamma[c] = u[Q(GT + c)] / chi;
     double mf[MATTER_NF_ARR];
@@ -216,8 +217,8 @@ __device__ void matter_at_point(const double* __restrict__ u, long long npts, lo
 
 // The rates of all nf fields at one interior point (ix, iy, iz), dissipation included, written to rv_out[0..nf): the function printed from the
 // equations as they are written once (numerical_relativity::spacetime::card), which the host appends. The options of the run are fixed in it.
-// chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
-// (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
+// chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its matter is given
+// (Z4cGrid::rhs_with_floor); 0: CHI_FLOOR.
 __device__ void z4c_rhs_point(GIVEN const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta, double* rv_out, double chi_floor = 0.0);

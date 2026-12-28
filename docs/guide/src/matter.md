@@ -5,119 +5,110 @@ yourself. Gravity sees matter only through its stress-energy in
 the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its own evolution equations on the
 curved slice.
 
-A massless scalar field is built in: `numerical_relativity::spacetime::matter::ScalarField` (CPU) with
-its CUDA through `numerical_relativity_gpu::GpuMatter::cuda_source` (GPU, computationally equivalent, identical to the last bit), and so is a complex scalar field with
+Built in are Maxwell's field, a massless scalar field (`numerical_relativity::spacetime::matter::ScalarField`), a complex scalar field with
 a potential, the matter of boson stars (`numerical_relativity::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
 and a complex massive vector field, the matter of Proca stars (`numerical_relativity::fields::proca`, see
 [Proca stars](proca-stars.md)).
-The rest of this
-chapter shows how to write your own model, first for the processor and then for the graphics card, using
-that scalar field as the running example.
+The rest of this chapter shows how to write your own model, with a scalar field with mass as the example. To use it in run files, see
+[extensions](extensions.md).
 
-## On the CPU: the `Matter` trait
+## Functions of a point: `PointMatter`
 
-On the processor, a matter model is a Rust type that implements `Matter`. You name it, name its fields, and
-write two functions: its stress-energy at a point, and the right-hand side of its evolution equations.
+You name the model and its fields, and write two functions: its stress-energy at a point, and the time derivatives of its fields there. You write them
+once. The processor and graphics cards (NVIDIA and AMD) then run the same operations, and give the same results to the last bit.
+
+```rust
+use numerical_relativity::spacetime::matter::{Near, PointMatter, Real, StressEnergy};
+
+/// ∇²φ = m²φ, with Π = (∂_t φ − β^a ∂_a φ)/α.
+struct Scalar { m: f64 }
+
+impl PointMatter for Scalar {
+    fn name(&self) -> &str { "massive-scalar" }
+    fn field_names(&self) -> &[&'static str] { &["phi", "pi"] }
+
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        let (phi, pi, dphi) = (at.f(0), at.f(1), at.d(0));
+        let half = T::c(0.5);
+        let potential = T::c(self.m * self.m) * phi * phi;
+        let (kinetic, gradient) = (pi * pi, at.dot(&dphi, &dphi));
+        let l = half * (kinetic - gradient - potential);
+        let rho = half * (kinetic + gradient + potential);
+        at.stress_energy(rho, dphi.map(|d| -pi * d), |a, b| dphi[a] * dphi[b] + at.gamma(a, b) * l)
+    }
+
+    fn rates<T: Real>(&self, at: &Near<T>, out: &mut [T]) {
+        let (phi, pi, dphi, dpi) = (at.f(0), at.f(1), at.d(0), at.d(1));
+        out[0] = at.along_shift(&dphi) + at.alpha * pi;
+        out[1] = at.along_shift(&dpi)
+            + at.alpha * (at.k * pi + at.laplacian(0) - T::c(self.m * self.m) * phi)
+            + at.dot(&at.dalpha, &dphi);
+    }
+}
+
+// a grid with this matter
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+let grid = Z4cGrid::new_with_matter(17, 0.5, Z4cBoundary::Sommerfeld, std::sync::Arc::new(Scalar { m: 0.5 }));
+```
+
+Everything the model knows of the point comes in `at`:
+
+| | |
+|---|---|
+| `at.f(i)`, `at.d(i)`, `at.dd(i, a, b)` | field i, its first derivatives ∂_a, its second derivatives ∂_a∂_b |
+| `at.alpha`, `at.beta`, `at.k`, `at.gamma(a, b)` | lapse α, shift β^a, K, metric γ_ab |
+| `at.dalpha`, `at.dbeta`, `at.dgamma(c, a, b)` | their first derivatives: ∂_a α, ∂_a β^b as `[a][b]`, ∂_c γ_ab |
+| `at.up(a, b)`, `at.sqrt_det()`, `at.christoffel(c, a, b)` | γ^ab, √γ, Γ^c_ab |
+| `at.dot(&v, &w)`, `at.along_shift(&v)`, `at.laplacian(i)` | γ^ab v_a w_b, β^a v_a, γ^ab D_aD_b of field i |
+| `at.stress_energy(rho, s_a, s_ab)` | the sources of gravity, with the trace S worked out from S_ab |
+
+What you do not use costs nothing.
+
+**How it works.** When a grid gets the model, both functions are run once with a number type `T` that writes down the operations. That list is what runs: on
+the processor for many points at a time, together with the spacetime's equations, and on a card as part of its kernels. So
+
+- a constant and a parameter of the model enter through `T::c`;
+- what depends on a field's value is decided with `T::choose(mask, a, b)`, with a mask from `gt`, `ge` or `ne`. An `if` on a field does not compile;
+- loops over indices, functions of your own and an `if` on a parameter are as usual;
+- the operations are + − × ÷, `sqrt`, `exp`, `ln`, `abs`, `max` and `choose`;
+- the functions must do the same whenever they are called: no clock, no random numbers, no files.
+
+The matter fields are stored after the 22 fields of the spacetime at every point, at most 32 of them. `radiative(f)` sets a field's data at the outer boundary: the
+value it tends to and the speed of its waves; by default 0 and the speed of light.
+
+All boxes of a refinement tree have one model with the same parameters. A box with another is refused when the tree is made.
+
+On a card there is nothing more to do: `GpuZ4c::for_grid`, `GpuRefinedTree::new` and the evolvers of `numerical_relativity_gpu` take the grid or the tree as it is.
+For a model with more than 10 fields (measured with 22, on 65³ and 129³ points) the first step takes about 13 s on an RTX 4090 and 29 s on an RX 9070 XT, as the kernels are compiled then, and every later step takes 9 to 14 % longer on the RTX 4090, and 12 to 13 % less time on the RX 9070 XT, than with functions written by hand for the card.
+A run on two computers evolves vacuum or Maxwell's field only.
+
+## Functions of your own: the `Matter` trait
+
+What a list of operations at a point cannot say (a table, a loop that ends by the data, the place) can be written as a `Matter` itself, with functions of `f64` that may do
+anything. They are called at every point, which takes longer, and they run on the processor only: a card refuses the model by its name before the run begins. Every
+`PointMatter` is a `Matter` too.
 
 ```rust
 use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 
-struct ScalarField; // fields: φ, Π, Ψ_x, Ψ_y, Ψ_z
+struct Decaying;
 
-impl Matter for ScalarField {
-    fn name(&self) -> &str { "scalar-field" }
-    fn field_names(&self) -> &[&'static str] { &["phi", "pi", "psi_x", "psi_y", "psi_z"] }
+impl Matter for Decaying {
+    fn name(&self) -> &str { "decaying" }
+    fn field_names(&self) -> &[&'static str] { &["f"] }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
         // p.fields (this model's fields), p.gamma (γ_ij), p.alpha, p.beta, p.ktr (K), p.x
-        todo!()
+        StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         // d.dgamma (∂_k γ_ij), d.dalpha, d.dbeta, d.dfields[f][k] = ∂_k of field f
-        todo!()
+        out[0] = -p.fields[0];
     }
 }
-```
-
-Then hand it to the grid:
-
-```rust
-# use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
-# struct ScalarField;
-# impl Matter for ScalarField {
-#     fn name(&self) -> &str { "scalar-field" }
-#     fn field_names(&self) -> &[&'static str] { &["phi", "pi", "psi_x", "psi_y", "psi_z"] }
-#     fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy { todo!() }
-#     fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, _out: &mut [f64]) { todo!() }
-# }
-# use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-# let (n, h) = (9, 1.0);
-let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
 
 `p.x` is the point in the coordinates of the run, the same on every box: with `[grid] centre`, on refinement boxes, and after a box has moved. (A grid's own `point(ix, iy, iz)` counts from the middle of its box.)
 
-The matter fields are stored after the 22 Z4c fields at every point. Only first
-derivatives are provided, so you'll need to write second-order equations in first-order form.
-`radiative(f)` sets a field's outer-boundary data (asymptotic value and speed; by default
-it falls off to 0 at the speed of light).
-
-You don't have to start from a blank page: a complete, tested example is in the repository:
+Only first derivatives are given here, so second-order equations have to be written in first-order form. A complete, tested example is in the repository:
 [`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/roemer/blob/main/solver/tests/user_matter_scalar_field.rs).
-Your two functions are called at every point. The equations of the built-in models are carried out together with
-the spacetime's for many points at a time, so a built-in model takes less time than the same model written by you, with the same values.
-At weak amplitude the scalar field reproduces the exact spherical wave
-φ = [F(t − r) − F(t + r)]/r, converging at 4th order.
-
-## On the GPU: `GpuMatter`
-
-To run your matter on a graphics card as well, you write the same physics once more in CUDA C. The GPU
-kernels are compiled at run time, and your matter's CUDA C is compiled in with them. Implement `GpuMatter`
-by returning device functions with these exact signatures:
-
-```c
-__device__ void matter_stress_energy(const MatterPoint* p, Matter* out);
-__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out);
-__device__ void matter_radiative(int f, double* asym, double* speed);
-```
-
-- `MatterPoint` has `f` (your fields), `gamma[6]`, `alpha`, `beta[3]`, `ktr` and `x[3]`.
-- `MatterDerivs` has `dgamma[3][6]`, `dalpha[3]`, `dbeta[3][3]`, and `df[field][3]`.
-- `Matter` (the output) has `rho`, `s_i[3]`, `s_ij[6]` and `s`.
-
-The same struct is used without and with RAM expansion.
-
-```rust,no_run
-# use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
-# struct ScalarField;
-# impl Matter for ScalarField {
-#     fn name(&self) -> &str { "scalar-field" }
-#     fn field_names(&self) -> &[&'static str] { &["phi", "pi", "psi_x", "psi_y", "psi_z"] }
-#     fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy { todo!() }
-#     fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, _out: &mut [f64]) { todo!() }
-# }
-# const SCALAR_FIELD_CU: &str = "";
-use numerical_relativity_gpu::{GpuMatter, verify_matter};
-
-impl GpuMatter for ScalarField {
-    // the device functions above, e.g. include_str!("scalar_field.cu")
-    fn cuda_source(&self) -> String { SCALAR_FIELD_CU.to_string() }
-}
-
-# fn check(grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-// in your tests: CPU and GPU right-hand sides on a test state
-let (max_diff, scale) = verify_matter(&ScalarField, &grid, &params, eps_ko)?;
-assert!(max_diff <= 1e-12 * scale);
-# Ok(())
-# }
-```
-
-Kernels are compiled without fused multiply-add. That means if your CUDA performs the same operations
-in the same order as your Rust, CPU and GPU are computationally equivalent, as they are for the built-in
-Maxwell and for the repository's scalar-field test (GPU test GP13). So write the physics in
-both languages, and let `verify_matter` keep them in step.
-
-The GPU part is optional: a model without `GpuMatter` runs on the CPU. A GPU evolver refuses it by its name when the
-simulation is built, never mid-run, so you won't lose a run to it. On refinement trees the built-in models are recognised;
-for your own, build the tree with its `GpuMatter`: `GpuRefinedTree::with_matter(&tree, &model)`. All boxes of a tree have one
-matter model; a box with another is refused. For a model of your own the evolver compares its name and its fields with the
-grid's, not its parameters: give both the same.
+At weak amplitude its scalar field reproduces the exact spherical wave φ = [F(t − r) − F(t + r)]/r, converging at 4th order.

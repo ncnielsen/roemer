@@ -110,7 +110,7 @@ impl Extension for StationaryTrumpet {
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)"), KeySpec::new("coordinates", KeyType::Text).doc("\"driver\" (default) or \"isotropic\"")];
-        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).gpu(true).doc("a hole without spin on its stationary 1+log slice"))
+        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).doc("a hole without spin on its stationary 1+log slice"))
     }
 }
 

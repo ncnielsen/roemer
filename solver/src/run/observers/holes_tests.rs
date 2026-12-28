@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::run::observer::Shared;
+use crate::run::system::SystemView;
+use crate::run::VacuumTree;
 
 /// Two tracked stars without puncture mass (boson stars) whose merger left a black hole: the `horizon` observer
 /// searches and finds it. Until 22 December 2026 it took the common-horizon branch, whose largest separation is three
@@ -15,8 +17,7 @@ fn a_horizon_is_searched_for_when_the_tracked_stars_are_no_punctures() {
     sys.total_mass = 0.0;
     let mut shared = Shared { tracked: vec![[-0.3, 0.0, 0.0], [0.3, 0.0, 0.0]], ..Default::default() };
     let mut out = crate::run::output::RunOutput::new();
-    let mut o = VacObserver { spec: rf.observe[0].clone(), st: VacState::new(&rf.observe[0]), flux: None, fields: None };
     let mut cx = ObserveCx { view: SystemView::Tree(&sys), t: 0.0, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, from: 0.0, series: "horizon", index: 0 };
-    let row = o.horizon(&sys, &mut cx);
+    let row = Horizon::new(&rf.observe[0]).observe(&mut cx).unwrap().unwrap();
     assert!((row[1] - 1.0).abs() < 0.01, "irreducible mass {} (NaN: not found or not searched)", row[1]);
 }

@@ -17,6 +17,7 @@ use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::run::runner::{fluid_card_bytes, refined_fluid_run};
 use numerical_relativity::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
+use numerical_relativity::spacetime::card::Written;
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 const F64: u64 = 8;
@@ -26,7 +27,7 @@ type Res<T> = numerical_relativity::Result<T>;
 /// Fields per point of a run without a fluid; an error if its matter cannot use the computers asked for.
 pub(super) fn fields(rf: &RunFile, registry: &Registry) -> Res<usize> {
     let matter = registry.matter_of(rf)?;
-    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
+    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| m.written() != Some(Written::Maxwell)) {
         return Err(ONE_COMPUTER.into());
     }
     Ok(Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len()))

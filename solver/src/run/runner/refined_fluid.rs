@@ -18,7 +18,6 @@
 use super::*;
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::Tov;
-use crate::hydro::fluid_cells::CellFluid;
 use crate::hydro::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
 use crate::hydro::fluid_tree::FluidTree;
 
@@ -297,12 +296,6 @@ pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&Imported>, stars: &[Mo
 /// centre has fallen below the first, the horizon is searched every `fast_every`.
 pub(crate) fn horizon_cadence(o: &ObserveSpec, dt: f64) -> (f64, f64) {
     (o.number_or_default("fast_below_lapse"), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
-}
-
-/// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'
-/// conserved variables averaged to the points.
-pub(crate) fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
-    f.at_points(&f.u)
 }
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {

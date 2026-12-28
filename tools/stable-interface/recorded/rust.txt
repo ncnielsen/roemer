@@ -1,5 +1,6 @@
 roemer-core: assoc_const numerical_relativity::spacetime::z4c::Damping::NONE
 roemer-core: assoc_const numerical_relativity::spacetime::z4c::Formulation::ALL
+roemer-core: assoc_type numerical_relativity::spacetime::matter::Real::Mask
 roemer-core: const  numerical_relativity::analysis::horizon::LARGE_EXPANSION: f64
 roemer-core: const  numerical_relativity::analysis::horizon::MIN_CELLS: f64
 roemer-core: const  numerical_relativity::analysis::psi4::FLAT: [f64; 6]
@@ -265,6 +266,10 @@ roemer-core: field  numerical_relativity::mesh::refinement_tree::Node.origin: [f
 roemer-core: field  numerical_relativity::mesh::refinement_tree::Node.parent: usize
 roemer-core: field  numerical_relativity::mesh::refinement_tree::RefinedTree.levels: Vec<Vec<Node>>
 roemer-core: field  numerical_relativity::mesh::refinement_tree::RefinedTree.t: f64
+roemer-core: field  numerical_relativity::prelude::StressEnergy.rho: T
+roemer-core: field  numerical_relativity::prelude::StressEnergy.s: T
+roemer-core: field  numerical_relativity::prelude::StressEnergy.s_i: [T; 3]
+roemer-core: field  numerical_relativity::prelude::StressEnergy.s_ij: [T; 6]
 roemer-core: field  numerical_relativity::run::FluidTreeSystem.centre: [f64; 3]
 roemer-core: field  numerical_relativity::run::FluidTreeSystem.ft: FluidTree
 roemer-core: field  numerical_relativity::run::GridView.evolver: &dyn Evolver
@@ -301,7 +306,6 @@ roemer-core: field  numerical_relativity::run::registry::FillCx.lapse: InitialLa
 roemer-core: field  numerical_relativity::run::registry::FillCx.rf: &RunFile
 roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.build: Option<InitialDataBuild>
 roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.doc: &str
-roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.gpu: bool
 roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.keys: &[KeySpec]
 roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.kind: &str
 roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.start: Start
@@ -309,6 +313,10 @@ roemer-core: field  numerical_relativity::run::registry::InitialDataEntry.system
 roemer-core: field  numerical_relativity::run::registry::KeySpec.doc: &str
 roemer-core: field  numerical_relativity::run::registry::KeySpec.name: &str
 roemer-core: field  numerical_relativity::run::registry::KeySpec.ty: KeyType
+roemer-core: field  numerical_relativity::run::registry::MatterEntry.build: MatterBuild
+roemer-core: field  numerical_relativity::run::registry::MatterEntry.doc: &str
+roemer-core: field  numerical_relativity::run::registry::MatterEntry.keys: &[KeySpec]
+roemer-core: field  numerical_relativity::run::registry::MatterEntry.table: &str
 roemer-core: field  numerical_relativity::run::registry::ObserverArgs.initial_data: Option<&dyn InitialData>
 roemer-core: field  numerical_relativity::run::registry::ObserverArgs.name: &str
 roemer-core: field  numerical_relativity::run::registry::ObserverArgs.out_dir: &Path
@@ -324,7 +332,6 @@ roemer-core: field  numerical_relativity::run::registry::ObserverEntry.requires:
 roemer-core: field  numerical_relativity::run::registry::ObserverEntry.systems: &[SystemKind]
 roemer-core: field  numerical_relativity::run::registry::SectionEntry.build: Option<SectionBuild>
 roemer-core: field  numerical_relativity::run::registry::SectionEntry.doc: &str
-roemer-core: field  numerical_relativity::run::registry::SectionEntry.gpu: bool
 roemer-core: field  numerical_relativity::run::registry::SectionEntry.keys: &[KeySpec]
 roemer-core: field  numerical_relativity::run::registry::SectionEntry.systems: &[SystemKind]
 roemer-core: field  numerical_relativity::run::registry::SectionEntry.table: &str
@@ -449,6 +456,11 @@ roemer-core: field  numerical_relativity::spacetime::matter::MatterPoint.gamma: 
 roemer-core: field  numerical_relativity::spacetime::matter::MatterPoint.ktr: f64
 roemer-core: field  numerical_relativity::spacetime::matter::MatterPoint.x: [f64; 3]
 roemer-core: field  numerical_relativity::spacetime::matter::MaxwellCleaning.kappa: f64
+roemer-core: field  numerical_relativity::spacetime::matter::Near.alpha: T
+roemer-core: field  numerical_relativity::spacetime::matter::Near.beta: [T; 3]
+roemer-core: field  numerical_relativity::spacetime::matter::Near.dalpha: [T; 3]
+roemer-core: field  numerical_relativity::spacetime::matter::Near.dbeta: [[T; 3]; 3]
+roemer-core: field  numerical_relativity::spacetime::matter::Near.k: T
 roemer-core: field  numerical_relativity::spacetime::z4c::Damping.divide_by_lapse: bool
 roemer-core: field  numerical_relativity::spacetime::z4c::Damping.kappa1: f64
 roemer-core: field  numerical_relativity::spacetime::z4c::Damping.kappa2: f64
@@ -458,10 +470,6 @@ roemer-core: field  numerical_relativity::spacetime::z4c::DampingLoad.dt: f64
 roemer-core: field  numerical_relativity::spacetime::z4c::DampingLoad.limit: DampingLimit
 roemer-core: field  numerical_relativity::spacetime::z4c::Gauge.lapse: Lapse
 roemer-core: field  numerical_relativity::spacetime::z4c::Gauge.shift: Shift
-roemer-core: field  numerical_relativity::spacetime::z4c::Z4cMatter.rho: f64
-roemer-core: field  numerical_relativity::spacetime::z4c::Z4cMatter.s: f64
-roemer-core: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_i: [f64; 3]
-roemer-core: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_ij: [f64; 6]
 roemer-core: field  numerical_relativity::spacetime::z4c::Z4cParams.damping: Damping
 roemer-core: field  numerical_relativity::spacetime::z4c::Z4cParams.dissipation_weight: DissipationWeight
 roemer-core: field  numerical_relativity::spacetime::z4c::Z4cParams.formulation: Formulation
@@ -656,7 +664,9 @@ roemer-core: fn     numerical_relativity::mesh::refinement_tree::Cube::overlaps(
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::Node::contains(self: &Self, x: [f64; 3]) -> bool
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::Node::half_width(self: &Self) -> f64
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
+roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_flat(self: &mut Self)
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
+roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_matter(self: &mut Self, fill: impl Fn([f64; 3], &mut [f64]) + Sync)
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::finest_at(self: &Self, x: [f64; 3]) -> (usize, usize)
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool>
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
@@ -671,6 +681,7 @@ roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::sh
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
 roemer-core: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track_from(self: &Self, x: [f64; 3], start: [f64; 3], dt: f64) -> Option<[f64; 3]>
+roemer-core: fn     numerical_relativity::prelude::StressEnergy::vacuum() -> Self
 roemer-core: fn     numerical_relativity::run::FluidTreeSystem::budget(self: &Self) -> FluidBudget
 roemer-core: fn     numerical_relativity::run::FluidTreeSystem::on_gpu(self: &Self) -> bool
 roemer-core: fn     numerical_relativity::run::FluidTreeSystem::physics(self: &Self) -> impl Iterator<Item = (&str, &dyn Physics)>
@@ -723,7 +734,6 @@ roemer-core: fn     numerical_relativity::run::registry::InitialData::matter(sel
 roemer-core: fn     numerical_relativity::run::registry::InitialData::positions(self: &Self) -> Vec<[f64; 3]> {default}
 roemer-core: fn     numerical_relativity::run::registry::InitialData::tracking_density(self: &Self, _matter: &[f64]) -> Option<f64> {default}
 roemer-core: fn     numerical_relativity::run::registry::InitialDataEntry::doc(self: Self, doc: &str) -> Self
-roemer-core: fn     numerical_relativity::run::registry::InitialDataEntry::gpu(self: Self, gpu: bool) -> Self
 roemer-core: fn     numerical_relativity::run::registry::InitialDataEntry::keys(self: Self, keys: &[KeySpec]) -> Self
 roemer-core: fn     numerical_relativity::run::registry::InitialDataEntry::new(kind: &str, build: InitialDataBuild) -> Self
 roemer-core: fn     numerical_relativity::run::registry::InitialDataEntry::start(self: Self, start: Start) -> Self
@@ -746,6 +756,9 @@ roemer-core: fn     numerical_relativity::run::registry::KeySpec::unit(self: Sel
 roemer-core: fn     numerical_relativity::run::registry::KeySpec::words(self: Self, words: &[&str]) -> Self
 roemer-core: fn     numerical_relativity::run::registry::KeyType::admits(self: Self, v: &Value) -> bool
 roemer-core: fn     numerical_relativity::run::registry::KeyType::describe(self: Self) -> &str
+roemer-core: fn     numerical_relativity::run::registry::MatterEntry::doc(self: Self, doc: &str) -> Self
+roemer-core: fn     numerical_relativity::run::registry::MatterEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+roemer-core: fn     numerical_relativity::run::registry::MatterEntry::new(table: &str, build: MatterBuild) -> Self
 roemer-core: fn     numerical_relativity::run::registry::ObserverEntry::doc(self: Self, doc: &str) -> Self
 roemer-core: fn     numerical_relativity::run::registry::ObserverEntry::keys(self: Self, keys: &[KeySpec]) -> Self
 roemer-core: fn     numerical_relativity::run::registry::ObserverEntry::new(kind: &str, build: ObserverBuild) -> Self
@@ -761,6 +774,7 @@ roemer-core: fn     numerical_relativity::run::registry::Registry::describe(self
 roemer-core: fn     numerical_relativity::run::registry::Registry::initial_data(self: &mut Self, e: InitialDataEntry) -> Result<()>
 roemer-core: fn     numerical_relativity::run::registry::Registry::initial_data_entry(self: &Self, kind: &str) -> Option<&InitialDataEntry>
 roemer-core: fn     numerical_relativity::run::registry::Registry::initial_data_kinds(self: &Self) -> Vec<&str>
+roemer-core: fn     numerical_relativity::run::registry::Registry::matter(self: &mut Self, e: MatterEntry) -> Result<()>
 roemer-core: fn     numerical_relativity::run::registry::Registry::observer(self: &mut Self, e: ObserverEntry) -> Result<()>
 roemer-core: fn     numerical_relativity::run::registry::Registry::observer_entry(self: &Self, kind: &str) -> Option<&ObserverEntry>
 roemer-core: fn     numerical_relativity::run::registry::Registry::observer_kinds(self: &Self) -> Vec<&str>
@@ -771,11 +785,11 @@ roemer-core: fn     numerical_relativity::run::registry::Registry::section_table
 roemer-core: fn     numerical_relativity::run::registry::Registry::validate(self: &Self, rf: &RunFile) -> Result<()>
 roemer-core: fn     numerical_relativity::run::registry::Registry::with(exts: &[&dyn Extension]) -> Result<Registry>
 roemer-core: fn     numerical_relativity::run::registry::SectionEntry::doc(self: Self, doc: &str) -> Self
-roemer-core: fn     numerical_relativity::run::registry::SectionEntry::gpu(self: Self, gpu: bool) -> Self
 roemer-core: fn     numerical_relativity::run::registry::SectionEntry::keys(self: Self, keys: &[KeySpec]) -> Self
 roemer-core: fn     numerical_relativity::run::registry::SectionEntry::new(table: &str, build: SectionBuild) -> Self
 roemer-core: fn     numerical_relativity::run::registry::SectionEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 roemer-core: fn     numerical_relativity::run::registry::SystemKind::name(self: &Self) -> String
+roemer-core: fn     numerical_relativity::run::registry::number(t: &Table, key: &str) -> f64
 roemer-core: fn     numerical_relativity::run::runfile::DeviceKind::name(self: Self) -> &str
 roemer-core: fn     numerical_relativity::run::runfile::DeviceSpec::is_gpu(self: &Self) -> bool
 roemer-core: fn     numerical_relativity::run::runfile::EosSpec::build(self: &Self) -> Result<Eos>
@@ -850,6 +864,34 @@ roemer-core: fn     numerical_relativity::spacetime::matter::Matter::stress_ener
 roemer-core: fn     numerical_relativity::spacetime::matter::MatterDerivs::flat(dfields: &[[f64; 3]]) -> Self
 roemer-core: fn     numerical_relativity::spacetime::matter::MatterPoint::flat(fields: &[f64]) -> Self
 roemer-core: fn     numerical_relativity::spacetime::matter::MaxwellCleaning::new(kappa: f64) -> Self
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::along_shift(self: &Self, v: &[T; 3]) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::christoffel(self: &Self, c: usize, a: usize, b: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::d(self: &Self, i: usize) -> [T; 3]
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::dd(self: &Self, i: usize, a: usize, b: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::dgamma(self: &Self, c: usize, a: usize, b: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::dot(self: &Self, v: &[T; 3], w: &[T; 3]) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::f(self: &Self, i: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::gamma(self: &Self, a: usize, b: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::laplacian(self: &Self, i: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::sqrt_det(self: &Self) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::stress_energy(self: &Self, rho: T, s_a: [T; 3], s_ab: impl Fn(usize, usize) -> T) -> StressEnergy<T>
+roemer-core: fn     numerical_relativity::spacetime::matter::Near::up(self: &Self, a: usize, b: usize) -> T
+roemer-core: fn     numerical_relativity::spacetime::matter::PointMatter::field_names(self: &Self) -> &[&str] {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::PointMatter::name(self: &Self) -> &str {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::PointMatter::radiative(self: &Self, _f: usize) -> (f64, f64) {default}
+roemer-core: fn     numerical_relativity::spacetime::matter::PointMatter::rates(self: &Self, at: &Near<T>, out: &mut [T]) {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::PointMatter::stress_energy(self: &Self, at: &Near<T>) -> StressEnergy<T> {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::abs(self: Self) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::c(x: f64) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::choose(m: <Self>::Mask, a: Self, b: Self) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::exp(self: Self) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::ge(self: Self, o: Self) -> <Self>::Mask {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::gt(self: Self, o: Self) -> <Self>::Mask {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::ln(self: Self) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::max(self: Self, o: Self) -> Self {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::ne(self: Self, o: Self) -> <Self>::Mask {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::or(a: <Self>::Mask, b: <Self>::Mask) -> <Self>::Mask {required}
+roemer-core: fn     numerical_relativity::spacetime::matter::Real::sqrt(self: Self) -> Self {required}
 roemer-core: fn     numerical_relativity::spacetime::z4c::Damping::fastest_rate(self: &Self, alpha: f64) -> f64
 roemer-core: fn     numerical_relativity::spacetime::z4c::DampingLimit::value(self: Self) -> f64
 roemer-core: fn     numerical_relativity::spacetime::z4c::DampingLoad::number(self: &Self) -> f64
@@ -896,6 +938,7 @@ roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::coord(se
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::dims(self: &Self) -> [usize; 3]
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
+roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::fill_matter(self: &mut Self, fill: impl Fn([f64; 3], &mut [f64]) + Sync)
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::get(self: &Self, ix: usize, iy: usize, iz: usize, f: usize) -> f64
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::h(self: &Self) -> f64
 roemer-core: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::has_maxwell(self: &Self) -> bool
@@ -962,6 +1005,7 @@ roemer-core: impl   Clone for numerical_relativity::initial_data::xcts::XctsPoin
 roemer-core: impl   Clone for numerical_relativity::mesh::join::JoinOrder
 roemer-core: impl   Clone for numerical_relativity::mesh::refinement_tree::Cube
 roemer-core: impl   Clone for numerical_relativity::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Clone for numerical_relativity::prelude::StressEnergy
 roemer-core: impl   Clone for numerical_relativity::run::GridView
 roemer-core: impl   Clone for numerical_relativity::run::Need
 roemer-core: impl   Clone for numerical_relativity::run::Restore
@@ -972,6 +1016,7 @@ roemer-core: impl   Clone for numerical_relativity::run::output::Series
 roemer-core: impl   Clone for numerical_relativity::run::registry::InitialDataEntry
 roemer-core: impl   Clone for numerical_relativity::run::registry::KeySpec
 roemer-core: impl   Clone for numerical_relativity::run::registry::KeyType
+roemer-core: impl   Clone for numerical_relativity::run::registry::MatterEntry
 roemer-core: impl   Clone for numerical_relativity::run::registry::ObserverEntry
 roemer-core: impl   Clone for numerical_relativity::run::registry::Registry
 roemer-core: impl   Clone for numerical_relativity::run::registry::SectionEntry
@@ -1006,6 +1051,7 @@ roemer-core: impl   Clone for numerical_relativity::spacetime::matter::MatterDer
 roemer-core: impl   Clone for numerical_relativity::spacetime::matter::MatterPoint
 roemer-core: impl   Clone for numerical_relativity::spacetime::matter::Maxwell
 roemer-core: impl   Clone for numerical_relativity::spacetime::matter::MaxwellCleaning
+roemer-core: impl   Clone for numerical_relativity::spacetime::matter::Near
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Damping
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::DampingLimit
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::DampingLoad
@@ -1016,7 +1062,6 @@ roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Gauge
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Lapse
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::RicciGamma
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Shift
-roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Z4cMatter
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c::Z4cParams
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c_grid::ConstraintReport
 roemer-core: impl   Clone for numerical_relativity::spacetime::z4c_grid::OuterEdge
@@ -1055,6 +1100,7 @@ roemer-core: impl   Copy for numerical_relativity::initial_data::xcts::XctsPoint
 roemer-core: impl   Copy for numerical_relativity::mesh::join::JoinOrder
 roemer-core: impl   Copy for numerical_relativity::mesh::refinement_tree::Cube
 roemer-core: impl   Copy for numerical_relativity::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Copy for numerical_relativity::prelude::StressEnergy
 roemer-core: impl   Copy for numerical_relativity::run::GridView
 roemer-core: impl   Copy for numerical_relativity::run::Need
 roemer-core: impl   Copy for numerical_relativity::run::Restore
@@ -1062,6 +1108,7 @@ roemer-core: impl   Copy for numerical_relativity::run::SystemView
 roemer-core: impl   Copy for numerical_relativity::run::registry::InitialDataEntry
 roemer-core: impl   Copy for numerical_relativity::run::registry::KeySpec
 roemer-core: impl   Copy for numerical_relativity::run::registry::KeyType
+roemer-core: impl   Copy for numerical_relativity::run::registry::MatterEntry
 roemer-core: impl   Copy for numerical_relativity::run::registry::ObserverEntry
 roemer-core: impl   Copy for numerical_relativity::run::registry::SectionEntry
 roemer-core: impl   Copy for numerical_relativity::run::registry::Start
@@ -1074,6 +1121,7 @@ roemer-core: impl   Copy for numerical_relativity::spacetime::matter::MatterDeri
 roemer-core: impl   Copy for numerical_relativity::spacetime::matter::MatterPoint
 roemer-core: impl   Copy for numerical_relativity::spacetime::matter::Maxwell
 roemer-core: impl   Copy for numerical_relativity::spacetime::matter::MaxwellCleaning
+roemer-core: impl   Copy for numerical_relativity::spacetime::matter::Near
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Damping
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::DampingLimit
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::DampingLoad
@@ -1084,7 +1132,6 @@ roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Gauge
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Lapse
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::RicciGamma
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Shift
-roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Z4cMatter
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c::Z4cParams
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c_grid::ConstraintReport
 roemer-core: impl   Copy for numerical_relativity::spacetime::z4c_grid::OuterEdge
@@ -1135,6 +1182,7 @@ roemer-core: impl   Debug for numerical_relativity::initial_data::xcts::XctsPoin
 roemer-core: impl   Debug for numerical_relativity::mesh::join::JoinOrder
 roemer-core: impl   Debug for numerical_relativity::mesh::refinement_tree::Cube
 roemer-core: impl   Debug for numerical_relativity::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Debug for numerical_relativity::prelude::StressEnergy
 roemer-core: impl   Debug for numerical_relativity::run::Need
 roemer-core: impl   Debug for numerical_relativity::run::Restore
 roemer-core: impl   Debug for numerical_relativity::run::Shared
@@ -1143,6 +1191,7 @@ roemer-core: impl   Debug for numerical_relativity::run::output::Series
 roemer-core: impl   Debug for numerical_relativity::run::registry::InitialDataEntry
 roemer-core: impl   Debug for numerical_relativity::run::registry::KeySpec
 roemer-core: impl   Debug for numerical_relativity::run::registry::KeyType
+roemer-core: impl   Debug for numerical_relativity::run::registry::MatterEntry
 roemer-core: impl   Debug for numerical_relativity::run::registry::ObserverEntry
 roemer-core: impl   Debug for numerical_relativity::run::registry::Registry
 roemer-core: impl   Debug for numerical_relativity::run::registry::SectionEntry
@@ -1187,7 +1236,6 @@ roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::Gauge
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::Lapse
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::RicciGamma
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::Shift
-roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::Z4cMatter
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c::Z4cParams
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c_grid::ConstraintReport
 roemer-core: impl   Debug for numerical_relativity::spacetime::z4c_grid::OuterEdge
@@ -1207,6 +1255,7 @@ roemer-core: impl   Default for numerical_relativity::initial_data::two_puncture
 roemer-core: impl   Default for numerical_relativity::initial_data::xcts::XctsOptions
 roemer-core: impl   Default for numerical_relativity::initial_data::xcts::XctsProblem
 roemer-core: impl   Default for numerical_relativity::mesh::join::JoinOrder
+roemer-core: impl   Default for numerical_relativity::prelude::StressEnergy
 roemer-core: impl   Default for numerical_relativity::run::Shared
 roemer-core: impl   Default for numerical_relativity::run::output::RunOutput
 roemer-core: impl   Default for numerical_relativity::run::output::Series
@@ -1224,7 +1273,6 @@ roemer-core: impl   Default for numerical_relativity::spacetime::z4c::Gauge
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c::Lapse
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c::RicciGamma
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c::Shift
-roemer-core: impl   Default for numerical_relativity::spacetime::z4c::Z4cMatter
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c::Z4cParams
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c_grid::ConstraintReport
 roemer-core: impl   Default for numerical_relativity::spacetime::z4c_grid::OuterEdge
@@ -1441,12 +1489,12 @@ roemer-core: open   struct numerical_relativity::initial_data::xcts::XctsOptions
 roemer-core: open   struct numerical_relativity::initial_data::xcts::XctsPoint (6 fields)
 roemer-core: open   struct numerical_relativity::initial_data::xcts::XctsProblem (8 fields)
 roemer-core: open   struct numerical_relativity::mesh::refinement_tree::Cube (3 fields)
+roemer-core: open   struct numerical_relativity::prelude::StressEnergy (4 fields)
 roemer-core: open   struct numerical_relativity::run::runner::SharedTagger (1 fields)
 roemer-core: open   struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c::Damping (3 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c::DampingLoad (4 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c::Gauge (2 fields)
-roemer-core: open   struct numerical_relativity::spacetime::z4c::Z4cMatter (4 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c::Z4cParams (7 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c_grid::ConstraintReport (4 fields)
 roemer-core: open   struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints (4 fields)
@@ -1496,6 +1544,7 @@ roemer-core: struct numerical_relativity::mesh::refinement::Refined
 roemer-core: struct numerical_relativity::mesh::refinement_tree::Cube
 roemer-core: struct numerical_relativity::mesh::refinement_tree::Node
 roemer-core: struct numerical_relativity::mesh::refinement_tree::RefinedTree
+roemer-core: struct numerical_relativity::prelude::StressEnergy
 roemer-core: struct numerical_relativity::run::FluidTreeSystem
 roemer-core: struct numerical_relativity::run::GridView #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::ObserveCx #[non_exhaustive]
@@ -1508,6 +1557,7 @@ roemer-core: struct numerical_relativity::run::registry::BuiltObserver #[non_exh
 roemer-core: struct numerical_relativity::run::registry::FillCx #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::registry::InitialDataEntry #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::registry::KeySpec #[non_exhaustive]
+roemer-core: struct numerical_relativity::run::registry::MatterEntry #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::registry::ObserverArgs #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::registry::ObserverEntry #[non_exhaustive]
 roemer-core: struct numerical_relativity::run::registry::Registry
@@ -1540,11 +1590,11 @@ roemer-core: struct numerical_relativity::spacetime::matter::MatterDerivs #[non_
 roemer-core: struct numerical_relativity::spacetime::matter::MatterPoint #[non_exhaustive]
 roemer-core: struct numerical_relativity::spacetime::matter::Maxwell
 roemer-core: struct numerical_relativity::spacetime::matter::MaxwellCleaning #[non_exhaustive]
+roemer-core: struct numerical_relativity::spacetime::matter::Near
 roemer-core: struct numerical_relativity::spacetime::matter::ScalarField
 roemer-core: struct numerical_relativity::spacetime::z4c::Damping
 roemer-core: struct numerical_relativity::spacetime::z4c::DampingLoad
 roemer-core: struct numerical_relativity::spacetime::z4c::Gauge
-roemer-core: struct numerical_relativity::spacetime::z4c::Z4cMatter
 roemer-core: struct numerical_relativity::spacetime::z4c::Z4cParams
 roemer-core: struct numerical_relativity::spacetime::z4c_grid::ConstraintReport
 roemer-core: struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
@@ -1559,6 +1609,8 @@ roemer-core: trait  numerical_relativity::run::runner::Backend: Send + Sync + De
 roemer-core: trait  numerical_relativity::run::simulation::Evolver: 
 roemer-core: trait  numerical_relativity::run::simulation::Observer: 
 roemer-core: trait  numerical_relativity::spacetime::matter::Matter: Send + Sync
+roemer-core: trait  numerical_relativity::spacetime::matter::PointMatter: Send + Sync
+roemer-core: trait  numerical_relativity::spacetime::matter::Real: Sealed + Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> + Neg<Output = Self> + AddAssign + SubAssign + Sum<Self>
 roemer-core: type   numerical_relativity::error::Result: Result<T, E>
 roemer-core: type   numerical_relativity::hydro::fluid3d::Cons5: [f64; 5]
 roemer-core: type   numerical_relativity::hydro::fluid3d::Prim5: [f64; 5]
@@ -1567,9 +1619,10 @@ roemer-core: type   numerical_relativity::initial_data::xcts::ScalarFn: &dyn Fn(
 roemer-core: type   numerical_relativity::initial_data::xcts::TensorField: &dyn Fn([f64; 3]) -> [f64; 6] + Sync
 roemer-core: type   numerical_relativity::run::extension::Prepared: Box<dyn Any + Send>
 roemer-core: type   numerical_relativity::run::registry::InitialDataBuild: fn(&Table) -> Result<Box<dyn InitialData>>
+roemer-core: type   numerical_relativity::run::registry::MatterBuild: fn(&Table) -> Result<Arc<dyn Matter>>
 roemer-core: type   numerical_relativity::run::registry::ObserverBuild: fn(&ObserverArgs) -> Result<BuiltObserver>
 roemer-core: type   numerical_relativity::run::registry::SectionBuild: fn(&Table) -> Result<Box<dyn Physics>>
-roemer-core: type   numerical_relativity::spacetime::matter::StressEnergy: Z4cMatter
+roemer-core: type   numerical_relativity::spacetime::z4c::Z4cMatter: StressEnergy
 roemer-core: use    numerical_relativity::Error = error::Error
 roemer-core: use    numerical_relativity::Result = error::Result
 roemer-core: use    numerical_relativity::analysis::psi4::MetricFields = crate::spacetime::weyl::MetricFields
@@ -1629,6 +1682,10 @@ roemer-core: use    numerical_relativity::run::simulation::Gauge = crate::spacet
 roemer-core: use    numerical_relativity::run::simulation::Lapse = crate::spacetime::z4c::Lapse
 roemer-core: use    numerical_relativity::run::simulation::Result = crate::error::Result
 roemer-core: use    numerical_relativity::run::simulation::Shift = crate::spacetime::z4c::Shift
+roemer-core: use    numerical_relativity::spacetime::matter::Near = crate::spacetime::matter_rates::near::Near
+roemer-core: use    numerical_relativity::spacetime::matter::PointMatter = crate::spacetime::matter_rates::near::PointMatter
+roemer-core: use    numerical_relativity::spacetime::matter::Real = crate::spacetime::real::Real
+roemer-core: use    numerical_relativity::spacetime::matter::StressEnergy = crate::spacetime::z4c_rates::StressEnergy
 roemer-core: use    numerical_relativity::spacetime::z4c::Damping = super::damping::Damping
 roemer-core: use    numerical_relativity::spacetime::z4c::DampingLimit = super::damping::DampingLimit
 roemer-core: use    numerical_relativity::spacetime::z4c::DampingLoad = super::damping::DampingLoad
@@ -1776,7 +1833,6 @@ roemer-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_fluid(self: &
 roemer-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_z4c(self: &Self) -> Result<Vec<f64>>
 roemer-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::new(fz: &FluidZ4c) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::step(self: &mut Self, dt: f64) -> Result<()>
-roemer-gpu: fn     numerical_relativity_gpu::GpuMatter::cuda_source(self: &Self) -> String {required}
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefined::download_into(self: &Self, r: &mut Refined) -> Result<()>
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefined::new(r: &Refined) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefined::origin(self: &Self, l: usize) -> [f64; 3]
@@ -1787,12 +1843,10 @@ roemer-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::follow(self: &mut S
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::new(r: &RefinedTree) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<()>
 roemer-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::upload_from(self: &mut Self, r: &RefinedTree) -> Result<()>
-roemer-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_rhs(self: &Self) -> Result<Vec<f64>>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_state(self: &Self, out: &mut [f64]) -> Result<()>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_weyl(self: &Self) -> Result<Vec<f64>>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid(g: &Z4cGrid, storage: Storage) -> Result<Self>
-roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid_with(g: &Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::register_sphere(self: &mut Self, nodes: &[[f64; 3]]) -> Result<usize>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::rhs(self: &mut Self, p: &Z4cParams, eps_ko: f64) -> Result<()>
@@ -1802,16 +1856,14 @@ roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_lsrk(self: &mut Self, 
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_rk4(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<()>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::upload_state(self: &mut Self, point_major: &[f64]) -> Result<()>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::weyl(self: &mut Self) -> Result<()>
-roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::evolvers::GpuLinearEvolver::new(lin: LinearGrid, low_storage: bool, eps_ko: f64, radpower: Option<f64>) -> Result<Self>
-roemer-gpu: fn     numerical_relativity_gpu::evolvers::GpuZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self>
+roemer-gpu: fn     numerical_relativity_gpu::evolvers::GpuZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionLinearEvolver::new(lin: LinearGrid, eps_ko: f64, radpower: Option<f64>, slab: usize) -> Result<Self>
-roemer-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize, matter: Option<&dyn GpuMatter>) -> Result<Self>
+roemer-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize) -> Result<Self>
 roemer-gpu: fn     numerical_relativity_gpu::gpu_available() -> bool
 roemer-gpu: fn     numerical_relativity_gpu::gpu_options() -> RunOptions
 roemer-gpu: fn     numerical_relativity_gpu::proca::proca_cuda(field: &ProcaField) -> String
-roemer-gpu: fn     numerical_relativity_gpu::verify_matter(matter: &dyn GpuMatter, grid: &Z4cGrid, params: &Z4cParams, eps_ko: f64) -> Result<(f64, f64)>
 roemer-gpu: impl   Clone for numerical_relativity_gpu::GpuBackend
 roemer-gpu: impl   Clone for numerical_relativity_gpu::Storage
 roemer-gpu: impl   Copy for numerical_relativity_gpu::GpuBackend
@@ -1837,7 +1889,6 @@ roemer-gpu: struct numerical_relativity_gpu::evolvers::GpuLinearEvolver
 roemer-gpu: struct numerical_relativity_gpu::evolvers::GpuZ4cEvolver
 roemer-gpu: struct numerical_relativity_gpu::evolvers::RamExpansionLinearEvolver
 roemer-gpu: struct numerical_relativity_gpu::evolvers::RamExpansionZ4cEvolver
-roemer-gpu: trait  numerical_relativity_gpu::GpuMatter: Matter
 roemer-gpu: use    numerical_relativity_gpu::GpuFluid = fluid::GpuFluid
 roemer-gpu: use    numerical_relativity_gpu::GpuFluidTree = fluid_tree::GpuFluidTree
 roemer-gpu: use    numerical_relativity_gpu::GpuFluidZ4c = fluid::GpuFluidZ4c
@@ -1881,10 +1932,42 @@ roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, from: Opt
 roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<()>
 roemer: mod    roemer
 roemer: mod    roemer::cli
+roemer: mod    roemer::extension
 roemer: use    roemer::* = numerical_relativity
 roemer: use    roemer::cli::Extension = numerical_relativity::run::extension::Extension
 roemer: use    roemer::cli::Prepared = numerical_relativity::run::extension::Prepared
 roemer: use    roemer::cli::Registry = numerical_relativity::run::registry::Registry
+roemer: use    roemer::extension::BuiltObserver = numerical_relativity::run::registry::BuiltObserver
+roemer: use    roemer::extension::Error = numerical_relativity::Error
+roemer: use    roemer::extension::Extension = numerical_relativity::run::extension::Extension
+roemer: use    roemer::extension::FillCx = numerical_relativity::run::registry::FillCx
+roemer: use    roemer::extension::InitialData = numerical_relativity::run::registry::InitialData
+roemer: use    roemer::extension::InitialDataEntry = numerical_relativity::run::registry::InitialDataEntry
+roemer: use    roemer::extension::KeySpec = numerical_relativity::run::registry::KeySpec
+roemer: use    roemer::extension::KeyType = numerical_relativity::run::registry::KeyType
+roemer: use    roemer::extension::Matter = numerical_relativity::spacetime::matter::Matter
+roemer: use    roemer::extension::MatterDerivs = numerical_relativity::spacetime::matter::MatterDerivs
+roemer: use    roemer::extension::MatterEntry = numerical_relativity::run::registry::MatterEntry
+roemer: use    roemer::extension::MatterPoint = numerical_relativity::spacetime::matter::MatterPoint
+roemer: use    roemer::extension::Near = numerical_relativity::spacetime::matter::Near
+roemer: use    roemer::extension::ObserveCx = numerical_relativity::run::ObserveCx
+roemer: use    roemer::extension::Observer = numerical_relativity::run::Observer
+roemer: use    roemer::extension::ObserverArgs = numerical_relativity::run::registry::ObserverArgs
+roemer: use    roemer::extension::ObserverEntry = numerical_relativity::run::registry::ObserverEntry
+roemer: use    roemer::extension::Physics = numerical_relativity::run::registry::Physics
+roemer: use    roemer::extension::PointMatter = numerical_relativity::spacetime::matter::PointMatter
+roemer: use    roemer::extension::Real = numerical_relativity::spacetime::matter::Real
+roemer: use    roemer::extension::RefinedTree = numerical_relativity::mesh::refinement_tree::RefinedTree
+roemer: use    roemer::extension::Registry = numerical_relativity::run::registry::Registry
+roemer: use    roemer::extension::Result = numerical_relativity::Result
+roemer: use    roemer::extension::RunFile = numerical_relativity::run::runfile::RunFile
+roemer: use    roemer::extension::SectionEntry = numerical_relativity::run::registry::SectionEntry
+roemer: use    roemer::extension::Start = numerical_relativity::run::registry::Start
+roemer: use    roemer::extension::StressEnergy = numerical_relativity::spacetime::matter::StressEnergy
+roemer: use    roemer::extension::SystemKind = numerical_relativity::run::registry::SystemKind
+roemer: use    roemer::extension::SystemView = numerical_relativity::run::SystemView
+roemer: use    roemer::extension::number = numerical_relativity::run::registry::number
+roemer: use    roemer::extension::toml = numerical_relativity::run::registry::toml
 roemer: foreign numerical_relativity::error::Result
 roemer: foreign numerical_relativity::run::registry::Registry
 roemer: foreign numerical_relativity::run::runfile::RunFile
