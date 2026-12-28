@@ -184,10 +184,10 @@ leaves, no place and no time in `Near` for now.
 
 | | Result |
 |---|---|
-| E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: to be done |
+| E1 | processor and emulated card: 0 values differ for five models (the example, the two copies, one of three decaying fields, one without fields): right-hand sides with χ ≤ 0, no shift and numbers of 10^−310 to 10^290; a whole step on one card, with the text for NVIDIA and the one for AMD, in slabs, and in blocks on 1, 2 and 4 cards. In the whole step the largest numbers and χ < 0.1 stand in one corner of the box, because they spread and leave nothing to compare; at least 96 % of the values are finite. Real cards: below |
 | E2 | the copies of the solitonic scalar and of the Proca field give the bits of the built-in models: 0 values differ in 24 cases (two boundaries, with and without dissipation, two floors of χ, usual and extreme numbers); the recorded list gives the bits of the functions called at each point |
 | E3 | (a) orders 3.98 and 3.98; (b) 3.06 and 3.82, the largest difference of φ 1.0 % at 65 points |
-| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: to be measured (`point_functions_speed`) |
+| E4 | processor, before the merges with the other branches: the example 1.83 times as fast as its functions called at each point; the copies 0.996 and 1.007 of the built-in models; written down in 1.0, 4.3 and 4.4 ms. Real cards: below |
 | E5 | `golden_runs` 18 of 18, nothing recorded anew; the emulated card's: before the merge into the release branch |
 | E6 | the guide's program: the same series and final state in every bit on the processor, one emulated card and two, and stopped on each and resumed on each |
 | E7 | each refusal has a test and names the piece |
@@ -210,3 +210,17 @@ The test is `point_functions_speed`: a step with the built-in model and one with
 - **Proca field, after the join with `rebuild/equations-matter-0.17`.** The built-in model keeps its kernels by hand on cards; the text of its own stays for models of extensions with more than 10 fields. The ratio then compares the copy with the kernels by hand. This is the measurement that counts for E4, on both cards.
 
 The criterion stays 0.98. A miss is recorded here and left to the Author, and nothing on the card's side is changed to make the Proca copy faster. The time of the first step, which compiles the kernels, is written down as information.
+
+### Results on real cards
+
+RX 9070 XT, commit ed92efb5, 28 December:
+
+| | built in, ns a point and step | copy | copy / built in, as fast (criterion 0.98) | first step, built in and copy |
+|---|---|---|---|---|
+| solitonic, 65³ | 81.94 | 82.02 | 0.999, met | 17.0 s, 17.0 s |
+| solitonic, 129³ | 73.09 | 73.09 | 1.000, met | 17.1 s, 17.6 s |
+| Proca, 65³ | 132.26 | 131.56 | 1.005, against the same text: decides nothing | 16.7 s, 16.6 s |
+| Proca, 129³ | 128.64 | 127.67 | 1.008, against the same text: decides nothing | 16.8 s, 17.2 s |
+
+0 of 184 million values differ between built-in model and copy. `point_functions_give` (E1): 0 differ for the five models: one card, slabs, and blocks on one card. Blocks on 2 and 4 cards were skipped there: runs on several
+AMD cards are not available, so they are tested on the emulated card and on NVIDIA cards only.
