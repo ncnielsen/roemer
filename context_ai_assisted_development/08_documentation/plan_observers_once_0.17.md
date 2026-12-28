@@ -16,6 +16,11 @@ are computed in the whole box first: 2.1 million points for the 17,000 that the 
 2. **One list of kinds.** For each kind: its columns, what it needs from the system, its state in the checkpoint, and the function that makes a row from the sampler. The systems hand over their boxes and hold no observers.
 3. **The same for all hardware.** Observers read the host's copy, which `System::sync` brings up to date from the card, the blocks or several cards. The sampler works on that copy, so nothing of it is written a second time for a card.
 
+**Added on 28 December, after decision D144 on extensions** (`rebuild_extensions.md`, branch `rebuild/extensions-0.17`, section 7). Nothing is built for extensions in this step, but three things are kept possible: the matter's source is asked for
+through one function of the sampler, so that a function of the fields and their derivatives at a point can take the place of today's `MatterPoint`; the sampler always knows the box and the grid points around a place, so that it can supply first and second
+derivatives of the fields there; quantities have names and are given in the run's coordinates, so that no observer of ours needs a box's own coordinates or an offset into its memory. The struct `Near` of part A is renamed in part B, because the
+extensions' argument has that name.
+
 ## 3. The parts, each to be merged alone, the smallest risk first
 
 | | Part | Touches |
