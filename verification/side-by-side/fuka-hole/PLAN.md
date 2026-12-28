@@ -116,3 +116,42 @@ Every run is stopped at the first metric that is not finite, and every saved sta
 The number of threads (12, 16 or 24) is chosen by timing 64 steps of B1 each; an end is given only from that.
 
 **R2, 28 December, 04:17** (belongs to section 9): the old fine run again. H_rms (10⁻⁴) 0.44, 0.54, 1.12, 1.62, **g = 1.10, as before.** M_irr and J of the horizon keep to 0.02 % from t = 200 to the end. **0.16.1 changes nothing here:** H_rms of R1 and R2 differs from the older program's by less than 4·10⁻¹¹ of itself at every output. So the late rise stands on both grids with Z4c; the finer grid makes H smaller (4.6 times at t = 50–100, 2.9 times at 350–400) and its rise steeper. `results/R1.txt`, `R2.txt`, `R3.txt`.
+
+**D1, 28 December, 06:55: the place and the time.** The Toolkit's CCZ4 run again, with outputs every 0.384 (`tools/centre.py`, `results/D1_centre.txt`). The metric, the curvature and the lapse are finite on the three finest levels at t = 9.216 and nowhere finite at t = 9.600. No single bad point is caught: the breakdown fills the grid within one output.
+
+| t | Lapse at r = 0 | |
+|---|---|---|
+| 7.68 | 4.8·10⁻⁴ | |
+| 8.06 | 3.6·10⁻⁴ | |
+| 8.45 | 2.4·10⁻⁴ | |
+| 8.83 | 1.3·10⁻⁴ | |
+| 9.22 | 1.9·10⁻⁵ | falls in a straight line, about 1.1·10⁻⁴ per output |
+| 9.28 | 0 | where that line meets zero (extended, not measured) |
+| 9.60 | – | not finite |
+
+- **The least lapse is at the centre of the hole, and the run breaks when it reaches zero.** Everything else is unremarkable at the last good output: H falls, the curvature falls, the horizon has 0.88645.
+- **Inference, not tested:** the Toolkit holds the lapse at or above `minimumLapse`, by default 0; a term divided by a lapse of exactly 0 gives such values. That fits the time and the place; its source has not been read for it.
+- **The common set-up is not shown to be at fault, nor cleared.** B1 starts from the same fields, so its lapse at the centre is watched in the same span.
+
+**Ours at the same place: the lapse goes below zero, and no message says so.**
+
+| Run | Least lapse at t = 3.1 | 6.1 | 9.2 | 12.3 | 15.4 |
+|---|---|---|---|---|---|
+| R1, Z4c, coarse | 8.8·10⁻³ | −0.8·10⁻⁴ | −3.7·10⁻⁴ | −1.3·10⁻³ | 2.8·10⁻³ |
+| R2, Z4c, fine | 8.0·10⁻³ | −2.5·10⁻⁴ | −2.3·10⁻⁴ | −8.1·10⁻⁴ | 1.2·10⁻⁴ |
+| R3, CCZ4, coarse | 1.9·10⁻² | 1.3·10⁻³ | 2.7·10⁻⁴ | −8.4·10⁻⁴ | 3.7·10⁻³ |
+
+At one to five points of the plane y = 0 at the centre, deep inside the horizon; from t = 15.4 it is positive again. (R3 has values between 0 and −2·10⁻⁷ once more after t = 288, when its hole is gone.) R1 and R2 do the same and keep their hole, **so a negative lapse alone does not make R3's hole shrink.** Whether it matters for the rise of H is not known.
+**E1 and D1 still say nothing about the shrinking hole of R3.** Until t = 9.2 the horizons agree to 4·10⁻⁵ of themselves; ours begins to shrink after t = 49.
+
+**C1, planned now, before any such run: CCZ4 in the Toolkit to t = 100.** E1 with one setting changed: `minimumLapse = 1e-4` instead of 0. Reason: E1's own values were still finite at a lapse of 1.3·10⁻⁴ and below. It acts only at the centre, inside the horizon. κ₃ stays 0.5. Outputs every 3.072. If this breaks too, it is reported and no second value is tried without a new entry here.
+**Rule for C1,** from M_irr at the end against its largest value before: *shrinks* from 1 %, *keeps* to 0.1 %, else *unclear*. R3 by the same measure at t = 98: 3.0 %, shrinks; R1: keeps.
+
+| C1 | What follows |
+|---|---|
+| shrinks | both programs lose this hole with CCZ4: the equations with these settings come first, no fault of ours is shown |
+| keeps | ours loses what theirs keeps: where and when the two part, on the horizon and inside, names the suspects; κ₃ is the first known difference, and a run of theirs with ours, or ours with theirs, is planned then |
+| unclear, or breaks | no conclusion |
+
+One spacing only; a word counts for a conclusion about our program only with the second spacing (D121).
+**When:** after B1, unless the coordination wants it first.

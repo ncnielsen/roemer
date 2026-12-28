@@ -1,5 +1,5 @@
 """Parameter files of the plan's runs in the Einstein Toolkit: make_runs.py FOLDER   (from ../../trumpet/tools/trial.par; ../PLAN.md, sections 3 and 4)
-write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps. After E1 broke (section 10): D1.par is E1 to t = 12.3 with outputs every 0.384; B1.par is the same hole with the Toolkit's usual equations, ML_BSSN."""
+write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps. After E1 broke (section 10): D1.par is E1 to t = 12.3 with outputs every 0.384; B1.par is the same hole with the Toolkit's usual equations, ML_BSSN; C1.par is E1 to t = 101.4 with a least lapse of 1e-4."""
 import os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__)); base = open(os.path.join(here, "../../trumpet/tools/trial.par")).read(); LEVELS = 9
@@ -76,5 +76,5 @@ SphericalSurface::nghostsphi[0] = 2
 
 
 if __name__ == "__main__":
-    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN")}.items():
+    for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "E2": make(4.096, 48, 45, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN"), "C1": put(make(6.144, 32, 29, 16896), "ML_CCZ4::minimumLapse", "1e-4")}.items():
         open(os.path.join(sys.argv[1], n + ".par"), "w").write(t)
