@@ -1,7 +1,12 @@
 # Release 0.17.0: the test record
 
 Drafted on 28 December 2026 before the suites had ended. The record itself is `benchmarks/release_records/0.17.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs; the commands are in [`release_0.17_checklist.md`](release_0.17_checklist.md), step 4.
-All suites ran on d716b43e; after it only texts changed, but for the record itself.
+The final code is 10b0a1e7; after it only texts changed, but for the record itself. On it ran: both processor suites, the address checker, the release integration test, the tests that measure a time, every test of a universe in blocks and the printed harmonic equations on the card.
+The other tests on the card and the long tests of the processor ran on 3f30d1d4. Between the two only the kernels of a universe in blocks changed (`gpu/src/multi/periodic.cu`), and two tests.
+
+**Four tests failed on the RTX 4090 on 3f30d1d4 and pass on 10b0a1e7.** Three are of a universe in blocks: NVIDIA's compiler gave two arrays of one kernel the same place, and the rates of the conformal factor and of three components of the metric were lost. The fault came with the printed equations of 0.17 and was in no release.
+The fourth, the printed harmonic equations, was a mistake of the test: it gave the text for AMD's compiler to NVIDIA's.
+One test of the processor suite, of two stars with chains, failed on 3f30d1d4 because it expected the card memory from before the saving of 0.17; its text is corrected.
 
 ## 1. The suites
 
