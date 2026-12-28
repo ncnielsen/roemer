@@ -652,3 +652,38 @@ The program (one card, alone on it):
 `cargo test --release -p numerical-relativity-gpu --lib star::tests::cost::cost_of_matter -- --ignored --nocapture --test-threads 1`
 
 It prints every timing, a line `RESULT` with r for each set, and the marks missed; if one is missed it ends as failed, and the numbers stand.
+
+## 18. A1 of 0.18: cosmology on two computers; design and criteria, fixed before the code (28 December)
+
+**Scope.** A cosmological run (radiation fluid, cosmological lapse, one periodic box) whose blocks lie on the cards of two computers, as those of black holes can (`plan_multi_gpu.md`, 4k). The periodic vacuum grid comes along in the library, not in run files. Not here: stars (A2), the FLRW exterior (processor only, as before), speed on real cards.
+
+**Design.**
+- **One mechanism.** `BlockedPeriodic` takes the link that `BlockedTree` takes: the same greeting, invitation, measuring, orders, tags, slices and signs of life. `Mail` already sends over the cable what goes to a card that is not here, so halos need nothing new. What both kinds of blocks do with the other computer (give an order, say why it failed, end) becomes one trait, with one loop on the second computer that obeys; the functions that only trees had go out.
+- **The invitation** names the kernels: those of trees, or those of a periodic box. For the latter it also says whether the cosmological lapse acts and whether the shift is 0, because the second computer times its cards with that. The greeting's hash covers the kernels of the periodic box too.
+- **The plan** travels as that of a tree does (`Order::Build` with one level of one box, its cuts and cards); each computer derives the periodic halos and pieces from it. The initial state is cut by the first computer and sent block by block.
+- **A step** is one new order: Δτ, the equations' numbers, and for each of the four stages the three coefficients of the lapse and the floor of χ. The first computer works these out and sends them as the kernels take them, so that two mathematics libraries cannot round them differently.
+- **The state** comes back with the order that fetches a tree's box (`Order::Give`). Averages, spectrum, output and checkpoints stay on the first computer, so a checkpoint goes on anywhere.
+- **The wire format becomes version 3** (invitation, new order), so an older build is refused by name.
+- **Before the initial data** the other computer is called, as for black holes, and the memory of all cards and of both processors is compared with what is free. The second needs the cable's buffers only.
+- **`roemer check`** plans the box for the cards of both and prints the memory of the cards and of the processors.
+- **Bytes** [model]: a box of n points cut once has two interfaces, since it is periodic. Each side sends 2 × 3 × (n + 6)² points of 26 values at each of four stages: 512³ gives 334.9 MB each way and stage. Over a cable of 0.3 GB/s that is 1.1 s a stage.
+- **Cuts** are still chosen by the model without the copies across the box's faces. It therefore takes the cable for half as dear as it is. This touches time, never a value.
+
+**Criteria.** "Identical" = 0 values differ in any bit from one card, after every step. Two processes on 127.0.0.1, emulated cards that run as late as their events allow unless a random order is named.
+
+| Criterion | Test |
+|---|---|
+| U2-a | universes (BSSN without, Z4c with dissipation) and a periodic vacuum grid (CCZ4): identical with 1 + 1, 2 + 1 and 1 + 2 cards, and both computers have blocks; a part in the suite, the whole matrix of C1-a (2 to 4 cards, one or two of them on the second computer) as an ignored test |
+| U2-b, must fail | (1) one halo message of a universe's step left out, one sent twice, one bit flipped in its values and one in its header: an error, no result, and neither side is left waiting; (2) the wait for the upload left out, and the wait for the packing left out: values change |
+| U2-c | the golden case `cosmology` on two processes: the digests recorded already; both have blocks; the second ends without an error |
+| U2-d | the same run stopped and resumed on 1, 2, 1 computers, and on 2, the processor, 2: the recorded digests |
+| U2-e | bytes on the wire in a step of a box cut once, each way, equal to the byte: 4 × (2 × 3 × (n + 6)² × 26 × 8 + 32 per slice), and one order from the first. At two sizes, one with more than one slice in a message |
+| U2-f | bytes held on the card of each computer equal the estimate of `roemer check` exactly, as C1-e found for one computer |
+| U2-g | the second's processor memory (peak resident size without its emulated card's share): under 0.5 GB, and at most 10 % more for 128³ points than for 96³ |
+| U2-h | black holes on two computers as before: the short tests of `multi::pair` and `multi::link` and the golden cases of `golden_computers` pass; a vacuum step sends the bytes recorded in 4k (2 300 096 at 33³, 19 872 064 at 97³, an order of 112) |
+| U2-i | refused by name, before anything is computed: stars of fluid and a periodic vacuum run file with `computers`; a build of another wire version; a build whose kernels of the periodic box alone differ |
+| U2-j | too little memory on the cards of either computer, or for the second's processor, ends a cosmological run before its initial data, and both sides say why; `roemer check` accepts the file and prints blocks, memory of the cards and of the processors |
+| U2-k | the second computer killed within a stage: the first ends with an error that names the other, and the last checkpoint goes on on one card to the recorded digest |
+| Time | the new tests of the suite under 3 minutes with 2 test threads |
+
+**Left for real computers:** an NVIDIA and an AMD card in one universe (rounding of the fluid's kernels on both), the speed of a step against the prediction, 512³ on two computers, the cable pulled out.
