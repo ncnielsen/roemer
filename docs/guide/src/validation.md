@@ -195,11 +195,10 @@ pages.
   emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes. A second computer takes part in runs with black holes and Maxwell fields only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
 - <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.16: all 410 GPU tests passed, one of them
-  after a correction of the test itself. They compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+  after a correction of the test itself. They compare every value with the processor's; 0 differ. With version 0.17 the printed equations, matter of a user's own and the smaller memory of a star have been compared there during the development, with 0 values that differ; the whole suite has not run there with it. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
-- **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself.** `roemer check`, and the log of a run at its start, warn of fewer than 10 cells per mass and of a dissipation above 0.1. In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
   spacing per mass parameter drifts by 0.0006 to t = 100; three with 10 cells by 0.009, 0.012 and 0.016, the last still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
   each hole's own mass), and look at the track of a hole that should be at rest ([observer](run-files.md) `track`). Ten is not a border below which everything moves and above which nothing does; this rests on a few holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also

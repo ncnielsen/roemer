@@ -460,8 +460,7 @@ rho_atm = 1e-11
 ```
 
 **A black hole from FUKA** (`kind = "fuka_hole"`): one hole at the origin, spinning about z, evaluated at the run's points by `fuka-export`
-(`roemer fuka-points` writes them). FUKA has no data inside the horizon; the inside is filled smoothly. Tested with
-synthetic values so far, not yet with FUKA's own. See [A single black hole](fuka.md#a-single-black-hole).
+(`roemer fuka-points` writes them). FUKA has no data inside the horizon; the inside is filled smoothly. See [A single black hole](fuka.md#a-single-black-hole).
 
 ```toml
 [initial_data]

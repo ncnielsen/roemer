@@ -217,7 +217,7 @@ FUKA's "total mass" M_inf).
 about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the processor and the GPU. It is tested with
 values made from known solutions, on the processor and on an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card: for 98 times
 the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
-([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). Spacings near 0.006 and much longer runs are not tested.
+([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). In runs four times as long the errors of the constraints rise again, on two grids; the reason is not known. Spacings near 0.006 are not tested.
 Read the horizon on a `level` whose box reaches at least 1.5 times as far as the horizon: the search starts from a sphere larger than the horizon and finds nothing if that does not fit.
 
 ```toml
@@ -319,4 +319,3 @@ larger constraints than LORENE's benchmark.
   both (the frontier reproduction's `data_recipe`).
 - FUKA's `Cold_Table` (one-dimensional tables in LORENE's format) and the hybrid `grhayl_eos_hybrid`.
 - Black-hole–neutron-star and binary-black-hole data from FUKA.
-- A run from FUKA's own single hole: the reader is there, but tested with synthetic values only.
