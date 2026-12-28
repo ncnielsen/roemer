@@ -18,69 +18,8 @@
 //! Teukolsky wave checks this, and with it the sign convention of B.
 //! Matter terms of E_ij are omitted: extraction happens outside the sources.
 
-use crate::spacetime::real::Real;
 use crate::spacetime::z4c::{inverse, sym6};
-
-/// E_ij and B_ij (6 components each, xx, xy, xz, yy, yz, zz) from the physical
-/// metric γ, its first derivatives `dgamma[k]` = ∂_kγ, the Ricci tensor of γ,
-/// the extrinsic curvature K and its first derivatives `dk[k]` = ∂_kK.
-pub fn weyl_eb<T: Real>(gamma: &[T; 6], dgamma: &[[T; 6]; 3], ricci: &[T; 6], k: &[T; 6], dk: &[[T; 6]; 3]) -> ([T; 6], [T; 6]) {
-    let n = T::c;
-    let gi = inverse(gamma);
-    let g = |i: usize, j: usize| gamma[sym6(i, j)];
-    let gu = |i: usize, j: usize| gi[sym6(i, j)];
-    let kk = |i: usize, j: usize| k[sym6(i, j)];
-    let ktr: T = (0..3).map(|i| (0..3).map(|j| gu(i, j) * kk(i, j)).sum::<T>()).sum();
-    // Christoffel symbols Γ^m_kl
-    let dg = |c: usize, i: usize, j: usize| dgamma[c][sym6(i, j)];
-    let mut chr = [[[n(0.0); 3]; 3]; 3];
-    for m in 0..3 {
-        for a in 0..3 {
-            for b in 0..3 {
-                chr[m][a][b] = n(0.5) * (0..3).map(|l| gu(m, l) * (dg(a, l, b) + dg(b, l, a) - dg(l, a, b))).sum::<T>();
-            }
-        }
-    }
-    // D_k K_lj
-    let dkk = |kk_: usize, l: usize, j: usize| {
-        dk[kk_][sym6(l, j)] - (0..3).map(|m| chr[m][kk_][l] * kk(m, j) + chr[m][kk_][j] * kk(l, m)).sum::<T>()
-    };
-    let sqrt_g = (crate::spacetime::z4c::det(gamma)).sqrt();
-    let levi = |a: usize, b: usize, c: usize| -> f64 {
-        match (a, b, c) {
-            (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
-            (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
-            _ => 0.0,
-        }
-    };
-    let mut e = [n(0.0); 6];
-    let mut bm = [[n(0.0); 3]; 3];
-    for i in 0..3 {
-        for j in 0..3 {
-            // ε_i^kl D_k K_lj = γ_im [mkl]/√γ D_k K_lj
-            let mut s = n(0.0);
-            for m in 0..3 {
-                for kx in 0..3 {
-                    for l in 0..3 {
-                        let lv = levi(m, kx, l);
-                        if lv != 0.0 {
-                            s += g(i, m) * n(lv) * dkk(kx, l, j);
-                        }
-                    }
-                }
-            }
-            bm[i][j] = s / sqrt_g;
-        }
-    }
-    let mut b = [n(0.0); 6];
-    for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
-        // K_ik K^k_j = K_ik γ^kl K_lj
-        let kkj: T = (0..3).map(|a| (0..3).map(|l| kk(i, a) * gu(a, l) * kk(l, j)).sum::<T>()).sum();
-        e[c] = ricci[c] + ktr * kk(i, j) - kkj;
-        b[c] = n(0.5) * (bm[i][j] + bm[j][i]);
-    }
-    (e, b)
-}
+pub use crate::spacetime::weyl::{physical_metric, weyl_eb, MetricFields};
 
 /// The unit vectors θ̂ and φ̂ at position `x` (relative to the centre), orthonormal in the metric `g` (xx, xy, xz, yy,
 /// yz, zz): Gram–Schmidt with the triad of Brügmann et al. 2008. φ̂ keeps the direction u = (−y, x, 0); the radial vector
@@ -127,36 +66,6 @@ pub fn electric_part(e: &[f64; 6], g: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
 
 /// The flat metric (xx, xy, xz, yy, yz, zz).
 pub const FLAT: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
-
-/// The physical metric γ = γ̃/χ from (χ, γ̃), a grid's first seven fields.
-pub fn physical_metric(u: &[f64; 7]) -> [f64; 6] {
-    std::array::from_fn(|c| u[1 + c] / u[0])
-}
-
-/// Where a grid's χ and γ̃ (its fields 0 to 6) lie in memory: field c of point p at `data[p·stride + c·step]`.
-#[derive(Clone, Copy)]
-pub struct MetricFields<'a> {
-    data: &'a [f64],
-    stride: usize,
-    step: usize,
-}
-
-impl<'a> MetricFields<'a> {
-    /// The state of a grid, `nf` fields per point ([`crate::spacetime::z4c_grid::Z4cGrid::raw`]).
-    pub fn point_major(data: &'a [f64], nf: usize) -> Self {
-        Self { data, stride: nf, step: 1 }
-    }
-
-    /// Field by field, each over all `npts` points.
-    pub fn field_major(data: &'a [f64], npts: usize) -> Self {
-        Self { data, stride: 1, step: npts }
-    }
-
-    /// γ at `x`: χ and γ̃ interpolated (4×4×4 Lagrange), then γ̃/χ.
-    fn at(&self, n: usize, h: f64, x: [f64; 3]) -> [f64; 6] {
-        physical_metric(&std::array::from_fn(|c| crate::analysis::sphere::interpolate(self.data, n, h, self.stride, c * self.step, x).expect("sphere outside the grid")))
-    }
-}
 
 /// The output's attribute that names the angular vectors of its Ψ₄ ([`Psi4Vectors`]).
 pub const PSI4_VECTORS: &str = "psi4_vectors";
@@ -714,6 +623,12 @@ pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &c
             psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &metric.at(n, h, q.x), q.x)
         })
         .collect()
+}
+
+/// Ψ₄ at the nodes of each of `spheres` on `grid` ([`sample_psi4`]); the Weyl tensor is computed only at the points that these need.
+pub(crate) fn psi4_on(grid: &crate::spacetime::z4c_grid::Z4cGrid, spheres: &[crate::analysis::sphere::SphereQuadrature]) -> Vec<Vec<[f64; 2]>> {
+    let w = grid.weyl_near(&grid.near(spheres));
+    spheres.iter().map(|s| sample_psi4(&w, grid.metric_fields(), grid.n(), grid.h(), s)).collect()
 }
 
 /// Ψ₄ of an exact linear wave on Schwarzschild (l = 2, m = 0, odd parity, Regge–Wheeler gauge), read by the code on
