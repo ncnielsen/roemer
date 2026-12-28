@@ -28,6 +28,8 @@ With every box in main memory 2,216 MB instead of 2,702 are copied to the card a
 
 The table was measured on RW-14 alone (`95b15c71` against `8cb11842`). After the joins with the removal of the star's order by hand and with `9b7e081c` (`be13e32b`) every number in it is the same.
 
+**Tests of the joined state `be13e32b`, 28 December 2026:** golden runs on the emulated card 30 and 23 passed; 37 tests of stars card against processor; the tests of stars in blocks, of the kernel programs, the printed equations and the reference points; the memory of a star in blocks with every cut. None failed. The run-file tests of stars were not run here: the first was stopped unfinished after about 40 minutes because it is too slow on this computer.
+
 ## The criteria
 
 | | State |
