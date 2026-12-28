@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-28 23:26  laptop  main  0.18 HAS BEGUN (plan_0.18.md, branch integration/0.18). The laptop: cosmology on two computers in emulation, the list of upward uses, a command that compares card programs. FOR ICONIA'S SESSION, after the Toolkit run B2 on the processor: the star at rest of plan/metric-fourth-order-0.16 in GR-Athena++ on the same spacings (D125, D140); please commit the plan with its criteria before the runs. The card stays with the FUKA hole.
 2026-12-28 23:20  laptop  main  D154: what a small release tests, in force from 0.17.1 (distribution_plan.md): texts only, one separate part, or something shared; larger releases run everything. To do before 0.17.1: the comparison of the card programs of two commits as a command (from gpu/src/kernel_programs_tests.rs); the choice of whole runs exists (NR_REGRESSION_CASES).
 2026-12-28 23:04  laptop  main  D143 decided by the Author: the folders of roemer-core stay by subject. For 0.18: shorten the list of 37 known uses of an upper layer.
 2026-12-28 23:00  laptop  main  PyPI: the old project numerical-relativity is archived by the Author (checked 23:00); roemer 0.17.0 is the package. The published program installs from crates.io and runs the guide's first run file; a run file of format 3 is refused with the name of 0.16.
