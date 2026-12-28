@@ -1,4 +1,4 @@
-use crate::{gpu_available, verify_matter, GpuZ4c, Storage};
+use crate::{gpu_available, rhs_on_both, GpuZ4c, Storage};
 use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::spacetime::z4c::Z4cParams;
@@ -32,7 +32,7 @@ fn gpu_complex_scalar_rhs_matches_cpu() {
     for (pot, a) in potentials() {
         let g = star_grid(pot, a, 21, 0.6);
         for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
-            let (d, s) = verify_matter(&ComplexScalarField::new(pot), &g, &p, 0.1).unwrap();
+            let (d, s) = rhs_on_both(&g, &p, 0.1);
             println!("GF26 {} ({label}): max |CPU − GPU| right-hand side = {d:.1e} (scale {s:.2e})", pot.name());
             assert_eq!(d, 0.0, "{} ({label}): the GPU right-hand side differs from the processor's", pot.name());
         }

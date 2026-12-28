@@ -164,7 +164,7 @@ fn six_fields_are_not_taken_for_maxwell() {
     let p = Z4cParams::default();
     let refused = |what: &str, r: Result<(), String>| {
         let e = r.expect_err(what);
-        assert!(e.contains("six-decaying-fields") && e.contains("GpuMatter"), "{what}: {e}");
+        assert!(e.contains("six-decaying-fields") && e.contains("PointMatter"), "{what}: {e}");
         println!("{what}: {e}");
     };
     let six = || -> Arc<dyn Matter> { Arc::new(SixDecayingFields) };
@@ -173,16 +173,15 @@ fn six_fields_are_not_taken_for_maxwell() {
     refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()).map_err(Into::into));
     let periodic = Z4cGrid::new_with_matter(13, 0.4, Z4cBoundary::Periodic, six());
     refused("GpuPeriodic::of_grid", crate::cosmology::GpuPeriodic::of_grid(&periodic, p, 0.1).map(|_| ()));
-    refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
-    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(six()), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
+    refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1).map(|_| ()).map_err(|e| e.to_string()));
+    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(six()), p, 0.1, 6).map(|_| ()).map_err(|e| e.to_string()));
     // Maxwell itself still is
     GpuZ4c::for_grid(&grid(Arc::new(Maxwell)), Storage::Rk4).unwrap();
     GpuRefinedTree::new(&tree(Arc::new(Maxwell))).unwrap();
-    RamExpansionZ4cEvolver::new(grid(Arc::new(Maxwell)), p, 0.1, 6, None).map(|_| ()).unwrap();
+    RamExpansionZ4cEvolver::new(grid(Arc::new(Maxwell)), p, 0.1, 6).map(|_| ()).unwrap();
 }
 
-/// A model of the user's on a refinement tree, given with its `GpuMatter`: the processor tree's values after every step;
-/// without it, or with another model's, the tree is refused by name.
+/// A scalar field on a refinement tree: the processor tree's values after every step.
 #[test]
 fn a_users_matter_on_a_tree_equals_the_processors() {
     if !gpu_available() {
@@ -206,7 +205,7 @@ fn a_users_matter_on_a_tree_equals_the_processors() {
         t
     };
     let (mut cpu, mut mirror) = (make(), make());
-    let mut gpu = GpuRefinedTree::with_matter(&mirror, &ScalarField).unwrap();
+    let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
     for step in 0..3 {
         cpu.step(0.1, &params, 0.1);
         gpu.step(0.1, &params, 0.1).unwrap();
@@ -215,11 +214,6 @@ fn a_users_matter_on_a_tree_equals_the_processors() {
             assert_eq!(differing(&a.grid, &b.grid), 0, "step {step}");
         }
     }
-    let name = ScalarField.name();
-    let e = GpuRefinedTree::new(&mirror).map(|_| ()).expect_err("no GpuMatter");
-    assert!(e.contains(name) && e.contains("GpuMatter"), "{e}");
-    let e = GpuRefinedTree::with_matter(&mirror, &Maxwell).map(|_| ()).expect_err("another model's");
-    assert!(e.contains(name) && e.contains(Maxwell.name()), "{e}");
 }
 
 /// Two chains of boxes with a user's scalar field that move and merge: the processor tree's values after every step, time
@@ -254,7 +248,7 @@ fn a_users_matter_on_boxes_that_merge_equals_the_processors() {
         t
     };
     let (mut cpu, mut mirror) = (chains(), chains());
-    let mut gpu = GpuRefinedTree::with_matter(&mirror, &ScalarField).unwrap();
+    let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
     let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
     let start = boxes(&cpu);
     let (mut x, mut moves) = (4.8, 0);
@@ -284,9 +278,9 @@ fn a_users_matter_on_boxes_that_merge_equals_the_processors() {
     let mut one = RefinedTree::new(vec![vec![(Z4cGrid::new_with_matter(17, 0.4, Z4cBoundary::Sommerfeld, Arc::new(ScalarField)), [0.0; 3])]]).unwrap();
     fill(&mut one);
     let g = &one.levels[0][0].grid;
-    let mut grid = GpuZ4c::with_matter(g.n(), g.h(), g.raw(), Storage::Rk4, &ScalarField).unwrap();
+    let mut grid = GpuZ4c::for_grid(g, Storage::Rk4).unwrap();
     grid.set_radpower(g.radpower()).unwrap();
-    let mut tree = GpuRefinedTree::with_matter(&one, &ScalarField).unwrap();
+    let mut tree = GpuRefinedTree::new(&one).unwrap();
     let mut out = g.clone();
     for step in 0..5 {
         grid.step_rk4(0.1, &params, 0.1).unwrap();
@@ -297,9 +291,9 @@ fn a_users_matter_on_boxes_that_merge_equals_the_processors() {
     }
 }
 
-/// The right model with other parameters, and a tree whose boxes have different models, are refused by name.
+/// A tree whose boxes have different models, or one with different parameters, is refused by name.
 #[test]
-fn other_parameters_and_mixed_trees_are_refused() {
+fn mixed_trees_are_refused() {
     use numerical_relativity::spacetime::matter::MaxwellCleaning;
     if !gpu_available() {
         println!("other parameters skipped: no GPU device");
@@ -307,16 +301,12 @@ fn other_parameters_and_mixed_trees_are_refused() {
     }
     let grid = |n, h, m: Arc<dyn Matter>| Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m);
     let clean = |kappa| MaxwellCleaning::new(kappa);
-    let g = grid(17, 0.4, Arc::new(clean(1.0)));
-    GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(1.0))).unwrap();
-    let e = GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(0.5))).map(|_| ()).expect_err("another κ");
-    assert!(e.contains("maxwell-cleaning") && e.contains("parameters"), "{e}");
-    let tree = |a: Arc<dyn Matter>, b: Arc<dyn Matter>| RefinedTree::new(vec![vec![(grid(17, 0.4, a), [0.0; 3])], vec![(grid(17, 0.2, b), [0.0; 3])]]).unwrap();
-    GpuRefinedTree::new(&tree(Arc::new(Maxwell), Arc::new(Maxwell))).unwrap();
+    let tree = |a: Arc<dyn Matter>, b: Arc<dyn Matter>| RefinedTree::new(vec![vec![(grid(17, 0.4, a), [0.0; 3])], vec![(grid(17, 0.2, b), [0.0; 3])]]);
+    GpuRefinedTree::new(&tree(Arc::new(Maxwell), Arc::new(Maxwell)).unwrap()).unwrap();
     for (a, b) in [(Arc::new(Maxwell) as Arc<dyn Matter>, Arc::new(SixDecayingFields) as Arc<dyn Matter>), (Arc::new(clean(1.0)), Arc::new(clean(0.5)))] {
         let name = b.name().to_string();
-        let e = GpuRefinedTree::new(&tree(a, b)).map(|_| ()).expect_err("boxes with different matter");
-        assert!(e.contains(&name) && e.contains("level 1 box 0"), "{e}");
+        let e = tree(a, b).map(|_| ()).expect_err("boxes with different matter").to_string();
+        assert!(e.contains(&name) && e.contains("level 1") && e.contains("parameters"), "{e}");
     }
 }
 
@@ -337,8 +327,8 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
     };
     refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()).map_err(Into::into));
     refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()).map_err(Into::into));
-    refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
-    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
+    refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1).map(|_| ()).map_err(|e| e.to_string()));
+    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6).map(|_| ()).map_err(|e| e.to_string()));
 }
 
 /// `roemer check` of a run on several cards: an extension's error keeps its kind (it arrived as a text, and counted as
@@ -364,7 +354,7 @@ fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
         if DAMAGED.load(Relaxed) { Err(Error::eos("the table is broken")) } else { Ok(Box::new(Data)) }
     }
     let mut r = Registry::builtin().clone();
-    r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken).gpu(true))).unwrap();
+    r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken))).unwrap();
     let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"ext:broken\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
     let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
     DAMAGED.store(true, Relaxed);

@@ -7,11 +7,14 @@
 
 use super::real::Real;
 use super::z4c::{sym6, Z_ALPHA, Z_BETA, Z_GT, Z_KHAT, Z_THETA};
-pub use super::z4c_rates::Sources;
+pub(crate) use super::z4c_rates::Sources;
 use complex_scalar::Potential;
+use listed::Listed;
 
 pub mod complex_scalar;
+pub mod listed;
 pub mod maxwell;
+pub mod near;
 pub mod proca;
 pub mod scalar;
 
@@ -80,20 +83,36 @@ pub fn inverse_metric_slopes<T: Real>(gi: &[T; 6], sqrtg: T, dgamma: &[[T; 6]; 3
     (dgi, dsq)
 }
 
-/// A built-in model with its parameters.
-#[derive(Clone, Copy, Debug)]
+/// So begins the line of a list ([`Written::line`]).
+const LISTED: &str = "listed";
+
+/// A model whose operations are known: a built-in one with its parameters, or the list of one of a user's own.
+#[derive(Clone, Copy)]
 pub enum Written {
     Maxwell,
     MaxwellCleaning { kappa: f64 },
     ScalarField,
     ComplexScalarField(Potential),
     ProcaField { mu: f64, kappa: f64 },
+    /// A [`near::PointMatter`].
+    Listed(&'static Listed),
+}
+
+impl std::fmt::Debug for Written {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (name, [a, b]) = self.key();
+        write!(f, "{name} ({}, {})", f64::from_bits(a), f64::from_bits(b))
+    }
 }
 
 /// The same model with the same parameters, bit for bit.
 impl PartialEq for Written {
     fn eq(&self, o: &Self) -> bool {
-        self.key() == o.key()
+        match (self, o) {
+            // equal lists are kept once
+            (Self::Listed(a), Self::Listed(b)) => std::ptr::eq(*a, *b),
+            _ => self.key() == o.key(),
+        }
     }
 }
 
@@ -107,6 +126,7 @@ impl Written {
             Self::ComplexScalarField(Potential::SelfInteracting { lambda }) => ("complex-scalar-self-interacting", lambda, 0.0),
             Self::ComplexScalarField(Potential::Solitonic { sigma0 }) => ("complex-scalar-solitonic", sigma0, 0.0),
             Self::ProcaField { mu, kappa } => ("proca-field", mu, kappa),
+            Self::Listed(_) => (LISTED, 0.0, 0.0),
         };
         (name, [a.to_bits(), b.to_bits()])
     }
@@ -119,6 +139,9 @@ impl Written {
 
     /// Name and parameters in one line, for the text of a card's kernels.
     pub fn line(&self) -> String {
+        if let Self::Listed(l) = self {
+            return format!("{LISTED} {}", l.line());
+        }
         let (name, [a, b]) = self.key();
         format!("{name} {a:016x} {b:016x}")
     }
@@ -126,6 +149,9 @@ impl Written {
     /// From [`Self::line`].
     pub fn from_line(line: &str) -> Option<Self> {
         let words: Vec<&str> = line.split_whitespace().collect();
+        if let &[LISTED, list] = &words[..] {
+            return Listed::from_line(list).map(Self::Listed);
+        }
         let &[name, a, b] = &words[..] else { return None };
         let number = |w| u64::from_str_radix(w, 16).ok().map(f64::from_bits);
         let (a, b) = (number(a)?, number(b)?);
@@ -150,7 +176,15 @@ impl Written {
             Self::ScalarField => 5,
             Self::ComplexScalarField(_) => complex_scalar::CS_FIELDS,
             Self::ProcaField { .. } => proca::P_FIELDS,
+            Self::Listed(l) => l.fields(),
         }
+    }
+
+    /// Whether an NVIDIA card computes it, an extension's, in a text of its own before the spacetime's: with Proca's 22 fields a step in one text takes 1.2
+    /// times as long there. On an AMD card one text is the faster one, by 1.3 times, and takes 30 s to compile instead of 17; it is used there.
+    pub fn apart_on_cards(&self) -> bool {
+        // (the complex scalar, with 10 fields, is just quick enough in one text)
+        matches!(self, Self::Listed(l) if l.fields() > 10)
     }
 
     /// ρ, S_i, S_ij and S of the fields `f`.
@@ -163,6 +197,7 @@ impl Written {
             Self::ScalarField => scalar::stress_energy(f, p),
             Self::ComplexScalarField(v) => complex_scalar::stress_energy(v, f, p),
             Self::ProcaField { mu, .. } => proca::stress_energy(*mu, f, p),
+            Self::Listed(_) => unreachable!("asked with [`Self::sources_and_rates`]"),
         }
     }
 
@@ -189,7 +224,18 @@ impl Written {
             Self::ScalarField => scalar::rates(f, df, p, d, out),
             Self::ComplexScalarField(v) => complex_scalar::rates(v, f, df, p, d, out),
             Self::ProcaField { mu, kappa } => proca::rates(*mu, *kappa, f, df, p, d, out),
+            Self::Listed(_) => unreachable!("asked with [`Self::sources_and_rates`]"),
         }
+    }
+
+    /// The sources of gravity and the rates of the fields `f`; `second(i, c)` is ∂_a∂_b of field i, (a, b) = `SYM6[c]`.
+    pub fn sources_and_rates<T: Real>(&self, f: &[T], df: &[[T; 3]], second: impl Fn(usize, usize) -> T, p: &Point<T>, d: &Slopes<T>) -> (Sources<T>, Vec<T>) {
+        if let Self::Listed(l) = self {
+            return l.run(f, df, second, p, d);
+        }
+        let mut rates = vec![T::c(0.0); self.fields()];
+        self.rates(f, df, p, d, &mut rates);
+        (self.stress_energy(f, p), rates)
     }
 }
 

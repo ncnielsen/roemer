@@ -16,7 +16,7 @@
 //!   boxes per object merged when they meet, and adaptive regridding from an error criterion.
 //! - **Matter:** [`spacetime::matter::Matter`], with [`spacetime::matter::Maxwell`], a real scalar field and the complex scalar field of boson
 //!   stars ([`fields::complex_scalar`], [`initial_data::boson_star`]) and the Proca field of Proca stars ([`fields::proca`]) built in. Your own matter (a scalar field, a fluid)
-//!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
+//!   is best written as a [`spacetime::matter::PointMatter`]: functions of a point, once for the processor and for cards.
 //! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`hydro::fluid3d`]) and on
 //!   refined grids ([`hydro::fluid_tree`]), set up from one [`hydro::fluid_options::FluidOptions`], with higher-order
 //!   numerics ([`hydro::fluid_scheme`]), equations of state ([`hydro::eos`]: piecewise polytropes, tables), magnetic

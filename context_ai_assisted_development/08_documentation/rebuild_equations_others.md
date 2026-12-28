@@ -198,7 +198,7 @@ the function used until now. That function moved from `hydro::eos` to `spacetime
 
 The run files of the harmonic system (excision from the horizon, and following boxes with one-sided differences) and of scalar Gauss–Bonnet give the same results on the processor and on the emulated card with its kernels by hand.
 
-**The card's text.** `spacetime::card::harmonic_function` prints `gh_rhs_point` for the gauge of a run, from the same list. The stencils, the shift term and the dissipation stay by hand in `gh.cu`, so the text begins with all 156 numbers at hand; it has 5,088 to 5,477 operations in double precision at a point, and keeps at most 381 to 401 numbers at a time.
+**The card's text.** `spacetime::card::harmonic_function` prints `gh_rhs_point` for the gauge of a run, from the same list. The stencils, the shift term and the dissipation stay by hand in `gh.cu`, so the text begins with all 156 numbers at hand; it has 5,088 to 5,597 operations in double precision at a point (a logarithm counted as 60), and keeps at most 381 to 401 numbers at a time.
 There are two texts, as for the Z4 family:
 
 - *NVIDIA:* repeated divisions by one number as multiplications, with a second copy for far numbers. Without the damped-wave gauge no number divides twice, and there is no second copy.
@@ -221,3 +221,15 @@ Processor seconds of the compilers for the whole harmonic program, on the laptop
 | NVIDIA, text and machine code | 14.9 | 8.9 (0.60) | not measured | 12.9 (0.87) |
 
 O5 and O6 on a real card, with nothing else on it and the compilers' stores off (`CUDA_CACHE_DISABLE=1`, `AMD_COMGR_CACHE=0`): `cargo test --release -p roemer-gpu --lib --features internals harmonic_speed -- --ignored --nocapture` (`--features hip,internals` on an AMD card). It prints both gauges at 65³ and 129³.
+
+**Two logarithms in the list.** The list has e^x and ln x for the models of extensions; its ln x is −∞ at 0 and not a number below 0. The harmonic system has its own operation beside it, `ln_of_positive`: the same function without that check, for a number that the caller guarantees to be positive and normal. For such numbers the two agree in every bit.
+The texts for cards that were measured before both stood in the list are the same afterwards, character for character: vacuum and the other formulations, Maxwell, every built-in matter model and five models of extensions, 54 programs. Only the three that hold `gh.cu` differ, by the seven lines around the kernel by hand that leave room for the printed one.
+One in place of the other would have changed the results of a system in this step, which rule S5 forbids. `ln_of_positive` is not offered to extensions: it is not in the documentation, and a model that takes it stops with a message when its operations are written down.
+
+**A finding for 0.18.** In the damped-wave gauge with the logarithm, a determinant of the spatial metric that is not positive gives a plausible finite logarithm instead of not-a-number, on the processor and on cards: the function does not read the sign, so for a negative number it is ln |x|. What notices such a run today, read from the code and not tried:
+
+- *A lapse² that is not positive:* the check for numbers that are not finite. The lapse is a square root, so it is not a number, or 1/lapse² is infinite; both reach the rates whatever the logarithm gives. The run then stops the next time the state is checked.
+- *A determinant of 0:* the same check, through 1/det.
+- *A negative determinant with a positive lapse²:* nothing for certain. All numbers stay finite. The constraint takes the same logarithm, and the derivatives used with it are those of ln |x|, so this term does not show there. On the way to a negative determinant the inverse metric grows without bound, which can end the run before, but need not.
+
+Proposal: `gh_ln` and the list take the logarithm with the check, measured on both cards first, as it changes the kernel by hand. It covers this gauge only; in the others a negative determinant would still need a check of its own.

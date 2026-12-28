@@ -769,8 +769,9 @@ mod tests {
     #[test]
     #[ignore = "a measurement on a real card, some minutes"]
     fn harmonic_speed() {
+        let sizes: &[usize] = if cfg!(feature = "emulate") { &[33] } else { &[65, 129] };
         for (name, p) in [gauges()[0], gauges()[3]] {
-            for n in [65, 129] {
+            for n in sizes.iter().copied() {
                 let mut g = GhGrid::new(n, 0.37, GhBoundary::Radiative, [0.0; 3]);
                 g.fill_with(|x, u| u.iter_mut().enumerate().for_each(|(f, u)| *u = GhGrid::flat(f) + 1e-3 * ((x[0] + 2.0 * x[1] - x[2]) * (f + 3) as f64 * 0.1).sin()));
                 // (the compilation alone, before anything else asks for these programs)

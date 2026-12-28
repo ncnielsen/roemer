@@ -20,6 +20,8 @@
 
 pub use numerical_relativity::*;
 
+pub mod extension;
+
 #[cfg(feature = "cli")]
 pub mod cli;
 #[cfg(feature = "cluster")]

@@ -185,7 +185,7 @@ impl GpuPeriodic {
             return Err("GpuPeriodic takes a periodic cube".into());
         }
         let nf = g.raw().len() / (n * n * n);
-        let z = GpuZ4c::with_source(n + 2 * GHOST, g.h(), nf, &pad(g.raw(), n, nf), Storage::Rk4, crate::grid_source(g, None)?)?;
+        let z = GpuZ4c::with_source(n + 2 * GHOST, g.h(), nf, &pad(g.raw(), n, nf), Storage::Rk4, crate::grid_source(g)?)?;
         Self::finish(z, n, g.h(), nf, params, eps_ko, None)
     }
 

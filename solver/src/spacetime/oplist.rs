@@ -1,8 +1,8 @@
 //! Equations as a list of operations: written down once by running them over [`Rec`], then carried out for a group of neighbouring
 //! points at a time ([`OpList`]).
 //!
-//! The list holds +, −, ×, ÷, √, |x|, the logarithm ([`super::real::ln`], operations of the same kind and of whole numbers), the maximum, comparisons and choices, in an order in which every operand is ready. IEEE 754 fixes
-//! the result of each to the last bit, so the list gives the bits of the same text run over `f64`, on every processor and for every
+//! The list holds +, −, ×, ÷, √, |x|, the maximum, comparisons and choices, in an order in which every operand is ready. IEEE 754 fixes
+//! the result of each to the last bit, and e^x and ln x are the software's own ([`super::real`]), made of such operations; so the list gives the bits of the same text run over `f64`, on every processor and for every
 //! number of points per instruction. Three things are done while it is written, none of which changes a bit:
 //! - an operation asked for again on the same operands is done once (a + b and b + a are the same, a·b and b·a too);
 //! - x + (−0), x − (+0), 1·x and x/1 are x; an operation on constants is done at once;
@@ -12,12 +12,14 @@
 //! difference is there the sum with the opposite term, and a term without a factor is multiplied by 1; both are exact. Only the sign of a
 //! NaN may differ from the text's.
 
-use super::real::{ln, Real};
+use super::real::Real;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 pub mod card_text;
+mod lines;
+pub use lines::Lines;
 
 /// The most points per group.
 pub const LANES: usize = 64;
@@ -52,7 +54,9 @@ enum Node {
     Neg(u32),
     Sqrt(u32),
     Abs(u32),
+    Exp(u32),
     Ln(u32),
+    LnOfPositive(u32),
     Choose(u32, u32, u32),
 }
 
@@ -61,7 +65,7 @@ impl Node {
         let o = match self {
             Node::Const(_) | Node::Param(_) | Node::Field(..) | Node::Input(_) => [None; 3],
             Node::Bin(_, a, b) => [Some(a), Some(b), None],
-            Node::Neg(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Ln(a) => [Some(a), None, None],
+            Node::Neg(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Exp(a) | Node::Ln(a) | Node::LnOfPositive(a) => [Some(a), None, None],
             Node::Choose(m, a, b) => [Some(m), Some(a), Some(b)],
         };
         o.into_iter().flatten()
@@ -176,6 +180,7 @@ impl std::iter::Sum for Rec {
     }
 }
 
+impl super::real::sealed::Sealed for Rec {}
 impl Real for Rec {
     type Mask = Rec;
     fn c(x: f64) -> Rec {
@@ -187,8 +192,14 @@ impl Real for Rec {
     fn abs(self) -> Rec {
         push(Node::Abs(self.0))
     }
+    fn exp(self) -> Rec {
+        push(Node::Exp(self.0))
+    }
     fn ln(self) -> Rec {
         push(Node::Ln(self.0))
+    }
+    fn ln_of_positive(self) -> Rec {
+        push(Node::LnOfPositive(self.0))
     }
     fn max(self, o: Rec) -> Rec {
         Rec::bin(Bin::Max, self, o)
@@ -241,7 +252,9 @@ enum Act {
     Neg,
     Sqrt,
     Abs,
+    Exp,
     Ln,
+    LnOfPositive,
     /// a where c holds, else b.
     Choose,
     /// c + Σ a_k·b_k over this many of the list's terms.
@@ -391,7 +404,9 @@ impl OpList {
                         Node::Neg(a) => Node::Neg(to(a)),
                         Node::Sqrt(a) => Node::Sqrt(to(a)),
                         Node::Abs(a) => Node::Abs(to(a)),
+                        Node::Exp(a) => Node::Exp(to(a)),
                         Node::Ln(a) => Node::Ln(to(a)),
+                        Node::LnOfPositive(a) => Node::LnOfPositive(to(a)),
                         Node::Choose(m, a, b) => Node::Choose(to(m), to(a), to(b)),
                         n => n,
                     };
@@ -620,7 +635,9 @@ impl Plan {
             Node::Neg(a) => p.operands[0] = Some(a),
             Node::Sqrt(a) => (p.act, p.operands[0]) = (Act::Sqrt, Some(a)),
             Node::Abs(a) => (p.act, p.operands[0]) = (Act::Abs, Some(a)),
+            Node::Exp(a) => (p.act, p.operands[0]) = (Act::Exp, Some(a)),
             Node::Ln(a) => (p.act, p.operands[0]) = (Act::Ln, Some(a)),
+            Node::LnOfPositive(a) => (p.act, p.operands[0]) = (Act::LnOfPositive, Some(a)),
             Node::Choose(m, a, b) => (p.act, p.operands) = (Act::Choose, [Some(a), Some(b), Some(m)]),
             Node::Const(_) | Node::Param(_) | Node::Field(..) | Node::Input(_) => return,
         }
@@ -654,7 +671,9 @@ impl Placed {
                 Node::Neg(a) => -v(a),
                 Node::Sqrt(a) => v(a).sqrt(),
                 Node::Abs(a) => v(a).abs(),
-                Node::Ln(a) => ln(v(a)),
+                Node::Exp(a) => Real::exp(v(a)),
+                Node::Ln(a) => Real::ln(v(a)),
+                Node::LnOfPositive(a) => Real::ln_of_positive(v(a)),
                 Node::Choose(m, a, b) => if v(m) != 0.0 { v(a) } else { v(b) },
                 Node::Field(..) | Node::Input(_) => unreachable!("not the same at every point"),
             };
@@ -817,7 +836,9 @@ unsafe fn carry_out(l: &Placed, spaces: [*mut f64; 2], points: usize) {
             Act::Neg => each!(|a| -a),
             Act::Sqrt => each!(|a| a.sqrt()),
             Act::Abs => each!(|a| a.abs()),
-            Act::Ln => each!(|a| ln(a)),
+            Act::Exp => each!(|a| Real::exp(a)),
+            Act::Ln => each!(|a| Real::ln(a)),
+            Act::LnOfPositive => each!(|a| Real::ln_of_positive(a)),
             Act::Choose => each!(|a, b, m| if m != 0.0 { a } else { b }),
         }
     }

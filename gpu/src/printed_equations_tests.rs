@@ -100,24 +100,28 @@ fn inside(n: usize, all: &[f64]) -> Vec<f64> {
 
 /// (values that differ, values compared) for one set of options and the matter of `cpu`: the right-hand side with and without a floor of χ, and, if
 /// asked for, two whole steps with each outer boundary; on both sets of fields, with the text for NVIDIA's compiler and with the one for AMD's.
-fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
+pub(crate) fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, asked: Option<&dyn GpuMatter>, steps: bool) -> (usize, usize) {
     let (p, eps) = options(c);
     let (n, h, nf) = (cpu.n(), cpu.h(), cpu.raw().len() / cpu.n().pow(3));
     let mut r = Random(0x2545_f491_4f6c_dd1d);
     let data = [("usual", fields(&mut r, n, nf, false)), ("far", fields(&mut r, n, nf, true))];
-    let mut card = match matter {
-        None => GpuZ4c::new(n, h, nf, &data[0].1).unwrap(),
+    let mut card = match asked {
+        None => GpuZ4c::for_grid(&cpu, Storage::Rk4).unwrap(),
         Some(m) => GpuZ4c::with_matter(n, h, &data[0].1, Storage::Rk4, m).unwrap(),
     };
-    let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
-    pieces.stages = card.stages.in_pieces();
-    let mut cards = [("", &mut card), (", in pieces", &mut pieces)];
+    let mut pieces = card.stages.in_pieces().map(|stages| {
+        let mut pieces = card.sibling(n, h, &data[0].1, Storage::Rk4).unwrap();
+        pieces.stages = stages;
+        pieces
+    });
+    let mut cards: Vec<_> = [("", &mut card)].into_iter().chain(pieces.as_mut().map(|p| (", in pieces", p))).collect();
+    let of = cpu.matter().map_or("vacuum".to_string(), |m| m.name().to_string());
     let mut sum = (0, 0);
     let mut add = |what: String, a: &[f64], b: &[f64]| {
         let (d, all) = different(a, b);
         if d > 0 {
             let first = a.iter().zip(b).position(|(a, b)| a.to_bits() != b.to_bits() && !(a.is_nan() && b.is_nan())).unwrap();
-            println!("{c:?} {} {what}: {d} of {all} differ, first {first}: {:e} {:e}", matter.map_or("vacuum", |m| m.name()), a[first], b[first]);
+            println!("{c:?} {} {what}: {d} of {all} differ, first {first}: {:e} {:e}", of, a[first], b[first]);
         }
         sum = (sum.0 + d, sum.1 + all);
     };
@@ -150,7 +154,12 @@ fn compare_grids(c: [usize; 6], mut cpu: Z4cGrid, matter: Option<&dyn GpuMatter>
 
 const SIZE: (usize, f64) = (11, 0.37);
 
-fn compare_matter<M: GpuMatter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
+fn compare_matter<M: Matter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
+    let m = std::sync::Arc::new(m);
+    compare_grids(c, Z4cGrid::new_with_matter(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld, m), None, false)
+}
+
+fn compare_asked<M: GpuMatter + 'static>(c: [usize; 6], m: M) -> (usize, usize) {
     let m = std::sync::Arc::new(m);
     compare_grids(c, Z4cGrid::new_with_matter(SIZE.0, SIZE.1, Z4cBoundary::Sommerfeld, m.clone()), Some(&*m), false)
 }
@@ -224,7 +233,7 @@ fn printed_equations_give_the_bits_of_the_processor_with_matter() {
             ("complex scalar field, mini", compare_matter(set, complex(Potential::Mini))),
             ("complex scalar field, self-interacting", compare_matter(set, complex(Potential::SelfInteracting { lambda: 100.0 }))),
             ("complex scalar field, solitonic", compare_matter(set, complex(Potential::Solitonic { sigma0: 0.2 }))),
-            ("Maxwell, asked at each point", compare_matter(set, Asked(Maxwell))),
+            ("Maxwell, asked at each point", compare_asked(set, Asked(Maxwell))),
         ]
     };
     // (default options; and CCZ4 with other gauges, damping and dissipation)
@@ -334,4 +343,56 @@ fn matter_speed() {
         }
     }
     measure(Maxwell);
+}
+
+/// Every macro of a program is defined for the compiler that reads it: none is left after the preprocessor, with what NVIDIA's defines and with what
+/// AMD's does. (The emulated card's compiler takes a branch of its own, so it does not see that one is missing for the others.)
+#[cfg(feature = "emulate")]
+#[test]
+fn every_macro_is_defined_for_both_compilers() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let left = |source: &str, compiler: &str| -> Vec<String> {
+        let mut run = Command::new("g++").args(["-E", "-P", "-x", "c++", "-w", "-", compiler]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut input = run.stdin.take().unwrap();
+        let text = source.to_string();
+        let writer = std::thread::spawn(move || input.write_all(text.as_bytes()).unwrap());
+        let out = run.wait_with_output().unwrap();
+        writer.join().unwrap();
+        assert!(out.status.success());
+        let out = String::from_utf8(out.stdout).unwrap();
+        let words: std::collections::HashSet<&str> = out.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
+        let defined = source.lines().filter_map(|l| l.trim_start().strip_prefix("#define "));
+        let names = defined.map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap());
+        names.filter(|n| words.contains(n)).map(String::from).collect()
+    };
+    let (nvidia, amd) = ("-D__CUDACC_RTC__", "-D__HIPRTC__");
+    let p = Z4cParams::default();
+    let models: [(&str, Option<Arc<dyn Matter>>); 5] = [
+        ("vacuum", None),
+        ("Maxwell", Some(Arc::new(Maxwell))),
+        ("Proca", Some(Arc::new(ProcaField::new(0.4, 1.0)))),
+        ("a list with 10 fields", Some(Arc::new(crate::point_matter_tests::models::Solitonic { sigma0: 0.2 }))),
+        ("a list with 22 fields", Some(Arc::new(crate::point_matter_tests::models::Proca { mu: 0.4, kappa: 1.0 }))),
+    ];
+    for (what, m) in models {
+        let nf = Z4C_FIELDS + m.as_ref().map_or(0, |m| m.field_names().len());
+        let grid = m.map_or_else(|| Z4cGrid::new(9, 0.3, Z4cBoundary::Sommerfeld), |m| Z4cGrid::new_with_matter(9, 0.3, Z4cBoundary::Sommerfeld, m));
+        let source = crate::grid_source(&grid).unwrap();
+        let [for_nvidia, for_amd] = [source.clone(), format!("#define IN_PIECES\n{source}")].map(|s| stages::program(&s, "z4c_rk4_interior", &p, 0.1, nf));
+        // a model of many fields has a text of its own for NVIDIA only
+        let own = |program: &str| program.contains(&format!("double x[{}];\n{{\ndouble rv[", 11 + nf - Z4C_FIELDS));
+        assert_eq!([own(&for_nvidia), own(&for_amd)], [what == "a list with 22 fields", false], "{what}");
+        for (program, compiler) in [(&for_nvidia, nvidia), (&for_amd, amd)] {
+            assert_eq!(left(program, compiler), [""; 0], "{what}, {compiler}");
+        }
+        // the check sees a missing one: the text in pieces is AMD's alone
+        assert!(left(&for_amd, nvidia).contains(&"PIECE".to_string()), "{what}");
+    }
+    for (mu_l, mu_s) in [(0.0, 0.0), (0.3, 0.3)] {
+        let source = crate::gh::printed_source(&numerical_relativity::spacetime::gh::GhParams { gamma0: 1.0, mu_l, mu_s, ..Default::default() });
+        for (program, compiler) in [(source.clone(), nvidia), (format!("#define IN_PIECES\n{source}"), amd)] {
+            assert_eq!(left(&program, compiler), [""; 0], "generalized harmonic, {mu_l}, {compiler}");
+        }
+    }
 }

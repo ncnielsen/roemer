@@ -211,6 +211,12 @@ impl RefinedTree {
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
+                if let Some(root) = tree.levels.first().map(|b| &b[0].grid)
+                    && !g.same_matter(root)
+                {
+                    let name = |g: &Z4cGrid| g.matter().map_or("vacuum".into(), |m| format!("the matter '{}'", m.name()));
+                    return Err(format!("level {l}: the box at {origin:?} has {}, and level 0 {}: all boxes have one model with the same parameters", name(&g), name(root)));
+                }
                 let (parent, cells) = if l == 0 {
                     (0, [0; 3])
                 } else {
@@ -340,6 +346,20 @@ impl RefinedTree {
         for node in self.levels.iter_mut().flatten() {
             let o = node.origin;
             node.grid.fill_from_adm(|x| adm([x[0] + o[0], x[1] + o[1], x[2] + o[2]]));
+        }
+    }
+
+    /// Flat space on every box: lapse 1, no shift. The matter's fields stay as they are, 0 on a new tree.
+    pub fn fill_flat(&mut self) {
+        self.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+    }
+
+    /// Set the matter's fields on every box: `fill` gets each point (global coordinates) and the fields there, in the order of the model's
+    /// [`field_names`](crate::spacetime::matter::Matter::field_names).
+    pub fn fill_matter(&mut self, fill: impl Fn([f64; 3], &mut [f64]) + Sync) {
+        for node in self.levels.iter_mut().flatten() {
+            let o = node.origin;
+            node.grid.fill_matter(|x, f| fill([x[0] + o[0], x[1] + o[1], x[2] + o[2]], f));
         }
     }
 

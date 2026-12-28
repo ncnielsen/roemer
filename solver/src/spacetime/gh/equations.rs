@@ -258,7 +258,7 @@ fn gauge_source<T: Real>(u: &[T], d: &GhDerivs<T>, p: &Numbers<T>, s: &Split<T>,
         let mut lterm = n(0.0);
         let mut dl = [n(0.0); 4];
         if p.gauge == Gauge::Logarithm {
-            lterm = p.exponent * s.det.ln() - alpha.ln();
+            lterm = p.exponent * s.det.ln_of_positive() - alpha.ln_of_positive();
             for c in 0..4 {
                 let mut dlndet = n(0.0);
                 for i in 0..3 {

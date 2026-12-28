@@ -20,7 +20,7 @@ use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::cosmology::GpuPeriodic;
 use crate::refine::{band_points, REFINE_SRC};
 use crate::step::{execute, fused, CardBoxes};
-use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
+use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::step::{BoxId, Plan};
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
@@ -38,12 +38,12 @@ fn err(e: device::DriverError) -> String {
 }
 
 /// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
-pub(crate) fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
-    let root = crate::grid_source(&r.levels[0][0].grid, given)?;
+pub(crate) fn one_matter(r: &RefinedTree) -> Result<(), String> {
+    let root = crate::grid_source(&r.levels[0][0].grid)?;
     let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
     for (l, boxes) in r.levels.iter().enumerate() {
         for (i, b) in boxes.iter().enumerate() {
-            if crate::grid_source(&b.grid, given).ok().as_ref() != Some(&root) || b.grid.matter().is_some() != r.levels[0][0].grid.matter().is_some() {
+            if crate::grid_source(&b.grid).ok().as_ref() != Some(&root) || b.grid.matter().is_some() != r.levels[0][0].grid.matter().is_some() {
                 return Err(format!("level {l} box {i} has {}, the root {}, or other parameters of it: one tree has one matter model", name(&b.grid), name(&r.levels[0][0].grid)));
             }
         }
@@ -79,29 +79,16 @@ pub struct GpuRefinedTree {
 }
 
 impl GpuRefinedTree {
-    /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a built-in matter model on its boxes
-    /// ([`GpuZ4c::for_grid`]; another is refused by its name).
+    /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a matter model on its boxes, as
+    /// [`GpuZ4c::for_grid`] takes it.
     pub fn new(r: &RefinedTree) -> numerical_relativity::Result<Self> {
         Self::new_s(r).map_err(numerical_relativity::Error::device)
     }
 
     fn new_s(r: &RefinedTree) -> Result<Self, String> {
-        Self::with(r, None)
-    }
-
-    /// As [`Self::new`] for boxes with a matter model of your own, given with its device functions.
-    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> numerical_relativity::Result<Self> {
-        Self::with_matter_s(r, matter).map_err(numerical_relativity::Error::device)
-    }
-
-    fn with_matter_s(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
-        Self::with(r, Some(matter))
-    }
-
-    fn with(r: &RefinedTree, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
-        one_matter(r, matter)?;
-        let mut z0 = GpuZ4c::for_grid_with(g0, Storage::Rk4, matter)?;
+        one_matter(r)?;
+        let mut z0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
         z0.set_radpower(g0.radpower())?;
         let [fill, shift] = ["rf_fill_band", "rf_shift"].map(|k| of_order(k, r.join_order()));
         let k = z0.gpu.load(REFINE_SRC, &[&fill, "rf_restrict", &shift])?;
@@ -822,8 +809,7 @@ mod tests {
         tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::Maxwell));
     }
 
-    /// GR11 with Maxwell plus divergence cleaning (S4's `MaxwellCleaning`, eight fields: its kernels come through
-    /// `builtin_gpu_matter`).
+    /// GR11 with Maxwell plus divergence cleaning (S4's `MaxwellCleaning`, eight fields: with kernels of its own).
     #[test]
     fn gpu_tree_maxwell_cleaning_matches_cpu() {
         if !gpu_available() {
