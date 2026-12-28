@@ -18,8 +18,8 @@
 //! Teukolsky wave checks this, and with it the sign convention of B.
 //! Matter terms of E_ij are omitted: extraction happens outside the sources.
 
-pub use crate::spacetime::weyl::{physical_metric, weyl_eb, MetricFields};
 use crate::spacetime::z4c::{inverse, sym6};
+pub use crate::spacetime::weyl::{physical_metric, weyl_eb, MetricFields};
 
 /// The unit vectors θ̂ and φ̂ at position `x` (relative to the centre), orthonormal in the metric `g` (xx, xy, xz, yy,
 /// yz, zz): Gram–Schmidt with the triad of Brügmann et al. 2008. φ̂ keeps the direction u = (−y, x, 0); the radial vector
@@ -623,6 +623,12 @@ pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &c
             psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &metric.at(n, h, q.x), q.x)
         })
         .collect()
+}
+
+/// Ψ₄ at the nodes of each of `spheres` on `grid` ([`sample_psi4`]); the Weyl tensor is computed only at the points that these need.
+pub(crate) fn psi4_on(grid: &crate::spacetime::z4c_grid::Z4cGrid, spheres: &[crate::analysis::sphere::SphereQuadrature]) -> Vec<Vec<[f64; 2]>> {
+    let w = grid.weyl_near(&grid.near(spheres));
+    spheres.iter().map(|s| sample_psi4(&w, grid.metric_fields(), grid.n(), grid.h(), s)).collect()
 }
 
 /// Ψ₄ of an exact linear wave on Schwarzschild (l = 2, m = 0, odd parity, Regge–Wheeler gauge), read by the code on

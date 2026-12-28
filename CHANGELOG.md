@@ -45,6 +45,9 @@ All notable changes are recorded here. The format follows
 - **An extension brings matter to run files with one entry,** `MatterEntry`: a table whose build function returns the model. New beside it: the module `roemer::extension` with what an extension needs, `RefinedTree::fill_flat` and `fill_matter`, and `number` for a number from a table.
   The guide's chapter on [extensions](docs/guide/src/extensions.md) has a whole program with matter of its own, which is `roemer/examples/scalar_field.rs`.
 - **Matter with too many fields, and two pieces of a run file that both bring matter, are refused when the file is read.**
+- **A run warns when a black hole shrinks.** If the irreducible mass of a horizon falls more than 1 % below the largest that its observer has written, the log says so once, and the attribute
+  `<series>_shrinks` of the output counts the rows. A black hole's area does not fall, so the run is then wrong. With `formulation = "ccz4"` a hole of spin 0.84 was lost in this way without a message for the first 138 M.
+  - *What changes:* no value of any run. Horizons on fewer than 5 cells and surfaces with a large expansion have warnings of their own and are left out. Not in scalar–Gauss–Bonnet runs, where an area may fall.
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
   `roemer check --data` prints the same lines.
   - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
@@ -97,9 +100,9 @@ All notable changes are recorded here. The format follows
   Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: between 1.2 and 1.7 times as fast with Maxwell's field, 1.8 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
-- **A card computes a spacetime with a built-in field in it from the same equations as the processor.** The kernels of Maxwell's field, the scalar, the complex scalar and the Proca field are printed from them, for the parameters of the run.
+- **A card computes a spacetime with Maxwell's field, the scalar or the complex scalar field in it from the same equations as the processor.** The kernels are printed from them, for the parameters of the run.
   - *Measured:* a step on an RX 9070 XT takes 9 to 13 % less time with Maxwell's field or the complex scalar field (65³ and 129³ points). The first step waits up to 1.25 times as long for the compiler (17.5 s instead of 14).
-  - *What changes:* no value of any run; they are the same to the last bit. A model of your own is compiled in as before.
+  - *What changes:* no value of any run; they are the same to the last bit. Proca fields and a model of your own take as long as before.
 - **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
   They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
   - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).

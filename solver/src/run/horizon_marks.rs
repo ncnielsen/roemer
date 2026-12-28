@@ -1,6 +1,7 @@
-//! What a run says of the horizons it reports: a surface read on too coarse a grid, or one on which the expansion does not vanish.
+//! What a run says of the horizons it reports: a surface read on too coarse a grid, one on which the expansion does not vanish, or one that
+//! has shrunk.
 //! Its row stays in the output as it was found. The log says each once per observer, and the output has an attribute per observer
-//! (`<series>_too_coarse`, `<series>_large_expansion`) with the rule, how many rows it is true for, and the worst of them ([`Marks`]).
+//! (`<series>_too_coarse`, `<series>_large_expansion`, `<series>_shrinks`) with the rule, how many rows it is true for, and the worst of them ([`Marks`]).
 //! What can be known beforehand, `roemer check` says ([`expected`]).
 
 use super::observer::ObserveCx;
@@ -59,8 +60,44 @@ pub(crate) fn mark(cx: &mut ObserveCx, name: &str, rule: &str, value: f64, worse
     before.is_none()
 }
 
-/// Look at the surface `h` that observer `cx.index` is about to report.
+/// A horizon whose irreducible mass is below this part of the largest that its observer reported before has shrunk. The area of a black
+/// hole does not fall in general relativity, whatever the matter that the program evolves. The hole that this rule was made for lost 0.7 %
+/// by t = 74, 3 % by 98, and was gone by 270; the same hole on the same grid with Z4c lost 0.2 % by the grid's errors in 350 M.
+pub(crate) const SHRUNK: f64 = 0.99;
+
+/// Look at the surface `h` that observer `cx.index` is about to report, in general relativity.
 pub(crate) fn look_at(cx: &mut ObserveCx, h: &Horizon, from: &ReadFrom) {
+    look_at_surface(cx, h, from);
+    // (a surface with a mark of its own says nothing about the hole's area)
+    if h.cells(from.spacing) < MIN_CELLS || h.keeps_expansion() {
+        return;
+    }
+    let (series, mass) = (cx.series, h.irreducible_mass);
+    let Some((largest, at)) = largest_before(cx, from.spacing) else { return };
+    if mass < SHRUNK * largest && mark(cx, &format!("{series}_shrinks"), &format!("irreducible mass below {SHRUNK} of the largest before"), mass / largest, |a, b| a < b) {
+        cx.shared.notes.push(format!(
+            "warning: observer {series}: the horizon has shrunk: its irreducible mass is {mass:.4}, {:.1} % less than the {largest:.4} at t = {at}. A black hole's area does not fall, so do not rely on this hole any more: use a finer grid, and Z4c if the run has another formulation. Only the horizon of one hole of a pair may shrink, after the two have merged. The output's attribute {series}_shrinks counts such rows",
+            100.0 * (1.0 - mass / largest)
+        ));
+    }
+}
+
+/// The largest irreducible mass in the observer's rows and its time, of surfaces with [`MIN_CELLS`] cells of `spacing` to their radius on
+/// which the expansion vanishes.
+fn largest_before(cx: &ObserveCx, spacing: f64) -> Option<(f64, f64)> {
+    let s = cx.out.series(cx.series)?;
+    let column = |name: &str| s.columns.iter().position(|c| c == name);
+    // (generalized harmonic runs write the mass under its full name)
+    let (mass, radius, residual) = (column("M_irr").or(column("irreducible_mass"))?, column("mean_radius")?, column("residual"));
+    s.rows
+        .iter()
+        .filter(|r| r[mass] > 0.0 && r[radius] >= MIN_CELLS * spacing && residual.is_none_or(|c| 2.0 * r[mass] * r[c] <= LARGE_EXPANSION))
+        .map(|r| (r[mass], r[0]))
+        .reduce(|a, b| if b.0 > a.0 { b } else { a })
+}
+
+/// Look at how well the surface `h` is resolved. Alone where a horizon may shrink: in scalar-Gauss-Bonnet gravity.
+pub(crate) fn look_at_surface(cx: &mut ObserveCx, h: &Horizon, from: &ReadFrom) {
     let series = cx.series;
     let ReadFrom { level, finest, spacing } = *from;
     let cells = h.cells(spacing);
@@ -172,5 +209,31 @@ mod tests {
         assert_eq!(m, Marks { rows: 3, first: 0.1, last: 0.7, worst: 2.7, worst_at: 0.30000000000000004 });
         assert_eq!(Marks::parse(&m.text("a rule; with a semicolon")), Some(m));
         assert_eq!(Marks::parse("something else"), None);
+    }
+
+    /// The rows of the hole of spin 0.84 that CCZ4 lost and Z4c kept (28 December 2026): the first is said once, at 0.98 of its largest
+    /// mass, the second never; rows without a horizon, on too few cells or with a large expansion do not count.
+    #[test]
+    fn a_horizon_that_shrinks_is_said_once() {
+        use crate::run::{observer::Shared, output::RunOutput, system::SystemView};
+        let lost = [(0.0, 0.8783), (49.2, 0.8887), (73.7, 0.8823), (98.3, 0.8624), (150.5, 0.7492), (199.7, 0.5812)];
+        let kept = [(0.0, 0.8783), (49.2, 0.8873), (98.3, 0.8871), (199.7, 0.8867), (270.3, 0.8863), (399.4, 0.8859)];
+        for (rows, said) in [(lost, [0, 0, 0, 1, 1, 1]), (kept, [0; 6])] {
+            let (mut out, mut shared) = (RunOutput::default(), Shared::default());
+            out.declare("horizon", &["t", "M_irr", "mean_radius", "residual"]);
+            out.push("horizon", &[-3.0, f64::NAN, f64::NAN, f64::NAN]);
+            out.push("horizon", &[-2.0, 2.0, 0.1, 1e-3]);
+            out.push("horizon", &[-1.0, 2.0, 0.5, 1e-1]);
+            for ((t, mass), said) in rows.into_iter().zip(said) {
+                let mut cx = ObserveCx { view: SystemView::Ext(&()), t, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, from: 0.0, series: "horizon", index: 0 };
+                let h = Horizon { centre: [0.0; 3], l_max: 0, coefficients: vec![], area: 0.0, irreducible_mass: mass, mean_radius: 0.5, max_expansion: 3e-3, iterations: 0 };
+                look_at(&mut cx, &h, &ReadFrom { level: 9, finest: 9, spacing: 0.024 });
+                out.push("horizon", &[t, mass, 0.5, 3e-3]);
+                assert_eq!(shared.notes.len(), said, "t = {t}: {:?}", shared.notes);
+            }
+            let marks = out.attr("horizon_shrinks").and_then(Marks::parse);
+            assert_eq!(marks.map(|m| (m.rows, m.first, m.last)), (said[5] == 1).then_some((3, 98.3, 199.7)));
+            println!("{:?}", shared.notes);
+        }
     }
 }

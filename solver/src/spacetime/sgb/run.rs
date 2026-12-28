@@ -8,7 +8,7 @@ use crate::run::checkpoint::{Checkpoint, Section};
 use crate::spacetime::gh::run::{non_finite, one_step, restore_tree, tree_sections, GhStepper};
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
-use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_marks::{look_at_surface, ReadFrom};
 use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
@@ -203,7 +203,7 @@ impl Observer for HorizonObs {
         let Some((phi, _)) = super::horizon::average_scalar(g, &h, 24) else { return Ok(Some(nothing)) };
         self.last_r = h.mean_radius;
         let levels = sys.tree.levels.len();
-        look_at(cx, &h, &ReadFrom { level: levels, finest: levels, spacing: g.h() });
+        look_at_surface(cx, &h, &ReadFrom { level: levels, finest: levels, spacing: g.h() });
         let j = if sys.rf.hole.spin == 0.0 { 0.0 } else { crate::analysis::horizon::horizon_spin(&z, &h, 24).map_or(f64::NAN, |s| s.angular_momentum[2]) };
         let mi = h.irreducible_mass;
         Ok(Some(vec![cx.t, 1.0, phi, h.area, mi, j, (mi * mi + j * j / (4.0 * mi * mi)).sqrt(), h.mean_radius]))

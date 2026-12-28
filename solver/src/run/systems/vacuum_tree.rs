@@ -431,8 +431,7 @@ impl Observer for VacObserver {
         // Ψ₄ is accumulated every step for the energy integral
         let v = tree_of(cx);
         if let (Some((sphere, flux)), Some((_, e))) = (self.flux.as_mut(), self.st.flux.as_mut()) {
-            let c = &v.r.levels[0][0].grid;
-            let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
+            let psi4 = crate::analysis::psi4::psi4_on(&v.r.levels[0][0].grid, std::slice::from_ref(sphere)).remove(0);
             let (de, _) = flux.add(&psi4, cx.dt);
             *e += de * cx.dt;
         }
@@ -479,8 +478,7 @@ impl Observer for VacObserver {
             "waves" => waves_row(o, r, cx),
             "psi4" => {
                 let (sphere, _) = self.flux.as_ref().expect("a psi4 observer");
-                let c = &r.levels[0][0].grid;
-                let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
+                let psi4 = crate::analysis::psi4::psi4_on(&r.levels[0][0].grid, std::slice::from_ref(sphere)).remove(0);
                 crate::run::wave_marks::keep(cx, sphere.n_theta);
                 // (the orders up to 4, as many as `waves` reads where nothing is given)
                 let modes = crate::analysis::waveforms::modes(sphere, &psi4, 4);

@@ -98,7 +98,7 @@ functions of a point, in the layer `point`; `fields` and `spacetime::matter` kee
 a built-in model and changes something does not say so, and so is asked. A stress-energy from outside (a fluid's) can stand beside a written model.
 
 **On a card** the first line of the kernels' source names the model and its parameters as bit patterns; the program of a stage reads it and prints the model with the spacetime. So the name goes where the text goes: to every card and to the other computer. The functions by hand still stand in the source,
-for the test field round a Kerr hole and until O5 is measured.
+for the test field round a Kerr hole, for Proca's field (`Written::printed_on_cards`) and until O5 is measured.
 
 **Results.**
 
@@ -108,9 +108,9 @@ for the test field round a Kerr hole and until O5 is measured.
 | O2 | Same results on the card | emulated card against the processor, with both texts: 0 of 538,000 differ; vacuum and Maxwell with four sets of options: 0 of 1,137,024 | **met** |
 | O3 | The recorded results | `golden_runs` 18, `golden_gpu` 23, `golden_cards` 30 and `run_files_on_both_devices` 6 tests pass; nothing recorded anew | **met** |
 | O4 | Processor: Z4c with Maxwell at least 1.25 times faster | two measurements beside other work: 1.49 and 1.29. With cleaning 1.2 to 1.7, scalar 1.9 to 2.4, complex scalar 1.8 to 2.6, Proca 1.9 to 2.2 | **met** |
-| O5 | Real cards: at least 1.00 | RX 9070 XT below: 1.10 to 1.15 (Proca with its first text, see below); RTX 4090 not measured yet | **met** on AMD but for Proca's new text, open on NVIDIA |
-| O6 | Compilation, at most 1.25 times | RX 9070 XT below: Maxwell 1.08, with cleaning 1.20, complex scalar 1.25, **Proca 2.09**: missed with its first text. The scalar was not run | met but for Proca |
-| O7 | The build of the solver, at most 10 % longer | @O7@ | @O7V@ |
+| O5 | Real cards: at least 1.00 | RX 9070 XT below: 1.10 to 1.15; Proca's second text 0.88 and 0.85. The scalar was not run. RTX 4090 not measured yet | **met** on AMD, **missed** by Proca, open on NVIDIA |
+| O6 | Compilation, at most 1.25 times | RX 9070 XT below: Maxwell 1.08, with cleaning 1.20, complex scalar 1.25, **Proca 2.09** with its first text, 1.17 with its second. The scalar was not run | **met** on AMD, **missed** by Proca's first text |
+| O7 | The build of the solver, at most 10 % longer | compiler's processor seconds for `roemer-core`, in turns: 179.4, 185.7, 196.5 before and 187.8, 190.4, 192.3 after; the medians differ by 2.5 % | **met** |
 | O8 | A model of the user's own | its tests pass unchanged on the processor and on the emulated card | **met** |
 
 **RX 9070 XT** (28 December, commit 6ae07139, compiler's store off, `matter_speed`), ns a point and step, and the first step in seconds, which is nearly all compilation; 0 values differ in every row:
@@ -131,12 +131,29 @@ The complex scalar meets O6 barely.
 **Rule for a second measurement of Proca** (written on 28 December at 00:50, after the first on the RX 9070 XT, where its first step took 30.2 s instead of 14.4, and before any other text was tried on a card). Only the printed text may change, not the equations; at most two hours of work. The new text counts if O1 and O2 still
 give 0, and if on the RX 9070 XT, measured once, O6 (the whole start of a run against the start of this branch) is at most 1.25 and O5 at least 1.00 at 65³ and 129³, for every model whose text changed. Otherwise Proca keeps its functions by hand on both kinds of card. The NVIDIA card is then judged by the same O5 and O6.
 
-**The cause and the second text.** AMD's compiler spends the time on the machine code: Proca's 22 fields beside the spacetime's 22 in one run of statements keep up to 279 numbers at a time, and most of the time went to the usual path, not to the second copy. Proca's stress-energy and rates now
-stand in a text of their own before the spacetime's (`Written::apart_on_cards`), with every division one, so without a second copy; the spacetime's text takes them as it takes a user's model. The operations and their order are the same. Beside a stress-energy from outside, Proca is still
-printed in one text. The other models keep theirs. On the laptop, with the version of hipRTC that the card's computer has (7.1.52801), a stage of Proca takes, in processor seconds of two rounds beside other work:
+**The cause and the second text.** AMD's compiler spends the time on the machine code: Proca's 22 fields beside the spacetime's 22 in one run of statements keep up to 279 numbers at a time, and most of the time went to the usual path, not to the second copy. Proca's stress-energy and rates then
+stood in a text of their own before the spacetime's (commit 36742c5d), with every division one, so without a second copy; the spacetime's text took them as it takes a user's model. The operations and their order were the same. On the laptop, with the version of hipRTC that the card's computer has (7.1.52801), a stage of Proca takes, in processor seconds of two rounds beside other work:
 
 | Compiler | Asked at each point | First text | Second text |
 |---|---|---|---|
 | hipRTC 7.1.52801 | 57.9, 71.2 | 113.1, 100.0 | 66.8, 80.6 |
 
-So the second text takes 1.13 to 1.15 times as long as the functions by hand. The rule's measurement on the card is `AMD_COMGR_CACHE=0 cargo test --release -p roemer-gpu --lib --features hip,internals matter_speed -- --ignored --nocapture`; on the RTX 4090 `CUDA_CACHE_DISABLE=1`, with `--features internals`.
+So the second text takes 1.13 to 1.15 times as long as the functions by hand.
+
+**The second reading on the RX 9070 XT** (28 December, commit 36742c5d, as before), ns a point and step and the first step in seconds; 0 values differ in every row:
+
+| Model | Points | Asked at each point | Printed | Ratio | First step: asked | printed | ratio |
+|---|---|---|---|---|---|---|---|
+| Maxwell | 65³ | 84.15 | 76.33 | 1.102 | 13.35 | 14.25 | 1.07 |
+| | 129³ | 76.84 | 68.11 | 1.128 | 13.58 | 14.52 | 1.07 |
+| Maxwell with cleaning | 65³ | 89.00 | 79.75 | 1.116 | 14.20 | 16.54 | 1.16 |
+| | 129³ | 81.49 | 71.10 | 1.146 | 14.23 | 16.99 | 1.19 |
+| Complex scalar | 65³ | 90.24 | 81.97 | 1.101 | 13.80 | 17.01 | 1.23 |
+| | 129³ | 82.44 | 73.10 | 1.128 | 14.04 | 17.33 | 1.23 |
+| Proca, second text | 65³ | 116.81 | 132.31 | **0.883** | 14.36 | 16.85 | 1.17 |
+| | 129³ | 108.77 | 128.70 | **0.845** | 14.53 | 17.10 | 1.18 |
+
+**So Proca keeps its functions by hand on both kinds of card,** by the rule above: the first text meets O5 and misses O6, the second meets O6 and misses O5. No third text is tried. On the processor it is in the list with the others, where O1 and O4 are met.
+
+**NVIDIA's compiler** (NVRTC for the RTX 4090, on the laptop beside other work, the text and the driver's machine code together, processor seconds, one round, Proca two): Maxwell 48.6 asked and 32.9 printed, with cleaning 62.4 and 43.3, scalar 40.4 and 32.7, complex scalar 49.3 and 53.1,
+Proca's second text 91.4 and 64.3, then 57.7 and 47.8. So at most 1.08 times, as far as such timings go.

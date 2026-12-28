@@ -131,6 +131,12 @@ impl Written {
         (name, [a.to_bits(), b.to_bits()])
     }
 
+    /// Whether a card's kernels are printed with this model in the spacetime's equations. Proca's 44 fields in one text make AMD's compiler take
+    /// twice as long, and in two texts a step is slower than with the functions by hand; those are used.
+    pub fn printed_on_cards(&self) -> bool {
+        !matches!(self, Self::ProcaField { .. })
+    }
+
     /// Name and parameters in one line, for the text of a card's kernels.
     pub fn line(&self) -> String {
         if let Self::Listed(l) = self {
@@ -174,15 +180,11 @@ impl Written {
         }
     }
 
-    /// Whether a card computes it in a text of its own before the spacetime's: one text with both would need so many numbers at a time that
+    /// Whether a card computes it, an extension's, in a text of its own before the spacetime's: one text with both would need so many numbers at a time that
     /// AMD's compiler takes twice as long.
     pub fn apart_on_cards(&self) -> bool {
-        match self {
-            Self::ProcaField { .. } => true,
-            // (the complex scalar, with 10 fields, is just quick enough in one text)
-            Self::Listed(l) => l.fields() > 10,
-            _ => false,
-        }
+        // (the complex scalar, with 10 fields, is just quick enough in one text)
+        matches!(self, Self::Listed(l) if l.fields() > 10)
     }
 
     /// ρ, S_i, S_ij and S of the fields `f`.
