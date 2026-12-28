@@ -35,6 +35,7 @@ MOVES = [
 RULES = [
     (r".*", r"\bnumerical_relativity_gpu(?=::)", "roemer_gpu"),
     (r".*", r"\bnumerical_relativity(?=::)", "roemer_core"),
+    (r"docs/guide/.*\.md", r"`numerical_relativity_gpu`", "`roemer_gpu`"),
     # (the crates' names before 0.16.1, left in comments)
     (r".*\.(rs|cu)", r"-p numerical-relativity(?![\w-])", "-p roemer-core"),
     (r".*\.(rs|cu)", r"\bnumerical-relativity-gpu\b", "roemer-gpu"),

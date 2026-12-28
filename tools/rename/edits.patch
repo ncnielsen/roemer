@@ -40,7 +40,7 @@ index 3c9427e8..66658ffa 100644
  |---|---|---|---|
 -| `roemer-core` | the core, in Rust code `numerical_relativity`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
 +| `roemer-core` | the core, in Rust code `roemer_core`: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/roemer-core) |
- | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
+ | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 diff --git a/docs/guide/src/python.md b/docs/guide/src/python.md
 index 63223c9a..42caf3cd 100644
 --- a/docs/guide/src/python.md
