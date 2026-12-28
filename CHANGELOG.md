@@ -32,6 +32,9 @@ All notable changes are recorded here. The format follows
   `roemer::cli::run_gh` and `run_sgb` take the checkpoint to branch from.
 
 ### Added
+- **A run warns when a black hole shrinks.** If the irreducible mass of a horizon falls more than 1 % below the largest that its observer has written, the log says so once, and the attribute
+  `<series>_shrinks` of the output counts the rows. A black hole's area does not fall, so the run is then wrong. With `formulation = "ccz4"` a hole of spin 0.84 was lost in this way without a message for the first 138 M.
+  - *What changes:* no value of any run. Horizons on fewer than 5 cells and surfaces with a large expansion have warnings of their own and are left out. Not in scalar–Gauss–Bonnet runs, where an area may fall.
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
   `roemer check --data` prints the same lines.
   - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
