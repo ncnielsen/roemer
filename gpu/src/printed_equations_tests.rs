@@ -288,12 +288,14 @@ fn only_built_in_models_are_printed() {
     let p = Z4cParams::default();
     let asks = |source: &str, nf: usize| stages::program(source, "z4c_rk4_interior", &p, 0.1, nf).contains("\nmatter_at_point(u,");
     assert!(!asks(&default_z4c_source(), 28) && !asks(&default_z4c_source(), 22));
-    assert!(asks(&matter_source(&ProcaField::new(0.4, 1.0)), 44) && asks(&multi::blocks_source(&matter_source(&Asked(Maxwell))), 28));
+    let by_hand: [&dyn GpuMatter; 4] = [&ProcaField::new(0.4, 1.0), &MaxwellCleaning::new(0.1), &ScalarField, &ComplexScalarField { potential: Potential::Mini }];
+    assert!(by_hand.iter().all(|m| asks(&matter_source(*m), Z4C_FIELDS + m.field_names().len())));
+    assert!(asks(&multi::blocks_source(&matter_source(&Asked(Maxwell))), 28));
     assert!(!asks(&multi::blocks_source(&matter_source(&Maxwell)), 28));
 }
 
-/// On a real card: the time of a step with each model, printed with the spacetime and asked at each point, in turns, and of the compilation of its
-/// kernel. (Criteria: `rebuild_equations_others.md`.)
+/// On a real card: the time of a step with Maxwell's field, printed with the spacetime and asked at each point, in turns, and of the compilation of its
+/// kernel. The other models are not printed for cards (commit e7c941f2 measures them too). (Criteria: `rebuild_equations_others.md`.)
 #[test]
 #[ignore = "a measurement on a real card, some minutes"]
 fn matter_speed() {
@@ -341,8 +343,6 @@ fn matter_speed() {
         }
     }
     measure(Maxwell);
-    measure(MaxwellCleaning::new(0.1));
-    measure(ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
 }
 
 /// Every macro of a program is defined for the compiler that reads it: none is left after the preprocessor, with what NVIDIA's defines and with what
