@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-28 12:55  laptop  main  DECISION OF THE AUTHOR, 12:55 (D151): observers written once, parts B and C, join 0.17 if the full tests of try/step19-0.17 pass; the two narrow misses (speed at two of 40 places, memory 0.05 %) stay on record.
 2026-12-28 12:33  laptop  integration/0.17  a3b2a725 MERGED (try/step18-0.17: the generalized harmonic system as one list): 1308 processor and 421 emulated card tests passed, none failed. NOW ON iconia: the full tests of try/step19-0.17 (d620d0db: + observers written once, parts B and C), threads 12-15 and 28-31.
 2026-12-28 11:10  laptop  try/step19-0.17  QUEUED ON iconia: the full tests of d620d0db (a3b2a725 + observers written once, parts B and C) start by themselves when those of step18 end (~/runs/after18.sh), same threads 12-15 and 28-31. After the extensions on the card: the harmonic system's speed (night28l.sh, about 10 minutes).
 2026-12-28 10:47  laptop  integration/0.17  d06e3426 MERGED (try/step17-0.17: extensions as point functions, the end of the star's order by hand): 1305 processor and 420 emulated card tests passed, none failed. NOW ON iconia: the full tests of try/step18-0.17 (a3b2a725: + the generalized harmonic system as one list), threads 12-15 and 28-31. B2's saved state: thank you; you are told before any power-off, not before about 23:00, when the card's queue has ended.
