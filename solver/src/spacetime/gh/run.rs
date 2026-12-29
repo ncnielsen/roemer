@@ -213,6 +213,9 @@ impl System for GhSystem {
     fn non_finite(&self) -> Option<String> {
         non_finite(&self.tree)
     }
+    fn refused_state(&self) -> Option<String> {
+        self.tree.wrong_determinant()
+    }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         self.bring_back()?;
         Ok(tree_sections(&self.tree))

@@ -195,6 +195,12 @@ pub fn split<T: Real>(psi: &[T]) -> Split<T> {
     Split { g, gi, gup, det, beta_up, alpha2, alpha }
 }
 
+/// det γ_ij of ψ_ab, with the operations of [`split`]: what the equations divide by.
+pub(crate) fn spatial_determinant(psi: &[f64]) -> f64 {
+    let (gxx, gxy, gxz, gyy, gyz, gzz) = (psi[4], psi[5], psi[6], psi[7], psi[8], psi[9]);
+    gxx * (gyy * gzz - gyz * gyz) + gxy * (gxz * gyz - gxy * gzz) + gxz * (gxy * gyz - gxz * gyy)
+}
+
 /// ∂_c g_ab as a 4 × 4 × 4 array: c = 0 from Q, c = i from the differences.
 fn dg4<T: Real>(u: &[T], d: &GhDerivs<T>) -> [[[T; 4]; 4]; 4] {
     let mut out = [[[T::c(0.0); 4]; 4]; 4];
