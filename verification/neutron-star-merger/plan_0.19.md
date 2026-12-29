@@ -118,3 +118,14 @@ Hours of the card are measured on program 0.9 (S64) or scaled from it (S48) and 
 ## 9. For the Author
 1. Step 1 before step 2, as recommended here, or both at once?
 2. Step 2 takes the processor for more than a week. If it is needed: iconia, or AthenaK on the card?
+
+## 10. Beside the merger: twelve small failed checks (D162, 29 December 2026)
+
+They use the processor while the merger has the card, and do not hold it up. What is not done when the merger is ready goes on to 0.20.
+
+| Checks | Number | First step |
+|---|---|---|
+| Standard tests of the equations: robust stability; gauge waves with A = 0.01 and 0.1, shifted, and along the diagonal; expanding Gowdy universe; the harmonic formulation's gauge wave over 1000 crossings | 7 | Another code runs the same test on the same grids, two spacings (D121). No cause is named before |
+| Boson and Proca stars: the table of both kinds, thin-walled solitonic stars, ultra-compact Proca stars, two light Proca stars, the boson star that crosses the grid | 5 | A second solver, written by somebody who has not seen ours, for the four on numbers of stars; another code for the crossing star |
+
+For each: criteria committed before the new run, the old failure kept in the same row (D92). A test that fails in every code stays failed, with the reason beside it.
