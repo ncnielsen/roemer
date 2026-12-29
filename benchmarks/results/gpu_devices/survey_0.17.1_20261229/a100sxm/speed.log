@@ -1,0 +1,30 @@
+
+running 2 tests
+test tests::gpu_wave_throughput ... GP2 GPU wave, n = 256 (16 M points): 10.57 ms per RK4 step, 0.16 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 25.2 ms per rhs, 8.6 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 126.0 ms (38.1 ns per point), fused 133.7 ms (40.4 ns per point): 0.94× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 29.51s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... GP2 GPU wave, n = 256 (16 M points): 11.09 ms per RK4 step, 0.17 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 24.6 ms per rhs, 8.4 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 126.0 ms (38.1 ns per point), fused 132.8 ms (40.2 ns per point): 0.95× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 21.43s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... GP2 GPU wave, n = 256 (16 M points): 10.25 ms per RK4 step, 0.15 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 24.4 ms per rhs, 8.3 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 126.0 ms (38.1 ns per point), fused 133.8 ms (40.4 ns per point): 0.94× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 21.46s
+

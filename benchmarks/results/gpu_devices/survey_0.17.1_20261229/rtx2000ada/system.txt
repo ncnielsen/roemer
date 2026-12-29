@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX 2000 Ada Generation, 16380 MiB, 595.112.13, 8.9, 3105 MHz, 70.00 W
+128
+model name	: AMD EPYC 9354 32-Core Processor
+Mem:             125          42          11           0          71          82

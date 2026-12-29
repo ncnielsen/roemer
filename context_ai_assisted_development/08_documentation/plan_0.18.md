@@ -26,18 +26,20 @@ Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decis
 | C2 | A command that compares the card programs of two commits (D154), before 0.17.1 | laptop | nothing |
 | B5 | The outer edge: with the edge at 21 to 22 neither of our two conditions holds a star at rest (−0.85 % with the default one at spacing 0.5, −0.30 % with the edge at 44). Written by someone who has not read the other codes' edge | a third reader of the note, a writer | the trumpet and the orbiting pair with both conditions, before any default changes |
 | C3 | Less memory on the card (further steps of plan_card_memory_0.17.md); harmonic equations: the determinant that is not positive gives an error | laptop, then the card | A1, C1 |
+| C4 | From the website review: graphics-card tests that still allow small differences ask for equal values (WV-13); every passed comparison with a paper leaves an automated test (WV-33) | laptop, then both cards | nothing |
+| C5 | The Z4c kernel on the H100: 0.17.1 takes 11 % longer than 0.16.1 for a right-hand side on one and the same card (5.3 against 4.8 ns per point; benchmarks/results/gpu_devices/survey_0.17.1_20261229), while the RTX 4090 became faster. Find which part of the printed kernel costs the time, and keep the faster form for each kind of card, with equal values | laptop for the kernel's text; a rented H100 for the measurements, price first | nothing |
 
 A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, the postponed measurements of 0.17, A3.
 
 ## State, 29 December, 01:20
 
-Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1.
+Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1. Begun at 02:48: C3 (the determinant that is not positive, and a plan for less card memory) and the specification for B5, by a reader who does not write the code. The specification is written (spec_outer_edge_0.18.md); its step L, the noise in the linear model, comes first and can stop the work. The control beside it, today's edge with the power 3 instead of 1, runs in the same comparisons; if it does as well, the smaller change is taken. **Step L is judged (29 December, 04:20): both forms of the new condition miss it.** One is unstable; the other stays small but its noise still grows at 100 crossing times (1.44 and 1.43 between the last two quarters, 1.2 allowed). It ends here, without any code in the solver (section 10 of the specification, branch feat/outer-edge-0.18). The control is now the only candidate; it has to meet the same step first. C3's check of the determinant is written (04:35, all eight criteria met) and joined into try/step3-0.18; the card-memory steps A, B and C of plan_card_memory_0.18.md are being written, D waits for B1. C4 begun.
 
 **Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
 
 ## Open, for the Author when it is their turn
 
-- C1: whether the boxes of `mesh` hold any kind of grid (`RefinedTree<G>`), which ends the last four upward uses and is Breaking for two stable paths; before 1.0 or never. The proposal: a small trait in `mesh`, what only Z4c needs moves to `spacetime`; about 81 files name the tree.
+- C1: decided 29 December (D157): boxes of `mesh` that hold any kind of grid (`RefinedTree<G>`) come as the first step of 0.19, not in 0.18. The change names about 81 files, the same that A2, B1 and B5 are written in now; it is Breaking for two stable paths, so it is done before 1.0. A small trait in `mesh`, what only Z4c needs moves to `spacetime`.
 - B1: whether the new way becomes the usual one. To be asked with the numbers still missing: the speed on a card, magnetic fields, and a star falling into a hole (near a puncture the new way's volume element is worse by 30 to 57 per cent).
 - B3 and B4: which runs, and what a rental may cost.
 - The test of A1 and A2 on two real computers: the second one of 0.15 is given back.

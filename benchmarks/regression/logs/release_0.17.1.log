@@ -1,0 +1,213 @@
+# release integration test, 2026-12-29 09:25:14 CET, iconia
+# git 71d9296f5f32e57a3554fa0f73c972cd33379eed
+# cases: star,headon,sgb; record: 0
+# GPU: NVIDIA GeForce RTX 4090, 580.196.07
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/release_regression.rs (/home/ncn/runs/card017/target/release/build/roemer/17243edb7a6101a7/out/release_regression-17243edb7a6101a7)
+
+running 1 test
+release integration test: cases star, headon, sgb; outputs into /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714
+== star: running /home/ncn/runs/card017/src/roemer/../verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml into /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/star
+collapse_vm001_h025_box12: star 1: rest mass asked for 1.535408, obtained 1.535433 (+0.0016 %); TOV solution put on the grid; error estimate: none
+collapse_vm001_h025_box12: evolving the star on the GPU
+collapse_vm001_h025_box12: t = 0.000 / 80 (1 s)
+collapse_vm001_h025_box12: t = 0.625 / 80 (7 s)
+collapse_vm001_h025_box12: t = 1.250 / 80 (9 s)
+collapse_vm001_h025_box12: t = 1.875 / 80 (10 s)
+collapse_vm001_h025_box12: t = 2.500 / 80 (12 s)
+collapse_vm001_h025_box12: t = 3.125 / 80 (14 s)
+collapse_vm001_h025_box12: t = 3.750 / 80 (15 s)
+collapse_vm001_h025_box12: t = 4.375 / 80 (17 s)
+collapse_vm001_h025_box12: t = 5.000 / 80 (19 s)
+collapse_vm001_h025_box12: t = 5.625 / 80 (20 s)
+collapse_vm001_h025_box12: t = 6.250 / 80 (22 s)
+collapse_vm001_h025_box12: t = 6.875 / 80 (23 s)
+collapse_vm001_h025_box12: t = 7.500 / 80 (25 s)
+collapse_vm001_h025_box12: t = 8.125 / 80 (27 s)
+collapse_vm001_h025_box12: t = 8.750 / 80 (28 s)
+collapse_vm001_h025_box12: t = 9.375 / 80 (30 s)
+collapse_vm001_h025_box12: t = 10.000 / 80 (32 s)
+collapse_vm001_h025_box12: t = 10.625 / 80 (33 s)
+collapse_vm001_h025_box12: t = 11.250 / 80 (34 s)
+collapse_vm001_h025_box12: t = 11.875 / 80 (35 s)
+collapse_vm001_h025_box12: t = 12.500 / 80 (37 s)
+collapse_vm001_h025_box12: t = 13.125 / 80 (38 s)
+collapse_vm001_h025_box12: t = 13.750 / 80 (39 s)
+collapse_vm001_h025_box12: t = 14.375 / 80 (41 s)
+collapse_vm001_h025_box12: t = 15.000 / 80 (44 s)
+collapse_vm001_h025_box12: t = 15.625 / 80 (44 s)
+collapse_vm001_h025_box12: t = 16.250 / 80 (46 s)
+collapse_vm001_h025_box12: t = 16.875 / 80 (47 s)
+collapse_vm001_h025_box12: t = 17.500 / 80 (49 s)
+collapse_vm001_h025_box12: t = 18.125 / 80 (51 s)
+collapse_vm001_h025_box12: t = 18.750 / 80 (52 s)
+test release_regression has been running for over 60 seconds
+collapse_vm001_h025_box12: t = 19.375 / 80 (54 s)
+collapse_vm001_h025_box12: t = 20.000 / 80 (56 s)
+collapse_vm001_h025_box12: t = 20.625 / 80 (57 s)
+collapse_vm001_h025_box12: t = 21.250 / 80 (59 s)
+collapse_vm001_h025_box12: t = 21.875 / 80 (60 s)
+collapse_vm001_h025_box12: t = 22.500 / 80 (62 s)
+collapse_vm001_h025_box12: t = 23.125 / 80 (64 s)
+collapse_vm001_h025_box12: t = 23.750 / 80 (65 s)
+collapse_vm001_h025_box12: t = 24.375 / 80 (67 s)
+collapse_vm001_h025_box12: t = 25.000 / 80 (69 s)
+collapse_vm001_h025_box12: t = 25.625 / 80 (70 s)
+collapse_vm001_h025_box12: t = 26.250 / 80 (72 s)
+collapse_vm001_h025_box12: t = 26.875 / 80 (73 s)
+collapse_vm001_h025_box12: t = 27.500 / 80 (75 s)
+collapse_vm001_h025_box12: t = 28.125 / 80 (77 s)
+collapse_vm001_h025_box12: t = 28.750 / 80 (78 s)
+collapse_vm001_h025_box12: t = 29.375 / 80 (80 s)
+collapse_vm001_h025_box12: t = 30.000 / 80 (82 s)
+collapse_vm001_h025_box12: t = 30.625 / 80 (83 s)
+collapse_vm001_h025_box12: t = 31.250 / 80 (85 s)
+collapse_vm001_h025_box12: t = 31.875 / 80 (85 s)
+collapse_vm001_h025_box12: t = 32.500 / 80 (87 s)
+collapse_vm001_h025_box12: t = 33.125 / 80 (89 s)
+collapse_vm001_h025_box12: t = 33.750 / 80 (90 s)
+collapse_vm001_h025_box12: t = 34.375 / 80 (92 s)
+collapse_vm001_h025_box12: t = 35.000 / 80 (95 s)
+collapse_vm001_h025_box12: t = 35.625 / 80 (95 s)
+collapse_vm001_h025_box12: t = 36.250 / 80 (97 s)
+collapse_vm001_h025_box12: t = 36.875 / 80 (98 s)
+collapse_vm001_h025_box12: t = 37.500 / 80 (100 s)
+collapse_vm001_h025_box12: t = 38.125 / 80 (102 s)
+collapse_vm001_h025_box12: t = 38.750 / 80 (103 s)
+collapse_vm001_h025_box12: t = 39.375 / 80 (105 s)
+collapse_vm001_h025_box12: t = 40.000 / 80 (107 s)
+collapse_vm001_h025_box12: t = 40.625 / 80 (108 s)
+collapse_vm001_h025_box12: t = 41.250 / 80 (110 s)
+collapse_vm001_h025_box12: t = 41.875 / 80 (111 s)
+collapse_vm001_h025_box12: t = 42.500 / 80 (113 s)
+collapse_vm001_h025_box12: t = 43.125 / 80 (115 s)
+collapse_vm001_h025_box12: t = 43.750 / 80 (116 s)
+collapse_vm001_h025_box12: t = 44.375 / 80 (118 s)
+collapse_vm001_h025_box12: t = 45.000 / 80 (120 s)
+collapse_vm001_h025_box12: t = 45.625 / 80 (121 s)
+collapse_vm001_h025_box12: t = 46.250 / 80 (123 s)
+collapse_vm001_h025_box12: t = 46.875 / 80 (123 s)
+collapse_vm001_h025_box12: t = 47.500 / 80 (125 s)
+collapse_vm001_h025_box12: t = 48.125 / 80 (127 s)
+collapse_vm001_h025_box12: t = 48.750 / 80 (128 s)
+collapse_vm001_h025_box12: t = 49.375 / 80 (130 s)
+collapse_vm001_h025_box12: t = 50.000 / 80 (132 s)
+collapse_vm001_h025_box12: t = 50.625 / 80 (133 s)
+collapse_vm001_h025_box12: t = 51.250 / 80 (135 s)
+collapse_vm001_h025_box12: t = 51.875 / 80 (136 s)
+collapse_vm001_h025_box12: t = 52.500 / 80 (138 s)
+collapse_vm001_h025_box12: t = 53.125 / 80 (140 s)
+collapse_vm001_h025_box12: t = 53.750 / 80 (141 s)
+collapse_vm001_h025_box12: t = 54.375 / 80 (143 s)
+collapse_vm001_h025_box12: t = 55: warning: observer horizon: the horizon's mean radius (0.863) is only 3.5 cells of level 1 (spacing 0.25): its mass can be wrong by some per cent. At least 5 cells are needed. Give the hole a finer grid. The output's attribute horizon_too_coarse counts such rows
+collapse_vm001_h025_box12: t = 55.000 / 80 (145 s)
+collapse_vm001_h025_box12: fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 0.863; there also where its recovery fails), from t = 55
+collapse_vm001_h025_box12: t = 55.625 / 80 (146 s)
+collapse_vm001_h025_box12: t = 56.250 / 80 (147 s)
+collapse_vm001_h025_box12: t = 56.875 / 80 (148 s)
+collapse_vm001_h025_box12: t = 57.500 / 80 (149 s)
+collapse_vm001_h025_box12: t = 58.125 / 80 (151 s)
+collapse_vm001_h025_box12: t = 58.750 / 80 (151 s)
+collapse_vm001_h025_box12: t = 59.375 / 80 (153 s)
+collapse_vm001_h025_box12: t = 60.000 / 80 (154 s)
+collapse_vm001_h025_box12: t = 60.625 / 80 (155 s)
+collapse_vm001_h025_box12: t = 61.250 / 80 (157 s)
+collapse_vm001_h025_box12: t = 61.875 / 80 (157 s)
+collapse_vm001_h025_box12: t = 62.500 / 80 (159 s)
+collapse_vm001_h025_box12: t = 63.125 / 80 (160 s)
+collapse_vm001_h025_box12: t = 63.750 / 80 (161 s)
+collapse_vm001_h025_box12: t = 64.375 / 80 (162 s)
+collapse_vm001_h025_box12: t = 65.000 / 80 (164 s)
+collapse_vm001_h025_box12: t = 65.625 / 80 (164 s)
+collapse_vm001_h025_box12: t = 66.250 / 80 (166 s)
+collapse_vm001_h025_box12: t = 66.875 / 80 (166 s)
+collapse_vm001_h025_box12: t = 67.500 / 80 (168 s)
+collapse_vm001_h025_box12: t = 68.125 / 80 (170 s)
+collapse_vm001_h025_box12: t = 68.750 / 80 (170 s)
+collapse_vm001_h025_box12: t = 69.375 / 80 (172 s)
+collapse_vm001_h025_box12: t = 70.000 / 80 (173 s)
+collapse_vm001_h025_box12: t = 70.625 / 80 (174 s)
+collapse_vm001_h025_box12: t = 71.250 / 80 (176 s)
+collapse_vm001_h025_box12: t = 71.875 / 80 (176 s)
+collapse_vm001_h025_box12: t = 72.500 / 80 (178 s)
+collapse_vm001_h025_box12: t = 73.125 / 80 (179 s)
+collapse_vm001_h025_box12: t = 73.750 / 80 (180 s)
+collapse_vm001_h025_box12: t = 74.375 / 80 (181 s)
+collapse_vm001_h025_box12: t = 75.000 / 80 (183 s)
+collapse_vm001_h025_box12: t = 75.625 / 80 (184 s)
+collapse_vm001_h025_box12: t = 76.250 / 80 (185 s)
+collapse_vm001_h025_box12: t = 76.875 / 80 (186 s)
+collapse_vm001_h025_box12: t = 77.500 / 80 (187 s)
+collapse_vm001_h025_box12: t = 78.125 / 80 (189 s)
+collapse_vm001_h025_box12: t = 78.750 / 80 (190 s)
+collapse_vm001_h025_box12: t = 79.375 / 80 (191 s)
+collapse_vm001_h025_box12: t = 80.000 / 80 (193 s)
+== collapse_vm001_h025_box12: completed in 193 s, /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/star/collapse_vm001_h025_box12.h5
+== star: /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/star/collapse_vm001_h025_box12.h5 (completed to t = 80; version 0.17.1, git 71d9296f5f32; 200 s)
+== headon: running /home/ncn/runs/card017/src/roemer/../benchmarks/runs/black_holes/head_on_gpu.toml into /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/headon
+head_on_gpu: warning: too few cells per mass: puncture 1 (mass 0.5, finest spacing 0.0625): 8.0, puncture 2 (mass 0.5, finest spacing 0.0625): 8.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+head_on_gpu: black hole 1: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_gpu: black hole 2: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_gpu: evolving on the GPU
+head_on_gpu: t = 0: warning: observer horizon: no horizon found on level 4 (half-width 2): the search's start does not fit the box. None is found on the coarser levels either. The output's attribute horizon_left_box counts such rows
+head_on_gpu: t = 0.000 / 20 (12 s)
+head_on_gpu: t = 1.250 / 20 (28 s)
+head_on_gpu: t = 2.500 / 20 (44 s)
+head_on_gpu: t = 3.750 / 20 (55 s)
+head_on_gpu: t = 5.000 / 20 (75 s)
+head_on_gpu: t = 6.250 / 20 (91 s)
+head_on_gpu: t = 7.500 / 20 (97 s)
+head_on_gpu: t = 8.750 / 20 (102 s)
+head_on_gpu: t = 10.000 / 20 (108 s)
+head_on_gpu: t = 11.250 / 20 (113 s)
+head_on_gpu: t = 12.500 / 20 (118 s)
+head_on_gpu: t = 13.750 / 20 (123 s)
+head_on_gpu: t = 15.000 / 20 (128 s)
+head_on_gpu: t = 16.250 / 20 (133 s)
+head_on_gpu: t = 17.500 / 20 (139 s)
+head_on_gpu: t = 18.750 / 20 (143 s)
+head_on_gpu: t = 20.000 / 20 (148 s)
+head_on_gpu: time per phase: observer horizon: 74.9 s (50.4%); evolution: 46.8 s (31.5%); download: 19.6 s (13.2%); psi4 flux: 4.8 s (3.2%); observer psi4: 0.8 s (0.5%); tracking and moving boxes: 0.0 s (0.0%); observer track: 0.0 s (0.0%); other: 1.6 s (1.1%)
+== head_on_gpu: completed in 148 s, /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/headon/head_on_gpu.h5
+== headon: /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/headon/head_on_gpu.h5 (completed to t = 20; version 0.17.1, git 71d9296f5f32; 150 s)
+== sgb: running /home/ncn/runs/card017/src/roemer/../benchmarks/runs/sgb/er2021_fig2_a0_h010.toml into /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/sgb
+er2021_fig2_a0_h010: black hole 1: mass asked for 1.000000, obtained 1.000000 (+0.0000 %); Kerr–Schild solution, exact; error estimate: rounding only
+er2021_fig2_a0_h010: t = 0.000 / 100 (2 s)
+er2021_fig2_a0_h010: t = 8.000 / 100 (64 s)
+er2021_fig2_a0_h010: t = 16.000 / 100 (126 s)
+er2021_fig2_a0_h010: t = 24.000 / 100 (189 s)
+er2021_fig2_a0_h010: t = 32.000 / 100 (251 s)
+er2021_fig2_a0_h010: t = 40.000 / 100 (312 s)
+er2021_fig2_a0_h010: t = 48.000 / 100 (374 s)
+er2021_fig2_a0_h010: t = 56.000 / 100 (436 s)
+er2021_fig2_a0_h010: t = 64.000 / 100 (498 s)
+er2021_fig2_a0_h010: t = 72.000 / 100 (560 s)
+er2021_fig2_a0_h010: t = 80.000 / 100 (621 s)
+er2021_fig2_a0_h010: t = 88.000 / 100 (684 s)
+er2021_fig2_a0_h010: t = 96.000 / 100 (746 s)
+== er2021_fig2_a0_h010: completed in 776 s, /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/sgb/er2021_fig2_a0_h010.h5
+== sgb: /home/ncn/runs/card017/src/roemer/../target/release-regression/1798532714/sgb/er2021_fig2_a0_h010.h5 (completed to t = 100; version 0.17.1, git 71d9296f5f32; 782 s)
+
+quantity                                    reference                    value  difference     tolerance ok
+star.horizon_from                                  55                       55      0.00e0      1e-6 abs ok
+star.M_irr_t61                     1.4560538965574876        1.456053894957933    -1.10e-9      1e-6 rel ok
+star.rest_mass_outside_t61       0.001333944804500443     0.001333944804500503    4.50e-14      1e-6 rel ok
+star.rho_c_t20                   0.008638785961983465     0.008638785961983461   -4.02e-16      1e-6 rel ok
+star.rho_c_t40                   0.011507236764566706     0.011507236764566726    1.81e-15      1e-6 rel ok
+star.rho_c_t50                   0.013923649247600124      0.01392364924760014    1.12e-15      1e-6 rel ok
+star.run_ends_at                                   80                       80      0.00e0      1e-6 abs ok
+headon.common_horizon_from                          6                        6      0.00e0      1e-6 abs ok
+headon.M_irr_final                 0.9986623999035723       0.9986623770082095    -2.29e-8      1e-6 rel ok
+headon.E_rad_r10               0.00011328406949732538   0.00011328406949732484   -4.79e-15      1e-6 rel ok
+sgb.phi_vs_er2021                              0.1308      0.12985582062121093    -7.22e-3      2e-2 rel ok
+sgb.phi_t100                      0.12985582062121093      0.12985582062121093      0.00e0      1e-6 rel ok
+sgb.phi_peak                      0.13729885437335038      0.13729885437335038      0.00e0      1e-6 rel ok
+sgb.mass_t100                      0.9927230098163222       0.9927230098163222      0.00e0      1e-6 rel ok
+sgb.run_ends_at                                  99.2                     99.2      0.00e0      1e-6 abs ok
+
+release integration test: all quantities within tolerance
+test release_regression ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1131.98s
+
+# exit status 0

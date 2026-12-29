@@ -1,0 +1,27 @@
+v0.4.0 target/release/build/numerical-relativity-gpu/26f26d2fd2bf8958/out/numerical_relativity_gpu-26f26d2fd2bf8958
+v0.16.1 target/release/build/roemer-gpu/4dc4880fcdc9b73d/out/numerical_relativity_gpu-4dc4880fcdc9b73d
+== v0.4.0
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 13.6 ms per rhs, 4.6 ns per point
+== v0.16.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 14.0 ms per rhs, 4.8 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 74.1 ms (22.4 ns per point), fused 76.8 ms (23.2 ns per point): 0.97× faster
+== v0.17.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 15.5 ms per rhs, 5.3 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 80.5 ms (24.3 ns per point), fused 83.8 ms (25.3 ns per point): 0.96× faster
+== v0.4.0
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 13.6 ms per rhs, 4.6 ns per point
+== v0.16.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 13.9 ms per rhs, 4.8 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 74.1 ms (22.4 ns per point), fused 76.7 ms (23.2 ns per point): 0.97× faster
+== v0.17.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 15.5 ms per rhs, 5.3 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 80.5 ms (24.3 ns per point), fused 83.8 ms (25.3 ns per point): 0.96× faster
+== v0.4.0
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 13.6 ms per rhs, 4.6 ns per point
+== v0.16.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 14.0 ms per rhs, 4.8 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 74.1 ms (22.4 ns per point), fused 76.7 ms (23.2 ns per point): 0.97× faster
+== v0.17.1
+test z4c_tests::gpu_z4c_rhs_throughput ... GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 15.5 ms per rhs, 5.3 ns per point
+GP4 RK4 step, n = 149, NewRad: unfused 80.6 ms (24.4 ns per point), fused 83.9 ms (25.4 ns per point): 0.96× faster
+VERSIONS-DONE

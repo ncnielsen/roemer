@@ -46,6 +46,22 @@ All notable changes are recorded here. The format follows
   How long runs fare with it has not been measured, so it is off unless a run file asks for it.
   Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
 
+## [0.17.1] — 2026-12-29
+
+**Named worldtubes, and clearer warnings.** `roemer cce`, which carries a run's gravitational waves out to infinity, finds every worldtube of a run, also those with names of their own.
+`roemer check` and the log warn when boxes cannot follow Proca stars, and say that a universe's kept checkpoint cannot be continued. No run computes anything different.
+
+### Fixed
+- **`roemer cce` finds worldtubes whose observers have names of their own.** It looked only for series called `cce_worldtube` or `cce_worldtube_N` and said of others that the file had no worldtube, although two worldtubes in one run must have names. It now goes by the
+  recorded radius: a single worldtube is taken, `--radius` picks one of several, and the list names them all. In 0.17.0, give the name with `--series`. No value changes.
+- **`roemer check` and the log warn of boxes that cannot follow their stars.** With `[grid.chains]` or the observer `track`, Proca stars were accepted without a word, although their boxes stay where they are built and `track` writes no positions.
+- **`[checkpoint] keep_last` for a universe:** `roemer check` and the log say that no run can continue the kept checkpoint. Before, the log's last line promised that `roemer run --from` does, and that was refused.
+
+### Tests
+- The guide's examples are held more strictly to the program: every key stands in its own table with the right kind of value, a complete run file draws no warning, and every command and option exists.
+- The regular suite also has the two comparisons of refinement boxes with a uniform fine grid (about two minutes each) and all six equations of state of Read et al. 2009 that Roemer has, instead of two.
+- **One release test misses its criterion, as in 0.17.0:** `cost_of_matter`, a measurement of speed on one RTX 4090, predicts the time of a star with M1 neutrinos 15.2 % too low, where 15 % is allowed. No run uses the number.
+
 ## [0.17.0] — 2026-12-28
 
 **The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and

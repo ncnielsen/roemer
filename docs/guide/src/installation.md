@@ -47,7 +47,8 @@ roemer = { package = "roemer-core", version = "0.17" }
 You don't need a graphics card, but if you want to use one, here's what it takes:
 
 - **NVIDIA:** a GPU with double precision, the NVIDIA driver, and the **NVRTC** library (part
-  of the CUDA toolkit, or the `cuda-nvrtc` package).
+  of the CUDA toolkit, or the `cuda-nvrtc` package). With NVRTC 12.9 a run starts several seconds sooner than with 12.4,
+  but the library must not be newer than the CUDA version that `nvidia-smi` shows for your driver, or the driver refuses its programs ([measured on NVIDIA cards](https://github.com/ncnielsen/roemer/blob/main/benchmarks/results/gpu_devices/survey_0.17.1_20261229/README.md)).
 - **AMD:** Linux with ROCm (the HIP runtime and **hipRTC**) and a card on ROCm's support list. ROCm is found in the
   loader's path, in `$ROCM_PATH/lib` and under `/opt/rocm`. What to install, and a script for the tests:
   [`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd).

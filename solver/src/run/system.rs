@@ -185,6 +185,10 @@ impl<'a> SystemView<'a> {
 pub trait System {
     fn kind(&self) -> SystemKind;
     fn policy(&self) -> Policy;
+    /// Whether a run file with a later `t_end` can continue a kept checkpoint (`roemer run --from`).
+    fn can_branch(&self) -> bool {
+        true
+    }
     /// The time of step `s` when the system's steps are not of one size (the cosmological Δτ grows with τ), else
     /// `None`: the clock's `t0 + s·dt`.
     fn time_at(&self, _s: usize) -> Option<f64> {

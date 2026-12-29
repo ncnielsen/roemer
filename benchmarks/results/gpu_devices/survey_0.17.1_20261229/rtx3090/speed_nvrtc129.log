@@ -1,0 +1,60 @@
+
+running 2 tests
+test tests::gpu_wave_throughput ... 
+thread 'tests::gpu_wave_throughput' (1729) panicked at gpu/src/lib.rs:586:53:
+called `Result::unwrap()` on an `Err` value: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test z4c_tests::gpu_z4c_rhs_throughput ... 
+thread 'z4c_tests::gpu_z4c_rhs_throughput' (1735) panicked at gpu/src/lib.rs:3236:65:
+called `Result::unwrap()` on an `Err` value: Device { message: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")" }
+FAILED
+
+failures:
+
+failures:
+    tests::gpu_wave_throughput
+    z4c_tests::gpu_z4c_rhs_throughput
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 303 filtered out; finished in 3.61s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... 
+thread 'tests::gpu_wave_throughput' (1751) panicked at gpu/src/lib.rs:586:53:
+called `Result::unwrap()` on an `Err` value: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test z4c_tests::gpu_z4c_rhs_throughput ... 
+thread 'z4c_tests::gpu_z4c_rhs_throughput' (1757) panicked at gpu/src/lib.rs:3236:65:
+called `Result::unwrap()` on an `Err` value: Device { message: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")" }
+FAILED
+
+failures:
+
+failures:
+    tests::gpu_wave_throughput
+    z4c_tests::gpu_z4c_rhs_throughput
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 303 filtered out; finished in 3.52s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... 
+thread 'tests::gpu_wave_throughput' (1773) panicked at gpu/src/lib.rs:586:53:
+called `Result::unwrap()` on an `Err` value: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test z4c_tests::gpu_z4c_rhs_throughput ... 
+thread 'z4c_tests::gpu_z4c_rhs_throughput' (1779) panicked at gpu/src/lib.rs:3236:65:
+called `Result::unwrap()` on an `Err` value: Device { message: "load: DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")" }
+FAILED
+
+failures:
+
+failures:
+    tests::gpu_wave_throughput
+    z4c_tests::gpu_z4c_rhs_throughput
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 303 filtered out; finished in 3.50s
+

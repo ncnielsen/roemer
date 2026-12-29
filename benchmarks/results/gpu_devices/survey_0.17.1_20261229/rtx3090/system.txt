@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA GeForce RTX 3090, 24576 MiB, 565.57.01, 8.6, 2100 MHz, 350.00 W
+48
+model name	: AMD EPYC 7402P 24-Core Processor
+Mem:             251          58          54           0         138         189

@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX PRO 4500 Blackwell, 32623 MiB, 595.112.13, 12.0, 3090 MHz, 200.00 W
+256
+model name	: AMD EPYC 7763 64-Core Processor
+Mem:            1007         110         432           2         464         893

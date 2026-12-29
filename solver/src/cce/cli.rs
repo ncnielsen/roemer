@@ -221,16 +221,15 @@ pub fn run_memory(args: &[String]) -> Result<(), Failed> {
     Ok(())
 }
 
-/// The worldtube series to evolve. A run names its observers' series `cce_worldtube`, or `cce_worldtube_N` when it
-/// has several observers (N = the observer's place in the run file), so with no `--series` the file's worldtube
-/// series are listed: a single one is taken; of several, the one whose recorded radius is `--radius`; otherwise the
-/// error names them all with their radii.
+/// The worldtube series to evolve. A series has its observer's `name`, or `cce_worldtube`; the observer records its radius as
+/// `<series>.radius`, which tells a worldtube whatever it is called. With no `--series` a single one is taken; of several,
+/// the one whose recorded radius is `--radius`; otherwise the error names them all with their radii.
 pub fn pick_series(o: &RunOutput, requested: Option<&str>, radius: Option<f64>) -> Result<String, String> {
     let radius_of = |name: &str| o.attr(&format!("{name}.radius")).and_then(|v| v.parse::<f64>().ok());
     let found: Vec<String> = o
         .all_series()
         .map(|(name, _)| name)
-        .filter(|n| *n == "cce_worldtube" || n.strip_prefix("cce_worldtube_").is_some_and(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_digit())))
+        .filter(|n| *n == "cce_worldtube" || radius_of(n).is_some())
         .map(str::to_string)
         .collect();
     let listing = || {

@@ -85,7 +85,7 @@ gauss = 1.0                  # damping rate of the Gauss constraint (default 1)
 Every box of the run carries the field, also boxes that move, merge or are regridded. A single star starts with its
 own lapse and shift (boosted for a moving star); several stars are superposed plainly, γ = Σ γ_A − (n − 1) δ, with
 the fields added, α = (det γ)^(−1/6) and β = 0 (an approximation: the constraints are violated where the stars
-overlap). **Boxes do not follow Proca stars:** with `[grid.chains]` each star gets a box of its own, but the box stays where it was at the start, without a message, and a star that moves leaves it. So make the boxes
+overlap). **Boxes do not follow Proca stars:** with `[grid.chains]` each star gets a box of its own, but the box stays where it was at the start, and a star that moves leaves it; `roemer check` and the log warn of it. So make the boxes
 large enough for the star's whole path. The observer `track` gives no positions for these stars. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
 
 ## Verification

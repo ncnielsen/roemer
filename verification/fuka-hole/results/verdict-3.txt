@@ -1,0 +1,11 @@
+e met    at the start M_irr off by 3.89e-07 (5e-4), J by 1.26e-07 (1e-3)
+f MISSED J off by at most 3.31e-04 (3.3e-4)
+g met    M_irr falls by at most 5.60e-06; closest to its limit at t = 98.3: 5.60e-06 (allowed 3.00e-05)
+h met    H_rms at t = 49.152: 1.988e-05, in the fine run 4.232e-05
+h met    H_rms at t = 98.304: 1.836e-05, in the fine run 4.182e-05
+VERDICT: failed
+Reported, not judged:
+   level 10: M_irr 0.878233 to 0.887502, largest 0.887507; J 0.840000 to 0.839937; without a horizon 0 of 33
+   level 9: M_irr 0.878233 to 0.887502, largest 0.887507; J 0.840000 to 0.839937; without a horizon 0 of 33
+   level 8: M_irr 0.878234 to 0.887502, largest 0.887507; J 0.840002 to 0.839940; without a horizon 0 of 33
+   H_rms, this run and the fine one: t = 3.072: 9.75e-05 1.88e-04, t = 24.576: 6.98e-05 8.63e-05, t = 49.152: 1.99e-05 4.23e-05, t = 73.728: 1.42e-05 4.81e-05, t = 98.304: 1.84e-05 4.18e-05

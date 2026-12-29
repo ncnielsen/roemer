@@ -62,7 +62,7 @@ With RAM expansion, one run on one graphics card can have a grid larger than the
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
 One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
-In a run file it is there for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)); for other runs `roemer` refuses the key.
+In a run file it is there for [stars on refinement trees](#refinement-trees-larger-than-the-card); for other runs `roemer` refuses the key.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
@@ -127,6 +127,8 @@ smaller card, to leave room for something else on it, or to test the streaming o
 the budget for the tree yourself:
 
 ```toml
+[device]
+kind = "gpu"
 ram_expansion = true
 memory_budget_gb = 16
 ```

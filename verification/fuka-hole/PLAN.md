@@ -103,3 +103,20 @@ t = 399.36. All boxes as fine as this one would need about 81 GB in blocks.
 
 **From t = 98.304 to 399.36: reported, not judged.** The constraint error rose there on both grids, and the reason is not known. Before this longer part, another code runs the same hole at two spacings
 (`verification/side-by-side`), and what it shows decides how far this run goes on. The run keeps its last checkpoint at t = 98.304 and can be continued from it.
+
+## 8. Does the dip of J_akv shrink with a finer description of the horizon? Written on 29 December 2026, before the run
+
+**Known:** at t = 9.216 J from the approximate Killing vector (J_akv) is 0.0331 % below 0.84 at a spacing of 0.006 and 0.0326 % at 0.016; J_z on the same surface has no dip, and the Einstein Toolkit, read about z at 0.024, has none
+([results](results/README.md)). The residual of the surface is largest in the same row. All surfaces were described by spherical harmonics to l_max = 6. The Author allowed this run on 29 December, although the Toolkit has the hole on one
+spacing only (D121): it tests our reading, not the physics.
+
+**The run** (`runs-5/shape.toml`): the fine run's evolution (0.016), the same program (0.16.1, 80a57b2f) to t = 12.288; the surface on level 8 is read four times, with l_max = 6, 8, 10 and 12. Nothing else differs. About 10 minutes of an RTX 4090.
+
+**Read:** d(l) = |J_akv/0.84 − 1| at t = 9.216.
+
+- **Control:** d(6) is 3.26 · 10⁻⁴ to within 0.05 · 10⁻⁴, as in the fine run. If not, nothing is concluded.
+- **Yes**, the dip comes from the description of the surface: d(12) is at most half of d(6), and d(8), d(10), d(12) do not grow from one to the next by more than 0.1 · 10⁻⁴.
+- **No:** d(12) is at least 0.9 of d(6).
+- **Not decided:** anything else, or a horizon that is not found.
+
+Beside it, reported and not judged: J_z, M_irr and the residual for each l_max, and the row at t = 12.288. **No verdict changes:** check f of section 7 stays missed, as its criterion named the reading with l_max = 6. Whatever comes out, no default is changed by this run.

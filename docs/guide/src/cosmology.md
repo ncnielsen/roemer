@@ -212,7 +212,7 @@ the paper's own grid of 512³ points. The peak is 0.563 where the paper has 0.54
 low a total, with 384³ the peak is within 1 %. At A_ζ = 0.004 the peak from 256³ points is 5.7 % low. The program does not warn of a grid that is too coarse
 for this. Each module also converges on cheap problems
 with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
-compared with a published result. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
+compared with a published result. The website has [the results](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
 are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).
 
 ## Not yet

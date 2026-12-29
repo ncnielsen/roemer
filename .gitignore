@@ -12,3 +12,4 @@ gpu/.nvrtc/
 # Python bytecode
 __pycache__/
 *.pyc
+/survey/

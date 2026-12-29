@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA A100-SXM4-80GB, 81920 MiB, 595.112.07, 8.0, 1410 MHz, 400.00 W
+128
+model name	: AMD EPYC 7742 64-Core Processor
+Mem:            2003          74         702          31        1226        1886

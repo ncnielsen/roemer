@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX PRO 4000 Blackwell, 24467 MiB, 595.112.13, 12.0, 3090 MHz, 145.00 W
+48
+model name	: AMD EPYC 7443 24-Core Processor
+Mem:             125          17          37           0          70         108

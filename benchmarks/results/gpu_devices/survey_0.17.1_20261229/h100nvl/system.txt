@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA H100 NVL, 95830 MiB, 595.112.13, 9.0, 1785 MHz, 310.00 W
+192
+model name	: AMD EPYC 9454 48-Core Processor
+Mem:            2267         110         860           0        1296        2133

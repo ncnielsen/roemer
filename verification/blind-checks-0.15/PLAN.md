@@ -106,3 +106,19 @@ May be called: "passed against [paper]" for each line that passes; row 10 stays 
   - a star file without its lines, or with one line missing, counted as passed; now it is "not run". Neither is known to occur in the runs: the solver ends a run at the first such value, and every star file has its planned number of lines.
 - `test_judge.py`: 4163 cases, 0 wrong with the repaired judge, 118 wrong with the one of 3f7f70e6.
 - Two criteria never decide alone. A4 at ρ = 3 is looser than A3. And a size in A3 that is too large at ρ = 8 alone always comes with an order from ρ = 6 to 8 that is too low.
+
+## C1 and C2 judged again with the solver of 0.17 (written 29 December 2026, 03:02, before the runs)
+
+The solver was repaired in 0.16, after these two checks had failed. They run again with the same program, stars, printed numbers, radial step and criteria as in section C; nothing is changed. **Not blind:** the published numbers and our earlier results are known, a test of 0.16 was written with them, and the review of the website of 28 December reports C2's numbers. So a pass is told together with the first failure and with the words "the numbers were known". A miss stays a miss, also a narrow one. Results: `results/stars-0.17/`.
+
+**Result (29 December, 03:36; solver of 0.17.0, commit 47b3cfdf).** In units of the last printed digit:
+
+| | Largest difference (0.5 allowed) | Half the radial step moves a number by at most (0.25 allowed) | |
+|---|---|---|---|
+| C1: mini II | 0.28 | below 0.001 | |
+| C1: massive I | 0.17 | 0.001 | |
+| C1: massive II | 0.46 | below 0.001 | **C1 passed**, the numbers were known; failed on 24 December by the step, 0.63 |
+| C2: solitonic I | 38,768 | below 0.01 | the search did not come to the published star (below) |
+| C2: solitonic II | 0.59 | 0.007 | undecided, so not passed. **C2 stays failed** |
+
+For solitonic I the program's search ends beside the published star: 61 central amplitudes, spread evenly, are too few where the family turns so steeply. The finer search of `blind_stars_2` (0.16) ends at a central amplitude of 0.0525000 with a largest difference of 0.29 units. That is another program than the one of the criteria, so it is told and not counted; star II decides C2 in any case.

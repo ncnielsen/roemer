@@ -1067,7 +1067,6 @@ mod tests {
     /// A lapse pulse through two fine boxes (one per "puncture", at x = ±2) inside one coarse box: both agree
     /// with a uniform grid of the fine spacing, and the difference converges as everything is refined.
     #[test]
-    #[ignore = "about a minute; run with --ignored"]
     fn two_boxes_converge_to_a_uniform_grid() {
         let params = Z4cParams::default();
         let run = |n: usize, h0: f64| {

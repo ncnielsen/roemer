@@ -348,7 +348,8 @@ fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, resu
             if keep {
                 let _ = std::fs::remove_file(checkpoint::prev_path(&ck.path));
                 let _ = std::fs::remove_file(checkpoint::tmp_path(&ck.path));
-                env.log(&format!("{}: the checkpoint at t = {} kept: {} (roemer run --from continues it)", env.name, env.t, ck.path.display()));
+                let how = if sys.can_branch() { " (roemer run --from continues it)" } else { "" };
+                env.log(&format!("{}: the checkpoint at t = {} kept: {}{how}", env.name, env.t, ck.path.display()));
             } else {
                 checkpoint::remove(&ck.path);
             }

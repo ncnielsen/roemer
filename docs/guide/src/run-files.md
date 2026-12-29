@@ -653,7 +653,7 @@ curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes
   Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). For the fluids'
   integrator, whose stages enter its later sums, that would lower the order in time from 3 to 2.
 - Points that a box takes from its parent when it moves are interpolated; they satisfy the two constraints again after the box's next step.
-- When it helps: noise that violates them grows without limit otherwise ([benchmarks](benchmarks.md#with-the-algebraic-constraints-imposed)).
+- When it helps: [noise that violates them grows without limit](benchmarks.md#with-the-algebraic-constraints-imposed) otherwise.
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
 **The Γ̃ᵏ of the Ricci tensor** (`[evolution] ricci_gamma`, `"evolved"` by default; `formulation = "z4c"` only): the conformal Ricci tensor contains
@@ -681,7 +681,7 @@ u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 What to know:
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
 - **Which of the two is better for black holes is not known.** If the edge matters to a result, compare both, and a box twice as large.
-- **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge well away from a star ([numbers](validation.md#star-near-the-edge)).
+- **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge [well away from a star](validation.md#star-near-the-edge).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
 - `"periodic"` boxes have no edge. With `cowling = true`, where the spacetime is not evolved, the table is refused; `formulation = "gh"` and `system = "scalar_gauss_bonnet"` have
@@ -721,8 +721,8 @@ other values or input files, or one that cannot be read, is replaced, and `roeme
 
 A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
-later time with a run file whose `t_end` is later, as a branch (below). This does not work for a universe (`system = "cosmology"`): such a run cannot be branched, so do not set the key there, although
-`roemer check` accepts it and the run's last line names `roemer run --from`. For every other run:
+later time with a run file whose `t_end` is later, as a branch (below). This does not work for a universe (`system = "cosmology"`): the checkpoint
+is kept, but such a run cannot be branched, and `roemer check` and the log say so. For every other run:
 
 ```sh
 roemer run --out results bns.toml                          # t_end = 1000, [checkpoint] keep_last = true

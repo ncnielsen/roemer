@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA H100 80GB HBM3, 81559 MiB, 595.112.07, 9.0, 1980 MHz, 700.00 W
+64
+model name	: Intel(R) Xeon(R) Platinum 8462Y+
+Mem:            2015          35        1406           0         573        1959
