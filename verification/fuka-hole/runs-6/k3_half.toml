@@ -27,6 +27,7 @@ kappa3 = 0.5
 kind = "gpu"
 [[observe]]
 kind = "horizon"
+name = "level7"
 every = 3.072
 r0 = 0.45
 level = 7
@@ -43,11 +44,13 @@ r_in = 1.5
 r_out = 2.4
 [[observe]]
 kind = "horizon"
+name = "level8"
 every = 3.072
 r0 = 0.45
 level = 8
 [[observe]]
 kind = "horizon"
+name = "level6"
 every = 3.072
 r0 = 0.45
 level = 6
