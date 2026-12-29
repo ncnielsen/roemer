@@ -167,3 +167,8 @@ In emulation, on the processor, unless it says otherwise. "Before" is the progra
 - **K3, met to the byte:** 161 108 744 bytes at the start and 173 825 060 after the merger, the formula's figure and 772 and 716 bytes of small buffers. The formula gives 6.72 and 12.38 GB, and 13.90 and 26.64 GB, as calculated.
 - **K4, met:** the least budget is 4.34 and 9.88 GB for the frontier run, 5.32 and 17.04 GB for n96s; the peak is 152.80 MB, the plan with the table 152.80 MB (6 kB below it).
 - **K5, met. K6, met by reading. K7, open. K8, met.**
+
+### The kernels' text after the three steps
+
+`compare_card_programs.py` between acc67858 and the commit of step C: of 123 programs, for NVIDIA and for AMD, 121 are the same and two are changed: `fluid_tree` and `fluid_tree_mhd`, each by 60 new lines and none taken away. This confirms K6.
+Stars on several cards and on two computers: no file of theirs is changed, and their programs are the same; their tests were not run again here.
