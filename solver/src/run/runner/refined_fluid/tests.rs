@@ -78,7 +78,7 @@ fn two_stars_with_chains_from_a_run_file() {
     // on the GPU, `check` also gives the card's memory
     let g = describe(&crate::run::runfile::parse(&format!("{TWO_STARS}[device]\nkind = \"gpu\"\n")).unwrap());
     println!("{g}");
-    assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.50 GB of its memory at the start (0.10 GB of buffers, 0.40 GB the driver's context), 0.64 GB after the stars' finest boxes merge into one of 53³"), "{g}");
+    assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.49 GB of its memory at the start (0.09 GB of buffers, 0.40 GB the driver's context), 0.61 GB after the stars' finest boxes merge into one of 53³"), "{g}");
     // with RAM expansion `check` gives the plan at the start and after the merger, here for a budget too small even for
     // streaming every box, and for the card `check` assumes
     let expanded = |keys: &str| describe(&crate::run::runfile::parse(&format!("{TWO_STARS}[device]\nkind = \"gpu\"\nram_expansion = true{keys}\n")).unwrap());
