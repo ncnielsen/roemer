@@ -47,6 +47,8 @@ pub use excision::Excision;
 pub use grid::{GhBoundary, GhGrid};
 
 #[cfg(test)]
+mod determinant_tests;
+#[cfg(test)]
 mod rates_tests;
 #[cfg(test)]
 mod tests;

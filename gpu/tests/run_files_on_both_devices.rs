@@ -145,6 +145,87 @@ fn gh_run_file_with_following_boxes_and_excision_from_the_horizon() {
     gh_run_file(true);
 }
 
+/// The GPU for GH run files, with the state on the card changed after a step.
+struct Spoiling {
+    text: String,
+    after: usize,
+    spoil: fn(&mut gh::tree::GhTree),
+}
+
+struct SpoilingStepper {
+    card: Box<dyn gh::run::GhStepper>,
+    host: gh::tree::GhTree,
+    steps: usize,
+    after: usize,
+    spoil: fn(&mut gh::tree::GhTree),
+}
+
+impl gh::run::GhDevice for Spoiling {
+    fn stepper(&self, tree: &gh::tree::GhTree, params: &gh::GhParams, eps_ko: f64) -> Result<Box<dyn gh::run::GhStepper>, String> {
+        let host = gh::run::build(&gh::runfile::parse(&self.text)?)?;
+        Ok(Box::new(SpoilingStepper { card: roemer_gpu::gh::GhGpu.stepper(tree, params, eps_ko)?, host, steps: 0, after: self.after, spoil: self.spoil }))
+    }
+}
+
+impl gh::run::GhStepper for SpoilingStepper {
+    fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.card.step(dt)?;
+        self.steps += 1;
+        if self.steps == self.after {
+            self.card.download(&mut self.host)?;
+            (self.spoil)(&mut self.host);
+            self.card.upload(&self.host)?;
+        }
+        Ok(())
+    }
+    fn download(&mut self, tree: &mut gh::tree::GhTree) -> Result<(), String> {
+        self.card.download(tree)
+    }
+    fn upload(&mut self, tree: &gh::tree::GhTree) -> Result<(), String> {
+        self.card.upload(tree)
+    }
+}
+
+/// The spatial metric diag(xx, 1, 1), with lapse 1 and no shift, at point `p` of a box.
+fn metric(g: &mut gh::GhGrid, p: usize, xx: f64) {
+    g.raw_mut()[p * gh::NF..][..10].copy_from_slice(&[-1.0, 0.0, 0.0, 0.0, xx, 0.0, 0.0, 1.0, 0.0, 1.0]);
+}
+
+/// How a run on the card ends whose state is spoiled after step `after`.
+fn spoiled(tag: &str, text: &str, after: usize, spoil: fn(&mut gh::tree::GhTree)) -> String {
+    let dir = scratch(tag);
+    let e = gh::run::run(&on_gpu(text), NAME, &dir, &[], Some(Arc::new(Spoiling { text: text.into(), after, spoil })), &RunOptions::default().checkpoint_minutes(1e9), &mut |_| {}).unwrap_err();
+    println!("{tag}: {e}");
+    let result = roemer_core::run::output::RunOutput::read(&dir.join(format!("{NAME}.h5"))).unwrap().attr("result").map(String::from);
+    assert_eq!(result, Some(format!("failed at {}", e.message())));
+    let _ = std::fs::remove_dir_all(&dir);
+    e.message().to_string()
+}
+
+/// A determinant of the spatial metric that is not positive on the card ends the run where the loop next looks at the state: one point of the
+/// second level, negative or zero, and a flat metric of the wrong signature, whose numbers all stay finite, in every gauge.
+#[test]
+fn a_determinant_that_is_not_positive_ends_a_harmonic_run() {
+    if no_device("GH determinant") {
+        return;
+    }
+    let hole = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\npoints = 29\nspacing = 0.4\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nposition = [0.0, 0.0, 0.0]\n[evolution]\nformulation = \"gh\"\nt_end = 0.4\ncourant = 0.25\n[[excision]]\nbody = 1\nradius = 1.4\n[[observe]]\nkind = \"constraints\"\nevery = 0.2\n";
+    fn at(t: &mut gh::tree::GhTree, xx: f64) {
+        let g = &mut t.levels[1][0].grid;
+        let p = g.index(24, 14, 5);
+        metric(g, p, xx);
+    }
+    for (tag, value, spoil) in [("negative", "-2.5e-1", (|t| at(t, -0.25)) as fn(&mut gh::tree::GhTree)), ("zero", "0e0", |t| at(t, 0.0))] {
+        let e = spoiled(tag, hole, 2, spoil);
+        assert!(e.starts_with(&format!("t = 0.2: the determinant of the spatial metric is {value} at (")) && e.contains(") on level 2. "), "{tag}: {e}");
+    }
+    for (tag, gauge) in [("without_damped_wave", ""), ("shift_part", "[gauge]\nmu_s = 0.3\n"), ("logarithm", "[gauge]\nmu_l = 0.3\nmu_s = 0.3\n")] {
+        let flat = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\npoints = 17\nspacing = 0.5\nlevels = 1\n[boundary]\nkind = \"fixed\"\n[initial_data]\nkind = \"flat\"\n{gauge}[evolution]\nformulation = \"gh\"\nt_end = 0.5\ncourant = 0.25\ndissipation = 0.1\n");
+        let e = spoiled(tag, &flat, 1, |t| (0..t.levels[0][0].grid.npts()).for_each(|p| metric(&mut t.levels[0][0].grid, p, -1.0)));
+        assert!(e.starts_with("t = 0.5: the determinant of the spatial metric is -1e0 at (") && e.contains("the first of 4913 such points"), "{tag}: {e}");
+    }
+}
+
 /// A spinning hole with a scalar field that grows from zero, from a scalar–Gauss–Bonnet run file on two levels.
 #[test]
 fn sgb_run_file() {

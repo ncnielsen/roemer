@@ -16,7 +16,7 @@
 //!    ([`Observer::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
 //! 6. [`Controller::after_observe`] for the controllers in order;
 //! 7. the progress line at the policy's cadence;
-//! 8. on a synced step [`System::quick_finite`];
+//! 8. on a synced step [`System::quick_finite`], then [`System::refused_state`] (a state refused there is not written at 3 either);
 //! 9. the output written every 300 s;
 //! 10. [`System::step`] (not after the last step);
 //! 11. [`Controller::after_step`] for the controllers in order.
@@ -203,7 +203,8 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                 bad = slots.iter().enumerate().any(|(i, sl)| sl.encode(&env.shared, i).iter().any(|v| !v.is_finite())).then(String::new);
             }
             match (bad, policy.nan_at_checkpoint) {
-                (None, _) => true,
+                // (a refused state ends the run below)
+                (None, _) => sys.refused_state().is_none(),
                 (Some(wh), NanAtCheckpoint::Skip) => {
                     let wh = if wh.is_empty() { wh } else { format!(" ({wh})") };
                     env.log(&format!("{}: t = {t}: the state is not finite{wh}: no checkpoint written (the last one is kept)", env.name));
@@ -292,6 +293,9 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         }
         if fresh && !sys.quick_finite() {
             return Err(sys.on_non_finite(env).into());
+        }
+        if fresh && let Some(why) = sys.refused_state() {
+            return Err(crate::Error::numerics(format!("t = {t}: {why}")).into());
         }
         // a step that the constraint damping makes unstable is not taken: the run would end with values that are not finite
         // a little later, without a reason

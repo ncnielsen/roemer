@@ -5,7 +5,7 @@
 //! has its point i at `origin + i·h` (the testbeds' convention); any other grid is centred on `origin`, point i
 //! at `origin + (i − (n−1)/2)·h`.
 
-use super::equations::{rhs_point, GhDerivs, GhParams, ListedRates, G, GROUP, H, NF, Q};
+use super::equations::{rhs_point, spatial_determinant, GhDerivs, GhParams, ListedRates, G, GROUP, H, NF, Q};
 
 /// The most fields per point a grid holds ([`PointKernel::nf`]).
 pub const MAX_FIELDS: usize = 32;
@@ -716,6 +716,16 @@ impl GhGrid {
     /// Whether every value is finite.
     pub fn finite(&self) -> bool {
         self.data.par_iter().all(|v| v.is_finite())
+    }
+
+    /// The first evolved point whose spatial metric has a determinant that is not positive, and how many there are; `None`
+    /// if there is none. Excised points do not count: no evolved point reads them.
+    pub(crate) fn wrong_determinant(&self) -> Option<(usize, usize)> {
+        let wrong = |&(p, u): &(usize, &[f64])| {
+            let det = spatial_determinant(u);
+            (det.is_nan() || det <= 0.0) && self.active(p)
+        };
+        self.data.par_chunks_exact(self.nf).enumerate().filter(wrong).map(|(p, _)| (p, 1)).reduce_with(|a, b| (a.0.min(b.0), a.1 + b.1))
     }
 
     /// The derivatives at any point, the stencils chosen by the grid's edges only (excision ignored): for the

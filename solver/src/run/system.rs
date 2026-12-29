@@ -215,6 +215,11 @@ pub trait System {
     }
     /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
     fn non_finite(&self) -> Option<String>;
+    /// What is wrong with a state that is finite, but from which the run may not go on: then it ends with this reason, and no
+    /// checkpoint holds that state. Asked of the processor's copy, which the loop has just brought up to date.
+    fn refused_state(&self) -> Option<String> {
+        None
+    }
     /// Bring up to date what only a checkpoint before step `s` reads (after [`Self::sync`], before [`Self::non_finite`]).
     fn before_checkpoint(&mut self, _s: usize) -> Result<(), String> {
         Ok(())
