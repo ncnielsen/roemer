@@ -1,0 +1,2 @@
+n = 65, 4 levels (1.1 M points), 5 coarse steps (8 finest steps each)
+GPU: 1.702 s per coarse step

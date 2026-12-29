@@ -1,6 +1,6 @@
 # Survey of rented graphics cards with Roemer 0.17.1, 29 December 2026
 
-16 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
+18 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` with `gpu/survey_card.sh build` and copied to every computer. `gpu/survey_card.sh run` then measured the
 speeds, with nothing else running, and ran the tests. The AMD card's programs were built from the same tag with
 `gpu/survey_card.sh build hip` in the image `rocm/dev-ubuntu-24.04`. Each card's folder has its own output. The rental of the finished cards cost about $19.
@@ -24,6 +24,8 @@ speeds, with nothing else running, and ran the tests. The AMD card's programs we
 | L40S | 0.35 | 11.0 | 13.4 | 52.5 | 0.248 | 4.5 / 0.5 | 1.09 |
 | RTX PRO 4500 Blackwell | 0.45 | 14.0 | 20.7 | 68.6 | 0.304 | 6.5 / 0.7 | 0.72 |
 | RTX PRO 4000 Blackwell | 0.60 | 18.9 | 27.7 | 91.0 | 0.408 | 5.0 / 0.5 | 0.57 |
+| RTX A6000 | 0.61 | 22.4 | 30.3 | 101.3 | 0.466 | 5.5 / 0.5 | 0.69 |
+| A40 | 0.68 | 28.1 | 32.9 | 124.4 | 0.540 | 5.8 / 0.5 | 0.59 |
 | L4 | 1.03 | 33.9 | 43.0 | 156.4 | 0.651 | 7.1 / 0.6 | 0.69 |
 | RTX 2000 Ada | 1.81 | 58.5 | not measured | 274.0 | 1.240 | 4.7 / 0.5 | 0.24 |
 
@@ -37,7 +39,7 @@ speeds, with nothing else running, and ran the tests. The AMD card's programs we
   the table is with 12.9. The step itself takes nearly as long with either library; the start is several seconds shorter with the newer one.
   One number: the AMD card uses AMD's own compiler, the RTX 4090 the NVRTC of its system.
 
-The cards that compute slowly in double precision (consumer and workstation cards, L4, L40S, B300) need 18 to 33 % less time per right-hand side than two weeks before, the MI350X 22 % less. The A100 cards and the B200 are within 6 %
+The cards that compute slowly in double precision (consumer and workstation cards, A40, L4, L40S, B300) need 15 to 33 % less time per right-hand side than two weeks before, the MI350X 22 % less. The A100 cards and the B200 are within 6 %
 of their earlier speed. The three Hopper cards (H100 SXM, H100 NVL, H200) are 4 to 15 % slower; on the H100 SXM the release is the cause (next section), on the other two it has not been examined.
 
 ## Three versions on one H100
