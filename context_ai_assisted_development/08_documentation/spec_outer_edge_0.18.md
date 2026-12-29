@@ -286,3 +286,5 @@ Decided by the lead (D157): the free metric ends here, and nothing more is tried
 
 **L2, reported,** in 10⁻³ at 24 and 36 points per half side: clean quadrupole wave, violation 2.02 and 1.15 (default 2.16 and 1.24), error of curl Ã after it has left 2.48 and 0.99 (2.62 and 1.05); pulse that violates the constraints 3.03 and 2.19 (4.22 and 3.43). Pulse of the lapse on the sphere: 0.069 (0.068).
 
+
+**S1, W3 and W4 are met too** (numbers in `verification/outer-edge/README.md`), and in emulation cards give the processor's bits (B). S2 to S5, H1, H2 and P wait for their runs. The key is `[boundary] fall_off`, a number from 0 to 10, 1 by default.
