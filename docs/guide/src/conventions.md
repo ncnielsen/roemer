@@ -50,7 +50,7 @@ were checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and 
 
 Finally, the layout of the grid itself:
 
-- **Cell-centred cubic grid:** n points per side (n odd), coordinates
-  x_i = (i − (n − 1)/2)·h.
+- **Cubic grid of points:** n points per side (n odd), coordinates
+  x_i = (i − (n − 1)/2)·h. On refined grids the fluid lives in the cells between the points.
 - **Boundary band:** the outermost 3 planes on each face form the radiative boundary band.
 - **Ordering:** symmetric tensors are stored as (xx, xy, xz, yy, yz, zz).
