@@ -149,3 +149,12 @@ In emulation, on the processor, unless it says otherwise. "Before" is the progra
 - **K6, met by reading:** no existing kernel text is changed; the new kernel is in a file of its own that only stars on refinement levels on one card include.
 - **K7, open:** the real cards.
 - **K8, met:** `roemer check` uses the same formula.
+
+### Step B, the fluxes summed only at the faces
+
+- **K1, met** in what was run: the same seven cases, 0 values differ from the program before step A; the same comparisons with the processor pass.
+- **K2, met:** the same tests as in step A.
+- **K3, met to the byte:** 170 156 632 bytes at the start and 182 872 916 after the merger, with the same 900 and 812 bytes of small buffers. The formula gives 7.02 and 13.04 GB, and 14.41 and 28.50 GB, as calculated.
+- **K4, met:** the least budget is 4.63 and 10.53 GB for the frontier run, 5.82 and 18.90 GB for n96s; the peak is 161.81 MB, the plan with the table 161.85 MB.
+- **K5, met. K6, met by reading:** `fc_reflux` in `fluid_cells.cu` is now used by no program. It stays, since that file is part of the text of other programs.
+- **K7, open. K8, met.**

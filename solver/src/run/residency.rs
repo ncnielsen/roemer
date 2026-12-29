@@ -11,7 +11,7 @@
 //!   time interpolation, the fluid's conserved and primitive variables, D Y_e, Y_e and ln T, the radiation, the
 //!   vector potential; in a Cowling run the cells' metric of the fixed spacetime);
 //! - **window**: while the box, its parent or its children advance (what the box's band and ghost cells read of its parent's states before and after
-//!   the parent's step, a cube of [`cut_points`] and [`cut_cells`]; the flux registers; the cells' metric of the evolving spacetime, which lives from the end of
+//!   the parent's step, a cube of [`cut_points`] and [`cut_cells`]; the sums of the fluxes at its faces, [`sums_of_faces`]; the cells' metric of the evolving spacetime, which lives from the end of
 //!   the box's step to its primitives after its children's restriction);
 //! - **scratch**: during its own step only (the Runge–Kutta work arrays), lent to the box that steps;
 //! - **fixed**: small buffers that stay on the card whatever the tier (the masks of covered cells, interpolation
@@ -53,6 +53,13 @@ pub struct BoxBytes {
 /// them for the cubic interpolation, and one more, since rounding may put the first stencil one point lower.
 pub fn cut_points(n: usize) -> usize {
     (n - 1) / 2 + 5
+}
+
+/// Faces in the sums of the fluxes where a box of `n` points per side meets its parent: the parent's, and the box's own. Room for the whole of its
+/// six sides; those of the active cells are used.
+pub fn sums_of_faces(n: usize) -> (usize, usize) {
+    let own = 6 * (n - 1) * (n - 1);
+    (own / 4, own)
 }
 
 /// The parent's cells per side that its ghost cells read: those it covers and one on each side (of the cells' corners: one more).
@@ -113,20 +120,18 @@ pub fn fluid_box(n: usize, refined: bool, has_kids: bool, ph: &FluidPhysics) -> 
     let c = ((n - 1) * (n - 1) * (n - 1)) as u64;
     let space = !ph.cowling;
     let up = (refined && ph.reflux) as u64;
-    let own = (has_kids && ph.reflux) as u64;
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
     // what it keeps of its parent
     let (cp, cc, cn) = (cut_points(n).pow(3) as u64, cut_cells(n).pow(3) as u64, (cut_cells(n) + 1).pow(3) as u64);
     let older = refined as u64 * sp * FIELDS * cp;
-    let from_parent = refined as u64 * (sp * 2 * FIELDS * cp + (10 + tab * 2 + m1 * 30) * cc + mhd * 8 * cn);
+    // the sums of the fluxes at its faces, its parent's own and those of the box
+    let ((of_parent, of_box), fluxes) = (sums_of_faces(n), 5 + tab + m1 * 15);
+    let from_parent = refined as u64 * (sp * 2 * FIELDS * cp + (10 + tab * 2 + m1 * 30) * cc + mhd * 8 * cn) + up * fluxes * of_parent as u64;
     // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
     let metric = MSZ * c + mhd * VMSZ * p;
     let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
-    let sums = up * (15 * c + tab * 3 * c + m1 * 45 * c);
-    let window = from_parent
-        + own * (15 * c + tab * 3 * c + m1 * 45 * c)
-        + sums
-        + if space { metric } else { 0 };
+    let sums = up * fluxes * of_box as u64;
+    let window = from_parent + sums + if space { metric } else { 0 };
     // the spacetime's right-hand side and its two Runge–Kutta states, the fluid's, D Y_e's and the vector potential's,
     // the leakage's second buffer of optical depths
     let depths = leak * 6 * c;
@@ -398,7 +403,7 @@ mod tests {
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
         // the allocations at the start and after the merger, without the table's 0.33 GB
-        for ((b, s), want) in [((&start, s0), 9.87), ((&boxes, shared), 16.83)] {
+        for ((b, s), want) in [((&start, s0), 7.02), ((&boxes, shared), 13.04)] {
             let got = gb(bytes_without_expansion(b, s));
             assert!((got - want).abs() < 0.01, "{got}");
         }
@@ -415,7 +420,7 @@ mod tests {
             }
         }
         assert!(!p.all_resident());
-        let small = plan(&boxes, shared, 14_000_000_000);
+        let small = plan(&boxes, shared, 11_000_000_000);
         let on = |p: &Plan| p.resident.iter().flatten().filter(|&&r| r).count();
         assert!(on(&small) < on(&p));
         let tiny = plan(&boxes, shared, 2_000_000_000);
@@ -426,7 +431,7 @@ mod tests {
         assert!(GpuMemory::default().decide(&boxes, shared, 1).is_none());
         println!("{}\n{}\n{}", all.describe(), p.describe(), small.describe());
         // the guide's table: the merged layout on smaller cards
-        for gbs in [20.0, 18.0, 16.0, 14.0, 12.0] {
+        for gbs in [14.0, 12.0, 11.0] {
             let q = plan(&boxes, shared, (gbs * 1e9) as u64);
             println!("budget {gbs} GB: {}", q.describe());
         }
@@ -438,7 +443,7 @@ mod tests {
     /// of 85³, or after the merger one of 205³.
     #[test]
     fn a_plain_merger_takes_what_it_took() {
-        for (finest, want) in [(vec![(85, 0), (85, 0)], 17.42), (vec![(205, 0)], 32.38)] {
+        for (finest, want) in [(vec![(85, 0), (85, 0)], 14.41), (vec![(205, 0)], 28.50)] {
             let layout = [vec![vec![(133, 0)]; 5], vec![vec![(121, 0)], finest]].concat();
             let (boxes, shared) = fluid_bytes(&layout, &FluidPhysics { reflux: true, ..Default::default() });
             let got = bytes_without_expansion(&boxes, shared) as f64 / 1e9;

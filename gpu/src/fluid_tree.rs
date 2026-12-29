@@ -24,9 +24,9 @@
 //! and ρ downloaded after each step ([`RefinedFluidStepper::download_density`]) and summed by
 //! `FluidTree::centre_of_mass` in its fixed order; observers and checkpoints, from a whole download.
 //!
-//! Memory per box: the state (22 fields), the fluid's u, q, the cells' metric and two flux registers. A refined box also keeps, of its parent's
+//! Memory per box: the state (22 fields), the fluid's u and q, and the cells' metric. A refined box also keeps, of its parent's
 //! states before and after the parent's step and of the spacetime before the step before that, the cube that its band and ghost cells read
-//! (`Cut`). The whole of that earlier spacetime waits in the computer's memory at the end of a coarse step (`FBox::before`), for the processor's tree. The vertex quantities, the stress-energy at cells and points, the face fluxes, the rates
+//! (`Cut`), and the sums of the fluxes at its faces, its parent's and its own. The whole of that earlier spacetime waits in the computer's memory at the end of a coarse step (`FBox::before`), for the processor's tree. The vertex quantities, the stress-energy at cells and points, the face fluxes, the rates
 //! and the Runge–Kutta states are work arrays that all boxes share: one set, as large as the largest box needs, since
 //! the boxes step one after the other.
 //!
@@ -131,6 +131,9 @@ const OWN_STEP: [usize; 10] = [ZU, FU, FQ, MAG, DYE, YE, LT, TAU, RAD, CHI];
 const WINDOWS: [usize; 10] = [ZOLD, ZNEW, UOLD, UNEW, MOLD, MNEW, YOLD, YNEW, RADOLD, RADNEW];
 const OWN_REGS: [usize; 3] = [OWN, OWNYE, OWNRAD];
 const UP_REGS: [usize; 3] = [UP, UPYE, UPRAD];
+/// The sums of the fluxes at a refined box's faces: over its parent's step the parent's own ([`FBox::own`]) and the box's ([`FBox::up`]), with the
+/// values per face.
+const SUMS: [(usize, usize, usize); 3] = [(OWN, UP, 5), (OWNYE, UPYE, 1), (OWNRAD, UPRAD, 15)];
 /// The parts of a box's state that the restriction of a child changes (the parent) or reads (the child).
 const RESTRICTED: [usize; 6] = [ZU, FU, MAG, DYE, TAU, RAD];
 
@@ -258,14 +261,15 @@ struct FBox {
     /// The parent's fluid before and after its step, in the cube [`Cut`] (refined boxes, for their ghost cells).
     u_old: Option<CudaSlice<f64>>,
     u_new: Option<CudaSlice<f64>>,
-    /// Flux registers ([axis][cell][5]): of its own step (while its children step), and over its parent's step;
-    /// accumulated only while switched on, as `FluidTree`'s `own` and `up` are `Some`.
+    /// Of refined boxes, the sums of the fluxes over the parent's step at the faces where the two meet ([axis][side][face][5], `fc_add_faces`):
+    /// the parent's own, and the box's. They are added to only while switched on: `own_on` for what the box's own step leaves to its children,
+    /// `up_on` for what it adds itself.
     own: Option<CudaSlice<f64>>,
     up: Option<CudaSlice<f64>>,
     own_on: bool,
     up_on: bool,
     /// With a tabulated EOS: D Y_e and Y_e, its Runge–Kutta states, the parent's before and after its step (as [`FBox::u_old`]), and
-    /// its flux registers ([axis][cell]); one-value placeholders otherwise.
+    /// the sums of its fluxes ([axis][side][face]); one-value placeholders otherwise.
     dye: CudaSlice<f64>,
     ye: CudaSlice<f64>,
     /// y = ln T of every cell (a table).
@@ -280,8 +284,8 @@ struct FBox {
     /// placeholders otherwise.
     tau: CudaSlice<f64>,
     tau2: CudaSlice<f64>,
-    /// With M1: the radiation (15 per cell) and χ (3 per cell); before and after the step (boxes with children);
-    /// the flux registers ([axis][cell][15]); one-value placeholders otherwise.
+    /// With M1: the radiation (15 per cell) and χ (3 per cell); the parent's before and after its step (as [`FBox::u_old`]);
+    /// the sums of its fluxes ([axis][side][face][15]); one-value placeholders otherwise.
     rad: CudaSlice<f64>,
     chi: CudaSlice<f64>,
     rad_old: Option<CudaSlice<f64>>,
@@ -439,14 +443,14 @@ kernel_set! {
         update = "fc_update_prim",
         faces = "fc_faces",
         rhs = "fc_rhs",
-        acc = "fc_acc",
+        add_faces = "fc_add_faces",
         stress_cells = "fc_stress_cells",
         stress_points = "fc_stress_points",
         ghosts = "fc_ghosts",
         ghost_check = "fc_ghost_check",
         count_fallen = "fc_count_fallen",
         restrict = "fc_restrict",
-        reflux = "fc_reflux",
+        correct = "fc_correct",
         density = "fc_density",
         /// `fc_fold_failure`, after each recovery launch.
         fold = "fc_fold_failure",
@@ -1123,6 +1127,8 @@ impl GpuFluidTree {
         let lent = || s.alloc_zeros::<f64>(1).map_err(err);
         // what it keeps of its parent, each before and after the parent's step
         let (cp, cc, cn) = (residency::cut_points(n).pow(3), residency::cut_cells(n).pow(3), (residency::cut_cells(n) + 1).pow(3));
+        // and the sums of the fluxes at its faces: the parent's own, and its own
+        let (own, up) = residency::sums_of_faces(n);
         let of_parent = |on: bool, len: usize| if on && l > 0 { alloc(len).map(Some) } else { Ok(None) };
         let space = if self.cowling {
             None
@@ -1151,12 +1157,9 @@ impl GpuFluidTree {
             for (old, new, len) in [(ZOLD, ZNEW, on(sp, Z4C_FIELDS * cp)), (UOLD, UNEW, 5 * cc), (MOLD, MNEW, on(mhd, 4 * cn)), (YOLD, YNEW, on(tab, cc)), (RADOLD, RADNEW, on(m1, 15 * cc))] {
                 (lens[old], lens[new]) = (on(refined, len), on(refined, len));
             }
-            lens[OWN] = on(reflux, 15 * c);
-            lens[OWNYE] = on(reflux && tab, 3 * c);
-            lens[OWNRAD] = on(reflux && m1, 45 * c);
-            lens[UP] = on(reflux && refined, 15 * c);
-            lens[UPYE] = on(reflux && refined && tab, 3 * c);
-            lens[UPRAD] = on(reflux && refined && m1, 45 * c);
+            for ((k_own, k_up, nv), there) in SUMS.into_iter().zip([true, tab, m1]) {
+                (lens[k_own], lens[k_up]) = (on(reflux && refined && there, nv * own), on(reflux && refined && there, nv * up));
+            }
             (0..SLOTS).map(|k| Slot::on_card(lens[k], if k < ZOLD && !matches!(k, MET | VM) { Kind::Persistent } else if matches!(k, MET | VM) { metric } else { Kind::Window })).collect()
         } else {
             Vec::new()
@@ -1186,8 +1189,8 @@ impl GpuFluidTree {
             u1: lent()?,
             u_old: of_parent(true, 5 * cc)?,
             u_new: of_parent(true, 5 * cc)?,
-            own: None,
-            up: None,
+            own: of_parent(self.reflux, 5 * own)?,
+            up: of_parent(self.reflux, 5 * up)?,
             own_on: false,
             up_on: false,
             mag: if self.k.mhd.is_some() {
@@ -1203,16 +1206,16 @@ impl GpuFluidTree {
             y1: lent()?,
             y_old: of_parent(self.tab, cc)?,
             y_new: of_parent(self.tab, cc)?,
-            own_ye: None,
-            up_ye: None,
+            own_ye: of_parent(self.reflux && self.tab, own)?,
+            up_ye: of_parent(self.reflux && self.tab, up)?,
             tau: alloc(tl)?,
             tau2: alloc(tl)?,
             rad: alloc(15 * rl)?,
             chi: alloc(3 * rl)?,
             rad_old: of_parent(self.m1.is_some(), 15 * cc)?,
             rad_new: of_parent(self.m1.is_some(), 15 * cc)?,
-            own_rad: None,
-            up_rad: None,
+            own_rad: of_parent(self.reflux && self.m1.is_some(), 15 * own)?,
+            up_rad: of_parent(self.reflux && self.m1.is_some(), 15 * up)?,
             slots,
             resident: true,
         })
@@ -1938,23 +1941,36 @@ impl GpuFluidTree {
             let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
             self.budget.outflow += roemer_core::hydro::fluid_budget::stage_outflow(&rows, weight, b.h);
         }
+        self.add_to_sums(l, i, &SUMS[..1 + self.tab as usize], weight)
+    }
+
+    /// The fluxes of box (l, i) that lie in the shared arrays, for `sums`, with `weight`: at its own faces, and at those of its children.
+    fn add_to_sums(&mut self, l: usize, i: usize, sums: &[(usize, usize, usize)], weight: f64) -> Result<(), String> {
+        let s = self.stream();
         let (k, w) = (&self.k, &self.w);
-        let b = &mut self.boxes[l][i];
-        let rlen = 15 * b.cells() as i64;
-        for (reg, on) in [(&mut b.own, b.own_on), (&mut b.up, b.up_on)] {
-            if on {
-                let mut kb = s.launch_builder(&k.acc);
-                kb.arg(reg.as_mut().unwrap()).arg(&w.faces).arg(&weight).arg(&rlen);
-                unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
+        let (up, down) = self.boxes.split_at_mut(l + 1);
+        let b = &mut up[l][i];
+        let nc = b.nc as i32;
+        let add = |sum: &mut CudaSlice<f64>, slot: usize, first: [usize; 3], m: usize, nv: usize| {
+            let flux = match slot {
+                UP => &w.faces,
+                UPYE => &w.faces_ye,
+                _ => &w.rf,
+            };
+            let ([x, y, z], side, values) = (first.map(|v| v as i32), m as i32, nv as i32);
+            let mut kb = s.launch_builder(&k.add_faces);
+            kb.arg(sum).arg(flux).arg(&weight).arg(&nc).arg(&x).arg(&y).arg(&z).arg(&side).arg(&values);
+            unsafe { kb.launch(blocks(6 * m * m * nv)) }.map(|_| ()).map_err(err)
+        };
+        for &(k_own, k_up, nv) in sums {
+            if b.up_on {
+                let (first, m) = ([b.ghost; 3], 2 * b.m);
+                add(b.field(k_up), k_up, first, m, nv)?;
             }
-        }
-        if self.tab {
-            let ylen = 3 * b.cells() as i64;
-            for (reg, on) in [(&mut b.own_ye, b.own_on), (&mut b.up_ye, b.up_on)] {
-                if on {
-                    let mut kb = s.launch_builder(&k.acc);
-                    kb.arg(reg.as_mut().unwrap()).arg(&w.faces_ye).arg(&weight).arg(&ylen);
-                    unsafe { kb.launch(blocks(ylen as usize)) }.map_err(err)?;
+            if b.own_on {
+                for c in down.first_mut().into_iter().flatten().filter(|c| c.parent == i) {
+                    let (first, m) = (c.off.map(|o| o + c.ghost / 2), c.m);
+                    add(c.field(k_own), k_up, first, m, nv)?;
                 }
             }
         }
@@ -2211,20 +2227,12 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&k.m1_closures);
         kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(edd).arg(&zero).arg(&one);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
-        let rlen = 45 * cells as i64;
-        for (reg, on) in [(&mut b.own_rad, b.own_on), (&mut b.up_rad, b.up_on)] {
-            if on {
-                let mut kb = s.launch_builder(&k.acc);
-                kb.arg(reg.as_mut().unwrap()).arg(&w.rf).arg(&dt).arg(&rlen);
-                unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
-            }
-        }
         if l == 0 {
             let mut kb = s.launch_builder(&k.m1_left);
             kb.arg(&w.rf).arg(&nc).arg(&ghost).arg(&h).arg(&dt).arg(&mut self.m1_left);
             unsafe { kb.launch(blocks(1)) }.map_err(err)?;
         }
-        Ok(())
+        self.add_to_sums(l, i, &SUMS[2..], dt)
     }
 }
 
