@@ -37,6 +37,8 @@ Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation.
 
 **29 December, 15:50.** `integration/0.18` is 3a77c237: A1, A2, B1's code, B5's code, C1, C3 and the published comparisons of C4 (full tests of 69bc8249: 1392 passed on the processor and 485 in emulation; one expected text of a memory prediction corrected). A2's long comparison, the whole matrix of stars on two computers against one card in emulation, passed (2866 s). B5: the hole at rest meets H1 and H2, the star misses S4; the orbiting pair is being judged. `try/step5-0.18` adds 0.17.1; its full tests run since 15:48.
 
+**29 December, 18:55, A3.** Written on `feat/uneven-work-0.18` (0a53bfbf) and not merged. By the planner's count the busiest of three cards gets 5.9 to 7.3 % less work for one star with M1 neutrinos; with two or four cards, and without M1, nothing changes, and with two stars at most 1.6 %. One criterion (U-d, the rounds of emulated cards) was missed: 4.9 % less, 5 % asked. Decided by D157: the branch waits for `cost_of_matter` on a quiet RTX 4090 (criteria F7 and U-f). If the measured cost does not bear out the gain, the mechanism stays out of 0.18. The criterion is not changed.
+
 **Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
 
 ## Open, for the Author when it is their turn
