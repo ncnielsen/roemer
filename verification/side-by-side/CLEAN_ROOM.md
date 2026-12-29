@@ -122,6 +122,6 @@ The third party who checks the table of differences will be a new helper who has
 
 ## Notes passed to writers
 
-[notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. **To be checked by a third party before a writer gets it.**
+[notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
 
 Two texts written before this register describe other codes in words: the table of differences in [star-at-rest/PLAN.md](star-at-rest/PLAN.md), section 4, and [gauge-wave/PLAN.md](gauge-wave/PLAN.md). A writer may read them after a third party has checked them.
