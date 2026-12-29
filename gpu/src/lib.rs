@@ -3154,8 +3154,8 @@ mod z4c_tests {
             ("CCZ4, NewRad", test_grid(n, h), ccz4, 0.05, Some(2.0)),
             ("CCZ4, κ₃ = 0, κ₁/α", test_grid(n, h), ccz4.with_kappa3(0.0).with_damping_divided_by_lapse(true), 0.05, Some(1.0)),
         ];
-        // (it changes the rates of Γ̃ⁱ, 3 fields of 22)
-        an_option_matches_cpu("GP23", n, h, cases, |p| p.with_kappa3(1.0), 16);
+        // (it changes the rates of Γ̃ⁱ at the points inside: 3 fields at 19³ of the 25³ points, 1 value in 16.7)
+        an_option_matches_cpu("GP23", n, h, cases, |p| p.with_kappa3(1.0), 17);
     }
 
     /// GP22: Z4c with the metric's Γ in the Ricci tensor (`Z4cParams::ricci_gamma`): (a) to (c) as GP20, both boundaries, together with κ₁/α, and
