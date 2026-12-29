@@ -165,7 +165,7 @@ impl On<'_> {
             unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
         }
         if let Some(outer) = &b.outer {
-            let (all, faces) = (w.outer_at.len(), w.faces.slice(0..3 * FLUID * ncells));
+            let (all, faces) = (w.outer.len() / STATES, w.faces.slice(0..3 * FLUID * ncells));
             let to = &mut w.outer.slice_mut(all * k..all * (k + 1));
             outer.launch(&card.gpu, &card.pack, to, &faces, Major::Point.strides(faces.len(), FLUID), 1)?;
         }

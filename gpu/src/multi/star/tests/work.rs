@@ -123,7 +123,7 @@ impl Counted {
     /// The plans with shares that follow the matter, a cell of which is `extra` points of work.
     fn plans(&self, k: usize, points: Option<usize>, extra: f64) -> Vec<StarPlan> {
         let level = |(b, m): (&Vec<BoxAt>, &Vec<Vec<bool>>)| {
-            StarPlan::following(b.clone(), super::super::halo_above(2), &about(points, 0), &vec![1.0; k], &Matter { extra, cells: m.clone() })
+            StarPlan::following(b.clone(), super::super::halo_above(2), &about(points, 0), &vec![1.0; k], super::super::plan::Shared::BySpeed, &Matter { extra, cells: m.clone() })
         };
         self.boxes.iter().zip(&self.matter).map(level).collect()
     }
@@ -218,7 +218,7 @@ fn shares_that_follow_the_matter_change_no_value() {
         for (k, points) in cards {
             let options = about(points, 0);
             let mut state = (c.start)();
-            let mut b = BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, BlockedFluidTree::alike(k), LeftOut::Nothing, extra).unwrap();
+            let mut b = BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, BlockedFluidTree::alike(k), None, LeftOut::Nothing, extra).unwrap();
             let mut values = 0;
             for (step, one) in c.after.iter().enumerate() {
                 b.step(c.dt).unwrap();
@@ -252,13 +252,13 @@ fn matter_that_is_no_work_changes_no_share() {
     let matter = Matter { extra: 0.0, cells: Vec::new() };
     for speeds in [vec![1.0; 3], vec![1.0, 0.5, 0.25, 1.0]] {
         for points in [None, Some(8), Some(12)] {
-            let (a, b) = (StarPlan::new(boxes.clone(), 3, &about(points, 0), &speeds), StarPlan::following(boxes.clone(), 3, &about(points, 0), &speeds, &matter));
+            let (a, b) = (StarPlan::new(boxes.clone(), 3, &about(points, 0), &speeds), StarPlan::following(boxes.clone(), 3, &about(points, 0), &speeds, super::super::plan::Shared::BySpeed, &matter));
             assert_eq!(a.spots(), b.spots());
         }
     }
     // the cuts follow the work, at even points and with no block thinner than allowed
     let corner = Matter { extra: 4.0, cells: vec![(0..32usize.pow(3)).map(|p| p / 1024 < 12 && p / 32 % 32 < 12).collect()] };
-    let plan = StarPlan::following(boxes[..1].to_vec(), 3, &about(None, 0), &[1.0; 4], &corner);
+    let plan = StarPlan::following(boxes[..1].to_vec(), 3, &about(None, 0), &[1.0; 4], super::super::plan::Shared::BySpeed, &corner);
     let sides: Vec<[usize; 3]> = plan.spots().iter().map(|s| s.own.size()).collect();
     assert!(sides[0][0] < 16 && sides[0][1] < 16 && sides.iter().all(|s| s[0] >= 8 && s[1] >= 8), "{sides:?}");
     plan.check().unwrap();
@@ -289,7 +289,7 @@ fn a_wrong_cost_of_matter_costs_little() {
                     let matter = |extra: f64| Matter { extra, cells: vec![mask.clone()] };
                     // the busiest card's true work over the mean, with shares cut for `extra`
                     let busiest = |extra: f64| {
-                        let plan = StarPlan::following(boxes.clone(), 3, &about(points, 0), &vec![1.0; k], &matter(extra));
+                        let plan = StarPlan::following(boxes.clone(), 3, &about(points, 0), &vec![1.0; k], super::super::plan::Shared::BySpeed, &matter(extra));
                         let mut cards = vec![0.0; k];
                         plan.spots().iter().for_each(|s| cards[s.card] += matter(r).work(0, boxes[0].n - 1, &s.own));
                         cards.iter().copied().fold(0.0, f64::max) * k as f64 / cards.iter().sum::<f64>()
@@ -317,7 +317,7 @@ fn shares_that_do_not_fit_are_not_taken() {
     let with = |bytes: f64| {
         let mut set = Machine::of_saved(Z4C_FIELDS, k).as_set();
         set.cards.iter_mut().for_each(|c| c.values[0] = Some(bytes / 1e9));
-        BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, Some(Layer::new("the test", set)), LeftOut::Nothing, 10.0)
+        BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, Some(Layer::new("the test", set)), None, LeftOut::Nothing, 10.0)
     };
     let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
     let spots = |b: &BlockedFluidTree| b.levels.iter().map(|l| l.plan.spots().to_vec()).collect::<Vec<_>>();

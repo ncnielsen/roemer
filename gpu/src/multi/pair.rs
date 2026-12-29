@@ -1,5 +1,5 @@
-//! One run on two computers (`plan_multi_gpu.md`, 4k): a tree of boxes, or a cosmological run's periodic box
-//! (`plan_stars_many_gpus.md`, 18). The first has the run file, the state and the disk; it cuts the boxes, and
+//! One run on two computers (`plan_multi_gpu.md`, 4k): a tree of boxes, a cosmological run's periodic box or stars of fluid
+//! (`plan_stars_many_gpus.md`, 18 and 19). The first has the run file, the state and the disk; it cuts the boxes, and
 //! before each call of the stepper sends the second an [`Order`]. Both then walk through the same levels and stages, each
 //! issuing its own cards' work, so either knows which message must come next. The second ([`assist`]) keeps no fields, only the
 //! plan, its cards' blocks and the link's buffers.
@@ -7,17 +7,19 @@
 use super::cuts::Cuts;
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::here::Here;
-use super::link::{Kind, Link, Patience, Tag};
+use super::link::{Kind, Link, Patience, Tag, What};
 use super::machine::Layer;
 use super::measure::Work;
 use super::periodic::{self, Background, BlockedPeriodic, Timed};
 use super::room::Free;
 use super::route::Mail;
 use super::stage::Equations;
+use super::star::{self, BlockedFluidTree, Given, Problem};
 use super::tree::{BlockedTree, Shape, Stencil};
 use super::Card;
 use crate::device::CudaSlice;
 use crate::{default_z4c_source, kernel_numbers, Gpu};
+use roemer_core::hydro::fluid_tree::FluidTree;
 use roemer_core::mesh::join::JoinOrder;
 use roemer_core::mesh::refinement_tree::BoxMove;
 use roemer_core::mesh::refinement_tree::RefinedTree;
@@ -44,20 +46,32 @@ pub(super) enum Order {
     Give { level: usize, bx: usize, old: bool, fields: Range<usize> },
     /// Send the shift at these stencils.
     Shift(Vec<Stencil>),
+    StepOfStars { dt: f64 },
+    /// A star's hydro-excision (lapse, radius, centre) and strong-field limit.
+    Excision([f64; 6]),
+    /// Keep so many copies of a star's finest boxes.
+    Ring(usize),
+    /// Send this of a star's state.
+    GiveStars(Given),
     End,
 }
 
 /// Numbers and words as bytes, little-endian.
 #[derive(Default)]
-struct Writer(Vec<u8>);
+pub(super) struct Writer(Vec<u8>);
 
 impl Writer {
-    fn int(&mut self, v: usize) -> &mut Self {
+    #[cfg(test)]
+    pub fn bytes(self) -> Vec<u8> {
+        self.0
+    }
+
+    pub fn int(&mut self, v: usize) -> &mut Self {
         self.0.extend((v as u64).to_le_bytes());
         self
     }
 
-    fn real(&mut self, v: f64) -> &mut Self {
+    pub fn real(&mut self, v: f64) -> &mut Self {
         self.int(v.to_bits() as usize)
     }
 
@@ -66,36 +80,41 @@ impl Writer {
         self
     }
 
-    fn list<T>(&mut self, all: &[T], each: impl Fn(&mut Self, &T)) -> &mut Self {
+    pub fn list<T>(&mut self, all: &[T], each: impl Fn(&mut Self, &T)) -> &mut Self {
         self.int(all.len());
         all.iter().for_each(|v| each(self, v));
         self
     }
 }
 
-struct Reader<'a>(&'a [u8]);
+pub(super) struct Reader<'a>(&'a [u8]);
 
-impl Reader<'_> {
-    fn bytes(&mut self, n: usize) -> Result<&[u8], String> {
+impl<'a> Reader<'a> {
+    #[cfg(test)]
+    pub fn new(bytes: &'a [u8]) -> Self {
+        Self(bytes)
+    }
+
+    fn next(&mut self, n: usize) -> Result<&[u8], String> {
         let (now, rest) = self.0.split_at_checked(n).ok_or("an order that ends too early")?;
         self.0 = rest;
         Ok(now)
     }
 
-    fn int(&mut self) -> Result<usize, String> {
-        Ok(u64::from_le_bytes(self.bytes(8)?.try_into().expect("8 bytes")) as usize)
+    pub fn int(&mut self) -> Result<usize, String> {
+        Ok(u64::from_le_bytes(self.next(8)?.try_into().expect("8 bytes")) as usize)
     }
 
-    fn real(&mut self) -> Result<f64, String> {
+    pub fn real(&mut self) -> Result<f64, String> {
         self.int().map(|v| f64::from_bits(v as u64))
     }
 
     fn text(&mut self) -> Result<String, String> {
         let n = self.int()?;
-        Ok(String::from_utf8_lossy(self.bytes(n)?).into_owned())
+        Ok(String::from_utf8_lossy(self.next(n)?).into_owned())
     }
 
-    fn list<T>(&mut self, each: impl Fn(&mut Self) -> Result<T, String>) -> Result<Vec<T>, String> {
+    pub fn list<T>(&mut self, each: impl Fn(&mut Self) -> Result<T, String>) -> Result<Vec<T>, String> {
         (0..self.int()?).map(|_| each(self)).collect()
     }
 
@@ -202,6 +221,13 @@ impl Order {
                 write_equations(&mut w, e);
                 stages.iter().flat_map(|b| b.lapse.into_iter().chain([b.floor])).for_each(|v| _ = w.real(v));
             }
+            Order::StepOfStars { dt } => _ = w.int(7).real(*dt),
+            Order::Excision(v) => {
+                w.int(8);
+                v.iter().for_each(|v| _ = w.real(*v));
+            }
+            Order::Ring(depth) => _ = w.int(9).int(*depth),
+            Order::GiveStars(what) => _ = w.int(10).int(*what as usize),
         }
         w.0
     }
@@ -222,6 +248,16 @@ impl Order {
                 }
                 Order::StepOfUniverse { dt, equations, stages }
             }
+            7 => Order::StepOfStars { dt: r.real()? },
+            8 => {
+                let mut v = [0.0; 6];
+                for v in &mut v {
+                    *v = r.real()?;
+                }
+                Order::Excision(v)
+            }
+            9 => Order::Ring(r.int()?),
+            10 => Order::GiveStars(*Given::ALL.get(r.int()?).ok_or("an order for an unknown part of a star")?),
             k => return Err(format!("an order of the unknown kind {k}")),
         };
         if r.0.is_empty() { Ok(order) } else { Err("an order with something after its end".into()) }
@@ -234,16 +270,22 @@ pub(super) struct Theirs {
     pub name: String,
 }
 
-pub(super) const ONE_COMPUTER: &str = "a run on two computers evolves vacuum, Maxwell fields or a universe with radiation; this run's matter needs one computer";
+pub(super) const ONE_COMPUTER: &str = "a run on two computers evolves vacuum, Maxwell fields, stars of fluid or a universe with radiation; this run's matter needs one computer";
 
 pub(super) const NOT_FOR_THIS_RUN: &str = "an order for another kind of run";
 
-/// The kernels a run on two computers can use, of trees and ([`PERIODIC`]) of a periodic box; both have the same ([`greet`]).
-fn sources() -> [String; 2] {
-    [default_z4c_source(), periodic::kernels_source()]
+/// The kernels of the spacetime that a run on two computers can use: of trees, of a periodic box ([`PERIODIC`]) and of stars ([`STARS`]);
+/// both have the same ([`greet`]). With the name of their stage and the fields it can have.
+fn sources() -> [(String, &'static str, [usize; 2]); 3] {
+    [
+        (default_z4c_source(), "z4c_rk4_block", [Z4C_FIELDS, Z4C_FIELDS + 6]),
+        (periodic::kernels_source(), "cosmo_block_stage", [Z4C_FIELDS, COSMO_FIELDS]),
+        (star::z4c_source(), "star_block_stage", [Z4C_FIELDS; 2]),
+    ]
 }
 
 const PERIODIC: usize = 1;
+const STARS: usize = 2;
 
 /// What a run on two computers evolves.
 pub(super) enum Evolves<'a> {
@@ -251,6 +293,8 @@ pub(super) enum Evolves<'a> {
     Boxes { z4c: &'a str, newrad: bool, equations: Equations },
     /// A periodic box.
     Periodic(Timed),
+    /// Stars, and the table of their equation of state.
+    Stars { problem: &'a Problem, table: Option<&'a [f64]> },
 }
 
 /// Blocks that may be spread over two computers. Each has the whole plan and its own cards' blocks, and both take the same steps; all else
@@ -316,17 +360,34 @@ fn hash(text: &str) -> usize {
     text.bytes().chain(super::BLOCK_SRC.bytes()).chain(crate::refine::REFINE_SRC.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
-/// Of every kernel this program could use, with the rates printed from the equations for the default options: of boxes in vacuum and with
-/// Maxwell fields, of a periodic box in vacuum and with its fluid.
-fn all_kernels() -> usize {
-    kernels_in(&sources())
+/// Of several texts, in this order.
+fn hash_all(texts: impl IntoIterator<Item = String>) -> usize {
+    texts.into_iter().fold(0, |h, p| h.rotate_left(1) ^ hash(&p))
 }
 
-fn kernels_in(sources: &[String; 2]) -> usize {
+/// Of every kernel this program could use, with the rates printed from the equations for the default options: of boxes in vacuum and with
+/// Maxwell fields, of a periodic box in vacuum and with its fluid, of stars with every kind of matter.
+fn all_kernels() -> usize {
+    kernels_in(&texts())
+}
+
+/// The programs of [`all_kernels`].
+fn texts() -> Vec<String> {
     let Equations { params, eps_ko } = Equations::default();
-    let each = [("z4c_rk4_block", [Z4C_FIELDS, Z4C_FIELDS + 6]), ("cosmo_block_stage", [Z4C_FIELDS, COSMO_FIELDS])];
-    let programs = sources.iter().zip(each).flat_map(|(s, (name, fields))| fields.map(|nf| crate::stages::program(s, name, &params, eps_ko, nf)));
-    programs.fold(0, |h, p| h.rotate_left(1) ^ hash(&p))
+    let stages = sources().into_iter().flat_map(|(s, name, fields)| fields.into_iter().flat_map(move |nf| crate::stages::programs_of_both(&s, name, &params, eps_ko, nf)));
+    let fluids = [false, true].into_iter().flat_map(|field| [false, true].map(|neutrinos| star::fluid_program(field, neutrinos)));
+    stages.chain(fluids).collect()
+}
+
+fn kernels_in(texts: &[String]) -> usize {
+    hash_all(texts.iter().cloned())
+}
+
+/// Of the programs that one run compiles, with its own options printed into them; `which` of the [`sources`], for `nf` fields per point.
+fn kernels_of(which: usize, nf: usize, e: &Equations, stars: Option<&Problem>) -> Result<usize, String> {
+    let (source, name, _) = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
+    let stage = crate::stages::programs_of_both(&source, name, &e.params, e.eps_ko, nf);
+    Ok(hash_all(stage.into_iter().chain(stars.map(|p| star::fluid_program(p.magnetised(), p.neutrinos())))))
 }
 
 /// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards, and what is free
@@ -375,9 +436,15 @@ fn answer_greeting(link: &Link, cards: &[Gpu]) -> Result<(), String> {
 
 /// What the run needs, once its initial data are there; the answer: the other's cards, ready.
 pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, run: &Evolves) -> Result<Vec<Theirs>, String> {
-    let (which, equations, more) = match run {
-        Evolves::Boxes { z4c, newrad, equations } => (sources().iter().position(|s| s == z4c), equations, [*newrad, false]),
-        Evolves::Periodic(t) => (Some(PERIODIC), &t.equations, [t.lapse, t.at_rest]),
+    invite_as(link, names, nf, run, kernels_of)
+}
+
+/// `kernels`: as [`kernels_of`].
+fn invite_as(link: &Link, names: &[(usize, String)], nf: usize, run: &Evolves, kernels: impl Fn(usize, usize, &Equations, Option<&Problem>) -> Result<usize, String>) -> Result<Vec<Theirs>, String> {
+    let (which, equations, more, stars) = match run {
+        Evolves::Boxes { z4c, newrad, equations } => (sources().iter().position(|s| s.0 == *z4c), *equations, [*newrad, false], None),
+        Evolves::Periodic(t) => (Some(PERIODIC), t.equations, [t.lapse, t.at_rest], None),
+        Evolves::Stars { problem, .. } => (Some(STARS), problem.equations(), [false; 2], Some(*problem)),
     };
     let Some(which) = which else {
         link.say_failed(ONE_COMPUTER);
@@ -385,13 +452,26 @@ pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, run: &Ev
     };
     let mut w = Writer::default();
     w.int(which).int(nf).int(more[0] as usize).int(more[1] as usize);
-    write_equations(&mut w, equations);
-    w.list(names, |w, n| _ = w.int(n.0).text(&n.1));
+    write_equations(&mut w, &equations);
+    w.list(names, |w, n| _ = w.int(n.0).text(&n.1)).int(kernels(which, nf, &equations, stars)?);
+    if let Some(problem) = stars {
+        problem.write(&mut w);
+    }
+    if let Evolves::Stars { table, .. } = run {
+        w.int(table.map_or(0, <[f64]>::len));
+    }
     link.say(Kind::Command, w.0)?;
-    let answer = link.hear(Kind::Answer, false)?;
+    if let Evolves::Stars { table: Some(table), .. } = run {
+        link.give_values(TABLE, table)?;
+    }
+    // (the other compiles its kernels first; those of a star may take minutes)
+    let answer = link.hear(Kind::Answer, stars.is_some())?;
     // (numbered in the run after this computer's)
     Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()? }))
 }
+
+/// An equation of state's table on its way to the other computer.
+const TABLE: Tag = Tag { what: What::Table, level: 0, stage: 0 };
 
 /// The other computer of a run (`[device] computers`), from before the initial data until its evolution.
 pub struct Partner {
@@ -449,6 +529,12 @@ impl Partner {
     pub fn tree(mut self, r: &RefinedTree, p: &Z4cParams, eps_ko: f64) -> Result<BlockedTree, String> {
         let options = Options { block_points: self.block_points, equations: Some(Equations::new(p, eps_ko)), ..Options::default() };
         BlockedTree::on(r, std::mem::take(&mut self.cards), options, self.given.take(), self.link.take())
+    }
+
+    /// The stars `ft` on the cards of both.
+    pub fn stars(mut self, ft: &FluidTree) -> Result<BlockedFluidTree, String> {
+        let options = Options { block_points: self.block_points, ..Options::default() };
+        BlockedFluidTree::on_cards(ft, std::mem::take(&mut self.cards), options, self.given.take(), self.link.take())
     }
 
     /// The universe `ev` on the cards of both.
@@ -546,7 +632,12 @@ fn join(link: &Link, cards: Vec<Gpu>) -> Result<Box<dyn Shared>, String> {
     let r = &mut Reader(&invitation);
     let (which, nf, more, equations) = (r.int()?, r.int()?, [r.int()? != 0, r.int()? != 0], read_equations(r)?);
     let mut names = r.list(|r| Ok((r.int()?, r.text()?)))?;
-    let source = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
+    let kernels = r.int()?;
+    let stars = if which == STARS { Some((Problem::read(r, equations)?, r.int()?)) } else { None };
+    if kernels != kernels_of(which, nf, &equations, stars.as_ref().map(|s| &s.0))? {
+        return Err("the two computers would compile different kernels for this run: install the same Roemer on both".into());
+    }
+    let source = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?.0;
     // the cards say who they are, and are timed
     let meet = |cards: &Here<Card>, names: &mut Vec<(usize, String)>, work: &Work| {
         let own: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
@@ -561,6 +652,13 @@ fn join(link: &Link, cards: Vec<Gpu>) -> Result<Box<dyn Shared>, String> {
         let (cards, kernels) = periodic::ready(cards, &source, names.len())?;
         meet(&cards, &mut names, &Work::Universe(kernels.each(), timed))?;
         return Ok(Box::new(BlockedPeriodic::empty(cards, kernels, names, nf, timed, None)?));
+    }
+    if let Some((problem, len)) = stars {
+        let table = if problem.tabulated() { Some(link.take_values(TABLE, len)?) } else { None };
+        let ready = star::ready(cards, &problem, table.as_deref(), names.len())?;
+        drop(table);
+        meet(&ready.cards, &mut names, &Work::Tree(equations))?;
+        return Ok(Box::new(BlockedFluidTree::empty(ready, names, problem, None)?));
     }
     let cards = BlockedTree::ready(cards, &source, names.len())?;
     meet(&cards, &mut names, &Work::Tree(equations))?;

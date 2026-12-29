@@ -868,12 +868,15 @@ context, at the start and after the chains' boxes merge. RAM expansion (`[device
 of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
-**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards of one
-computer: a number of cards, `"all"`, or a list such as `[0, 1]`. Every box is cut into blocks along x and y, and blocks exchange
+**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards: a number of cards, `"all"`, or a list such as `[0, 1]`. `computers` adds the cards of a [second computer](gpu.md#several-cards-and-two-computers). Every box is cut into blocks along x and y, or by the cards' speeds along x where they differ much, and blocks exchange
 two to four layers of cells and points with their neighbours in every stage of a step. When boxes move or merge, the state goes
 through the processor, as on one card. The results are computationally equivalent to one card's, with moving boxes, tables, a
 magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
-`roemer check --gpus 4 FILE` prints the blocks and the memory on each card. Three limits:
+`roemer check --gpus 4 FILE` prints the blocks and the memory on each card.
+
+The second computer needs no run file and no table: the first one sends every number of the equation of state, the atmosphere, the magnetic field and the neutrinos, and both check that they
+compile the same kernels. For each stage a box of n points per side, cut once, sends 3n² points of 22 values and about as many cells of 5 values each way: 24 MB at 193³, 0.08 s over a cable that carries 0.3 GB/s. A move
+of a box sends the whole state of the other computer's blocks to the first and back. Four limits:
 
 - RAM expansion (`ram_expansion`) runs on one card only, and so do stars on one level (`levels = 1`) with neither a magnetic field nor a
   table, which another code evolves. `roemer` says so by name.
@@ -881,6 +884,7 @@ magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint r
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
   four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
+- Stars on two computers are tested in emulation only, with two programs on one computer.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 

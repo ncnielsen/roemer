@@ -1,5 +1,5 @@
-//! Runs on two computers from run files (`[device] computers`), here two processes that talk over 127.0.0.1: the golden cases of vacuum and
-//! cosmology give the digests recorded on the processor (N-c of `plan_multi_gpu.md`, 4k), and when a side dies or the cable stops
+//! Runs on two computers from run files (`[device] computers`), here two processes that talk over 127.0.0.1: the golden cases of vacuum,
+//! of cosmology and of stars give the digests recorded on the processor (N-c of `plan_multi_gpu.md`, 4k), and when a side dies or the cable stops
 //! passing anything the other ends within 15 seconds and the last checkpoint resumes to the recorded digest (N-d).
 //!
 //! `cargo test --release -p roemer-gpu --features emulate --test golden_computers`
@@ -9,6 +9,7 @@
 mod golden;
 
 use golden::*;
+use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic};
 use roemer_core::run::cards::Cards;
 use roemer_core::run::runfile::parse;
 use roemer_core::run::runner::run_with;
@@ -21,7 +22,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
+/// A golden case; or `tabulated`, a star with a table; or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
 /// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
 /// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_join`:
 /// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
@@ -32,7 +33,11 @@ fn the_case(name: &str) -> Case {
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
         (name, keys) = (n, keys + key);
     }
-    let golden = if name == "moving" { "fx_vacuum" } else { name };
+    let golden = match name {
+        "moving" => "fx_vacuum",
+        "tabulated" => "refined_tov",
+        name => name,
+    };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
         // A box moves when its hole passes 2.8 (half a cell of the coarse grid from its centre). The right hole starts at that place and passes it
@@ -40,6 +45,14 @@ fn the_case(name: &str) -> Case {
         let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.8001, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
         assert_ne!(c.text, text);
         c.text = text;
+    }
+    if name == "tabulated" {
+        // a star of another kind, with a table that is written here
+        let table = std::env::temp_dir().join(format!("roemer_computers_table_{}.h5", std::process::id()));
+        if !table.exists() {
+            synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 61, 25], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
+        }
+        c.text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n", table.display());
     }
     if wide {
         assert!(c.text.contains("\npoints = 21\n"));
@@ -54,12 +67,18 @@ fn the_case(name: &str) -> Case {
 
 /// Run case `name` in `out` until it ends or reaches step `stop`; the outcome and the log. `minutes`: between checkpoints.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64) -> (String, Vec<String>) {
+    run_from(name, out, device, stop, minutes, None)
+}
+
+/// `from`: the checkpoint that a branch starts from.
+fn run_from(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64, from: Option<PathBuf>) -> (String, Vec<String>) {
     let c = the_case(name);
     let text = format!("{}\n[device]\n{device}\n", c.text);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let opts = roemer_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
+        let mut opts = roemer_gpu::gpu_options().checkpoint_minutes(minutes).stop_after_steps(stop);
+        opts.branch_from = from;
         match run_with(&rf, name, out, &[], &opts, |l| log.push(l.to_string())) {
             Ok(()) => "completed".to_string(),
             Err(e) => format!("error: {e}"),
@@ -148,7 +167,8 @@ fn the_second_process() {
 /// The run in `out` is the recorded one.
 fn is_the_recorded(name: &str, out: &Path, result: &str) {
     let d = digest_dir(out, name, result);
-    let (output, files, expected) = recorded(name);
+    // (the card words a failure in its own way)
+    let (output, files, expected) = recorded(&if the_case(name).gpu_own_digest { format!("{name}.gpu") } else { name.to_string() });
     let show = d.summary.join("\n  ");
     assert_eq!(d.result, expected, "{name}: the outcome\n  {show}");
     assert_eq!(d.output, output, "{name}: the output's digest\n  {show}");
@@ -187,7 +207,33 @@ fn on_two_computers(name: &str) {
 macro_rules! golden_on_two_computers {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_computers(stringify!($name)); } )* };
 }
-golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology);
+golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology, refined_tov, refined_stars, failure_snapshot);
+
+/// The same for a star that collapses. (In every suite its legs below.)
+#[test]
+#[ignore = "about 5 minutes in emulation; run it before a merge"]
+fn refined_collapse() {
+    on_two_computers("refined_collapse");
+}
+
+/// T2-d of `plan_stars_many_gpus.md`, section 19: a branch of a star's run on two computers, itself on two.
+#[test]
+fn branch_courant() {
+    if no_card() {
+        return;
+    }
+    let (name, dir, second) = ("branch_courant", scratch("computers_branch_courant"), Second::start(true));
+    let (parent, step) = the_case(name).branch.expect("a branch");
+    let device = with_an_equal(&second.address);
+    assert_eq!(run(parent, &dir.join("parent"), &device, Some(step), 1e9).0, "completed");
+    let from = dir.join(format!("{parent}_step{step}.ckpt"));
+    std::fs::rename(dir.join(format!("parent/checkpoints/{parent}.ckpt")), &from).unwrap();
+    let out = dir.join("out");
+    let (result, log) = run_from(name, &out, &device, None, 1e9, Some(from));
+    took_part(name, &log);
+    is_the_recorded(name, &out, &result);
+    let _ = std::fs::remove_dir_all(&dir);
+}
 
 /// The order for a step tells the other computer to impose the algebraic constraints: boxes that move, on two processes and on the processor.
 #[test]
@@ -292,7 +338,7 @@ const ONE: &str = "kind = \"gpu\"";
 fn memory_is_asked_before_the_initial_data() {
     use roemer_gpu::device::set_card_limit;
     let little = "\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n";
-    for (name, (limit, given, says)) in ["fx_vacuum", "cosmology"].into_iter().flat_map(|n| [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])].map(|c| (n, c))) {
+    for (name, (limit, given, says)) in ["fx_vacuum", "cosmology", "refined_collapse"].into_iter().flat_map(|n| [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])].map(|c| (n, c))) {
         let (dir, second) = (scratch("computers_before"), Second::limited(false, limit));
         set_card_limit(limit.parse().ok());
         let (result, _) = run(name, &dir, &format!("{}{given}", with_the_other(&second.address)), None, 1e9);
@@ -327,8 +373,20 @@ fn a_universe_from_two_computers_to_the_processor_and_back() {
     in_legs("cosmology", 5, "d", &["two", "kind = \"cpu\"", "two"]);
 }
 
+/// T2-e of section 19: a star that collapses, stopped before its horizon forms and after it.
+#[test]
+fn a_star_from_one_computer_to_two_and_back() {
+    in_legs("refined_collapse", 52, "e", &[ONE, "two", ONE]);
+}
+
+#[test]
+#[ignore = "about 5 minutes in emulation; run it before a merge"]
+fn a_star_from_two_computers_to_the_processor_and_back() {
+    in_legs("refined_collapse", 52, "f", &["two", "kind = \"cpu\"", "two"]);
+}
+
 /// What the messages are for, as numbered in `gpu/src/multi/link.rs`.
-const WHAT: [&str; 11] = ["talk", "halos", "patches", "restriction", "kept", "layers", "state", "history", "weights", "shift", "timing"];
+const WHAT: [&str; 13] = ["talk", "halos", "patches", "restriction", "kept", "layers", "state", "history", "weights", "shift", "timing", "report", "table"];
 
 /// When the cable of [`Relay`] is touched: before the message number `count` for `what` that the first (or the second) sends.
 #[derive(Clone, Debug)]
@@ -525,9 +583,37 @@ fn the_second_computer_of_a_universe_dies() {
     }
 }
 
+/// T2-n of section 19: the same within a star's step.
+#[test]
+fn the_second_computer_of_a_star_dies() {
+    if !no_card() {
+        a_failure("refined_tov", Fails::Second, &at(false, "halos", 6), Duration::from_secs(300), &whole("refined_tov"));
+    }
+}
+
 /// U2-b (1): a universe's halo message that is damaged, lost or doubled on its way, in either direction, is an error on both sides.
 #[test]
 fn a_universes_bad_message_is_an_error() {
+    bad_messages("cosmology", &[(true, "halos", 6), (false, "halos", 6)]);
+}
+
+/// T2-b (1) of section 19: the same for a star's halos, restriction with the fluxes and reports.
+#[test]
+fn a_stars_bad_message_is_an_error() {
+    bad_messages("refined_stars", &[(false, "restriction", 2)]);
+    bad_messages("refined_tov", &[(true, "halos", 6), (false, "halos", 6), (true, "report", 2), (false, "report", 2)]);
+}
+
+/// The same for the table, which goes one way only and in several parts. (Where the last part is lost nothing comes after it, so both end only after
+/// the 120 seconds that a computer waits for one that is alive.)
+#[test]
+#[ignore = "about 5 minutes, most of them for the star with a table"]
+fn a_stars_bad_table_is_an_error() {
+    bad_messages("tabulated", &[(true, "table", 1)]);
+}
+
+/// `at`: (from the first?, what for, which) of the message.
+fn bad_messages(case: &str, at_these: &[(bool, &'static str, usize)]) {
     if no_card() {
         return;
     }
@@ -538,13 +624,14 @@ fn a_universes_bad_message_is_an_error() {
         (Does::Lose, "was due"),
         (Does::Double, "was due"),
     ] {
-        for from_the_first in [true, false] {
-            let (dir, second) = (scratch("computers_bad_message"), Second::start(false));
-            let relay = Relay::new(&second.address, Some(at(from_the_first, "halos", 6)), does);
+        // (that an unharmed run ends well needs to be seen once)
+        for &(from_the_first, what, count) in &at_these[..if does == Does::Nothing { 1 } else { at_these.len() }] {
+            let (dir, second) = (scratch(&format!("computers_bad_message_{case}")), Second::start(false));
+            let relay = Relay::new(&second.address, Some(at(from_the_first, what, count)), does);
             let start = Instant::now();
-            let (result, _) = run("cosmology", &dir, &with_an_equal(&relay.address), None, 1e9);
+            let (result, _) = run(case, &dir, &with_an_equal(&relay.address), None, 1e9);
             let end = std::iter::from_fn(|| second.lines.recv_timeout(Duration::from_secs(60)).ok()).find(|l| l.starts_with("ended: ")).unwrap_or_default();
-            println!("{does:?}, from the first: {from_the_first}, after {:.1} s: {result}\n    the second: {end}", start.elapsed().as_secs_f64());
+            println!("{does:?}, {what}, from the first: {from_the_first}, after {:.1} s: {result}\n    the second: {end}", start.elapsed().as_secs_f64());
             assert!(relay.touched.try_recv().is_ok(), "the moment never came");
             assert_eq!(result == "completed" && end == "ended: Ok(())", does == Does::Nothing);
             assert_eq!(result.starts_with("error: ") && end.contains("Err("), does != Does::Nothing);
@@ -575,6 +662,9 @@ fn whoever_is_left_ends_within_15_seconds() {
         ("cosmology", at(true, "state", 1)),
         ("cosmology", at(false, "halos", 6)),
         ("cosmology", at(false, "state", 2)),
+        ("refined_tov", at(true, "state", 1)),
+        ("refined_tov", at(false, "halos", 6)),
+        ("refined_tov", at(false, "report", 2)),
     ];
     let only = std::env::var("ROEMER_TEST_MOMENT").ok();
     for (case, moment) in moments.iter().filter(|m| only.as_deref().is_none_or(|o| o == m.1.what)) {
@@ -590,7 +680,7 @@ fn whoever_is_left_ends_within_15_seconds() {
 #[ignore = "prints, checks nothing"]
 fn what_travels() {
     let only = std::env::var("ROEMER_TEST_CASE").ok();
-    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "moving", "cosmology"].into_iter().filter(|c| only.as_deref().is_none_or(|o| o == *c)) {
+    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "moving", "cosmology", "refined_tov", "refined_stars", "refined_collapse", "failure_snapshot"].into_iter().filter(|c| only.as_deref().is_none_or(|o| o == *c)) {
         let (dir, second) = (scratch(&format!("computers_travel_{case}")), Second::start(false));
         let relay = Relay::new(&second.address, None, Does::Nothing);
         let start = Instant::now();

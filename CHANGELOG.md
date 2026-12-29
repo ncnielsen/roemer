@@ -9,9 +9,12 @@ All notable changes are recorded here. The format follows
 ### Added
 - **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's; tested in emulation. `roemer check` prints the blocks and the memory
   of both. The guide: [Cosmology](docs/guide/src/cosmology.md), "Two computers".
+- **Neutron stars on two computers**, with a magnetic field, a table of the equation of state and neutrinos, and with boxes that move and merge. `[device] computers` works for every run with stars that `gpus` takes. The second computer needs neither the run file nor the table.
+  No value differs from one card's; tested in emulation. The guide: [Fluids](docs/guide/src/fluids.md), "Several cards".
 
 ### Changed
-- `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
+- `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name. They also refuse each other if the kernels of the run would differ.
+- Stars on cards of different speeds: a faster card gets a larger part of each box, where that leaves the busiest card at least 10 % less to do. The values stay the same.
 
 ### Breaking
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.

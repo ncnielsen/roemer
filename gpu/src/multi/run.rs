@@ -67,15 +67,19 @@ pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoSt
     Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
 }
 
-/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
+/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`], with the cards of the
+/// other computer if they name one.
 pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
     let cards = &rf.device.cards;
+    if !cards.computers.is_empty() {
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.stars(ft)?));
+    }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
         return crate::fluid_tree::fluid_tree_stepper(ft, &rf.device.memory);
     }
-    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
 }
 
 /// The numbers `[device] machine` gives.
@@ -120,7 +124,10 @@ impl Backend for WithPartner {
         crate::GpuBackend.star(fz, rf)
     }
     fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedFluidStepper>> {
-        crate::GpuBackend.fluid_tree(ft, rf)
+        match self.0.lock().expect("the other computer").take() {
+            Some(p) => Ok(Box::new(p.stars(ft).map_err(roemer_core::Error::device)?)),
+            None => crate::GpuBackend.fluid_tree(ft, rf),
+        }
     }
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedStepper>> {
         match self.0.lock().expect("the other computer").take() {
@@ -309,10 +316,12 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
         lines.extend(m.describe());
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
-            let (blocks, bytes) = star::bytes(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m.speeds())?;
+            let star::Shares { blocks, cards: bytes, processors: need } = star::shares(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m)?;
             let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
             lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
             lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
+            lines.extend(processors(&need, &m, " for the state"));
+            lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {when}: {e}")));
         }
         return Ok(with_warning(lines, cards, present));
     }
@@ -352,7 +361,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
 fn processors(need: &[u64], m: &Machine, what: &str) -> Option<String> {
     let [first, second] = need[..] else { return None };
     let free = if m.free_ram(1).is_some() { "" } else { ", which is not asked what it has free" };
-    Some(format!("memory of the processors: {} on this computer{what}; {} on the other one, for the cable's buffers alone{free}", size(first), size(second)))
+    Some(format!("memory of the processors: {} on this computer{what}; {} on the other one, for the cable's buffers and the lists of what travels{free}", size(first), size(second)))
 }
 
 /// `lines`, and a warning if this machine has fewer cards than asked for.

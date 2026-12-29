@@ -12,7 +12,12 @@ pub(crate) const EOS_SRC: &str = include_str!("eos.cu");
 
 /// Write the table of `eos` into the module of `f_set` (its `eos_set` kernel).
 pub(crate) fn set_eos(gpu: &Gpu, f_set: &CudaFunction, eos: &Eos) -> Result<(), String> {
-    let tab = gpu.stream.clone_htod(&eos.table()).map_err(|e| format!("{e:?}"))?;
+    set_coefficients(gpu, f_set, &eos.table())
+}
+
+/// The same with the numbers of [`Eos::table`].
+pub(crate) fn set_coefficients(gpu: &Gpu, f_set: &CudaFunction, coefficients: &[f64]) -> Result<(), String> {
+    let tab = gpu.stream.clone_htod(coefficients).map_err(|e| format!("{e:?}"))?;
     let mut b = gpu.stream.launch_builder(f_set);
     b.arg(&tab);
     let cfg = crate::device::LaunchConfig { grid_dim: (1, 1, 1), block_dim: (1, 1, 1), shared_mem_bytes: 0 };
@@ -22,13 +27,22 @@ pub(crate) fn set_eos(gpu: &Gpu, f_set: &CudaFunction, eos: &Eos) -> Result<(), 
 /// Upload a tabulated EOS's data (`Table::data`) and write its address into the module of `f_set_table` (its
 /// `eos_set_table` kernel); None for the other equations of state. The returned array must outlive the module's use.
 pub(crate) fn set_table(gpu: &Gpu, f_set_table: &CudaFunction, eos: &Eos) -> Result<Option<CudaSlice<f64>>, String> {
-    let Eos::Tabulated(t) = eos else { return Ok(None) };
-    let d = gpu.stream.clone_htod(&t.table.data).map_err(|e| format!("{e:?}"))?;
+    table_of(eos).map(|data| set_table_data(gpu, f_set_table, data)).transpose()
+}
+
+/// The values of a tabulated equation of state (`Table::data`).
+pub(crate) fn table_of(eos: &Eos) -> Option<&[f64]> {
+    if let Eos::Tabulated(t) = eos { Some(&t.table.data) } else { None }
+}
+
+/// [`set_table`] with these values.
+pub(crate) fn set_table_data(gpu: &Gpu, f_set_table: &CudaFunction, data: &[f64]) -> Result<CudaSlice<f64>, String> {
+    let d = gpu.stream.clone_htod(data).map_err(|e| format!("{e:?}"))?;
     let mut b = gpu.stream.launch_builder(f_set_table);
     b.arg(&d);
     let cfg = crate::device::LaunchConfig { grid_dim: (1, 1, 1), block_dim: (1, 1, 1), shared_mem_bytes: 0 };
     unsafe { b.launch(cfg) }.map_err(|e| format!("{e:?}"))?;
-    Ok(Some(d))
+    Ok(d)
 }
 
 #[cfg(test)]

@@ -1321,10 +1321,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));
-        // (stars use one computer: `cards::refusal`)
-        if !rf.initial_data.is_star() {
-            own = opts.gpu()?.for_run(rf, note)?;
-        }
+        own = opts.gpu()?.for_run(rf, note)?;
         if let Some(b) = own.as_deref().or(opts.backend.as_deref()) {
             b.room_for(rf, opts.pieces(), note)?;
         }

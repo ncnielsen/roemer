@@ -1,7 +1,10 @@
 //! [`BlockedFluidTree`] as the stepper of a run file.
 
 use super::super::err;
-use super::{whole, BlockedFluidTree};
+use super::super::link::{Tag, What};
+use super::super::pair::{Order, Shared};
+use super::plan::cells;
+use super::{whole, BlockedFluidTree, Given, DENSITY};
 use crate::blocks;
 use crate::device::PushKernelArg;
 use roemer_core::hydro::failure::BoxState;
@@ -13,18 +16,28 @@ use roemer_core::Result;
 impl BlockedFluidTree {
     /// Copy D and ρ of every cell into `ft` (`u[·][0]`, `q[·][0]`; nothing else).
     pub fn download_density(&mut self, ft: &mut FluidTree) -> std::result::Result<(), String> {
-        for (l, level) in self.levels.iter().enumerate() {
-            for b in &level.blocks {
-                let (c, cells) = (b.spot.card, b.cells.points());
-                let ncells = cells as i64;
-                let (s, w) = (&self.cards[c].gpu.stream, &mut self.work[c]);
-                let mut launch = s.launch_builder(&self.kernels[c].density);
-                launch.arg(&b.u[0]).arg(&b.q).arg(&mut w.k).arg(&ncells);
-                unsafe { launch.launch(blocks(cells)) }.map_err(err)?;
-                let v = s.clone_dtoh(&w.k.slice(0..2 * cells)).map_err(err)?;
-                let f = &mut ft.fluids[l][b.spot.bx];
-                for i in b.own.iter() {
-                    let (p, at) = (whole(i, f.nc), 2 * b.cells.index(i));
+        self.both(|| Order::GiveStars(Given::Density), |me| me.bring_density(Some(ft)))
+    }
+
+    /// Those of every block into `ft`; on the second computer (none) to the first.
+    pub(super) fn bring_density(&mut self, mut ft: Option<&mut FluidTree>) -> std::result::Result<(), String> {
+        for l in 0..self.levels.len() {
+            for spot in self.levels[l].plan.spots().to_vec() {
+                let (c, stored) = (spot.card, cells(&spot.stored));
+                let here = self.cards.has(c);
+                if here {
+                    let b = self.levels[l].blocks.iter().find(|b| b.spot == spot).expect("a block here");
+                    let (w, count) = (&mut self.work[c], stored.points() as i64);
+                    let mut launch = self.cards[c].gpu.stream.launch_builder(&self.kernels[c].density);
+                    launch.arg(&b.u[0]).arg(&b.q).arg(&mut w.k).arg(&count);
+                    unsafe { launch.launch(blocks(stored.points())) }.map_err(err)?;
+                }
+                let len = 2 * stored.points();
+                let v = self.fetched(c, Tag::new(What::State, l, DENSITY), len, here.then(|| self.work[c].k.slice(0..len)))?;
+                let (Some(v), Some(ft)) = (v, &mut ft) else { continue };
+                let f = &mut ft.fluids[l][spot.bx];
+                for i in self.levels[l].plan.own_cells(&spot).iter() {
+                    let (p, at) = (whole(i, f.nc), 2 * stored.index(i));
                     (f.u[p][0], f.q[p][0]) = (v[at], v[at + 1]);
                 }
             }
@@ -65,7 +78,8 @@ impl RefinedFluidStepper for BlockedFluidTree {
         self.ring.take_note()
     }
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
-        BlockedFluidTree::set_excision(self, lapse, radius, centre).expect("upload of the fluid's parameters");
+        let done = BlockedFluidTree::set_excision(self, lapse, radius, centre);
+        self.fault = self.fault.take().or(done.err());
     }
     fn set_failure_ring(&mut self, depth: usize) {
         BlockedFluidTree::set_failure_ring(self, depth);

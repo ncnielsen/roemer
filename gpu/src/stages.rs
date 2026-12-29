@@ -38,7 +38,16 @@ fn options(p: &Z4cParams, eps_ko: f64, nf: usize, matter: Option<Written>, stres
 /// The program of kernel `name` for these options and `nf` fields per point. `source`: the program of the other kernels, with the matter's functions.
 pub(crate) fn program(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
     // (AMD's text has every model in it; the tests ask for that text elsewhere with this first line)
-    let amd = cfg!(feature = "hip") || source.starts_with(IN_PIECES);
+    program_for(cfg!(feature = "hip") || source.starts_with(IN_PIECES), source, name, p, eps_ko, nf)
+}
+
+/// The texts of [`program`] for NVIDIA's and for AMD's compiler, whichever this build is for: what two computers with cards of different
+/// makers must have in common.
+pub(crate) fn programs_of_both(source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> [String; 2] {
+    [false, true].map(|amd| program_for(amd, source, name, p, eps_ko, nf))
+}
+
+fn program_for(amd: bool, source: &str, name: &str, p: &Z4cParams, eps_ko: f64, nf: usize) -> String {
     let point = PointFunction::new(&options(p, eps_ko, nf, matter_of(source), source.contains(STRESS_GIVEN)), amd);
     format!("#define Z4C_STAGES\n#define STAGE_{name}\n{source}\n{}", point.source)
 }

@@ -191,10 +191,17 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
         for (k, (when, boxes)) in layouts.iter().enumerate() {
             let boxes = boxes_at(boxes, JoinOrder::Four);
+            let found = star::shares(&boxes, run, &options, &m)?;
             // (the shares follow the cards' speeds, which are measured later; whole on one card the boxes take least)
-            if let Err(e) = planner::check_cards(&star::bytes(&boxes, run, &options, &m.speeds())?.1, &m) {
+            if let Err(e) = planner::check_cards(&found.cards, &m) {
                 let whole = Options { block_points: boxes.iter().flatten().map(|b| b.n).max(), ..Options::default() };
-                if certain(rf, k) && star::bytes(&boxes, run, &whole, &[1.0])?.1[0] as f64 > planner::usable(&m) {
+                if certain(rf, k) && star::shares(&boxes, run, &whole, &Machine::of_saved(Z4C_FIELDS, 1))?.cards[0] as f64 > planner::usable(&m) {
+                    return Err(e.into());
+                }
+                may(when, e);
+            }
+            if let Err(e) = planner::check_processors(&found.processors, &m) {
+                if certain(rf, k) && m.has_two_computers() {
                     return Err(e.into());
                 }
                 may(when, e);
