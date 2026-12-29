@@ -1,7 +1,7 @@
 # The interior's rate falling off as 1/r³ at the outer edge
 
 The question: is `[boundary] fall_off = 3.0` better than the default (1) and than `kind = "sommerfeld"` for a star at rest, and no worse for waves, a hole at rest and a binary? The criteria were set before any run, in
-[the specification](../../context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), sections 8 and 11. **The runs of `runs/` have not been made yet.** What the tests on the processor gave (29 December 2026):
+[the specification](../../context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), sections 8 and 11. The star has run; the holes and the pair have not been judged yet. What the tests on the processor gave (29 December 2026):
 
 | | Asked for | Found |
 |---|---|---|
@@ -10,6 +10,27 @@ The question: is `[boundary] fall_off = 3.0` better than the default (1) and tha
 | W4, error of Ψ₄ | at most 1.2 of the default's | 1.001 and 1.001; from t = 5 on 0.98 and 0.96 |
 
 For the wave `"sommerfeld"` is better than both: H 0.50 and 0.69, Ψ₄ from t = 5 on 0.59 and 0.55 of the default's.
+
+## The star, first runs, 29 December 2026: S2 met, S3 and S4 missed as written
+
+On an RTX 4090 with 17257df1. **The criteria's own basis was missing in these runs.** S3 and S4 allow a third of the rise of the central density with `"sommerfeld"`, on record as 1.800 and 1.404 %. Here it does not rise: it falls, by 1.6 and 0.5 %, so nothing at all is allowed.
+
+| `fall_off = 3.0` | spacing 0.75 | spacing 0.5 |
+|---|---|---|
+| S2: distance of the mean change from the far edge's, percentage points | 0.277, allowed 0.399: met | 0.018, allowed 0.153: met |
+| S3: fall for t = 24 to 36 | 3.376 %, allowed 0: missed | 1.537 %, allowed 0: missed |
+| S4: fall for t = 48 to 66, far edge | 3.297 %, allowed 0: missed | 1.894 %, allowed 0: missed |
+
+Reported (S5): at x = 18 near the edge, χ has moved by t = 50 by -166 and -89·10⁻⁴ with the default, +90 and +71 with `"sommerfeld"`, and -3 and +4 with `fall_off = 3.0`.
+
+**Why the basis was missing:** version 0.17.1 gives the same central density, bit for bit, so no change of the program is the reason. The recorded runs used the experiment `star_metric` with the metric taken `from_points`; run files have this only since 0.18, as `[fluid] coupling = "fourth_order"`, and the run files here did not ask for it. With the usual coupling the whole star's density falls, by 9 to 11 % at 0.75, and this covers the edge's part.
+
+## The star again with the coupling of the recorded runs: plan, written before the runs
+
+The files `runs/fourth_order/` are those of the star with `coupling = "fourth_order"` and nothing else changed.
+**Control, first:** with `"sommerfeld"` the central density rises for t = 24 to 36 by 1.800 and 1.404 %, each to a tenth of itself. If not, nothing is concluded from S3 and S4.
+**Criteria:** S2, S3 and S4 as they are, by the same `judge.py`. **Prediction:** the control and all three are met.
+The first result stays on record whatever comes out. `fall_off = 3.0` is an improvement for stars only if S2 to S4 are met here and S2 above.
 
 | File | What it is |
 |---|---|

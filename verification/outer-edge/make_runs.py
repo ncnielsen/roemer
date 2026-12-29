@@ -130,7 +130,10 @@ def main():
         for fine, spacing, near, far in ((0.75, 1.5, 29, 61), (0.5, 1.0, 45, 89)):
             for where, points, t_end in (("near", near, 51.0), ("far", far, 72.0)):
                 edge = spacing * (points - 1) / 2
-                write(f"star-{where}", f"{name}_{fine:g}", STAR.format(name=name, fine=fine, edge=edge, spacing=spacing, points=points, t_end=t_end, boundary=boundary))
+                star = STAR.format(name=name, fine=fine, edge=edge, spacing=spacing, points=points, t_end=t_end, boundary=boundary)
+                write(f"star-{where}", f"{name}_{fine:g}", star)
+                # with the coupling of the recorded runs, which the criteria S2 to S4 were taken from
+                write(f"fourth_order/star-{where}", f"{name}_{fine:g}", star.replace("[fluid]\n", '[fluid]\ncoupling = "fourth_order"\n', 1))
         write("pair", name, PAIR.format(name=name, boundary=boundary))
         # the hole at rest: the files of stationary-trumpet with another edge
         trumpet = os.path.join(HERE, "..", "stationary-trumpet", "runs")

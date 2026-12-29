@@ -1,0 +1,44 @@
+# Star at rest, finest spacing 0.5, edge at 22, "sommerfeld". Written by ../../make_runs.py.
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 1.0
+points = 45
+levels = 2
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 1.28e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 51.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[fluid]
+coupling = "fourth_order"
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 1.0
+level = 1
+r_out = 15.0
+[[observe]]
+kind = "fields"          # the plane z = 0 of both levels; judge.py takes the line y = 0 from it
+every = 1.0
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi"]
