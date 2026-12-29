@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows
   and every other run keeps its values to the last bit. Processor, one card, several cards and two computers give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
 
 ### Changed
+- **NVIDIA cards: a clear message when NVRTC, the compiler library, is newer than the driver.** The driver refuses its programs then; the message says so and names what to change.
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name. They also refuse each other if the kernels of the run would differ.
 - **Stars on refinement levels need less memory on one card.** A box keeps only the part of its parent's states that its edge reads, not the whole of them, and sums the fluxes only at the faces where two levels meet, and a Runge–Kutta stage needs one copy of the state less. `roemer check` tells the new need. The values stay the same, and so do the checkpoints: a run can go on from one written before.
   The state that a moving box may read at its new place waits in the computer's main memory, 176 bytes for each point of a box that has finer boxes in it.

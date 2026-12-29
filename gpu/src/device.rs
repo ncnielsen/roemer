@@ -129,6 +129,14 @@ mod cuda {
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
     const KNOWN_ARCHS: [i32; 12] = [120, 100, 90, 89, 87, 86, 80, 75, 70, 61, 60, 52];
 
+    /// What is said when the driver does not load a program; an NVRTC newer than the driver is the case that a user can put right.
+    pub(super) fn refused(e: &str) -> String {
+        if e.contains("UNSUPPORTED_PTX_VERSION") {
+            return format!("load: the NVRTC library is newer than the NVIDIA driver, which refuses its programs: use an NVRTC no newer than the CUDA version that nvidia-smi shows, or update the driver ({e})");
+        }
+        format!("load: {e}")
+    }
+
     /// Compile kernel source for the device of `ctx`, without fused multiply-add, and load the named
     /// functions.
     pub fn compile(ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
@@ -168,8 +176,15 @@ mod cuda {
             }
         }
         let ptx = ptx.ok_or_else(|| format!("NVRTC: {}", first_err.unwrap_or_default()))?;
-        let module = ctx.load_module(ptx).map_err(|e| format!("load: {e:?}"))?;
+        let module = ctx.load_module(ptx).map_err(|e| refused(&format!("{e:?}")))?;
         names.iter().map(|n| module.load_function(n).map_err(|e| format!("{n}: {e:?}"))).collect()
+    }
+
+    #[test]
+    fn a_library_newer_than_the_driver_is_named() {
+        let said = refused("DriverError(CUDA_ERROR_UNSUPPORTED_PTX_VERSION, \"the provided PTX was compiled with an unsupported toolchain.\")");
+        assert!(said.contains("newer than the NVIDIA driver") && said.contains("nvidia-smi") && said.contains("UNSUPPORTED_PTX_VERSION"), "{said}");
+        assert_eq!(refused("DriverError(CUDA_ERROR_OUT_OF_MEMORY)"), "load: DriverError(CUDA_ERROR_OUT_OF_MEMORY)");
     }
 }
 
