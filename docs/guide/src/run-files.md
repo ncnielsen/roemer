@@ -482,7 +482,7 @@ The boxes are fixed (no `[grid.adaptive]`), and the finest must hold the horizon
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (required) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
 constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`, nor `ricci_gamma`: you'd
-get an error rather than a setting that silently does nothing. Do not use `"ccz4"` for spinning black holes for now: one was lost with it ([known limitations](validation.md#ccz4-spin)). `"gh"` is
+get an error rather than a setting that silently does nothing. With `"ccz4"` and a black hole set `kappa3 = 0.5`: with 1, the default, [a spinning hole was lost](validation.md#ccz4-spin). `"gh"` is
 [the generalized harmonic formulation](generalized-harmonic.md), with keys of its own and an excised black hole; so is the system `"scalar_gauss_bonnet"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)), which has no `formulation`.
 
@@ -617,7 +617,8 @@ limit on the time step inside a hole is the same as far outside. The terms then 
 
 `kappa3` is the third constant of CCZ4, from Alic et al. 2012 (arXiv:1106.2254). It multiplies the part of
 the constraint vector Z in the terms of ∂ₜΓ̂ⁱ that contain the shift's first derivatives. With 1, the default, the equations are covariant
-in four dimensions. The paper found that black holes need a smaller value with a constant κ₁, and uses 0.5. It works with `ccz4` only.
+in four dimensions. The paper found that black holes need a smaller value with a constant κ₁, and uses 0.5.
+[Our own test](validation.md#ccz4-spin) agrees, so set 0.5 whenever there is a black hole. It works with `ccz4` only.
 
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀

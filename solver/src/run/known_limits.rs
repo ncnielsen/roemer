@@ -1,5 +1,5 @@
 //! Warnings of failures and limits that runs of ours have shown and that a run file gives away: a hole off the grid's middle, a star whose
-//! thin matter is reset, a leakage on large cells, and strong density waves on a coarse grid. Said by `roemer check` ([`RunFile::warnings`])
+//! thin matter is reset, a leakage on large cells, strong density waves on a coarse grid, and a hole with CCZ4's covariant system. Said by `roemer check` ([`RunFile::warnings`])
 //! and in the log at the start of a run; never a refusal.
 //!
 //! Every limit is a value that failed in a run. Between it and the first value known to be good nothing is said. The list of what was
@@ -31,7 +31,7 @@ const ROUNDING: f64 = 1e-9;
 /// (No "t = " in them: that marks the lines of a run's progress in its log.)
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     // (with a fixed spacetime no hole moves, and the loss of a star was not measured)
-    let evolved = [off_centre, reset_matter, strong_waves].into_iter().filter(|_| !rf.evolution.cowling);
+    let evolved = [off_centre, reset_matter, strong_waves, shrinks_with_ccz4].into_iter().filter(|_| !rf.evolution.cowling);
     evolved.chain([leakage as fn(&RunFile) -> Option<String>]).filter_map(|limit| limit(rf)).collect()
 }
 
@@ -52,6 +52,20 @@ fn off_centre(rf: &RunFile) -> Option<String> {
         "warning: the black hole is {off:.3} away from the middle of the grid, and the outer edge at {edge} will make it move towards the middle: in our tests a hole 1.0 away, with the edge at 12, moved by 0.02 within a time of 30 and by 0.06 within 40. Put it at the middle ([grid] centre), or the edge farther away than t_end = {}",
         rf.evolution.t_end
     ))
+}
+
+/// A black hole with CCZ4 and κ₃ = 1 (`verification/fuka-hole/PLAN.md`, section 9).
+fn shrinks_with_ccz4(rf: &RunFile) -> Option<String> {
+    use crate::spacetime::z4c::Formulation;
+    let (formulation, damping) = (rf.gauge.params.formulation, rf.gauge.params.damping);
+    let hole = !rf.initial_data.puncture_positions().is_empty() || crate::initial_data::fuka_hole::HoleSpec::of(rf).is_some();
+    if formulation != Formulation::Ccz4 || !hole || damping.kappa1 == 0.0 || damping.kappa3 < 1.0 {
+        return None;
+    }
+    Some(
+        "warning: formulation = \"ccz4\" with a black hole and kappa3 = 1: the hole can lose mass until nothing is left of it. In our tests a spinning hole had lost 3.4 % of its irreducible mass within a time of 100 masses, and 0.02 % with 0.5. Set [evolution.damping] kappa3 = 0.5, or use Z4c, the default"
+            .into(),
+    )
 }
 
 /// A star with a dense cut-off below which matter is set to the atmosphere.
@@ -132,6 +146,25 @@ mod tests {
 
     fn silent(rf: &RunFile) {
         assert_eq!(warnings(rf), Vec::<String>::new());
+    }
+
+    /// CCZ4 with κ₃ = 1 and a hole; not with 0.5, without damping, with the other formulations, or without a hole.
+    #[test]
+    fn a_hole_with_the_covariant_ccz4_is_warned_of() {
+        let middle = ("position = [0.0625, 0.0625, 1.0]", "position = [0.0625, 0.0625, 0.0625]");
+        let mut rf = read(HOLE, &[middle]);
+        silent(&rf);
+        rf.gauge.params.formulation = crate::spacetime::z4c::Formulation::Ccz4;
+        assert!(only(&rf).contains("kappa3 = 0.5"));
+        let mut half = rf.clone();
+        half.gauge.params.damping.kappa3 = 0.5;
+        silent(&half);
+        let mut undamped = rf.clone();
+        undamped.gauge.params.damping.kappa1 = 0.0;
+        silent(&undamped);
+        let mut star = read(STAR, &[("rho_atm = 1e-8", "rho_atm = 1e-10")]);
+        star.gauge.params.formulation = crate::spacetime::z4c::Formulation::Ccz4;
+        silent(&star);
     }
 
     #[test]
@@ -224,7 +257,7 @@ mod tests {
         }
     }
 
-    /// Of the repository's own runs only those two are warned of whose waves did come out too weak, and of the small files that spell every key
+    /// Of the repository's own runs only those are warned of whose waves did come out too weak (two) or whose hole did shrink (one), and of the small files that spell every key
     /// (they are read, not run) the one with the leakage. Files of an extension, which only its program reads, are counted and named.
     #[test]
     fn the_repositorys_good_runs_are_not_warned_of() {
@@ -262,6 +295,6 @@ mod tests {
         println!("{read} read, {} not read\n{}\nwarned of:\n{}", unread.len(), unread.join("\n"), warned.join("\n"));
         assert!(read > 150 && unread.iter().all(|u| u.contains("stationary_trumpet")), "{read} {unread:?}");
         let names: Vec<&str> = warned.iter().filter_map(|w| w.split_once(": ")).map(|w| w.0).collect();
-        assert_eq!(names, ["solver/src/run/runfile/every_key/star_leakage.toml", "verification/blind-cosmology/runs/sigw_n192_a1e-2.toml", "verification/blind-cosmology/runs/sigw_n256_a1e-2.toml"]);
+        assert_eq!(names, ["solver/src/run/runfile/every_key/star_leakage.toml", "verification/blind-cosmology/runs/sigw_n192_a1e-2.toml", "verification/blind-cosmology/runs/sigw_n256_a1e-2.toml", "verification/fuka-hole/runs-6/k3_one.toml"]);
     }
 }

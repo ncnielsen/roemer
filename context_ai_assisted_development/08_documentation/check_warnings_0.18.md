@@ -23,7 +23,7 @@ Not opened, by the clean-room rule: `verification/side-by-side/`. Limits of spee
 | 1 | A hole with too few cells starts to move | limits, "cells per mass": 0.18 in t = 100 with 8 cells per mass | `[grid]`, `bare_mass` | **Warns already** below 10 cells (`coarse_holes.rs`) |
 | 2 | Too much dissipation moves a hole | the same: 0.22 in t = 100 with 0.5 and 10 cells | `dissipation` | **Warns already** above 0.1 (`coarse_holes.rs`) |
 | 3 | A hole off the grid's middle moves towards it | limits, "off-centre hole": 0.019 at t = 30 and 0.064 at t = 40 for a hole at 1.0 with the edge at 12; 0.0005 at t = 30 with the edge at 24 | `position`, `[grid]`, `t_end` | **Could warn**: added |
-| 4 | A spinning hole shrinks with CCZ4 | limits, "CCZ4": irreducible mass 0.58 at t = 200 where 0.88 is right | `formulation`, `kappa1` | **Could warn**: not here, a draft is on another branch. A run warns while the horizon shrinks (`horizon_marks.rs`) |
+| 4 | A spinning hole shrinks with CCZ4 | limits, "CCZ4": irreducible mass 0.58 at t = 200 where 0.88 is right | `formulation`, `kappa1` | **Could warn**: added, with `kappa3` = 1 (`known_limits.rs`). A run warns while the horizon shrinks (`horizon_marks.rs`) |
 | 5 | A horizon read on too few cells | guide, `black-holes.md`: 4 to 9 % off with 2.7 cells and a spin | `level` of `horizon` | **Warns already** below 5 cells (`horizon_marks.rs`) |
 | 6 | A horizon that outgrows its box is not found | `verification/fuka-hole/results/README.md`, first reading | `level`, `points` | **Warns already** below twice the radius (`horizon_marks.rs`) |
 | 7 | A puncture close to a grid point with the initial lapse 1 | guide, `run-files.md`: crashed by t = 0.375 at 0.30 and 0.45 cells | `[gauge] initial`, `position` | **Refuses already** |

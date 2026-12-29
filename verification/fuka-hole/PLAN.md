@@ -136,4 +136,7 @@ Alic et al. 2012 (arXiv:1106.2254, section III B) and 2013 (arXiv:1307.7391) say
 
 **Passed** if a and b are met. A horizon that is not found is a miss. **What follows:** passed, then Roemer's CCZ4 agrees with the Toolkit's at this spacing, the guide recommends κ₃ = 0.5 for CCZ4 with a black hole, and `roemer check` warns
 without it. The default stays 1 either way. Missed: the loss is looked for in our program, beside the Toolkit and at a second spacing, and the warning says to use Z4c.
+**Result, 30 December 2026, 00:35: PASSED** ([verdict-4.txt](results/verdict-4.txt), judged once by `judge4.py`, written before the numbers were read). With κ₃ = 0.5 M_irr falls by at most 0.018 %; at t = 98.304 it is 0.88689, 0.035 % below the Toolkit's, and J is 0.83915,
+0.005 % below. The control loses 3.38 %. On level 8 the largest fall is 0.021 %, on the coarser level 6 0.88 %. Program: commit 31db9b5c, one RTX 4090, 11 minutes each, the Toolkit's fine run on the processor beside them.
+
 Not answered by these runs: whether it holds at another spacing and for longer times, and why ours loses three times as much as the Toolkit with κ₃ = 1.
