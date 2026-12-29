@@ -134,6 +134,9 @@ Values that make no sense are refused when the file is read, with the key, its v
 0 and at most 0.75 (0.25 is usual; a gauge wave ran 600 steps at 0.75 and stopped after 28 at 0.8), `dissipation` from 0 to
 0.93/`courant`, where the time step itself becomes unstable; the `amplitude` of a wave is below 1 in size.
 
+A run ends with an error when the determinant of the spatial metric is not positive at a point that is not excised, because the equations have no meaning there although all numbers may still be finite. The message
+names the time, the level, the position and the value. The processor looks at every step; on the GPU the run looks when an observer or a checkpoint is due and at the end, so the time in the message can be later than the first bad step.
+
 ## GPU
 
 `[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
