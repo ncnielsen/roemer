@@ -129,7 +129,7 @@ kappa1 = 0.02
 initial = "from_data"   # lapse and shift from the data set (the default); "one" or "pre_collapsed": that lapse, zero shift
 eta = 2.0
 [fluid.atmosphere]
-rho_atm = 1e-11        # the atmosphere's density
+rho_atm = 1e-10        # the atmosphere's density
 [fluid.eos]
 kind = "from_data"     # the stars' own polytrope
 [[observe]]
