@@ -147,6 +147,23 @@ fn the_uneven_work_of_stars_with_neutrinos() {
     work::count_with_neutrinos();
 }
 
+/// U-a of `plan_uneven_work_0.18.md`, whole.
+#[test]
+#[ignore = "long in emulation; before every merge that touches gpu/src/multi or a star's kernels, and before every release"]
+fn every_star_with_shares_that_follow_the_matter() {
+    if crate::gpu_available() {
+        uneven::every_star();
+    }
+}
+
+/// U-d of `plan_uneven_work_0.18.md`.
+#[test]
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[ignore = "long in emulation; before every merge that touches gpu/src/multi or a star's kernels, and before every release"]
+fn the_busiest_card_goes_fewer_rounds_with_m1() {
+    work::the_busiest_card_goes_fewer_rounds();
+}
+
 /// One card, as a run on several takes it, then two, three and four: the chosen cuts, and small blocks.
 fn on_one_to_four(cases: impl IntoIterator<Item = Case>) {
     for c in cases {

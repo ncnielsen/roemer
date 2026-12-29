@@ -653,6 +653,8 @@ The program (one card, alone on it):
 
 It prints every timing, a line `RESULT` with r for each set, and the marks missed; if one is missed it ends as failed, and the numbers stand.
 
+**Since 0.18** the test and the shares count the cells of every group of 32 threads with matter, not the cells with matter alone, and each kind of star has its own r: [plan_uneven_work_0.18.md](plan_uneven_work_0.18.md).
+
 ## 18. A1 of 0.18: cosmology on two computers; design and criteria, fixed before the code (28 December)
 
 **Scope.** A cosmological run (radiation fluid, cosmological lapse, one periodic box) whose blocks lie on the cards of two computers, as those of black holes can (`plan_multi_gpu.md`, 4k). The periodic vacuum grid comes along in the library, not in run files. Not here: stars (A2), the FLRW exterior (processor only, as before), speed on real cards.

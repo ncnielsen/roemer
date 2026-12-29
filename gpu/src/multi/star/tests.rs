@@ -93,10 +93,20 @@ impl Case {
 
     /// The case in blocks on `k` cards; None without the cards.
     fn compared(&self, k: usize, options: Options, left_out: LeftOut) -> Option<Outcome> {
+        self.compared_in(|state, _| Some(BlockedFluidTree::on(state, open(k)?, options, left_out).unwrap()), None)
+    }
+
+    /// The case in the blocks that `made` gives for a state (the second time for `again`); before step `again` they are made anew from
+    /// the state, as a run that goes on from a checkpoint makes them.
+    fn compared_in(&self, made: impl Fn(&FluidTree, bool) -> Option<BlockedFluidTree>, again: Option<usize>) -> Option<Outcome> {
         let mut state = (self.start)();
-        let mut b = BlockedFluidTree::on(&state, open(k)?, options, left_out).unwrap();
+        let mut b = made(&state, false)?;
         let mut found = Outcome::default();
         for (step, one) in self.after.iter().enumerate() {
+            if again == Some(step) {
+                drop(b);
+                b = made(&state, true)?;
+            }
             if let Err(e) = b.step(self.dt) {
                 found.stopped = Some(e.to_string());
                 break;
@@ -1321,6 +1331,7 @@ mod work;
 
 mod before_a_merge;
 mod cost;
+mod uneven;
 
 // ---- section 19: two computers ----
 
@@ -1507,7 +1518,7 @@ pub(in crate::multi) fn on_unequal_cards() {
     let (own, socket) = pair::tests::share(2);
     let cards: Vec<Gpu> = open(own).unwrap();
     let link = socket.map(|s| pair::tests::greeted(s, &cards[0]).unwrap());
-    let mut b = BlockedFluidTree::with_shares(&state, cards, Options::default(), Some(Layer::new("the test", set)), link, LeftOut::Nothing, MATTER).unwrap();
+    let mut b = BlockedFluidTree::with_shares(&state, cards, Options::default(), Some(Layer::new("the test", set)), link, LeftOut::Nothing, 0.0).unwrap();
     let points: Vec<usize> = b.levels[0].plan.spots().iter().map(|s| s.own.points()).collect();
     println!("T2-l two unequal computers: blocks of {points:?} points on level 1");
     assert!(points[0] > points[1] && points[1] > 0);

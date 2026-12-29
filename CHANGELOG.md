@@ -38,6 +38,8 @@ All notable changes are recorded here. The format follows
   for one step that uses the library's `pow`, and ask for no difference in all that follows from it.
 - **Passed comparisons with papers that had no test have one:** the boson stars of Macedo et al. 2013 and Palenzuela et al. 2017; the magnetised infall of Mösta et al. 2014; the growth of a Proca field of Dolan
   2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
+- **`cost_of_matter`, the measurement of speed whose criterion 0.17 missed for M1 neutrinos, counts what a graphics card waits for.** A card runs 32 neighbouring cells together, and they take as long as the slowest of them. The test's whole star has matter in 15.7 % of its cells, but in 28.9 % of the cells
+  if every group with some matter counts whole. The criterion stays at 15 %, the test also prints the old prediction, and it has a second criterion for M1. It has not run on a card in this form yet. No run uses the number.
 - The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
   about an hour longer.
 

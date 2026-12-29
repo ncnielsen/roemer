@@ -392,7 +392,7 @@ pub struct BlockedFluidTree {
     options: Options,
     /// The numbers the blocks are shared with (none on the second computer, which gets the plan).
     machine: Option<Machine>,
-    /// As [`MATTER`].
+    /// As [`work_of_matter`].
     matter: f64,
     /// The number and name of every card of the run.
     names: Vec<(usize, String)>,
@@ -460,9 +460,15 @@ pub(crate) fn z4c_source() -> String {
     format!("{}\n{}", crate::star_z4c_source(), include_str!("star.cu"))
 }
 
-/// The work of a cell with matter beyond that of a point, in points, by which the cards' shares are cut. 0: not measured on a real card
-/// yet, so every card gets the same number of points.
-const MATTER: f64 = 0.0;
+/// [`work_of_matter`] of a star with M1. 0: no card has met the criteria of the test `cost_of_matter` for it yet, so every card gets the
+/// same number of points. `plan_uneven_work_0.18.md`, section 4, says which measured number takes its place.
+const M1_MATTER: f64 = 0.0;
+
+/// The work of a cell with matter beyond that of a point, in points, by which the cards' shares are cut. Without M1 a cell with matter
+/// costs a card at most 0.08 points more than one without, too little to follow.
+fn work_of_matter(problem: &Problem) -> f64 {
+    if problem.m1.is_some() { M1_MATTER } else { 0.0 }
+}
 
 /// The place of cell or point `i` in a box of `n` per side.
 fn whole(i: [usize; 3], n: usize) -> usize {
@@ -502,7 +508,7 @@ impl BlockedFluidTree {
         cards.truncate(own);
         let link = socket.map(|s| pair::tests::greeted(s, &cards[0])).transpose()?;
         let two = link.is_some();
-        let me = Self::with_shares(ft, cards, options, alike, link, left_out, MATTER)?;
+        let me = Self::with_shares(ft, cards, options, alike, link, left_out, work_of_matter(&Problem::of(ft)))?;
         // (a box in one block leaves the other computer without one: that must work too)
         let spots = me.levels[0].plan.spots();
         assert!(!two || spots.len() == 1 || [true, false].iter().all(|here| spots.iter().any(|s| me.cards.has(s.card) == *here)), "a computer without blocks");
@@ -517,7 +523,7 @@ impl BlockedFluidTree {
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind `link`
     /// (numbered after these).
     pub(super) fn on_cards(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        Self::with_shares(ft, cards, options, given, link, LeftOut::Nothing, MATTER)
+        Self::with_shares(ft, cards, options, given, link, LeftOut::Nothing, work_of_matter(&Problem::of(ft)))
     }
 
     fn with_shares(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>, left_out: LeftOut, matter: f64) -> Result<Self, String> {
@@ -541,7 +547,7 @@ impl BlockedFluidTree {
             problem,
             options: Options::default(),
             machine: None,
-            matter: MATTER,
+            matter: 0.0,
             names,
             work: Here::new(cards.numbers().start, Vec::new()),
             mail: Mail::new(&cards, 1, link)?,
@@ -576,7 +582,7 @@ impl BlockedFluidTree {
         (Halo::of(self.problem.ghost), self.problem.coupling)
     }
 
-    /// The blocks of these levels, whose shares follow the matter of `ft` as [`MATTER`] says.
+    /// The blocks of these levels, whose shares follow the matter of `ft` as [`work_of_matter`] says.
     fn plans(&self, ft: &FluidTree, levels: &[Vec<BoxAt>], matter: f64, how: plan::Shared) -> Result<Vec<StarPlan>, String> {
         let (halo, options, speeds) = (self.halo(), &self.options, &self.planned_with().speeds()[..]);
         let mut plans = Vec::new();
@@ -1733,7 +1739,7 @@ fn history(ft: &FluidTree, l: usize, i: usize) -> Result<Option<&[f64]>, String>
 
 /// The cells of level l where the density is above the atmosphere's; none are looked for if they are no `extra` work.
 fn matter_of(ft: &FluidTree, l: usize, extra: f64) -> Matter {
-    let cells = |f: &CellFluid| f.q.iter().map(|q| q[0] > f.rho_atm).collect();
+    let cells = |f: &CellFluid| plan::in_groups(&f.q.iter().map(|q| q[0] > f.rho_atm).collect::<Vec<bool>>());
     Matter { extra, cells: if extra > 0.0 { ft.fluids[l].iter().map(cells).collect() } else { Vec::new() } }
 }
 

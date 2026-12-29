@@ -1,5 +1,5 @@
 //! `plan_stars_many_gpus.md`, section 17 (F7): what a cell with matter costs on a card, in the work of a point: the number by which
-//! the shares of a star may follow its matter ([`super::super::MATTER`]). One card, one box in one block.
+//! the shares of a star may follow its matter ([`super::super::work_of_matter`]). One card, one box in one block.
 
 use super::super::super::measure::{Timings, TRUSTED};
 use super::*;
@@ -40,8 +40,9 @@ const COURANT: f64 = 0.25;
 
 struct Timed {
     points: f64,
-    /// The share of points whose cell has matter.
+    /// The share of points whose cell has matter, and of those whose group of threads has a cell with some.
     matter: f64,
+    groups: f64,
     /// Seconds of [`STEPS`] steps, one entry per pass. Every pass starts from the same state, so all do the same work.
     all: Timings,
 }
@@ -72,9 +73,10 @@ fn cost_of_matter() {
             let made = Instant::now();
             let mut here: Vec<(FluidTree, Timed)> = PLACES.iter().map(|&(_, half, origin)| {
                 let f = state(set, n, half, origin);
-                let cells = matter_of(&f, 0, 1.0).cells[0].iter().filter(|m| **m).count();
+                let cells = f.fluids[0][0].q.iter().filter(|q| q[0] > f.fluids[0][0].rho_atm).count();
+                let groups = matter_of(&f, 0, 1.0).cells[0].iter().filter(|m| **m).count();
                 let points = (n as f64).powi(3);
-                (f, Timed { points, matter: cells as f64 / points, all: Timings::default() })
+                (f, Timed { points, matter: cells as f64 / points, groups: groups as f64 / points, all: Timings::default() })
             }).collect();
             let mut b = BlockedFluidTree::on(&here[0].0, vec![Gpu::open(0).unwrap()], Options::default(), LeftOut::Nothing).unwrap();
             println!("{name}, {n}³: the states and the kernels took {:.1} s", made.elapsed().as_secs_f64());
@@ -95,23 +97,26 @@ fn cost_of_matter() {
                 }
             }
             for ((place, ..), (_, t)) in PLACES.iter().zip(&here) {
-                println!("{name}, {n}³, {place}: {:.1} % matter, {:.2} ns per point and step, middle / smallest {:.3}, all in ms per step {:?}", 100.0 * t.matter, t.ns(), t.all.scatter(), t.all.0.iter().map(|s| (1e5 * s / STEPS as f64).round() / 100.0).collect::<Vec<_>>());
+                println!("{name}, {n}³, {place}: {:.1} % matter, {:.1} % in groups with matter, {:.2} ns per point and step, middle / smallest {:.3}, all in ms per step {:?}", 100.0 * t.matter, 100.0 * t.groups, t.ns(), t.all.scatter(), t.all.0.iter().map(|s| (1e5 * s / STEPS as f64).round() / 100.0).collect::<Vec<_>>());
             }
             found.push(here.into_iter().map(|x| x.1).collect());
         }
-        let cost = |t: &[Timed]| (t[1].ns() / t[0].ns() - 1.0) / t[1].matter;
+        let cost = |t: &[Timed]| (t[1].ns() / t[0].ns() - 1.0) / t[1].groups;
         let r = [cost(&found[0]), cost(&found[1])];
         // the largest and the smallest cost that the middle timings in place of the smallest would give
         let large = &found[1];
         let (without, with) = (large[0].ns(), large[1].ns());
-        let bounds = [with / (without * large[0].all.scatter()), with * large[1].all.scatter() / without].map(|q| (q - 1.0) / large[1].matter);
-        let whole = without * (1.0 + r[1] * large[2].matter);
+        let bounds = [with / (without * large[0].all.scatter()), with * large[1].all.scatter() / without].map(|q| (q - 1.0) / large[1].groups);
+        // a group of threads waits for its slowest, so the whole star costs what its groups with matter do; by its cells, as until 0.17,
+        // the time comes out too short (plan_uneven_work_0.18.md, section 3)
+        let whole = without * (1.0 + r[1] * large[2].groups);
         let off = whole / large[2].ns() - 1.0;
-        println!("RESULT {name}: r = {:.2} (from {:.2} to {:.2} by the scatter), at {}³ {:.2}; the whole star with it: {whole:.2} ns, measured {:.2}, off by {:.1} %", r[1], bounds[0], bounds[1], sides[0], r[0], large[2].ns(), 100.0 * off);
+        let by_cells = without * (1.0 + r[1] * large[2].matter) / large[2].ns() - 1.0;
+        println!("RESULT {name}: r = {:.2} (from {:.2} to {:.2} by the scatter), at {}³ {:.2}; the whole star with it: {whole:.2} ns, measured {:.2}, off by {:.1} % (by cells {:.1} %)", r[1], bounds[0], bounds[1], sides[0], r[0], large[2].ns(), 100.0 * off, 100.0 * by_cells);
         // F7-b to F7-d: a cost below 0.25 changes too little to be needed to a fifth
         let near = |a: f64, b: f64| (a - b).abs() <= 0.2 * b.abs().max(0.25);
         let scatter = found.iter().flatten().map(|t| t.all.scatter()).fold(1.0, f64::max);
-        for (mark, met) in [("F7-b", scatter <= TRUSTED && bounds.iter().all(|v| near(*v, r[1]))), ("F7-c", near(r[0], r[1])), ("F7-d", off.abs() <= 0.15)] {
+        for (mark, met) in [("F7-b", scatter <= TRUSTED && bounds.iter().all(|v| near(*v, r[1]))), ("F7-c", near(r[0], r[1])), ("F7-d", off.abs() <= 0.15), ("U-f", !name.contains("M1") || off.abs() <= 0.5 * by_cells.abs())] {
             if !met {
                 missed.push(format!("{mark} {name}"));
             }

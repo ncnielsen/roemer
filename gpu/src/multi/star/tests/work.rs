@@ -335,3 +335,30 @@ fn shares_that_do_not_fit_are_not_taken() {
     let e = with(free(0.99 * even_most)).err().expect("too little memory");
     assert!(e.contains("not enough GPU memory"), "{e}");
 }
+
+/// U-d of `plan_uneven_work_0.18.md`: the rounds that the cards go, not the planner's estimate of them, for the M1 star of the test
+/// `cost_of_matter`; one of the long tests.
+pub(super) fn the_busiest_card_goes_fewer_rounds() {
+    use super::uneven::M1_ON_A100;
+    let make = |half: f64| move || hot_m1_star(&[vec![(97, half / 48.0, CENTRE)]], false, M1 { initial: Initial::Equilibrium, ..Default::default() });
+    let count = |half: f64| counted(&format!("hot star with M1, half-width {half}"), &make(half)(), 0.25 * half / 48.0, make(half));
+    let all = Brick { lo: [0; 3], hi: [97; 3] };
+    // a round of the closure, in points: the box full of matter costs M1_ON_A100 more
+    let full = count(4.0).block(0, 0, &all, &all);
+    let round = M1_ON_A100 * full.matter / full.kinds[1][1];
+    let (star, start) = (count(12.0), make(12.0)());
+    let boxes = &star.boxes[0];
+    let work = |extra: f64| {
+        let plan = StarPlan::following(boxes.clone(), halo(Halo::of(start.fluids[0][0].ghost())), &about(None, 0), &[1.0; 3], super::super::plan::Shared::BySpeed, &matter_of(&start, 0, extra));
+        let mut cards = [0.0; 3];
+        plan.spots().iter().for_each(|s| {
+            let w = star.block(0, s.bx, &s.own, &s.stored);
+            cards[s.card] += w.points + round * w.kinds[1][1];
+        });
+        println!("U-d r = {extra}: slabs of {:?} points, work of the cards in points {:.0?}", plan.spots().iter().map(|s| s.own.size()[0]).collect::<Vec<_>>(), cards);
+        cards.into_iter().fold(0.0, f64::max)
+    };
+    let saved = 1.0 - work(M1_ON_A100) / work(0.0);
+    println!("U-d the busiest of 3 cards has {:.1} % less to do", 100.0 * saved);
+    assert!(saved >= 0.05, "{saved}");
+}

@@ -95,10 +95,18 @@ pub(super) fn cells(b: &Brick) -> Brick {
     Brick { lo: b.lo, hi: b.hi.map(|v| v - 1) }
 }
 
-/// The cells with matter of a level's boxes, each as much work as so many points more.
+/// A card runs so many neighbouring threads together, and they take as long as the slowest of them.
+const TOGETHER: usize = 32;
+
+/// The cells for which a card works as for one with matter: all those of a group with a cell that has some.
+pub(super) fn in_groups(matter: &[bool]) -> Vec<bool> {
+    matter.chunks(TOGETHER).flat_map(|group| std::iter::repeat_n(group.contains(&true), group.len())).collect()
+}
+
+/// The cells that a level's boxes work on as on matter, each as much work as so many points more.
 pub(super) struct Matter {
     pub extra: f64,
-    /// Per box, in the order of its cells.
+    /// Per box, in the order of its cells ([`in_groups`]).
     pub cells: Vec<Vec<bool>>,
 }
 
