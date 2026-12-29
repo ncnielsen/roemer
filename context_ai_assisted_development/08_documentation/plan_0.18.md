@@ -41,6 +41,8 @@ Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation.
 
 **29 December, B6, what `roemer check` can see coming.** Agreed by the Author. The keys of a run file are checked from one table; the warnings about physics were added one at a time. B6 makes a list of our failed runs and recorded limits, and says for each whether `check` warns, refuses, could warn (from which keys, by which measured number), or cannot know. New warnings follow only where a run or a paper gives the number, each with a test that it comes and one that it stays away. The draft for CCZ4 with a black hole (`feat/ccz4-warning-0.18`) is the first and waits for the runs R3d and T3.
 
+**29 December, 21:35, B2 and B6 are done.** B6: five new warnings, joined on `try/step6-0.18`; its full tests come tonight. **B2** (`verification/neutrino-leakage-formula/`): beside transport on eight new stars, at zero spacing, Ruffert et al.'s diffusion time is nearer than ours by the rule fixed beforehand, but still a factor of 2 to 3 off, worse for ν_x, and on cells of 0.075 to 0.3 the rule says undecided. A factor of about 20 in our own formula came as near, seen afterwards and so not a test. **Decided by D157:** the usual formula stays in 0.18, because at the spacings that are run no advantage is shown; no second formula is added; the guide tells how far a leakage is from transport. Open for the Author after 0.18: whether to test the factor 20 on fresh stars.
+
 **Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
 
 ## Open, for the Author when it is their turn
