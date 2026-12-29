@@ -700,7 +700,7 @@ It prints every timing, a line `RESULT` with r for each set, and the marks misse
 | U2-d | met |
 | U2-e | met: 4 492 928 bytes each way in a step at 24³ and 24 461 056 at 64³ (two slices a message), and an order of 240 bytes and its header of 32 from the first |
 | U2-f | missed at first by 24 bytes on each card: the estimate left out the three rooms of the mail that a periodic box does not use, on one computer too. The estimate now counts them; met: 137 339 544 and 128 034 840 bytes, estimated and held |
-| U2-g | **missed.** Under 0.5 GB: met, 0.268 GB at 96³ and 0.302 GB at 128³. At most 10 % more: missed, 12.6 %. What grows are the halos on their way, with the faces of the box; `roemer check` counts them (0.94 GB at 512³). The test keeps the criterion and fails |
+| U2-g | **missed.** Under 0.5 GB: met, 0.268 GB at 96³ and 0.302 GB at 128³. At most 10 % more: missed, 12.6 %. What grows is the pool of the cable's buffers, which is not yet full at 96³ (measured below). The test keeps the criterion and fails |
 | U2-h | met: the short tests of `multi::pair` and `multi::link` and all cases of `golden_computers`; 2 300 096 and 19 872 064 bytes, an order of 112 |
 | U2-i | met |
 | U2-j | met; `roemer check` was tried by hand on 512³, not in a test |
@@ -710,3 +710,20 @@ It prints every timing, a line `RESULT` with r for each set, and the marks misse
 A run on several cards of one computer now also ends before its initial data if the processor has too little free memory for the state.
 
 **To run on the larger computer:** the matrix `a_universe_on_two_computers_matches_one_card_whole_matrix`, `whoever_is_left_ends_within_15_seconds` (idle machine), and the suites of all three crates. Of the emulated library suite only `multi::` and `cosmology::` were tried here, and were stopped before their end: most of `multi::star` and the last of `multi::tests` have not run; what ran passed.
+
+**U2-g: what the second's memory consists of (29 December).** The second process reported, after each phase, its resident size, the bytes on its emulated card, and the number of page-locked buffers made (4.19 MB each; 64 at most before one that a card still reads is waited for). Eight blocks, one step and one download, in MB:
+
+| Part | 96³ | 128³ |
+|---|---|---|
+| program, libraries, thread stacks, connection | 7.7 | 8.0 |
+| compiled kernels | 12.6 | 12.6 |
+| timing of the card | 1.4 | 1.5 |
+| lists of the halo, what is left of them after the build (at their peak, before any buffer exists: 15 and 29) | 3.1 | 7.7 |
+| **the cable's buffers** | **205.5** (49) | **268.4** (64) |
+| the rest: tables of blocks, queues, receipts, what the allocator keeps | 0 | 5.1 |
+| all | 225 | 303 |
+
+- **The cause is the pool**, not the state and not the plan: 63 of the 78 MB. At 96³ a step ends before all 64 buffers have been made; how many are made depends on the moment (0.224 GB here, 0.268 GB on 28 December). At 128³ the pool is full. Above that it is constant until a stage has more slices under way than it holds.
+- **Smaller pools**, the same test: with 24 buffers 0.127 GB (96³; 0.128 after the download) and 0.134 GB (128³), 5.5 % more, which would meet the criterion; with 12 it is 0.077 and 0.098 GB, because then more are made than the limit: one is made whenever none is free.
+- **Whether a smaller pool slows a step cannot be told here.** The pool is what lets the processor go on giving work to a card that has not yet taken what the cable brought. Emulated steps at 128³ took 17 to 32 s with 64 buffers and 18 to 29 s with 24, beside other work on the same processor: no difference to be seen, and none that would mean anything for a real card. So the 64 buffers stay and **the miss stays**. The test on two real computers can decide: one constant, `BUFFERS` in `gpu/src/multi/link.rs`, 64 against 24, seconds per step at 256³ and 512³.
+- **From 256³ to 512³ [scaled from these parts].** A stage sends 85.7 MB each way at 256³ (21 slices) and 334.9 MB at 512³ (80 slices). At 256³ both ways together fit the pool: 22 + about 30 of lists + 268 = 0.32 GB. At 512³ the 80 slices that leave are all under way at once, and up to 80 more arrive: 336 to 671 MB of buffers, 22 MB, and about 115 MB left of the lists: 0.47 to 0.81 GB. The growth is therefore 1.5 to 2.5 times for eight times the points, with the faces of the box. `roemer check` says 0.94 GB at 512³, which covers it. The lists at their peak are about 0.45 GB at 512³, before the buffers exist, so they do not set the maximum.
