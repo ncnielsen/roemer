@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [Unreleased] — 0.17.1
+## [0.17.1] — 2026-12-29
 
 ### Fixed
 - **`roemer cce` finds worldtubes whose observers have names of their own.** It looked only for series called `cce_worldtube` or `cce_worldtube_N` and said of others that the file had no worldtube, although two worldtubes in one run must have names. It now goes by the
