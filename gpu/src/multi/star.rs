@@ -503,7 +503,9 @@ impl BlockedFluidTree {
         let link = socket.map(|s| pair::tests::greeted(s, &cards[0])).transpose()?;
         let two = link.is_some();
         let me = Self::with_shares(ft, cards, options, alike, link, left_out, MATTER)?;
-        assert!(!two || [true, false].iter().all(|here| me.levels[0].plan.spots().iter().any(|s| me.cards.has(s.card) == *here)), "a computer without blocks");
+        // (a box in one block leaves the other computer without one: that must work too)
+        let spots = me.levels[0].plan.spots();
+        assert!(!two || spots.len() == 1 || [true, false].iter().all(|here| spots.iter().any(|s| me.cards.has(s.card) == *here)), "a computer without blocks");
         Ok(me)
     }
 
