@@ -281,7 +281,7 @@ What to check in your own run:
   rest mass falls at the stars' surfaces at such coarse spacing. A merger needs refined boxes that follow the stars
   (above).
 
-**Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
+**Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more: the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
 D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`reset_below`,
 `cold_below` in `[fluid.atmosphere]`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.

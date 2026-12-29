@@ -522,8 +522,8 @@ On the GPU the regrid goes through the processor (the state is copied to the pro
 when the boxes changed); stepping stays on the GPU and the results are computationally equivalent to the processor's.
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the [regression tests](validation.md#the-regression-tests) on the card, which repeat saved runs and must give exactly the same numbers, include XCTS black holes; an XCTS star has no test there).
-Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
-kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, RAM expansion (`ram_expansion = true`) shares
+Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial
+data run on the card when their matter is vacuum, built in or a `PointMatter` ([Extensions](extensions.md)). For stars on refinement trees, RAM expansion (`ram_expansion = true`) shares
 more of the buffers between the boxes and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
 results; `memory_budget_gb` sets the card's memory to plan the tree for (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).

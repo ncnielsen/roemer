@@ -48,7 +48,8 @@ every = 5.0
 r_out = 8.0
 ```
 
-Any key you leave out keeps its default (see the [run-file reference](run-files.md)).
+Most keys have a default and may be left out. Those that set a scale of your problem, such as `rho_atm`, `eta` and `kappa1`, are
+required, and `roemer` names any that is missing (see the [run-file reference](run-files.md)).
 
 ## 2. Check it
 
