@@ -66,6 +66,21 @@ At the horizon the errors with `fall_off = 3.0` are 3 to 15 times smaller than w
 
 Every number: `results/hole.txt`.
 
+## The orbiting pair, 29 December 2026: P1 and P2 met
+
+Same card and program. All three conditions ran to t = 300. The (2,2) wave against the default's, without a shift (P2; the catalogue is not needed then):
+
+| | mismatch at r = 50, 60, 70, allowed 1e-4 | radiated energy, allowed 1 % |
+|---|---|---|
+| `"sommerfeld"` | 7.8e-9, 9.3e-9, 1.2e-8 | -0.02 % |
+| `fall_off = 3.0` | 9.9e-10, 1.5e-9, 2.3e-9 | -0.00 % |
+
+Every number: `results/pair.txt`.
+
+## What follows
+
+`fall_off = 3.0` meets the criteria of the waves, of the hole at rest and of the pair, and misses S4 of the star. By the rule set before the runs it stays an option, and the default does not change.
+
 | File | What it is |
 |---|---|
 | `make_runs.py` | writes `runs/`: every problem once for each condition, only the table `[boundary]` differs |
