@@ -118,7 +118,7 @@ A laptop with 4 cores, other work beside it; the cards emulated. Numbers: `resul
 | C7 | Refused by name | met |
 | C8 | 1.11 times with MC, 1.07 with WENO-Z (fixed spacetime 1.12, 1.05) | met |
 | C9 | 1.052 times with the spacetime evolving; **1.094 with a fixed one**; 1.000 with a magnetic field | met evolving, **missed fixed** |
-| C10 | | **not run: needs a card** |
+| C10 | RTX 4090: **1.38 times** (62 s against 45 s; after the first steps 1.39) | **missed** |
 
 In blocks the layer more costs more memory, the more the smaller the blocks: with pieces of about 8 points per side 1.32 times evolving, 1.38 fixed, 1.2 with a field and M1. No criterion was set for that.
 
@@ -133,14 +133,16 @@ In blocks the layer more costs more memory, the more the smaller the blocks: wit
 | | **Rest mass outside 0.5 M: 1.084 times as far** (3.62 against 3.34 · 10⁻⁴) | **missed** |
 | P4 | Drift 0.068 times today's at 1.0, 0.070 at 0.75; change of the magnetic energy 0.79, 0.75; ∇·B 4 · 10⁻¹⁹; no resets | met |
 
-Not run: P3 at M/32; P4 at 0.5 to t = 100.
+**On the RTX 4090, 29 December.** The values are the processor's to the last bit (13 tests of the coupling). P4 at 0.5 to t = 100: the central density falls by 0.62 % in place of 5.4 %, 0.12 times today's; the change of the magnetic energy is 0.74 times today's; ∇·B 7 · 10⁻²⁰; no resets: **met**. The Hamiltonian constraint at the end is again larger, 1.67 against 0.96 · 10⁻⁴.
+
+Still running: P3 at M/32.
 
 **What a poor volume element near the puncture does to the gas.** The earlier measurement comes back: the largest error of √γ in the cells inside 0.25 M but two cells off the puncture is 0.98 in place of 0.75 at M/16 and 1.51 in place of 0.98 at M/32, and better by 1.3 to 60 times farther out. Of the 852 resets at M/8, 630 are failed recoveries at low density, 180 are counted as cells under a finer box, 42 have no positive energy. The resets change the rest mass by
 2.3 · 10⁻⁵, an 1800th of the gas there is. Where they lie was not recorded.
 At t = 10 M the gas is held within 0.4 M with both ways, no cell farther out is at the atmosphere, and the density varies less over a shell: between 0.5 and 0.75 M from 1.69 to 1.86 · 10⁻⁶, against 1.61 to 1.93. The largest density "outside 0.5 M" of the output, 4 · 10⁻⁵ at M/8, is in no cell within 2 M that counts (cells under a finer box do not).
 
 **A star that falls into the hole it forms** (`runs_0.18/collapse_*.toml`, coarse; planned after the criteria, so it is told and not judged). Both runs go to the end, t = 45. The horizon is found at 24.25 with the option and at 25.25 without; its mass at the end is 1.4880 and 1.4839; resets 144 and 168; faces zeroed 360 and 6744.
-Which time is the better one needs the finer pair (`collapse_fine_*.toml`).
+At half the spacing (`collapse_fine_*.toml`, on the card) both ways find the horizon at 22.75, and its mass at the end is 1.4795 with the option and 1.4782 without. The option's time was 1.5 away from that at the coarse spacing and today's 2.5: the option is the nearer. Resets 96192 with it and 88936 without; where they lie was not looked at.
 
 **Other observations**
 - The Hamiltonian constraint of the magnetised star is *larger* with the option: 3.55 against 2.49 · 10⁻⁴ at 1.0, 3.87 against 2.24 at 0.75, and it does not fall with the spacing. The momentum constraint is the same to 2 %.
@@ -148,7 +150,7 @@ Which time is the better one needs the finer pair (`collapse_fine_*.toml`).
 
 **Predictions.** Right: C1 to C4, C6 to C8, P1, P4. Wrong: C5 and C9 (0.05, not 0.04, and 0.09 with a fixed spacetime); P2 is better by a factor of 3 and not below 2.
 
-**The cons for the decision:** the six misses of section 1; C5 as written; C9 with a fixed spacetime; resets and rest mass around a puncture; the Hamiltonian constraint of the magnetised star, 1.4 and 1.7 times today's; memory in small blocks.
+**The cons for the decision:** the six misses of section 1; C5 as written; C9 with a fixed spacetime; C10, the time on a card; resets and rest mass around a puncture; the Hamiltonian constraint of the magnetised star, 1.4 and 1.7 times today's; memory in small blocks.
 
 ## 9. What still has to run
 ```sh

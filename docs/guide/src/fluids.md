@@ -705,7 +705,7 @@ cubic's energy density is not positive.
   the mean has none.
 - *Where it works.* Any star on refined levels, with every other option, on the processor and on one or several cards, with the same
   values. A star on one level has its fluid on the points, and the key is refused there.
-- *What it costs.* 11 numbers more per point on a card (a magnetic field has them already), and on several cards one layer more of halo
+- *What it costs.* A step of a star on two levels takes 1.4 times as long on an RTX 4090, and 1.1 times on a processor. It takes 11 numbers more per point on a card (a magnetic field has them already), and on several cards one layer more of halo
   points on each side of a block.
 
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
