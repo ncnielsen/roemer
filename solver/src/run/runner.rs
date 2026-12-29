@@ -1331,7 +1331,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
-    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
+    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::known_limits::warnings(rf)).chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));
