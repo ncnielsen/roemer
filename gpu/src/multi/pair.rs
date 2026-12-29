@@ -167,7 +167,7 @@ fn write_equations(w: &mut Writer, e: &Equations) {
     w.int(place(&FORMULATIONS, &p.formulation)).int(place(&LAPSES, &p.gauge.lapse)).int(place(&shifts(p.eta_or_default()), &p.gauge.shift));
     w.int(p.damping.divide_by_lapse as usize).int(place(&WEIGHTS, &p.dissipation_weight)).int(place(&RICCI_GAMMAS, &p.ricci_gamma)).int(p.impose_algebraic_constraints as usize);
     kernel_numbers(p).iter().for_each(|v| _ = w.real(*v));
-    w.real(e.eps_ko);
+    w.real(p.damping.kappa3).real(e.eps_ko);
 }
 
 fn read_equations(r: &mut Reader) -> Result<Equations, String> {
@@ -176,13 +176,14 @@ fn read_equations(r: &mut Reader) -> Result<Equations, String> {
     }
     let (formulation, lapse, shift) = (of(&FORMULATIONS, r.int()?)?, of(&LAPSES, r.int()?)?, r.int()?);
     let (by_lapse, weight, ricci, impose) = (r.int()? != 0, of(&WEIGHTS, r.int()?)?, of(&RICCI_GAMMAS, r.int()?)?, r.int()? != 0);
-    let [ko_shift, kappa1, kappa2, eta] = [r.real()?, r.real()?, r.real()?, r.real()?];
+    let [ko_shift, kappa1, kappa2, eta, kappa3] = [r.real()?, r.real()?, r.real()?, r.real()?, r.real()?];
     let params = Z4cParams::default()
         .with_formulation(formulation)
         .with_lapse(lapse)
         .with_shift(of(&shifts(eta), shift)?)
         .with_damping(kappa1, kappa2)
         .with_damping_divided_by_lapse(by_lapse)
+        .with_kappa3(kappa3)
         .with_dissipation_weight(weight)
         .with_ricci_gamma(ricci)
         .with_ko_shift_weight(ko_shift)

@@ -203,6 +203,13 @@ fn choices_of_the_evolution_are_read() {
     let r = on("evolution.damping", "divide_by_lapse = true");
     assert!(r.gauge.params.damping.divide_by_lapse && r.gauge.params.damping.kappa1 == 0.02);
     numerics_differ(&r, &base, "[evolution.damping] divide_by_lapse");
+    let ccz4 = with(HOLES, "evolution", "formulation = \"ccz4\"");
+    let half = ok(&with(&ccz4, "evolution.damping", "kappa3 = 0.5"));
+    assert_eq!((half.gauge.params.damping.kappa3, ok(&ccz4).gauge.params.damping.kappa3), (0.5, 1.0));
+    numerics_differ(&half, &ok(&ccz4), "[evolution.damping] kappa3");
+    assert_eq!(ok(&with(&ccz4, "evolution.damping", "kappa3 = 1.0")).identity, ok(&ccz4).identity);
+    refused(&with(HOLES, "evolution.damping", "kappa3 = 0.5"), "ccz4");
+    refused(&with(&ccz4, "evolution.damping", "kappa3 = 1.5"), "kappa3");
     let r = on("boundary", "kind = \"sommerfeld\"");
     assert_eq!((r.evolution.outer_edge, r.evolution.outer_edge.radpower()), (OuterEdge::Sommerfeld, None));
     numerics_differ(&r, &base, "[boundary] kind");

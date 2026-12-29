@@ -64,6 +64,8 @@ pub struct RateParams<T> {
     pub kappa1: T,
     pub kappa2: T,
     pub divide_by_lapse: bool,
+    /// CCZ4's κ₃: written down as it is, not a number of the run, so that nothing is computed for κ₃ = 1.
+    pub kappa3: f64,
     pub lapse: Lapse,
     pub shift: ShiftRates<T>,
     pub ricci_from_metric: bool,
@@ -83,7 +85,7 @@ impl<T: Real> RateParams<T> {
             Shift::Harmonic => ShiftRates::Harmonic,
             Shift::Frozen => ShiftRates::Frozen,
         };
-        Self { formulation: p.formulation, kappa1, kappa2, divide_by_lapse: p.damping.divide_by_lapse, lapse: p.gauge.lapse, shift, ricci_from_metric: p.ricci_gamma_from_metric() }
+        Self { formulation: p.formulation, kappa1, kappa2, divide_by_lapse: p.damping.divide_by_lapse, kappa3: if p.formulation == Formulation::Ccz4 { p.damping.kappa3 } else { 1.0 }, lapse: p.gauge.lapse, shift, ricci_from_metric: p.ricci_gamma_from_metric() }
     }
 
     /// How the equations multiply by the lapse: (the κ₁ inside a bracket that α multiplies, the factor of κ₁ in the
@@ -465,6 +467,8 @@ pub fn z4_sc_rates<T: Real>(u: &[T; Z4C_FIELDS], d: &Z4cDerivs<T>, adv: &[T; Z4C
     let zt: [T; 3] = std::array::from_fn(|i| n(0.5) * (ghat[i] - gtd[i]));
     let gq = |q: T| -> [T; 3] { std::array::from_fn(|i| q * ghat[i] + (n(1.0) - q) * gtd[i]) };
     let (ghat_c, ghat_sc) = (gq(c), gq(s * c));
+    // Γ̃ⁱ + 2κ₃ γ̃^ij Z_j, which the shift's first derivatives multiply in ∂_t Γ̂ⁱ (Γ̂ⁱ for κ₃ = 1)
+    let gam_shift = if p.kappa3 == 1.0 { ghat_c } else { gq(c * n(p.kappa3)) };
     // R̂_ij = χ R_ij + (Z terms), the paper's eq. for R̂
     let lap_chi_part: T = (0..3).map(|k| (0..3).map(|l| ginv(k, l) * (ddchi(k, l) - n(1.5) * dchi[k] * dchi[l] / chi)).sum::<T>()).sum();
     let gc_dchi: T = (0..3).map(|k| ghat_c[k] * dchi[k]).sum();
@@ -575,14 +579,14 @@ pub fn z4_sc_rates<T: Real>(u: &[T; Z4C_FIELDS], d: &Z4cDerivs<T>, adv: &[T; Z4C
             }
             v += n(2.0) * alpha * (-n(1.5) * a_up[i][j] * dchi[j] / chi + ginv(i, j) * ((n(1.0) - n(4.0 / 3.0) * s) * d.dtheta[j] - n(2.0 / 3.0) * dkd[j]));
             v -= n(2.0) * c * theta * ginv(i, j) * dal[j] + n(2.0) * a_up[i][j] * dal[j];
-            v -= ghat_c[j] * d.dbeta[j][i];
+            v -= gam_shift[j] * d.dbeta[j][i];
         }
         v -= n(2.0) * alpha * c * (n(2.0 / 3.0) * kd + n(4.0 / 3.0) * s * theta + k1) * zt[i];
         if p.divide_by_lapse {
             v -= n(2.0) * c * k_out * zt[i];
         }
         v -= (0..3).map(|j| n(16.0 * PI) * alpha * ginv(i, j) * m.s_i[j]).sum::<T>();
-        v += n(2.0 / 3.0) * ghat_c[i] * div_beta;
+        v += n(2.0 / 3.0) * gam_shift[i] * div_beta;
         r[Z_GAM + i] = v;
     }
     gauge_rates(&mut r, chi, alpha, khat, &ghat, &beta, &d.dalpha, &d.dchi, &gim, p);

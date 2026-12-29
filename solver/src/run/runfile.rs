@@ -979,7 +979,7 @@ fn z4c_params(ga: &Keys, ev: &Keys) -> crate::spacetime::z4c::Z4cParams {
     let mut params = Z4cParams { formulation, ..Z4cParams::default() };
     // (kappa1 and eta are not asked for where they do not act: the spacetime that is not evolved, a universe's own lapse)
     params.damping = match dt.opt_num("kappa1") {
-        Some(kappa1) if formulation.has_damping() => Damping { kappa1, kappa2: dt.num("kappa2"), divide_by_lapse: dt.flag("divide_by_lapse") },
+        Some(kappa1) if formulation.has_damping() => Damping { kappa1, kappa2: dt.num("kappa2"), divide_by_lapse: dt.flag("divide_by_lapse"), kappa3: dt.num("kappa3") },
         _ if formulation.has_damping() => params.damping,
         _ => Damping::NONE,
     };

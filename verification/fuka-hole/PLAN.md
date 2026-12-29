@@ -120,3 +120,20 @@ spacing only (D121): it tests our reading, not the physics.
 - **Not decided:** anything else, or a horizon that is not found.
 
 Beside it, reported and not judged: J_z, M_irr and the residual for each l_max, and the row at t = 12.288. **No verdict changes:** check f of section 7 stays missed, as its criterion named the reading with l_max = 6. Whatever comes out, no default is changed by this run.
+
+## 9. CCZ4 with κ₃ = 0.5: does Roemer keep the hole? Written on 29 December 2026, 22:50, before the runs
+
+**Known:** with CCZ4 this hole loses mass in Roemer. M_irr has fallen by 3.4 % at t = 101.4 with κ₃ = 1 and κ₁ = 0.02, and by 0.95 % with κ₁/α. The Einstein Toolkit loses it too as soon as κ₃ is 1 (1.07 %), and keeps it with κ₃ = 0.5 (0.016 %).
+Alic et al. 2012 (arXiv:1106.2254, section III B) and 2013 (arXiv:1307.7391) say that black holes need κ₃ < 1, or κ₁/α. Roemer had only κ₃ = 1. The key `[evolution.damping] kappa3` is new, written from the 2012 paper.
+
+**The runs**, with the program of the branch that has the key: `runs-6/k3_half.toml` (κ₃ = 0.5), and the control `runs-6/k3_one.toml` (κ₃ = 1). Finest spacing 0.024, data, filling, gauge and edge as in the earlier CCZ4 runs. About 20 minutes each on an RTX 4090.
+
+**Criteria**, for every output to t = 101.376, the horizon read on level 7:
+
+- **Control:** with κ₃ = 1 M_irr falls by 3.4 % from its largest value, to within 0.1 %. If not, nothing is concluded.
+- **a.** With κ₃ = 0.5 M_irr never falls by more than 0.1 % below its largest earlier value.
+- **b.** At t = 98.304 M_irr is within 0.1 % of the Toolkit's 0.88720, and J within 0.2 % of its 0.83919.
+
+**Passed** if a and b are met. A horizon that is not found is a miss. **What follows:** passed, then Roemer's CCZ4 agrees with the Toolkit's at this spacing, the guide recommends κ₃ = 0.5 for CCZ4 with a black hole, and `roemer check` warns
+without it. The default stays 1 either way. Missed: the loss is looked for in our program, beside the Toolkit and at a second spacing, and the warning says to use Z4c.
+Not answered by these runs: whether it holds at another spacing and for longer times, and why ours loses three times as much as the Toolkit with κ₃ = 1.

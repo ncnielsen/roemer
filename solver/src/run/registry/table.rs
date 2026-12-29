@@ -155,6 +155,11 @@ const DAMPING: &[KeySpec] = &[
         When::NotZero("evolution.damping.kappa1"),
         "has no effect with kappa1 = 0 (there is no damping to divide): leave it out, or give a kappa1",
     )]),
+    k("kappa3", Number, "κ₃ of CCZ4: how much of Z there is in the terms with the shift's derivatives; 1 is the covariant system, 0.5 the usual choice with a black hole")
+        .or(1.0)
+        .from(0.0)
+        .to(1.0)
+        .needs(&[need_beyond_default(When::Is("evolution.formulation", &["ccz4"]), "belongs to formulation = \"ccz4\": leave it out")]),
     GAUSS.needs(&[need(When::System(&["proca"]), "belongs to system = \"proca\"")]),
 ];
 const GAUSS: KeySpec = k("gauss", Number, "damping rate of the Proca field's Gauss constraint").or(1.0).from(0.0);

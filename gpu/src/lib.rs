@@ -3140,6 +3140,24 @@ mod z4c_tests {
         an_option_matches_cpu("GP21", n, h, cases, |p| p.with_damping_divided_by_lapse(false), 16);
     }
 
+    /// GP23: CCZ4's κ₃ (`Damping::kappa3`, arXiv:1106.2254): (a) to (c) as GP20, both boundaries, alone and together with κ₁/α.
+    #[test]
+    fn gpu_ccz4_with_kappa3_matches_cpu() {
+        if !gpu_available() {
+            println!("GP23 skipped: no GPU device");
+            return;
+        }
+        let ccz4 = Z4cParams::default().with_formulation(roemer_core::spacetime::z4c::Formulation::Ccz4).with_damping(0.5, 0.2).with_kappa3(0.5);
+        let (n, h) = (25, 0.3);
+        let cases = [
+            ("CCZ4, Sommerfeld", test_grid(n, h), ccz4, 0.1, None),
+            ("CCZ4, NewRad", test_grid(n, h), ccz4, 0.05, Some(2.0)),
+            ("CCZ4, κ₃ = 0, κ₁/α", test_grid(n, h), ccz4.with_kappa3(0.0).with_damping_divided_by_lapse(true), 0.05, Some(1.0)),
+        ];
+        // (it changes the rates of Γ̃ⁱ, 3 fields of 22)
+        an_option_matches_cpu("GP23", n, h, cases, |p| p.with_kappa3(1.0), 16);
+    }
+
     /// GP22: Z4c with the metric's Γ in the Ricci tensor (`Z4cParams::ricci_gamma`): (a) to (c) as GP20, both boundaries, together with κ₁/α, and
     /// Einstein–Maxwell.
     #[test]

@@ -87,6 +87,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc", "bssn" or "gh"
 kappa1 = 0.02            # 1/length: about 0.02 over the mass is usual. Required: a scale of your problem
 kappa2 = 0.0
 divide_by_lapse = false  # true: κ₁/α in the place of κ₁ (below)
+# kappa3 = 0.5           # optional, ccz4 only: how much of Z there is in the terms with the shift's derivatives (below); 1 when not given
 
 [device]                 # where the run is computed; no part of what it is: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
@@ -613,6 +614,10 @@ expanding [Gowdy test](benchmarks.md), where the constant κ₁ always ends the 
 where α → 0 switches the usual damping off. The program never divides by α, so α = 0 is harmless, and the
 limit on the time step inside a hole is the same as far outside. The terms then depend on the slicing (they are no longer covariant in four dimensions). It works with
 `z4c`, `ccz4` and `z4cc`, for every kind of run, on the processor and the GPU.
+
+`kappa3` is the third constant of CCZ4, from Alic et al. 2012 (arXiv:1106.2254). It multiplies the part of
+the constraint vector Z in the terms of ∂ₜΓ̂ⁱ that contain the shift's first derivatives. With 1, the default, the equations are covariant
+in four dimensions. The paper found that black holes need a smaller value with a constant κ₁, and uses 0.5. It works with `ccz4` only.
 
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
