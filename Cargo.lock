@@ -471,6 +471,7 @@ name = "roemer-gpu"
 version = "0.17.0"
 dependencies = [
  "cudarc",
+ "hdf5-pure",
  "libloading 0.8.9",
  "rayon",
  "roemer-core",
