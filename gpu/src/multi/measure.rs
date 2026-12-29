@@ -381,7 +381,7 @@ pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, 
     machine_of(cards, names, nf, &Work::Tree(*equations), given, link)
 }
 
-/// The same for a run whose stages are those of `work` (the other computer times [`Work::Tree`] with the equations of its invitation).
+/// The same for a run whose stages are those of `work`, as [`answer`] has it from the invitation.
 pub(super) fn machine_of(cards: &Here<Card>, names: &[(usize, String)], nf: usize, work: &Work, given: Option<Layer>, link: Option<&Link>) -> Result<Machine, String> {
     let own = cards.numbers().len();
     let names: Vec<(usize, String)> = names.iter().enumerate().map(|(c, n)| ((c >= own) as usize, n.1.clone())).collect();
@@ -407,9 +407,9 @@ pub(super) fn machine_of(cards: &Here<Card>, names: &[(usize, String)], nf: usiz
 }
 
 /// The second computer's side of [`machine`].
-pub(super) fn answer(link: &Link, cards: &Here<Card>, nf: usize, equations: &Equations) -> Result<(), String> {
+pub(super) fn answer(link: &Link, cards: &Here<Card>, nf: usize, work: &Work) -> Result<(), String> {
     let timed = link.hear(Kind::Command, false)? != [0];
-    link.say(Kind::Answer, this_computer(cards, nf, &Work::Tree(*equations), timed)?.to_text().into_bytes())?;
+    link.say(Kind::Answer, this_computer(cards, nf, work, timed)?.to_text().into_bytes())?;
     if timed {
         cable(link, cards.iter().next().ok_or("no card")?)?;
     }

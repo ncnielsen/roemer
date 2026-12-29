@@ -4,7 +4,14 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [Unreleased]
+## [Unreleased] — 0.18
+
+### Added
+- **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's; tested in emulation. `roemer check` prints the blocks and the memory
+  of both. The guide: [Cosmology](docs/guide/src/cosmology.md), "Two computers".
+
+### Changed
+- `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
 
 ### Breaking
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.

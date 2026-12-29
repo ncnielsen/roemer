@@ -2,16 +2,18 @@
 //!
 //! Indices are those of the box padded by [`GHOST`] layers, as in [`crate::cosmology::GpuPeriodic`]: the points [3, n + 3) are cut
 //! and owned, and every block stores 3 more on all sides. A halo beyond a face of the box holds the points of the opposite side,
-//! so a block may be its own neighbour. A step needs no sum over the box: the cosmological lapse depends on time only.
+//! so a block may be its own neighbour. A step needs no sum over the box: the cosmological lapse depends on time only. The cards may
+//! be spread over two computers ([`super::pair`]).
 
 use super::cuts::{Brick, HALO};
 use super::here::Here;
 use super::layout::{border, BoxAt, LevelPlan, Options, Pieces, Spot};
-use super::link::{Tag, What};
+use super::link::{Link, Tag, What};
 use super::machine::{Layer, Machine};
 use super::memory::Traffic;
-use super::route::{Copy, Mail, Post, Room};
-use super::tree::{place, spoil};
+use super::pair::{self, Evolves, Order, Shared};
+use super::route::{Copy, Mail, Post, Room, ROOMS};
+use super::tree::{place, spoil, Shape};
 use super::measure::Work;
 use super::step::{Facts, Op, Plan};
 use super::{err, measure, model, planner, run, stage, Card, Copies, Copying, LeftOut};
@@ -32,6 +34,12 @@ const _: () = assert!(GHOST == HALO);
 pub(crate) fn kernels_source() -> String {
     format!("{}\n{}", block_source(), include_str!("periodic.cu"))
 }
+
+/// Whose memory it is, for errors.
+const WHAT: &str = "the periodic box";
+
+/// A block's state on its way between the computers.
+const STATE: Tag = Tag { what: What::State, level: 0, stage: 0 };
 
 /// Values of the primitive state (the fluid's density and velocity).
 const PRIMITIVES: usize = 4;
@@ -68,18 +76,27 @@ impl PeriodicPlan {
     /// A box of `n` points per side, cut and spread over the cards of `m` as `options` say. The cuts are those the planner finds for a
     /// box that is not periodic: it leaves out the copies across the box's faces, in time and in memory.
     pub fn new(n: usize, options: &Options, m: &Machine) -> Result<Self, String> {
+        Self::cut(n, options, m).map(|p| Self::of(&p))
+    }
+
+    /// Those cuts, of the box without its ghost layers.
+    fn cut(n: usize, options: &Options, m: &Machine) -> Result<LevelPlan, String> {
         if n < HALO {
             return Err(format!("a periodic box needs at least {HALO} points per side, not {n}"));
         }
         let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { join: Default::default(), n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
         // (one that fits no card is refused by its own bytes)
         let mut levels = planner::plan(&boxes, options, m, false).map_or_else(|_| planner::quickest(&boxes, options, m), |p| p.levels);
-        let plan: LevelPlan = levels.swap_remove(0);
+        Ok(levels.swap_remove(0))
+    }
+
+    /// The periodic box whose points `plan` cuts.
+    fn of(plan: &LevelPlan) -> Self {
         let padded = |s: &Spot| {
             let own = Brick { lo: s.own.lo.map(|v| v + GHOST), hi: s.own.hi.map(|v| v + GHOST) };
             Spot { own, stored: Brick { lo: own.lo.map(|v| v - HALO), hi: own.hi.map(|v| v + HALO) }, ..*s }
         };
-        Ok(Self { n, spots: plan.spots.iter().map(padded).collect(), in_pieces: plan.in_pieces })
+        Self { n: plan.boxes[0].n, spots: plan.spots.iter().map(padded).collect(), in_pieces: plan.in_pieces }
     }
 
     /// The parts of block `b`'s halo. Each lies in one block, since cuts go through the whole box and no block is thinner than
@@ -146,7 +163,16 @@ impl PeriodicPlan {
                 halos.0[self.spots[p.from].card][s.card] += p.halo.points();
             }
         }
-        held.iter().enumerate().map(|(c, h)| (h + halos.lists(c) + 8 * (nf * halos.slots(c)).max(1)) as u64).collect()
+        // (the mail's rooms that it does not use hold one value each)
+        held.iter().enumerate().map(|(c, h)| (h + halos.lists(c) + 8 * ((nf * halos.slots(c)).max(1) + ROOMS.len() - 1)) as u64).collect()
+    }
+
+    /// Bytes each computer's processor needs, if the one with the run holds `held`: that, and a block's state on its way in two copies; and
+    /// the cable's buffers, if there is another computer, which needs no more.
+    pub(super) fn processor_bytes(&self, m: &Machine, held: u64) -> Vec<u64> {
+        let block = self.spots.iter().map(|s| s.stored.points()).max().unwrap_or(0);
+        let sent = |b: usize| self.neighbours(b).filter(move |p| self.spots[p.from].card != self.spots[b].card).map(|p| p.halo.points()).sum::<usize>();
+        planner::with_buffers(|| (0..self.spots.len()).map(sent).sum(), m, held + (2 * 8 * m.fields * block) as u64)
     }
 
     /// Seconds a step takes on the slowest card of `m`, whose numbers are those of a universe's own kernels ([`super::run::measure_universe`]).
@@ -169,7 +195,8 @@ impl PeriodicPlan {
         4.0 * (0..cards).map(stage).fold(0.0, f64::max)
     }
 
-    fn cards(&self) -> Vec<usize> {
+    /// The card of every block.
+    pub(super) fn cards(&self) -> Vec<usize> {
         self.spots.iter().map(|s| s.card).collect()
     }
 }
@@ -208,6 +235,7 @@ struct Block {
 /// Which state stage k reads.
 const READ: [usize; 4] = [0, 1, 2, 1];
 
+/// The kernel beside a card's stages.
 pub(super) struct Kernels {
     primitives: CudaFunction,
 }
@@ -271,19 +299,18 @@ impl Launch<'_> {
 /// What a periodic box is timed with.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Timed {
-    equations: stage::Equations,
+    pub equations: stage::Equations,
     /// With the cosmological lapse.
-    lapse: bool,
+    pub lapse: bool,
     /// Whether the fields that a cosmological run leaves at 0, the shift and with BSSN Θ, are 0: without a shift the kernels skip the
     /// advection, and dividing a derivative that is exactly 0 takes a card longer.
-    at_rest: bool,
-    bssn: bool,
+    pub at_rest: bool,
 }
 
 impl Timed {
     /// A cosmological run with these parameters; `at_rest`: with the shift 0, as every run file has it.
     pub fn cosmology(params: &Z4cParams, eps_ko: f64, at_rest: bool) -> Self {
-        Self { equations: stage::Equations::new(params, eps_ko), lapse: true, at_rest, bssn: params.formulation == Formulation::Bssn }
+        Self { equations: stage::Equations::new(params, eps_ko), lapse: true, at_rest }
     }
 }
 
@@ -316,7 +343,7 @@ impl<'a> Sample<'a> {
         }
         if timed.at_rest {
             state[Z_BETA * npts..(Z_BETA + 3) * npts].fill(0.0);
-            if timed.bssn {
+            if timed.equations.params.formulation == Formulation::Bssn {
                 state[Z_THETA * npts..(Z_THETA + 1) * npts].fill(0.0);
             }
         }
@@ -349,19 +376,33 @@ impl<'a> Sample<'a> {
 /// The floor of χ of a [`Sample`], far below its values.
 const FLOOR: f64 = 1e-6;
 
+/// What the expansion of the universe gives a stage. The computer with the run works it out for both: powers may round differently on
+/// two processors.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Background {
+    /// The coefficients of the cosmological lapse.
+    pub lapse: [f64; 3],
+    /// The floor of χ; 0: none of its own.
+    pub floor: f64,
+}
+
 /// A periodic box in blocks on several cards; it steps as [`crate::cosmology::GpuPeriodic`], computationally equivalent to it and to
-/// the processor's `CosmoEvolver::step` (with the radiation fluid) or `Z4cGrid::step_rk4` (vacuum).
+/// the processor's `CosmoEvolver::step` (with the radiation fluid) or `Z4cGrid::step_rk4` (vacuum). The cards may be spread over two
+/// computers: then each has a `BlockedPeriodic` with the whole plan and its own cards' blocks, as [`super::BlockedTree`].
 pub struct BlockedPeriodic {
     nf: usize,
     h: f64,
-    params: Z4cParams,
-    eps_ko: f64,
-    /// The cosmological lapse.
+    equations: stage::Equations,
+    /// With the cosmological lapse; and what it follows (on the computer with the run).
+    lapse: bool,
     gauge: Option<CosmoGauge>,
-    /// The numbers the blocks are planned with.
-    machine: Machine,
+    /// The numbers the blocks are planned with (none on the second computer, which gets the plan).
+    machine: Option<Machine>,
+    /// The number and name of every card of the run.
+    names: Vec<(usize, String)>,
+    /// This computer's cards and blocks; the plan has all of them.
     cards: Here<Card>,
-    kernels: Vec<Kernels>,
+    kernels: Here<Kernels>,
     plan: PeriodicPlan,
     blocks: Vec<Block>,
     halos: Post,
@@ -380,93 +421,128 @@ struct Problem {
     gauge: Option<CosmoGauge>,
 }
 
+/// `cards` with the kernels `source`, numbered from `first` in the run.
+pub(super) fn ready(cards: Vec<Gpu>, source: &str, first: usize) -> Result<(Here<Card>, Here<Kernels>), String> {
+    if cards.is_empty() {
+        return Err("no card given".into());
+    }
+    let (cards, kernels): (Vec<_>, Vec<_>) = cards.into_iter().map(|g| Kernels::on(g, source)).collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
+    Ok((Card::together(first, cards, Copies::asked()?), Here::new(first, kernels)))
+}
+
 /// The numbers of `cards` of this computer for a cosmological run timed as `timed`, for `roemer check`.
 pub(super) fn here(cards: Vec<Gpu>, timed: Timed) -> Result<Set, String> {
-    let source = kernels_source();
-    let (cards, kernels): (Vec<_>, Vec<_>) = cards.into_iter().map(|g| Kernels::on(g, &source)).collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
-    measure::this_computer(&Card::together(0, cards, Copies::asked()?), COSMO_FIELDS, &Work::Universe(&kernels, timed), true)
+    let (cards, kernels) = ready(cards, &kernels_source(), 0)?;
+    measure::this_computer(&cards, COSMO_FIELDS, &Work::Universe(kernels.each(), timed), true)
+}
+
+/// Bytes of the state of a box of `n` points per side on the processor.
+pub(super) fn state_bytes(n: usize, nf: usize) -> u64 {
+    (8 * nf * n.pow(3)) as u64
 }
 
 impl BlockedPeriodic {
     /// A cosmological evolver's state on `cards`.
     pub fn cosmology(ev: &CosmoEvolver, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
-        Self::on_cards(ev, cards, options, None)
+        Self::on_cards(ev, cards, options, None, None)
     }
 
-    /// The same with some numbers of the machine `given` (the others are measured).
-    pub(super) fn on_cards(ev: &CosmoEvolver, cards: Vec<Gpu>, options: Options, given: Option<Layer>) -> Result<Self, String> {
-        Self::cosmology_on(ev, cards, options, given, LeftOut::Nothing)
+    /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind `link`
+    /// (numbered after these).
+    pub(super) fn on_cards(ev: &CosmoEvolver, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
+        Self::cosmology_on(ev, cards, options, given, link, LeftOut::Nothing)
     }
 
-    fn cosmology_on(ev: &CosmoEvolver, cards: Vec<Gpu>, options: Options, given: Option<Layer>, left_out: LeftOut) -> Result<Self, String> {
+    fn cosmology_on(ev: &CosmoEvolver, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>, left_out: LeftOut) -> Result<Self, String> {
         if ev.exterior.is_some() {
             return Err("the GPU has no FLRW exterior yet (CosmoEvolver::exterior): run on the processor".into());
         }
         let problem = Problem { n: ev.grid.dims()[0], h: ev.grid.h(), nf: COSMO_FIELDS, params: ev.params, eps_ko: ev.eps_ko, gauge: Some(ev.gauge) };
-        Self::on(problem, ev.grid.raw(), cards, options, given, left_out)
+        Self::on(problem, ev.grid.raw(), cards, options, given, link, left_out)
     }
 
     /// A vacuum periodic grid (22 fields per point) from point-major data of an n³ box.
     pub fn vacuum(n: usize, h: f64, data: &[f64], params: Z4cParams, eps_ko: f64, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
-        Self::on(Problem { n, h, nf: Z4C_FIELDS, params, eps_ko, gauge: None }, data, cards, options, None, LeftOut::Nothing)
+        Self::on(Problem { n, h, nf: Z4C_FIELDS, params, eps_ko, gauge: None }, data, cards, options, None, None, LeftOut::Nothing)
     }
 
-    fn on(p: Problem, data: &[f64], cards: Vec<Gpu>, options: Options, given: Option<Layer>, left_out: LeftOut) -> Result<Self, String> {
-        if cards.is_empty() {
-            return Err("no card given".into());
-        }
+    fn on(p: Problem, data: &[f64], cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>, left_out: LeftOut) -> Result<Self, String> {
         let Problem { n, h, nf, params, eps_ko, gauge } = p;
         let wrong = if left_out == LeftOut::LapseFirst { "#define LAPSE_FIRST\n" } else { "" };
-        let source = format!("{wrong}{}", kernels_source());
-        let (mut all, mut kernels) = (Vec::new(), Vec::new());
-        for gpu in cards {
-            let (card, k) = Kernels::on(gpu, &source)?;
-            all.push(card);
-            kernels.push(k);
-        }
-        let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Card::together(0, all, Copies::asked()?);
+        let (cards, kernels) = ready(cards, &format!("{wrong}{}", kernels_source()), 0)?;
         let at_rest = data.par_chunks_exact(nf).all(|u| u[Z_BETA..Z_BETA + 3] == [0.0; 3]);
         let timed = Timed { lapse: gauge.is_some(), ..Timed::cosmology(&params, eps_ko, at_rest) };
-        let machine = measure::machine_of(&cards, &names, nf, &Work::Universe(&kernels, timed), given, None)?;
-        let plan = PeriodicPlan::new(n, &options, &machine)?;
-        planner::check_cards(&plan.bytes(nf, names.len()), &machine)?;
-        let what = "the periodic box";
-        let on = plan.cards();
-        let halos = Post::new(&cards, names.len(), &plan.halos(left_out != LeftOut::Wrapped), &on, &on, nf, what)?;
-        let mut mail = Mail::new(&cards, nf, None)?;
-        mail.fit(&cards, Room::Halos, &halos.slots)?;
-        let block = |(b, s): (usize, &Spot)| {
-            let (card, stored) = (&cards[s.card], s.stored.points());
-            let zeros = |len| card.zeros(len, what);
-            Ok(Block {
-                spot: *s,
-                states: [card.numbers(&block_state(data, n, nf, s), what)?, zeros(nf * stored)?, zeros(nf * stored)?],
-                sums: zeros(nf * s.own.points())?,
-                q: zeros(primitives(nf, stored))?,
-                work: plan.work(b),
-            })
+        let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, &Evolves::Periodic(timed))).transpose()?.unwrap_or_default();
+        names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
+        let machine = measure::machine_of(&cards, &names, nf, &Work::Universe(kernels.each(), timed), given, link.as_ref())?;
+        let mut me = Self::empty(cards, kernels, names, nf, timed, link)?;
+        (me.gauge, me.left_out) = (gauge, left_out);
+        // (before anything is sent)
+        let fits = |cut: LevelPlan| {
+            let plan = PeriodicPlan::of(&cut);
+            planner::check_cards(&plan.bytes(nf, me.names.len()), &machine)?;
+            // (the state itself is there already)
+            planner::check_processors(&plan.processor_bytes(&machine, 0), &machine).map(|_| cut)
         };
-        let blocks = plan.spots.iter().enumerate().map(block).collect::<Result<_, String>>()?;
-        Ok(Self { nf, h, params, eps_ko, gauge, machine, cards, kernels, plan, blocks, halos, mail, left_out })
+        let mut cut = me.told(PeriodicPlan::cut(n, &options, &machine).and_then(fits))?;
+        cut.boxes[0].h = h;
+        me.machine = Some(machine);
+        let shape = Shape { t: 0.0, plans: vec![cut], has_older: vec![vec![false]] };
+        me.both(|| Order::Build(shape.clone()), |me| me.build(&shape, Some(data)))?;
+        Ok(me)
+    }
+
+    /// Without blocks yet.
+    pub(super) fn empty(cards: Here<Card>, kernels: Here<Kernels>, names: Vec<(usize, String)>, nf: usize, timed: Timed, link: Option<Link>) -> Result<Self, String> {
+        let (mail, halos) = (Mail::new(&cards, nf, link)?, Post::new(&cards, names.len(), &[], &[], &[], nf, WHAT)?);
+        let plan = PeriodicPlan { n: 0, spots: Vec::new(), in_pieces: false };
+        Ok(Self { nf, h: 0.0, equations: timed.equations, lapse: timed.lapse, gauge: None, machine: None, names, cards, kernels, plan, blocks: Vec::new(), halos, mail, left_out: LeftOut::Nothing })
+    }
+
+    /// The blocks of the one box of `shape`, with the state `data` of the run, or (none) with what comes over the link.
+    fn build(&mut self, shape: &Shape, data: Option<&[f64]>) -> Result<(), String> {
+        let [cut] = &shape.plans[..] else { return Err("a periodic box has one level".into()) };
+        self.synchronize()?;
+        self.blocks.clear();
+        (self.h, self.plan) = (cut.boxes[0].h, PeriodicPlan::of(cut));
+        let (plan, cards, nf, on) = (&self.plan, &self.cards, self.nf, self.plan.cards());
+        self.halos = Post::new(cards, self.names.len(), &plan.halos(self.left_out != LeftOut::Wrapped), &on, &on, nf, WHAT)?;
+        self.mail.fit(cards, Room::Halos, &self.halos.slots)?;
+        for (b, s) in plan.spots.iter().enumerate() {
+            let stored = s.stored.points();
+            let made = data.map(|d| move || block_state(d, plan.n, nf, s));
+            let Some(state) = pair::fill(cards, self.mail.link.as_ref(), s.card, STATE, nf * stored, WHAT, made)? else { continue };
+            let zeros = |len| cards[s.card].zeros(len, WHAT);
+            let states = [state, zeros(nf * stored)?, zeros(nf * stored)?];
+            self.blocks.push(Block { spot: *s, states, sums: zeros(nf * s.own.points())?, q: zeros(primitives(nf, stored))?, work: plan.work(b) });
+        }
+        Ok(())
     }
 
     /// One classical RK4 step from time τ, as `GpuPeriodic::step`: the list of a step in blocks ([`super::step`]) for one level.
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
-        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false] }).expect("one level"));
-        ONE.ops().iter().try_for_each(|op| self.perform(op, dt, tau))
+        // (without the cosmological lapse: no floor of χ of its own)
+        let at = |tau: f64| self.gauge.map_or(Background::default(), |g| Background { lapse: g.lapse_coefficients(tau), floor: g.chi_floor(tau) });
+        let (equations, stages) = (self.equations, std::array::from_fn(|k| at(tau + NODES[k] * dt)));
+        self.both(|| Order::StepOfUniverse { dt, equations, stages }, |me| me.whole_step(dt, &equations, &stages))
     }
 
-    /// Carry out one operation of a step by `dt` from time τ.
-    pub(super) fn perform(&mut self, op: &Op, dt: f64, tau: f64) -> Result<(), String> {
-        let equations = stage::Equations::new(&self.params, self.eps_ko);
-        let mut compute = |stage: usize, late: bool| self.compute(stage, late, &stage::Numbers::of(equations, stage, dt), tau + NODES[stage] * dt);
+    /// This computer's part of a step.
+    fn whole_step(&mut self, dt: f64, equations: &stage::Equations, stages: &[Background; 4]) -> Result<(), String> {
+        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false] }).expect("one level"));
+        ONE.ops().iter().try_for_each(|op| self.perform(op, dt, equations, stages))
+    }
+
+    /// Carry out one operation of a step by `dt`.
+    fn perform(&mut self, op: &Op, dt: f64, equations: &stage::Equations, stages: &[Background; 4]) -> Result<(), String> {
+        let mut compute = |stage: usize, late: bool| self.compute(stage, late, &stage::Numbers::of(*equations, stage, dt), &stages[stage]);
         match *op {
             Op::SendHalos { stage, .. } => self.send_halos(stage),
             Op::Inner { stage, .. } => compute(stage, false),
             Op::ReceiveHalos { stage, .. } => self.receive_halos(stage),
             Op::Border { stage, .. } => compute(stage, true),
-            Op::Finish { .. } => self.end_step(&equations),
+            Op::Finish { .. } => self.end_step(equations),
             // (the start state stays where it is; there is no edge)
             Op::Begin { .. } | Op::Edge { .. } | Op::Release { .. } => Ok(()),
             _ => Err(format!("{op:?} of a periodic box, which has one level")),
@@ -495,11 +571,10 @@ impl BlockedPeriodic {
         self.blocks.iter_mut().try_for_each(|b| stage::end_step(&self.cards[b.spot.card], equations, &mut b.states[0].as_view_mut(), &b.spot))
     }
 
-    /// Stage k at time τ of every block: what needs nothing from another card, then (`late`) the rest.
-    fn compute(&mut self, k: usize, late: bool, numbers: &stage::Numbers, tau: f64) -> Result<(), String> {
+    /// Stage k of every block: what needs nothing from another card, then (`late`) the rest.
+    fn compute(&mut self, k: usize, late: bool, numbers: &stage::Numbers, at: &Background) -> Result<(), String> {
         let fluid = self.nf > Z4C_FIELDS;
-        // (0: no cosmological floor of χ)
-        let floor = self.gauge.map_or(0.0, |g| g.chi_floor(tau));
+        let (floor, lapse) = (at.floor, self.lapse.then_some(at.lapse));
         for b in &mut self.blocks {
             let (card, kernels) = (&self.cards[b.spot.card], &self.kernels[b.spot.card]);
             let [start, first, second] = &mut b.states;
@@ -524,7 +599,7 @@ impl BlockedPeriodic {
                 if is_early == late {
                     continue;
                 }
-                let launch = Launch { numbers, stored: &b.spot.stored, piece, n: self.plan.n, nf: self.nf, h: self.h, lapse: self.gauge.map(|g| g.lapse_coefficients(tau)), floor };
+                let launch = Launch { numbers, stored: &b.spot.stored, piece, n: self.plan.n, nf: self.nf, h: self.h, lapse, floor };
                 launch.run(card, &x.as_view(), &start.as_view(), &mut out.as_view_mut(), sums, &b.q.as_view())?;
             }
         }
@@ -532,18 +607,35 @@ impl BlockedPeriodic {
     }
 
     /// The state, point-major on the n³ box (as `Z4cGrid::raw`), from the blocks' own points.
-    pub fn download(&self, out: &mut [f64]) -> Result<(), String> {
-        for b in &self.blocks {
-            let v = self.cards[b.spot.card].gpu.stream.clone_dtoh(&b.states[0].as_view()).map_err(err)?;
-            each_value(self.plan.n, self.nf, &b.spot, |p, q| out[p] = v[q]);
+    pub fn download(&mut self, out: &mut [f64]) -> Result<(), String> {
+        let fields = 0..self.nf;
+        self.both(|| Order::Give { level: 0, bx: 0, old: false, fields }, |me| me.collect(out))
+    }
+
+    fn collect(&self, out: &mut [f64]) -> Result<(), String> {
+        let mut own = self.blocks.iter();
+        for s in &self.plan.spots {
+            let v = if self.cards.has(s.card) {
+                self.cards[s.card].gpu.stream.clone_dtoh(&own.next().expect("a block here").states[0].as_view()).map_err(err)?
+            } else {
+                self.mail.link.as_ref().expect("a link").take_values(STATE, self.nf * s.stored.points())?
+            };
+            each_value(self.plan.n, self.nf, s, |p, q| out[p] = v[q]);
         }
         Ok(())
     }
 
+    /// The second computer's part of [`BlockedPeriodic::download`].
+    fn give(&self) -> Result<(), String> {
+        let link = self.mail.link.as_ref().expect("a link");
+        self.blocks.iter().try_for_each(|b| link.give(STATE, &self.cards[b.spot.card].gpu.stream, &b.states[0].as_view()))
+    }
+
     /// The cards and the blocks on them, for the run's log; then the numbers they were planned with.
     pub fn describe(&self) -> String {
-        let blocks = run::describe(self.cards.iter().map(|c| (c.number, &c.name[..], true)), std::iter::once(&self.plan.spots[..]));
-        std::iter::once(blocks).chain(self.machine.describe()).collect::<Vec<_>>().join("\n")
+        let cards = self.names.iter().enumerate().map(|(c, (number, name))| (*number, &name[..], self.cards.has(c)));
+        let blocks = run::describe(cards, std::iter::once(&self.plan.spots[..]));
+        std::iter::once(blocks).chain(self.machine.iter().flat_map(Machine::describe)).collect::<Vec<_>>().join("\n")
     }
 
     /// The copies between the cards of this computer while `f` steps the run, each exchange waited for: for measurements, `f` is slower.
@@ -559,7 +651,7 @@ impl BlockedPeriodic {
         &self.plan
     }
 
-    /// The bytes of all arrays it holds on each card, added up from their lengths.
+    /// The bytes of all arrays it holds on each card of this computer, added up from their lengths.
     pub fn held(&self) -> Vec<u64> {
         use super::bytes;
         let block = |b: &Block| b.states.iter().map(bytes).sum::<u64>() + bytes(&b.sums) + bytes(&b.q);
@@ -584,10 +676,32 @@ impl CosmoStepper for BlockedPeriodic {
     }
 }
 
+impl Shared for BlockedPeriodic {
+    fn mail(&self) -> &Mail {
+        &self.mail
+    }
+
+    fn mail_mut(&mut self) -> &mut Mail {
+        &mut self.mail
+    }
+
+    fn wait(&self) -> Result<(), String> {
+        self.synchronize()
+    }
+
+    fn obey(&mut self, order: Order) -> Result<(), String> {
+        match order {
+            Order::Build(shape) => self.build(&shape, None),
+            Order::StepOfUniverse { dt, equations, stages } => self.whole_step(dt, &equations, &stages),
+            Order::Give { .. } => self.give(),
+            _ => Err(pair::NOT_FOR_THIS_RUN.into()),
+        }
+    }
+}
+
 impl Drop for BlockedPeriodic {
-    /// A card may still be copying from another card's mail.
     fn drop(&mut self) {
-        let _ = self.synchronize();
+        self.part();
     }
 }
 
@@ -614,4 +728,4 @@ fn block_state(data: &[f64], n: usize, nf: usize, s: &Spot) -> Vec<f64> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

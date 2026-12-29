@@ -135,7 +135,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes and Maxwell fields")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes, Maxwell fields and cosmological runs")
         })
     }
 }
@@ -152,12 +152,11 @@ impl std::fmt::Display for Which {
 
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
-    let one_computer = |what: &str| (!rf.device.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return one_computer("cosmological runs");
+        return None;
     } else if crate::run::runner::refined_fluid_run(rf) {
         if !rf.device.memory.ram_expansion {
-            return one_computer("stars");
+            return (!rf.device.cards.computers.is_empty()).then(|| "[device] computers: stars use the cards of one computer; another computer is for black holes, Maxwell fields and cosmological runs".into());
         }
         "stars with ram_expansion"
     } else if rf.initial_data.is_star() {
@@ -351,9 +350,12 @@ mod tests {
             assert_eq!(gpu(body, "gpus = \"all\"").unwrap().device.cards.which, Which::All);
             assert_eq!(gpu(body, "gpus = [1]").unwrap().device.cards.which, Which::List(vec![1]));
         }
-        for (body, name) in [(universe, "cosmological runs"), (&refined[..], "stars"), (&radiating, "stars")] {
+        for body in [&hole, universe] {
+            assert_eq!(gpu(body, "computers = [\"10.0.0.2:4040\"]").unwrap().device.cards.computers, ["10.0.0.2:4040"]);
+        }
+        for body in [&refined, &radiating] {
             let e = gpu(body, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();
-            assert!(e.contains(&format!("{name} use the cards of one computer")), "{e}");
+            assert!(e.contains("stars use the cards of one computer"), "{e}");
         }
         std::fs::remove_dir_all(&dir).ok();
         let e = gpu(&universe.replace("\"periodic\"", "\"flrw\""), "gpus = 2").map(|_| ()).unwrap_err();

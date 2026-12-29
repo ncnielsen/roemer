@@ -215,12 +215,16 @@ pub(super) fn check_cards(held: &[u64], m: &Machine) -> Result<(), String> {
 /// Bytes each computer's processor needs once its cards are planned: `first`: what the one with the run holds of the run; the second
 /// keeps no fields, only the cable's buffers, which both have.
 pub fn processor_bytes(plan: &Plan, m: &Machine, first: u64) -> Vec<u64> {
+    with_buffers(|| plan.levels.iter().map(|l| super::model::halos(l, m.cards.len()).iter().flatten().sum::<usize>()).max().unwrap_or(0), m, first)
+}
+
+/// The same for a run that sends at most `borders` points at once.
+pub(super) fn with_buffers(borders: impl FnOnce() -> usize, m: &Machine, first: u64) -> Vec<u64> {
     let mut all = vec![0; m.computers.len()];
     all[0] = first;
     if m.has_two_computers() {
         // the buffers both ways, and more of them if a level's borders need them all at once
-        let borders = plan.levels.iter().map(|l| super::model::halos(l, m.cards.len()).iter().flatten().sum::<usize>()).max().unwrap_or(0);
-        let buffers = link::most_buffered() + (8 * m.fields * borders) as u64;
+        let buffers = link::most_buffered() + (8 * m.fields * borders()) as u64;
         all.iter_mut().for_each(|b| *b += buffers);
     }
     all

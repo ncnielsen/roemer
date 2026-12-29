@@ -1261,11 +1261,6 @@ pub trait RefinedFluidStepper {
 }
 
 
-/// Whether `rf` runs on a tree of vacuum boxes (or with matter fields on them): neither a universe nor a star.
-fn vacuum_tree_run(rf: &RunFile) -> bool {
-    !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
-}
-
 /// The files that `rf` names are on this computer; else every one that is not, with its key.
 fn inputs_are_here(rf: &RunFile) -> Result<(), String> {
     let absent = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
@@ -1326,13 +1321,22 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));
-        if vacuum_tree_run(rf) {
+        // (stars use one computer: `cards::refusal`)
+        if !rf.initial_data.is_star() {
             own = opts.gpu()?.for_run(rf, note)?;
         }
         if let Some(b) = own.as_deref().or(opts.backend.as_deref()) {
             b.room_for(rf, opts.pieces(), note)?;
         }
     }
+    let with_own;
+    let opts = match own {
+        Some(b) => {
+            with_own = opts.clone().backend(b);
+            &with_own
+        }
+        None => opts,
+    };
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
     }
@@ -1346,9 +1350,6 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
-    }
-    if let Some(own) = own {
-        return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
