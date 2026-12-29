@@ -46,6 +46,26 @@ In S4 the three conditions are nearly alike: the density rises by 0.853 and 0.77
 **By the rule set before the runs `fall_off = 3.0` is not shown to be an improvement for stars.** It stays an option that a run file has to ask for. With a near edge it is clearly nearer to the far edge's star than the two others.
 Every number: `results/star.txt` and `results/star_fourth_order.txt`.
 
+## The hole at rest, 29 December 2026: H1 and H2 met
+
+On an RTX 4090 with the program of the star's first runs, 17257df1. The interrupted run (far edge, `high`) was begun anew after a restart of the computer.
+
+**H1**, edge at 48M, to t = 400M; the mean error over the last 100M. Allowed is twice the error with `"sommerfeld"`:
+
+| Quantity | the default | `"sommerfeld"` | `fall_off = 3.0` | |
+|---|---|---|---|---|
+| lapse at 40M | 2.53e-2 | 9.77e-5 | 1.48e-4 | met |
+| lapse where R = 2M | 1.15e-2 | 3.84e-4 | 5.40e-5 | met |
+| K where R = 2M | 1.11e-3 | 1.36e-4 | 4.59e-5 | met |
+| coordinate radius of R = 2M | 2.33e-2 | 7.16e-3 | 1.41e-3 | met |
+| largest error of γ̃_xx, horizon to 40M | 5.50e-3 | 4.56e-3 | 3.02e-4 | met |
+
+At the horizon the errors with `fall_off = 3.0` are 3 to 15 times smaller than with `"sommerfeld"` and 17 to 213 times smaller than with the default. The lapse near the edge is 1.5 times that of `"sommerfeld"`.
+
+**H2**, edge at 192M: the largest error of γ̃_xx is 0.00244 % (0.12 % allowed), the order 4.13 (3 asked for): the same as recorded with 0.16.1 and the default condition.
+
+Every number: `results/hole.txt`.
+
 | File | What it is |
 |---|---|
 | `make_runs.py` | writes `runs/`: every problem once for each condition, only the table `[boundary]` differs |
