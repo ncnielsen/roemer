@@ -68,7 +68,7 @@
     "test": "duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "A run can also move to another machine from its checkpoint."
    },
-   "multi_gpu": {"status": "works today", "test": "boxes_of_black_holes_on_one_to_four_cards, regridding_matches_one_card", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card, also where boxes move and merge. Four cards run a pair of black holes with 53 million points 3.99 times as fast as one."},
+   "multi_gpu": {"status": "works today", "test": "boxes_of_black_holes_on_one_to_four_cards, regridding_matches_one_card_whole_matrix", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card, also where boxes move and merge. Four cards run a pair of black holes with 53 million points 3.99 times as fast as one."},
    "multi_machine": {
     "status": "works today",
     "test": "golden_computers: bl_single, chains_common, adaptive, bssn, spectral, xcts_bh",
@@ -101,7 +101,7 @@
    },
    "cluster": {
     "status": "works today",
-    "test": "checkpoint_resume_matches_straight_run, duplicates_are_identical_and_a_perturbed_output_differs",
+    "test": "stop_and_resume_equals_a_straight_run, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
    "multi_gpu": {"status": "works today", "test": "fx_vacuum", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card."},
@@ -121,12 +121,12 @@
    },
    "gpu_nvidia": {
     "status": "works today",
-    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu, gpu_equals_processor",
+    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu",
     "note": "Same results as the processor."
    },
    "gpu_amd": {
     "status": "works today",
-    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu, gpu_equals_processor",
+    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu",
     "note": "On a Radeon RX 9070 XT, December 2026. Same results as the processor."
    },
    "out_of_core": {
@@ -336,7 +336,7 @@
     "status": "planned",
     "version": "after 1.0",
     "item": "G1",
-    "note": "Same results; how much time a network costs is measured."
+    "note": "Planned: check that the results are the same, and measure what the network costs."
    }
   },
   {
@@ -525,7 +525,7 @@
    "threads": {
     "status": "works today",
     "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, the_solution_is_the_same_on_any_number_of_threads",
-    "note": "From 0.14 on, the general solver (XCTS) also gives the same bits on any number of threads.",
+    "note": "The general solver (XCTS) also gives the same bits on any number of threads.",
     "partly": true
    },
    "gpu_nvidia": {

@@ -17,6 +17,22 @@ fn the_text_of_a_star() {
     assert_eq!(i.observers, ["kind = \"fluid\", name = \"fluid\", every = 0.25", "kind = \"tracers\", name = \"tracers\", every = 0.5, count = 4, rho_min = the default (100 rho_atm by rest mass, none on a lattice), integrate_every_steps = 1, unbound = \"bernoulli\""], "{:?}", i.observers);
 }
 
+/// A checkpoint that was written before `[boundary] fall_off` existed goes on with its default and with no other value.
+#[test]
+fn a_checkpoint_without_the_fall_off_goes_on_with_the_default() {
+    let now = id(STAR);
+    let mut old = now.clone();
+    old.settings.retain(|(k, _)| k != "[boundary] fall_off");
+    assert_eq!(old.settings.len() + 1, now.settings.len());
+    now.may_resume(&old, "a.ckpt").unwrap();
+    assert!(now.same_run(&old) && old.same_run(&now));
+    let other = id(&with("boundary", "fall_off = 3.0"));
+    let e = other.may_resume(&old, "a.ckpt").unwrap_err();
+    assert!(e.contains("[boundary] fall_off was not there and is 3.0"), "{e}");
+    other.may_branch(&old).unwrap();
+    assert!(!other.same_run(&old));
+}
+
 /// `STAR` with `lines` in its table `[at]`.
 fn with(at: &str, lines: &str) -> String {
     let head = format!("[{at}]\n");
@@ -40,6 +56,7 @@ fn what_a_run_may_go_on_from() {
         (with("evolution", "impose_algebraic_constraints = true"), "[evolution] impose_algebraic_constraints"),
         (with("evolution", "dissipation_weight = \"sqrt_chi\""), "[evolution] dissipation_weight"),
         (with("boundary", "kind = \"sommerfeld\""), "[boundary] kind"),
+        (with("boundary", "fall_off = 3.0"), "[boundary] fall_off"),
         (with("fluid", "riemann = \"hllc\""), "[fluid] riemann"),
         (with("fluid", "excision_lapse = 0.3"), "[fluid] excision_lapse"),
         (with("fluid.atmosphere", "threshold = 10.0"), "[fluid.atmosphere] threshold"),

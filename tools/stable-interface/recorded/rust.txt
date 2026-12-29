@@ -358,6 +358,7 @@ roemer-core: field  roemer_core::run::runfile::EvolutionSpec.join_order: JoinOrd
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.keep_last_checkpoint: bool
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.mhd: Option<MhdSpec>
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.outer_edge: OuterEdge
+roemer-core: field  roemer_core::run::runfile::EvolutionSpec.outer_edge_fall_off: f64
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.prolongation: Prolongation
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.t_end: f64
 roemer-core: field  roemer_core::run::runfile::FukaSpec.eos: Option<EosSpec>

@@ -9,6 +9,9 @@ levels = 3
 [grid.follow]
 body = 1
 first_level = 2
+[boundary]
+kind = "interior_rate"
+fall_off = 3.0
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]

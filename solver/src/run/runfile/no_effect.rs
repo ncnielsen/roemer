@@ -81,6 +81,8 @@ mod tests {
             (&undamped, "evolution", "ricci_gamma = \"from_metric\"\ndissipation_weight = \"sqrt_chi\"", "[evolution] dissipation_weight"),
             (&cowling, "", "[boundary]\nkind = \"sommerfeld\"", "[boundary] kind"),
             (&cowling, "", "[boundary]\nkind = \"interior_rate\"", "[boundary] kind"),
+            (&cowling, "", "[boundary]\nfall_off = 3.0", "[boundary] fall_off"),
+            (HOLE, "", "[boundary]\nkind = \"sommerfeld\"\nfall_off = 3.0", "[boundary] fall_off"),
             (one_level, "evolution", "join_order = 6", "[evolution] join_order"),
             (one_level, "evolution", "join_order = 4", "[evolution] join_order"),
             (STAR, "", "[fluid]\nprolongation = \"mc\"", "[fluid] prolongation"),
@@ -120,6 +122,8 @@ mod tests {
             (&refined, "evolution", "ricci_gamma = \"from_metric\"\ndissipation_weight = \"sqrt_chi\""),
             (HOLE, "", "[boundary]\nkind = \"sommerfeld\""),
             (HOLE, "", "[boundary]\nkind = \"interior_rate\""),
+            (HOLE, "", "[boundary]\nfall_off = 3.0"),
+            (STAR, "", "[boundary]\nkind = \"interior_rate\"\nfall_off = 3.0"),
             (HOLE, "evolution", "join_order = 6"),
             (&refined, "evolution", "join_order = 4"),
             (STAR, "", "[boundary]\nkind = \"sommerfeld\""),
@@ -155,6 +159,10 @@ mod tests {
             rf.evolution.outer_edge = crate::spacetime::z4c_grid::OuterEdge::Sommerfeld;
             let e = crate::run::runner::validate(&rf).unwrap_err().to_string();
             assert!(e.contains("[boundary] kind = \"sommerfeld\"") && e.contains(why), "{e}");
+            rf.evolution.outer_edge = Default::default();
+            rf.evolution.outer_edge_fall_off = 3.0;
+            let e = crate::run::runner::validate(&rf).unwrap_err().to_string();
+            assert!(e.contains("[boundary] fall_off"), "{e}");
         }
     }
 }

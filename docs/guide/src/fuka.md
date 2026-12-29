@@ -175,7 +175,7 @@ position = [-15.2, 0.0, 0.0]
 position = [15.2, 0.0, 0.0]
 [gauge]
 initial = "from_data"      # the default: lapse and shift from the data set; "one" or "pre_collapsed": that lapse, zero shift
-eta = 0.25                 # η·Δt ≤ 2 on the coarsest level (roemer check refuses the default 2 at this spacing)
+eta = 0.25                 # η·Δt ≤ 2 on the coarsest level (roemer check refuses 2 at this spacing)
 [fluid.atmosphere]
 rho_atm = 1e-11
 [fluid.eos]
@@ -218,7 +218,8 @@ about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the 
 values made from known solutions, on the processor and on an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card: for 98 times
 the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
 ([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). In runs four times as long the errors of the constraints rise again, on two grids; the reason is not known. Spacings near 0.006 are not tested.
-Read the horizon on a `level` whose box reaches at least 1.5 times as far as the horizon: the search starts from a sphere larger than the horizon and finds nothing if that does not fit.
+Read the horizon on a `level` whose box reaches at least [twice the horizon's radius](black-holes.md#apparent-horizons): the search starts from a sphere larger than the horizon and finds nothing if that does not fit. The horizon of this hole may reach a radius
+of about 0.8 (0.8 of its mass), so the file below reads it on level 7. The boxes of levels 8 and 9 do not reach twice as far, and `roemer check` warns if the horizon is read there.
 
 ```toml
 format = 4
@@ -247,6 +248,7 @@ kappa1 = 0.02
 kind = "horizon"
 every = 1.0
 r0 = 0.45                  # the search starts at 1.3 times this
+level = 7                  # spacing 0.096; its box reaches to 3.072
 ```
 
 ```sh

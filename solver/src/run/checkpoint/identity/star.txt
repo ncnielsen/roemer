@@ -11,6 +11,7 @@ system = "fluid"
 [initial_data] pressure_factor = 1.0
 [initial_data] radial_velocity = 0.0
 [boundary] kind = "interior_rate"
+[boundary] fall_off = 1.0
 [gauge] lapse = "1+log"
 [gauge] shift = "gamma_driver"
 [gauge] eta = 2.0

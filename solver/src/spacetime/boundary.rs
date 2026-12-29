@@ -55,7 +55,7 @@ pub struct RadiativeField {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum OuterEdge {
     /// The Sommerfeld condition plus what the rate of change at the nearest interior point has besides it, times r_int/r
-    /// ([`sommerfeld_rhs_newrad`] with power 1; the default).
+    /// ([`sommerfeld_rhs_newrad`] with power 1, or the run file's `[boundary] fall_off`; the default).
     #[default]
     InteriorRate,
     /// The Sommerfeld condition alone ([`sommerfeld_rhs`]).

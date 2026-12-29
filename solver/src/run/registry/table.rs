@@ -75,15 +75,23 @@ const ADAPTIVE: &[KeySpec] = &[
 ];
 
 /// The conditions at the outer edge ("sommerfeld" and "fixed" also of the other formulations, in rows of their own).
-pub(crate) const BOUNDARY: &[KeySpec] = &[k(
-    "kind",
-    Text,
-    "the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous",
-)
-.or_word("interior_rate")
-.words(&["interior_rate", "sommerfeld", "periodic", "flrw"])
-.must(When::System(&["cosmology"]))
-.idle(&[FROZEN_SPACETIME])];
+pub(crate) const BOUNDARY: &[KeySpec] = &[
+    k(
+        "kind",
+        Text,
+        "the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous",
+    )
+    .or_word("interior_rate")
+    .words(&["interior_rate", "sommerfeld", "periodic", "flrw"])
+    .must(When::System(&["cosmology"]))
+    .idle(&[FROZEN_SPACETIME]),
+    k("fall_off", Number, "the interior's rate of change is taken times (r_i/r) to this power, r_i being the distance of the nearest point inside from the centre; 3 is exact for a field at rest that falls off as 1/r²")
+        .or(1.0)
+        .from(0.0)
+        .to(10.0)
+        .needs(&[need(When::Is("boundary.kind", &["interior_rate"]), "acts with kind = \"interior_rate\" only: leave it out")])
+        .idle(&[FROZEN_SPACETIME]),
+];
 
 pub(crate) const GAUGE: &[KeySpec] = &[
     k("lapse", Text, "the slicing condition").or_word("1+log").words(&["1+log", "harmonic", "frozen"]).idle(&[FROZEN_SPACETIME, NOT_A_UNIVERSE]),

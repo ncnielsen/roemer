@@ -129,7 +129,7 @@ kappa1 = 0.02
 initial = "from_data"   # lapse and shift from the data set (the default); "one" or "pre_collapsed": that lapse, zero shift
 eta = 2.0
 [fluid.atmosphere]
-rho_atm = 1e-11        # the atmosphere's density
+rho_atm = 1e-10        # the atmosphere's density
 [fluid.eos]
 kind = "from_data"     # the stars' own polytrope
 [[observe]]
@@ -281,7 +281,7 @@ What to check in your own run:
   rest mass falls at the stars' surfaces at such coarse spacing. A merger needs refined boxes that follow the stars
   (above).
 
-**Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
+**Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more: the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
 D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`reset_below`,
 `cold_below` in `[fluid.atmosphere]`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.

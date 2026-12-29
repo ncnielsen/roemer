@@ -275,6 +275,9 @@ By hand:
 
 ## For every version
 
+- **The website (D156).** Before step 9: `./deploy.sh --dry-run` against the new version, the guide's run files and commands tried with it, the build's list of ageing sentences read. For a larger release also a review of the whole website and guide by a reader who did not write them; it starts when the
+  release's texts are ready, and its High findings are corrected before the release. After step 12: the live pages.
+
 **The Python package is imported and its tests run together with the processor suite,** on the same commit:
 
 ```sh

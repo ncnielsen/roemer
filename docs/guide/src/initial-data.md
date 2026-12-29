@@ -100,7 +100,7 @@ eta = 2.0
 Instead of black holes, a star, with `system = "fluid"`:
 
 ```toml
-[initial_data.star]      # a TOV star at the centre, the matter source; one level, evolved like kind = "tov"
+[[initial_data.star]]    # a TOV star at the centre, the matter source; one level, evolved like kind = "tov"
 k = 100.0
 rho_c = 1.28e-3
 

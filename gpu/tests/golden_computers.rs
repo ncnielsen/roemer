@@ -24,10 +24,10 @@ use std::time::{Duration, Instant};
 
 /// A golden case; or `tabulated`, a star with a table; or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
 /// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
-/// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_join`:
+/// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_cubed`: with the interior's rate falling off as 1/r³ there; with `_join`:
 /// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from_metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt_chi\"\n"), ("_edge", "[boundary]\nkind = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from_metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt_chi\"\n"), ("_edge", "[boundary]\nkind = \"sommerfeld\"\n"), ("_cubed", "[boundary]\nfall_off = 3.0\nkind = \"interior_rate\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
     let wide = name.contains("_wide");
     let (mut name, mut keys) = (name, String::new());
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
@@ -278,6 +278,12 @@ fn the_dissipation_is_weighted_on_both() {
 #[test]
 fn the_outer_edge_is_the_run_files_on_both() {
     acts_on_both("moving_edge");
+}
+
+/// Both use the same power of the fall-off.
+#[test]
+fn the_fall_off_is_the_run_files_on_both() {
+    acts_on_both("moving_cubed");
 }
 
 /// The second computer learns the order of the joins with the boxes (`[evolution] join_order`).

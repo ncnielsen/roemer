@@ -1,0 +1,24 @@
+t/L, largest: any field, trace of h over 3, trace of A over 3, any field without the two traces
+   0.0 1.243e+00 1.110e-16 1.110e-16 1.243e+00
+  10.0 2.109e+01 3.232e-12 5.835e-14 2.109e+01
+  20.0 3.563e+01 1.340e-11 1.475e-13 3.563e+01
+  30.0 5.694e+01 3.525e-11 2.482e-13 5.694e+01
+  40.0 1.110e+02 6.820e-11 3.467e-13 1.110e+02
+  50.0 1.938e+02 1.125e-10 4.469e-13 1.938e+02
+  60.0 3.150e+02 1.673e-10 5.400e-13 3.150e+02
+  70.0 4.885e+02 2.337e-10 6.514e-13 4.885e+02
+  80.0 7.326e+02 3.106e-10 7.293e-13 7.326e+02
+  90.0 1.071e+03 3.977e-10 8.372e-13 1.071e+03
+ 100.0 1.535e+03 4.944e-10 9.771e-13 1.535e+03
+h11 1.535e+03 at (1, 9, 2) mean of the field +4.94e+00
+h22 1.203e+03 at (7, 2, 9) mean of the field -5.76e+00
+h00 1.180e+03 at (2, 9, 0) mean of the field +8.18e-01
+h01 6.073e+02 at (0, 9, 2) mean of the field +4.97e+00
+h12 4.888e+02 at (4, 9, 0) mean of the field +7.78e-02
+h02 4.280e+02 at (9, 4, 0) mean of the field -2.67e+00
+phi 1.238e+02 at (2, 1, 9) mean of the field +2.19e+00
+a 4.232e+01 at (9, 2, 3) mean of the field -1.91e+00
+points on 0 faces: rms 9.292e+01
+points on 1 faces: rms 1.025e+02
+points on 2 faces: rms 6.824e+01
+points on 3 faces: rms 5.085e+00

@@ -204,7 +204,7 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     // (a periodic box is one level; the cosmological system lays out its own grid)
     match g.periodic {
         true => r.levels[0][0].grid.set_centred(),
-        false => r.levels[0][0].grid.set_radpower(rf.evolution.outer_edge.radpower()),
+        false => r.levels[0][0].grid.set_radpower(rf.evolution.radpower()),
     }
     Ok(r)
 }
@@ -912,6 +912,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if rf.evolution.outer_edge == crate::spacetime::z4c_grid::OuterEdge::Sommerfeld {
         s += "; the Sommerfeld condition alone at the outer edge ([boundary] kind = \"sommerfeld\")";
+    }
+    if rf.evolution.outer_edge_fall_off != 1.0 {
+        s += &format!("; the interior's rate at the outer edge falls off with the power {} ([boundary] fall_off)", rf.evolution.outer_edge_fall_off);
     }
     if rf.evolution.join_order != Default::default() {
         s += &format!("; finer boxes filled from their parents with {} points per axis (join_order = {})", rf.evolution.join_order.points(), rf.evolution.join_order.points());

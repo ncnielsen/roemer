@@ -282,7 +282,7 @@ down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
 
 ```toml
 [fluid.atmosphere]
-rho_atm = 1e-10              # the floor density (default 1e-10)
+rho_atm = 1e-10              # the floor density (required)
 threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
 reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
 cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
@@ -369,8 +369,8 @@ ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer 
 loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
 
 **What it does on a large grid.** The coarse benchmark file of `verification/neutron-star-merger` (seven levels, finest
-spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the default floor and at two lower ones, all
-with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
+spacing 0.375, outer boundary at 1056), on the processor to t = 12, at `rho_atm = 1e-10` and at two lower floors, all
+with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with η = 2 that
 file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
 files are checked for. The reproduction's README has the details and the choice η = 0.25.)
 
@@ -382,7 +382,7 @@ files are checked for. The reproduction's README has the details and the choice 
 | ρ_max at t = 12 | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ |
 | Hamiltonian constraint at t = 12 (rms, common region) | 7.75 × 10⁻⁵ | 7.74 × 10⁻⁵ | 7.74 × 10⁻⁵ |
 
-At the default floor the atmosphere holds almost a third as much rest mass as the stars; at either lower one it holds
+At `rho_atm = 1e-10` the atmosphere holds almost a third as much rest mass as the stars; at either lower one it holds
 a millionth of a solar mass, and the stars themselves evolve the same way (ρ_max equal to six digits, the
 constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files use; the
 profile is there for when you want a higher floor near the stars and a negligible one far out.
@@ -440,10 +440,10 @@ rest mass 1.506, as published.
 
 The fluid is compared with Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
 tested from a one-dimensional shock tube up to a star coupled to Z4c. Not every comparison passes. The shock tube and
-the collapse of an unstable star meet their marks. Three comparisons fail: the central density of a star at rest
+the collapse of an unstable star meet their criteria. Three comparisons fail: the central density of a star at rest
 coupled to Einstein's equations (Font et al.), the migration of an unstable star (Font et al.; Thierfelder et al. 2011)
 and a binary neutron-star merger (Cook et al.: merger time, frequency and convergence; the amplitude is inside its
-mark). A published merger with magnetic fields and neutrinos fails too. All numbers and marks:
+criterion). A published merger with magnetic fields and neutrinos fails too. All numbers and criteria:
 [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). What you can check in your own run:
 
 **Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
@@ -616,12 +616,12 @@ of the step, the cell becomes atmosphere and that matter is gone. What counts is
 
 | Settings | `threshold` × `rho_atm` | Rest mass lost |
 |---|---|---|
-| the defaults (MC, `rho_atm = 1e-10`, `threshold = 100`) | 10⁻⁸ | 0.01 % |
+| MC, `rho_atm = 1e-10`, `threshold = 100` | 10⁻⁸ | 0.01 % |
 | WENO-Z | 10⁻⁸ | 0.1 % |
 | `rho_atm = 1e-8` | 10⁻⁶ | 1.5 to 2.6 % on one level, 6.4 % on two |
 
-A finer grid did not help: at spacing 0.375 the losses with the default `rho_atm` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
-An unstable star that throws off matter lost 7.7 % by t = 900 with the defaults at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
+A finer grid did not help: at spacing 0.375 the losses with `rho_atm = 1e-10` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
+An unstable star that throws off matter lost 7.7 % by t = 900 with the settings of the first row at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
 
 **No warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
 
@@ -651,8 +651,8 @@ without them.
 Where to find them: the series `fluid_interventions` (one row at each output of the first `fluid` observer, the
 interval since the row before; see [Output reference](outputs.md)), a line in the log the first time each path acts
 ("first cold recovery where the lapse is below 0.2 …"), and at the end of the run a summary in the log and in the
-output's attribute `fluid_interventions`. Checkpoints keep the counters (the output's attribute
-`fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
+output's attribute `fluid_interventions`. Checkpoints keep the counters (section
+`fluid.budget`), so a resumed run writes the rows of one run straight through.
 
 **Keeping the rest mass of failed surface recoveries.** A small CPU analogue of the merger
 benchmark (`verification/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
@@ -857,14 +857,11 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 1.7 kB coupled to Z4c
-(the spacetime and the parent's states for the boundary points, then the fluid on the cells with its metric, states
-and flux registers, and the arrays that the boxes share) and 0.8 kB with the spacetime
-fixed. On a 24 GB card that's around 13 million points coupled, for example two stars with chains of 121³ boxes on
-three levels below a 129³ root.
-The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 1.2 kB
-per cell with its registers and work arrays); `roemer check` counts each of them, the table and the driver's
-context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = true`) shares more
+`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the parent's states for the boundary points,
+the fluid on the cells with its metric, states and flux registers, the arrays that the boxes share, the table and the driver's context, and
+what a magnetic field, a table's Y_e and temperature and M1 neutrinos add.
+[How much memory a run needs](gpu.md#how-much-memory-a-run-needs) has examples. **Look at the memory after the merger too:** two stars with chains of 121³ boxes on
+three levels below a 129³ root start in 19.89 GB, on a 24 GB card, but can need up to 135.05 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
 of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
@@ -996,8 +993,8 @@ The example `tov_oscillation_gpu` runs the oscillating star with the same argume
 cargo run --release -p roemer-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
 ```
 
-On an RTX 4090 a step of the coupled star at n = 49 takes 10.7 ms, about 40 times faster than eight
-processor threads; with the spacetime fixed, it takes 3.0 ms. Under the hood, the coupling uses the matter
+On an RTX 4090 a step of the coupled star at n = 49 took 10.7 ms, about 40 times as fast as on the eight threads of a
+laptop's processor; with the spacetime fixed, it took 3.0 ms (measured in December 2026 with a development version of 0.4). Under the hood, the coupling uses the matter
 interface of the Z4c kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU
 state before every right-hand side.
 

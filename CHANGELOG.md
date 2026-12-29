@@ -35,6 +35,12 @@ All notable changes are recorded here. The format follows
 - The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
   about an hour longer.
 
+### Added
+- **The outer edge has a second number to choose: `[boundary] fall_off`.** With `kind = "interior_rate"` the interior's rate of change is taken times (r_inside/r) to this power at the edge. The default is 1, as it was, and changes no value of any run.
+  With 3 the edge no longer pushes a field at rest that falls off as 1/r², as the ones around a star and a hole do: for a star with its edge at 21 to 22 the false rate of χ at the edge is 13 to 15 times smaller. It works on the processor and on cards, for everything that has this edge.
+  How long runs fare with it has not been measured, so it is off unless a run file asks for it.
+  Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
+
 ## [0.17.0] — 2026-12-28
 
 **The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and
