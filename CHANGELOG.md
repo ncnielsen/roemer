@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ## [0.17.1] — 2026-12-29
 
+**Named worldtubes, and clearer warnings.** `roemer cce`, which carries a run's gravitational waves out to infinity, finds every worldtube of a run, also those with names of their own.
+`roemer check` and the log warn when boxes cannot follow Proca stars, and say that a universe's kept checkpoint cannot be continued. No run computes anything different.
+
 ### Fixed
 - **`roemer cce` finds worldtubes whose observers have names of their own.** It looked only for series called `cce_worldtube` or `cce_worldtube_N` and said of others that the file had no worldtube, although two worldtubes in one run must have names. It now goes by the
   recorded radius: a single worldtube is taken, `--radius` picks one of several, and the list names them all. In 0.17.0, give the name with `--series`. No value changes.
