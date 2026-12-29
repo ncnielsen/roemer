@@ -274,7 +274,7 @@ fn leakage_with_ram_expansion() {
     }
     let dir = scratch("leakage_table");
     let text = hot_star(&write_table(&dir), "scheme = \"leakage\"", "");
-    let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: true, leakage: true, m1: false };
+    let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: true, leakage: true, m1: false, fourth: false };
     let (bytes, shared) = fluid_bytes(&vec![vec![(17, 0)], vec![(17, 0)]], &ph);
     // (two boxes as large as each other need no less on the card when they live in host memory, so a budget below what
     // the plan needs; it then runs with the least it can)

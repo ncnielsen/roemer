@@ -659,12 +659,12 @@ __device__ __forceinline__ void fl_positivity(double gamma, double gright, const
     }
 }
 
-// Valencia::face_flux_ye: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
+// Valencia::face_flux_ye: the flux through the face between cells s[2] and s[3] (the face's metric mf, their conserved
 // variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx. With a table, `ys` and `ts`
 // the six cells' Y_e and ln T (else NULL): both reconstructed in the density's place
 // (fluid_scheme::reconstruct_scalar), each side's state carrying its own (q[5], q[6]), and *fy = F_D · Y_e of the
 // upwind side. Returns 1 when the flux was zeroed (not finite; Valencia::face_flux_zeroed; *fy then 0), else 0.
-__device__ __forceinline__ int fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
+__device__ __forceinline__ int fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mf, const double* const* s,
                                             const double* ys, const double* ts, const double* ub, const double* uc, int ax, double lambda, double* out, double* fy) {
     double l[7], r[7];
     fl_reconstruct(rec, s, ax, l, r);
@@ -686,8 +686,6 @@ __device__ __forceinline__ int fl_face_flux(double gamma, int rec, int riemann, 
         tl = sl[0];
         tr = sr[0];
     }
-    double mf[MSZ];
-    fl_mean(mb, mcell, mf);
     bool lin = rec == REC_MC;
     bool lok = l[0] > 0.0 && l[4] > 0.0 && (lin || fl_subluminal(mf, l));
     bool rok = r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r));
@@ -811,7 +809,9 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
                 }
                 const double* s[6];
                 for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, 0, 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi], 0);
+                double mf[MSZ];
+                fl_mean(met + idx[2] * MSZ, met + idx[3] * MSZ, mf);
+                fl_face_flux(gamma, rec, riemann, pp, mf, s, 0, 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi], 0);
             }
             for (int v = 0; v < 5; v++) out[v] -= (face[1][v] - face[0][v]) / h;
         }

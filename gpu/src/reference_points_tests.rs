@@ -195,7 +195,7 @@ fn reference_points_of_the_fluid_kernels() {
         return;
     }
     let gpu = Gpu::new().unwrap();
-    let source = crate::fluid_tree::tree_source(true) + POINT_KERNEL;
+    let source = crate::fluid_tree::tree_source(true, Default::default()) + POINT_KERNEL;
     let names = ["reference_point", "fluid_stress", "mh_face_fields", "mh_cell_fields", "mh_faces", "mh_rhs", "mh_gauge", "mh_emf", "mh_phi"];
     let k = gpu.load_named(&source, &names).unwrap();
     let up = |v: &[f64]| gpu.stream.clone_htod(v).unwrap();

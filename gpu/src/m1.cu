@@ -679,7 +679,7 @@ extern "C" __global__ void m1_closures(const double* __restrict__ rad, const dou
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
-    if (!FC_NEAR(c, 1)) return;
+    if (!FC_NEAR(c, FC_STRESS_REACH)) return;
     const double* m = met + p * MSZ;
     double fr[8];
     m1_frame(m, q + p * 5 + 1, fr);
@@ -885,7 +885,7 @@ extern "C" __global__ void m1_stress_add(const double* __restrict__ rad, const d
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
-    if (!FC_NEAR(c, 1)) return;
+    if (!FC_NEAR(c, FC_STRESS_REACH)) return;
     const double* m = met + p * MSZ;
     double fr[8], o[11];
     m1_frame(m, q + p * 5 + 1, fr);

@@ -949,7 +949,7 @@ r_out = 4.0
 kind = \"gpu\"
 ");
         assert!(on_gpu.contains("[device]\nkind = \"gpu\""), "{on_gpu}");
-        let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
+        let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true, fourth: false };
         let (bytes, shared) = fluid_bytes(&vec![vec![(41, 0)], vec![(21, 0), (21, 0)]], &ph);
         // every box in host memory, and a mixed plan if this small layout has one (the chain boxes on the card)
         let least = roemer_core::run::residency::least_budget(&bytes, shared);
@@ -1163,7 +1163,7 @@ r_out = 4.0
             let dir = base.join(format!("{k}"));
             let o = compare_runs(text, &dir, &["fluid", "constraints"], &[], Some(1));
             // every box in host memory
-            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("[fluid.magnetic]"), table: text.contains("tabulated"), leakage: false, m1: false };
+            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("[fluid.magnetic]"), table: text.contains("tabulated"), leakage: false, m1: false, fourth: text.contains("fourth_order") };
             let (bytes, shared) = fluid_bytes(&vec![vec![(25, 0)]; 3], &ph);
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
             let on_gpu = format!("{text}
@@ -2272,6 +2272,19 @@ fn gpu_magnetised_run_file_matches_cpu() {
         m.last().unwrap()[1],
         m.iter().fold(0.0f64, |a, r| a.max(r[2]))
     );
+    std::fs::remove_dir_all(&base).ok();
+}
+
+/// GR24's run with the coupling of points and cells to fourth order.
+#[test]
+fn gpu_magnetised_run_file_with_the_coupling_to_fourth_order_matches_cpu() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_fourth_{}", std::process::id()));
+    let text = MAGNETISED_RUN.replace("[fluid.eos]", "[fluid]\ncoupling = \"fourth_order\"\n[fluid.eos]");
+    run_file_tests::compare_runs(&text, &base, &["fluid", "constraints", "magnetic"], &[], Some(3));
     std::fs::remove_dir_all(&base).ok();
 }
 
