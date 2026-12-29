@@ -13,6 +13,13 @@ All notable changes are recorded here. The format follows
   No value differs from one card's; tested in emulation. The guide: [Fluids](docs/guide/src/fluids.md), "Several cards".
 - **The metric in the fluid's cells to fourth order**, for stars on refined levels: `[fluid] coupling = "fourth_order"`. The metric of cells and faces, and the stress-energy given back to the grid's points, come by cubics and not by means of the nearest neighbours. It is off unless a run file asks for it,
   and every other run keeps its values to the last bit. Processor, one card, several cards and two computers give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
+- **The outer edge has a second number to choose: `[boundary] fall_off`.** With `kind = "interior_rate"` the interior's rate of change is taken times (r_inside/r) to this power at the edge. The default is 1, as it was, and changes no value of any run.
+  With 3 the edge no longer pushes a field at rest that falls off as 1/r², as the ones around a star and a hole do: for a star with its edge at 21 to 22 the false rate of χ at the edge is 13 to 15 times smaller. It works on the processor and on cards, for everything that has this edge.
+  In the tests of 0.18 a hole at rest with a near edge had errors at its horizon 17 to 213 times smaller than with the default, and an orbiting pair kept its waves; a star missed one criterion, so it is off unless a run file asks for it ([results](verification/outer-edge/README.md)).
+  Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
+- **Five more warnings of limits that our own runs have shown,** from `roemer check` and in the log at the start of a run: a black hole at rest away from the middle of the grid, when light reaches the outer edge during the run; an atmosphere whose `threshold` × `rho_atm` is so
+  dense that a star loses more than 1 % of its rest mass; neutrino leakage with a finest spacing of 0.15 or more; a universe with strong density waves on a grid too coarse for their gravitational waves; and `[boundary] kind = "sommerfeld"` for a black hole at rest in the generalized harmonic
+  formulation. Each says the number that was measured and what to do. Nothing is refused, and no value changes. Which other known limits a run file shows, and which it cannot, is in [a list](context_ai_assisted_development/08_documentation/check_warnings_0.18.md).
 
 ### Changed
 - **NVIDIA cards: a clear message when NVRTC, the compiler library, is newer than the driver.** The driver refuses its programs then; the message says so and names what to change.
@@ -40,15 +47,6 @@ All notable changes are recorded here. The format follows
   2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
 - The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
   about an hour longer.
-
-### Added
-- **The outer edge has a second number to choose: `[boundary] fall_off`.** With `kind = "interior_rate"` the interior's rate of change is taken times (r_inside/r) to this power at the edge. The default is 1, as it was, and changes no value of any run.
-  With 3 the edge no longer pushes a field at rest that falls off as 1/r², as the ones around a star and a hole do: for a star with its edge at 21 to 22 the false rate of χ at the edge is 13 to 15 times smaller. It works on the processor and on cards, for everything that has this edge.
-  How long runs fare with it has not been measured, so it is off unless a run file asks for it.
-  Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
-- **Five more warnings of limits that our own runs have shown,** from `roemer check` and in the log at the start of a run: a black hole at rest away from the middle of the grid, when light reaches the outer edge during the run; an atmosphere whose `threshold` × `rho_atm` is so
-  dense that a star loses more than 1 % of its rest mass; neutrino leakage with a finest spacing of 0.15 or more; a universe with strong density waves on a grid too coarse for their gravitational waves; and `[boundary] kind = "sommerfeld"` for a black hole at rest in the generalized harmonic
-  formulation. Each says the number that was measured and what to do. Nothing is refused, and no value changes. Which other known limits a run file shows, and which it cannot, is in [a list](context_ai_assisted_development/08_documentation/check_warnings_0.18.md).
 
 ## [0.17.1] — 2026-12-29
 
