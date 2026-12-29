@@ -38,7 +38,7 @@ attribute `<series>_rings` of the output says how many there were.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1
-binary (outer boundary at 80 M), record two radii (two observers), 30 and 50 M on levels 0–1, to check that the result does not depend on the choice, and take the waveform from the outer one.
+binary (outer boundary at 80 M), record two radii (two observers, each with a `name`), 30 and 50 M on levels 0–1, to check that the result does not depend on the choice, and take the waveform from the outer one.
 **r = 30 is too near for a strain good to 10⁻³:** there finer settings of `roemer cce` change the strain by 2 % of its largest value, at r = 50 by 0.14 % (R1 at M/32, l = 2 to 4; [the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
 
 ## Running the extraction
@@ -51,7 +51,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 
 | Option | Meaning |
 |---|---|
-| `--series` | The observer's series: `cce_worldtube`, or `cce_worldtube_N` when the run has several observers (N = the observer's place in the run file). Without it the file's single worldtube series is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
+| `--series` | The observer's series: its `name`, or `cce_worldtube` for an observer without one. A worldtube with a `name` of your own has to be given here, for `roemer cce` finds by itself only series called `cce_worldtube` or `cce_worldtube_N` (N a number): a single one is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
 | `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given (and, without `--series`, it picks the series recorded at that radius) |
 | `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max; default 24). Keep it above the record's l_max: a record of l_max 16 evolved at l_max 16 drifts in the even-l, m = 0 strain (see "Resolution" below) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
@@ -59,7 +59,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 | `--t-start`, `--t-end` | The retarded times evolved (default: the whole record). The evolution starts at the first recorded sample at or after `--t-start`, and the first hypersurface is set there as it is at the record's start; a later start lets the Cauchy run's junk radiation and the gauge's first adjustment pass the worldtube first (see the transient under "First hypersurface") |
 | `--l-out` | Modes written, 2 ≤ l ≤ l_out |
 | `--mass` | The mass that sets the unit of the memory report's window ([−50, +80] M about the news peak; default 1) |
-| `--out` | Output file (default `RUN_cce.h5`, or `RUN_cce_N.h5` for the series `cce_worldtube_N`) |
+| `--out` | Output file (default `RUN_cce.h5`; `RUN_cce_N.h5` for the series `cce_worldtube_N`, and `RUN_NAME.h5` for another name) |
 
 The output has four series, `strain`, `news`, `psi4` and `memory` (the energy-flux memory J_E, below), each with the
 column `u` (the asymptotically inertial retarded time) and `l{l}m{m}_re`, `l{l}m{m}_im` for every mode, and the
@@ -114,7 +114,7 @@ The numbers: [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob
 
 The memory is compared with SXS:BBH_ExtCCE:0001 on one binary. It passed at the worldtube r = 30, on the second
 judgement; at r = 50 the energy-flux
-memory misses its pass mark narrowly (see
+memory misses its criterion narrowly (see
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Compared are the growth of h₂₀
 across merger and ringdown, the energy-flux balance law and the energy-flux memory; not the absolute value, nor the
 ordinary and the spin memory. Keep the default `l_max` (24): at
@@ -161,7 +161,7 @@ arXiv:2110.08635):
   Bondi-like gauge, and gives h, N and Ψ₄ in simple closed forms.
 - **The hierarchy**: β, Q, U, W, H are integrated along each ray from the worldtube to null infinity at every step;
   only J is evolved in time (∂_u J = H).
-- **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 1
+- **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 2
   points), angular derivatives spectrally (ð, ð̄ as multipliers on the modes), the compactified radius
   y = 1 − 2R/r on Legendre–Gauss–Lobatto points, the radial equations by collocation, the classical Runge–Kutta
   scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H and from J, an exponential filter on the
@@ -193,7 +193,7 @@ Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
 with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
 From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
-Both programs use the same method, so this says nothing about the method. Results and pass marks:
+Both programs use the same method, so this says nothing about the method. Results and criteria:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p roemer-core cce::`).
 

@@ -108,10 +108,8 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
-**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself
-(`roemer check` and the run's log warn of it): in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
-and with 5.7 or fewer they run away. Take more for long runs. The cure is more cells, not less dissipation; more dissipation makes it worse. Look at the `track` of a hole that should be at rest
-([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
+**Resolution.** Give each hole at least 10 cells of the finest spacing per mass, and more for long runs: a hole with fewer can start to move by itself
+([Resolution of a black hole](#resolution-of-a-black-hole), and [the measured drifts](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
 dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = 2.6666666666666665` (8/3) weights it by the
@@ -177,8 +175,9 @@ for _ in 0..400 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
-faster than eight processor threads on an RTX 4090.
+`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor. For two holes on
+four levels of 65³ points a coarse step took 0.58 s on an RTX 4090, 28.8 s on the eight threads of a laptop's processor and 24.0 s on 16 threads
+of the card's own computer (measured in December 2026 with a development version of 0.5).
 
 For several black holes, you'll want boxes around each one, and that's what
 `roemer_core::mesh::refinement_tree::RefinedTree` does: it holds several boxes per level.
@@ -265,7 +264,7 @@ start and of about 0.8 of its mass once the gauge has settled, so a hole with 10
 Mind the units if you compare with the literature: a common horizon exists for equal bare
 masses m only below a separation of 1.532 m, that is 0.766 for a total mass of 1. Near that separation
 the common horizon is deeply waisted. `horizon::find_common_horizon` starts
-from ellipsoids along the punctures' axis and finds it up to 0.76 (validated against the independent solver
+from ellipsoids along the punctures' axis and finds it up to 0.76 (compared with the independent solver
 at 0.5, 0.7 and 0.76).
 
 In an evolution, the run-file observer warm-starts each search from the last surface. In the head-on

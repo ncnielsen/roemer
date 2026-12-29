@@ -213,5 +213,5 @@ are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each o
 Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
 a_ref = H₀τ and the GPU kernels are those of p = ρ/3, so a ∝ t^{2/3} cannot be tested yet); branching from a
 checkpoint; the papers' other gauges (cosmic-time lapse, Gamma-driver shift) and the PBH
-abundance estimate. The peak structure at k/k⋆ = n/√3 and the suppression at A_ζ ≳ 10⁻² need the production
-resolution (256³ to 512³), on a GPU.
+abundance estimate. The peak structure at k/k⋆ = n/√3 and amplitudes A_ζ above 0.01 have not been
+compared with a paper; strong waves need a grid of 512³ points (see above).

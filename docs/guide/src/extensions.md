@@ -412,8 +412,8 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 # }
 ```
 
-`runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
-packages on PyPI.
+`runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so does the Python
+package.
 
 ### Errors of an extension
 
