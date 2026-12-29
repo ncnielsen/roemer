@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA L4, 23034 MiB, 595.112.13, 8.9, 2040 MHz, 72.00 W
+128
+model name	: AMD EPYC 7702 64-Core Processor
+Mem:             503          42          90           0         370         458

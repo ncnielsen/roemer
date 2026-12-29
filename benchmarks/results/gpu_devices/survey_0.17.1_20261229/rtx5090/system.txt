@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA GeForce RTX 5090, 32607 MiB, 595.112.13, 12.0, 3135 MHz, 575.00 W
+256
+model name	: AMD EPYC 9554 64-Core Processor
+Mem:             755          72         566           0         116         679

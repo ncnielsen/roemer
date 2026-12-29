@@ -1,0 +1,8 @@
+n = 65, 4 levels (1.1 M points), 5 coarse steps (8 finest steps each)
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GPU: 0.757 s per coarse step

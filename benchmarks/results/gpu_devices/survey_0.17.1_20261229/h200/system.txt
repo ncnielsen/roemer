@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA H200, 143771 MiB, 595.112.07, 9.0, 1980 MHz, 700.00 W
+224
+model name	: INTEL(R) XEON(R) PLATINUM 8570
+Mem:            2015         363         575          27        1075        1608

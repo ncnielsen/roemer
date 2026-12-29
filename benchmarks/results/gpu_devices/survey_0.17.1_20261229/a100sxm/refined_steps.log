@@ -1,0 +1,8 @@
+lib steps 5: GPU: 1.503 s per coarse step
+lib steps 20: GPU: 0.471 s per coarse step
+lib steps 5: GPU: 1.505 s per coarse step
+lib steps 20: GPU: 0.474 s per coarse step
+lib129 steps 5: GPU: 0.233 s per coarse step
+lib129 steps 20: GPU: 0.152 s per coarse step
+lib129 steps 5: GPU: 0.233 s per coarse step
+lib129 steps 20: GPU: 0.151 s per coarse step

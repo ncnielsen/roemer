@@ -1,0 +1,9 @@
+build start 5f164bdf98513702ae61ba0ff14c821f6619fdd8 2026-12-29 10:47:07
+build done 5f164bdf98513702ae61ba0ff14c821f6619fdd8 2026-12-29 10:50:07
+run start 5f164bdf98513702ae61ba0ff14c821f6619fdd8 2026-12-29 11:01:43
+speed exit 0 0 of 3 2026-12-29 11:03:00
+refined exit 0 2026-12-29 11:03:22
+golden exit 101 test result: FAILED. 18 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 726.44s 2026-12-29 11:15:28
+basic exit 0 (30 of 30 passed, 0 of them by themselves) 2026-12-29 11:22:30
+DONE 5f164bdf98513702ae61ba0ff14c821f6619fdd8 2026-12-29 11:22:30
+AGAIN-DONE 11:27:57

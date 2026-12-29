@@ -42,8 +42,8 @@
    "backend": "CUDA",
    "os": "Linux, Windows 11",
    "status": "tested",
-   "note": "11 Dec 2026",
-   "z4c_ns": 13.3
+   "note": "29 Dec 2026",
+   "z4c_ns": 9.6
   },
   {
    "category": "consumer",
@@ -53,8 +53,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented; found and fixed the NVRTC fallback",
-   "z4c_ns": 9.4
+   "note": "29 Dec 2026, rented (RunPod); found and fixed the NVRTC fallback",
+   "z4c_ns": 6.5
   },
   {
    "category": "consumer",
@@ -172,8 +172,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 27.7
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 18.9
   },
   {
    "category": "workstation",
@@ -183,8 +183,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "13 Dec 2026, rented (RunPod)",
-   "z4c_ns": 20.7
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 14.0
   },
   {
    "category": "workstation",
@@ -194,8 +194,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 10.9
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 7.3
   },
   {
    "category": "workstation",
@@ -229,6 +229,17 @@
    "status": "tested",
    "note": "13 Dec 2026, rented (RunPod)",
    "z4c_ns": 30.3
+  },
+  {
+   "category": "workstation",
+   "vendor": "NVIDIA",
+   "devices": "RTX 2000 Ada",
+   "arch": "Ada (sm_89)",
+   "backend": "CUDA",
+   "os": "Linux",
+   "status": "tested",
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 58.5
   },
   {
    "category": "workstation",
@@ -280,7 +291,7 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
+   "note": "29 Dec 2026, rented (RunPod)",
    "z4c_ns": 8.2
   },
   {
@@ -291,8 +302,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 8.8
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 8.4
   },
   {
    "category": "datacentre",
@@ -302,8 +313,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 43.0
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 33.9
   },
   {
    "category": "datacentre",
@@ -324,8 +335,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 4.6
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 5.3
   },
   {
    "category": "datacentre",
@@ -335,8 +346,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 4.8
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 5.0
   },
   {
    "category": "datacentre",
@@ -346,8 +357,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 4.2
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 4.4
   },
   {
    "category": "datacentre",
@@ -357,8 +368,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "12 Dec 2026, rented (RunPod)",
-   "z4c_ns": 3.4
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 3.2
   },
   {
    "category": "datacentre",
@@ -368,8 +379,8 @@
    "backend": "CUDA",
    "os": "Linux",
    "status": "tested",
-   "note": "13 Dec 2026, rented (RunPod); slow in double precision (Blackwell Ultra cuts FP64)",
-   "z4c_ns": 16.0
+   "note": "29 Dec 2026, rented (RunPod); slow in double precision (Blackwell Ultra cuts FP64)",
+   "z4c_ns": 10.8
   },
   {
    "category": "datacentre",
@@ -390,8 +401,8 @@
    "backend": "HIP (ROCm)",
    "os": "Linux",
    "status": "tested",
-   "note": "13 Dec 2026, rented (RunPod)",
-   "z4c_ns": 5.0
+   "note": "29 Dec 2026, rented (RunPod)",
+   "z4c_ns": 3.9
   },
   {
    "category": "datacentre",

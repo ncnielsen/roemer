@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887 MiB, 595.112.13, 12.0, 2430 MHz, 600.00 W
+256
+model name	: AMD EPYC 9575F 64-Core Processor
+Mem:            1511         164         327           8        1019        1328
