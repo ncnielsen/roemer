@@ -6,7 +6,7 @@ use super::super::route::{Mail, Parcel, Post};
 use super::super::{Card, LeftOut};
 use super::{Block, DEPTHS, FIELD, FLUID, RADIATION, SPECIES};
 use crate::device::{CudaView, CudaViewMut};
-use roemer_core::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_KHAT};
+use roemer_core::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_KHAT};
 
 /// What a route carries.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18,6 +18,8 @@ pub(super) enum Part {
     Spacetime,
     Metric,
     Lapse,
+    /// The shift.
+    Shift,
     /// A_x, A_y, A_z and Φ̃; the vector potential alone; one of the four: of points.
     Field,
     Potential,
@@ -40,6 +42,7 @@ impl Part {
             Part::Electrons | Part::ElectronFaces | Part::Lapse | Part::Entry(_) => 1,
             Part::Field => FIELD,
             Part::Potential => FIELD - 1,
+            Part::Shift => 3,
             Part::Spacetime => Z4C_FIELDS,
             Part::Metric => Z_KHAT,
             Part::Depths => DEPTHS,
@@ -84,6 +87,7 @@ impl Part {
         match self {
             Part::Metric => 0..Z_KHAT * points,
             Part::Lapse => Z_ALPHA * points..(Z_ALPHA + 1) * points,
+            Part::Shift => Z_BETA * points..(Z_BETA + 3) * points,
             Part::Entry(k) => k * points..(k + 1) * points,
             _ => 0..self.values() * points,
         }

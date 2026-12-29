@@ -24,20 +24,20 @@ use super::tree::{spoil, FromParent};
 use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
 use crate::fluid::{failed_point, kernel_source, STRESS};
-use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, VMSZ, VSZ};
+use crate::fluid_tree::{coupled_source, kernel_set, FourthKernels, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, POINTS_SRC, VMSZ, VSZ};
 use crate::leakage::LEAKAGE_SRC;
 use crate::m1::M1_SRC;
 use crate::{newrad_weights, Gpu};
 use launch::{at, On, Stage, MC};
 use roemer_core::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use roemer_core::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
+use roemer_core::hydro::fluid_cells::{CellFluid, Coupling, Kept, Prolongation};
 use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
 use roemer_core::hydro::m1::ClosureKind;
 use roemer_core::hydro::mhd::MhdParams;
 use roemer_core::run::residency::FluidPhysics;
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
-use plan::{cells, Matter, StarPlan, Upward};
+use plan::{cells, Halo, Matter, StarPlan, Upward};
 use ring::Ring;
 
 mod launch;
@@ -98,8 +98,9 @@ struct Block {
     dye: [CudaSlice<f64>; STATES],
     ye: CudaSlice<f64>,
     lt: CudaSlice<f64>,
-    /// With a magnetic field: A and Φ̃ in the three states, and the metric at the points (mhd.cu's VMetric; else one value each).
+    /// With a magnetic field: A and Φ̃ in the three states (else one value each).
     mag: [CudaSlice<f64>; STATES],
+    /// The metric at the points ([`Problem::at_points`]).
     vm: CudaSlice<f64>,
     neutrinos: Neutrinos,
     /// `FluidTree::covered_mask` and `FluidTree::composite_mask`.
@@ -293,6 +294,9 @@ kernel_set! {
     extra {
         field: Option<FieldKernels>,
         neutrinos: Option<NeutrinoKernels>,
+        /// The metric at the points, for the magnetic field and for the coupling to fourth order; what that coupling does after the means.
+        points: Option<CudaFunction>,
+        fourth: Option<FourthKernels>,
     }
 }
 
@@ -318,7 +322,6 @@ kernel_set! {
     struct FieldKernels {
         face_fields = "mh_face_fields",
         cell_fields = "mh_cell_fields",
-        vmetric = "mh_vmetric",
         to_prim = "mh_to_prim_cells",
         update = "mh_update_prim",
         faces = "mh_faces",
@@ -343,6 +346,8 @@ struct Problem {
     table: bool,
     /// Reconstruction, Riemann solver, positivity, as [`crate::fluid_tree::GpuFluidTree`]'s `scheme`.
     scheme: (i32, i32, i32),
+    /// How the points and the cells are coupled.
+    coupling: Coupling,
     /// `fc_ghosts`' mode.
     prolongation: i32,
     /// The magnetic field's treatment, if there is a field.
@@ -393,6 +398,11 @@ impl Problem {
     /// Values of each of the quantities ([`QUANTITIES`]) in `count` cells or faces.
     fn quantities(&self, count: usize) -> [usize; QUANTITIES] {
         [FLUID * count, self.ye(count), self.with_radiation(RADIATION * count), self.with_depths(DEPTHS * count), self.with_radiation(SPECIES * count)]
+    }
+
+    /// Values of the metric at so many points: for the magnetic field, and for the faces with [`Coupling::FourthOrder`].
+    fn at_points(&self, points: usize) -> usize {
+        if self.field.is_some() || self.coupling == Coupling::FourthOrder { VMSZ * points } else { 1 }
     }
 
     /// Values of an array of the magnetic field that would have `len`.
@@ -518,12 +528,16 @@ impl BlockedFluidTree {
         let z4c = z4c_source();
         let (mut all, mut kernels, mut tables) = (Vec::new(), Vec::new(), Vec::new());
         let neutrinos = ft.leakage.is_some() || ft.m1.is_some();
-        let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }].concat();
+        let fourth = f.coupling == Coupling::FourthOrder;
+        let points: &[&str] = if fourth || f.mhd.is_some() { &["mh_vmetric"] } else { &[] };
+        let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }, points, if fourth { FourthKernels::NAMES } else { &[] }].concat();
         for gpu in cards {
             let card = Card::new(gpu, &z4c)?;
-            let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos), &names)?;
+            let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos, f.coupling), &names)?;
             let field = f.mhd.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
-            let k = Kernels::load(&of_fluid, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
+            let at_points = points.first().map(|name| of_fluid.get(name)).transpose()?;
+            let fourth = fourth.then(|| FourthKernels::load(&of_fluid)).transpose()?;
+            let k = Kernels::load(&of_fluid, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?, at_points, fourth)?;
             crate::eos::set_eos(&card.gpu, &k.eos_set, &f.eos)?;
             tables.push(crate::eos::set_table(&card.gpu, &k.eos_set_table, &f.eos)?);
             all.push(card);
@@ -537,6 +551,7 @@ impl BlockedFluidTree {
             gamma: f.eos.gamma_arg(),
             table: f.eos.is_tabulated(),
             scheme: (f.scheme.reconstruction.code(), f.scheme.riemann.code(), f.scheme.positivity as i32),
+            coupling: f.coupling,
             prolongation: (f.prolongation == Prolongation::Mc) as i32,
             field: f.mhd,
             leakage: ft.leakage.as_ref().map(|(leakage, _)| leakage.sweeps),
@@ -576,21 +591,21 @@ impl BlockedFluidTree {
         Ok(me)
     }
 
-    /// Layers of points a block stores above its own.
-    fn above(&self) -> usize {
-        halo_above(self.problem.ghost)
+    /// The layers of points round a block's own in which it has the fluid, and the coupling that may need more.
+    fn halo(&self) -> (Halo, Coupling) {
+        (Halo::of(self.problem.ghost), self.problem.coupling)
     }
 
     /// The blocks of these levels, whose shares follow the matter of `ft` as [`MATTER`] says.
     fn plans(&self, ft: &FluidTree, levels: &[Vec<BoxAt>], matter: f64) -> Result<Vec<StarPlan>, String> {
-        let (above, options, speeds) = (self.above(), &self.options, &self.machine.speeds()[..]);
+        let (halo, options, speeds) = (self.halo(), &self.options, &self.machine.speeds()[..]);
         let mut plans = Vec::new();
         for (l, boxes) in levels.iter().enumerate() {
             let boxes = boxes.clone();
             let plan = match self.left_out {
-                LeftOut::CutAlongZ => StarPlan::cut(boxes, above, |_| [1, 1, speeds.len()], 0, options, speeds),
-                LeftOut::OddCut => StarPlan::cut(boxes, above, |_| [2, 1, 1], 1, options, speeds),
-                _ => StarPlan::following(boxes, above, options, speeds, &matter_of(ft, l, matter)),
+                LeftOut::CutAlongZ => StarPlan::cut(boxes, halo, |_| [1, 1, speeds.len()], 0, options, speeds),
+                LeftOut::OddCut => StarPlan::cut(boxes, halo, |_| [2, 1, 1], 1, options, speeds),
+                _ => StarPlan::following(boxes, halo, options, speeds, &matter_of(ft, l, matter)),
             };
             if self.left_out != LeftOut::OddCut {
                 plan.check()?;
@@ -606,7 +621,7 @@ impl BlockedFluidTree {
     /// Whether every card has the memory for these plans (the inner error: which has not). The table is on the cards already.
     fn fit(&self, plans: &[StarPlan], levels: &[Vec<BoxAt>]) -> Result<Result<(), String>, String> {
         let p = &self.problem;
-        let run = Physics { ghost: p.ghost, table: p.table.then_some(0), fixed: p.fixed, field: p.field.is_some(), leakage: p.leakage.is_some(), m1: p.m1.is_some(), reflux: p.reflux, newrad: p.newrad };
+        let run = Physics { ghost: p.ghost, table: p.table.then_some(0), fixed: p.fixed, field: p.field.is_some(), leakage: p.leakage.is_some(), m1: p.m1.is_some(), coupling: p.coupling, reflux: p.reflux, newrad: p.newrad };
         let bytes = memory::bytes_of(plans, levels, run, self.cards.numbers().len())?.1;
         Ok(planner::check_cards(&bytes, &self.machine))
     }
@@ -797,7 +812,7 @@ impl BlockedFluidTree {
             ye: given(Kept::Ye)?,
             lt: given(Kept::Temp)?,
             mag: [given(Kept::Mag)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
-            vm: card.zeros(p.with_field(VMSZ * points), WHAT)?,
+            vm: card.zeros(p.at_points(points), WHAT)?,
             cov: card.indices(&mask(&ft.covered_mask(l, spot.bx)), WHAT)?,
             comp: card.indices(&mask(&ft.composite_mask(l, spot.bx)), WHAT)?,
             w: card.numbers(&weights.map_or(vec![0.0], |w| spot.own.iter().map(|i| w[whole(i, n)]).collect()), WHAT)?,
@@ -826,8 +841,8 @@ impl BlockedFluidTree {
         Post::new(&self.cards, self.cards.numbers().end, copies, &from.points.cards(), &to.points.cards(), nf, WHAT)
     }
 
-    /// The exchange within a level: the fluid in the halo cells; the spacetime in the halo points, and of the 4th layer above χ and the
-    /// conformal metric, and the lapse.
+    /// The exchange within a level: the fluid in the halo cells; the spacetime in the halo points, and of the layers beyond the 3rd χ and the
+    /// conformal metric, the lapse, and with the coupling to fourth order the shift.
     fn halos(&self, plan: &StarPlan) -> Result<Exchange, String> {
         let post = |copies: &[Copy], part: Part| Ok::<_, String>((part, self.post(copies, plan, plan, part.values())?));
         let of_cells = plan.halo_cells();
@@ -845,14 +860,25 @@ impl BlockedFluidTree {
                 });
             }
             routes.push(post(&near, Part::Spacetime)?);
-            if self.above() > HALO && self.left_out != LeftOut::FourthLayer {
-                let fourth = plan.halo_points(true);
-                routes.extend([post(&fourth, Part::Metric)?, post(&fourth, Part::Lapse)?]);
+            let mut far = plan.halo_points(true);
+            if let LeftOut::CouplingLayer { above } = self.left_out {
+                // (the outermost layer below, or above, that a block stores)
+                far.retain(|c| {
+                    let s = &plan.spots()[c.to];
+                    let i = s.stored.point(c.to_at);
+                    !(0..3).any(|a| if above { i[a] + 1 == s.stored.hi[a] && s.stored.hi[a] > s.own.hi[a] } else { i[a] == s.stored.lo[a] && s.stored.lo[a] < s.own.lo[a] })
+                });
+            }
+            if (self.halo().0.above > HALO || self.problem.coupling == Coupling::FourthOrder) && self.left_out != LeftOut::FourthLayer {
+                routes.extend([post(&far, Part::Metric)?, post(&far, Part::Lapse)?]);
+                if self.problem.coupling == Coupling::FourthOrder && self.left_out != LeftOut::CouplingShift {
+                    routes.push(post(&far, Part::Shift)?);
+                }
             }
         }
         if self.problem.field.is_some() {
             // (of the 4th layer only A: the field in the outermost halo cells)
-            let (mut near, mut fourth) = (plan.halo_points(false), plan.halo_points(true));
+            let (mut near, mut fourth) = (plan.halo_points(false), plan.far_corners());
             if self.left_out == LeftOut::FieldEdges {
                 for copies in [&mut near, &mut fourth] {
                     copies.retain(|c| {
@@ -863,7 +889,7 @@ impl BlockedFluidTree {
                 }
             }
             routes.push(post(&near, Part::Field)?);
-            if self.above() > HALO && self.left_out != LeftOut::FieldFourthLayer {
+            if self.halo().0.above > HALO && self.left_out != LeftOut::FieldFourthLayer {
                 routes.push(post(&fourth, Part::Potential)?);
             }
         }
@@ -1469,14 +1495,15 @@ impl Drop for BlockedFluidTree {
 
 /// The kernel program of a star's fluid in blocks.
 #[cfg(test)]
-pub(crate) fn fluid_program(field: bool, neutrinos: bool) -> String {
-    fluid_source(LeftOut::Nothing, field, neutrinos)
+pub(crate) fn fluid_program(field: bool, neutrinos: bool, coupling: Coupling) -> String {
+    fluid_source(LeftOut::Nothing, field, neutrinos, coupling)
 }
 
 /// `fluid_cells.cu` for blocks: where a kernel takes a brick, its numbers follow the box's size.
-fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool) -> String {
+fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool, coupling: Coupling) -> String {
     let brick = "sx sy sz mx my mz lx ly lz px py pz".replace(' ', ", int ");
-    let cells = [FLUID_CELLS_SRC, if neutrinos { LEAKAGE_SRC } else { "" }, if neutrinos { M1_SRC } else { "" }, if field { MHD_SRC } else { "" }].join("\n");
+    let points = if field || coupling == Coupling::FourthOrder { POINTS_SRC } else { "" };
+    let cells = [FLUID_CELLS_SRC, points, if neutrinos { LEAKAGE_SRC } else { "" }, if neutrinos { M1_SRC } else { "" }, if field { MHD_SRC } else { "" }].join("\n");
     let cells = cells.replace("BRICK int nc", &format!("int nc, int {brick}")).replace("BRICK int n,", &format!("int n, int {brick},"));
     let cells = cells.replace("BRICK int n)", &format!("int n, int {brick})"));
     let patch = "int qx, int qy, int qz, int rx, int ry, int rz";
@@ -1485,9 +1512,10 @@ fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool) -> String {
     let cells = match left_out {
         LeftOut::HalosCounted => cells.replace("&& FC_OWNED(p)", ""),
         LeftOut::HaloRecovery => cells.replace("#define FC_RECOVERED(p) true", "#define FC_RECOVERED(p) FC_OWNED(p)"),
+        LeftOut::CouplingChi => cells.replace("#define FC_STRESS_REACH 2", "#define FC_STRESS_REACH 1"),
         _ => cells,
     };
-    format!("#define FLUID_BLOCKS\n{}\n{cells}\n{}", kernel_source(), include_str!("star_fluid.cu"))
+    coupled_source(format!("#define FLUID_BLOCKS\n{}\n{cells}\n{}", kernel_source(), include_str!("star_fluid.cu")), coupling)
 }
 
 /// The state of box (l, i) before its last step, which its children keep as their time history; None if they have none.
@@ -1504,11 +1532,6 @@ fn history(ft: &FluidTree, l: usize, i: usize) -> Result<Option<&[f64]>, String>
 fn matter_of(ft: &FluidTree, l: usize, extra: f64) -> Matter {
     let cells = |f: &CellFluid| f.q.iter().map(|q| q[0] > f.rho_atm).collect();
     Matter { extra, cells: if extra > 0.0 { ft.fluids[l].iter().map(cells).collect() } else { Vec::new() } }
-}
-
-/// Layers of points a block stores above its own, for `ghost` layers of ghost cells: the higher-order reconstructions read a fourth.
-fn halo_above(ghost: usize) -> usize {
-    HALO + (ghost > HALO) as usize
 }
 
 /// Values of a block's rows of the budget: two for every path and column of its cells.

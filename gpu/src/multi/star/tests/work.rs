@@ -123,7 +123,7 @@ impl Counted {
     /// The plans with shares that follow the matter, a cell of which is `extra` points of work.
     fn plans(&self, k: usize, points: Option<usize>, extra: f64) -> Vec<StarPlan> {
         let level = |(b, m): (&Vec<BoxAt>, &Vec<Vec<bool>>)| {
-            StarPlan::following(b.clone(), super::super::halo_above(2), &about(points, 0), &vec![1.0; k], &Matter { extra, cells: m.clone() })
+            StarPlan::following(b.clone(), halo(Halo::of(2)), &about(points, 0), &vec![1.0; k], &Matter { extra, cells: m.clone() })
         };
         self.boxes.iter().zip(&self.matter).map(level).collect()
     }
@@ -232,10 +232,10 @@ fn shares_that_follow_the_matter_change_no_value() {
             // the plans of the boxes where they are now
             let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
             let plans: Vec<StarPlan> = b.levels.iter().map(|l| l.plan.clone()).collect();
-            let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), super::super::halo_above(2), &options, &vec![1.0; k])).collect();
+            let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), halo(Halo::of(2)), &options, &vec![1.0; k])).collect();
             // (a cut through the middle between two stars is even already)
             assert!(k == 2 || plans.iter().zip(&even).any(|(p, e)| p.spots() != e.spots()), "the shares do not follow the matter");
-            let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
+            let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, coupling: state.fluids[0][0].coupling, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
             for (card, estimate) in bytes_of(&plans, &levels, run, k).unwrap().1.iter().enumerate() {
                 let off = card_bytes(card).0 as f64 / *estimate as f64 - 1.0;
                 println!("F6-e r = {extra}, card {} of {k}: {:.2} MB estimated ({:+.3} %)", card + 1, *estimate as f64 / 1e6, 100.0 * off);
@@ -252,13 +252,13 @@ fn matter_that_is_no_work_changes_no_share() {
     let matter = Matter { extra: 0.0, cells: Vec::new() };
     for speeds in [vec![1.0; 3], vec![1.0, 0.5, 0.25, 1.0]] {
         for points in [None, Some(8), Some(12)] {
-            let (a, b) = (StarPlan::new(boxes.clone(), 3, &about(points, 0), &speeds), StarPlan::following(boxes.clone(), 3, &about(points, 0), &speeds, &matter));
+            let (a, b) = (StarPlan::new(boxes.clone(), halo(3), &about(points, 0), &speeds), StarPlan::following(boxes.clone(), halo(3), &about(points, 0), &speeds, &matter));
             assert_eq!(a.spots(), b.spots());
         }
     }
     // the cuts follow the work, at even points and with no block thinner than allowed
     let corner = Matter { extra: 4.0, cells: vec![(0..32usize.pow(3)).map(|p| p / 1024 < 12 && p / 32 % 32 < 12).collect()] };
-    let plan = StarPlan::following(boxes[..1].to_vec(), 3, &about(None, 0), &[1.0; 4], &corner);
+    let plan = StarPlan::following(boxes[..1].to_vec(), halo(3), &about(None, 0), &[1.0; 4], &corner);
     let sides: Vec<[usize; 3]> = plan.spots().iter().map(|s| s.own.size()).collect();
     assert!(sides[0][0] < 16 && sides[0][1] < 16 && sides.iter().all(|s| s[0] >= 8 && s[1] >= 8), "{sides:?}");
     plan.check().unwrap();
@@ -289,7 +289,7 @@ fn a_wrong_cost_of_matter_costs_little() {
                     let matter = |extra: f64| Matter { extra, cells: vec![mask.clone()] };
                     // the busiest card's true work over the mean, with shares cut for `extra`
                     let busiest = |extra: f64| {
-                        let plan = StarPlan::following(boxes.clone(), 3, &about(points, 0), &vec![1.0; k], &matter(extra));
+                        let plan = StarPlan::following(boxes.clone(), halo(3), &about(points, 0), &vec![1.0; k], &matter(extra));
                         let mut cards = vec![0.0; k];
                         plan.spots().iter().for_each(|s| cards[s.card] += matter(r).work(0, boxes[0].n - 1, &s.own));
                         cards.iter().copied().fold(0.0, f64::max) * k as f64 / cards.iter().sum::<f64>()
@@ -321,10 +321,10 @@ fn shares_that_do_not_fit_are_not_taken() {
     };
     let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
     let spots = |b: &BlockedFluidTree| b.levels.iter().map(|l| l.plan.spots().to_vec()).collect::<Vec<_>>();
-    let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
+    let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, coupling: state.fluids[0][0].coupling, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
     let most = |plans: &[StarPlan]| bytes_of(plans, &levels, run, k).unwrap().1.into_iter().max().unwrap() as f64;
     let roomy = with(24e9).unwrap();
-    let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), super::super::halo_above(run.ghost), &options, &vec![1.0; k])).collect();
+    let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), halo(Halo::of(run.ghost)), &options, &vec![1.0; k])).collect();
     let (follow, even_most) = (most(&roomy.levels.iter().map(|l| l.plan.clone()).collect::<Vec<_>>()), most(&even));
     println!("F7 the fullest card: {:.2} MB with shares that follow the matter, {:.2} MB with even ones", follow / 1e6, even_most / 1e6);
     assert!(follow > 1.01 * even_most);

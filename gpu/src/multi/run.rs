@@ -253,7 +253,7 @@ pub(super) fn fall_off(rf: &RunFile) -> bool {
 
 /// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
 pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
-    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: fall_off(rf) })
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, coupling: s.coupling, reflux: true, newrad: fall_off(rf) })
 }
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a

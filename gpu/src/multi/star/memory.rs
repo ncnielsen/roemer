@@ -6,12 +6,13 @@ use super::super::memory::Traffic;
 use super::super::route::Copy;
 use super::super::run::describe_blocks;
 use super::parts::Part;
-use super::plan::{cells, StarPlan};
+use super::plan::{cells, Halo, StarPlan};
 use super::{COEFFICIENTS, DEPTHS, MOMENTS, RADIATION, SPECIES};
-use super::{halo_above, outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECOVERIES, STATES};
+use super::{outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECOVERIES, STATES};
 use crate::fluid::STRESS;
 use crate::fluid_tree::{FDSZ, MSZ, VMSZ, VSZ};
 use crate::BAND;
+use roemer_core::hydro::fluid_cells::Coupling;
 use roemer_core::hydro::{m1::NMP, neutrinos::NP};
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
@@ -27,6 +28,8 @@ pub(in super::super) struct Physics {
     pub field: bool,
     pub leakage: bool,
     pub m1: bool,
+    /// How the points and the cells are coupled.
+    pub coupling: Coupling,
     pub reflux: bool,
     /// The outer boundary has fall-off weights.
     pub newrad: bool,
@@ -35,13 +38,14 @@ pub(in super::super) struct Physics {
 /// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are, with even shares.
 /// A run needs no more: shares that follow the matter are taken only where they fit.
 pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Options, speeds: &[f64]) -> Result<(String, Vec<u64>), String> {
-    let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
+    let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), (Halo::of(run.ghost), run.coupling), options, speeds)).collect();
     bytes_of(&plans, levels, run, speeds.len())
 }
 
 /// The same for these plans of the levels.
 pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, cards: usize) -> Result<(String, Vec<u64>), String> {
     let ye = |n: usize| if run.table.is_some() { n } else { 1 };
+    let fourth_order = run.coupling == Coupling::FourthOrder;
     let field = |n: usize| if run.field { n } else { 1 };
     let depths = |n: usize| if run.leakage { DEPTHS * n } else { 1 };
     let radiation = |values: usize, n: usize| if run.m1 { values * n } else { 1 };
@@ -62,7 +66,7 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
             let registers = if run.reflux { has_children(s.bx) as usize + (l > 0) as usize } else { 0 };
             held[c] += Z4C_FIELDS * points + 2 * unless_fixed(Z4C_FIELDS * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n) + radiation(RADIATION, 3 * n));
             held[c] += 2 * depths(n) + 2 * radiation(RADIATION, n) + radiation(SPECIES, n) + radiation(COEFFICIENTS, n);
-            held[c] += 3 * field(FIELD * points) + field(VMSZ * points);
+            held[c] += 3 * field(FIELD * points) + if run.field || fourth_order { VMSZ * points } else { 1 };
             held[c] += if l == 0 && run.newrad { s.own.points() } else { 1 };
             whole[c] += 2 * n;
             if l == 0 {
@@ -96,8 +100,12 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
             });
             routes
         };
-        let (halo, near, fourth) = (plan.halo_cells(), plan.halo_points(false), plan.halo_points(true));
-        exchange(kept(vec![(Part::Fluid, halo.clone()), (Part::Electrons, halo), (Part::Spacetime, near), (Part::Metric, fourth.clone()), (Part::Lapse, fourth.clone()), (Part::Field, plan.halo_points(false)), (Part::Potential, fourth), (Part::Depths, plan.halo_cells_within(1)), (Part::Radiation, plan.halo_cells_within(2))]), plan, plan);
+        let (halo, near, far, corners) = (plan.halo_cells(), plan.halo_points(false), plan.halo_points(true), plan.far_corners());
+        let mut routes = vec![(Part::Fluid, halo.clone()), (Part::Electrons, halo), (Part::Spacetime, near), (Part::Metric, far.clone()), (Part::Lapse, far.clone()), (Part::Field, plan.halo_points(false)), (Part::Potential, corners), (Part::Depths, plan.halo_cells_within(1)), (Part::Radiation, plan.halo_cells_within(2))];
+        if fourth_order {
+            routes.insert(5, (Part::Shift, far));
+        }
+        exchange(kept(routes), plan, plan);
         let Some(up) = l.checked_sub(1).map(|u| &plans[u]) else { continue };
         let offs: Vec<[usize; 3]> = plan.points.boxes.iter().map(|b| offset(&up.points.boxes[b.parent], b)).collect();
         let (mut of_cells, mut of_points, mut of_field) = (Vec::new(), Vec::new(), Vec::new());

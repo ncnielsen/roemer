@@ -5,11 +5,49 @@ use super::super::cuts::{by_work, Brick, Cuts, HALO, MIN_POINTS};
 use super::super::layout::{BoxAt, LevelPlan, Options, Spot};
 use super::super::route::Copy;
 use super::FIELD;
+use roemer_core::hydro::fluid_cells::Coupling;
+
+/// The layers of points round a block's own.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Halo {
+    pub below: usize,
+    pub above: usize,
+}
+
+/// So many above, and [`HALO`] below.
+impl From<usize> for Halo {
+    fn from(above: usize) -> Self {
+        Self { below: HALO, above }
+    }
+}
+
+impl Halo {
+    /// The layers whose points have every field of the spacetime.
+    pub const WHOLE: Self = Self { below: HALO, above: HALO };
+
+    /// With `ghost` layers of ghost cells the higher-order reconstructions read a fourth layer above.
+    pub fn of(ghost: usize) -> Self {
+        Self::from(HALO + (ghost > HALO) as usize)
+    }
+
+    /// What a block stores with this coupling: to fourth order a cell takes its metric from the points one farther to each side.
+    pub fn coupled(self, coupling: Coupling) -> Self {
+        let more = (coupling == Coupling::FourthOrder) as usize;
+        Self { below: self.below + more, above: self.above + more }
+    }
+
+    /// Whether point `i` is a halo point of `own` in these layers.
+    fn holds(self, own: &Brick, i: [usize; 3]) -> bool {
+        !own.contains(i) && (0..3).all(|a| i[a] + self.below >= own.lo[a] && i[a] < own.hi[a] + self.above)
+    }
+}
 
 /// The blocks of a level's boxes, cut along x and y at even points.
 #[derive(Clone, Debug)]
 pub(super) struct StarPlan {
     pub points: LevelPlan,
+    /// The layers whose cells hold the fluid; what is stored beyond is only for the cells' metric.
+    fluid: Halo,
 }
 
 /// The ghost cells a block owns are filled from this brick of the parent's cells, of which only `needed` come.
@@ -84,8 +122,8 @@ fn evenly(work: &[f64], k: usize) -> Vec<usize> {
 impl StarPlan {
     /// [`StarPlan::new`] with shares that follow the matter: every axis cut so that no piece has much more work than another, and the
     /// blocks shared by their work; the even shares where these are no better for the busiest card.
-    pub fn following(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64], matter: &Matter) -> Self {
-        let plan = Self::new(boxes, above, options, speeds);
+    pub fn following(boxes: Vec<BoxAt>, halo: (Halo, Coupling), options: &Options, speeds: &[f64], matter: &Matter) -> Self {
+        let plan = Self::new(boxes, halo, options, speeds);
         if matter.extra <= 0.0 {
             return plan;
         }
@@ -104,7 +142,7 @@ impl StarPlan {
         }).collect();
         let of: Vec<usize> = cuts.iter().enumerate().flat_map(|(bx, c)| vec![bx; c.count()]).collect();
         let share = |own: &[Brick]| by_work(own, &own.iter().zip(&of).map(|(o, &bx)| matter.work(bx, boxes[bx].n - 1, o)).collect::<Vec<f64>>(), speeds);
-        let followed = Self::with_halo(LevelPlan::on_cards(boxes.clone(), cuts, share), above);
+        let followed = Self::with_halo(LevelPlan::on_cards(boxes.clone(), cuts, share), halo);
         let busiest = |p: &Self| {
             let mut work = vec![0.0; speeds.len()];
             p.spots().iter().for_each(|s| work[s.card] += matter.work(s.bx, boxes[s.bx].n - 1, &s.own));
@@ -113,9 +151,9 @@ impl StarPlan {
         if busiest(&followed) < busiest(&plan) { followed } else { plan }
     }
 
-    /// `boxes` with `above` layers of halo points above a block, cut into about `options.block_points` per side or, without them,
+    /// `boxes` with these layers of halo points round a block, cut into about `options.block_points` per side or, without them,
     /// into one block per card with the least surface.
-    pub fn new(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64]) -> Self {
+    pub fn new(boxes: Vec<BoxAt>, halo: (Halo, Coupling), options: &Options, speeds: &[f64]) -> Self {
         let pieces = |n: usize| {
             let most = Cuts::most(n);
             let [x, y] = match options.block_points {
@@ -124,25 +162,26 @@ impl StarPlan {
             };
             [x, y, 1]
         };
-        Self::cut(boxes, above, pieces, 0, options, speeds)
+        Self::cut(boxes, halo, pieces, 0, options, speeds)
     }
 
     /// So many pieces of a box of n points; the inner cuts `shift` points above even ones.
-    pub fn cut(boxes: Vec<BoxAt>, above: usize, pieces: impl Fn(usize) -> [usize; 3], shift: usize, options: &Options, speeds: &[f64]) -> Self {
+    pub fn cut(boxes: Vec<BoxAt>, halo: (Halo, Coupling), pieces: impl Fn(usize) -> [usize; 3], shift: usize, options: &Options, speeds: &[f64]) -> Self {
         let even = |n: usize, k: usize, i: usize| match i {
             0 => 0,
             _ if i == k => n,
             _ => 2 * (i * n / (2 * k)) + shift,
         };
         let cuts = boxes.iter().map(|b| Cuts::at(pieces(b.n).map(|k| (0..=k).map(|i| even(b.n, k, i)).collect()))).collect();
-        Self::with_halo(LevelPlan::cut(boxes, cuts, options.assign, speeds), above)
+        Self::with_halo(LevelPlan::cut(boxes, cuts, options.assign, speeds), halo)
     }
 
-    fn with_halo(mut points: LevelPlan, above: usize) -> Self {
+    fn with_halo(mut points: LevelPlan, (fluid, coupling): (Halo, Coupling)) -> Self {
+        let Halo { below, above } = fluid.coupled(coupling);
         for s in &mut points.spots {
-            s.stored = Brick { lo: s.own.lo.map(|v| v.saturating_sub(HALO)), hi: s.own.hi.map(|v| (v + above).min(points.boxes[s.bx].n)) };
+            s.stored = Brick { lo: s.own.lo.map(|v| v.saturating_sub(below)), hi: s.own.hi.map(|v| (v + above).min(points.boxes[s.bx].n)) };
         }
-        Self { points }
+        Self { points, fluid }
     }
 
     pub fn spots(&self) -> &[Spot] {
@@ -185,27 +224,41 @@ impl StarPlan {
         Ok(())
     }
 
-    /// Every halo point from its owner: those within [`HALO`] of the block (`fourth`: the others).
-    pub fn halo_points(&self, fourth: bool) -> Vec<Copy> {
-        let wanted = |s: &Spot, i: [usize; 3]| (0..3).any(|a| i[a] >= s.own.hi[a] + HALO) == fourth;
+    /// Every halo point from its owner: those within [`Halo::WHOLE`] (`far`: the others).
+    pub fn halo_points(&self, far: bool) -> Vec<Copy> {
+        self.halo_points_where(|own, i| Halo::WHOLE.holds(own, i) != far)
+    }
+
+    /// The far ones that a cell with fluid has as a corner: those that the magnetic field needs.
+    pub fn far_corners(&self) -> Vec<Copy> {
+        self.halo_points_where(|own, i| self.fluid.holds(own, i) && !Halo::WHOLE.holds(own, i))
+    }
+
+    fn halo_points_where(&self, wanted: impl Fn(&Brick, [usize; 3]) -> bool) -> Vec<Copy> {
+        let wanted = &wanted;
         let halo = |(b, s): (usize, &Spot)| {
             let s = *s;
-            s.stored.iter().filter(move |&i| !s.own.contains(i) && wanted(&s, i)).map(move |i| self.points.copy(s.bx, i, b, s.stored.index(i)))
+            s.stored.iter().filter(move |&i| !s.own.contains(i) && wanted(&s.own, i)).map(move |i| self.points.copy(s.bx, i, b, s.stored.index(i)))
         };
         self.spots().iter().enumerate().flat_map(halo).collect()
     }
 
-    /// Every halo cell from its owner.
+    /// Every halo cell with fluid from its owner.
     pub fn halo_cells(&self) -> Vec<Copy> {
-        self.halo_cells_within(usize::MAX)
+        let Halo { below, above } = self.fluid;
+        self.halo_cells_where(move |own, i| (0..3).all(|a| i[a] + below >= own.lo[a] && i[a] + 1 < own.hi[a] + above))
     }
 
     /// Those at most so many `layers` from the block.
     pub fn halo_cells_within(&self, layers: usize) -> Vec<Copy> {
+        self.halo_cells_where(move |own, i| (0..3).all(|a| i[a] + layers >= own.lo[a] && i[a] < own.hi[a] + layers))
+    }
+
+    fn halo_cells_where(&self, wanted: impl Fn(&Brick, [usize; 3]) -> bool) -> Vec<Copy> {
+        let wanted = &wanted;
         let halo = |(b, s): (usize, &Spot)| {
             let (s, stored) = (*s, cells(&s.stored));
-            let near = move |i: [usize; 3]| (0..3).all(|a| i[a].saturating_add(layers) >= s.own.lo[a] && i[a] < s.own.hi[a].saturating_add(layers));
-            stored.iter().filter(move |&i| !s.own.contains(i) && near(i)).map(move |i| self.copy_cell(s.bx, i, b, stored.index(i)))
+            stored.iter().filter(move |&i| !s.own.contains(i) && wanted(&s.own, i)).map(move |i| self.copy_cell(s.bx, i, b, stored.index(i)))
         };
         self.spots().iter().enumerate().flat_map(halo).collect()
     }

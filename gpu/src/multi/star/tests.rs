@@ -22,6 +22,11 @@ use roemer_core::hydro::neutrinos::Leakage;
 use roemer_core::spacetime::z4c::{Z_ALPHA, Z_KHAT};
 use roemer_core::spacetime::z4c::{Shift, Z4cParams};
 
+/// Layers of points round a block, with the means between points and cells.
+fn halo(layers: impl Into<Halo>) -> (Halo, Coupling) {
+    (layers.into(), Coupling::Mean)
+}
+
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 const N: usize = 25;
 const CENTRE: [f64; 3] = [0.0; 3];
@@ -328,7 +333,7 @@ fn one_box(n: usize) -> BoxAt {
 fn a_star_is_cut_along_x_and_y_at_even_points() {
     for (n, above) in [(25, 3), (25, 4), (33, 4), (97, 4), (98, 3), (17, 4)] {
         for (cards, block_points) in [(1, None), (2, None), (3, None), (4, None), (6, None), (8, None), (2, Some(8)), (3, Some(12)), (2, Some(200))] {
-            let p = StarPlan::new(vec![one_box(n)], above, &about(block_points, 0), &vec![1.0; cards]);
+            let p = StarPlan::new(vec![one_box(n)], halo(above), &about(block_points, 0), &vec![1.0; cards]);
             p.check().unwrap();
             let owned: usize = p.spots().iter().map(|s| s.own.points()).sum();
             assert_eq!(owned, n.pow(3));
@@ -351,7 +356,7 @@ fn a_star_is_cut_along_x_and_y_at_even_points() {
             of(p.halo_cells(), &|s| cells(&s.stored), n - 1);
         }
     }
-    let blocks = |cards| StarPlan::new(vec![one_box(193)], 4, &Options::default(), &vec![1.0; cards]).spots().len();
+    let blocks = |cards| StarPlan::new(vec![one_box(193)], halo(4), &Options::default(), &vec![1.0; cards]).spots().len();
     assert_eq!([1, 2, 3, 4, 6, 7, 8].map(blocks), [1, 2, 3, 4, 6, 7, 8]);
 }
 
@@ -577,7 +582,7 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
     let off = |b: &BoxAt, p: &BoxAt| -> [usize; 3] { std::array::from_fn(|a| (((b.origin[a] - (b.n - 1) as f64 / 2.0 * b.h) - (p.origin[a] - (p.n - 1) as f64 / 2.0 * p.h)) / p.h).round() as usize) };
     for ghost in [2, 4] {
         for (cards, block_points) in [(1, None), (2, None), (3, Some(8)), (4, Some(12))] {
-            let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, 4, &about(block_points, 2), &vec![1.0; cards]);
+            let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, halo(4), &about(block_points, 2), &vec![1.0; cards]);
             let up = plan(vec![at(49, 1.0, 0.0)]);
             let level = plan(vec![at(33, 0.5, -10.0), at(25, 0.5, 9.0)]);
             let boxes = &level.points.boxes;
@@ -638,7 +643,7 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
             assert!(close.upward(&up, &offs, ghost).is_err());
         }
     }
-    let odd = StarPlan::cut(vec![at(33, 1.0, 0.0)], 4, |_| [2, 1, 1], 1, &Options::default(), &[1.0; 2]);
+    let odd = StarPlan::cut(vec![at(33, 1.0, 0.0)], halo(4), |_| [2, 1, 1], 1, &Options::default(), &[1.0; 2]);
     assert!(odd.check().unwrap_err().contains("odd point"));
 }
 
@@ -801,10 +806,12 @@ fn memory_is_as_estimated(sizes: &[Option<usize>], cards: std::ops::RangeInclusi
         FluidTree::new(t, options, |x| tov.at(x).1, Z4cParams::default(), 0.1, fixed).unwrap()
     };
     let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)()), ("leakage", hot_leaking_star(&two_hot_boxes(), false, few_sweeps())), ("magnetised, M1", hot_magnetised(true))];
-    for (name, ft) in &trees {
+    let fourth = crate::fluid_tree::coupling_tests::to_fourth;
+    let trees = trees.into_iter().chain([("coupled to fourth order", fourth(plain(false, wide))), ("coupled to fourth order, fixed spacetime", fourth(plain(true, gamma2()))), ("coupled to fourth order, magnetised, M1", fourth(hot_magnetised(true)))]);
+    for (name, ft) in &trees.collect::<Vec<_>>() {
         let f = &ft.fluids[0][0];
         let table = if let roemer_core::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
-        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
+        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), coupling: f.coupling, reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         for &points in sizes {
             for k in cards.clone() {
@@ -1272,7 +1279,7 @@ fn mistakes_change_a_star_with_neutrinos() {
 #[test]
 fn boxes_that_read_each_others_depths_are_refused() {
     let at = |x: f64| BoxAt { join: Default::default(), n: 17, h: 0.5, origin: [x, 0.0, 0.0], parent: 0 };
-    let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, 3, &about(None, 0), &[1.0; 2]);
+    let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, halo(3), &about(None, 0), &[1.0; 2]);
     let (apart, over) = (plan(vec![at(-6.0), at(6.0)]), plan(vec![at(-2.0), at(1.0)]));
     let offs = |x: [usize; 2]| x.map(|i| [i, 8, 8]);
     // (a parent of 49 points: the first cell of a box 8 cells wide round x is 24 + x - 4)
@@ -1281,7 +1288,7 @@ fn boxes_that_read_each_others_depths_are_refused() {
     plan(vec![at(-4.0), at(4.0)]).check_depths(&offs([16, 24]), 4).unwrap();
     assert!(over.check_depths(&offs([18, 21]), 4).unwrap_err().contains("reads optical depths that its sibling"));
     // (a block has at least MIN_POINTS points per side, so only more ghost layers than there are can fail)
-    let level = StarPlan::new(vec![BoxAt { join: Default::default(), n: 25, h: 1.0, origin: CENTRE, parent: 0 }], 3, &about(Some(8), 0), &[1.0; 2]);
+    let level = StarPlan::new(vec![BoxAt { join: Default::default(), n: 25, h: 1.0, origin: CENTRE, parent: 0 }], halo(3), &about(Some(8), 0), &[1.0; 2]);
     level.check_outflow(4).unwrap();
     assert!(level.check_outflow(8).unwrap_err().contains("neutrinos need larger blocks"));
 }
@@ -1313,3 +1320,125 @@ mod work;
 
 mod before_a_merge;
 mod cost;
+
+// ---- the coupling of points and cells to fourth order (criteria C1, C4 and C5 of verification/star-balance/fourth-order-metric/PLAN_0.18.md) ----
+
+/// The case with that coupling.
+fn to_fourth(c: Case) -> Case {
+    let Case { name, start, dt, follow, after } = c;
+    Case::following(&format!("{name}, coupled to fourth order"), dt, after.len(), follow, move || crate::fluid_tree::coupling_tests::to_fourth(start()))
+}
+
+#[test]
+fn stars_coupled_to_fourth_order_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let c = to_fourth(boosted(scheme(Reconstruction::WenoZ, Riemann::Hllc, true), true, 2));
+    c.matches(1, about(Some(8), 0), "blocks of about 8");
+    c.matches(2, about(None, 0), "the chosen cuts");
+    c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    in_a_random_order(&c, 1);
+    for how in [Reconstruction::Mp5, Reconstruction::Ppm] {
+        to_fourth(boosted(scheme(how, Riemann::Hlle, false), false, 1)).matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+    for c in [refined(Prolongation::Mc, false, 2), refined(Prolongation::Mc, true, 2), two_boxes(2), falling_back()] {
+        to_fourth(c).matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+#[test]
+fn moving_boxes_coupled_to_fourth_order_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    to_fourth(boxes_that_merge()).matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+}
+
+#[test]
+fn magnetised_stars_coupled_to_fourth_order_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    for c in [magnetised_star(2), strongly_magnetised(true), magnetised_falling_back()] {
+        to_fourth(c).matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+#[test]
+fn hot_stars_coupled_to_fourth_order_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    for (name, m1) in [("magnetised hot star with leakage", false), ("magnetised hot star with M1", true)] {
+        to_fourth(Case::new(name, 0.175, 2, move || hot_magnetised(m1))).matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+/// Each mistake in what the coupling to fourth order adds is noticed.
+#[test]
+fn mistakes_change_a_star_coupled_to_fourth_order() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let (star, field) = (to_fourth(two_boxes(1)), to_fourth(magnetised_star(1)));
+    let radiates = to_fourth(radiating(two_hot_boxes(), false, M1 { initial: Initial::Equilibrium, ..Default::default() }, 1));
+    let mut unnoticed = Vec::new();
+    let wrong = [
+        (LeftOut::CouplingLayer { above: false }, &star),
+        (LeftOut::CouplingLayer { above: true }, &star),
+        (LeftOut::CouplingShift, &field),
+        (LeftOut::CouplingChi, &radiates),
+    ];
+    for (left_out, case) in wrong {
+        let Some(found) = case.compared(2, about(Some(8), 2), left_out) else { continue };
+        println!("{left_out:?}: {found:?}");
+        if found.values == 0 && found.stopped.is_none() {
+            unnoticed.push(left_out);
+        }
+    }
+    assert_eq!(unnoticed, [], "not noticed");
+}
+
+/// Without the coupling to fourth order a block stores and receives what it did before there was one: 3 layers of points below, 3 or 4
+/// above, the cells between; every cell and point of them once, those above the third layer apart. With it, one layer more on each side, and
+/// the same cells travel.
+#[test]
+fn only_the_coupling_to_fourth_order_widens_the_halo() {
+    type Places = Vec<(usize, [usize; 3])>;
+    for above in [3, 4] {
+        for (cards, points) in [(1, None), (2, None), (3, Some(8)), (4, Some(12))] {
+            let boxes = || vec![one_box(33), BoxAt { origin: [40.0, 0.0, 0.0], ..one_box(25) }];
+            let plan = |coupling| StarPlan::new(boxes(), (Halo::from(above), coupling), &about(points, 2), &vec![1.0; cards]);
+            let (means, fourth) = (plan(Coupling::Mean), plan(Coupling::FourthOrder));
+            let at = |p: &StarPlan, copies: Vec<Copy>, of_cells: bool| -> Places {
+                let mut v: Places = copies.iter().map(|c| (c.to, if of_cells { cells(&p.spots()[c.to].stored).point(c.to_at) } else { p.spots()[c.to].stored.point(c.to_at) })).collect();
+                v.sort();
+                v
+            };
+            let (mut near, mut far, mut of_cells) = (Places::new(), Places::new(), Places::new());
+            for (b, s) in means.spots().iter().enumerate() {
+                let n = boxes()[s.bx].n;
+                let was = Brick { lo: s.own.lo.map(|v| v.saturating_sub(3)), hi: s.own.hi.map(|v| (v + above).min(n)) };
+                assert_eq!(s.stored, was);
+                let wider = Brick { lo: s.own.lo.map(|v| v.saturating_sub(4)), hi: s.own.hi.map(|v| (v + above + 1).min(n)) };
+                assert_eq!((fourth.spots()[b].own, fourth.spots()[b].stored), (s.own, wider));
+                for i in was.iter().filter(|&i| !s.own.contains(i)) {
+                    if (0..3).any(|a| i[a] >= s.own.hi[a] + 3) { far.push((b, i)) } else { near.push((b, i)) }
+                }
+                of_cells.extend(cells(&was).iter().filter(|&i| !s.own.contains(i)).map(|i| (b, i)));
+            }
+            for v in [&mut near, &mut far, &mut of_cells] {
+                v.sort();
+            }
+            assert_eq!((at(&means, means.halo_points(false), false), at(&means, means.halo_points(true), false), at(&means, means.halo_cells(), true)), (near.clone(), far.clone(), of_cells.clone()));
+            assert_eq!(at(&means, means.far_corners(), false), far);
+            assert_eq!((at(&fourth, fourth.halo_points(false), false), at(&fourth, fourth.far_corners(), false), at(&fourth, fourth.halo_cells(), true)), (near, far, of_cells));
+        }
+    }
+}
