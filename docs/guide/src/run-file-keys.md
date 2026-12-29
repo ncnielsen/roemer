@@ -320,6 +320,7 @@ The damping of the constraints; positive values damp.
 | `kappa1` | a number ≥ 0 | required | 1/L | κ₁ of the constraint damping; 0.02 over the mass is usual. Only without `[evolution] formulation` = `"bssn"` |
 | `kappa2` | a number | `0.0` |  | κ₂ of the constraint damping. Only without `[evolution] formulation` = `"bssn"` |
 | `divide_by_lapse` | true or false | `false` |  | κ₁/α in the place of κ₁. Only without `[evolution] formulation` = `"bssn"`; with `[evolution.damping] kappa1` other than 0 |
+| `kappa3` | a number from 0 to 1 | `1.0` |  | κ₃ of CCZ4: how much of Z there is in the terms with the shift's derivatives; 1 is the covariant system, 0.5 the usual choice with a black hole. Only with `[evolution] formulation` = `"ccz4"` |
 | `gauss` | a number ≥ 0 | `1.0` |  | damping rate of the Proca field's Gauss constraint. Only with `system` = `"proca"` |
 
 ### `[device]`
