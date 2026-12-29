@@ -63,6 +63,7 @@ spin = [0.0, 0.0, 0.0]             # an angular momentum J, in L²
 kind = "interior_rate"   # the outer edge: "interior_rate" (the default) or "sommerfeld" (below); "periodic": for cosmology, and
                          # for one grid without stars of fluid; it repeats after points × spacing along each axis, and lies
                          # about `centre` (in cosmology it goes from 0 on)
+#fall_off = 1.0          # with "interior_rate": the power of r_inside/r by which the interior's rate falls off at the edge (below)
 
 [gauge]
 lapse = "1+log"          # "1+log", "harmonic", "frozen"
@@ -671,6 +672,9 @@ u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 - `"interior_rate"`, the default, adds what the evolution equations give besides such a wave: the difference between the rate of change and the Sommerfeld
   condition's at the nearest point inside the band, times r_inside/r. Parts of the solution that are not outgoing waves, such as the field of a body that moves, then change at the edge much as they do inside.
 - `"sommerfeld"` is the condition alone.
+- `fall_off = p` goes with `"interior_rate"` and takes the difference times (r_inside/r)ᵖ; p = 1 is the default. Of a field at rest that falls off as 1/rⁿ the condition alone makes a false rate of change as 1/rⁿ⁺¹, so p = n + 1 takes just that away: the 1/r² parts of the
+  field of a star or a hole at rest are left alone with `fall_off = 3.0`. For a star at rest at spacing 1.5 or 1.0 with the edge at 21 or 22 the false rate of χ in the middle of a face is then 13 to 15 times smaller than with the default, by one evaluation of the equations.
+  **What it does to long runs of stars and holes has not been measured.**
 
 What to know:
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
@@ -680,7 +684,7 @@ What to know:
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
 - `"periodic"` boxes have no edge. With `cowling = true`, where the spacetime is not evolved, the table is refused; `formulation = "gh"` and `system = "scalar_gauss_bonnet"` have
   boundaries of their own, with the words of their pages. The fluid's and the magnetic field's own boundary (`[fluid.magnetic] outer_boundary`) is not touched.
-- The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
+- Both keys are part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
 
 **The joins between refinement boxes** (`[evolution] join_order`, 4 by default): a box takes the outermost three points on each side from the next coarser level, its parent, at every
 stage of a step, and so do the points it newly covers when it moves or the boxes are laid out anew. In space the values are interpolated with a Lagrange polynomial through 4 points of the parent

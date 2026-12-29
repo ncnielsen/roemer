@@ -1,4 +1,4 @@
-//! Run files with `[boundary] kind = "sommerfeld"` on the processor: black holes, a boson star and stars ([`outer_edge::files`]).
+//! Run files with `[boundary] kind = "sommerfeld"`, and with another `fall_off`, on the processor: black holes, a boson star and stars ([`outer_edge::files`]).
 //! A run stopped with a checkpoint and resumed ends in the bits of the straight one; the key changes the run; the default written out does
 //! not; a checkpoint of a run without the key is not resumed with it, nor the other way round, but may be branched. And what the two
 //! values are: the coarsest grid's `set_radpower` with 1 and with nothing.
@@ -13,7 +13,7 @@ mod outer_edge;
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
 use roemer_core::run::runfile::parse;
 use roemer_core::run::runner::{build, run_with, RunOptions};
-use outer_edge::{files, run, without_the_key, File, KEY};
+use outer_edge::{files, files_cubed, run, without_the_key, File, CUBED, KEY};
 
 const DEFAULT: &str = "[boundary]\nkind = \"interior_rate\"\n";
 
@@ -27,7 +27,10 @@ fn changed(a: &[f64], b: &[f64]) -> usize {
 }
 
 fn a_resumed_run_equals_a_straight_one_and_the_key_acts(name: &str) {
-    let f = file(name);
+    resumed_and_acts(name, file(name));
+}
+
+fn resumed_and_acts(name: &str, f: File) {
     let dir = scratch(&format!("outer_edge_{name}"));
     let end = |tag: &str, text: &str| {
         run(text, &dir.join(tag), RunOptions::default(), None);
@@ -60,6 +63,14 @@ macro_rules! runs {
 }
 runs!(hole, chains, adaptive, boson_star, star_on_one_level, star_mc, star_minmod, star_magnetised);
 
+/// The same with the default's band falling off with another power (`fall_off`).
+macro_rules! runs_cubed {
+    ($($test:ident $name:literal),* $(,)?) => {
+        $( #[test] fn $test() { resumed_and_acts(stringify!($test), files_cubed().into_iter().find(|f| f.name == $name).unwrap()); } )*
+    };
+}
+runs_cubed!(cubed_hole "hole", cubed_boson_star "boson_star", cubed_star_on_one_level "star_on_one_level", cubed_star_mc "star_mc");
+
 /// A hole in boxes that stay where they are: the run without the key (and with the default written out) is the tree stepped with
 /// `set_radpower(Some(1.0))`, the run with it the tree stepped with `set_radpower(None)`, in every bit.
 #[test]
@@ -68,7 +79,7 @@ fn the_two_values_are_the_two_conditions_of_the_grid() {
     let on = f.text.replace("[grid.follow]\nbody = 1\n", "");
     let dir = scratch("outer_edge_conditions");
     let mut states = Vec::new();
-    for (tag, key, power) in [("none", "", Some(1.0)), ("default", DEFAULT, Some(1.0)), ("sommerfeld", KEY, None)] {
+    for (tag, key, power) in [("none", "", Some(1.0)), ("default", DEFAULT, Some(1.0)), ("sommerfeld", KEY, None), ("cubed", CUBED, Some(3.0))] {
         let text = on.replace(KEY, key);
         run(&text, &dir.join(tag), RunOptions::default(), None);
         let ended = Ended::read(&dir.join(tag));
@@ -91,6 +102,7 @@ fn the_two_values_are_the_two_conditions_of_the_grid() {
     }
     assert_eq!(changed(&states[0], &states[1]), 0);
     assert!(changed(&states[0], &states[2]) > states[0].len() / 20);
+    assert!(changed(&states[0], &states[3]) > states[0].len() / 20);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

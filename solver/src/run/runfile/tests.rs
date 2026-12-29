@@ -206,6 +206,10 @@ fn choices_of_the_evolution_are_read() {
     let r = on("boundary", "kind = \"sommerfeld\"");
     assert_eq!((r.evolution.outer_edge, r.evolution.outer_edge.radpower()), (OuterEdge::Sommerfeld, None));
     numerics_differ(&r, &base, "[boundary] kind");
+    assert_eq!((base.evolution.radpower(), r.evolution.radpower()), (Some(1.0), None));
+    let r = on("boundary", "fall_off = 3");
+    assert_eq!((r.evolution.outer_edge, r.evolution.radpower()), (OuterEdge::InteriorRate, Some(3.0)));
+    numerics_differ(&r, &base, "[boundary] fall_off");
     let r = on("evolution", "join_order = 6");
     assert_eq!(r.evolution.join_order, JoinOrder::Six);
     numerics_differ(&r, &base, "[evolution] join_order");
@@ -213,7 +217,7 @@ fn choices_of_the_evolution_are_read() {
     assert_eq!(r.gauge.params.ricci_gamma, RicciGamma::FromMetric);
     numerics_differ(&r, &base, "[evolution] ricci_gamma");
     // a default written out is the file without it
-    for (at, line) in [("evolution", "dissipation_shift_weight = 0.0"), ("evolution", "dissipation_shift_weight = 0"), ("evolution.damping", "divide_by_lapse = false"), ("boundary", "kind = \"interior_rate\""), ("evolution", "join_order = 4"), ("evolution", "ricci_gamma = \"evolved\"")] {
+    for (at, line) in [("evolution", "dissipation_shift_weight = 0.0"), ("evolution", "dissipation_shift_weight = 0"), ("evolution.damping", "divide_by_lapse = false"), ("boundary", "kind = \"interior_rate\""), ("boundary", "fall_off = 1.0"), ("boundary", "fall_off = 1"), ("evolution", "join_order = 4"), ("evolution", "ricci_gamma = \"evolved\"")] {
         assert_eq!(on(at, line).identity, base.identity, "{line}");
     }
     for (at, line, why) in [
@@ -222,6 +226,8 @@ fn choices_of_the_evolution_are_read() {
         ("evolution.damping", "divide_by_lapse = 1", "divide_by_lapse must be true or false"),
         ("boundary", "kind = \"radiative\"", "[boundary] kind"),
         ("boundary", "kind = 1.0", "[boundary] kind"),
+        ("boundary", "fall_off = -1.0", "use a number from 0 to 10"),
+        ("boundary", "kind = \"sommerfeld\"\nfall_off = 3.0", "[boundary] fall_off"),
         ("evolution", "join_order = 5", "[evolution] join_order"),
         ("evolution", "join_order = 6.0", "[evolution] join_order"),
         ("evolution", "ricci_gamma = \"metric\"", "\"evolved\" or \"from_metric\""),

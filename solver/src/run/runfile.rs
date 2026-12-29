@@ -552,6 +552,8 @@ pub struct EvolutionSpec {
     /// The condition at the outer edge of an open box (`[boundary] kind`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
     /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
     pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
+    /// The power of (r_i/r) by which the interior's rate of change falls off in the outer band (`[boundary] fall_off`; 1).
+    pub outer_edge_fall_off: f64,
     /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
     /// runs without a fluid.
     pub join_order: crate::mesh::join::JoinOrder,
@@ -578,6 +580,14 @@ pub struct EvolutionSpec {
     pub keep_last_checkpoint: bool,
     /// `[checkpoint] minutes`: the time between two checkpoints (15). Not part of the checkpoint identity.
     pub checkpoint_minutes: f64,
+}
+
+impl EvolutionSpec {
+    /// What the coarsest grid is given for its outer edge ([`crate::spacetime::z4c_grid::Z4cGrid::set_radpower`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn radpower(&self) -> Option<f64> {
+        self.outer_edge.radpower().map(|_| self.outer_edge_fall_off)
+    }
 }
 
 impl EvolutionSpec {
@@ -1214,6 +1224,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         dissipation: ev.num("dissipation"),
         cowling: ev.flag("cowling"),
         outer_edge: crate::spacetime::z4c_grid::OuterEdge::parse(boundary).unwrap_or_default(),
+        outer_edge_fall_off: file.section("boundary").num("fall_off"),
         join_order: crate::mesh::join::JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?,
         fluid_excision_lapse: fl.opt_num("excision_lapse"),
         fluid_scheme,

@@ -278,6 +278,7 @@ The outer edge.
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `kind` | "interior_rate", "sommerfeld", "periodic" or "flrw" | `"interior_rate"` |  | the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous. Required with `system` = `"cosmology"`. Only without `[evolution] cowling` = `true` |
+| `fall_off` | a number from 0 to 10 | `1.0` |  | the interior's rate of change is taken times (r_i/r) to this power, r_i being the distance of the nearest point inside from the centre; 3 is exact for a field at rest that falls off as 1/r². Only with `[boundary] kind` = `"interior_rate"`; without `[evolution] cowling` = `true` |
 
 ### `[gauge]`
 

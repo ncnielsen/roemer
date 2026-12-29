@@ -841,6 +841,9 @@ impl Registry {
             let why = if rf.grid.periodic { "a periodic box (it has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
             return Err(format!("[boundary] kind = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
         }
+        if rf.evolution.outer_edge_fall_off != 1.0 && (edge != Default::default() || rf.grid.periodic || rf.evolution.cowling) {
+            return Err("[boundary] fall_off acts with kind = \"interior_rate\" only: leave it out".into());
+        }
         let join = rf.evolution.join_order;
         if join != Default::default() {
             let n = join.points();

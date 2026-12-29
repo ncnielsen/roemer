@@ -5,6 +5,8 @@
 //! order, a default that is written out, and the place of an input file do not matter. `[device]` and `[checkpoint]` are not in it: they
 //! say where a run is computed and what is kept, not what it is. A default that follows from other values stands as its rule.
 //!
+//! A key that is newer than a checkpoint is not in it: for such a one [`when_missing`] gives the value that the run had without it.
+//!
 //! - A run goes on ([`Identity::may_resume`]) when all is the same.
 //! - It branches ([`Identity::may_branch`]) when what defines the evolved state and its layout is the same ([`of_the_state`]): numerics,
 //!   the gauge's parameters, `t_end` and the observers may differ.
@@ -97,8 +99,9 @@ impl Identity {
     /// The settings that differ: the key, the value here and the value of `saved`.
     fn changes<'a>(&'a self, saved: &'a Identity) -> Vec<(&'a str, Option<&'a str>, Option<&'a str>)> {
         let of = |id: &'a Identity, key: &str| id.settings.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
-        let mut all: Vec<_> = self.settings.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()), of(saved, k))).filter(|(_, a, b)| a != b).collect();
+        let mut all: Vec<_> = self.settings.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()), of(saved, k))).collect();
         all.extend(saved.settings.iter().filter(|(k, _)| of(self, k).is_none()).map(|(k, v)| (k.as_str(), None, Some(v.as_str()))));
+        all.retain(|(k, now, then)| now.or(when_missing(k)) != then.or(when_missing(k)));
         all
     }
 
@@ -165,7 +168,7 @@ impl Identity {
 
     /// Whether both are of one run: the same settings, observers and contents of the input files.
     pub fn same_run(&self, other: &Identity) -> bool {
-        self.settings == other.settings && self.observers == other.observers && self.different_inputs(other).is_empty()
+        self.changes(other).is_empty() && self.observers == other.observers && self.different_inputs(other).is_empty()
     }
 
     /// Read the tables [`to_header`](Self::to_header) wrote (their version is checked by [`crate::run::resume::open`]).
@@ -189,6 +192,12 @@ fn change(key: &str, now: Option<&str>, then: Option<&str>) -> String {
     format!("{key} was {} and is {}", then.unwrap_or("not there"), now.unwrap_or("not there"))
 }
 
+/// What a run does whose settings do not name `key`, where that is one of its values: the key came with a later version, or does not act with
+/// the other settings.
+fn when_missing(key: &str) -> Option<&'static str> {
+    (key == "[boundary] fall_off").then_some("1.0")
+}
+
 /// Whether the setting `key` defines the evolved state and its layout, so that a branch must keep it: what is evolved, the grid, the data
 /// and the tables of matter; not the numerics.
 fn of_the_state(key: &str, now: Option<&str>, then: Option<&str>) -> bool {
@@ -197,6 +206,7 @@ fn of_the_state(key: &str, now: Option<&str>, then: Option<&str>) -> bool {
     match (block, name) {
         ("evolution", _) => matches!(name, "formulation" | "cowling"),
         ("gauge", _) => matches!(name, "initial" | "source"),
+        ("boundary", "fall_off") => false,
         // (the two rules for waves that leave act on the rates; the others are part of the state)
         ("boundary", _) => [now, then].iter().any(|v| !matches!(v, Some("\"sommerfeld\"" | "\"interior_rate\""))),
         ("fluid", "reconstruction") => ghost_cells(now) != ghost_cells(then),

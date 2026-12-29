@@ -282,7 +282,7 @@ Decided by the lead (D157): the free metric ends here, and nothing more is tried
 | 0.02 | 12 | 0.17, 1.3·10⁻⁷, 2.1·10⁻¹¹, 4.6·10⁻¹² | 0.000 | 0.000 |
 | 0.02 | 16 | 0.26, 1.1·10⁻⁶, 4.8·10⁻¹⁰, 1.1·10⁻¹¹ | 0.000 | 0.000 |
 
-**The noise dies out,** by a factor of about 10 every 10 crossing times, down to rounding. With the default it stays: 55 and 70 at the end on record. (Expected from section 1: with power 1 a constant offset, S = −vu/r, is left alone in the band, with power 3 it is pulled back.)
+**The noise dies out,** by a factor of 11 to 34 every 10 crossing times, down to rounding. With the default it stays: 55 and 70 at the end on record. (Expected from section 1: with power 1 a constant offset, S = −vu/r, is left alone in the band, with power 3 it is pulled back.)
 
 **L2, reported,** in 10⁻³ at 24 and 36 points per half side: clean quadrupole wave, violation 2.02 and 1.15 (default 2.16 and 1.24), error of curl Ã after it has left 2.48 and 0.99 (2.62 and 1.05); pulse that violates the constraints 3.03 and 2.19 (4.22 and 3.43). Pulse of the lapse on the sphere: 0.069 (0.068).
 

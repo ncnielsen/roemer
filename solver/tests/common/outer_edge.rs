@@ -10,6 +10,16 @@ pub use imposed::{run, File};
 
 pub const KEY: &str = "[boundary]\nkind = \"sommerfeld\"\n";
 
+/// The band of the default with another power of its fall-off.
+pub const CUBED: &str = "[boundary]\nfall_off = 3.0\n";
+
+/// The same files with [`CUBED`] in the place of [`KEY`].
+pub fn files_cubed() -> Vec<File> {
+    let mut all = files();
+    all.iter_mut().for_each(|f| f.text = f.text.replace(KEY, CUBED));
+    all
+}
+
 pub fn files() -> Vec<File> {
     let mut all = imposed::files();
     all.retain(|f| f.name != "cosmology");
@@ -21,6 +31,6 @@ pub fn files() -> Vec<File> {
 }
 
 pub fn without_the_key(f: &File) -> String {
-    assert!(f.text.contains(KEY));
-    f.text.replace(KEY, "")
+    let key = [KEY, CUBED].into_iter().find(|k| f.text.contains(k)).expect("a key of the outer edge");
+    f.text.replace(key, "")
 }
