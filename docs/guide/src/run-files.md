@@ -715,7 +715,8 @@ other values or input files, or one that cannot be read, is replaced, and `roeme
 
 A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
-later time with a run file whose `t_end` is later, as a branch (below):
+later time with a run file whose `t_end` is later, as a branch (below). This does not work for a universe (`system = "cosmology"`): such a run cannot be branched, so do not set the key there, although
+`roemer check` accepts it and the run's last line names `roemer run --from`. For every other run:
 
 ```sh
 roemer run --out results bns.toml                          # t_end = 1000, [checkpoint] keep_last = true
