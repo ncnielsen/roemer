@@ -244,7 +244,7 @@ gb_per_s = 12
 ```
 
 **Planning for cards you don't have.** `roemer check --measure ours.toml` writes the numbers of this computer's cards to a file, which
-`machine = "ours.toml"` under `[device]` reads instead. Copy a `[[card]]` table to add a card, or change its numbers, and `roemer check` plans for that machine.
+`machine_file = "ours.toml"` under `[device]` reads instead. Copy a `[[card]]` table to add a card, or change its numbers, and `roemer check` plans for that machine.
 The file is measured with vacuum's 22 fields per point (`fields = 22`). For a run with matter the times per point are scaled by the number of fields, and the log says so;
 this is a guess, because matter's own equations take time too.
 Without such a file `roemer check` takes a card that is missing to be like the first one here, and assumes saved numbers for its
