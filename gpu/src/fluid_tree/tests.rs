@@ -2586,10 +2586,11 @@ fn gpu_ram_expansion_frontier_physics_matches_cpu() {
 }
 
 /// The bytes of a star's buffers whose length does not depend on its boxes, which the estimate leaves out: the parameters and counts, and what a run
-/// without some physics (or a box that is not stepping) has in place of an array, one value.
+/// without some physics (or a box that is not stepping) has in place of an array, the values of one cell.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 pub(super) fn small_buffers(g: &mut GpuFluidTree) -> u64 {
-    let one = |f: &CudaSlice<f64>| if f.len() == 1 { 8 } else { 0 };
+    // (at most the 45 face fluxes of the radiation of one cell)
+    let one = |f: &CudaSlice<f64>| if f.len() <= 45 { 8 * f.len() as u64 } else { 0 };
     let mut all = 8 * (g.w.fp.len() + g.m1_left.len()) as u64 + 4 * (g.w.flag.len() + g.m1_fallbacks.len() + g.fallen.len()) as u64;
     all += g.m1.as_ref().map_or(0, |m| 8 * m.0.len() as u64) + g.leak.as_ref().map_or(0, |l| 8 * l.1.len() as u64);
     let w = &g.w;

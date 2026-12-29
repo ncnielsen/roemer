@@ -12,7 +12,7 @@ All notable changes are recorded here. The format follows
 - **Neutron stars on two computers**, with a magnetic field, a table of the equation of state and neutrinos, and with boxes that move and merge. `[device] computers` works for every run with stars that `gpus` takes. The second computer needs neither the run file nor the table.
   No value differs from one card's; tested in emulation. The guide: [Fluids](docs/guide/src/fluids.md), "Several cards".
 - **The metric in the fluid's cells to fourth order**, for stars on refined levels: `[fluid] coupling = "fourth_order"`. The metric of cells and faces, and the stress-energy given back to the grid's points, come by cubics and not by means of the nearest neighbours. It is off unless a run file asks for it,
-  and every other run keeps its values to the last bit. Processor, one card and several cards give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
+  and every other run keeps its values to the last bit. Processor, one card, several cards and two computers give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
 
 ### Changed
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name. They also refuse each other if the kernels of the run would differ.

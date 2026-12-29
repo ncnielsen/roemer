@@ -883,7 +883,7 @@ of the buffers between the boxes and, if that is not enough, keeps the coarse bo
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards: a number of cards, `"all"`, or a list such as `[0, 1]`. `computers` adds the cards of a [second computer](gpu.md#several-cards-and-two-computers). Every box is cut into blocks along x and y, or by the cards' speeds along x where they differ much, and blocks exchange
-two to four layers of cells and points with their neighbours in every stage of a step. When boxes move or merge, the state goes
+two to four layers of cells and points with their neighbours in every stage of a step, and one layer of points more with `coupling = "fourth_order"`. When boxes move or merge, the state goes
 through the processor, as on one card. The results are computationally equivalent to one card's, with moving boxes, tables, a
 magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
 `roemer check --gpus 4 FILE` prints the blocks and the memory on each card.

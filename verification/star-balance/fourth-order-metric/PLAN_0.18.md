@@ -113,7 +113,7 @@ A laptop with 4 cores, other work beside it; the cards emulated. Numbers: `resul
 | C2 | Orders of cells, derivatives, faces and stress-energy; flat space to the last bit | met |
 | C3 | 0 values differ in every case of the list | met (emulated) |
 | C4 | 0 values differ in every case of the list, budgets and counts the same; the four planted mistakes are noticed | met (emulated) |
-| C5 | The bytes that the option adds are foreseen exactly. The whole is not: the estimate is 1.8 kB below 53 MB on one card, with the option and without it (arrays of one value, left out of it since before); in blocks within 0.001 % | **missed as written** |
+| C5 | The bytes that the option adds are foreseen exactly. The whole is not: the estimate is 1.8 kB below 53 MB on one card, with the option and without it (arrays of one value, left out of it since before); in blocks within 0.001 % | **missed as written**; after the join with the smaller card memory of 0.18 the whole is exact on one card, with the option and without it, when the small buffers are counted one by one (`the_added_memory_is_foreseen`, `fluid_memory_to_fourth_order_is_the_allocations`) |
 | C6 | Resumed with the same bits, processor and card, with a magnetic field and a box that follows; refused by name with the key taken away | met |
 | C7 | Refused by name | met |
 | C8 | 1.11 times with MC, 1.07 with WENO-Z (fixed spacetime 1.12, 1.05) | met |
