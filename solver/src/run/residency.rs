@@ -7,11 +7,11 @@
 //! optical depths and the M1 radiation), so that the estimate without RAM expansion is the card's memory the run allocates; the
 //! emulated tests check it against the bytes the emulation hands out. A box's buffers are counted by how long their
 //! values live:
-//! - **persistent**: from one of the box's steps to the next (the state, the parent's earlier state for the band's
+//! - **persistent**: from one of the box's steps to the next (the state, what the band reads of the parent's earlier state for the
 //!   time interpolation, the fluid's conserved and primitive variables, D Y_e, Y_e and ln T, the radiation, the
 //!   vector potential; in a Cowling run the cells' metric of the fixed spacetime);
-//! - **window**: while the box and its children advance (the states before and after its step, which its children's
-//!   ghost cells read, the flux registers; the cells' metric of the evolving spacetime, which lives from the end of
+//! - **window**: while the box, its parent or its children advance (what the box's band and ghost cells read of its parent's states before and after
+//!   the parent's step, a cube of [`cut_points`] and [`cut_cells`]; the sums of the fluxes at its faces, [`sums_of_faces`]; the cells' metric of the evolving spacetime, which lives from the end of
 //!   the box's step to its primitives after its children's restriction);
 //! - **scratch**: during its own step only (the Runge–Kutta work arrays), lent to the box that steps;
 //! - **fixed**: small buffers that stay on the card whatever the tier (the masks of covered cells, interpolation
@@ -36,10 +36,35 @@ pub struct BoxBytes {
     pub fixed: u64,
     /// What the box takes on the card without RAM expansion: every buffer but the work arrays it is lent ([`lent`]).
     pub without_expansion: u64,
-    /// Its children (for the streaming estimate, [`Plan::to_card`]) and its parent's earlier state (part of
-    /// `persistent`), set by [`fluid_bytes`].
+    /// Its children (for the streaming estimate, [`Plan::to_card`]) and its parent's index, set by [`fluid_bytes`].
     pub children: u64,
+    pub parent: usize,
+    /// What it keeps of its parent's earlier state (part of `persistent`), and of what its parent's step leaves to it (part of `window`): there from
+    /// the parent's step until the box has taken both its own.
     pub older: u64,
+    pub from_parent: u64,
+    /// The sums of its fluxes over its parent's step (part of `window`): from the first of its two steps to the correction of the parent's cells.
+    pub sums: u64,
+    /// With children, in the computer's memory and not on the card: its spacetime before the last step it takes in a coarse step.
+    pub before: u64,
+}
+
+/// The points per side of the cube that a box of `n` points per side reads of its parent for its band: the points it covers, one before and two after
+/// them for the cubic interpolation, and one more, since rounding may put the first stencil one point lower.
+pub fn cut_points(n: usize) -> usize {
+    (n - 1) / 2 + 5
+}
+
+/// Faces in the sums of the fluxes where a box of `n` points per side meets its parent: the parent's, and the box's own. Room for the whole of its
+/// six sides; those of the active cells are used.
+pub fn sums_of_faces(n: usize) -> (usize, usize) {
+    let own = 6 * (n - 1) * (n - 1);
+    (own / 4, own)
+}
+
+/// The parent's cells per side that its ghost cells read: those it covers and one on each side (of the cells' corners: one more).
+pub fn cut_cells(n: usize) -> usize {
+    (n - 1) / 2 + 2
 }
 
 const F64: u64 = 8;
@@ -87,33 +112,34 @@ impl FluidPhysics {
     }
 }
 
-/// A box of a refined fluid run on the GPU (`GpuFluidTree`): n points per side (n − 1 cells), its parent's points per
-/// side (refined boxes), whether it has children, and what the run evolves. Counted in doubles per point P = n³ and
+/// A box of a refined fluid run on the GPU (`GpuFluidTree`): n points per side (n − 1 cells), whether it has a parent and whether it has children,
+/// and what the run evolves. Counted in doubles per point P = n³ and
 /// per cell C = (n − 1)³ as the GPU allocates them (see the module notes for the lifetimes).
-pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPhysics) -> BoxBytes {
+pub fn fluid_box(n: usize, refined: bool, has_kids: bool, ph: &FluidPhysics) -> BoxBytes {
     let p = (n * n * n) as u64;
     let c = ((n - 1) * (n - 1) * (n - 1)) as u64;
-    let refined = parent_n.is_some();
     let space = !ph.cowling;
-    let (kids, up) = (has_kids as u64, (refined && ph.reflux) as u64);
-    let own = (has_kids && ph.reflux) as u64;
-    let older = if space { parent_n.map_or(0, |q| FIELDS * (q * q * q) as u64) } else { 0 };
+    let up = (refined && ph.reflux) as u64;
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
+    // what it keeps of its parent
+    let (cp, cc, cn) = (cut_points(n).pow(3) as u64, cut_cells(n).pow(3) as u64, (cut_cells(n) + 1).pow(3) as u64);
+    let older = refined as u64 * sp * FIELDS * cp;
+    // the sums of the fluxes at its faces, its parent's own and those of the box
+    let ((of_parent, of_box), fluxes) = (sums_of_faces(n), 5 + tab + m1 * 15);
+    let from_parent = refined as u64 * (sp * 2 * FIELDS * cp + (10 + tab * 2 + m1 * 30) * cc + mhd * 8 * cn) + up * fluxes * of_parent as u64;
     // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
     let metric = MSZ * c + mhd * VMSZ * p;
     let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
-    let window = kids * (sp * 2 * FIELDS * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
-        + own * (15 * c + tab * 3 * c + m1 * 45 * c)
-        + up * (15 * c + tab * 3 * c + m1 * 45 * c)
-        + if space { metric } else { 0 };
-    // the spacetime's right-hand side and its two Runge–Kutta states, the fluid's, D Y_e's and the vector potential's,
-    // the leakage's second buffer of optical depths
+    let sums = up * fluxes * of_box as u64;
+    let window = from_parent + sums + if space { metric } else { 0 };
+    // the spacetime's right-hand side, the values at the start of the step (the spacetime's, the fluid's, D Y_e's and the vector potential's), the
+    // leakage's second buffer of optical depths
     let depths = leak * 6 * c;
-    let scratch = sp * 3 * FIELDS * p + 10 * c + tab * 2 * c + mhd * 8 * p + depths;
+    let scratch = sp * 2 * FIELDS * p + 5 * c + tab * c + mhd * 4 * p + depths;
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
-    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + depths * F64 + fixed, children: 0, older: older * F64 }
+    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + depths * F64 + fixed, older: older * F64, from_parent: from_parent * F64, sums: sums * F64, before: has_kids as u64 * sp * FIELDS * p * F64, ..Default::default() }
 }
 
 /// The work arrays a refined fluid run shares between its boxes, sized for the largest box (n points per side): the
@@ -149,9 +175,8 @@ pub fn fluid_bytes(layout: &Layout, ph: &FluidPhysics) -> (Vec<Vec<BoxBytes>>, u
             (0..layout[l].len())
                 .map(|i| {
                     let (n, p) = layout[l][i];
-                    let parent = (l > 0).then(|| layout[l - 1][p].0);
                     let kids = layout.get(l + 1).map_or(0, |next| next.iter().filter(|c| c.1 == i).count());
-                    BoxBytes { children: kids as u64, ..fluid_box(n, parent, kids > 0, ph) }
+                    BoxBytes { children: kids as u64, parent: p, ..fluid_box(n, l > 0, kids > 0, ph) }
                 })
                 .collect()
         })
@@ -182,7 +207,7 @@ pub struct Plan {
     pub resident: Vec<Vec<bool>>,
     /// The estimated peak of the card's memory with this plan.
     pub device_bytes: u64,
-    /// Pinned host memory of the boxes that live there (their persistent and window buffers).
+    /// Pinned host memory: the persistent and window buffers of the boxes that live there, and [`BoxBytes::before`] of every box.
     pub host_bytes: u64,
     /// The card's memory the tree takes without RAM expansion.
     pub bytes_without_expansion: u64,
@@ -241,30 +266,45 @@ impl Plan {
     }
 }
 
+/// With RAM expansion a box has one value on the card in the place of each array that is not there: at most this many bytes a box.
+const PLACEHOLDERS: u64 = 40 * F64;
+
 /// The card's memory with the boxes of `resident` on it (the module notes): everything fixed and shared, the
-/// resident boxes' persistent buffers, one window per level (the box that is advancing there), the largest scratch,
-/// and, when some boxes live on the host, the two largest of them with their windows on the card at once (a box
-/// stepping and its parent, whose window its band reads; or a child and its parent at the restriction).
+/// resident boxes' persistent buffers, per level one window (the box that is advancing there) and what all children of one box keep of it, the
+/// largest scratch, and, when some boxes live on the host, the most that one of them brings: for its own step with what its children keep of it, or
+/// with its parent at the restriction.
 fn need(boxes: &[Vec<BoxBytes>], resident: &[Vec<bool>], shared: u64) -> u64 {
     let pairs = || boxes.iter().zip(resident).flat_map(|(lv, r)| lv.iter().zip(r));
     let fixed: u64 = shared + pairs().map(|(b, _)| b.fixed).sum::<u64>();
     let res: u64 = pairs().filter(|&(_, &r)| r).map(|(b, _)| b.persistent).sum();
-    let win: u64 = boxes.iter().zip(resident).map(|(lv, r)| lv.iter().zip(r).filter(|&(_, &r)| r).map(|(b, _)| b.window).max().unwrap_or(0)).sum();
-    let scr = pairs().map(|(b, _)| b.scratch).max().unwrap_or(0);
-    let top2 = |mut v: Vec<u64>| {
-        v.sort_unstable_by(|a, b| b.cmp(a));
-        v.iter().take(2).sum::<u64>()
+    let own = |b: &BoxBytes| b.window - b.from_parent;
+    // the most that the children of one box keep of it on the card
+    let siblings = |lv: &[BoxBytes], r: &[bool]| {
+        let here = || lv.iter().zip(r).filter(|&(_, &r)| r).map(|(b, _)| b);
+        here().map(|b| here().filter(|c| c.parent == b.parent).map(|c| c.from_parent).sum::<u64>()).max().unwrap_or(0)
     };
-    let away = top2(pairs().filter(|&(_, &r)| !r).map(|(b, _)| b.persistent).collect()) + top2(pairs().filter(|&(_, &r)| !r).map(|(b, _)| b.window).collect());
-    fixed + res + win + scr + away
+    let win: u64 = boxes.iter().zip(resident).map(|(lv, r)| lv.iter().zip(r).filter(|&(_, &r)| r).map(|(b, _)| own(b)).max().unwrap_or(0) + siblings(lv, r)).sum();
+    let scr = pairs().map(|(b, _)| b.scratch).max().unwrap_or(0);
+    // a box in host memory: in its own step with what its children there keep of it and its parent's optical depths (as large as its second array of
+    // them), or at the restriction with its parent
+    let depths = |b: &BoxBytes| b.without_expansion - b.persistent - b.window - b.fixed;
+    let steps_or_gives = |l: usize, i: usize| {
+        let b = &boxes[l][i];
+        let children: u64 = boxes.get(l + 1).map_or(0, |next| next.iter().zip(&resident[l + 1]).filter(|&(c, &r)| !r && c.parent == i).map(|(c, _)| c.from_parent).sum());
+        let parent = (l > 0 && !resident[l - 1][b.parent]).then(|| &boxes[l - 1][b.parent]);
+        b.persistent + b.window + (children + parent.map_or(0, depths)).max(parent.map_or(0, |p| p.persistent))
+    };
+    let away = (0..boxes.len()).flat_map(|l| (0..boxes[l].len()).map(move |i| (l, i))).filter(|&(l, i)| !resident[l][i]).map(|(l, i)| steps_or_gives(l, i)).max().unwrap_or(0);
+    fixed + res + win + scr + away + PLACEHOLDERS * boxes.iter().map(Vec::len).sum::<usize>() as u64
 }
 
 /// An estimate (on the high side) of the bytes streamed per coarse step with the boxes of `resident` on the card,
 /// from what `GpuFluidTree` brings for each operation: a box in host memory at level l steps 2^l times per coarse
-/// step; each step brings its persistent buffers in and out, writes its windows out; each of its K children's two
-/// steps reads its windows; each child's restriction brings its persistent buffers in and out; its primitives once
-/// more; as a child its state is read for the restriction and its time history written once per parent step.
-/// Per step: in (2 + K)·P + 2K·W (+ P/2 for a refined box), out (2 + K)·P + W (+ the time history / 2).
+/// step; each step brings its persistent buffers (P) and the sums of its fluxes (S) in and out, and what it keeps of its parent (F) in. With K
+/// children its other windows (W) go out once, and in for each child; each child's restriction brings P in and out; its primitives once more. As a
+/// child its state and S are read for the restriction, and once per parent step its time history and F are written. Per step:
+/// in (2 + K)·P + S + K·W + F (+ (P + S)/2 for a refined box), out (2 + K)·P + S, + W with children (+ the time history / 2 + F/2).
+/// [`BoxBytes::before`], once per coarse step, is not counted: it is copied without RAM expansion too.
 pub fn streamed(boxes: &[Vec<BoxBytes>], resident: &[Vec<bool>]) -> (u64, u64) {
     let (mut inn, mut out) = (0u64, 0u64);
     for (l, (lv, r)) in boxes.iter().zip(resident).enumerate() {
@@ -273,10 +313,11 @@ pub fn streamed(boxes: &[Vec<BoxBytes>], resident: &[Vec<bool>]) -> (u64, u64) {
             if on {
                 continue;
             }
-            let (p, w, k) = (b.persistent, b.window, b.children);
-            let (child_in, child_out) = if l > 0 { (p / 2, b.older / 2) } else { (0, 0) };
-            inn += steps * ((2 + k) * p + 2 * k * w + child_in);
-            out += steps * ((2 + k) * p + w + child_out);
+            let (p, f, s, k) = (b.persistent, b.from_parent, b.sums, b.children);
+            let w = b.window - f - s;
+            let (child_in, child_out) = if l > 0 { ((p + s) / 2, b.older / 2) } else { (0, 0) };
+            inn += steps * ((2 + k) * p + s + k * w + f + child_in);
+            out += steps * ((2 + k) * p + s + k.min(1) * w + f / 2 + child_out);
         }
     }
     (inn, out)
@@ -306,7 +347,7 @@ pub fn plan(boxes: &[Vec<BoxBytes>], shared: u64, budget: u64) -> Plan {
             }
         }
     }
-    let host_bytes = boxes.iter().zip(&resident).flat_map(|(lv, r)| lv.iter().zip(r)).filter(|&(_, &r)| !r).map(|(b, _)| b.persistent + b.window).sum();
+    let host_bytes = boxes.iter().zip(&resident).flat_map(|(lv, r)| lv.iter().zip(r)).filter(|&(_, &r)| !r).map(|(b, _)| b.persistent + b.window).sum::<u64>() + boxes.iter().flatten().map(|b| b.before).sum::<u64>();
     let (to_card, to_host) = streamed(boxes, &resident);
     Plan { device_bytes: need(boxes, &resident, shared), host_bytes, bytes_without_expansion: bytes_without_expansion(boxes, shared), budget, resident, to_card, to_host }
 }
@@ -361,11 +402,12 @@ mod tests {
         let (start, s0) = fluid_bytes(&frontier(false), &FRONTIER);
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
-        // the allocations at the start (12.49 GB with the table's 0.33 GB) and after the merger
-        assert!((gb(bytes_without_expansion(&start, s0)) - 12.16).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
-        let without_expansion = bytes_without_expansion(&boxes, shared);
-        assert!((gb(without_expansion) - 18.68).abs() < 0.01, "{}", gb(without_expansion));
-        // pooled, every box on the card: about 20.3 GB, within a 24 GB card's budget (its free memory less 1 GB)
+        // the allocations at the start and after the merger, without the table's 0.33 GB
+        for ((b, s), want) in [((&start, s0), 6.72), ((&boxes, shared), 12.38)] {
+            let got = gb(bytes_without_expansion(b, s));
+            assert!((got - want).abs() < 0.01, "{got}");
+        }
+        // pooled, every box on the card: within a 24 GB card's budget (its free memory less 1 GB)
         let all = plan(&boxes, shared, 23_000_000_000);
         assert!(all.all_resident() && gb(all.device_bytes) < 20.5, "{}", all.describe());
         let p = plan(&boxes, shared, all.device_bytes - 1);
@@ -378,7 +420,7 @@ mod tests {
             }
         }
         assert!(!p.all_resident());
-        let small = plan(&boxes, shared, 14_000_000_000);
+        let small = plan(&boxes, shared, 11_000_000_000);
         let on = |p: &Plan| p.resident.iter().flatten().filter(|&&r| r).count();
         assert!(on(&small) < on(&p));
         let tiny = plan(&boxes, shared, 2_000_000_000);
@@ -389,11 +431,23 @@ mod tests {
         assert!(GpuMemory::default().decide(&boxes, shared, 1).is_none());
         println!("{}\n{}\n{}", all.describe(), p.describe(), small.describe());
         // the guide's table: the merged layout on smaller cards
-        for gbs in [20.0, 18.0, 16.0, 14.0, 12.0] {
+        for gbs in [14.0, 12.0, 11.0, 10.0] {
             let q = plan(&boxes, shared, (gbs * 1e9) as u64);
             println!("budget {gbs} GB: {}", q.describe());
         }
         let q = plan(&start, s0, 23_000_000_000);
         println!("at the start: {}", q.describe());
+    }
+
+    /// A merger of two stars without a magnetic field, table or neutrinos (`bns_g2_45km_n96s.toml`): five levels of 133³, one of 121³, and two boxes
+    /// of 85³, or after the merger one of 205³.
+    #[test]
+    fn a_plain_merger_takes_what_it_took() {
+        for (finest, want) in [(vec![(85, 0), (85, 0)], 13.90), (vec![(205, 0)], 26.64)] {
+            let layout = [vec![vec![(133, 0)]; 5], vec![vec![(121, 0)], finest]].concat();
+            let (boxes, shared) = fluid_bytes(&layout, &FluidPhysics { reflux: true, ..Default::default() });
+            let got = bytes_without_expansion(&boxes, shared) as f64 / 1e9;
+            assert!((got - want).abs() < 0.01, "{got}");
+        }
     }
 }

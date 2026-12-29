@@ -857,11 +857,11 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the parent's states for the boundary points,
-the fluid on the cells with its metric, states and flux registers, the arrays that the boxes share, the table and the driver's context, and
+`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the part of the parent's states for the boundary points,
+the fluid on the cells with its metric, the sums of the fluxes at the boxes' faces, the arrays that the boxes share, the table and the driver's context, and
 what a magnetic field, a table's Y_e and temperature and M1 neutrinos add.
 [How much memory a run needs](gpu.md#how-much-memory-a-run-needs) has examples. **Look at the memory after the merger too:** two stars with chains of 121³ boxes on
-three levels below a 129³ root start in 19.89 GB, on a 24 GB card, but can need up to 135.05 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
+three levels below a 129³ root start in 12.14 GB, on a 24 GB card, but can need up to 88.90 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
 of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 

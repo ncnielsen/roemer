@@ -2567,13 +2567,31 @@ fn gpu_ram_expansion_frontier_physics_matches_cpu() {
         } else {
             assert!(st.to_device > 0 && st.to_host > 0);
         }
+        assert_eq!(st.over, 0, "run {k}: a buffer beyond the plan's limit, the peak {} of {}", st.peak, st.limit);
     }
     println!("GR34 frontier physics (table, M1, field, coupled) on 3 levels, the chain boxes merged ({}³): without and with RAM expansion (all on the card, mixed, all in host memory) 0 of {total} values differ over 5 coarse steps", cpu.tree.levels[2][0].grid.n());
 }
 
+/// The bytes of a star's buffers whose length does not depend on its boxes, which the estimate leaves out: the parameters and counts, and what a run
+/// without some physics (or a box that is not stepping) has in place of an array, one value.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn small_buffers(g: &mut GpuFluidTree) -> u64 {
+    let one = |f: &CudaSlice<f64>| if f.len() == 1 { 8 } else { 0 };
+    let mut all = 8 * (g.w.fp.len() + g.m1_left.len()) as u64 + 4 * (g.w.flag.len() + g.m1_fallbacks.len() + g.fallen.len()) as u64;
+    all += g.m1.as_ref().map_or(0, |m| 8 * m.0.len() as u64) + g.leak.as_ref().map_or(0, |l| 8 * l.1.len() as u64);
+    let w = &g.w;
+    all += w.mhd.as_ref().map_or(0, |m| 8 * m.lim.len() as u64);
+    all += [&w.stress, &w.kye, &w.faces_ye, &w.kap, &w.mo, &w.co, &w.rf, &w.star, &w.rad2].into_iter().chain(&w.lent).map(one).sum::<u64>();
+    for b in g.boxes.iter_mut().flatten() {
+        all += [&b.dye, &b.ye, &b.lt, &b.tau, &b.tau2, &b.rad, &b.chi].map(one).iter().sum::<u64>();
+        all += b.work().into_iter().flatten().map(|f| one(f)).sum::<u64>();
+    }
+    all
+}
+
 /// GR35 (roadmap 0.10): the memory estimate of `roemer check` (`residency::fluid_box`, `fluid_shared`) is what the GPU
 /// allocates: in emulation the bytes held by the frontier tree without RAM expansion, before and after its chain boxes merge,
-/// equal the estimate plus the table to within the one-value placeholders; with RAM expansion the peak stays within the
+/// equal the estimate plus the table and the small buffers ([`small_buffers`]), to the byte; with RAM expansion the peak stays within the
 /// plan's estimate.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
@@ -2597,7 +2615,7 @@ fn fluid_memory_is_the_allocations() {
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
     println!("GR35 without RAM expansion, at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
-    assert!(got.abs_diff(want) < 20_000, "without RAM expansion, at the start: {got} bytes held, estimate {want}");
+    assert_eq!(got, want + small_buffers(&mut gpu), "without RAM expansion, at the start: bytes held, estimate with the small buffers");
     let mut step = 0;
     while mirror.tree.levels[2].len() > 1 {
         RefinedFluidStepper::follow(&mut gpu, &mut mirror, 2, FollowTarget::Punctures(&chains_meet(step))).unwrap();
@@ -2606,7 +2624,7 @@ fn fluid_memory_is_the_allocations() {
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
     println!("GR35 without RAM expansion, after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
-    assert!(got.abs_diff(want) < 20_000, "without RAM expansion, after the merger: {got} bytes held, estimate {want}");
+    assert_eq!(got, want + small_buffers(&mut gpu), "without RAM expansion, after the merger: bytes held, estimate with the small buffers");
     drop(gpu);
     // with RAM expansion and a mixed plan: the peak within the plan's estimate (and the table)
     let mirror = frontier_tree();
@@ -2626,6 +2644,33 @@ fn fluid_memory_is_the_allocations() {
     let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| Z4C_FIELDS * b.0.pow(3)).max().unwrap() as u64 * 8;
     assert!(peak <= plan.device_bytes + table + state, "with RAM expansion: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
+}
+
+/// What a checkpoint holds goes on with the same bits, also when boxes move and merge afterwards: they keep their parent's earlier state, and at
+/// their new place they read more of it than the card had kept (`FBox::before`).
+#[test]
+fn a_star_goes_on_from_its_downloaded_state() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let (mut cpu, mut mirror) = (frontier_tree(), frontier_tree());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut merged = false;
+    for step in 0..5 {
+        gpu.step(0.175).unwrap();
+        cpu.step(0.175).unwrap();
+        gpu.download_into(&mut mirror).unwrap();
+        assert!((1..3).all(|l| mirror.tree.older(l, 0).is_some_and(|o| o.len() == mirror.tree.levels[l - 1][0].grid.raw().len())), "a time history is not whole");
+        // (another program goes on from here, and its boxes move at once)
+        gpu = GpuFluidTree::new(&mirror).unwrap();
+        let target = chains_meet(step);
+        RefinedFluidStepper::follow(&mut gpu, &mut mirror, 2, FollowTarget::Punctures(&target)).unwrap();
+        cpu.follow_to(2, FollowTarget::Punctures(&target)).unwrap();
+        assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        merged |= cpu.tree.levels[2].len() == 1;
+    }
+    assert!(merged, "the chain boxes did not merge");
 }
 
 /// The boxes get their work arrays by an exchange of handles: a coarse step takes no memory once every box has stepped, and the fluid's boxes

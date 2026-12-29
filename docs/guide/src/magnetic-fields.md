@@ -221,7 +221,7 @@ operation as on the processor (no fused multiply-add), so the output is computat
 curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
 edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
 processor between a download and an upload, as for the hydrodynamics. The card also holds the magnetic
-state, its Runge–Kutta states, the states before and after a step and the points' metric; `roemer check` counts them
+state, its values at the start of a step, what a box keeps of its parent's and the points' metric; `roemer check` counts them
 ([examples](gpu.md#how-much-memory-a-run-needs)).
 
 | Test | What it covers |
