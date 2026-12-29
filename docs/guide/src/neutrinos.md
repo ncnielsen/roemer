@@ -60,6 +60,10 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
   luminosities of a 1.5 M_sun star at 10 MeV come out at 13 to 20 % of their limit with cells of 0.6 M_sun, 59 to 64 % with
   0.15 and 79 to 87 % with 0.075 (measured: `verification/neutrino-leakage-convergence/`). Do not read a leakage luminosity
   from one spacing. `roemer check` warns of a finest spacing of 0.15 M_sun or more.
+- **A leakage is an estimate, also on a fine grid.** Beside a transport calculation on eight stars, at zero spacing, the luminosities are
+  typically off by a factor of 3 to 5, mostly too bright in ν_e and ν̄_e, and by more where only the outer layers are hot. With Ruffert et
+  al.'s diffusion time the factor is 2 to 3, but on cells of 0.075 to 0.3 M_sun neither formula is clearly the better one
+  (measured: `verification/neutrino-leakage-formula/`). Use [M1](#the-m1-transport) where the luminosities matter.
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
 top of the source, `solver/src/hydro/neutrinos.rs`.
