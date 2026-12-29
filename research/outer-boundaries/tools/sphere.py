@@ -13,7 +13,7 @@ MU, ETA, KO = 0.75, 2.0, 0.1
 
 
 def build(n, r_out, bc, family="sbp"):
-    """bc: E1, E2 (specification of 0.18), today, today-K (K-hat at speed sqrt 2 too), B, B1 (K-hat at speed 1), C1, D. Returns the matrix, the constraint forms and the line."""
+    """bc: E1, E2 (specification of 0.18), today, today3 (power 3 in the band, not 1), today-K (K-hat at speed sqrt 2 too), B, B1 (K-hat at speed 1), C1, D. Returns the matrix, the constraint forms and the line."""
     ln = Line(n, r_out, family)
     r = ln.x
     inv = sp.diags(1 / r)
@@ -50,7 +50,7 @@ def build(n, r_out, bc, family="sbp"):
         j = n - band - 1
         for k in NAMES:
             s = somm(k, np.sqrt(2) if k == "a" or (k == "K" and bc == "today-K") else 1.0)
-            pick = sp.csr_matrix(((r[j] / r[-band:]), (range(n - band, n), [j] * band)), shape=(n, n))
+            pick = sp.csr_matrix(((r[j] / r[-band:]) ** (3 if bc == "today3" else 1), (range(n - band, n), [j] * band)), shape=(n, n))
             rhs[k] = dissipated[k].at(1 - w) + s.at(w) + (dissipated[k] - s).left(pick)
     elif bc in ("E1", "E2"):                  # Gamma-tilde has its part along the radius only: speed 1
         band = 1 if bc == "E1" else 3

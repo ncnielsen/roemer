@@ -99,7 +99,7 @@ def vec_parity(i):
 
 
 def build(n, length, bc, family="sbp", edge="e1", grid=None, extra=None, layer=None, kappa1=0.0):
-    """bc: today, B, C1, C2, D, and C3 (second round: C2 with everything along the face's own normal); edge: e1 to e5 for C1 to C3.
+    """bc: today, today3 (the interior's rate falls off as 1/r^3 in the band, not 1/r), B, C1, C2, D, and C3 (second round: C2 with everything along the face's own normal); edge: e1 to e5 for C1 to C3.
     E1 and E2 (specification of 0.18, sections 3 and 5): B with Gamma-tilde's two speeds, on the outermost layer (family sbp) or in today's band
     (family biased). kappa1: constraint damping, not in a replaced equation. Returns the matrix and the Cube."""
     c = grid or Cube(n, length, family)
@@ -111,7 +111,7 @@ def build(n, length, bc, family="sbp", edge="e1", grid=None, extra=None, layer=N
         return sum((c.grad(form, par, i).at(c.nr[i]) for i in R), Form())
 
     somm = lambda k, v=1.0: (-v) * (radial(f(k), parity(k)) + f(k).at(inv))
-    kind = "ko0" if bc in ("today", "E2") else "ko"
+    kind = "ko0" if bc in ("today", "today3", "E2") else "ko"
     diss = {k: KO * c.ko(k, kind) for k in NAMES}
     if extra:                                 # (strength, layers, faces): more dissipation within `layers` of at least `faces` faces
         near = sum((q > c.ln.x[-1] - (extra[1] - 0.5) * c.h).astype(float) for q in c.x)
@@ -134,13 +134,13 @@ def build(n, length, bc, family="sbp", edge="e1", grid=None, extra=None, layer=N
                 **{f"G{i}": somm(f"G{i}", vt) + (vl - vt) * along.at(c.nr[i]) for i in R}}
         for k in NAMES:
             out[k] = bulk[k].at(1 - w) + (want.get(k, rhs[k]) + keep(k)).at(w)
-    elif bc == "today":
+    elif bc in ("today", "today3"):
         ix = np.indices((n, n, n)).reshape(3, -1)
         band = (ix >= n - 3).any(0)
         near = np.ravel_multi_index(np.minimum(ix, n - 4), (n, n, n))
         w = band.astype(float)
         q = np.where(band)[0]
-        pick = sp.csr_matrix((c.r[near[q]] / c.r[q], (q, near[q])), shape=(c.npts,) * 2)
+        pick = sp.csr_matrix(((c.r[near[q]] / c.r[q]) ** (3 if bc == "today3" else 1), (q, near[q])), shape=(c.npts,) * 2)
         for k in NAMES:
             s = somm(k, np.sqrt(2) if k == "a" else 1.0)
             out[k] = bulk[k].at(1 - w) + s.at(w) + (bulk[k] - s).left(pick)
