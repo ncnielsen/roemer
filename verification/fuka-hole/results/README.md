@@ -43,11 +43,23 @@ Criteria set on 27 December, before the run ([PLAN.md](../PLAN.md), section 7), 
 | h | H_rms in the shell 1.5 < r < 2.4 smaller than in the fine run, at t = 49 and 98 | 2.0 against 4.2 · 10⁻⁵; 1.8 against 4.2 · 10⁻⁵ | met |
 
 **Where the miss comes from in time.** J is furthest from 0.84 at t = 9.2, while the data settle, on this grid and on the fine one, and by nearly the same amount: −0.0331 % and −0.0326 % (coarse: −0.043 %). It does not shrink
-with the spacing. Three units later it is −0.019 %. Why it is there is not known.
+with the spacing. Three units later it is −0.019 %. It comes from the description of the horizon (below).
 
 **It is in one of our two readings of the spin only.** The criterion names J from the approximate Killing vector (`J_akv`). The angular momentum about the z axis on the same surface (`J_z`) stays within 0.0007 % of 0.84
 to t = 98.3 at 0.006, and does not have the dip. The Einstein Toolkit, read in the same way about z, is off by 0.007 % at t = 9.2 (finest spacing 0.024 only; ours there 0.010 %). So the hole keeps its spin, and the departure is in how
 it is read. The verdict stays: the criterion named that reading. The numbers: branch `verify/side-by-side-0.16`, `verification/side-by-side/fuka-hole/results/early_spin.txt` (c599ad35).
+
+**The dip comes from the description of the horizon.** Criteria set on 29 December, before the run ([PLAN.md](../PLAN.md), section 8): the fine run (0.016) again to t = 12.288, the same surface described by spherical harmonics up to four values of l_max.
+
+| l_max | J_akv at t = 9.2 | J_z | residual of the surface |
+|---|---|---|---|
+| 6, as in every run above | −0.0326 % | +0.0004 % | 1.0 · 10⁻² |
+| 8 | −0.0040 % | −0.0019 % | 1.4 · 10⁻³ |
+| 10 | −0.0005 % | −0.0003 % | 5.1 · 10⁻⁵ |
+| 12 | +0.0009 % | +0.0008 % | 5.6 · 10⁻⁵ |
+
+The control is met (3.26 · 10⁻⁴) and the answer is **yes**: with l_max = 12 the departure is 37 times smaller than with 6. While the data settle, the horizon has more shape than six orders can describe. All rows: [horizon-shape.txt](horizon-shape.txt).
+Check f stays missed, as its criterion named the reading with l_max = 6. Not shown: the same at a spacing of 0.006, or the small standing departure from t = 65 on. Version 0.16.1, one RTX 4090, 6 minutes.
 
 **Later, J stands still:** from t = 65 to 98 it stays at −0.0072 to −0.0075 %. On the fine grid it moves from −0.005 to −0.002 %, on the coarse one from −0.05 to −0.09 %. The mass M_irr ends at 0.887502 (fine 0.887467, coarse 0.887148).
 
