@@ -37,6 +37,8 @@ use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::hydro::mhd::block::Block;
 use crate::hydro::mhd::{Field3, MhdParams, VMetric};
+use crate::hydro::points_to_cells;
+pub use crate::hydro::points_to_cells::{EDGE as COUPLING_EDGE, MID as COUPLING_MID};
 use crate::spacetime::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 
@@ -88,6 +90,8 @@ pub struct CellFluid {
     pub scheme: FluidScheme,
     /// How the ghost cells of a refined box and the cells a box gains are filled from its parent ([`prolong`]).
     pub prolongation: Prolongation,
+    /// How the metric comes from the grid's points and the stress-energy goes back ([`Coupling`]).
+    pub coupling: Coupling,
     /// The cells on the composite grid (set by [`crate::hydro::fluid_tree::FluidTree`] before each step; empty: every
     /// cell): where the end-of-step recovery's rest mass is counted ([`crate::hydro::fluid_budget`]).
     pub composite: Vec<bool>,
@@ -110,7 +114,7 @@ pub struct CellFluid {
     pub mag: Vec<f64>,
     /// The field B^i at the cells (from `mag`), the primitive of the recovery.
     pub bc: Vec<Field3>,
-    /// The metric at the box's points (the staggered field's); empty without a field.
+    /// The metric at the box's points (the staggered field's, and the faces' with [`Coupling::FourthOrder`]); empty with neither.
     vmetric: Vec<VMetric>,
     /// With a tabulated EOS: the conserved D Y_e (densitized as D) and the primitive Y_e of every
     /// cell; empty otherwise.
@@ -278,6 +282,34 @@ impl Prolongation {
     }
 }
 
+/// How the spacetime on the grid's points and the fluid in the cells between them are coupled: how the metric comes to the cells and
+/// their faces, and the stress-energy back to the points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Coupling {
+    /// A cell's metric is the mean of its eight corners, a face's the mean of its two cells, a point's stress-energy the mean of its
+    /// eight cells: second order.
+    #[default]
+    Mean,
+    /// All three by cubics through the nearest four values along each axis, the means where those cannot be used: fourth order
+    /// (`[fluid] coupling = "fourth_order"`; `verification/star-balance/fourth-order-metric/PLAN_0.18.md`).
+    FourthOrder,
+}
+
+impl Coupling {
+    /// The run file's name: "fourth_order"; "mean" is the coupling of a file without the key.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mean => "mean",
+            Self::FourthOrder => "fourth_order",
+        }
+    }
+
+    /// From the run file's word.
+    pub fn parse(s: &str) -> Option<Self> {
+        (s == "fourth_order").then_some(Self::FourthOrder)
+    }
+}
+
 /// One component's child value (see [`prolong`]); `at` reads the parent's cells by index triple.
 #[inline]
 fn prolong_one(at: &dyn Fn([usize; 3]) -> f64, pc: [usize; 3], side: [usize; 3], how: Prolongation) -> f64 {
@@ -415,14 +447,43 @@ pub(crate) fn prolong(pu: &dyn Fn(usize) -> Cons5, pnc: usize, pc: [usize; 3], s
 
 /// The vertex quantities a cell's metric is averaged from.
 #[derive(Clone, Copy)]
-struct Vertex {
-    g: [f64; 6],
-    k: [f64; 6],
-    alpha: f64,
-    beta: [f64; 3],
-    dalpha: [f64; 3],
-    dbeta: [[f64; 3]; 3],
-    dg: [[f64; 6]; 3],
+pub(crate) struct Vertex {
+    pub(crate) g: [f64; 6],
+    pub(crate) k: [f64; 6],
+    pub(crate) alpha: f64,
+    pub(crate) beta: [f64; 3],
+    pub(crate) dalpha: [f64; 3],
+    pub(crate) dbeta: [[f64; 3]; 3],
+    pub(crate) dg: [[f64; 6]; 3],
+}
+
+impl Vertex {
+    pub(crate) const ZERO: Self = Self { g: [0.0; 6], k: [0.0; 6], alpha: 0.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+
+    /// Add `w` times the values of `v`.
+    pub(crate) fn add_values(&mut self, w: f64, v: &Self) {
+        for c in 0..6 {
+            self.g[c] += w * v.g[c];
+            self.k[c] += w * v.k[c];
+        }
+        self.alpha += w * v.alpha;
+        for a in 0..3 {
+            self.beta[a] += w * v.beta[a];
+        }
+    }
+
+    /// Add `w` times the derivatives of `v`.
+    pub(crate) fn add_derivatives(&mut self, w: f64, v: &Self) {
+        for a in 0..3 {
+            self.dalpha[a] += w * v.dalpha[a];
+            for b in 0..3 {
+                self.dbeta[a][b] += w * v.dbeta[a][b];
+            }
+            for c in 0..6 {
+                self.dg[a][c] += w * v.dg[a][c];
+            }
+        }
+    }
 }
 
 impl CellFluid {
@@ -430,7 +491,7 @@ impl CellFluid {
     /// (equation of state, atmosphere, scheme and its ghost cells), primitives from `prim` at the cells' centres
     /// (global coordinates); below the local floor ρ_atm(x) the atmosphere.
     pub fn new(grid: &Z4cGrid, origin: [f64; 3], opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
-        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation } = opts;
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation, coupling } = opts;
         let nc = grid.n() - 1;
         assert!(nc > 2 * scheme.ghost(), "a box of {} points is too small for {} ghost cells", nc + 1, scheme.ghost());
         let mut f = Self {
@@ -450,13 +511,14 @@ impl CellFluid {
             strong_resets: 0,
             scheme,
             prolongation,
+            coupling,
             composite: Vec::new(),
             budget: FluidBudget::default(),
             zero_fluxes: 0,
             zero_first: None,
             zero_step_min: None,
             stage_dt: 0.0,
-            metric: Self::metric_from(grid),
+            metric: Vec::new(),
             u: vec![[0.0; 5]; nc * nc * nc],
             q: vec![[0.0; 5]; nc * nc * nc],
             mhd: None,
@@ -470,6 +532,7 @@ impl CellFluid {
             rad: Vec::new(),
             chi: Vec::new(),
         };
+        (f.metric, f.vmetric) = Self::metric_from(grid, coupling, false);
         let val = f.val();
         let tab = f.eos.is_tabulated();
         let cells: Vec<(Prim5, Cons5, f64, f64)> = (0..nc * nc * nc)
@@ -532,7 +595,7 @@ impl CellFluid {
 
     /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
     pub fn options(&self) -> FluidOptions {
-        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation }
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation, coupling: self.coupling }
     }
 
     /// The initial Y_e at density ρ for a tabulated EOS: the β-equilibrium of its cold slice.
@@ -641,8 +704,9 @@ impl CellFluid {
 
     /// The cells' metric from the grid's points: the mean of each cell's eight corners. Derivatives are only
     /// defined at points two or more from the edge; the cells next to the edge (ghosts, which take no sources)
-    /// get zero there.
-    fn metric_from(grid: &Z4cGrid) -> Vec<Metric> {
+    /// get zero there. With [`Coupling::FourthOrder`] by cubics where they can be used ([`points_to_cells`]). Second: the metric at the
+    /// points, which the faces then need and the magnetic field needs with either coupling (`points`); empty without.
+    fn metric_from(grid: &Z4cGrid, how: Coupling, points: bool) -> (Vec<Metric>, Vec<VMetric>) {
         let n = grid.n();
         let inner = |i: usize| i >= 2 && i + 2 < n;
         let vertices: Vec<Vertex> = (0..n * n * n)
@@ -661,53 +725,52 @@ impl CellFluid {
             })
             .collect();
         let nc = n - 1;
-        (0..nc * nc * nc)
-            .into_par_iter()
-            .map(|p| {
-                let (i, j, k) = (p / (nc * nc), (p / nc) % nc, p % nc);
-                let mut s = Vertex { g: [0.0; 6], k: [0.0; 6], alpha: 0.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
-                for d in 0..8 {
-                    let v = &vertices[((i + (d >> 2)) * n + j + ((d >> 1) & 1)) * n + k + (d & 1)];
+        let mean = |p: usize| -> Metric {
+            let (i, j, k) = (p / (nc * nc), (p / nc) % nc, p % nc);
+            let mut s = Vertex { g: [0.0; 6], k: [0.0; 6], alpha: 0.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+            for d in 0..8 {
+                let v = &vertices[((i + (d >> 2)) * n + j + ((d >> 1) & 1)) * n + k + (d & 1)];
+                for c in 0..6 {
+                    s.g[c] += v.g[c];
+                    s.k[c] += v.k[c];
+                }
+                s.alpha += v.alpha;
+                for a in 0..3 {
+                    s.beta[a] += v.beta[a];
+                    s.dalpha[a] += v.dalpha[a];
+                    for b in 0..3 {
+                        s.dbeta[a][b] += v.dbeta[a][b];
+                    }
                     for c in 0..6 {
-                        s.g[c] += v.g[c];
-                        s.k[c] += v.k[c];
-                    }
-                    s.alpha += v.alpha;
-                    for a in 0..3 {
-                        s.beta[a] += v.beta[a];
-                        s.dalpha[a] += v.dalpha[a];
-                        for b in 0..3 {
-                            s.dbeta[a][b] += v.dbeta[a][b];
-                        }
-                        for c in 0..6 {
-                            s.dg[a][c] += v.dg[a][c];
-                        }
+                        s.dg[a][c] += v.dg[a][c];
                     }
                 }
-                let e = 0.125;
-                let g: [f64; 6] = std::array::from_fn(|c| e * s.g[c]);
-                Metric {
-                    g,
-                    gi: crate::spacetime::z4c::inverse(&g),
-                    sqrtg: crate::spacetime::z4c::det(&g).sqrt(),
-                    k: std::array::from_fn(|c| e * s.k[c]),
-                    alpha: e * s.alpha,
-                    beta: std::array::from_fn(|a| e * s.beta[a]),
-                    dalpha: std::array::from_fn(|a| e * s.dalpha[a]),
-                    dbeta: std::array::from_fn(|a| std::array::from_fn(|b| e * s.dbeta[a][b])),
-                    dg: std::array::from_fn(|a| std::array::from_fn(|c| e * s.dg[a][c])),
-                }
-            })
-            .collect()
+            }
+            let e = 0.125;
+            let g: [f64; 6] = std::array::from_fn(|c| e * s.g[c]);
+            Metric {
+                g,
+                gi: crate::spacetime::z4c::inverse(&g),
+                sqrtg: crate::spacetime::z4c::det(&g).sqrt(),
+                k: std::array::from_fn(|c| e * s.k[c]),
+                alpha: e * s.alpha,
+                beta: std::array::from_fn(|a| e * s.beta[a]),
+                dalpha: std::array::from_fn(|a| e * s.dalpha[a]),
+                dbeta: std::array::from_fn(|a| std::array::from_fn(|b| e * s.dbeta[a][b])),
+                dg: std::array::from_fn(|a| std::array::from_fn(|c| e * s.dg[a][c])),
+            }
+        };
+        if how == Coupling::FourthOrder {
+            let points = vertices.par_iter().map(|v| VMetric { g: v.g, sqrtg: crate::spacetime::z4c::det(&v.g).sqrt(), alpha: v.alpha, beta: v.beta }).collect();
+            return (points_to_cells::cells(&vertices, n, mean), points);
+        }
+        ((0..nc * nc * nc).into_par_iter().map(mean).collect(), if points { Self::vmetric_from(grid) } else { Vec::new() })
     }
 
     /// Take the metric from `grid` (its current state).
     pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
         assert_eq!(grid.n() - 1, self.nc);
-        self.metric = Self::metric_from(grid);
-        if self.mhd.is_some() {
-            self.vmetric = Self::vmetric_from(grid);
-        }
+        (self.metric, self.vmetric) = Self::metric_from(grid, self.coupling, self.mhd.is_some());
     }
 
     /// The metric of cell `p`.
@@ -857,8 +920,18 @@ impl CellFluid {
         Ok((q, ye, lt))
     }
 
+    /// The metric at the low face along `axis` of cell `c`: between the two cells, or from the points ([`Coupling`]).
+    pub(crate) fn metric_at_face(&self, c: usize, axis: usize) -> Metric {
+        let nc = self.nc;
+        let mean = || Valencia::mean(&self.metric[c - [nc * nc, nc, 1][axis]], &self.metric[c]);
+        match self.coupling {
+            Coupling::Mean => mean(),
+            Coupling::FourthOrder => points_to_cells::face(&self.vmetric, [nc + 1; 3], [c / (nc * nc), (c / nc) % nc, c % nc], axis).unwrap_or_else(mean),
+        }
+    }
+
     /// The flux through the low face along `axis` of cell `c` (cells `c − 3e` .. `c + 2e`; MC: `c − 2e` .. `c + e`), as
-    /// [`crate::hydro::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric averaged to the
+    /// [`crate::hydro::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric at the
     /// face, its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
     fn face_flux(&self, q: &[Prim5], ye: &[f64], lt: &[f64], u: &[Cons5], c: usize, stride: usize) -> (Cons5, f64, bool) {
         let lin = self.scheme.reconstruction == Reconstruction::Mc;
@@ -872,14 +945,15 @@ impl CellFluid {
             s if s == self.nc => 1,
             _ => 2,
         };
+        let mf = self.metric_at_face(c, axis);
         let (b, cc) = (idx[2], idx[3]);
         if ye.is_empty() {
-            let (f, z) = self.val().face_flux_zeroed(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h);
+            let (f, z) = self.val().face_flux_zeroed(&self.scheme, &mf, &st, &u[b], &u[cc], axis, self.stage_dt / self.h);
             return (f, 0.0, z);
         }
         let ys: [f64; 6] = std::array::from_fn(|k| ye[idx[k]]);
         let ts: [f64; 6] = std::array::from_fn(|k| lt[idx[k]]);
-        self.val().face_flux_ye(&self.scheme, &self.metric[b], &self.metric[cc], &st, Some((&ys, &ts)), &u[b], &u[cc], axis, self.stage_dt / self.h)
+        self.val().face_flux_ye(&self.scheme, &mf, &st, Some((&ys, &ts)), &u[b], &u[cc], axis, self.stage_dt / self.h)
     }
 
     /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
@@ -1115,27 +1189,30 @@ impl CellFluid {
     }
 
     /// The stress-energy of the cells averaged to the points (the mean of each point's eight neighbouring cells,
-    /// the nearest inside the box on its faces).
+    /// the nearest inside the box on its faces); with [`Coupling::FourthOrder`] by cubics where they can be used
+    /// ([`points_to_cells::stress_to_points`]).
     fn cells_to_points(&self, cells: &[[f64; 11]]) -> Vec<crate::spacetime::z4c::Z4cMatter> {
         let nc = self.nc;
         let n = nc + 1;
         let _ = SYM;
-        (0..n * n * n)
-            .into_par_iter()
-            .map(|p| {
-                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-                let cl = |i: usize, d: usize| (i + d).saturating_sub(1).min(nc - 1);
-                let mut s = [0.0; 11];
-                for d in 0..8 {
-                    let c = &cells[(cl(ix, d >> 2) * nc + cl(iy, (d >> 1) & 1)) * nc + cl(iz, d & 1)];
-                    for k in 0..11 {
-                        s[k] += c[k];
-                    }
+        let mean = |p: usize| -> [f64; 11] {
+            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+            let cl = |i: usize, d: usize| (i + d).saturating_sub(1).min(nc - 1);
+            let mut s = [0.0; 11];
+            for d in 0..8 {
+                let c = &cells[(cl(ix, d >> 2) * nc + cl(iy, (d >> 1) & 1)) * nc + cl(iz, d & 1)];
+                for k in 0..11 {
+                    s[k] += c[k];
                 }
-                let s: [f64; 11] = std::array::from_fn(|k| 0.125 * s[k]);
-                crate::spacetime::z4c::Z4cMatter { rho: s[0], s_i: [s[1], s[2], s[3]], s_ij: [s[4], s[5], s[6], s[7], s[8], s[9]], s: s[10] }
-            })
-            .collect()
+            }
+            std::array::from_fn(|k| 0.125 * s[k])
+        };
+        let matter = |s: [f64; 11]| crate::spacetime::z4c::Z4cMatter { rho: s[0], s_i: [s[1], s[2], s[3]], s_ij: [s[4], s[5], s[6], s[7], s[8], s[9]], s: s[10] };
+        if self.coupling == Coupling::FourthOrder {
+            let thin = |p: usize| self.q[p][0] <= self.rho_atm_at(p);
+            return points_to_cells::stress_to_points(cells, nc, thin, mean).into_iter().map(matter).collect();
+        }
+        (0..n * n * n).into_par_iter().map(|p| matter(mean(p))).collect()
     }
 
     /// The M1 radiation for output, averaged to the points as [`CellFluid::at_points`]: per species E (undensitized,
@@ -1209,7 +1286,9 @@ impl CellFluid {
     /// recomputed from their primitives with the field.
     pub fn enable_mhd(&mut self, params: MhdParams, grid: &Z4cGrid, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) {
         self.mhd = Some(params);
-        self.vmetric = Self::vmetric_from(grid);
+        if self.coupling == Coupling::Mean {
+            self.vmetric = Self::vmetric_from(grid);
+        }
         let n = self.nc + 1;
         let nv = n * n * n;
         let vals: Vec<[f64; 3]> = (0..nv)
@@ -1270,7 +1349,7 @@ impl CellFluid {
     pub(crate) fn block(&self) -> Block<'_> {
         let g = self.ghost();
         let nc = self.nc;
-        Block { dims: [nc; 3], lo: [g; 3], hi: [nc - g; 3], h: self.h, cells: &self.metric, verts: &self.vmetric, scheme: self.scheme, xi: self.mhd.map_or(0.0, |m| m.xi) }
+        Block { dims: [nc; 3], lo: [g; 3], hi: [nc - g; 3], h: self.h, cells: &self.metric, verts: &self.vmetric, coupling: self.coupling, scheme: self.scheme, xi: self.mhd.map_or(0.0, |m| m.xi) }
     }
 
     /// The fluid's part of cell `p`'s τ (densitized): τ less the electromagnetic energy [`crate::hydro::mhd::tau_em`] of

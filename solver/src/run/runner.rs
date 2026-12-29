@@ -680,6 +680,7 @@ fn fluid_physics(rf: &RunFile) -> crate::run::residency::FluidPhysics {
         table: table_spec(rf).is_some(),
         leakage: scheme == Some("leakage"),
         m1: scheme == Some("m1"),
+        fourth: rf.evolution.coupling == crate::hydro::fluid_cells::Coupling::FourthOrder,
     }
 }
 

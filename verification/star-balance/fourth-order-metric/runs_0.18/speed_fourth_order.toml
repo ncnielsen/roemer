@@ -1,0 +1,31 @@
+# Speed on a card (C10): a star at rest, two levels, spacetime evolving, WENO-Z with HLLC. The pair *_mean / *_fourth_order differs in one key.
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 0.25
+points = 193
+levels = 2
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+k = 100.0
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 5.0
+[evolution.damping]
+kappa1 = 0.02
+[fluid]
+coupling = "fourth_order"
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 1.0

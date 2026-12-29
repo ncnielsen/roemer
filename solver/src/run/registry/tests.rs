@@ -417,11 +417,12 @@ fn the_rows_of_the_table_agree_with_themselves() {
         keys.iter().find(|r| r.name == key).unwrap().words
     };
     assert_eq!(words("fluid.eos", "name"), crate::hydro::eos::builtin_names());
-    use crate::hydro::{fluid3d::FailedRecovery, fluid_cells::Prolongation, fluid_scheme, mhd::OuterPotential};
+    use crate::hydro::{fluid3d::FailedRecovery, fluid_cells::{Coupling, Prolongation}, fluid_scheme, mhd::OuterPotential};
     use crate::spacetime::{dissipation_weight::DissipationWeight, z4c};
-    let known: [(&str, &str, fn(&str) -> bool); 11] = [
+    let known: [(&str, &str, fn(&str) -> bool); 12] = [
         ("fluid", "reconstruction", |w| fluid_scheme::Reconstruction::parse(w).is_some()),
         ("fluid", "riemann", |w| fluid_scheme::Riemann::parse(w).is_some()),
+        ("fluid", "coupling", |w| Coupling::parse(w).is_some()),
         ("fluid", "prolongation", |w| Prolongation::parse(w).is_some()),
         ("fluid.magnetic", "outer_boundary", |w| OuterPotential::parse(w).is_some()),
         ("fluid.eos", "name", |w| crate::hydro::eos::PiecewisePolytrope::builtin(w).is_ok()),

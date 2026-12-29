@@ -76,6 +76,8 @@ pub struct FluidPhysics {
     pub leakage: bool,
     /// M1 neutrino transport (`[neutrinos] scheme = "m1"`).
     pub m1: bool,
+    /// The coupling of points and cells to fourth order (`[fluid] coupling = "fourth_order"`: the faces read the points' metric).
+    pub fourth: bool,
 }
 
 impl FluidPhysics {
@@ -99,8 +101,8 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
     let own = (has_kids && ph.reflux) as u64;
     let older = if space { parent_n.map_or(0, |q| FIELDS * (q * q * q) as u64) } else { 0 };
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
-    // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
-    let metric = MSZ * c + mhd * VMSZ * p;
+    // the cells' metric (and with the field or the coupling to fourth order the points' metric): persistent on a fixed spacetime, a window otherwise
+    let metric = MSZ * c + (ph.mhd || ph.fourth) as u64 * VMSZ * p;
     let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
     let window = kids * (sp * 2 * FIELDS * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
         + own * (15 * c + tab * 3 * c + m1 * 45 * c)
@@ -343,7 +345,7 @@ impl GpuMemory {
 mod tests {
     use super::*;
 
-    const FRONTIER: FluidPhysics = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
+    const FRONTIER: FluidPhysics = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true, fourth: false };
 
     /// The frontier reproduction's coarse layout (`verification/frontier-bns/runs/bns_apr_0000_coarse.toml`): six levels of 65³, the
     /// common region of 105³, and two chain boxes of 69³, or after the merger one of 137³.

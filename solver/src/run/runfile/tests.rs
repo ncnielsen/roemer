@@ -400,6 +400,23 @@ fn prolongation_key() {
     refused(&on("weno"), "\"mc\" or \"minmod\"");
 }
 
+/// `[fluid] coupling`: off without the key, which then stands nowhere in the run's settings; refused where the cells are the points.
+#[test]
+fn coupling_key() {
+    use crate::hydro::fluid_cells::Coupling;
+    let refined = with(STAR, "grid", "levels = 2");
+    let on = |v: &str| with(&refined, "fluid", &format!("coupling = \"{v}\""));
+    let (unnamed, fourth) = (ok(&refined), ok(&on("fourth_order")));
+    assert_eq!((unnamed.evolution.coupling, fourth.evolution.coupling), (Coupling::Mean, Coupling::FourthOrder));
+    assert_eq!(fourth.evolution.fluid_options(crate::hydro::eos::GammaLaw::new(2.0), 1e-10).coupling, Coupling::FourthOrder);
+    let named = |r: &RunFile| r.identity.settings.iter().any(|(key, _)| key.contains("coupling"));
+    assert!(!named(&unnamed) && named(&fourth));
+    numerics_differ(&fourth, &unnamed, "[fluid] coupling");
+    refused(&on("mean"), "\"fourth_order\"");
+    refused(&on("sixth_order"), "\"fourth_order\"");
+    refused(&with(STAR, "fluid", "coupling = \"fourth_order\""), "star on one level");
+}
+
 /// `[fluid.atmosphere]`: its values, its defaults, and what is refused.
 #[test]
 fn atmosphere_keys() {
