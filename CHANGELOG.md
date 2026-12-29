@@ -17,6 +17,7 @@ All notable changes are recorded here. The format follows
 ### Tests
 - The guide's examples are held more strictly to the program: every key stands in its own table with the right kind of value, a complete run file draws no warning, and every command and option exists.
 - The regular suite also has the two comparisons of refinement boxes with a uniform fine grid (about two minutes each) and all six equations of state of Read et al. 2009 that Roemer has, instead of two.
+- **One release test misses its criterion, as in 0.17.0:** `cost_of_matter`, a measurement of speed on one RTX 4090, predicts the time of a star with M1 neutrinos 15.2 % too low, where 15 % is allowed. No run uses the number.
 
 ## [0.17.0] — 2026-12-28
 
