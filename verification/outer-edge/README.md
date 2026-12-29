@@ -32,6 +32,20 @@ The files `runs/fourth_order/` are those of the star with `coupling = "fourth_or
 **Criteria:** S2, S3 and S4 as they are, by the same `judge.py`. **Prediction:** the control and all three are met.
 The first result stays on record whatever comes out. `fall_off = 3.0` is an improvement for stars only if S2 to S4 are met here and S2 above.
 
+### Result, 29 December 2026: control, S2 and S3 met, S4 missed
+
+The control is met: with `"sommerfeld"` the density rises by 1.877 and 1.420 %.
+
+| `fall_off = 3.0` | spacing 0.75 | spacing 0.5 |
+|---|---|---|
+| S2: distance from the far edge's mean change, percentage points | 0.309, allowed 0.445: met | 0.020, allowed 0.161: met |
+| S3: larger of rise and fall for t = 24 to 36 | 0.250 %, allowed 0.626: met | 0.075 %, allowed 0.473: met |
+| S4: larger of rise and fall for t = 48 to 66, far edge | 0.745 %, allowed 0.284: **missed** | 0.695 %, allowed 0.259: **missed** |
+
+In S4 the three conditions are nearly alike: the density rises by 0.853 and 0.776 % with `"sommerfeld"`, 0.730 and 0.688 % with the default and 0.745 and 0.695 % with `fall_off = 3.0`. On record the rise with `"sommerfeld"` was 1.511 and 1.327 %, so this part of the recorded runs is not repeated; why is not known.
+**By the rule set before the runs `fall_off = 3.0` is not shown to be an improvement for stars.** It stays an option that a run file has to ask for. With a near edge it is clearly nearer to the far edge's star than the two others.
+Every number: `results/star.txt` and `results/star_fourth_order.txt`.
+
 | File | What it is |
 |---|---|
 | `make_runs.py` | writes `runs/`: every problem once for each condition, only the table `[boundary]` differs |
