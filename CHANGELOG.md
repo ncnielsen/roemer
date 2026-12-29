@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
 - **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
   Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
 
+### Tests
+- Nine tests that compare a graphics card with the processor allowed small differences; they now ask for none, bit by bit. Two of them, of the linearised system's image and its waves, keep their limits on a real card
+  for one step that uses the library's `pow`, and ask for no difference in all that follows from it.
+
 ## [0.17.0] — 2026-12-28
 
 **The equations and the time step are written once.** The processor, NVIDIA and AMD cards now take the equations of Z4c, CCZ4, Z4cc and BSSN from one text and carry out one checked list of operations. Runs are faster and need less memory, and
