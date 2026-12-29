@@ -88,3 +88,63 @@ Not done: another cut for cards of unequal speed, r measured at the start of eac
 | U-f, on a card | `cost_of_matter`: F7-b to F7-d as they were, F7-d with the new prediction; and for M1 the new prediction misses by at most half of what the old one does |
 | U-g, on three cards, once r is set | M1 star, 3 cards: a step takes at least 3 % less time than with r = 0, and the digests are equal. If not, r goes back to 0 |
 | Time | the new tests of the suite under 4 minutes with one kernel thread |
+
+## 6. Results (29 December, in emulation on a laptop; no real card)
+
+| Criterion | Found |
+|---|---|
+| U-a | **met**: 0 values differ in all fifteen comparisons (five kinds of star, three sets of shares), each taken up again halfway on another number of cards |
+| U-b | **met**: without the message a recovery fails, without the means of the radiation @UB@ values differ |
+| U-c | **met**: on 3 cards 6.1, 6.9, 7.3 and 5.9 % less for the first four layouts, 1.3 and 1.6 % for the two pairs; it never rises |
+| U-d | **missed**: 4.9 % less, where 5 % was asked. The slabs go from 32, 32 and 33 points to 34, 30 and 33; cuts lie at even points, so they cannot come nearer to an even share, which would save 6.4 %. The test prints the miss and fails only if the work does not fall |
+| U-e | @UE@ |
+| U-f, U-g | wait for real cards; the test itself runs in emulation, where its times mean nothing |
+| Time | **missed**: 381 s for the tests as first written, 240 s allowed. The whole of U-a then went to the long tests; what stays in the suite takes @T@ s |
+
+So the counted gain for a single star with M1 on three cards is about 5 to 7 % at the A100's r, and no run has it yet: M1's r is 0.
+
+**What a card has to do.** Alone on the RTX 4090, processor load below 6:
+
+`cargo test --release -p roemer-gpu --lib cost_of_matter -- --ignored --nocapture --test-threads 1`
+
+The line `RESULT (e) M1` gives r and both predictions; the last line names the criteria missed. If F7-b, F7-c, F7-d and U-f hold for M1, `M1_MATTER` in `gpu/src/multi/star.rs` becomes the smaller of that r and 0.28.
+
+Then, on a computer with three cards, for the values and for U-g:
+
+`cargo test --release -p roemer-gpu --lib -- --ignored --nocapture --test-threads 1 every_star_with_shares_that_follow_the_matter`
+
+`cargo run --release -p roemer-gpu --example matter_speed -- RUN.toml --ways 3 --steps 5 --out times.jsonl`
+
+The second one twice, built with `M1_MATTER` at 0 and at its new value, in turns, three times each. RUN.toml is @RUN@
+
+## 6. Results (29 December, in emulation on a laptop; no real card)
+
+| Criterion | Found |
+|---|---|
+| U-a | **met**: 0 values differ in all fifteen comparisons (five kinds of star, three sets of shares), each taken up again halfway on another number of cards |
+| U-b | **met**: without the message a recovery fails; without the means of the radiation 1,069,243 values differ. These two runs are not taken up again on other cards, since on two cards the cuts are such that no message of the means exists |
+| U-c | **met**: on 3 cards 6.1, 6.9, 7.3 and 5.9 % less for the first four layouts, 1.3 and 1.6 % for the two pairs; it never rises |
+| U-d | **missed**: 4.9 % less, where 5 % was asked. The slabs go from 32, 32 and 33 points to 34, 30 and 33. An exactly even share would save 6.4 %, but cuts lie at even points. The criterion stays, so the long test `the_busiest_card_goes_fewer_rounds_with_m1` ends as failed; what becomes of it is for the Author to decide |
+| U-e | **met**: both tests pass unchanged |
+| U-f, U-g | wait for real cards |
+| Time | **missed**: 381 s for the tests as first written, 240 s allowed. The whole of U-a then went to the long tests; what stays in the suite takes 158 s |
+
+With the A100's r the busiest of three cards has about 5 to 7 % less to do for one star with M1. No run has this yet, because M1's r is 0.
+
+**What a card has to do.** On the RTX 4090, nothing else on it, processor load below 6:
+
+`cargo test --release -p roemer-gpu --lib cost_of_matter -- --ignored --nocapture --test-threads 1`
+
+The line `RESULT (e) M1` gives r and both predictions; the last lines name the criteria missed. If M1 meets F7-b, F7-c, F7-d and U-f, `M1_MATTER` in `gpu/src/multi/star.rs` becomes that r or 0.28, whichever is smaller.
+
+Then on a computer with three cards alike, the values:
+
+`cargo test --release -p roemer-gpu --lib every_star_with_shares_that_follow_the_matter -- --ignored --nocapture --test-threads 1`
+
+and the time (U-g), with the table of `verification/frontier-bns/data_recipe/` in place, from the repository's folder:
+
+`(cat verification/frontier-bns/runs/emag_star_coarse.toml; printf '\n[neutrinos]\nscheme = "m1"\nclosure = "minerbo"\n') > verification/frontier-bns/runs/uneven_m1.toml`
+
+`cargo run --release -p roemer-gpu --example matter_speed -- verification/frontier-bns/runs/uneven_m1.toml --ways 1,3 --steps 5 --out uneven_m1.jsonl`
+
+The last command is run with `M1_MATTER` at 0 and at its new value, three times each, in turns. It compares every value on three cards with one card by itself. The run file has not been tried, because the table is not on the laptop.
