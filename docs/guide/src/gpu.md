@@ -129,6 +129,8 @@ smaller card, to leave room for something else on it, or to test the streaming o
 the budget for the tree yourself:
 
 ```toml
+[device]
+kind = "gpu"
 ram_expansion = true
 memory_budget_gb = 16
 ```

@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows
 - **`[checkpoint] keep_last` for a universe:** no checkpoint is kept any more, because none can be continued, and `roemer check` and the log say so. Before, the log promised that `roemer run --from` continues it, and that was refused.
 
 ### Tests
+- The guide's examples are held more strictly to the program: every key stands in its own table with the right kind of value, a complete run file draws no warning, and every command and option exists.
 - The regular suite also has the two comparisons of refinement boxes with a uniform fine grid (about two minutes each) and all six equations of state of Read et al. 2009 that Roemer has, instead of two.
 
 ## [0.17.0] — 2026-12-28

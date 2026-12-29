@@ -1311,9 +1311,9 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
     if let Some(crate::hydro::eos::Eos::Tabulated(t)) = eos.filter(|e| e.table.is_some()).and_then(|e| e.build().ok()) {
         all.extend(t.table.without_equilibrium().map(|w| format!("warning: {w}")));
     }
-    // bodies of a field that has no tracking density (Proca stars): nothing says where they are, so their boxes stay (an
+    // bodies of a field that has no tracking density (Proca stars; a fluid is followed by its rest mass): nothing says where they are, so their boxes stay (an
     // extension's own data are not known here)
-    let unfollowed = || Registry::builtin().initial_data_of(rf).ok().flatten().is_some_and(|d| !d.positions().is_empty() && d.tracking_density(&[0.0; 64]).is_none());
+    let unfollowed = || !rf.initial_data.is_star() && Registry::builtin().initial_data_of(rf).ok().flatten().is_some_and(|d| !d.positions().is_empty() && d.tracking_density(&[0.0; 64]).is_none());
     if (rf.grid.chains_from.is_some() || rf.observe.iter().any(|o| o.kind == "track")) && rf.initial_data.puncture_positions().is_empty() && unfollowed() {
         all.push("warning: these stars cannot be followed: the boxes of [grid.chains] stay where they are built, also when a star moves out of them, and the observer track writes no positions".into());
     }

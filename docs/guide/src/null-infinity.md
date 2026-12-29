@@ -51,7 +51,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 
 | Option | Meaning |
 |---|---|
-| `--series` | The observer's series: its `name`, or `cce_worldtube` for an observer without one. A worldtube with a `name` of your own has to be given here, for `roemer cce` finds by itself only series called `cce_worldtube` or `cce_worldtube_N` (N a number): a single one is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
+| `--series` | The observer's series: its `name`, or `cce_worldtube` for an observer without one. Without this option the file's single worldtube is taken, whatever its name; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
 | `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given (and, without `--series`, it picks the series recorded at that radius) |
 | `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max; default 24). Keep it above the record's l_max: a record of l_max 16 evolved at l_max 16 drifts in the even-l, m = 0 strain (see "Resolution" below) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |

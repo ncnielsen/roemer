@@ -583,6 +583,64 @@ fn every_run_file_of_the_repository_is_read_and_written_out() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Every key of `t` with its place (`initial_data.star`) and what it holds; a list of tables is told from a table.
+fn places(t: &toml::Table, at: &str, out: &mut std::collections::BTreeSet<(String, &'static str)>) {
+    for (k, v) in t {
+        let place = if at.is_empty() { k.clone() } else { format!("{at}.{k}") };
+        let holds = match v {
+            toml::Value::Array(a) if a.first().is_some_and(|x| x.is_table()) => "tables",
+            toml::Value::Integer(_) | toml::Value::Float(_) => "a number",
+            v => v.type_str(),
+        };
+        out.insert((place.clone(), holds));
+        let inner: Vec<_> = v.as_array().map_or_else(|| vec![v], |a| a.iter().collect());
+        inner.into_iter().filter_map(|x| x.as_table()).for_each(|x| places(x, &place, out));
+    }
+}
+
+/// The pieces of run files in the guide have their keys where the program reads them and with values of the kind it takes: a key stands in
+/// the same table, with the same kind of value, in a run file of the repository (`every_key/` has them all). So `[initial_data.star]` for
+/// `[[initial_data.star]]` is found. A `key = value` in the text must be such a key of some table.
+#[test]
+fn the_keys_in_the_guide_stand_in_their_tables() {
+    let guide = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/guide/src");
+    if !guide.is_dir() {
+        return;
+    }
+    let mut known = std::collections::BTreeSet::new();
+    repository_files().iter().filter(|(_, t)| t.lines().any(|l| l.starts_with("format = 4"))).for_each(|(_, t)| places(&t.parse().unwrap(), "", &mut known));
+    // (keys that take a word beside a number or a list)
+    known.extend([("fluid.atmosphere.rho_floor", "a number"), ("device.machine.link.between", "string")].map(|(p, h)| (p.to_string(), h)));
+    let last: std::collections::BTreeSet<_> = known.iter().map(|(p, h)| (p.rsplit('.').next().unwrap().to_string(), *h)).collect();
+    let (mut bad, mut pieces, mut words) = (Vec::new(), 0, 0);
+    for page in std::fs::read_dir(&guide).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "md") && !p.ends_with("cluster.md")) {
+        let (text, name) = (std::fs::read_to_string(&page).unwrap(), page.file_name().unwrap().to_string_lossy().into_owned());
+        for (i, part) in text.split("```").enumerate() {
+            if let (1, Some(block)) = (i % 2, part.strip_prefix("toml\n")) {
+                let t: toml::Table = block.parse().unwrap_or_else(|e| panic!("{name}: {e}\n{block}"));
+                // (Cargo.toml, and tables of extensions)
+                if t.contains_key("dependencies") || t.contains_key("extension") {
+                    continue;
+                }
+                pieces += 1;
+                let mut here = std::collections::BTreeSet::new();
+                places(&t, "", &mut here);
+                bad.extend(here.difference(&known).map(|(p, h)| format!("{name}: {p} ({h}) is in no run file\n{block}")));
+            } else if i % 2 == 0 {
+                for code in part.split('`').skip(1).step_by(2).filter(|c| c.contains(" = ") && c.starts_with(|x: char| x.is_ascii_lowercase())) {
+                    let Ok(t) = code.parse::<toml::Table>() else { continue };
+                    words += 1;
+                    let mut here = std::collections::BTreeSet::new();
+                    places(&t, "", &mut here);
+                    bad.extend(here.iter().filter(|(p, h)| !p.contains('.') && p != "fmad" && !last.contains(&(p.clone(), *h))).map(|(_, h)| format!("{name}: `{code}`: no key of a run file takes {h}")));
+                }
+            }
+        }
+    }
+    println!("{pieces} pieces and {words} keys in the text");
+    assert!(pieces > 30 && words > 50 && bad.is_empty(), "{pieces} {words}\n{}", bad.join("\n"));
+}
+
 /// The guide's and the READMEs' run files are read, and the pieces of run files in them use keys that exist.
 #[test]
 fn every_run_file_of_the_guide_is_read() {
@@ -604,6 +662,11 @@ fn every_run_file_of_the_guide_is_read() {
                 match settings(block, Path::new("")) {
                     Err(e) if !e.contains("No such file or directory") && !e.contains("my_light") && !e.contains("needs the extension `scalar`") => bad.push(say(&e)),
                     _ => {}
+                }
+                // (a complete example draws no warning)
+                if let (false, false, Ok(rf)) = (is_gh(block), is_sgb(block), parse_in(block, Path::new(""), Registry::builtin())) {
+                    let notes = crate::run::runner::notes_before(&rf).into_iter().filter(|n| n.starts_with("warning"));
+                    bad.extend(rf.warnings().into_iter().chain(notes).map(|w| say(&w)));
                 }
                 continue;
             }

@@ -1042,6 +1042,36 @@ fn waves(args: &[String]) -> Result<(), Failed> {
 mod tests {
     use super::*;
 
+    /// The commands in the guide are commands, with options that they have.
+    #[test]
+    fn the_commands_in_the_guide_are_known() {
+        let guide = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/guide/src");
+        if !guide.is_dir() {
+            return;
+        }
+        let (mut bad, mut seen) = (Vec::new(), 0);
+        for page in std::fs::read_dir(&guide).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "md")) {
+            let text = std::fs::read_to_string(&page).unwrap().replace("\\\n", " ");
+            // (the list of folders in design.md has more than one space after the name)
+            let (lines, spans) = (text.lines().filter(|l| l.starts_with("roemer ") && !l.starts_with("roemer  ")), text.split('`').filter(|c| c.starts_with("roemer ") && !c.contains('\n')));
+            for line in lines.chain(spans) {
+                let line = line.split('#').next().unwrap();
+                let words: Vec<&str> = line.split(|c: char| c.is_whitespace() || "[]|".contains(c)).filter(|w| !w.is_empty()).collect();
+                let Some(cmd) = words.get(1).filter(|w| w.starts_with(|c: char| c.is_ascii_lowercase())) else { continue };
+                seen += 1;
+                let usage = usage_of(cmd);
+                let of_it: Vec<&str> = usage.split(|c: char| c.is_whitespace() || "[]|".contains(c)).collect();
+                if usage == USAGE {
+                    bad.push(format!("{}: {line}: no such command", page.display()));
+                } else if *cmd != "cluster" {
+                    bad.extend(words.iter().filter(|w| w.starts_with("--") && !of_it.contains(w)).map(|w| format!("{}: {line}: no option {w}", page.display())));
+                }
+            }
+        }
+        println!("{seen} commands");
+        assert!(seen > 40 && bad.is_empty(), "{seen}\n{}", bad.join("\n"));
+    }
+
     /// The message about a file that nothing reads names 0.16 for the formats that it reads (2 and 3), and for no other file.
     #[test]
     fn older_formats_are_named() {
