@@ -1,0 +1,2 @@
+E1    e1 sbp     N= 12 end t/L= 100.0 max at 10 L 9.41e+00, half 1.89e+01, 3/4 2.15e+01, end 2.47e+01 | kappa1=0.02 end/10L 2.630 (at most 10), largest of last quarter/third 1.150 (at most 1.2)
+E1    e1 sbp     N= 16 end t/L= 100.0 max at 10 L 7.65e+00, half 1.00e+01, 3/4 1.40e+01, end 1.99e+01 | kappa1=0.02 end/10L 2.606 (at most 10), largest of last quarter/third 1.425 (at most 1.2)
