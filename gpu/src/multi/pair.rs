@@ -19,6 +19,7 @@ use super::tree::{BlockedTree, Shape, Stencil};
 use super::Card;
 use crate::device::CudaSlice;
 use crate::{default_z4c_source, kernel_numbers, Gpu};
+use roemer_core::hydro::fluid_cells::Coupling;
 use roemer_core::hydro::fluid_tree::FluidTree;
 use roemer_core::mesh::join::JoinOrder;
 use roemer_core::mesh::refinement_tree::BoxMove;
@@ -366,7 +367,7 @@ fn hash_all(texts: impl IntoIterator<Item = String>) -> usize {
 }
 
 /// Of every kernel this program could use, with the rates printed from the equations for the default options: of boxes in vacuum and with
-/// Maxwell fields, of a periodic box in vacuum and with its fluid, of stars with every kind of matter.
+/// Maxwell fields, of a periodic box in vacuum and with its fluid, of stars with every kind of matter and either coupling.
 fn all_kernels() -> usize {
     kernels_in(&texts())
 }
@@ -375,7 +376,7 @@ fn all_kernels() -> usize {
 fn texts() -> Vec<String> {
     let Equations { params, eps_ko } = Equations::default();
     let stages = sources().into_iter().flat_map(|(s, name, fields)| fields.into_iter().flat_map(move |nf| crate::stages::programs_of_both(&s, name, &params, eps_ko, nf)));
-    let fluids = [false, true].into_iter().flat_map(|field| [false, true].map(|neutrinos| star::fluid_program(field, neutrinos)));
+    let fluids = [Coupling::Mean, Coupling::FourthOrder].into_iter().flat_map(|c| [(false, false), (false, true), (true, false), (true, true)].map(|(field, neutrinos)| star::fluid_program(field, neutrinos, c)));
     stages.chain(fluids).collect()
 }
 
@@ -387,7 +388,7 @@ fn kernels_in(texts: &[String]) -> usize {
 fn kernels_of(which: usize, nf: usize, e: &Equations, stars: Option<&Problem>) -> Result<usize, String> {
     let (source, name, _) = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
     let stage = crate::stages::programs_of_both(&source, name, &e.params, e.eps_ko, nf);
-    Ok(hash_all(stage.into_iter().chain(stars.map(|p| star::fluid_program(p.magnetised(), p.neutrinos())))))
+    Ok(hash_all(stage.into_iter().chain(stars.map(|p| star::fluid_program(p.magnetised(), p.neutrinos(), p.coupling())))))
 }
 
 /// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards, and what is free

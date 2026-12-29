@@ -19,6 +19,8 @@
 //! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
 //! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).
 
+#[cfg(test)]
+mod coupling_tests;
 pub mod extension;
 pub mod output;
 pub mod registry;

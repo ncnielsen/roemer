@@ -26,6 +26,7 @@ roemer-core: enum   roemer_core::error::Error #[non_exhaustive]
 roemer-core: enum   roemer_core::fields::complex_scalar::Potential
 roemer-core: enum   roemer_core::hydro::eos::Eos
 roemer-core: enum   roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: enum   roemer_core::hydro::fluid_options::Coupling
 roemer-core: enum   roemer_core::hydro::fluid_options::Prolongation
 roemer-core: enum   roemer_core::hydro::fluid_scheme::Reconstruction
 roemer-core: enum   roemer_core::hydro::fluid_scheme::Riemann
@@ -156,6 +157,7 @@ roemer-core: field  roemer_core::hydro::fluid3d::Atmosphere.rho_floor: Option<f6
 roemer-core: field  roemer_core::hydro::fluid3d::Atmosphere.temperature_power: Option<f64>
 roemer-core: field  roemer_core::hydro::fluid3d::Atmosphere.threshold: f64
 roemer-core: field  roemer_core::hydro::fluid3d::Fluid3d.atm: Atmosphere
+roemer-core: field  roemer_core::hydro::fluid3d::Fluid3d.coupling: Coupling
 roemer-core: field  roemer_core::hydro::fluid3d::Fluid3d.eos: Eos
 roemer-core: field  roemer_core::hydro::fluid3d::Fluid3d.excised: bool
 roemer-core: field  roemer_core::hydro::fluid3d::Fluid3d.excision_lapse: f64
@@ -178,6 +180,7 @@ roemer-core: field  roemer_core::hydro::fluid3d::Tov.radius: f64
 roemer-core: field  roemer_core::hydro::fluid3d::Tov.radius_isotropic: f64
 roemer-core: field  roemer_core::hydro::fluid3d::Tov.rest_mass: f64
 roemer-core: field  roemer_core::hydro::fluid_options::FluidOptions.atmosphere: Atmosphere
+roemer-core: field  roemer_core::hydro::fluid_options::FluidOptions.coupling: Coupling
 roemer-core: field  roemer_core::hydro::fluid_options::FluidOptions.eos: Eos
 roemer-core: field  roemer_core::hydro::fluid_options::FluidOptions.prolongation: Prolongation
 roemer-core: field  roemer_core::hydro::fluid_options::FluidOptions.rho_atm: f64
@@ -349,6 +352,7 @@ roemer-core: field  roemer_core::run::runfile::EosSpec.name: String
 roemer-core: field  roemer_core::run::runfile::EosSpec.table: Option<TableSpec>
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.atmosphere: Atmosphere
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.checkpoint_minutes: f64
+roemer-core: field  roemer_core::run::runfile::EvolutionSpec.coupling: Coupling
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.courant: f64
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.cowling: bool
 roemer-core: field  roemer_core::run::runfile::EvolutionSpec.dissipation: f64
@@ -586,8 +590,11 @@ roemer-core: fn     roemer_core::hydro::fluid3d::Tov::at(self: &Self, x: [f64; 3
 roemer-core: fn     roemer_core::hydro::fluid3d::Tov::solve(k: f64, gamma: f64, rho_c: f64) -> Self
 roemer-core: fn     roemer_core::hydro::fluid3d::Tov::solve_eos(eos: &Eos, k: f64, rho_c: f64) -> Self
 roemer-core: fn     roemer_core::hydro::fluid3d::Tov::surface_tags(self: &Self, width: f64) -> impl RefinementTagger
+roemer-core: fn     roemer_core::hydro::fluid_options::Coupling::name(self: Self) -> &str
+roemer-core: fn     roemer_core::hydro::fluid_options::Coupling::parse(s: &str) -> Option<Self>
 roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::new(eos: impl Into<Eos>, rho_atm: f64) -> Self
 roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::with_atmosphere(self: Self, atmosphere: Atmosphere) -> Self
+roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::with_coupling(self: Self, coupling: Coupling) -> Self
 roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::with_eos(self: Self, eos: impl Into<Eos>) -> Self
 roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::with_failed_recovery(self: Self, failed_recovery: FailedRecovery) -> Self
 roemer-core: fn     roemer_core::hydro::fluid_options::FluidOptions::with_positivity(self: Self, positivity: bool) -> Self
@@ -987,6 +994,7 @@ roemer-core: impl   Clone for roemer_core::hydro::eos::GammaLaw
 roemer-core: impl   Clone for roemer_core::hydro::eos::PiecewisePolytrope
 roemer-core: impl   Clone for roemer_core::hydro::fluid3d::Atmosphere
 roemer-core: impl   Clone for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   Clone for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   Clone for roemer_core::hydro::fluid_options::FluidOptions
 roemer-core: impl   Clone for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   Clone for roemer_core::hydro::fluid_scheme::FluidScheme
@@ -1085,6 +1093,7 @@ roemer-core: impl   Copy for roemer_core::hydro::eos::GammaLaw
 roemer-core: impl   Copy for roemer_core::hydro::eos::PiecewisePolytrope
 roemer-core: impl   Copy for roemer_core::hydro::fluid3d::Atmosphere
 roemer-core: impl   Copy for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   Copy for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   Copy for roemer_core::hydro::fluid_options::FluidOptions
 roemer-core: impl   Copy for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   Copy for roemer_core::hydro::fluid_scheme::FluidScheme
@@ -1164,6 +1173,7 @@ roemer-core: impl   Debug for roemer_core::hydro::eos::GammaLaw
 roemer-core: impl   Debug for roemer_core::hydro::eos::PiecewisePolytrope
 roemer-core: impl   Debug for roemer_core::hydro::fluid3d::Atmosphere
 roemer-core: impl   Debug for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   Debug for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   Debug for roemer_core::hydro::fluid_options::FluidOptions
 roemer-core: impl   Debug for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   Debug for roemer_core::hydro::fluid_scheme::FluidScheme
@@ -1247,6 +1257,7 @@ roemer-core: impl   Default for roemer_core::fields::maxwell::EmConstraints
 roemer-core: impl   Default for roemer_core::fields::proca::star::SolveOptions
 roemer-core: impl   Default for roemer_core::hydro::fluid3d::Atmosphere
 roemer-core: impl   Default for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   Default for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   Default for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   Default for roemer_core::hydro::fluid_scheme::FluidScheme
 roemer-core: impl   Default for roemer_core::hydro::fluid_scheme::Reconstruction
@@ -1285,6 +1296,7 @@ roemer-core: impl   Display for roemer_core::run::runfile::DeviceKind
 roemer-core: impl   Eq for roemer_core::analysis::horizon::NoHorizon
 roemer-core: impl   Eq for roemer_core::error::Error
 roemer-core: impl   Eq for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   Eq for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   Eq for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   Eq for roemer_core::hydro::fluid_scheme::FluidScheme
 roemer-core: impl   Eq for roemer_core::hydro::fluid_scheme::Reconstruction
@@ -1338,6 +1350,7 @@ roemer-core: impl   PartialEq for roemer_core::hydro::eos::GammaLaw
 roemer-core: impl   PartialEq for roemer_core::hydro::eos::PiecewisePolytrope
 roemer-core: impl   PartialEq for roemer_core::hydro::fluid3d::Atmosphere
 roemer-core: impl   PartialEq for roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: impl   PartialEq for roemer_core::hydro::fluid_options::Coupling
 roemer-core: impl   PartialEq for roemer_core::hydro::fluid_options::FluidOptions
 roemer-core: impl   PartialEq for roemer_core::hydro::fluid_options::Prolongation
 roemer-core: impl   PartialEq for roemer_core::hydro::fluid_scheme::FluidScheme
@@ -1444,6 +1457,7 @@ roemer-core: open   enum roemer_core::analysis::psi4::Psi4Vectors
 roemer-core: open   enum roemer_core::fields::complex_scalar::Potential
 roemer-core: open   enum roemer_core::hydro::eos::Eos
 roemer-core: open   enum roemer_core::hydro::fluid3d::FailedRecovery
+roemer-core: open   enum roemer_core::hydro::fluid_options::Coupling
 roemer-core: open   enum roemer_core::hydro::fluid_options::Prolongation
 roemer-core: open   enum roemer_core::hydro::fluid_scheme::Reconstruction
 roemer-core: open   enum roemer_core::hydro::fluid_scheme::Riemann
@@ -1477,7 +1491,7 @@ roemer-core: open   struct roemer_core::hydro::eos::GammaLaw (1 fields)
 roemer-core: open   struct roemer_core::hydro::eos::PiecewisePolytrope (6 fields)
 roemer-core: open   struct roemer_core::hydro::fluid3d::Atmosphere (8 fields)
 roemer-core: open   struct roemer_core::hydro::fluid3d::FluidZ4c (4 fields)
-roemer-core: open   struct roemer_core::hydro::fluid_options::FluidOptions (5 fields)
+roemer-core: open   struct roemer_core::hydro::fluid_options::FluidOptions (6 fields)
 roemer-core: open   struct roemer_core::hydro::fluid_scheme::FluidScheme (3 fields)
 roemer-core: open   struct roemer_core::initial_data::boson_star::PlacedStar (4 fields)
 roemer-core: open   struct roemer_core::initial_data::boson_star::SolveOptions (2 fields)
@@ -1630,6 +1644,7 @@ roemer-core: use    roemer_core::analysis::psi4::MetricFields = crate::spacetime
 roemer-core: use    roemer_core::analysis::psi4::physical_metric = crate::spacetime::weyl::physical_metric
 roemer-core: use    roemer_core::analysis::psi4::weyl_eb = crate::spacetime::weyl::weyl_eb
 roemer-core: use    roemer_core::fields::complex_scalar::Potential = crate::spacetime::matter_rates::complex_scalar::Potential
+roemer-core: use    roemer_core::hydro::fluid_options::Coupling = crate::hydro::fluid_cells::Coupling
 roemer-core: use    roemer_core::hydro::fluid_options::Prolongation = crate::hydro::fluid_cells::Prolongation
 roemer-core: use    roemer_core::mesh::refinement_tree::PunctureTags = adaptive::PunctureTags
 roemer-core: use    roemer_core::mesh::refinement_tree::RefineCriterion = adaptive::RefineCriterion
@@ -1725,6 +1740,8 @@ roemer-core: variant roemer_core::hydro::eos::Eos::Hybrid(Hybrid)
 roemer-core: variant roemer_core::hydro::eos::Eos::Tabulated(Tabulated)
 roemer-core: variant roemer_core::hydro::fluid3d::FailedRecovery::Atmosphere
 roemer-core: variant roemer_core::hydro::fluid3d::FailedRecovery::KeepDensity
+roemer-core: variant roemer_core::hydro::fluid_options::Coupling::FourthOrder
+roemer-core: variant roemer_core::hydro::fluid_options::Coupling::Mean
 roemer-core: variant roemer_core::hydro::fluid_options::Prolongation::Mc
 roemer-core: variant roemer_core::hydro::fluid_options::Prolongation::Minmod
 roemer-core: variant roemer_core::hydro::fluid_scheme::Reconstruction::Mc

@@ -59,7 +59,7 @@ impl Line {
             .map(|f| {
                 let idx: [usize; 6] = std::array::from_fn(|k| self.cell(f - 3 + k as isize));
                 let s: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
-                self.val().face_flux(&self.scheme, &m, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
+                self.val().face_flux(&self.scheme, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
             })
             .collect();
         (0..n).map(|i| std::array::from_fn(|v| -(faces[i + 1][v] - faces[i][v]) / self.h)).collect()
@@ -518,13 +518,13 @@ fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
     let st = [cell; 6];
     let (ub, uc) = (val.to_cons(&mb, &cell), val.to_cons(&mc, &cell));
     for scheme in all_schemes() {
-        let f = val.face_flux(&scheme, &mb, &mc, &st, &ub, &uc, 0, 0.1);
+        let f = val.face_flux(&scheme, &Valencia::mean(&mb, &mc), &st, &ub, &uc, 0, 0.1);
         assert_eq!(f, [0.0; 5], "{}: {f:?}", label(&scheme));
         // a subluminal state gives the flux of before: the Riemann solver's, limited
         let slow = [1e-4, 0.5 * vx, 0.0, 0.0, 1e-8];
         let ss = [slow; 6];
         let (us, ut) = (val.to_cons(&mb, &slow), val.to_cons(&mc, &slow));
-        let g = val.face_flux(&scheme, &mb, &mc, &ss, &us, &ut, 0, 0.1);
+        let g = val.face_flux(&scheme, &Valencia::mean(&mb, &mc), &ss, &us, &ut, 0, 0.1);
         let mf = Valencia::mean(&mb, &mc);
         let raw = match scheme.riemann {
             Riemann::Hlle => val.hlle(&mf, &slow, &slow, 0),

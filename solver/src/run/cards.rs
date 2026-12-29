@@ -5,6 +5,7 @@
 //! Black holes, boson stars, Proca stars, light, cosmological runs and stars of fluid on refinement trees can use several cards; every
 //! other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
+use crate::hydro::fluid_cells::Coupling;
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
 use crate::run::machine::{Given, Machine};
 use crate::run::registry::{keys::Keys, Registry};
@@ -183,13 +184,15 @@ pub struct StarMemory {
     /// There are neutrinos: with leakage, with the M1 transport.
     pub leakage: bool,
     pub m1: bool,
+    /// How the points and the cells are coupled.
+    pub coupling: Coupling,
 }
 
 /// [`StarMemory`] of `rf`, a run of stars on refinement trees; None for other runs.
 pub fn star_memory(rf: &RunFile) -> Option<StarMemory> {
     let table = || crate::run::runner::table_spec(rf).and_then(|e| e.build().ok()).and_then(|e| if let crate::hydro::eos::Eos::Tabulated(t) = e { Some(t.table.data.len()) } else { None });
     let scheme = rf.sections.get("neutrinos").and_then(|t| t.get("scheme")).and_then(|v| v.as_str());
-    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some() })
+    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some(), coupling: rf.evolution.coupling })
 }
 
 /// What a layout is, and its boxes per level.

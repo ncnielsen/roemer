@@ -949,7 +949,7 @@ r_out = 4.0
 kind = \"gpu\"
 ");
         assert!(on_gpu.contains("[device]\nkind = \"gpu\""), "{on_gpu}");
-        let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
+        let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true, fourth: false };
         let (bytes, shared) = fluid_bytes(&vec![vec![(41, 0)], vec![(21, 0), (21, 0)]], &ph);
         // every box in host memory, and a mixed plan if this small layout has one (the chain boxes on the card)
         let least = roemer_core::run::residency::least_budget(&bytes, shared);
@@ -1163,7 +1163,7 @@ r_out = 4.0
             let dir = base.join(format!("{k}"));
             let o = compare_runs(text, &dir, &["fluid", "constraints"], &[], Some(1));
             // every box in host memory
-            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("[fluid.magnetic]"), table: text.contains("tabulated"), leakage: false, m1: false };
+            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("[fluid.magnetic]"), table: text.contains("tabulated"), leakage: false, m1: false, fourth: text.contains("fourth_order") };
             let (bytes, shared) = fluid_bytes(&vec![vec![(25, 0)]; 3], &ph);
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
             let on_gpu = format!("{text}
@@ -2275,6 +2275,19 @@ fn gpu_magnetised_run_file_matches_cpu() {
     std::fs::remove_dir_all(&base).ok();
 }
 
+/// GR24's run with the coupling of points and cells to fourth order.
+#[test]
+fn gpu_magnetised_run_file_with_the_coupling_to_fourth_order_matches_cpu() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_fourth_{}", std::process::id()));
+    let text = MAGNETISED_RUN.replace("[fluid.eos]", "[fluid]\ncoupling = \"fourth_order\"\n[fluid.eos]");
+    run_file_tests::compare_runs(&text, &base, &["fluid", "constraints", "magnetic"], &[], Some(3));
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// GF21 (roadmap 0.10): the magnetic field with a tabulated EOS. A magnetised TOV star of the synthetic table of GF16
 /// (the poloidal field, n_s = 1, P_cut 4%) on two levels coupled to Z4c with PPM; and a magnetised blob of the
 /// ideal-gas table with a Y_e of its own crossing the edge of a refined box (flat space, WENO-Z with the positivity
@@ -2575,7 +2588,7 @@ fn gpu_ram_expansion_frontier_physics_matches_cpu() {
 /// The bytes of a star's buffers whose length does not depend on its boxes, which the estimate leaves out: the parameters and counts, and what a run
 /// without some physics (or a box that is not stepping) has in place of an array, one value.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
-fn small_buffers(g: &mut GpuFluidTree) -> u64 {
+pub(super) fn small_buffers(g: &mut GpuFluidTree) -> u64 {
     let one = |f: &CudaSlice<f64>| if f.len() == 1 { 8 } else { 0 };
     let mut all = 8 * (g.w.fp.len() + g.m1_left.len()) as u64 + 4 * (g.w.flag.len() + g.m1_fallbacks.len() + g.fallen.len()) as u64;
     all += g.m1.as_ref().map_or(0, |m| 8 * m.0.len() as u64) + g.leak.as_ref().map_or(0, |l| 8 * l.1.len() as u64);
@@ -2596,8 +2609,20 @@ fn small_buffers(g: &mut GpuFluidTree) -> u64 {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn fluid_memory_is_the_allocations() {
+    memory_is_the_allocations("", frontier_tree);
+}
+
+/// The same with the coupling to fourth order.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn fluid_memory_to_fourth_order_is_the_allocations() {
+    memory_is_the_allocations(", coupled to fourth order", || super::coupling_tests::to_fourth(frontier_tree()));
+}
+
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn memory_is_the_allocations(how: &str, make: fn() -> FluidTree) {
     use crate::emulate::{device_bytes, reset_device_peak};
-    let ft = frontier_tree();
+    let ft = make();
     let ph = GpuFluidTree::physics(&ft);
     let table = match &ft.fluids[0][0].eos {
         roemer_core::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
@@ -2610,11 +2635,11 @@ fn fluid_memory_is_the_allocations() {
     let held = |base: u64| device_bytes().0 - base;
     // without RAM expansion: every buffer, the windows and registers once each box has stepped
     let base = device_bytes().0;
-    let mut mirror = frontier_tree();
+    let mut mirror = make();
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
-    println!("GR35 without RAM expansion, at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
+    println!("GR35{how} without RAM expansion, at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
     assert_eq!(got, want + small_buffers(&mut gpu), "without RAM expansion, at the start: bytes held, estimate with the small buffers");
     let mut step = 0;
     while mirror.tree.levels[2].len() > 1 {
@@ -2623,11 +2648,11 @@ fn fluid_memory_is_the_allocations() {
     }
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
-    println!("GR35 without RAM expansion, after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
+    println!("GR35{how} without RAM expansion, after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
     assert_eq!(got, want + small_buffers(&mut gpu), "without RAM expansion, after the merger: bytes held, estimate with the small buffers");
     drop(gpu);
     // with RAM expansion and a mixed plan: the peak within the plan's estimate (and the table)
-    let mirror = frontier_tree();
+    let mirror = make();
     let (bytes, shared) = residency::fluid_bytes(&GpuFluidTree::layout(&mirror), &ph);
     let (_, mixed) = tiers::test_budgets(&bytes, shared);
     let base = device_bytes().0;
@@ -2638,7 +2663,7 @@ fn fluid_memory_is_the_allocations() {
     }
     let peak = device_bytes().1 - base;
     let plan = gpu.plan().unwrap();
-    println!("GR35 with RAM expansion, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
+    println!("GR35{how} with RAM expansion, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
     // (a box is made with its state on the card before it goes to the pool or the host: one box's state more, for a
     // moment, when boxes are made)
     let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| Z4C_FIELDS * b.0.pow(3)).max().unwrap() as u64 * 8;
@@ -2650,11 +2675,21 @@ fn fluid_memory_is_the_allocations() {
 /// their new place they read more of it than the card had kept (`FBox::before`).
 #[test]
 fn a_star_goes_on_from_its_downloaded_state() {
+    goes_on_from_its_downloaded_state(frontier_tree);
+}
+
+/// The same with the coupling to fourth order.
+#[test]
+fn a_star_coupled_to_fourth_order_goes_on_from_its_downloaded_state() {
+    goes_on_from_its_downloaded_state(|| super::coupling_tests::to_fourth(frontier_tree()));
+}
+
+fn goes_on_from_its_downloaded_state(make: fn() -> FluidTree) {
     if !gpu_available() {
         println!("skipped: no GPU device");
         return;
     }
-    let (mut cpu, mut mirror) = (frontier_tree(), frontier_tree());
+    let (mut cpu, mut mirror) = (make(), make());
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
     let mut merged = false;
     for step in 0..5 {

@@ -12,6 +12,7 @@
 //! size, and no function left separate (one gave wrong values on a card without an error, see `device::options`).
 
 use crate::GpuMatter;
+use roemer_core::hydro::fluid_cells::Coupling;
 use roemer_core::spacetime::cosmology::fluid::Radiation;
 use roemer_core::spacetime::gh::GhParams;
 use roemer_core::fields::complex_scalar::{ComplexScalarField, Potential};
@@ -45,7 +46,9 @@ fn programs() -> Vec<(String, String)> {
     add("blocks_periodic", blocks(crate::multi::periodic::kernels_source()));
     add("blocks_star", blocks(crate::multi::star::z4c_source()));
     for (name, field, neutrinos) in [("", false, false), ("_mhd", true, false), ("_neutrinos", false, true), ("_mhd_neutrinos", true, true)] {
-        add(&format!("blocks_star_fluid{name}"), crate::multi::star::fluid_program(field, neutrinos));
+        for (order, coupling) in [("", Coupling::Mean), ("_fourth", Coupling::FourthOrder)] {
+            add(&format!("blocks_star_fluid{name}{order}"), crate::multi::star::fluid_program(field, neutrinos, coupling));
+        }
     }
     add("linear", crate::linear_source(false));
     add("linear_slab", crate::linear_source(true));
@@ -62,8 +65,9 @@ fn programs() -> Vec<(String, String)> {
     add("poisson", crate::poisson::POISSON_SRC.to_string());
     add("cosmology", crate::cosmology::cosmology_source());
     add("fluid", crate::fluid::kernel_source());
-    add("fluid_tree", crate::fluid_tree::tree_source(false));
-    add("fluid_tree_mhd", crate::fluid_tree::tree_source(true));
+    for (name, field, coupling) in [("", false, Coupling::Mean), ("_mhd", true, Coupling::Mean), ("_fourth", false, Coupling::FourthOrder), ("_mhd_fourth", true, Coupling::FourthOrder)] {
+        add(&format!("fluid_tree{name}"), crate::fluid_tree::tree_source(field, coupling));
+    }
     add("eos_eval", crate::eos::tests::eval_program());
     add("eos_eval_y", crate::eos::tests::convergence::eval_y_program());
     add("leakage_eval", crate::leakage::tests::eval_program());

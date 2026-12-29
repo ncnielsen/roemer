@@ -691,6 +691,23 @@ levels needs. A cell takes its metric as the mean of its eight corners; a point 
 the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges (four with the
 higher-order reconstructions).
 
+`[fluid] coupling = "fourth_order"` carries both to fourth order instead. The metric of a cell, with its derivatives, is the cubic
+through the 4 × 4 × 4 points about it, that of a face the cubic through the 4 × 4 points in its plane, and the stress-energy at a point
+the cubic through the 4 × 4 × 4 cells about it. The mean stays where a cubic is no use: where its lapse is not positive or its metric not
+positive definite; at a point with atmosphere among the 64 cells, as at a star's surface; at a point beside the edge of a box, and where the
+cubic's energy density is not positive.
+
+- *What it changes.* For a star at rest on coarse boxes, the force left over inside the star is about ten times smaller with
+  `"wenoz"`. With `"mc"` the reconstruction's own error is the larger one and little is gained.
+- *What it does not.* The scheme as a whole stays of second order: the reconstruction's fluxes, the edges' electric fields, the
+  neutrinos' fluxes and the slopes between levels are what they are. Near a puncture, where the metric is not smooth, the volume element of
+  the cells within about a quarter of the hole's mass is worse than with the mean, and light gas there has failed recoveries where
+  the mean has none.
+- *Where it works.* Any star on refined levels, with every other option, on the processor and on one or several cards, with the same
+  values. A star on one level has its fluid on the points, and the key is refused there.
+- *What it costs.* 11 numbers more per point on a card (a magnetic field has them already), and on several cards one layer more of halo
+  points on each side of a block.
+
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
 the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
 points come from its parent (as for black holes) and its ghost cells from the parent's cells, interpolated linearly

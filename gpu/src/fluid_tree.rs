@@ -45,7 +45,7 @@ use crate::refine_tree::{fill_band, restrict_into, stencil_values};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Pinned, Storage};
 use roemer_core::hydro::fluid_budget::{FluidBudget, PATHS};
-use roemer_core::hydro::fluid_cells::Kept;
+use roemer_core::hydro::fluid_cells::{Coupling, Kept};
 use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
 use roemer_core::run::residency::{self, FluidPhysics, GpuMemory};
 use Access::{Read, ReadWrite, Write};
@@ -62,12 +62,31 @@ const TREE_SRC: &str = include_str!("fluid_tree.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
 
-/// The kernel program of a fluid tree, with the magnetic field's kernels if it has one.
-pub(crate) fn tree_source(magnetised: bool) -> String {
-    let s = format!("{}\n{FLUID_CELLS_SRC}\n{FALLEN_SRC}\n{TREE_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC);
-    if magnetised { format!("{s}\n{MHD_SRC}") } else { s }
+/// The metric at the points, for the magnetic field and for the faces with [`Coupling::FourthOrder`].
+pub(crate) const POINTS_SRC: &str = include_str!("points.cu");
+
+/// The fluid's kernels in `source` for a run with `coupling`. With [`Coupling::FourthOrder`] the weights of the cubics stand before them, and
+/// the kernels of the faces take the points' metric as their last argument (written into the text: the emulated card reads the arguments
+/// before the macros).
+pub(crate) fn coupled_source(source: String, coupling: Coupling) -> String {
+    use roemer_core::hydro::fluid_cells::{COUPLING_EDGE as edge, COUPLING_MID as mid};
+    let list = |w: [f64; 4]| w.map(|v| format!("{v:?}")).join(", ");
+    match coupling {
+        Coupling::Mean => source,
+        Coupling::FourthOrder => {
+            let source = source.replace("int tab) { // FOURTH_ORDER: and vm", "int tab, const double* __restrict__ vm) {");
+            format!("#define FOURTH_ORDER\n#define FC_MID {{{}}}\n#define FC_EDGE {{{}}}\n{source}", list(mid), list(edge))
+        }
+    }
 }
-/// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
+
+/// The kernel program of a fluid tree, with the magnetic field's kernels if it has one, and those of its coupling.
+pub(crate) fn tree_source(magnetised: bool, coupling: Coupling) -> String {
+    let points = if magnetised || coupling == Coupling::FourthOrder { POINTS_SRC } else { "" };
+    let s = format!("{}\n{FLUID_CELLS_SRC}\n{points}\n{FALLEN_SRC}\n{TREE_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC);
+    coupled_source(if magnetised { format!("{s}\n{MHD_SRC}") } else { s }, coupling)
+}
+/// fluid_cells.cu's VMSZ (the metric per point) and mhd.cu's FDSZ (the face data after the flux).
 pub(crate) const VMSZ: usize = 11;
 pub(crate) const FDSZ: usize = 8;
 /// Metric values per cell (fluid.cu's MSZ) and vertex quantities per point (fluid_cells.cu's VSZ).
@@ -291,19 +310,20 @@ struct FBox {
     up_rad: Option<CudaSlice<f64>>,
     /// The magnetic field (magnetised runs only).
     mag: Option<MagBox>,
+    /// The metric at the points (`VMetric`), for the magnetic field and for the faces with [`Coupling::FourthOrder`].
+    vm: Option<CudaSlice<f64>>,
     /// With RAM expansion: where the slots' buffers are (empty without RAM expansion), and whether the box stays on the card.
     slots: Vec<Slot>,
     resident: bool,
 }
 
 /// A box's magnetic state on the GPU: [A_x | A_y | A_z | Φ̃] (4 n³), at the start of the step, the parent's state before
-/// and after its step in the cube [`Cut`] (refined boxes, for their ghost entries), and the metric at the points (`VMetric`).
+/// and after its step in the cube [`Cut`] (refined boxes, for their ghost entries).
 struct MagBox {
     mag: CudaSlice<f64>,
     m0: CudaSlice<f64>,
     m_old: Option<CudaSlice<f64>>,
     m_new: Option<CudaSlice<f64>>,
-    vm: CudaSlice<f64>,
 }
 
 /// The field of slot `$k` of box `$b`, by `as_mut` and `&mut` or `as_ref` and `&` (`FBox::field`, `field_ref`).
@@ -316,7 +336,7 @@ macro_rules! slot_field {
             FU => $($r)+ $b.u,
             FQ => $($r)+ $b.q,
             MET => $($r)+ $b.met,
-            VM => $($r)+ $b.mag.$as().expect("a magnetic field").vm,
+            VM => $b.vm.$as().expect("the metric at the points"),
             MAG => $($r)+ $b.mag.$as().expect("a magnetic field").mag,
             DYE => $($r)+ $b.dye,
             YE => $($r)+ $b.ye,
@@ -410,15 +430,15 @@ impl FBox {
 /// list to compile, in this order) and `load` (each field looked up by its name, [`crate::NamedKernels::get`]; the
 /// extra fields given), so that no kernel has a hand-numbered slot to keep in step with a list elsewhere.
 macro_rules! kernel_set {
-    ($(#[$m:meta])* struct $name:ident { $($(#[$fm:meta])* $field:ident = $kernel:literal,)* } extra { $($(#[$xm:meta])* $xf:ident: $xt:ty,)* }) => {
+    ($(#[$m:meta])* $vis:vis struct $name:ident { $($(#[$fm:meta])* $field:ident = $kernel:literal,)* } extra { $($(#[$xm:meta])* $xf:ident: $xt:ty,)* }) => {
         $(#[$m])*
-        struct $name {
-            $($(#[$fm])* $field: CudaFunction,)*
-            $($(#[$xm])* $xf: $xt,)*
+        $vis struct $name {
+            $($(#[$fm])* $vis $field: CudaFunction,)*
+            $($(#[$xm])* $vis $xf: $xt,)*
         }
         impl $name {
-            const NAMES: &'static [&'static str] = &[$($kernel),*];
-            fn load(f: &crate::NamedKernels, $($xf: $xt),*) -> Result<Self, String> {
+            $vis const NAMES: &'static [&'static str] = &[$($kernel),*];
+            $vis fn load(f: &crate::NamedKernels, $($xf: $xt),*) -> Result<Self, String> {
                 Ok(Self { $($field: f.get($kernel)?,)* $($xf,)* })
             }
         }
@@ -475,7 +495,19 @@ kernel_set! {
         band: Option<(CudaFunction, CudaFunction)>,
         /// mhd.cu's kernels (magnetised runs).
         mhd: Option<MhdKernels>,
+        /// The metric at the points (magnetised runs and those with the coupling to fourth order).
+        points: Option<CudaFunction>,
+        fourth: Option<FourthKernels>,
     }
+}
+
+kernel_set! {
+    /// The coupling to fourth order ([`Coupling::FourthOrder`]): what follows the means.
+    pub(crate) struct FourthKernels {
+        metric = "fc_metric_fourth",
+        stress = "fc_stress_points_fourth",
+    }
+    extra {}
 }
 
 kernel_set! {
@@ -483,7 +515,6 @@ kernel_set! {
     struct MhdKernels {
         face_fields = "mh_face_fields",
         cell_fields = "mh_cell_fields",
-        vmetric = "mh_vmetric",
         to_prim = "mh_to_prim_cells",
         update = "mh_update_prim",
         faces = "mh_faces",
@@ -682,10 +713,10 @@ fn fold_failure(s: &Arc<device::CudaStream>, f: &CudaFunction, flag: &mut CudaSl
     unsafe { kb.launch(blocks(1)) }.map(|_| ()).map_err(err)
 }
 
-/// The metric at the points of a box (mhd.cu's VMetric) from the vertex quantities: `CellFluid::vmetric_from`.
-fn vertex_metric(s: &Arc<device::CudaStream>, mk: &MhdKernels, vert: &CudaSlice<f64>, n: usize, vm: &mut CudaSlice<f64>) -> Result<(), String> {
+/// The metric at the points of a box (`VMetric`) from the vertex quantities: `CellFluid::vmetric_from`.
+fn vertex_metric(s: &Arc<device::CudaStream>, f: &CudaFunction, vert: &CudaSlice<f64>, n: usize, vm: &mut CudaSlice<f64>) -> Result<(), String> {
     let ni = n as i32;
-    let mut b = s.launch_builder(&mk.vmetric);
+    let mut b = s.launch_builder(f);
     b.arg(vert).arg(vm).arg(&ni);
     unsafe { b.launch(blocks(n * n * n)) }.map(|_| ()).map_err(err)
 }
@@ -709,8 +740,28 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
     b.arg(zu).arg(&mut *vert).arg(&ni).arg(&h);
     unsafe { b.launch(blocks(n * n * n)) }.map_err(err)?;
     let mut b = s.launch_builder(&k.metric);
-    b.arg(&*vert).arg(met).arg(&nci);
-    unsafe { b.launch(blocks((n - 1).pow(3))) }.map(|_| ()).map_err(err)
+    b.arg(&*vert).arg(&mut *met).arg(&nci);
+    unsafe { b.launch(blocks((n - 1).pow(3))) }.map_err(err)?;
+    if let Some(fk) = &k.fourth {
+        let mut b = s.launch_builder(&fk.metric);
+        b.arg(&*vert).arg(met).arg(&nci);
+        unsafe { b.launch(blocks((n - 1).pow(3))) }.map_err(err)?;
+    }
+    Ok(())
+}
+
+/// The stress-energy at the points of box `b` (into `stress`) from that of its cells (`cs`): `CellFluid::cells_to_points`.
+fn stress_at_points(s: &Arc<device::CudaStream>, k: &Kernels, b: &FBox, cs: &CudaSlice<f64>, stress: &mut CudaSlice<f64>, fp: &CudaSlice<f64>) -> Result<(), String> {
+    let (nc, h, [ox, oy, oz]) = (b.nc as i32, b.h, b.origin);
+    let mut kb = s.launch_builder(&k.stress_points);
+    kb.arg(cs).arg(&mut *stress).arg(&nc);
+    unsafe { kb.launch(blocks(b.points())) }.map_err(err)?;
+    if let Some(fk) = &k.fourth {
+        let mut kb = s.launch_builder(&fk.stress);
+        kb.arg(cs).arg(stress).arg(&b.q).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(fp);
+        unsafe { kb.launch(blocks(b.points())) }.map_err(err)?;
+    }
+    Ok(())
 }
 
 impl GpuFluidTree {
@@ -726,7 +777,7 @@ impl GpuFluidTree {
     /// What `ft` evolves, for its memory ([`residency::fluid_box`]).
     fn physics(ft: &FluidTree) -> FluidPhysics {
         let f0 = &ft.fluids[0][0];
-        FluidPhysics { cowling: ft.cowling, reflux: ft.reflux, mhd: f0.mhd.is_some(), table: f0.eos.is_tabulated(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some() }
+        FluidPhysics { cowling: ft.cowling, reflux: ft.reflux, mhd: f0.mhd.is_some(), table: f0.eos.is_tabulated(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), fourth: f0.coupling == Coupling::FourthOrder }
     }
 
     /// The layout of `ft` for its memory (per box its points per side and its parent).
@@ -750,13 +801,18 @@ impl GpuFluidTree {
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
         let magnetised = f0.mhd.is_some();
-        let src = tree_source(magnetised);
+        let fourth = f0.coupling == Coupling::FourthOrder;
+        let src = tree_source(magnetised, f0.coupling);
         let mhd_names: &[&str] = if magnetised { MhdKernels::NAMES } else { &[] };
-        let all_names: Vec<&str> = Kernels::NAMES.iter().chain(mhd_names).copied().collect();
+        let fourth_names: &[&str] = if fourth { FourthKernels::NAMES } else { &[] };
+        let points: &[&str] = if magnetised || fourth { &["mh_vmetric"] } else { &[] };
+        let all_names: Vec<&str> = Kernels::NAMES.iter().chain(mhd_names).chain(fourth_names).chain(points).copied().collect();
         // each kernel by its name in the one list of `kernel_set!` (try/grmhd-m1's merge had collided two
         // hand-numbered slots)
         let f = gpu.load_named(&src, &all_names)?;
         let mhd = if magnetised { Some(MhdKernels::load(&f)?) } else { None };
+        let fourth = if fourth { Some(FourthKernels::load(&f)?) } else { None };
+        let points = if points.is_empty() { None } else { Some(f.get(points[0])?) };
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
         // functions; without the table this module would evaluate the Γ-law
         if ft.fluids.iter().flatten().any(|c| c.eos != f0.eos) {
@@ -768,7 +824,7 @@ impl GpuFluidTree {
             let r = gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict"])?;
             Some((r[0].clone(), r[1].clone()))
         };
-        let k = Kernels::load(&f, band, mhd)?;
+        let k = Kernels::load(&f, band, mhd, points, fourth)?;
         crate::eos::set_eos(&gpu, &k.eos_set, &f0.eos)?;
         let table = crate::eos::set_table(&gpu, &k.eos_set_table, &f0.eos)?;
         let s = gpu.stream.clone();
@@ -1148,7 +1204,7 @@ impl GpuFluidTree {
                 lens[slot_of(k)] = k.values(n);
             }
             lens[MET] = MSZ * c;
-            lens[VM] = on(mhd, VMSZ * p);
+            lens[VM] = on(self.k.points.is_some(), VMSZ * p);
             for (old, new, len) in [(ZOLD, ZNEW, on(sp, Z4C_FIELDS * cp)), (UOLD, UNEW, 5 * cc), (MOLD, MNEW, on(mhd, 4 * cn)), (YOLD, YNEW, on(tab, cc)), (RADOLD, RADNEW, on(m1, 15 * cc))] {
                 (lens[old], lens[new]) = (on(refined, len), on(refined, len));
             }
@@ -1189,10 +1245,11 @@ impl GpuFluidTree {
             up_on: false,
             mag: if self.k.mhd.is_some() {
                 let nv = 4 * n * n * n;
-                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m_old: of_parent(true, 4 * cn)?, m_new: of_parent(true, 4 * cn)?, vm: alloc(VMSZ * n * n * n)? })
+                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m_old: of_parent(true, 4 * cn)?, m_new: of_parent(true, 4 * cn)? })
             } else {
                 None
             },
+            vm: if self.k.points.is_some() { Some(alloc(VMSZ * n * n * n)?) } else { None },
             dye: alloc(yl)?,
             ye: alloc(yl)?,
             lt: alloc(yl)?,
@@ -1336,8 +1393,8 @@ impl GpuFluidTree {
                         let zu = s.clone_htod(&to_field_major(nd.grid.raw(), Z4C_FIELDS)).map_err(err)?;
                         let mut vert = s.alloc_zeros::<f64>(VSZ * b.points()).map_err(err)?;
                         cell_metric(&s, &self.k, &mut vert, &zu, b.n, b.h, &mut b.met)?;
-                        if let (Some(mk), Some(mb)) = (self.k.mhd.as_ref(), b.mag.as_mut()) {
-                            vertex_metric(&s, mk, &vert, b.n, &mut mb.vm)?;
+                        if let (Some(f), Some(vm)) = (self.k.points.as_ref(), b.vm.as_mut()) {
+                            vertex_metric(&s, f, &vert, b.n, vm)?;
                         }
                         if let Some(t) = self.tiers.as_ref() {
                             // computed from the processor's data: counted as uploaded, not as streamed
@@ -1701,12 +1758,15 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&k.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda).arg(&mut w.flag);
         kb.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+        if let Some(vm) = b.vm.as_ref().filter(|_| k.fourth.is_some()) {
+            kb.arg(vm);
+        }
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
         kb.arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
-        if let Some(sp) = b.space.as_mut() {
+        if b.space.is_some() {
             let mut kb = s.launch_builder(&k.stress_cells);
             kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
@@ -1716,9 +1776,8 @@ impl GpuFluidTree {
                 kb.arg(&b.rad).arg(&b.chi).arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
                 unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             }
-            let mut kb = s.launch_builder(&k.stress_points);
-            kb.arg(&w.cs).arg(&mut w.stress).arg(&nc);
-            unsafe { kb.launch(blocks(b.n * b.n * b.n)) }.map_err(err)?;
+            stress_at_points(&s, k, b, &w.cs, &mut w.stress, &w.fp)?;
+            let sp = b.space.as_mut().unwrap();
             if l == 0 {
                 sp.z.rhs_of_star(&self.params, self.eps_ko, &w.stress)?;
             } else {
@@ -1751,24 +1810,27 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&mk.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mw.bt).arg(&mut w.faces).arg(&mut mw.fd).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&pp).arg(&lambda);
         kb.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+        if let Some(vm) = b.vm.as_ref().filter(|_| k.fourth.is_some()) {
+            kb.arg(vm);
+        }
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&mk.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
         kb.arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
-        let mb = b.mag.as_ref().unwrap();
+        let (mb, vm) = (b.mag.as_ref().unwrap(), b.vm.as_ref().unwrap());
         let pts = b.points();
         let mut kb = s.launch_builder(&mk.gauge);
-        kb.arg(&mb.mag).arg(&mb.vm).arg(&mut mw.g).arg(&nc).arg(&ghost);
+        kb.arg(&mb.mag).arg(vm).arg(&mut mw.g).arg(&nc).arg(&ghost);
         unsafe { kb.launch(blocks(pts)) }.map_err(err)?;
         let mut kb = s.launch_builder(&mk.emf);
-        kb.arg(&mw.fd).arg(&mw.bt).arg(&mb.vm).arg(&mw.g).arg(&mut mw.kmag).arg(&nc).arg(&h).arg(&ghost).arg(&rec);
+        kb.arg(&mw.fd).arg(&mw.bt).arg(vm).arg(&mw.g).arg(&mut mw.kmag).arg(&nc).arg(&h).arg(&ghost).arg(&rec);
         unsafe { kb.launch(blocks(3 * pts)) }.map_err(err)?;
         let xi = mw.xi;
         let mut kb = s.launch_builder(&mk.phi);
-        kb.arg(&mb.mag).arg(&mb.vm).arg(&mut mw.kmag).arg(&nc).arg(&h).arg(&ghost).arg(&xi);
+        kb.arg(&mb.mag).arg(vm).arg(&mut mw.kmag).arg(&nc).arg(&h).arg(&ghost).arg(&xi);
         unsafe { kb.launch(blocks(pts)) }.map_err(err)?;
-        if let Some(sp) = b.space.as_mut() {
+        if b.space.is_some() {
             let mut kb = s.launch_builder(&mk.stress_cells);
             kb.arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
@@ -1778,9 +1840,8 @@ impl GpuFluidTree {
                 kb.arg(&b.rad).arg(&b.chi).arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
                 unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             }
-            let mut kb = s.launch_builder(&k.stress_points);
-            kb.arg(&w.cs).arg(&mut w.stress).arg(&nc);
-            unsafe { kb.launch(blocks(b.n * b.n * b.n)) }.map_err(err)?;
+            stress_at_points(&s, k, b, &w.cs, &mut w.stress, &w.fp)?;
+            let sp = b.space.as_mut().unwrap();
             if l == 0 {
                 sp.z.rhs_of_star(&self.params, self.eps_ko, &w.stress)?;
             } else {
@@ -1790,14 +1851,14 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// The metric of box (l, i)'s cells, and with a field of its points, from its spacetime as it is.
+    /// The metric of box (l, i)'s cells, and of its points where it is needed, from its spacetime as it is.
     fn take_metric(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
         let b = &mut self.boxes[l][i];
         if let Some(sp) = b.space.as_ref() {
             cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
-            if let Some(mk) = self.k.mhd.as_ref() {
-                vertex_metric(&s, mk, &self.w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
+            if let (Some(f), Some(vm)) = (self.k.points.as_ref(), b.vm.as_mut()) {
+                vertex_metric(&s, f, &self.w.vert, b.n, vm)?;
             }
         }
         Ok(())
@@ -2274,6 +2335,8 @@ pub(crate) fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<
     Ok(Box::new(GpuFluidTree::with_memory(ft, *mem)?))
 }
 
+#[cfg(test)]
+pub(crate) mod coupling_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 

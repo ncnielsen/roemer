@@ -3,9 +3,9 @@
 
 use super::super::pair::{Reader, Writer};
 use super::super::{stage, LeftOut, Number};
+use crate::fluid_tree::VMSZ;
 use super::{memory::Physics, DEPTHS, FIELD, FLUID, RADIATION, SPECIES};
-use roemer_core::hydro::fluid_cells::Kept;
-use roemer_core::hydro::fluid_cells::Prolongation;
+use roemer_core::hydro::fluid_cells::{Coupling, Kept, Prolongation};
 use roemer_core::hydro::fluid_tree::FluidTree;
 use roemer_core::hydro::m1::ClosureKind;
 use roemer_core::hydro::mhd::{MhdParams, OuterPotential};
@@ -21,6 +21,8 @@ pub(in super::super) struct Problem {
     pub(super) table: bool,
     /// Reconstruction, Riemann solver, positivity, as [`crate::fluid_tree::GpuFluidTree`]'s `scheme`.
     pub(super) scheme: (i32, i32, i32),
+    /// How the points and the cells are coupled.
+    pub(super) coupling: Coupling,
     /// `fc_ghosts`' mode.
     pub(super) prolongation: i32,
     /// The magnetic field's treatment, if there is a field.
@@ -50,6 +52,7 @@ impl Problem {
             coefficients: f.eos.table().to_vec(),
             table: f.eos.is_tabulated(),
             scheme: (f.scheme.reconstruction.code(), f.scheme.riemann.code(), f.scheme.positivity as i32),
+            coupling: f.coupling,
             prolongation: (f.prolongation == Prolongation::Mc) as i32,
             field: f.mhd,
             leakage: ft.leakage.as_ref().map(|(leakage, _)| leakage.sweeps),
@@ -84,7 +87,9 @@ impl Problem {
         w.int(self.ghost).real(self.gamma);
         numbers(w, &self.coefficients);
         whether(w, self.table);
-        w.int(self.scheme.0 as usize).int(self.scheme.1 as usize).int(self.scheme.2 as usize).int(self.prolongation as usize);
+        w.int(self.scheme.0 as usize).int(self.scheme.1 as usize).int(self.scheme.2 as usize);
+        whether(w, self.coupling == Coupling::FourthOrder);
+        w.int(self.prolongation as usize);
         w.list(self.field.as_slice(), |w, m| {
             w.real(m.xi).real(m.w_max).int(m.p_limits as usize).real(m.k_cold).int(OUTER.iter().position(|o| *o == m.outer).expect("every boundary is in its list"));
         });
@@ -113,6 +118,7 @@ impl Problem {
             coefficients: numbers(r)?,
             table: whether(r)?,
             scheme: (r.int()? as i32, r.int()? as i32, r.int()? as i32),
+            coupling: if whether(r)? { Coupling::FourthOrder } else { Coupling::Mean },
             prolongation: r.int()? as i32,
             field: r.list(field)?.pop(),
             leakage: r.list(|r| r.int())?.pop(),
@@ -174,6 +180,15 @@ impl Problem {
         [FLUID * count, self.ye(count), self.with_radiation(RADIATION * count), self.with_depths(DEPTHS * count), self.with_radiation(SPECIES * count)]
     }
 
+    pub fn coupling(&self) -> Coupling {
+        self.coupling
+    }
+
+    /// Values of the metric at so many points: for the magnetic field, and for the faces with [`Coupling::FourthOrder`].
+    pub(super) fn at_points(&self, points: usize) -> usize {
+        if self.field.is_some() || self.coupling == Coupling::FourthOrder { VMSZ * points } else { 1 }
+    }
+
     /// Values of an array of the magnetic field that would have `len`.
     pub(super) fn with_field(&self, len: usize) -> usize {
         if self.field.is_some() { len } else { 1 }
@@ -187,6 +202,6 @@ impl Problem {
 
     /// What the memory of a run depends on; `table`: the values of the table that is not on the cards yet.
     pub(super) fn physics(&self, table: Option<usize>) -> Physics {
-        Physics { ghost: self.ghost, table: self.table.then_some(table.unwrap_or(0)), fixed: self.fixed, field: self.field.is_some(), leakage: self.leakage.is_some(), m1: self.m1.is_some(), reflux: self.reflux, newrad: self.newrad }
+        Physics { ghost: self.ghost, table: self.table.then_some(table.unwrap_or(0)), fixed: self.fixed, field: self.field.is_some(), leakage: self.leakage.is_some(), m1: self.m1.is_some(), coupling: self.coupling, reflux: self.reflux, newrad: self.newrad }
     }
 }

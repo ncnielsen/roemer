@@ -103,7 +103,7 @@ fn a_star_with_ram_expansion() {
         return;
     }
     let f = files().into_iter().find(|f| f.name == "star_mc").unwrap();
-    let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: false, leakage: false, m1: false };
+    let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: false, leakage: false, m1: false, fourth: false };
     let (bytes, shared) = fluid_bytes(&vec![vec![(17, 0)], vec![(17, 0)]], &ph);
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));

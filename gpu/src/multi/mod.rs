@@ -280,6 +280,13 @@ enum LeftOut {
     ThirdLayer,
     /// The fourth layer above, of the metric and the lapse.
     FourthLayer,
+    /// Of the coupling to fourth order: the outermost layer of halo points above, or below; the shift in the layers beyond the third; the
+    /// second layer of halo cells for M1's χ.
+    CouplingLayer {
+        above: bool,
+    },
+    CouplingShift,
+    CouplingChi,
     /// The recovery in a star's halo cells.
     HaloRecovery,
     /// A star's halo cells are counted with the owned ones.

@@ -12,6 +12,8 @@ kind = "stars"
 k = 100.0
 rho_c = 1.28e-3
 position = [0.0, 0.0, 0.0]  # the default of 0.16, written out
+[fluid]
+coupling = "fourth_order"
 [fluid.eos]
 kind = "gamma_law"
 gamma = 2.0

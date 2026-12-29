@@ -227,6 +227,9 @@ pub(crate) const FLUID: &[KeySpec] = &[
         .or_word("mc")
         .words(&["mc", "minmod"])
         .idle(&[need(When::NotPointStar, "has no effect for a star on one level (nothing is prolonged): leave it out, or use [grid] levels ≥ 2")]),
+    k("coupling", Text, "how the metric comes from the grid's points to the cells and their faces, and the stress-energy back; without this key by the mean of the nearest neighbours")
+        .words(&["fourth_order"])
+        .idle(&[need(When::NotPointStar, "has no effect for a star on one level (its cells are the grid's points): leave it out, or use [grid] levels ≥ 2")]),
     k("excision_lapse", Number, "inside an apparent horizon the fluid is held at the atmosphere where the lapse is below this (0: off)").or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE).from(0.0).below(1.0),
     k("atmosphere", Table, "how the atmosphere is held").keys(ATMOSPHERE).always(),
     k("magnetic", Table, "the magnetic field (ideal GRMHD); without this table there is none").keys(MAGNETIC),

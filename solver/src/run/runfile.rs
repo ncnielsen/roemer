@@ -470,6 +470,9 @@ pub struct EvolutionSpec {
     /// (`[fluid] prolongation`: "mc", the default, or "minmod";
     /// [`crate::hydro::fluid_cells::Prolongation`]).
     pub prolongation: crate::hydro::fluid_cells::Prolongation,
+    /// Fluids in the cells between the points only: how the metric comes to them and the stress-energy goes back (`[fluid] coupling`:
+    /// "fourth_order"; without the key by means; [`crate::hydro::fluid_cells::Coupling`]).
+    pub coupling: crate::hydro::fluid_cells::Coupling,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity: the results are computationally equivalent either way.
@@ -491,7 +494,7 @@ impl EvolutionSpec {
     /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_options(&self, eos: impl Into<crate::hydro::eos::Eos>, rho_atm: f64) -> crate::hydro::fluid_options::FluidOptions {
-        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
+        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation).with_coupling(self.coupling)
     }
 
 }
@@ -1127,6 +1130,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         atmosphere,
         mhd: magnetic.as_ref().map(fluid_mhd).transpose()?,
         prolongation: fl.choice("prolongation", crate::hydro::fluid_cells::Prolongation::parse),
+        coupling: if fl.opt_word("coupling").is_some() { fl.choice("coupling", crate::hydro::fluid_cells::Coupling::parse) } else { Default::default() },
         keep_last_checkpoint: ck.flag("keep_last"),
         checkpoint_minutes: ck.num("minutes"),
     };

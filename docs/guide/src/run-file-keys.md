@@ -405,6 +405,7 @@ The fluid's numerics and equation of state.
 | `riemann` | "hlle" or "hllc" | `"hlle"` |  | the Riemann solver (with a magnetic field "hlle" only) |
 | `positivity` | true or false | `false` |  | the positivity-preserving flux limiter of the rest-mass density |
 | `prolongation` | "mc" or "minmod" | `"mc"` |  | refined grids: how a box's ghost cells come from its parent. Only with refined levels, for a star |
+| `coupling` | "fourth_order" | – |  | how the metric comes from the grid's points to the cells and their faces, and the stress-energy back; without this key by the mean of the nearest neighbours. Only with refined levels, for a star |
 | `excision_lapse` | a number ≥ 0 and < 1 | `0.2` |  | inside an apparent horizon the fluid is held at the atmosphere where the lapse is below this (0: off) |
 | `atmosphere` | a table | – |  | how the atmosphere is held |
 | `magnetic` | a table | – |  | the magnetic field (ideal GRMHD); without this table there is none |

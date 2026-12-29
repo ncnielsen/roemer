@@ -42,6 +42,7 @@
 #![allow(clippy::needless_range_loop)] // index loops over the axes, as the GPU kernels are written
 
 use super::{Field3, VMetric};
+use crate::hydro::fluid_cells::Coupling;
 use crate::hydro::fluid3d::{Cons5, Metric, Prim5, Valencia, SYM};
 use crate::hydro::fluid_cells::{Faces, FacesYe};
 use crate::hydro::fluid_scheme::{mc, mp5, ppm, ppm_flattening, reconstruct, subluminal, weno_z, FluidScheme, Reconstruction};
@@ -70,6 +71,8 @@ pub(crate) struct Block<'a> {
     pub h: f64,
     pub cells: &'a [Metric],
     pub verts: &'a [VMetric],
+    /// How a face's metric comes from them ([`Coupling`]).
+    pub coupling: Coupling,
     pub scheme: FluidScheme,
     pub xi: f64,
 }
@@ -224,7 +227,11 @@ impl Block<'_> {
                 let (bi, ci) = (idx[2], idx[3]);
                 let (l, r) = reconstruct(rec, &st, a);
                 let ch = chis(rec, &st, a);
-                let mf = Valencia::mean(&self.cells[bi], &self.cells[ci]);
+                let mean = || Valencia::mean(&self.cells[bi], &self.cells[ci]);
+                let mf = match self.coupling {
+                    Coupling::Mean => mean(),
+                    Coupling::FourthOrder => crate::hydro::points_to_cells::face(self.verts, self.dims.map(|d| d + 1), c, a).unwrap_or_else(mean),
+                };
                 let lok = l[0] > 0.0 && l[4] > 0.0 && (lin || subluminal(&mf, &l));
                 let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r));
                 let l = if lok { l } else { st[2] };

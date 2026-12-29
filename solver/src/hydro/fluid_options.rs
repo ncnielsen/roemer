@@ -20,7 +20,7 @@
 //! or a table), the atmosphere's density ρ_atm and its treatment ([`Atmosphere`], the failed recovery's included),
 //! the numerics at the faces ([`FluidScheme`]: reconstruction, Riemann solver, positivity limiter) and the refined
 //! fluid's prolongation ([`Prolongation`]). The defaults are MC, HLLE,
-//! no limiter, the atmosphere of [`Atmosphere::default`] (a failed recovery reset to the
+//! no limiter, the coupling of points and cells by means ([`Coupling`]), the atmosphere of [`Atmosphere::default`] (a failed recovery reset to the
 //! atmosphere; run files default to keeping D) and the minmod prolongation (run files default to MC).
 //!
 //! What it does not hold: the magnetic field, the neutrino leakage and the M1 radiation are switched on after the
@@ -32,7 +32,7 @@
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-pub use crate::hydro::fluid_cells::Prolongation;
+pub use crate::hydro::fluid_cells::{Coupling, Prolongation};
 
 /// The options of a fluid: equation of state, atmosphere, numerical scheme (module docs).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,13 +49,16 @@ pub struct FluidOptions {
     /// gains when it moves). The default here is minmod; run files default to MC
     /// (`[fluid] prolongation`).
     pub prolongation: Prolongation,
+    /// How the metric comes from the grid's points to the cells and faces, and the stress-energy back
+    /// ([`Coupling`]; `[fluid] coupling`). The point fluid of one level, whose cells are the points, does not use it.
+    pub coupling: Coupling,
 }
 
 impl FluidOptions {
     /// The equation of state `eos` with the atmosphere's density `rho_atm`; the atmosphere's treatment and the scheme
     /// at their defaults.
     pub fn new(eos: impl Into<Eos>, rho_atm: f64) -> Self {
-        Self { eos: eos.into(), rho_atm, atmosphere: Atmosphere::default(), scheme: FluidScheme::default(), prolongation: Prolongation::default() }
+        Self { eos: eos.into(), rho_atm, atmosphere: Atmosphere::default(), scheme: FluidScheme::default(), prolongation: Prolongation::default(), coupling: Coupling::default() }
     }
 
     /// With the equation of state `eos`.
@@ -101,6 +104,11 @@ impl FluidOptions {
         Self { prolongation, ..self }
     }
 
+    /// With the coupling `coupling` between the grid's points and the cells.
+    pub fn with_coupling(self, coupling: Coupling) -> Self {
+        Self { coupling, ..self }
+    }
+
     /// With the positivity-preserving flux limiter on or off.
     pub fn with_positivity(mut self, positivity: bool) -> Self {
         self.scheme.positivity = positivity;
@@ -118,6 +126,7 @@ mod tests {
         let base = FluidOptions::new(GammaLaw::new(2.0), 1e-10);
         assert_eq!(base.atmosphere, Atmosphere::default());
         assert_eq!((base.prolongation, base.with_prolongation(Prolongation::Mc).prolongation), (Prolongation::Minmod, Prolongation::Mc));
+        assert_eq!((base.coupling, base.with_coupling(Coupling::FourthOrder).coupling), (Coupling::Mean, Coupling::FourthOrder));
         assert_eq!(base.scheme, FluidScheme::default());
         let o = base.with_reconstruction(Reconstruction::Mp5).with_riemann(Riemann::Hllc).with_positivity(true).with_failed_recovery(FailedRecovery::KeepDensity).with_rho_atm(1e-12);
         assert_eq!(o.scheme, FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true });

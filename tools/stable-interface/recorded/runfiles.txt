@@ -196,6 +196,7 @@ key      main [fluid.magnetic] p_limits: true or false; default `true`
 key      main [fluid.magnetic] w_max: a number > 1, or 0; default `10.0`
 key      main [fluid.magnetic] xi: a number ≥ 0; default 1.5 / the coarsest time step; unit 1/L
 key      main [fluid] atmosphere: a table; default –
+key      main [fluid] coupling: "fourth_order"; default –; only with refined levels, for a star
 key      main [fluid] eos: a table; default required
 key      main [fluid] excision_lapse: a number ≥ 0 and < 1; default `0.2`
 key      main [fluid] magnetic: a table; default –

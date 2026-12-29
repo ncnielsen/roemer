@@ -1,0 +1,38 @@
+# A star that falls into the hole it forms: unstable, pushed inwards, three levels; the horizon forms near t = 26.
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 0.25
+points = 49
+levels = 3
+[initial_data]
+kind = "tov"
+rho_c = 7.993e-3
+k = 100.0
+radial_velocity = -0.15
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 45.0
+[evolution.damping]
+kappa1 = 0.02
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.5
+level = 2
+[[observe]]
+kind = "constraints"
+every = 1.0
+r_out = 4.0
+[device]
+kind = "gpu"

@@ -18,6 +18,12 @@
 #define VDA 16    // ∂_a α (3)
 #define VDB 19    // ∂_a β^b at 19 + 3a + b
 #define VDG 28    // ∂_a γ_c at 28 + 6a + c
+// The metric at a point (CellFluid::vmetric_from), of the magnetic field and of the faces with FOURTH_ORDER
+#define VMSZ 11   // VMetric: γ_ij (6), √γ, α, β^i (3)
+#define VMG 0
+#define VMSQ 6
+#define VMAL 7
+#define VMBE 8
 #define FP_GAMMA 0
 #define FP_RHO_ATM 1
 #define FP_EX_LAPSE 2
@@ -45,6 +51,8 @@
 #define FC_OWN_FACE(c, ax) true                          // whether a rate of an owned cell needs the low face of cell c
 #define FC_REACH(c, d) true                              // whether what lies d away along each axis is stored
 #define FC_NEAR(c, d) true                               // whether cell c is owned or at most d cells from such a one
+#define FC_FIRST(a) 0                                    // the first stored along axis a
+#define FC_BOX(n) n                                      // the box as the argument of a function
 #define PATCH
 #define FC_IN_PARENT(x, n) (((long long)(x)[0] * n + (x)[1]) * n + (x)[2]) // the place of the parent's cell x
 #else
@@ -59,6 +67,8 @@
 #define FC_OWN_FACE(c, ax) fc_within(c[0], c[1], c[2], 0, lx, ly, lz, px + (ax == 0), py + (ax == 1), pz + (ax == 2))
 #define FC_REACH(c, d) fc_within(c[0], c[1], c[2], d, sx, sy, sz, mx, my, mz)
 #define FC_NEAR(c, d) fc_within(c[0], c[1], c[2], -(d), lx, ly, lz, px, py, pz)
+#define FC_FIRST(a) ((a) == 0 ? sx : (a) == 1 ? sy : sz)
+#define FC_BOX(n) n, sx, sy, sz, mx, my, mz, lx, ly, lz, px, py, pz
 #define FC_IN_PARENT(x, n) (((long long)((x)[0] - qx) * ry + (x)[1] - qy) * rz + (x)[2] - qz)
 // Whether (x, y, z) is in the brick from l of size p, at least d from its faces
 __device__ __forceinline__ bool fc_within(long long x, long long y, long long z, int d, int lx, int ly, int lz, int px, int py, int pz) {
@@ -154,6 +164,161 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
     for (int a = 0; a < 3; a++)
         for (int c = 0; c < 6; c++) m[MDG + 6 * a + c] = e * s[VDG + 6 * a + c];
 }
+
+#ifdef FOURTH_ORDER
+// solver::points_to_cells: the metric from the points to cells and faces, and the stress-energy back, by cubics. FC_MID and FC_EDGE are its
+// weights MID and EDGE, written before this text from the Rust.
+
+// points_to_cells::midway: the first of the four indices in lo..hi about the place midway between i and i + 1, and their weights
+__device__ __forceinline__ bool fc_midway(int i, int lo, int hi, int* first, double* w) {
+    const double mid[4] = FC_MID, edge[4] = FC_EDGE;
+    if (i < lo || i + 1 >= hi || hi - lo < 4) return false;
+    bool low = i == lo, high = !low && i + 2 >= hi;
+    *first = low ? lo : high ? hi - 4 : i - 1;
+    for (int k = 0; k < 4; k++) w[k] = low ? edge[k] : high ? edge[3 - k] : mid[k];
+    return true;
+}
+
+// points_to_cells::is_metric
+__device__ __forceinline__ bool fc_is_metric(double alpha, const double* g) {
+    bool ok = alpha > 0.0 && alpha - alpha == 0.0 && g[0] > 0.0 && g[0] * g[3] - g[1] * g[1] > 0.0 && fl_det(g) > 0.0;
+    for (int c = 0; c < 6; c++) ok = ok && g[c] - g[c] == 0.0;
+    return ok;
+}
+
+// From one point to the next along each axis, and the place of the first of n[0] x n[1] x n[2] points from f on; -1 where not all are stored
+__device__ __forceinline__ long long fc_points(const int* f, const int* n, long long* st, BRICK int nc) {
+    const long long cells[3] = FC_STRIDES(nc);
+    const long long m[3] = {FC_STORED(nc) / cells[0], cells[0] / cells[1], cells[1]};
+    st[0] = (m[1] + 1) * (m[2] + 1);
+    st[1] = m[2] + 1;
+    st[2] = 1;
+    long long at = 0;
+    for (int a = 0; a < 3; a++) {
+        long long i = f[a] - FC_FIRST(a);
+        if (i < 0 || i + n[a] > m[a] + 1) return -1;
+        at += i * st[a];
+    }
+    return at;
+}
+
+// Quantity v of 4 x 4 x 4 points: the sums over the first two axes from +0.0, then over the third (the order of points_to_cells::cells)
+__device__ __forceinline__ double fc_cubic(const double* v, const long long* st, const double w[3][4]) {
+    double s = 0.0;
+    for (int c = 0; c < 4; c++) {
+        double t = 0.0;
+        for (int a = 0; a < 4; a++)
+            for (int b = 0; b < 4; b++) t += w[0][a] * w[1][b] * v[(a * st[0] + b * st[1] + c * st[2]) * VSZ];
+        s += w[2][c] * t;
+    }
+    return s;
+}
+
+// points_to_cells::cells, after fc_metric: the cells that have a cubic get its values, and its derivatives where those exist
+extern "C" __global__ void fc_metric_fourth(const double* __restrict__ vert, double* __restrict__ met, BRICK int nc) {
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= ncells) return;
+    const int c[3] = FC_COORDS(p, nc);
+    const int four[3] = {4, 4, 4};
+    int f[3], n = nc + 1;
+    double w[3][4];
+    long long st[3];
+    for (int a = 0; a < 3; a++)
+        if (!fc_midway(c[a], 0, n, f + a, w[a])) return;
+    long long at = fc_points(f, four, st, FC_BOX(nc));
+    if (at < 0) return;
+    const double* v = vert + at * VSZ;
+    double alpha = fc_cubic(v + VAL, st, w), g[6];
+    for (int k = 0; k < 6; k++) g[k] = fc_cubic(v + VG + k, st, w);
+    if (!fc_is_metric(alpha, g)) return;
+    double* m = met + p * MSZ;
+    for (int k = 0; k < 6; k++) m[MG + k] = g[k];
+    fl_inverse(g, m + MGI);
+    m[MSQ] = sqrt(fl_det(g));
+    for (int k = 0; k < 6; k++) m[MK + k] = fc_cubic(v + VK + k, st, w);
+    m[MAL] = alpha;
+    for (int a = 0; a < 3; a++) m[MBE + a] = fc_cubic(v + VBE + a, st, w);
+    for (int a = 0; a < 3; a++)
+        if (!fc_midway(c[a], 2, n - 2, f + a, w[a])) return;
+    at = fc_points(f, four, st, FC_BOX(nc));
+    if (at < 0) return;
+    v = vert + at * VSZ;
+    for (int a = 0; a < 3; a++) m[MDA + a] = fc_cubic(v + VDA + a, st, w);
+    for (int k = 0; k < 9; k++) m[MDB + k] = fc_cubic(v + VDB + k, st, w);
+    for (int k = 0; k < 18; k++) m[MDG + k] = fc_cubic(v + VDG + k, st, w);
+}
+
+// points_to_cells::face: the metric at the low face of cell c along ax from the points' metric vm; the mean of the two cells' (mb, mc)
+// where that is no metric
+__device__ __forceinline__ void fc_face_metric(const double* vm, const double* mb, const double* mc, const int* c, int ax, double* mf, BRICK int nc) {
+    int a = ax == 0 ? 1 : 0, b = ax == 2 ? 1 : 2;
+    int f[3], size[3] = {4, 4, 4};
+    double wa[4], wb[4];
+    long long st[3], at = -1;
+    f[ax] = c[ax];
+    size[ax] = 1;
+    if (fc_midway(c[a], 0, nc + 1, f + a, wa) && fc_midway(c[b], 0, nc + 1, f + b, wb)) at = fc_points(f, size, st, FC_BOX(nc));
+    if (at >= 0) {
+        for (int k = 0; k < MSZ; k++) mf[k] = 0.0;
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++) {
+                double w = wa[i] * wb[j];
+                const double* v = vm + (at + i * st[a] + j * st[b]) * VMSZ;
+                mf[MAL] += w * v[VMAL];
+                for (int k = 0; k < 3; k++) mf[MBE + k] += w * v[VMBE + k];
+                for (int k = 0; k < 6; k++) mf[MG + k] += w * v[VMG + k];
+            }
+        if (fc_is_metric(mf[MAL], mf + MG)) {
+            fl_inverse(mf + MG, mf + MGI);
+            mf[MSQ] = sqrt(fl_det(mf + MG));
+            return;
+        }
+    }
+    fl_mean(mb, mc, mf);
+}
+
+// points_to_cells::stress_to_points, after fc_stress_points: the points that have a cubic get it. No atmosphere (q, with the local floor)
+// may be among the 64 cells
+extern "C" __global__ void fc_stress_points_fourth(const double* __restrict__ cs, double* __restrict__ stress, const double* __restrict__ q, BRICK int nc,
+                                                   double h, double ox, double oy, double oz, const double* __restrict__ fp) {
+    const long long st[3] = FC_STRIDES(nc);
+    const long long mc[3] = {FC_STORED(nc) / st[0], st[0] / st[1], st[1]};
+    long long ny = mc[1] + 1, nz = mc[2] + 1, npts = (mc[0] + 1) * ny * nz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    const long long i[3] = {p / (ny * nz), (p / nz) % ny, p % nz};
+    long long at = 0;
+    for (int a = 0; a < 3; a++) {
+        // (point i lies between the cells i - 1 and i; all four in the box, and stored)
+        long long x = i[a] + FC_FIRST(a);
+        if (x < 2 || x + 2 > nc || i[a] < 2 || i[a] + 2 > mc[a]) return;
+        at += (i[a] - 2) * st[a];
+    }
+    for (int d = 0; d < 64; d++) {
+        long long c = at + (d >> 4) * st[0] + ((d >> 2) & 3) * st[1] + (d & 3) * st[2];
+        if (q[c * 5] <= fc_atm_rho(FC_IN_BOX(c, nc), nc, h, ox, oy, oz, fp)) return;
+    }
+    const double w[4] = FC_MID;
+    double s[11];
+    bool ok = true;
+    for (int k = 0; k < 11; k++) {
+        s[k] = 0.0;
+        for (int c = 0; c < 4; c++) {
+            double t = 0.0;
+            for (int a = 0; a < 4; a++)
+                for (int b = 0; b < 4; b++) t += w[a] * w[b] * cs[(at + a * st[0] + b * st[1] + c * st[2]) * 11 + k];
+            s[k] += w[c] * t;
+        }
+        ok = ok && s[k] - s[k] == 0.0;
+    }
+    if (!ok || !(s[0] > 0.0)) return;
+    for (int k = 0; k < 11; k++) stress[(long long)k * npts + p] = s[k];
+}
+#define FC_STRESS_REACH 2                                // the stress-energy at a point needs cells that far from the owned ones
+#else
+#define FC_STRESS_REACH 1
+#endif
 
 // CellFluid::recover_path: hydro-excision about the global excision centre (the cell's centre within the radius,
 // the same operations as CellFluid::centre_of and inside_horizon), else to_prim. Returns 0, 1 for a failed
@@ -366,14 +531,14 @@ extern "C" __global__ void fc_boundary_rows(const double* __restrict__ faces, do
 
 // CellFluid::face_flux for every face of the active cells (CellFluid::rhs's `faces`): thread t = axis·ncells + p
 // computes the flux through the low face of cell p along the axis (the scheme's reconstruction from cells p − 3e ..
-// p + 2e, MC p − 2e .. p + e; the metric averaged to the face; its Riemann solver and positivity limiter:
+// p + 2e, MC p − 2e .. p + e; the metric at the face, between the two cells or by fc_face_metric; its Riemann solver and positivity limiter:
 // fl_face_flux), zero for the other faces; `ghost` the box's ghost layers, λ = Δt/h
 // A zeroed flux (not finite) is counted in err[4], and err[5] keeps the largest 3·nc³ − t (the lowest face
 // index t in the box)
 // (with a table, tab = 1: also the flux of D Y_e into faces_ye, [axis][cell], from the cells' Y_e `ye`)
 extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
                                     BRICK int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err,
-                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
+                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) { // FOURTH_ORDER: and vm
     long long ncells = FC_STORED(nc);
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
@@ -404,7 +569,13 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
         ts[kk] = tab ? lt[idx[kk]] : 0.0;
     }
     double fy = 0.0;
-    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy) && FC_OWNED(p)) {
+    double mf[MSZ];
+#ifdef FOURTH_ORDER
+    fc_face_metric(vm, met + idx[2] * MSZ, met + idx[3] * MSZ, c, ax, mf, FC_BOX(nc));
+#else
+    fl_mean(met + idx[2] * MSZ, met + idx[3] * MSZ, mf);
+#endif
+    if (fl_face_flux(gamma, rec, riemann, pp, mf, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy) && FC_OWNED(p)) {
         atomicAdd(err + 4, 1);
         atomicMax(err + 5, (int)((long long)(3 - ax) * nc * nc * nc - FC_IN_BOX(p, nc)));
     }
@@ -507,7 +678,6 @@ __device__ __forceinline__ bool fc_group_has(const int* code, long long p, const
 
 // The ghost cell c of this thread and its place; −1 without one. The whole box: one thread per ghost cell (band.cu)
 #ifndef FLUID_BLOCKS
-#define FC_BOX(n) n                                      // the box as the argument of a function
 #define FC_NEW_CODE(code, bit)                           // `code` is zero before bit 1
 __device__ __forceinline__ long long fc_ghost_cell(int nc, int ghost, int* c) {
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -516,7 +686,6 @@ __device__ __forceinline__ long long fc_ghost_cell(int nc, int ghost, int* c) {
     return ((long long)c[0] * nc + c[1]) * nc + c[2];
 }
 #else // a block: one thread per stored cell
-#define FC_BOX(n) n, sx, sy, sz, mx, my, mz, lx, ly, lz, px, py, pz
 #define FC_NEW_CODE(code, bit) { long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (bit == 1 && t < FC_STORED(nc)) code[t] = 0; }
 __device__ __forceinline__ long long fc_ghost_cell(BRICK int nc, int ghost, int* c) {
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
