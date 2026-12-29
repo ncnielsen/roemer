@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX 6000 Ada Generation, 49140 MiB, 595.112.13, 8.9, 3105 MHz, 300.00 W
+128
+model name	: AMD EPYC 75F3 32-Core Processor
+Mem:             503          97          93           0         312         404
