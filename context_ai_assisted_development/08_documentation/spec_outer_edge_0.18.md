@@ -2,7 +2,7 @@
 
 29 December 2026, branch `research/outer-edge-spec-0.18`. For a writer who has seen no other code. Nothing is written yet and nothing was run for this text. The criteria of section 8 are set before any code.
 
-**How to read the sources.** [H] Hilditch et al. 2013, arXiv:1212.2901. [R] Ruiz, Hilditch, Bernuzzi 2011, arXiv:1010.0523. [A] Alcubierre et al. 2003, arXiv:gr-qc/0206072. [T] Hannam et al. 2008, arXiv:0804.0628. [D] Daszuta et al. 2021, arXiv:2101.08289. Equation numbers are those of the arXiv versions and were read there.
+**How to read the sources.** [H] Hilditch et al. 2013, arXiv:1212.2901. [R] Ruiz, Hilditch, Bernuzzi 2011, arXiv:1010.0523. [A] Alcubierre et al. 2003, arXiv:gr-qc/0206072. [T] Hannam et al. 2008, arXiv:0804.0628. Equation numbers are those of the arXiv versions and were read there.
 *Derived* means: worked out here from Roemer's own equations (`solver/src/spacetime/z4c.rs`, head of `z4c_rhs`). *Ours* means: a recorded run or test of Roemer, with its place.
 
 ## 1. The problem
@@ -34,7 +34,7 @@ A second fault of the default was shown before: it leaves the value far away fre
 
 ## 2. The proposal in short
 
-1. **Only K̂, Θ, Γ̃ⁱ and Ãᵢⱼ get an outgoing-wave condition.** α, βⁱ, χ and γ̃ᵢⱼ obey their ordinary evolution equations up to the last point. ([H], Sec. III, *Boundary conditions*; the same choice in [D], Sec. 3.2.)
+1. **Only K̂, Θ, Γ̃ⁱ and Ãᵢⱼ get an outgoing-wave condition.** α, βⁱ, χ and γ̃ᵢⱼ obey their ordinary evolution equations up to the last point. ([H], Sec. III, *Boundary conditions*)
 2. That is ten conditions (1 + 1 + 3 + 5, as Ã has no trace) for the ten waves that can enter ([H], text after Eq. 30; [R], Sec. II F). Today there are 22.
 3. It is **not** constraint-preserving. The conditions that are ([H], Eqs. 17–25; [R], Eq. 60) failed on a cube, for their authors ([H], Appendix A) and for us (`plan_outer_boundaries.md`, section 10). They are not proposed.
 
@@ -107,7 +107,7 @@ i counts the layers from the edge, i = 0 being the last points of the grid.
 
 At the opposite face the first derivative changes its sign. Checked for this text in exact fractions: the first derivative is exact to degree 2 in these rows, the second to degree 3, and W D₁ + (W D₁)ᵀ is zero but for the two end points. Mixed derivatives are products of the one-dimensional operators, as inside.
 
-*Why not one-sided formulas of 4th order, which Roemer has:* in the linear model this very set of conditions had noise that kept growing with them (largest value at 10 and at 100 crossing times: 33 and 222 with 12 points per half side, 31 and 608 with 16) and did not with the pair above (8.4 and 13.9, 7.6 and 8.6, at 10 and 40 crossing times). *Ours:* `research/outer-boundaries/results/`, `sphere_scan_log.txt` and `stability_scans.txt`. [D], Sec. 3.4, reports from three dimensions that derivatives of 2nd order in the condition were "crucial for numerical stability".
+*Why not one-sided formulas of 4th order, which Roemer has:* in the linear model this very set of conditions had noise that kept growing with them (largest value at 10 and at 100 crossing times: 33 and 222 with 12 points per half side, 31 and 608 with 16) and did not with the pair above (8.4 and 13.9, 7.6 and 8.6, at 10 and 40 crossing times). *Ours:* `research/outer-boundaries/results/`, `sphere_scan_log.txt` and `stability_scans.txt`.
 
 **The shift terms** βᵏ∂ₖu: in the layers 0 to 2 the first derivative above, from layer 3 inwards the upwind formula as today.
 
@@ -142,7 +142,7 @@ Nothing else is tried without a new plan.
 
 | | Criterion | Source |
 |---|---|---|
-| L1 | Noise in every field, 12 and 16 points per half side, to 100 crossing times: the largest value at the end at most 10 times that at 10 crossing times, and the last quarter at most 1.2 times the third | mark K1 of `plan_outer_boundaries.md`, section 8 |
+| L1 | Noise in every field, 12 and 16 points per half side, to 100 crossing times: the largest value at the end at most 10 times that at 10 crossing times, and the last quarter at most 1.2 times the third | criterion K1 of `plan_outer_boundaries.md`, section 8 |
 | L2 | Reported: violation from a pulse of the lapse, and from a clean quadrupole wave, beside today's | section 4 |
 
 E1 fails L1: E2 is tried. E2 fails too: **stop**, no code, back to the lead. The choice is committed before anything of S is run.
@@ -167,7 +167,7 @@ The star, grids and way of section 1; finest spacing 0.75 and 0.5; three conditi
 | W1 | All existing tests pass unchanged with the new kind absent, and the stored reference values do not move by a bit | off unless asked for |
 | W2 | The Teukolsky tests (`teukolsky_wave_converges`, n = 30 and 60) with the new kind: order above 3.5, error below 10⁻² | the tests' own limits. They look at r ≤ 1.5 at t = 0.5, out of the edge's reach: they show only that the interior is unharmed |
 | W3 | A Teukolsky wave that **leaves** the box [−4, 4]³, 32 and 48 points, amplitude 10⁻⁶: the Hamiltonian constraint in r ≤ 2.5 over the amplitude, largest value for 5 ≤ t ≤ 9, not above the default's by more than a tie | recorded for the default at t ≈ 6: 0.28 and 0.17 (`plan_outer_boundaries.md`, section 1) |
-| W4 | The same runs: error of Ψ₄ at most 1.2 times the default's | mark V5 there |
+| W4 | The same runs: error of Ψ₄ at most 1.2 times the default's | criterion V5 there |
 
 ### H. A black hole at rest
 `verification/stationary-trumpet`, its program, run files and judge.
