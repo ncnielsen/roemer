@@ -1,0 +1,2 @@
+E2    e1 biased  N= 12 end t/L= 100.0 max at 10 L 1.81e+01, half 7.54e+01, 3/4 1.24e+02, end 2.90e+02 | kappa1=0.02 end/10L 16.033 (at most 10), largest of last quarter/third 2.344 (at most 1.2)
+E2    e1 biased  N= 16 end t/L= 100.0 max at 10 L 2.59e+01, half 2.70e+02, 3/4 9.52e+02, end 4.19e+03 | kappa1=0.02 end/10L 161.648 (at most 10), largest of last quarter/third 4.400 (at most 1.2)

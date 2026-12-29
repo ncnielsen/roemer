@@ -1,0 +1,2 @@
+E1 h=0.199: violation 2.09e-01, lapse back 2.36e-02; h=0.099: violation 2.16e-01, lapse back 5.99e-03; h=0.050: violation 2.18e-01, lapse back 1.54e-03;
+E2 h=0.199: violation 2.36e-01, lapse back 1.09e-03; h=0.099: violation 2.29e-01, lapse back 7.43e-05; h=0.050: violation 2.28e-01, lapse back 4.79e-06;
