@@ -549,7 +549,7 @@ mod tests {
         (h, phi, pi)
     }
 
-    /// GP1: the GPU wave evolution equals the CPU reference to round-off.
+    /// GP1: the GPU wave evolution equals the CPU reference, every value to the last bit.
     #[test]
     fn gpu_wave_matches_cpu() {
         if !gpu_available() {
@@ -570,8 +570,9 @@ mod tests {
         let (gphi, gpi) = g.download().unwrap();
         let scale = phi.iter().chain(pi.iter()).fold(0.0f64, |m, v| m.max(v.abs()));
         let diff = phi.iter().zip(&gphi).chain(pi.iter().zip(&gpi)).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-        println!("GP1 GPU vs CPU wave, n = {n}, {steps} RK4 steps: max |Δ| = {diff:.2e} (scale {scale:.2})");
-        assert!(diff < 1e-12 * scale, "GPU and CPU differ by {diff:.2e}");
+        let nd = values_that_differ(&phi, &gphi) + values_that_differ(&pi, &gpi);
+        println!("GP1 GPU vs CPU wave, n = {n}, {steps} RK4 steps: {nd} of {} values differ, max |Δ| = {diff:.2e} (scale {scale:.2})", 2 * phi.len());
+        assert_eq!(nd, 0, "GPU and CPU differ by {diff:.2e}");
     }
 
     /// GP2: GPU throughput on a large grid (reported, not asserted).
@@ -731,6 +732,17 @@ pub(crate) fn default_z4c_source() -> String {
 /// ```
 pub(crate) trait GpuMatter: Matter {
     fn cuda_source(&self) -> String;
+}
+
+/// The kernels run on the processor (feature `emulate`), with the processor's own library functions.
+#[cfg(test)]
+pub(crate) const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
+
+/// How many of the values differ, in any bit. (A largest difference taken with `max` would pass over a NaN.)
+#[cfg(test)]
+pub(crate) fn values_that_differ(a: &[f64], b: &[f64]) -> usize {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
 }
 
 /// Of the whole right-hand side of `grid` on the processor and on a card: (largest |difference|, largest |value|).
@@ -2364,7 +2376,7 @@ mod z4c_tests {
                         let (a, b) = (cpu[p * st + f], gpu[p * st + f]);
                         scale = scale.max(a.abs());
                         diff = diff.max((a - b).abs());
-                        if a != b {
+                        if a.to_bits() != b.to_bits() {
                             ndiff += 1;
                         }
                     }
@@ -2401,7 +2413,7 @@ mod z4c_tests {
             let gpu = gz.download_rhs().unwrap();
             let (diff, scale, ndiff) = compare(n, &cpu, &gpu);
             println!("GP3 Z4c rhs ({name}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
-            assert!(diff <= 1e-13 * scale, "{name}: GPU and CPU differ by {diff:.2e}");
+            assert_eq!(ndiff, 0, "{name}: GPU and CPU differ by {diff:.2e}");
         }
         // the χ floor (punctures): a state with χ below CHI_FLOOR at some points
         let mut gf = test_grid(n, h);
@@ -2416,7 +2428,7 @@ mod z4c_tests {
         let gpu = gzf.download_rhs().unwrap();
         let (diff, scale, ndiff) = compare(n, &cpu, &gpu);
         println!("GP3 Z4c rhs (χ below the floor at some points), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}), {ndiff} values differ");
-        assert!(diff <= 1e-13 * scale, "χ floor: GPU and CPU differ by {diff:.2e}");
+        assert_eq!(ndiff, 0, "χ floor: GPU and CPU differ by {diff:.2e}");
     }
 
     /// GP5: Einstein–Maxwell with the boundary band: the full right-hand side
@@ -2450,18 +2462,11 @@ mod z4c_tests {
             let cpu = g.rhs(&p, 0.1);
             gz.rhs(&p, 0.1).unwrap();
             let gpu = gz.download_rhs().unwrap();
-            let (mut diff, mut scale, mut ndiff) = (0.0f64, 0.0f64, 0);
-            for (a, b) in cpu.iter().zip(&gpu) {
-                scale = scale.max(a.abs());
-                diff = diff.max((a - b).abs());
-                if a != b {
-                    ndiff += 1;
-                }
-            }
+            let ((diff, scale), ndiff) = (max_diff(&cpu, &gpu), values_that_differ(&cpu, &gpu));
             let em: f64 = (0..n * n * n).map(|q| cpu[q * st + Z4C_FIELDS..(q + 1) * st].iter().fold(0.0f64, |m, v| m.max(v.abs()))).fold(0.0, f64::max);
             println!("GP5 Einstein–Maxwell + band (radpower {radpower:?}), n = {n}: max |Δ| = {diff:.2e} (scale {scale:.2e}, EM rhs {em:.2e}), {ndiff} of {} values differ", cpu.len());
             assert!(em > 1e-3, "EM terms not exercised");
-            assert!(diff <= 1e-13 * scale, "GPU and CPU differ by {diff:.2e}");
+            assert_eq!(ndiff, 0, "GPU and CPU differ by {diff:.2e}");
         }
     }
 
@@ -2497,15 +2502,9 @@ mod z4c_tests {
         }
         let mut out = vec![0.0; g.raw().len()];
         gz.download_state(&mut out).unwrap();
-        let (mut diff, mut ndiff) = (0.0f64, 0);
-        for (a, b) in g.raw().iter().zip(&out) {
-            diff = diff.max((a - b).abs());
-            if a != b {
-                ndiff += 1;
-            }
-        }
+        let (diff, ndiff) = (max_diff(g.raw(), &out).0, values_that_differ(g.raw(), &out));
         println!("GP6 RK4, Einstein–Maxwell + NewRad, n = {n}, {steps} steps: max |Δ| = {diff:.2e}, {ndiff} of {} values differ", out.len());
-        assert!(diff < 1e-12, "GPU and CPU differ by {diff:.2e}");
+        assert_eq!(ndiff, 0, "GPU and CPU differ by {diff:.2e}");
     }
 
     /// GP7: Weyl fields and their interpolation to sphere nodes on the GPU
@@ -2611,7 +2610,7 @@ mod z4c_tests {
 
     /// GP9: the low-storage RK on the GPU. (a) It equals a CPU reference of
     /// the same scheme built on `Z4cGrid::rhs` (Einstein–Maxwell, NewRad) to
-    /// the round-off of the right-hand side. (b) Its distance to RK4 over a
+    /// the last bit. (b) Its distance to RK4 over a
     /// fixed time falls ≥ 12× per halving of dt (both 4th order). (c) In
     /// low-storage mode the Weyl fields and sphere samples, held in the work
     /// array, are computationally equivalent to those of RK4 mode for the same state.
@@ -2648,8 +2647,9 @@ mod z4c_tests {
         let mut out = vec![0.0; g.raw().len()];
         gz.download_state(&mut out).unwrap();
         let (d, s) = max_diff(g.raw(), &out);
-        println!("GP9a LSRK GPU vs CPU reference, {steps} steps: max |Δ| = {d:.2e} (scale {s:.2e})");
-        assert!(d < 1e-12, "LSRK GPU and CPU reference differ by {d:.2e}");
+        let nd = values_that_differ(g.raw(), &out);
+        println!("GP9a LSRK GPU vs CPU reference, {steps} steps: {nd} of {} values differ, max |Δ| = {d:.2e} (scale {s:.2e})", out.len());
+        assert_eq!(nd, 0, "LSRK GPU and CPU reference differ by {d:.2e}");
         // (b) distance to RK4 at t = 1.2 for dt = 0.075, 0.0375, 0.01875 (dt = 0.15 = h/2
         // is not yet asymptotic: ratio 5)
         let t_end = 1.2;
@@ -2788,8 +2788,8 @@ mod z4c_tests {
 
     /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
     /// CUDA) on a curved, gauge-dynamic test state: (a) CPU and GPU
-    /// right-hand sides agree to round-off; (b) GPU evolutions without and with RAM expansion
-    /// are computationally equivalent; (c) the GPU evolution follows the CPU one to round-off.
+    /// right-hand sides are equal, every value; (b) GPU evolutions without and with RAM expansion
+    /// are computationally equivalent; (c) so is the GPU evolution to the CPU one.
     #[test]
     fn gpu_user_matter_scalar_field() {
         if !gpu_available() {
@@ -2827,7 +2827,7 @@ mod z4c_tests {
         let (dc, sc) = rhs_on_both(&g, &pc, eps_ko);
         println!("GP13a the right-hand side with CCZ4 (scalar field): max |CPU − GPU| = {dc:.2e} (scale {sc:.2e})");
         assert_eq!(dc, 0.0, "CCZ4 with matter: GPU differs from CPU");
-        assert!(d <= 1e-12 * s, "user matter CPU/GPU differ: {d:.2e}");
+        assert_eq!(d, 0.0, "user matter CPU/GPU differ: {d:.2e}");
         let (dt, steps) = (0.25 * h, 4);
         let mut gz = GpuZ4c::for_grid(&g, Storage::LowStorage).unwrap();
         gz.set_radpower(Some(4.0)).unwrap();
@@ -2861,8 +2861,9 @@ mod z4c_tests {
             }
         }
         let (dd, sc) = max_diff(c.raw(), &a);
-        println!("GP13c user matter, GPU vs CPU after {steps} steps: max |Δ| = {dd:.2e} (scale {sc:.2e})");
-        assert!(dd < 1e-11 * sc.max(1.0));
+        let nd = values_that_differ(c.raw(), &a);
+        println!("GP13c user matter, GPU vs CPU after {steps} steps: {nd} of {} values differ, max |Δ| = {dd:.2e} (scale {sc:.2e})", a.len());
+        assert_eq!(nd, 0, "user matter: the GPU evolution differs from the processor's by {dd:.2e}");
     }
 
     /// GP-S4: Maxwell with divergence cleaning on the GPU is computationally equivalent to the
@@ -2992,7 +2993,7 @@ mod z4c_tests {
                 let (dc, sc) = max_diff(g.raw(), &a);
                 println!("GP14 {name}, step {step}: fused vs unfused {nd} of {} values differ; vs processor {nc} differ (max |Δ| {dc:.1e}, scale {sc:.1e})", a.len());
                 assert_eq!(nd, 0, "{name}: the fused step differs from the unfused one");
-                assert!(dc < 1e-12, "{name}: GPU and processor differ by {dc:.2e}");
+                assert_eq!(nc, 0, "{name}: GPU and processor differ by {dc:.2e}");
             }
         }
     }
@@ -3534,9 +3535,11 @@ mod linear_tests {
     }
 
     /// GP8: the linear code on the GPU is computationally equivalent to `linear_rhs`
-    /// (plain and NewRad band) and `linear_step_rk4`; the Z4c image and its Weyl
-    /// fields equal the CPU path (`to_adm` of `run_linear_until`, then
-    /// `weyl_fields`) to round-off.
+    /// (plain and NewRad band) and `linear_step_rk4`. The Z4c image takes χ = det(γ)^(−1/3) from `pow`, and the
+    /// libraries of the cards and of the processor round that function differently: on a card some values of χ, and
+    /// with them of the image and its Weyl fields, differ in the last digits. Everything else is asked to be equal:
+    /// with the card's own χ the processor's image has 0 differing values, and its Weyl fields of the card's image too.
+    /// The emulated card has the processor's `pow`, so there nothing at all may differ.
     #[test]
     fn gpu_linear_matches_cpu() {
         if !gpu_available() {
@@ -3573,16 +3576,57 @@ mod linear_tests {
         let (nd, d, s) = count_diff(zc.raw(), &zg);
         println!("GP8 Z4c image: {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", zg.len());
         assert!(d <= 1e-14 * s);
+        assert!(!EMULATED || nd == 0);
+        assert_eq!(differing_for_the_cards_chi(&g, &zg), 0, "the Z4c image differs in more than the library's pow");
         gl.z.weyl().unwrap();
         let wg = gl.z.download_weyl().unwrap();
         let wc = zc.weyl_fields();
         let (nd, d, s) = count_diff(&wc, &wg);
         println!("GP8 Weyl: {nd} of {} values differ, max |Δ| = {d:.1e} (scale {s:.1e})", wc.len());
         assert!(s > 0.0 && d <= 1e-10 * s);
+        assert!(!EMULATED || nd == 0);
+        let nd = values_that_differ(&z4c_grid(&g, &zg).weyl_fields(), &wg);
+        println!("GP8 Weyl fields of the card's own image: {nd} of {} values differ", wg.len());
+        assert_eq!(nd, 0);
+    }
+
+    /// A Z4c image as a grid of the processor.
+    fn z4c_grid(lin: &LinearGrid, image: &[f64]) -> roemer_core::spacetime::z4c_grid::Z4cGrid {
+        let mut g = roemer_core::spacetime::z4c_grid::Z4cGrid::new(lin.n(), lin.h(), roemer_core::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
+        g.raw_mut().copy_from_slice(image);
+        g
+    }
+
+    /// How many values of the card's image differ from the processor's when that one takes the card's χ in place of its own `powf`.
+    /// (Γ̃ where its centred differences fit: outside the two outermost layers.)
+    fn differing_for_the_cards_chi(lin: &LinearGrid, image: &[f64]) -> usize {
+        use roemer_core::spacetime::z4c::{conformal_connection, from_adm, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+        let n = lin.n();
+        let mut want = image.to_vec();
+        let mut gt = Vec::with_capacity(n * n * n);
+        for (row, (gamma, k, alpha)) in want.chunks_mut(Z4C_FIELDS).zip(cpu_adm(lin)) {
+            let (chi, ktr) = (row[Z_CHI], from_adm(&gamma, &k).k_hat);
+            for c in 0..6 {
+                row[Z_GT + c] = chi * gamma[c];
+                row[Z_AT + c] = chi * (k[c] - gamma[c] * ktr / 3.0);
+            }
+            (row[Z_KHAT], row[Z_THETA], row[Z_ALPHA]) = (ktr, 0.0, alpha);
+            row[Z_BETA..Z_BETA + 3].fill(0.0);
+            gt.push(std::array::from_fn(|c| row[Z_GT + c]));
+        }
+        let inside = |p: usize| [p / (n * n), (p / n) % n, p % n].iter().all(|i| (2..n - 2).contains(i));
+        for (p, g) in conformal_connection(&gt, n, lin.h()).iter().enumerate().filter(|(p, _)| inside(*p)) {
+            want[p * Z4C_FIELDS + Z_GAM..][..3].copy_from_slice(g);
+        }
+        let nd = values_that_differ(&want, image);
+        println!("GP8 Z4c image with the card's χ: {nd} of {} values differ", image.len());
+        nd
     }
 
     /// Ψ₄ of the linear code with RAM expansion, whose metric comes from the image's slabs, in 0 values different from the
-    /// card's without it, on a step without a sample; and the card's within 10⁻¹⁰ of the processor's at the start.
+    /// card's without it, on a step without a sample. At the start the card's equals, in every value, what the processor makes of the
+    /// card's own Z4c image. The processor's whole path starts from its own image, whose χ comes from another library's `pow` (GP8):
+    /// against that, within 10⁻¹⁰ on a card, and equal on the emulated card, which has the processor's `pow`.
     #[test]
     fn psi4_of_every_linear_evolver() {
         if !gpu_available() {
@@ -3609,9 +3653,21 @@ mod linear_tests {
         let cpu = read(&mut CpuLinear::new(test_grid(n, h), eps_ko), 0);
         let scale = cpu.iter().flatten().fold(0.0f64, |a, v| a.max(v.abs()));
         let worst = cpu.iter().flatten().zip(card.iter().flatten()).fold(0.0f64, |a, (x, y)| a.max((x - y).abs()));
-        println!("linear Ψ₄: {nd} values differ with RAM expansion; card against processor: {worst:.1e} (scale {scale:.1e})");
+        let flat = |v: &[[f64; 2]]| v.iter().flatten().copied().collect::<Vec<f64>>();
+        let nc = values_that_differ(&flat(&cpu), &flat(&card));
+        println!("linear Ψ₄: {nd} values differ with RAM expansion; card against processor: {nc} differ, by {worst:.1e} at most (scale {scale:.1e})");
         assert_eq!(nd, 0);
-        assert!(worst <= 1e-10 * scale);
+        assert!(worst <= 1e-10 * scale && (!EMULATED || nc == 0));
+        let g = test_grid(n, h);
+        let mut gl = GpuLinear::new(n, h, g.raw()).unwrap();
+        gl.to_z4c().unwrap();
+        let mut image = vec![0.0; n * n * n * roemer_core::spacetime::z4c::Z4C_FIELDS];
+        gl.z.download_state(&mut image).unwrap();
+        let image = z4c_grid(&g, &image);
+        let own = roemer_core::analysis::psi4::sample_psi4(&image.weyl_fields(), image.metric_fields(), n, h, &sphere);
+        let no = values_that_differ(&flat(&own), &flat(&card));
+        println!("linear Ψ₄ of the card's own image: {no} values differ");
+        assert_eq!(no, 0);
     }
 
     /// GP10: the linear code's low-storage RK on the GPU is computationally equivalent
@@ -3716,8 +3772,8 @@ mod linear_tests {
         assert!(nz > 1000 && res[0] == res[1]);
     }
 
-    /// The same map on the processor.
-    fn cpu_z4c_image(lin: &LinearGrid) -> roemer_core::spacetime::z4c_grid::Z4cGrid {
+    /// (γ_ij, K_ij, α) of the linear metric on the processor, point by point.
+    fn cpu_adm(lin: &LinearGrid) -> Vec<([f64; 6], [f64; 6], f64)> {
         use roemer_core::spacetime::linear::{sym_index, OFF_H, OFF_P};
         let (n, h) = (lin.n(), lin.h());
         let raw = lin.raw();
@@ -3736,10 +3792,6 @@ mod linear_tests {
         let npts = n * n * n;
         let hh: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_H)).collect();
         let hd: Vec<[f64; 10]> = (0..npts).map(|p| lower(p, OFF_P)).collect();
-        let idx = |x: [f64; 3]| {
-            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
-            (i(x[0]) * n + i(x[1])) * n + i(x[2])
-        };
         let d_h0 = |p: usize, i: usize, j: usize| -> f64 {
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
             let c = [ix, iy, iz][i];
@@ -3756,9 +3808,7 @@ mod linear_tests {
                 0.0
             }
         };
-        let mut g = roemer_core::spacetime::z4c_grid::Z4cGrid::new(n, h, roemer_core::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
-        g.fill_from_adm(|x| {
-            let p = idx(x);
+        let adm = |p: usize| {
             let mut gam = [0.0; 6];
             let mut k = [0.0; 6];
             for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
@@ -3766,7 +3816,18 @@ mod linear_tests {
                 gam[c] = delta + hh[p][sym_index(i + 1, j + 1)];
                 k[c] = -0.5 * (hd[p][sym_index(i + 1, j + 1)] - d_h0(p, i, j) - d_h0(p, j, i));
             }
-            let alpha = 1.0 - 0.5 * hh[p][sym_index(0, 0)];
+            (gam, k, 1.0 - 0.5 * hh[p][sym_index(0, 0)])
+        };
+        (0..npts).map(adm).collect()
+    }
+
+    /// The Z4c image on the processor.
+    fn cpu_z4c_image(lin: &LinearGrid) -> roemer_core::spacetime::z4c_grid::Z4cGrid {
+        let (n, h, adm) = (lin.n(), lin.h(), cpu_adm(lin));
+        let mut g = roemer_core::spacetime::z4c_grid::Z4cGrid::new(n, h, roemer_core::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| {
+            let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
+            let (gam, k, alpha) = adm[(i(x[0]) * n + i(x[1])) * n + i(x[2])];
             (gam, k, alpha, [0.0; 3])
         });
         g

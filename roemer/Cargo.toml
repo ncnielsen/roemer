@@ -11,6 +11,8 @@ rust-version.workspace = true
 keywords.workspace = true
 categories = ["science", "simulation", "mathematics", "command-line-utilities"]
 readme = "README.md"
+# this test reads files of the repository, which are not beside it when published
+exclude = ["tests/release_regression.rs"]
 
 [lib]
 name = "roemer"

@@ -13,7 +13,7 @@
 //!     coordinates = "driver"     # the default: those in which the shift is at rest for the Gamma driver with eta = 1/mass; or "isotropic"
 //!
 //! Lapse and shift are the slice's own: `[gauge] initial` has no effect. The formulas are in `shared/trumpet.rs`.
-//! Tests: `cargo test --release -p roemer-gpu --example stationary_trumpet`.
+//! Tests: `cargo test --release -p roemer-gpu --test stationary_trumpet` (that file takes in this one, so that `cargo test` runs them).
 #[path = "shared/trumpet.rs"]
 mod trumpet;
 
@@ -325,8 +325,14 @@ fn main() -> ExitCode {
 }
 
 #[cfg(test)]
+#[path = "shared/hole_shape.rs"]
+mod hole_shape;
+
+#[cfg(test)]
 mod tests {
+    use super::hole_shape::Shape;
     use super::*;
+    use roemer_core::run::output::RunOutput;
 
     /// The equation, the crossing, the two forms where both hold, and the integral for ln(r/R) against the ordinary differential equation.
     #[test]
@@ -369,6 +375,10 @@ mod tests {
 
     #[test]
     fn the_initial_data_are_accepted() {
+        if python(&["-c", "import numpy"], vec![]).is_err() {
+            println!("skipped: the reference programs need python3 with numpy");
+            return;
+        }
         assert!(accept().unwrap());
     }
 
@@ -447,5 +457,131 @@ mod tests {
             assert_eq!(reg.initial_data_of(&rf).unwrap().unwrap().positions(), vec![[0.5 * finest; 3]], "{name}");
             assert_eq!(rf.evolution.outer_edge.name(), if name == "near-plain" { "sommerfeld" } else { "interior_rate" }, "{name}");
         }
+    }
+
+    /// The largest |γ̃_xx − its exact value| on the axis y = z = 0 at the last output, from the horizon to `far`, and the time of that output: the
+    /// measure of `verification/stationary-trumpet/judge.py`. A radius is taken from the finest box that has it, without the four points next to each
+    /// face of a box.
+    fn change_of_the_metric(folder: &Path, name: &str, hole: [f64; 3], far: f64) -> (f64, f64) {
+        let o = RunOutput::read(&folder.join(format!("{name}.h5"))).unwrap();
+        assert!(o.attr("result").is_some_and(|r| r.starts_with("completed")), "{name}: {:?}", o.attr("result"));
+        let slice = Trumpet::driver(ETA).unwrap();
+        let (mut low, mut high) = (0.5, 2.0);
+        while high - low > 1e-12 {
+            let m = 0.5 * (low + high);
+            if slice.at(m).unwrap().areal < 2.0 { low = m } else { high = m }
+        }
+        let horizon = high;
+        let last = o.series("fields").unwrap().rows.len() - 1;
+        let t = o.series("fields").unwrap().rows[last][0];
+        let file = hdf5_pure::File::open(folder.join(format!("{name}_fields/{last:06}.h5"))).unwrap();
+        let blocks = o.series("fields_blocks").unwrap();
+        let of = |b: &[f64], c: &str| b[blocks.columns.iter().position(|x| x == c).unwrap()];
+        let mut mine: Vec<&Vec<f64>> = blocks.rows.iter().filter(|b| of(b, "output") as usize == last).collect();
+        mine.sort_by(|a, b| of(b, "level").total_cmp(&of(a, "level")));
+        let (mut worst, mut covered, mut points) = (0.0f64, 0.0f64, 0);
+        for b in mine {
+            let (nx, ny, h) = (of(b, "nx") as usize, of(b, "ny") as usize, of(b, "dx"));
+            let row = (0..ny).find(|&j| (of(b, "y0") + j as f64 * h).abs() < 1e-9).expect("points with y = 0");
+            assert!(of(b, "z0").abs() < 1e-9);
+            let values = file.dataset(&format!("level{}_box{}/gt_xx", of(b, "level") as usize, of(b, "box") as usize)).unwrap().read_f64().unwrap();
+            let mut reach = covered;
+            for i in 4..nx - 4 {
+                let x = of(b, "x0") + i as f64 * h;
+                reach = reach.max(x.abs());
+                let away = [x - hole[0], -hole[1], -hole[2]];
+                let r = away.iter().map(|v| v * v).sum::<f64>().sqrt();
+                if x.abs() <= covered || r < horizon || r > far {
+                    continue;
+                }
+                let q = slice.at(r).unwrap().q;
+                let exact = q.powf(-2.0 / 3.0) + (q.powf(4.0 / 3.0) - q.powf(-2.0 / 3.0)) * (away[0] / r).powi(2);
+                let off = (values[row * nx + i] - exact).abs();
+                assert!(off.is_finite(), "{name}: not finite at r = {r}");
+                worst = worst.max(off);
+                points += 1;
+            }
+            covered = reach;
+        }
+        assert!(points > 8, "{name}: only {points} points on the axis");
+        (worst, t)
+    }
+
+    /// The criteria of `verification/stationary-trumpet/PLAN.md`: at most 0.12 %, the paper's own change, at the spacing of the run "low", and a change that
+    /// falls with third order or better.
+    const ALLOWED: f64 = 0.0012;
+    const ORDER: f64 = 3.0;
+
+    /// The published shape of the slice (Hannam et al. 2008) and the criteria of check 7 of `verification/new-checks-0.16b`: areal radius of the throat,
+    /// lapse on the horizon, K there.
+    const SHAPE: [(&str, f64, f64); 3] = [("throat", 1.31241, 0.01), ("lapse", 0.376179, 0.002), ("K", 0.066811, 0.01)];
+
+    /// A short run on the processor: three boxes to 6M, spacings M/8 and M/10.7 on the finest, to 1.5M; the metric measured to 3M, which the outer edge
+    /// has not reached. Both spacings are coarser than those of the comparisons.
+    #[test]
+    fn the_metric_keeps_its_shape_from_the_horizon_outwards() {
+        let folder = std::env::temp_dir().join(format!("stationary_trumpet_short_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let low = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/stationary-trumpet/runs/low.toml")).unwrap();
+        let change = |points: usize| {
+            let clock = std::time::Instant::now();
+            let spacing = 12.0 / (points - 1) as f64;
+            let place = spacing / 8.0;
+            let mut text = low.clone();
+            for (from, to) in [
+                ("spacing = 6.0", format!("spacing = {spacing}")),
+                ("points = 65", format!("points = {points}")),
+                ("levels = 8", "levels = 3".into()),
+                ("[0.0234375, 0.0234375, 0.0234375]", format!("[{place}, {place}, {place}]")),
+                ("t_end = 51.0", "t_end = 1.5".into()),
+                ("kind = \"gpu\"", "kind = \"cpu\"".into()),
+                ("every = 10.0", "every = 1.5".into()),
+            ] {
+                assert_eq!(text.matches(from).count(), 1, "{from}");
+                text = text.replace(from, &to);
+            }
+            let name = format!("n{points}");
+            let file = folder.join(format!("{name}.toml"));
+            std::fs::write(&file, text).unwrap();
+            run(&file, &folder).unwrap();
+            let (off, t) = change_of_the_metric(&folder, &name, [place; 3], 3.0);
+            println!("finest M/{:.1}, t = {t}M: largest change of the metric {:.5} % ({:.0} s)", 4.0 / spacing, 100.0 * off, clock.elapsed().as_secs_f64());
+            assert!((t - 1.5).abs() < 1e-9);
+            let h5 = folder.join(format!("{name}.h5"));
+            let shape = Shape::of(&RunOutput::read(&h5).unwrap(), &h5, 1, [place; 3]).unwrap();
+            let shape = [shape.throat, shape.lapse, shape.curvature];
+            for ((what, published, _), v) in SHAPE.iter().zip(shape) {
+                println!("  {what} {v:.6}, published {published} ({:+.3} %)", 100.0 * (v / published - 1.0));
+            }
+            (off, shape)
+        };
+        let ((coarse, _), (fine, shape)) = (change(25), change(33));
+        for ((what, published, allowed), v) in SHAPE.iter().zip(shape) {
+            assert!((v / published - 1.0).abs() <= *allowed, "{what}: {v}");
+        }
+        let order = (coarse / fine).ln() / (4.0f64 / 3.0).ln();
+        println!("order {order:.2}");
+        assert!(fine <= ALLOWED, "{fine}");
+        assert!(order >= ORDER, "order {order}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The comparison itself: its runs "low" and "high" to 50M, and its two criteria.
+    #[test]
+    #[ignore = "about 45 minutes on an RTX 4090"]
+    fn the_metric_changes_no_more_than_the_papers_in_50_m() {
+        assert!(roemer_gpu::gpu_available(), "this comparison needs a graphics card");
+        let folder = std::env::temp_dir().join(format!("stationary_trumpet_long_{}", std::process::id()));
+        let [low, high] = [("low", 0.0234375), ("high", 0.01171875)].map(|(name, place)| {
+            run(Path::new(&format!("{}/../verification/stationary-trumpet/runs/{name}.toml", env!("CARGO_MANIFEST_DIR"))), &folder).unwrap();
+            let (off, t) = change_of_the_metric(&folder, name, [place; 3], 100.0);
+            println!("run {name}, t = {t}M: largest change of the metric {:.5} %", 100.0 * off);
+            assert!(t >= 50.0);
+            off
+        });
+        println!("order {:.2}", (low / high).log2());
+        assert!(low <= ALLOWED, "{low}");
+        assert!((low / high).log2() >= ORDER, "order {}", (low / high).log2());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

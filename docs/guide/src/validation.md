@@ -97,7 +97,7 @@ The tests, their options and the settings that matter are in [Standard benchmark
 Unit tests check the parts; before every release a few real simulations are also run end to end (run file,
 initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 analysis) and their results compared with stored reference values. This catches regressions that only show in a
-whole run. It is not one of the regression tests above: its saved quantities are held within a tolerance, not to the last bit, and seven of the 37 are compared with a paper's or a catalogue's number. Most cases are reproductions of papers, at coarse resolution; all of them take about 4 hours on an RTX 4090:
+whole run. It is not one of the regression tests above: its saved quantities are held within a tolerance, not to the last bit, and 18 of the 48 are compared with a paper's or a catalogue's number. Most cases are reproductions of papers, at coarse resolution; all of them take about 5 hours on an RTX 4090:
 
 | case | run file | quantities |
 |---|---|---|
@@ -106,6 +106,9 @@ whole run. It is not one of the regression tests above: its saved quantities are
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, 30 to 40 minutes) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 | `sgb` | `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml` (scalar–Gauss–Bonnet hair on a black hole, about 12 minutes) | the scalar on the horizon at t = 100M against East & Ripley 2021 (within 2 %), its peak and its final value, the hole's mass, the end time |
 | `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %; the comparison itself is made at larger amplitudes, [Cosmology](cosmology.md#verification), so here it only shows that the number has not moved) and its shell, the spectrum in two shells, the final scale factor |
+| `headon_ringing` | `benchmarks/runs/black_holes/head_on_waves_far.toml` (head-on collision to t = 100, about 15 minutes) | frequency and damping of the ringing at r = 20, 25 and 30 against the slowest mode of a hole without spin (within 2 % and 7 %) |
+| `headon_12m` | `verification/soft-checks/head-on-third/runs/equal_coarse.toml` (head-on collision from 12.74M apart, about 40 minutes) | the radiated energy against Sperhake et al. 2011 (within 3 %) and the final hole's mass (within 0.003) |
+| `hole_shape` | `verification/new-checks-0.16b/runs/trumpet_low.toml` (a single hole that settles, about 6 minutes) | areal radius of the throat, and lapse and K on the horizon, against Hannam et al. 2008 (within 1 %, 0.2 % and 1 %) |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
