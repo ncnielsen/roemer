@@ -701,7 +701,8 @@ cubic's energy density is not positive.
   `"wenoz"`. With `"mc"` the reconstruction's own error is the larger one and little is gained.
 - *What it does not.* The scheme as a whole stays of second order: the reconstruction's fluxes, the edges' electric fields, the
   neutrinos' fluxes and the slopes between levels are what they are. Near a puncture, where the metric is not smooth, the volume element of
-  the cells within about a quarter of the hole's mass is worse than with the mean.
+  the cells within about a quarter of the hole's mass is worse than with the mean, and light gas there has failed recoveries where
+  the mean has none.
 - *Where it works.* Any star on refined levels, with every other option, on the processor and on one or several cards, with the same
   values. A star on one level has its fluid on the points, and the key is refused there.
 - *What it costs.* 11 numbers more per point on a card (a magnetic field has them already), and on several cards one layer more of halo

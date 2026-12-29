@@ -101,3 +101,64 @@ The gas is held at the atmosphere where α < 0.2 within r = 0.4 M, inside the ho
 
 ## 7. Predictions
 C1 to C7 met. C8: 1.1 to 1.2. C9: about 1.04. C10: unsure, 1.1 to 1.3: 64 reads in place of 8 in two kernels. P1 met. P2: met, better by a factor below 2 with MC. P3: unsure; inside r = 0.25 M the volume element is worse, but there the gas is held. P4: the drift better by a factor of 5 or more; the magnetic energy a tie, for the edges stay of second order.
+
+## 8. Results (29 December 2026)
+A laptop with 4 cores, other work beside it; the cards emulated. Numbers: `results_0.18/`, read by `judge_0.18.py`, which was written before the runs were looked at. No criterion was changed.
+
+**The code**
+
+| | Result | |
+|---|---|---|
+| C1 | Tests of the processor against stored values and of the card and the blocks against the processor pass, none recorded anew: 119 tests of the fluid, the run files and the memory; 32 of the regression runs, the interface, the layers and the flow into a hole; 35 on the emulated card and in blocks. A test compares the blocks' layers and copies with those of before, place by place. The evolved star without the key gives the digits of 0.16 | met for these; **the whole suites have not run** |
+| C2 | Orders of cells, derivatives, faces and stress-energy; flat space to the last bit | met |
+| C3 | 0 values differ in every case of the list | met (emulated) |
+| C4 | 0 values differ in every case of the list, budgets and counts the same; the four planted mistakes are noticed | met (emulated) |
+| C5 | The bytes that the option adds are foreseen exactly. The whole is not: the estimate is 1.8 kB below 53 MB on one card, with the option and without it (arrays of one value, left out of it since before); in blocks within 0.001 % | **missed as written** |
+| C6 | Resumed with the same bits, processor and card, with a magnetic field and a box that follows; refused by name with the key taken away | met |
+| C7 | Refused by name | met |
+| C8 | 1.11 times with MC, 1.07 with WENO-Z (fixed spacetime 1.12, 1.05) | met |
+| C9 | 1.052 times with the spacetime evolving; **1.094 with a fixed one**; 1.000 with a magnetic field | met evolving, **missed fixed** |
+| C10 | | **not run: needs a card** |
+
+In blocks the layer more costs more memory, the more the smaller the blocks: with pieces of about 8 points per side 1.32 times evolving, 1.38 fixed, 1.2 with a field and M1. No criterion was set for that.
+
+**The physics**
+
+| | Result | |
+|---|---|---|
+| P1 | Every printed digit of force, rates, stress-energy and hole; the evolved runs' drift and rest mass too | met |
+| P2 | Error of ρ, MC: 0.49, 0.33, 0.33 times today's, order of the finer pair 2.05; WENO-Z: 0.63, 0.43, 0.37; no reset | met |
+| P3 | Does not stop. **Resets: 852 and 877 cells at M/8 and M/16; today 0 and 0** | **missed** |
+| | Density at r = 1 M: 1.015 times as far from half the spacing as today's | met |
+| | **Rest mass outside 0.5 M: 1.084 times as far** (3.62 against 3.34 · 10⁻⁴) | **missed** |
+| P4 | Drift 0.068 times today's at 1.0, 0.070 at 0.75; change of the magnetic energy 0.79, 0.75; ∇·B 4 · 10⁻¹⁹; no resets | met |
+
+Not run: P3 at M/32; P4 at 0.5 to t = 100.
+
+**What a poor volume element near the puncture does to the gas.** The earlier measurement comes back: the largest error of √γ in the cells inside 0.25 M but two cells off the puncture is 0.98 in place of 0.75 at M/16 and 1.51 in place of 0.98 at M/32, and better by 1.3 to 60 times farther out. Of the 852 resets at M/8, 630 are failed recoveries at low density, 180 are counted as cells under a finer box, 42 have no positive energy. The resets change the rest mass by
+2.3 · 10⁻⁵, an 1800th of the gas there is. Where they lie was not recorded.
+At t = 10 M the gas is held within 0.4 M with both ways, no cell farther out is at the atmosphere, and the density varies less over a shell: between 0.5 and 0.75 M from 1.69 to 1.86 · 10⁻⁶, against 1.61 to 1.93. The largest density "outside 0.5 M" of the output, 4 · 10⁻⁵ at M/8, is in no cell within 2 M that counts (cells under a finer box do not).
+
+**A star that falls into the hole it forms** (`runs_0.18/collapse_*.toml`, coarse; planned after the criteria, so it is told and not judged). Both runs go to the end, t = 45. The horizon is found at 24.25 with the option and at 25.25 without; its mass at the end is 1.4880 and 1.4839; resets 144 and 168; faces zeroed 360 and 6744.
+Which time is the better one needs the finer pair (`collapse_fine_*.toml`).
+
+**Other observations**
+- The Hamiltonian constraint of the magnetised star is *larger* with the option: 3.55 against 2.49 · 10⁻⁴ at 1.0, 3.87 against 2.24 at 0.75, and it does not fall with the spacing. The momentum constraint is the same to 2 %.
+- With the option 1600 ghost cells of the magnetised star at 0.75 fell back to a lower order; without it none.
+
+**Predictions.** Right: C1 to C4, C6 to C8, P1, P4. Wrong: C5 and C9 (0.05, not 0.04, and 0.09 with a fixed spacetime); P2 is better by a factor of 3 and not below 2.
+
+**The cons for the decision:** the six misses of section 1; C5 as written; C9 with a fixed spacetime; resets and rest mass around a puncture; the Hamiltonian constraint of the magnetised star, 1.4 and 1.7 times today's; memory in small blocks.
+
+## 9. What still has to run
+```sh
+# on the larger computer: the finer runs of P3 and P4 on the processor
+THREADS=32 verification/star-balance/fourth-order-metric/run_0.18.sh fine
+# on a real card, from the repository's folder: speed (C10), the magnetised star at 0.5 to t = 100, the star falling into its hole
+for f in speed magnetised collapse_fine; do for w in mean fourth_order; do
+    cargo run --release -p roemer -- run --out results_card verification/star-balance/fourth-order-metric/runs_0.18/${f}_$w.toml
+done; done
+# on a real card: the values
+NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --lib -- --test-threads 1 coupling_tests coupled_to_fourth the_coupling_to_fourth
+```
+C10 is the ratio of the two `completed in … s` of `speed_*`, less the time to t = 0.

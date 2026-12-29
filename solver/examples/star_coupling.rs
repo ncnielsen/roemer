@@ -5,6 +5,7 @@
 //!     cargo run --release -p roemer-core --example star_coupling -- run CASE WAY SCHEME H T [AXIS-FILE]
 //!     cargo run --release -p roemer-core --example star_coupling -- michel WAY SCHEME H
 //!     cargo run --release -p roemer-core --example star_coupling -- puncture WAY H T
+//!     cargo run --release -p roemer-core --example star_coupling -- series FILE.h5 NAME    (a series of a run file's output)
 //!
 //! WAY: mean, fourth_order. SCHEME: mc (HLLE), wenoz (HLLC with the positivity limiter; with a field HLLE). H: the finest spacing.
 //! CASE: rest, rate (rest with `outer_edge = "interior-rate"`, the run files' default; the other cases have "sommerfeld"), wide (rest
@@ -452,7 +453,29 @@ fn puncture(a: &[String]) {
             println!("{:.4} {:.8e} {:.8e} {:.8e} {:.8e} {:.6e}", s as f64 * dt, last[0], last[1], last[2], last[3], f.lapse_at([c[0] + 0.5, c[1], c[2]]));
         }
     }
+    // the cells that count (no child over them) by distance: how many, the least and the largest density, the volume by √γ, at the atmosphere
+    for (r0, r1) in [(0.0, 0.25), (0.25, 0.4), (0.4, 0.5), (0.5, 0.75), (0.75, 1.0), (1.0, 2.0)] {
+        let (mut n, mut thin, mut low, mut high) = (0, 0, f64::INFINITY, 0.0f64);
+        for b in f.fluids.iter().flatten() {
+            for p in (0..b.q.len()).filter(|&p| (b.composite.is_empty() || b.composite[p]) && (r0..r1).contains(&from(b.centre_of(p)))) {
+                n += 1;
+                thin += (b.q[p][0] <= 1.0001e-10) as usize;
+                (low, high) = (low.min(b.q[p][0]), high.max(b.q[p][0]));
+            }
+        }
+        println!("SHELL {} {h} r {r0} to {r1}: {n} cells, {thin} at the atmosphere, density {low:.4e} to {high:.4e}", w.name());
+    }
+    println!("{}", f.budget.summary());
     println!("PUNCTURE {} {h} density_at_1 {:.6e} peak {:.6e} mass_outside_0.5 {:.6e} mass_outside_1 {:.6e} resets {} strong {} zeroed {} seconds_per_step {:.2}", w.name(), last[0], last[1], last[2], last[3], f.budget.failed_resets(), f.strong_field_resets(), f.budget.zero_fluxes, clock.elapsed().as_secs_f64() / steps as f64);
+}
+
+fn series(a: &[String]) {
+    let o = roemer_core::run::output::RunOutput::read(std::path::Path::new(&a[0])).unwrap();
+    let s = o.series(&a[1]).unwrap();
+    println!("{}", s.columns.join(" "));
+    for r in &s.rows {
+        println!("{}", r.iter().map(|v| format!("{v:.6e}")).collect::<Vec<_>>().join(" "));
+    }
 }
 
 fn main() {
@@ -466,6 +489,7 @@ fn main() {
         Some("run") => run(&a[1..]),
         Some("michel") => michel(&a[1..]),
         Some("puncture") => puncture(&a[1..]),
-        _ => panic!("force, rates, stress, hole, cost, run, michel or puncture"),
+        Some("series") => series(&a[1..]),
+        _ => panic!("force, rates, stress, hole, cost, run, michel, puncture or series"),
     }
 }

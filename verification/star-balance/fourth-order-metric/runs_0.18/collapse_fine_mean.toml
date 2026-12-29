@@ -34,3 +34,5 @@ level = 2
 kind = "constraints"
 every = 1.0
 r_out = 4.0
+[device]
+kind = "gpu"

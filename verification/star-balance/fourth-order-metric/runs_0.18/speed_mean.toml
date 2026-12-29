@@ -3,8 +3,8 @@ format = 4
 defaults = "0.17"
 system = "fluid"
 [grid]
-spacing = 0.25
-points = 193
+spacing = 0.375
+points = 129
 levels = 2
 [initial_data]
 kind = "tov"
@@ -28,3 +28,5 @@ rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0
+[device]
+kind = "gpu"

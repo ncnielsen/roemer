@@ -1,0 +1,4 @@
+force, box             mc     mean         3.861e-2 1.400e-2 4.882e-3  orders 1.46 1.52  / today 1.000 1.000 1.000
+force, box             mc     fourth_order 3.784e-2 1.386e-2 4.856e-3  orders 1.45 1.51  / today 0.980 0.990 0.995
+force, box             wenoz  mean         5.785e-3 1.445e-3 3.610e-4  orders 2.00 2.00  / today 1.000 1.000 1.000
+force, box             wenoz  fourth_order 5.026e-4 1.322e-4 3.373e-5  orders 1.93 1.97  / today 0.087 0.091 0.093

@@ -39,3 +39,5 @@ every = 1.0
 kind = "constraints"
 every = 5.0
 r_out = 6.5
+[device]
+kind = "gpu"
