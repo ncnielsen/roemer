@@ -58,3 +58,18 @@ Nine multiplications and five additions at a point. One step has four stages of 
 | H6 | The check takes at most 1 % of the time of a step on the processor |
 | H7 | The programs for NVIDIA and AMD cards are the same, character for character, for every system, the harmonic one included (`compare_card_programs.py`) |
 | H8 | The recorded stable interface does not change |
+
+## 7. Results, 29 December 2026
+
+| | Result | |
+|---|---|---|
+| H1 | One point of level 2 with −0.25 or 0: `t = 0.4: the determinant of the spatial metric is -2.5e-1 at (2, 0, -1.8) on level 2. …` on the processor; on the emulated card at 0.2, the first look after the step | **met** |
+| H2 | The metric diag(−1, −1, 1, 1): eight steps without the check end with every number finite in each of the three gauges; with it the run ends with the error, on the processor's stand-in for a card and on the emulated card | **met** |
+| H3 | A checkpoint before every step: the one on disk is that of the step before | **met** |
+| H4 | An excised point with a negative determinant: the run completes | **met** |
+| H5 | `begin_runs`, both harmonic run files, 21 runs with 71,412,580 numbers: 0 differences. The run files on the processor and on the emulated card give the same bits, stopped and resumed too | **met** |
+| H6 | 33.5 ms of 42,959 ms at 65³ on two levels, medians of 7: 0.078 %. The computer was heavily loaded (load about 20) | **met** |
+| H7 | 123 programs for NVIDIA and 123 for AMD cards, and the compiler settings: the same | **met** |
+| H8 | `inventory.py --check --rust`: as recorded, 1,973 lines of Rust | **met** |
+
+Not run: anything on a real card. The check does not run there, and no program of a card changed.
