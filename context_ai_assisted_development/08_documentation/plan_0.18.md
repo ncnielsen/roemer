@@ -27,6 +27,7 @@ Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decis
 | B5 | The outer edge: with the edge at 21 to 22 neither of our two conditions holds a star at rest (−0.85 % with the default one at spacing 0.5, −0.30 % with the edge at 44). Written by someone who has not read the other codes' edge | a third reader of the note, a writer | the trumpet and the orbiting pair with both conditions, before any default changes |
 | C3 | Less memory on the card (further steps of plan_card_memory_0.17.md); harmonic equations: the determinant that is not positive gives an error | laptop, then the card | A1, C1 |
 | C4 | From the website review: graphics-card tests that still allow small differences ask for equal values (WV-13); every passed comparison with a paper leaves an automated test (WV-33) | laptop, then both cards | nothing |
+| C5 | The Z4c kernel on the H100: 0.17.1 takes 11 % longer than 0.16.1 for a right-hand side on one and the same card (5.3 against 4.8 ns per point; benchmarks/results/gpu_devices/survey_0.17.1_20261229), while the RTX 4090 became faster. Find which part of the printed kernel costs the time, and keep the faster form for each kind of card, with equal values | laptop for the kernel's text; a rented H100 for the measurements, price first | nothing |
 
 A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, the postponed measurements of 0.17, A3.
 

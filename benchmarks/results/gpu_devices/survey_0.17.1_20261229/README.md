@@ -3,7 +3,7 @@
 16 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` with `gpu/survey_card.sh build` and copied to every computer. `gpu/survey_card.sh run` then measured the
 speeds, with nothing else running, and ran the tests. The AMD card's programs were built from the same tag with
-`gpu/survey_card.sh build hip` in the image `rocm/dev-ubuntu-24.04`. Each card's folder has its own output. The rental of the finished cards cost about $18.
+`gpu/survey_card.sh build hip` in the image `rocm/dev-ubuntu-24.04`. Each card's folder has its own output. The rental of the finished cards cost about $19.
 
 ## Speeds
 
@@ -38,7 +38,21 @@ speeds, with nothing else running, and ran the tests. The AMD card's programs we
   One number: the AMD card uses AMD's own compiler, the RTX 4090 the NVRTC of its system.
 
 The cards that compute slowly in double precision (consumer and workstation cards, L4, L40S, B300) need 18 to 33 % less time per right-hand side than two weeks before, the MI350X 22 % less. The A100 cards and the B200 are within 6 %
-of their earlier speed. The three Hopper cards (H100 SXM, H100 NVL, H200) are 4 to 15 % slower; whether that is the release or the rented computers has not been examined.
+of their earlier speed. The three Hopper cards (H100 SXM, H100 NVL, H200) are 4 to 15 % slower; on the H100 SXM the release is the cause (next section), on the other two it has not been examined.
+
+## Three versions on one H100
+
+One rented H100 SXM ran the same test of the right-hand side with three versions in turn, three times (29 December 2026, NVRTC 12.4, `versions_h100.log`). The three rounds agree within 1 %:
+
+| Version | Right-hand side, ns per point | Whole RK4 step, ns per point |
+|---|---|---|
+| 0.4.0 | 4.6 | not in that version's test |
+| 0.16.1 | 4.8 | 22.4 |
+| 0.17.1 | 5.3 | 24.3 |
+
+0.17.1 takes 11 % longer than 0.16.1 for a right-hand side and 9 % longer for a step on this card. Release 0.17 replaced the
+kernel written by hand by one printed from the equations. On the RTX 4090 the release is faster than the earlier ones, on the H100 slower. Which part of the
+change costs the time on the H100 has not been examined.
 
 ## Tests
 
