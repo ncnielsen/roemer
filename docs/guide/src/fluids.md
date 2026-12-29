@@ -857,14 +857,11 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 1.7 kB coupled to Z4c
-(the spacetime and the parent's states for the boundary points, then the fluid on the cells with its metric, states
-and flux registers, and the arrays that the boxes share) and 0.8 kB with the spacetime
-fixed. On a 24 GB card that's around 13 million points coupled, for example two stars with chains of 121³ boxes on
-three levels below a 129³ root.
-The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 1.2 kB
-per cell with its registers and work arrays); `roemer check` counts each of them, the table and the driver's
-context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = true`) shares more
+`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the parent's states for the boundary points,
+the fluid on the cells with its metric, states and flux registers, the arrays that the boxes share, the table and the driver's context, and
+what a magnetic field, a table's Y_e and temperature and M1 neutrinos add.
+[How much memory a run needs](gpu.md#how-much-memory-a-run-needs) has examples. **Look at the memory after the merger too:** two stars with chains of 121³ boxes on
+three levels below a 129³ root start in 19.89 GB, on a 24 GB card, but can need up to 135.05 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
 of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
@@ -992,8 +989,8 @@ The example `tov_oscillation_gpu` runs the oscillating star with the same argume
 cargo run --release -p roemer-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
 ```
 
-On an RTX 4090 a step of the coupled star at n = 49 takes 10.7 ms, about 40 times faster than eight
-processor threads; with the spacetime fixed, it takes 3.0 ms. Under the hood, the coupling uses the matter
+On an RTX 4090 a step of the coupled star at n = 49 took 10.7 ms, about 40 times as fast as on the eight threads of a
+laptop's processor; with the spacetime fixed, it took 3.0 ms (measured in December 2026 with a development version of 0.4). Under the hood, the coupling uses the matter
 interface of the Z4c kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU
 state before every right-hand side.
 
