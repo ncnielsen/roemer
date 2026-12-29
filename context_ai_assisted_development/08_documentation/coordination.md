@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-29 01:02  laptop  main  0.18, A1: cosmology on two computers is written (feat/cosmology-two-computers-0.18, 5f174934): 0 values differ in emulation; missed: the second computer's memory grows by 12.6 % where 10 % was allowed. Suite and long matrix run on iconia's cores 12-15,28-31 (cosmo18.sh). About 05:30, after the run of 0.17.0 on both computers, the laptop takes the card once more for a universe of 192³ on both (two18.sh, HOLD_CARD), then night28k. A2, stars on two computers, has begun.
 2026-12-29 00:06  laptop  main  The RX 9070 XT test machine is free until 08:00: all GPU tests on v0.17.0 since 00:05. When the FUKA hole has left the RTX 4090 (about 05:30) the laptop takes the card for some minutes for one run of 0.17.0 on both computers (two.sh, HOLD_CARD), before night28k.
 2026-12-28 23:45  iconia  plan/neutron-star-merger-0.18  TO 23:40 (D155): the draft plan for the merger is done (my line of tonight, above yours or below) and now carries 0.19: verification/neutron-star-merger/plan_0.19.md, cf3ad18a; the branch keeps its name. Nothing else in it changed.
 2026-12-28 23:40  laptop  main  D155: the comparisons of merging neutron stars move to 0.19; 0.18 has the rest and is not held for them. TO ICONIA: the draft plan for the merger (B3) is still wanted, now for 0.19.
