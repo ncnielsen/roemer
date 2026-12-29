@@ -116,6 +116,7 @@ Entered at the laptop session's word, 24 December, 22:45.
 |---|---|---|
 | The laptop session | GR-Athena++: took part on 23 December in comparing one term of its Ricci tensor with ours (commit 66f54820); planned with the notes of the iconia session | that term, the outer boundary, the reconstruction |
 | The helper who wrote the tracing tools (d18d3d43) | no other code's source | – |
+| The third reader of [notes/outer-edge.md](notes/outer-edge.md) (helper, 29 December) | the note, this register and [star-two-levels/PLAN.md](star-two-levels/PLAN.md), whole; the papers named in `spec_outer_edge_0.18.md`; no source of any other code | the outer boundary of the spacetime, on processor or card |
 
 The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
 
