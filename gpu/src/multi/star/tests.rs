@@ -1444,6 +1444,10 @@ pub(in crate::multi) fn in_blocks(ft: &FluidTree, k: usize) -> BlockedFluidTree 
 /// Every number of the matter arrives as it was sent.
 #[test]
 fn a_problem_arrives_as_it_was_sent() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
     for ft in [still_tree(), (magnetised_star(0).start)(), hot_magnetised(true), hot_leaking_star(&two_hot_boxes(), false, few_sweeps())] {
         let (sent, mut w) = (Problem::of(&ft), pair::Writer::default());
         sent.write(&mut w);
