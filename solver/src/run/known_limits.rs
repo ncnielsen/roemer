@@ -82,7 +82,7 @@ fn leakage(rf: &RunFile) -> Option<String> {
     let finest = rf.grid.spacing / (1u64 << (rf.grid.levels - 1)) as f64;
     (finest >= LEAKAGE_SPACING * (1.0 - ROUNDING)).then(|| {
         format!(
-            "warning: [neutrinos] scheme = \"leakage\" with a finest spacing of {finest}: the luminosities are expected to be too low. In our test a hot neutron star gave 13 to 20 % of the limit for zero spacing with 0.6, 59 to 64 % with {LEAKAGE_SPACING} and 79 to 87 % with 0.075. Do not rely on them without a finer grid"
+            "warning: [neutrinos] scheme = \"leakage\" with a finest spacing of {finest}: the luminosities are expected to be too low. In our tests a hot neutron star gave 13 to 20 % of the limit for zero spacing with 0.6, 59 to 64 % with {LEAKAGE_SPACING} and 79 to 87 % with 0.075. Do not rely on them without a finer grid"
         )
     })
 }
@@ -187,6 +187,10 @@ mod tests {
         let mut two = with_leakage(0.3, "leakage");
         two.grid.levels = 2;
         only(&two);
+        // (and a fixed spacetime changes nothing about it)
+        let mut fixed = with_leakage(0.6, "leakage");
+        fixed.evolution.cowling = true;
+        only(&fixed);
     }
 
     #[test]
@@ -220,8 +224,8 @@ mod tests {
         }
     }
 
-    /// Of the repository's own run files only those two are warned of whose waves did come out too weak. Files of an extension, which only
-    /// its program reads, are counted and named.
+    /// Of the repository's own runs only those two are warned of whose waves did come out too weak, and of the small files that spell every key
+    /// (they are read, not run) the one with the leakage. Files of an extension, which only its program reads, are counted and named.
     #[test]
     fn the_repositorys_good_runs_are_not_warned_of() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -229,7 +233,7 @@ mod tests {
             return;
         }
         let mut files = Vec::new();
-        for folder in ["verification", "benchmarks", "research"] {
+        for folder in ["verification", "benchmarks", "research", "solver/src/run/runfile/every_key"] {
             run_files(&root.join(folder), &mut files);
         }
         files.sort();
@@ -258,6 +262,6 @@ mod tests {
         println!("{read} read, {} not read\n{}\nwarned of:\n{}", unread.len(), unread.join("\n"), warned.join("\n"));
         assert!(read > 150 && unread.iter().all(|u| u.contains("stationary_trumpet")), "{read} {unread:?}");
         let names: Vec<&str> = warned.iter().filter_map(|w| w.split_once(": ")).map(|w| w.0).collect();
-        assert_eq!(names, ["verification/blind-cosmology/runs/sigw_n192_a1e-2.toml", "verification/blind-cosmology/runs/sigw_n256_a1e-2.toml"]);
+        assert_eq!(names, ["solver/src/run/runfile/every_key/star_leakage.toml", "verification/blind-cosmology/runs/sigw_n192_a1e-2.toml", "verification/blind-cosmology/runs/sigw_n256_a1e-2.toml"]);
     }
 }

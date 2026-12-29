@@ -123,3 +123,6 @@ The first run file in the guide's chapter on fluids has exactly this box (half-w
 make that example's box larger (97 points instead of 49, eight times the points) and add the warning, or leave it to the guide's text, which says it beside the example.
 
 **The ones added** are 3, 21, 34, 37 and 45. Each has its number from a run of ours, and none is given for a value between the last one that failed and the first one that was good.
+The run files of `verification/`, `benchmarks/` and `research/` were read with them: 212 files, 2 warned of, `sigw_n192_a1e-2.toml` and `sigw_n256_a1e-2.toml` of `verification/blind-cosmology/runs`, whose waves did come out too weak. No complete example of the guide is warned of.
+Of the 28 small files that spell every key, and are read but not run, `star_leakage.toml` is (finest spacing 0.5).
+Another 21 files (`stationary_trumpet`) are read by their own program only; none of the five is about that kind of data. A test holds this.
