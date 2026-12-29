@@ -69,7 +69,7 @@ class Sphere:
             out[:, i] = 0.5 * (self.w[i] @ I + sign * (self.w[i] @ inward[i]))
         return out
 
-    def solve(self, j, ka, ks, tol=1e-9, most=200):
+    def solve(self, j, ka, ks, tol=1e-9, most=40):
         """x^2 H' at the surface from the moments and from the rays, J', and the number of iterations. j per solid angle."""
         n, k = self.n, ka + ks
         f, h = np.full(n, 1 / 3), 0.5

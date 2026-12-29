@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""formula.py NUMBER OUT.json: one star. The leakage with three diffusion times, the three references T1, T2 and S, and what PLAN.md
+"""formula.py NUMBER OUT.json: one star. The leakage with three diffusion times, the references T1, T2, S (and T3, added after the plan), and what PLAN.md
 reports without a criterion. NR_EOS_TABLE, NR_EOS_TABLE_2: LS220 and APR."""
 import json, sys, time
 import numpy as np
@@ -42,7 +42,7 @@ VERSIONS = {"K6": (0, 6.0), "L3": (1, 3.0), "L6": (1, 6.0)}
 
 
 def grey(p, kind, sp):
-    """T1 or T2: N and L at infinity, the disagreement of moments and rays, iterations."""
+    """T1, T2 or T3 (added after the plan): N and L at infinity, the disagreement of moments and rays, iterations."""
     out, off, its, capped = np.zeros((2, 3)), 0.0, 0, 0.0
     for m in (0, 1):
         for s in range(3):
@@ -53,7 +53,7 @@ def grey(p, kind, sp):
             else:
                 ka = pairs if s == 2 else p.ka[:, m, s]
                 k = ka + p.ks[:, m, s]
-            j = ka * C * p.dens[:, m, s] / (4 * np.pi) * p.al ** (3 + m)
+            j = (p.free[:, m, s] if kind == "T3" else ka * C * p.dens[:, m, s]) / (4 * np.pi) * p.al ** (3 + m)
             f, g, _, it = sp.solve(j[::-1], ka[::-1] * LU, (k - ka)[::-1] * LU)
             out[m, s] = 16 * np.pi**2 * f * LU**3 * MANY[s] * UNIT[m]
             off, its = max(off, abs(g / f - 1)), max(its, it)
@@ -121,7 +121,7 @@ def main():
     for e in (0.02, 0.01):
         t = times(pro[e])
         res[f"leak_{e}"] = {v: leak(pro[e], d * t[f]).tolist() for v, (f, d) in VERSIONS.items()}
-        for kind in ("T1", "T2"):
+        for kind in ("T1", "T2", "T3"):
             o = grey(pro[e], kind, sph[e])
             res[f"{kind}_{e}"] = {"NL": o[0].tolist(), "rays": o[1], "iterations": o[2], "capped": o[3]}
     json.dump(res, open(sys.argv[2], "w"), indent=1)
@@ -154,7 +154,7 @@ def main():
         o = spectral(pro[e], groups, sph[e])
         res[f"S_{e}"] = {"NL": o[0].tolist(), "rays": o[1], "iterations": o[2]}
     res["best"] = {}
-    for ref in ("T1_0.01", "T2_0.01", "S_0.02"):
+    for ref in ("T1_0.01", "T2_0.01", "S_0.02", "T3_0.01"):
         a = np.array(res[ref]["NL"])
         for f, n in ((0, "K"), (1, "L")):
             m = minimize_scalar(lambda u: distance(leak(p, np.exp(u) * t[f]), a), bounds=(np.log(0.01), np.log(1000)), method="bounded", options={"xatol": 1e-4})

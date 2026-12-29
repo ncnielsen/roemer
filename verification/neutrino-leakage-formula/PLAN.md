@@ -104,3 +104,12 @@ undecided it stays, "not confirmed with the energy resolved"; if S says the oppo
 6. S is brighter than T1 in ν_x, because low energies escape from deeper, and its mean energies are lower than the leakage's.
 
 A criterion that is missed stays on record as missed. A puzzling number is reported, without a suspect.
+
+## Added later the same day, without a criterion
+
+Nothing above is changed. When this was written the luminosities of star 1, and of T1 and T2 on star 7, had been seen, and no others.
+
+On star 7's envelope the leakage's free emission of ν_e is up to 1000 times what its own κ_a would emit at the equilibrium density that the leakage uses where τ is small (degeneracy zero):
+the envelope has the Y_e of cold matter and is hot, so it is far from β-equilibrium. T1 answers this with a κ_a up to 1000 times the leakage's, T2 with an emission up to 1000 times weaker.
+So a further reference is shown: **T3, grey, the leakage's free rate as j and the leakage's own κ_a and κ_s,** nothing replaced (for ν_x the same as T2). It does not hold the equilibrium density in opaque matter
+unless the leakage's rates balance there. It takes no part in the verdicts; what the rule would say with it is shown.
