@@ -14,4 +14,4 @@ from the blind check that failed on 256 points. The run with 512 points was judg
 - So the failure on 256 points came from the grid. The prediction was an even chance for both together; at 4th order 0.48 and 0.78 had been expected from 192 and 256 points, at 2nd order 0.56 and 0.91.
 - Time: 512 points 6628 s, of which 3929 s evolution; both runs and the timing of the black-hole pair cost 29.41 dollars together.
 
-**Limits.** One random field, ours and not the paper's. A = 0.004 was run on 256 points only. The program does not warn that a grid is too coarse for strong waves.
+**Limits.** One random field, ours and not the paper's. A = 0.004 was run on 256 points only. Since 0.18 `roemer check` warns when a grid is too coarse for strong waves.
