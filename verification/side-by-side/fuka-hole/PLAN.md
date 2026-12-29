@@ -241,3 +241,50 @@ It also stops at the first value that is not finite; then nothing is judged and 
 
 **Cost, estimated:** about three days with the symmetry on 16 threads, about 15 GB; measured in its first hours. If the time comes out above five days, the coordination is asked before it goes on.
 The programs were tried on tables that exist: "early" gives *no rise* for B2, *rise* for R2, *go on* for R1; "end" gives *no rise* for B2, *rise* for R1 and R2.
+
+## 13. C1 has ended, 29 December, 18:42: the Toolkit KEEPS the hole that ours loses with CCZ4
+Run from 12:57 to 18:42 to t = 101.4, every output finite; the least lapse of 10⁻⁴ carried it past the place where E1 and D1 broke. Judged by section 10's rule (M_irr at the end against its largest earlier value):
+
+| Run | Fall of M_irr | Word |
+|---|---|---|
+| **C1**, Toolkit, CCZ4 | **0.016 %** | **keeps** (0.1 % allowed) |
+| R3, Roemer, CCZ4 | 3.4 % | shrinks |
+| B2, Toolkit, BSSN | 0.015 % | |
+| R1, Roemer, Z4c | 0.036 % | |
+
+| t | M_irr C1 | R3 | J C1 | R3 | H_rms (10⁻⁴) C1 | R3 |
+|---|---|---|---|---|---|---|
+| 24.6 | 0.88733 | 0.88735 | 0.83946 | 0.83996 | 3.29 | 2.27 |
+| 49.2 | 0.88724 | 0.88869 | 0.83940 | 0.84114 | 2.18 | 2.46 |
+| 73.7 | 0.88730 | 0.88229 | 0.83936 | 0.82374 | 1.97 | 2.72 |
+| 98.3 | 0.88720 | 0.86244 | 0.83919 | 0.77940 | 2.04 | 3.25 |
+
+**Where and when the two part** (`tools/apart.py`, `results/apart_C1.txt`: rms of the difference of the lapse and of χ in shells of the plane y = 0; the control is the pair R1 and B2, which differ in program too, and keep their hole):
+- Until t = 21.5 R3 and C1 are as near to each other as the control pair, or nearer.
+- **They part from t = 24.6 to 27.7, outside the horizon and near it,** r = 0.55 to 2.4: more than twice the control's difference first in the lapse from 0.55 to 1.3 (t = 24.6), then in both fields out to r = 2.4 (t = 30.7 at the latest). M_irr shows it from t = 31.
+- **Not at the centre:** within r = 0.15 the lapse stays as near as the control until t = 60 and χ until t = 77. So the lapse below zero at the centre is not where this begins.
+- The difference changes sign near t = 49 to 58 and then grows by a factor of about 2 in 10.
+
+One spacing. **What the rule says follows:** the known first difference is κ₃: 1 in Roemer's CCZ4, 0.5 in C1.
+
+**What the papers say about that number** (read for this, their own text):
+- Alic, Bona-Casas, Bona, Rezzolla, Palenzuela 2012 (arXiv:1106.2254), section III B: with damping, "we were not able to obtain stable evolutions of black-hole spacetimes with κ₃ = 1"; the growth depends on κ₁. With κ₃ = 1/2 they are stable.
+- Alic, Kastaun, Rezzolla 2013 (arXiv:1307.7391), section II A: "a choice of κ₃ = 1 and κ₁ = const. leads to unstable behavior in the context of black hole spacetimes". Section III F: κ₁/α in the place of κ₁ removes it and also lessens the drift of the hole's mass.
+
+**R3 is exactly the case they warn of:** κ₃ = 1, κ₁ = 0.02 constant. Roemer has the published cure (`divide_by_lapse = true`); R3 did not use it. This makes a known property of the equations likely; it is not shown yet that R3's loss is that.
+
+## 14. Two runs to decide it, rules set before either
+| | Run | Rule, by the measure of section 10 at t = 101.4 |
+|---|---|---|
+| **T3** | the Toolkit's C1 with κ₃ = 1 (`ML_CCZ4::GammaShift = 1`) as the only change; with the mirror symmetry if S has passed, else in full | shrinks from 1 %, keeps to 0.1 %, else unclear |
+| **R3d** | our R3 with `divide_by_lapse = true` as the only change, to t = 101.4 | the same |
+
+| T3 | R3d | What it says, at this spacing |
+|---|---|---|
+| shrinks | keeps | the loss belongs to the published equations with these settings, in both programs, and the published cure works in ours; no fault of our program shown |
+| shrinks | does not keep | the loss belongs to the equations; that the cure fails here is a finding of its own |
+| keeps | any | **not κ₃: R3's loss is ours** and is looked for at the place and time of section 13 |
+| unclear, or breaks | any | no conclusion |
+
+If T3 shrinks, its M_irr is placed beside R3's in time. Predictions: T3 shrinks 75 %, R3d keeps 70 %. A conclusion about our program needs the second spacing (D121); it is planned only after these two.
+**Cost:** T3 about 3 to 6 hours of the processor; R3d about 20 minutes of the card, when the coordination gives it.

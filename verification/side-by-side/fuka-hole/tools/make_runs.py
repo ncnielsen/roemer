@@ -1,5 +1,5 @@
 """Parameter files of the plan's runs in the Einstein Toolkit: make_runs.py FOLDER   (from ../../trumpet/tools/trial.par; ../PLAN.md, sections 3 and 4)
-write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps. After E1 broke (section 10): D1.par is E1 to t = 12.3 with outputs every 0.384; B1.par is the same hole with the Toolkit's usual equations, ML_BSSN; after B1 broke at a lapse of zero: B2.par is B1 with a least lapse of 1e-4; C1.par is E1 to t = 101.4 with the same limit. Section 12: write_24z.par, write_16z.par, S.par (B2 to t = 21.5) and E2.par (B2's settings at 0.016) have the mirror symmetry about z = 0; E2_full.par has not."""
+write_24.par, write_16.par write the grid with flat space (fill.py puts the start fields into it); E1.par, E2.par are the runs; trial.par is E1 for four of the finest steps. After E1 broke (section 10): D1.par is E1 to t = 12.3 with outputs every 0.384; B1.par is the same hole with the Toolkit's usual equations, ML_BSSN; after B1 broke at a lapse of zero: B2.par is B1 with a least lapse of 1e-4; C1.par is E1 to t = 101.4 with the same limit. Section 12: write_24z.par, write_16z.par, S.par (B2 to t = 21.5) and E2.par (B2's settings at 0.016) have the mirror symmetry about z = 0; E2_full.par has not. Section 14: T3.par is C1 with kappa_3 = 1 and the mirror symmetry."""
 import os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__)); base = open(os.path.join(here, "../../trumpet/tools/trial.par")).read(); LEVELS = 9
@@ -86,6 +86,7 @@ def half(s, given): return re.sub(r'(?m)^(IO::filereader_ID_files = ).*$', rf'\1
 
 if __name__ == "__main__":
     for n, t in {"write_24": make(6.144, 32, 29), "write_16": make(4.096, 48, 45), "E1": make(6.144, 32, 29, 0), "trial": make(6.144, 32, 29, 4), "D1": make(6.144, 32, 29, 2048, dense=True), "B1": make(6.144, 32, 29, 0, code="ML_BSSN"), "trialB": make(6.144, 32, 29, 4, code="ML_BSSN"), "B2": put(make(6.144, 32, 29, 0, code="ML_BSSN"), "ML_BSSN::minimumLapse", "1e-4"), "C1": put(put(make(6.144, 32, 29, 16896), "ML_CCZ4::minimumLapse", "1e-4"), "IOBasic::outInfo_every", 256),
+                 "T3": half(put(put(put(make(6.144, 32, 29, 16896), "ML_CCZ4::minimumLapse", "1e-4"), "IOBasic::outInfo_every", 256), "ML_CCZ4::GammaShift", 1), "given_24z"),
                  "write_24z": mirror(make(6.144, 32, 29)), "write_16z": mirror(make(4.096, 48, 45)), "S": half(put(make(6.144, 32, 29, 7 * 512, code="ML_BSSN"), "ML_BSSN::minimumLapse", "1e-4"), "given_24z").replace("outInfo_every = 1\n", "outInfo_every = 256\n"),
                  "E2": half(put(make(4.096, 48, 45, 0, code="ML_BSSN"), "ML_BSSN::minimumLapse", "1e-4"), "given_16z"), "E2_full": put(make(4.096, 48, 45, 0, code="ML_BSSN"), "ML_BSSN::minimumLapse", "1e-4")}.items():
         open(os.path.join(sys.argv[1], n + ".par"), "w").write(t)
