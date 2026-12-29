@@ -33,6 +33,8 @@ A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, th
 
 Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1.
 
+**Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
+
 ## Open, for the Author when it is their turn
 
 - C1: whether the boxes of `mesh` hold any kind of grid (`RefinedTree<G>`), which ends the last four upward uses and is Breaking for two stable paths; before 1.0 or never. The proposal: a small trait in `mesh`, what only Z4c needs moves to `spacetime`; about 81 files name the tree.
