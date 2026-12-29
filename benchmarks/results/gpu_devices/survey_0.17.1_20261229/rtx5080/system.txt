@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA GeForce RTX 5080, 16303 MiB, 580.65.06, 12.0, 3090 MHz, 300.00 W
+112
+model name	: AMD EPYC 7663 56-Core Processor
+Mem:             125          21          57           0          46         102

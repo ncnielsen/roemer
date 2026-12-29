@@ -1,6 +1,6 @@
 # Survey of rented graphics cards with Roemer 0.17.1, 29 December 2026
 
-20 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
+21 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` with `gpu/survey_card.sh build` and copied to every computer. `gpu/survey_card.sh run` then measured the
 speeds, with nothing else running, and ran the tests. The AMD card's programs were built from the same tag with
 `gpu/survey_card.sh build hip` in the image `rocm/dev-ubuntu-24.04`. Each card's folder has its own output. The rental of the finished cards cost about $20.
@@ -22,6 +22,7 @@ speeds, with nothing else running, and ran the tests. The AMD card's programs we
 | GeForce RTX 4090 | 0.31 | 9.6 | 13.3 | 44.9 | 0.219 | 3.0 | own |
 | B300 | 0.27 | 10.8 | 16.0 | 49.4 | 0.250 | 4.9 / 0.4 | 9.29 |
 | L40S | 0.35 | 11.0 | 13.4 | 52.5 | 0.248 | 4.5 / 0.5 | 1.09 |
+| GeForce RTX 5080 | 0.42 | 13.5 | 19.3 | 66.1 | 0.294 | 5.8 / 0.5 | 0.39 |
 | RTX PRO 4500 Blackwell | 0.45 | 14.0 | 20.7 | 68.6 | 0.304 | 6.5 / 0.7 | 0.72 |
 | RTX PRO 4000 Blackwell | 0.60 | 18.9 | 27.7 | 91.0 | 0.408 | 5.0 / 0.5 | 0.57 |
 | GeForce RTX 3090 | 0.59 | 21.0 | 30.8 | 93.4 | 0.436 | 7.2 / does not run | 0.22 |
