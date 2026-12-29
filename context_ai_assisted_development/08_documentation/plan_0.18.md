@@ -39,6 +39,8 @@ Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation.
 
 **29 December, 18:55, A3.** Written on `feat/uneven-work-0.18` (0a53bfbf) and not merged. By the planner's count the busiest of three cards gets 5.9 to 7.3 % less work for one star with M1 neutrinos; with two or four cards, and without M1, nothing changes, and with two stars at most 1.6 %. One criterion (U-d, the rounds of emulated cards) was missed: 4.9 % less, 5 % asked. Decided by D157: the branch waits for `cost_of_matter` on a quiet RTX 4090 (criteria F7 and U-f). If the measured cost does not bear out the gain, the mechanism stays out of 0.18. The criterion is not changed.
 
+**29 December, B6, what `roemer check` can see coming.** Agreed by the Author. The keys of a run file are checked from one table; the warnings about physics were added one at a time. B6 makes a list of our failed runs and recorded limits, and says for each whether `check` warns, refuses, could warn (from which keys, by which measured number), or cannot know. New warnings follow only where a run or a paper gives the number, each with a test that it comes and one that it stays away. The draft for CCZ4 with a black hole (`feat/ccz4-warning-0.18`) is the first and waits for the runs R3d and T3.
+
 **Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
 
 ## Open, for the Author when it is their turn
