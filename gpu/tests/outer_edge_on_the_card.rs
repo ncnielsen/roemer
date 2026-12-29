@@ -1,4 +1,4 @@
-//! Run files with `[boundary] kind = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
+//! Run files with `[boundary] kind = "sommerfeld"`, and with another `fall_off`, on the GPU against the processor, in every bit of the output and of the
 //! state at the end: every file of `solver/tests/common/outer_edge.rs` on one card, stopped on one device and resumed on the other, and where
 //! the runner has it, on two cards in small blocks; a star with RAM expansion. (Two computers: `golden_computers.rs`.) On the processor
 //! `outer_edge_runs.rs` shows that the key changes the runs.
@@ -13,7 +13,7 @@ mod equality;
 mod outer_edge;
 
 use equality::{assert_same, on_gpu, scratch, Ended};
-use outer_edge::{files, run};
+use outer_edge::{files, files_cubed, imposed::File, run};
 use roemer_core::hydro::fluid_budget::FluidBudget;
 use roemer_core::run::checkpoint::Payload;
 use roemer_gpu::gpu_options;
@@ -52,7 +52,10 @@ fn everywhere(name: &str, blocks: bool) {
     if no_device(name) {
         return;
     }
-    let f = files().into_iter().find(|f| f.name == name).unwrap();
+    everywhere_with(name, files().into_iter().find(|f| f.name == name).unwrap(), blocks);
+}
+
+fn everywhere_with(name: &str, f: File, blocks: bool) {
     let dir = scratch(&format!("outer_edge_card_{name}"));
     let go = |tag: &str, first: Option<&str>, text: &str| {
         let out = dir.join(tag);
@@ -90,6 +93,17 @@ macro_rules! on_two_cards_too {
 }
 on_two_cards_too!(hole, chains, adaptive, boson_star, star_mc, star_minmod, star_magnetised);
 
+macro_rules! cubed {
+    ($($test:ident $name:literal $blocks:literal),* $(,)?) => {
+        $( #[test] fn $test() {
+            if !no_device(stringify!($test)) {
+                everywhere_with(stringify!($test), files_cubed().into_iter().find(|f| f.name == $name).unwrap(), $blocks);
+            }
+        } )*
+    };
+}
+cubed!(cubed_hole "hole" true, cubed_boson_star "boson_star" true, cubed_star_mc "star_mc" true, cubed_star_on_one_level "star_on_one_level" false);
+
 #[test]
 fn star_on_one_level() {
     everywhere("star_on_one_level", false);
@@ -98,16 +112,25 @@ fn star_on_one_level() {
 /// A star on two levels with RAM expansion, every box in host memory between its steps.
 #[test]
 fn a_star_with_ram_expansion() {
+    star_with_ram_expansion("outer_edge_ram_expansion", files());
+}
+
+#[test]
+fn a_star_with_ram_expansion_and_another_fall_off() {
+    star_with_ram_expansion("fall_off_ram_expansion", files_cubed());
+}
+
+fn star_with_ram_expansion(name: &str, files: Vec<File>) {
     use roemer_core::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
     if no_device("a star with RAM expansion") {
         return;
     }
-    let f = files().into_iter().find(|f| f.name == "star_mc").unwrap();
+    let f = files.into_iter().find(|f| f.name == "star_mc").unwrap();
     let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: false, leakage: false, m1: false };
     let (bytes, shared) = fluid_bytes(&vec![vec![(17, 0)], vec![(17, 0)]], &ph);
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
-    let dir = scratch("outer_edge_ram_expansion");
+    let dir = scratch(name);
     let text = format!("{}ram_expansion = true\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);
