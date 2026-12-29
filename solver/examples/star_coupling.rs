@@ -124,7 +124,7 @@ fn rates() {
                 let mut f = CellFluid::new(&g, [0.0; 3], options(WAYS[w], scheme), |x| at(x).1);
                 let u = f.u.clone();
                 let (k, _) = f.rhs(&u).unwrap();
-                let s = (0..k.len()).into_par_iter().filter(|p| p % every == 0).filter_map(|p| {
+                let terms: Vec<[f64; 6]> = (0..k.len()).into_par_iter().filter(|p| p % every == 0).filter_map(|p| {
                     let x = f.centre_of(p);
                     if !(0.6..6.0).contains(&norm(x)) {
                         return None;
@@ -134,7 +134,8 @@ fn rates() {
                     let exact: [f64; 5] = std::array::from_fn(|i| -v * (c[0][i] - 8.0 * c[1][i] + 8.0 * c[2][i] - c[3][i]) / (12.0 * d));
                     let o: [f64; 5] = std::array::from_fn(|i| k[p][i] - exact[i]);
                     Some([1.0, o[0].powi(2), exact[0].powi(2), (norm([o[1], o[2], o[3]]) / weight(&at, x)).powi(2), o[4].powi(2), exact[4].powi(2)])
-                }).reduce(|| [0.0; 6], |a, b| std::array::from_fn(|i| a[i] + b[i]));
+                }).collect();
+                let s = terms.iter().fold([0.0; 6], |a, b| std::array::from_fn(|i| a[i] + b[i]));
                 e[0][w].1[l] = (s[1] / s[2]).sqrt();
                 e[1][w].1[l] = (s[3] / s[0]).sqrt();
                 e[2][w].1[l] = (s[4] / s[5]).sqrt();
