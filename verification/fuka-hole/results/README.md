@@ -31,5 +31,23 @@ The slow loss of mass and spin on the coarse grid is nearly gone on the fine one
 **The fault that made the first reading fail.** The next search for a horizon starts from a sphere 1.3 times as large as the last horizon. That sphere did not fit into the finest box, and the search gave up without a word, though the
 horizon itself lies well inside. The repair comes with 0.16; until then: read the horizon on a level whose box is at least 1.5 times as large as it.
 
-**What this does not show:** a spacing of 0.006, a run longer than 98 units by any criterion, a hole that moves, or gravitational waves far away. One hole, FUKA 3.0.0's data at 17 points.
+## The same hole at a finest spacing of 0.006, 29 December 2026: failed, narrowly
+
+Criteria set on 27 December, before the run ([PLAN.md](../PLAN.md), section 7), judged once by [judge3.py](../judge3.py) ([verdict-3.txt](verdict-3.txt)). Three of the four are met, one is missed.
+
+| | Criterion | Spacing 0.006 | |
+|---|---|---|---|
+| e | M_irr at the start within 0.05 % of 0.878233; J within 0.1 % of 0.84 | 0.00004 %, 0.00001 % | met |
+| f | J within 0.033 % of 0.84, the largest error of the fine run | **0.0331 %** (the fine run: 0.0326 %) | **missed** |
+| g | M_irr never falls by more than 0.003 % | 0.0006 % | met |
+| h | H_rms in the shell 1.5 < r < 2.4 smaller than in the fine run, at t = 49 and 98 | 2.0 against 4.2 · 10⁻⁵; 1.8 against 4.2 · 10⁻⁵ | met |
+
+**Where the miss comes from in time.** J is furthest from 0.84 at t = 9.2, while the data settle, on this grid and on the fine one, and by nearly the same amount: −0.0331 % and −0.0326 % (coarse: −0.043 %). It does not shrink
+with the spacing. Three units later it is −0.019 %. Why it is there is not known; the other code's runs of the same hole are read for it before any cause is named.
+
+**Later, J stands still:** from t = 65 to 98 it stays at −0.0072 to −0.0075 %. On the fine grid it moves from −0.005 to −0.002 %, on the coarse one from −0.05 to −0.09 %. The mass M_irr ends at 0.887502 (fine 0.887467, coarse 0.887148).
+
+Version 0.16.1 (80a57b2f), one RTX 4090, 30.7 million points, 19.8 GB. The run stopped once at a checkpoint and went on from it.
+
+**What the first two readings do not show:** a spacing of 0.006, a run longer than 98 units by any criterion, a hole that moves, or gravitational waves far away. One hole, FUKA 3.0.0's data at 17 points.
 Run on one AMD RX 9070 XT, version 0.15.0 with the reader for FUKA's holes (commit 028c8f8c), 16 minutes for the coarse run and 72 for the fine one.
