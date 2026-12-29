@@ -209,3 +209,35 @@ H_rms in 1.5 < r < 2.4, geometric means, 10⁻⁴:
 **Differences that stand** between B2 and R1, none ruled out and none named as the cause: BSSN has no damping of the constraints and Z4c has; the least lapse of 10⁻⁴; W and χ; the joins of the boxes; the evolved part of a box; the outer edge.
 
 **What comes next, to be decided with the coordination:** (1) C1, already planned. (2) E2, the fine run, which the rule needs. B2 went at 14 to 18 units of t an hour on a free processor; at 0.016 that means about five to six days, and about three with the mirror symmetry about z = 0, which B2's odd part allows. No repair and no run of ours that tests a suspect before that (D121).
+
+## 12. The Toolkit's fine run, E2: rules set on 29 December before any of its runs
+Order agreed with the coordination: C1, then E2, then the known binary's medium grid.
+
+**What E2 is.** B2 at the finest spacing 0.016 (the grid of R2): ML_BSSN, least lapse 10⁻⁴, the same gauge, dissipation, boxes and data of FUKA, filled as for R2. It takes the place of the CCZ4 run of that name in section 4. End 399.36, outputs every 3.072, a saved state every 2 hours, two kept; each is read through.
+
+**The mirror symmetry about z = 0** halves its cost. Section 4 allows it (B2's part of H odd in z is 6·10⁻¹⁰). Our own runs that show the rise are symmetric too: the odd part of H is 1·10⁻¹⁰ in R1 and 2·10⁻¹⁰ in R2 at t = 399. So the symmetry hides nothing that ours has.
+**S, the test of it:** B2 again from the start with the symmetry, to t = 21.504, eight outputs. Allowed differences from B2 at every output, relative: **H_rms 10⁻⁴, M_irr 10⁻⁵, J 10⁻⁵.** The first changes g by at most 2·10⁻⁴; the others are a hundredth or less of the differences between the programs at the end. One missed: E2 runs in full (`E2_full.par`).
+The reader (`tools/read.py`) fills the lower half by reflection; on halves cut out of B1's outputs it gives B1's H_rms, M_irr and J to every printed digit.
+
+**Before E2 is judged:** section 5's check at t = 0 against R2 (H_rms 5 %, M_irr 0.05 %, J 0.1 %). If it is missed, E2 stops until the reason is found.
+
+**Early stop, once, at t = 350** (`tools/judge_fine.py early`). g₃₅₀ = ln(H_rms, mean of 300 to 350 / mean of 200 to 250). R2 has g₃₅₀ = 0.72 and there a largest output of 2.36 times its mean of 200 to 250.
+
+| | Rule | What follows |
+|---|---|---|
+| no rise | g₃₅₀ < 0.11 **and** no output of 300 to 350 above 1.25 times the mean of 200 to 250 | E2 stops; counts as "g below 0.22" in section 6, with the words "to t = 350" |
+| rise | g₃₅₀ ≥ 0.55, half of R2's g | E2 stops; counts as "at least half of ours" |
+| else | | E2 goes on to 399.36 and is judged by g as in section 6 |
+
+It also stops at the first value that is not finite; then nothing is judged and no setting is changed without a new entry here.
+
+**The outcome over both grids,** with B2 (g = −0.04):
+
+| E2 | Outcome of section 6 | Next |
+|---|---|---|
+| no rise | **ours** | the table of where and when is made for the fine grid too; only what stands out on both grids gives suspects |
+| rise | not decided: the Toolkit has it on the fine grid only | the Toolkit's own rise is placed beside R2's in r and t, before anything is said of ours |
+| between | not decided | reported so |
+
+**Cost, estimated:** about three days with the symmetry on 16 threads, about 15 GB; measured in its first hours. If the time comes out above five days, the coordination is asked before it goes on.
+The programs were tried on tables that exist: "early" gives *no rise* for B2, *rise* for R2, *go on* for R1; "end" gives *no rise* for B2, *rise* for R1 and R2.

@@ -8,11 +8,19 @@ from scipy.ndimage import map_coordinates
 F = sys.argv[1]
 
 
+class Whole:
+    """a field of a run with the mirror symmetry about z = 0, both halves of it"""
+    def __init__(self, d, odd):
+        o, h = d.attrs["origin"], d.attrs["delta"][2]; k = int(round(-o[2] / h)); a = d[k:]; self.a = np.concatenate([(-1 if odd else 1) * a[:0:-1], a]); self.attrs = dict(d.attrs); self.attrs["origin"] = np.array([o[0], o[1], -(len(a) - 1) * h])
+
+    def __getitem__(self, i): return self.a[i]
+
+
 def sets(v):
     f = h5py.File(f"{F}/{v}.h5"); D = {}
     for k in f:
         m = re.search(r"it=(\d+) tl=0(?: m=0)? rl=(\d+)", k)
-        if m: D[int(m[1]), int(m[2])] = f[k]
+        if m: q = f[k]; o, h, n = q.attrs["origin"][2], q.attrs["delta"][2], q.shape[0]; D[int(m[1]), int(m[2])] = Whole(q, v[1:] in ("xz", "yz")) if abs(o) < (n - 1) * h / 4 else q
     return D
 
 
@@ -39,7 +47,7 @@ def at(d, X, order=5):
 
 def horizon(it):
     """shape r(theta) of a surface even in z and the same about the axis: Legendre fit to the finder's points"""
-    P = np.array([[float(q) for q in l.split()] for l in open(f"{F}/h.t{it}.ah1.gp") if l.strip() and l[0] != "#"]); x = P[:, 3:6]; r = np.sqrt((x ** 2).sum(1)); return np.polynomial.legendre.Legendre.fit(x[:, 2] / r, r, 10, domain=[-1, 1])
+    P = np.array([[float(q) for q in l.split()] for l in open(f"{F}/h.t{it}.ah1.gp") if l.strip() and l[0] != "#"]); x = P[:, 3:6]; x = np.concatenate([x, x * [1, 1, -1]]) if x[:, 2].min() > -1e-6 else x; r = np.sqrt((x ** 2).sum(1)); return np.polynomial.legendre.Legendre.fit(x[:, 2] / r, r, 10, domain=[-1, 1])
 
 
 rows = []; mu, w = np.polynomial.legendre.leggauss(32); ph = np.arange(32) * 2 * np.pi / 32; MU, PH = np.meshgrid(mu, ph, indexing="ij"); S = np.sqrt(1 - MU ** 2); N = np.stack([S * np.cos(PH), S * np.sin(PH), MU])
