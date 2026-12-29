@@ -9,11 +9,14 @@ All notable changes are recorded here. The format follows
 ### Added
 - **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's; tested in emulation. `roemer check` prints the blocks and the memory
   of both. The guide: [Cosmology](docs/guide/src/cosmology.md), "Two computers".
+- **The metric in the fluid's cells to fourth order**, for stars on refined levels: `[fluid] coupling = "fourth_order"`. The metric of cells and faces, and the stress-energy given back to the grid's points, come by cubics and not by means of the nearest neighbours. It is off unless a run file asks for it,
+  and every other run keeps its values to the last bit. Processor, one card and several cards give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
 
 ### Changed
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
 
 ### Breaking
+- **`FluidOptions` has a new field, `coupling`.** *What to do:* nothing if you make it with `FluidOptions::new` and the `with_*` functions; a literal needs `coupling: Coupling::Mean`.
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
   - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.
   - `initial_data::lorene::points_of` is `run::import_points::points_of`.
