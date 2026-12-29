@@ -175,3 +175,37 @@ The break lies between t = 9.2 and 12.3; the progress line prints a least lapse 
 **B2 passes the place,** 28 December: all values of the metric's line output are finite at t = 12.3 and 15.4, where B1 and D1 were not. The lapse at the centre lies on its limit, 10⁻⁴, at t = 12.3. That fits the inference that the break comes from a lapse of exactly 0; the term itself has not been looked for.
 
 **B2's saved state is good, 28 December, 10:05.** Written at t = 38.6. All its physical fields are finite; 122 book-keeping entries that this run never uses are not (unused centres of the regridding, two estimates of the surfaces), and `tools/saved.py` now counts those apart. A second run started from it gives at t = 39.94 the same metric, lapse and shift on both axes as B2, to every printed digit, and the same horizon.
+
+## 11. B2 has ended, 29 December, 11:13: judged by section 6
+To t = 399.36, all outputs finite. The run was stopped once for a restart of the computer at t = 356 and went on from its saved state at t = 340.9; the six outputs computed twice are the same in every digit. Files: `results/B2.txt`, `results/place_B2.txt`; programs `tools/read.py`, `tools/place.py`, `tools/figure.py`.
+
+![H, mass and spin of the hole in both programs](results/long.png)
+
+H_rms in 1.5 < r < 2.4, geometric means, 10⁻⁴:
+
+| t | 50–100 | 100–150 | 150–200 | 200–250 | 250–300 | 300–350 | 350–400 | g |
+|---|---|---|---|---|---|---|---|---|
+| Toolkit, 0.024 (B2) | 2.57 | 2.70 | 2.74 | 2.68 | 2.61 | 2.56 | 2.58 | **−0.04** |
+| Roemer, 0.024 (R1) | 2.03 | 2.10 | 2.35 | 2.36 | 2.50 | 3.16 | 4.69 | **0.69** |
+| Roemer, 0.016 (R2) | 0.44 | | | 0.54 | | 1.12 | 1.62 | **1.10** |
+
+**On the coarse grid the numbers are those of *ours*:** the Toolkit's g is below 0.22, Roemer's above 0.44. **The rule asks for both grids, so its outcome is still *not decided*** until the Toolkit's fine run, E2, has been made. What can be said now: at this spacing the late rise does not belong to the problem or its start data alone, since another program evolves them without it.
+
+**Beside it.** The level: until t = 300 the Toolkit's H is the larger one, 1.3 times at t = 50 to 100. M_irr at the end: Toolkit 0.88821, never more than 0.02 % below an earlier value; R1 0.88586, falls by 0.18 %. J at the end against 0.84: −0.34 % and −0.59 % (R2: +0.02 %). The part of H odd in z is 6·10⁻¹⁰ of it.
+
+**Where and when they part** (coarse grid only; both programs' own H in the plane y = 0; ratio ours / Toolkit):
+
+| t | r = 0.9–1.5 | 1.5–2.4 | 2.4–4 | 4–6 | 6–12 | 12–24 | 24–48 | 48–96 | 96–190 |
+|---|---|---|---|---|---|---|---|---|---|
+| 50–100 | 0.46 | 0.61 | 0.38 | 0.65 | 0.94 | 1.01 | 0.64 | 1.00 | 0.51 |
+| 150–200 | 0.78 | 0.95 | 0.56 | 0.89 | 1.64 | 1.70 | 1.15 | 1.39 | 1.92 |
+| 250–300 | 0.87 | 1.16 | 0.96 | 1.36 | 1.66 | 2.32 | 2.22 | 2.03 | 2.58 |
+| 350–400 | 2.81 | 2.84 | 1.83 | 3.35 | 5.23 | 6.75 | 4.24 | 2.78 | 2.94 |
+
+- **The two part first outside, not at the hole:** ours is more than twice the Toolkit's at three outputs running from t = 144 between r = 6 and 24 and from 181 beyond 96, in the shell 1.5–2.4 only from 359. From t = 200 on, between r = 6 and 48, the Toolkit's H falls to about half and ours rises, 1.7 to 2.4 times; beyond 96 ours stays about the same and the Toolkit's falls.
+- **In the shell of the question it is strongest near the axis:** 4.5 within 30° of it, 1.8 within 30° of the equator (t = 350–400).
+- The program's own H is not that of the first table (one reader for both); on the coarser levels it is the only one there is.
+
+**Differences that stand** between B2 and R1, none ruled out and none named as the cause: BSSN has no damping of the constraints and Z4c has; the least lapse of 10⁻⁴; W and χ; the joins of the boxes; the evolved part of a box; the outer edge.
+
+**What comes next, to be decided with the coordination:** (1) C1, already planned. (2) E2, the fine run, which the rule needs. B2 went at 14 to 18 units of t an hour on a free processor; at 0.016 that means about five to six days, and about three with the mirror symmetry about z = 0, which B2's odd part allows. No repair and no run of ours that tests a suspect before that (D121).
