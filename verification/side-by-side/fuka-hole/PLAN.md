@@ -288,3 +288,16 @@ One spacing. **What the rule says follows:** the known first difference is κ₃
 
 If T3 shrinks, its M_irr is placed beside R3's in time. Predictions: T3 shrinks 75 %, R3d keeps 70 %. A conclusion about our program needs the second spacing (D121); it is planned only after these two.
 **Cost:** T3 about 3 to 6 hours of the processor; R3d about 20 minutes of the card, when the coordination gives it.
+
+**R3d, 29 December, 19:18: UNCLEAR by the rule; the cure does not hold this hole.** M_irr at t = 101.4 is 0.95 % below its largest value (keeps: to 0.1 %; shrinks: from 1 %). R3 has lost 3.4 % by then. The same on the three levels where the horizon is read (0.95, 0.95 and 1.2 %).
+
+| t | M_irr R3d | R3 | C1 | J R3d | R3 | C1 |
+|---|---|---|---|---|---|---|
+| 24.6 | 0.88736 | 0.88735 | 0.88733 | 0.83994 | 0.83996 | 0.83946 |
+| 49.2 | 0.88836 | 0.88869 | 0.88724 | 0.84103 | 0.84114 | 0.83940 |
+| 73.7 | 0.88519 | 0.88229 | 0.88730 | 0.83274 | 0.82374 | 0.83936 |
+| 98.3 | 0.88044 | 0.86244 | 0.88720 | 0.82318 | 0.77940 | 0.83919 |
+
+- **The prediction (keeps, 70 %) was wrong.** With κ₁/α the hole shrinks three to four times more slowly; it departs from C1 at the same time and in the same way, first upwards.
+- κ₁ = 0.02 is kept here, as in R3. **R3d's settings are those of a row of the 2013 paper's Table II:** a hole at rest in vacuum with κ₃ = 1 and κ₁/α, κ₁ = 0.02, whose mass is off by up to 2.80 % within 800 M; with κ₁ = 0.1 it is 0.10 %, and with κ₃ = 0.5 and a constant κ₁ = 0.02 it is 0.16 %. So the authors' own program loses accuracy in the mass with these settings too. Their hole does not spin and the table gives no sign; the outcome here is therefore not shown to be the same thing.
+- **Nothing follows before T3.** If T3 shrinks, the loss belongs to the equations with these settings; if it keeps, the loss is ours.
