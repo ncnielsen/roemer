@@ -1,6 +1,6 @@
 # The outer edge near a star: specification for a third condition (0.18, row B5)
 
-29 December 2026, branch `research/outer-edge-spec-0.18`. For a writer who has seen no other code. Nothing is written yet and nothing was run for this text. The criteria of section 8 are set before any code.
+29 December 2026, branch `research/outer-edge-spec-0.18`. For a writer who has seen no other code. Nothing was run for this text. The criteria of section 8 are set before any code. **Outcome: step L was missed by both placements, so nothing was written in the solver (section 10).**
 
 **How to read the sources.** [H] Hilditch et al. 2013, arXiv:1212.2901. [R] Ruiz, Hilditch, Bernuzzi 2011, arXiv:1010.0523. [A] Alcubierre et al. 2003, arXiv:gr-qc/0206072. [T] Hannam et al. 2008, arXiv:0804.0628. Equation numbers are those of the arXiv versions and were read there.
 *Derived* means: worked out here from Roemer's own equations (`solver/src/spacetime/z4c.rs`, head of `z4c_rhs`). *Ours* means: a recorded run or test of Roemer, with its place.
@@ -206,3 +206,38 @@ A new word for `[boundary] kind`; its name is the Author's (working name `"free_
 5. **A moving source** is not at the centre of the grid, and its fields are no function of r alone. Only P touches this.
 6. **Constraint violations** made at the edge do not converge away. How they compare with today's near a star is reported in S5, without a criterion.
 7. **The second derivatives** in the layers 1 to 3 change K̂, Θ, Γ̃ and Ã there at 2nd order. Their effect on ADM integrals near the edge is not known.
+
+## 10. Outcome of step L, 29 December 2026: both placements miss L1, so it stops here
+
+`research/outer-boundaries`, noise in every field to 100 crossing times. L1 allows 10 for the end over the value at 10 crossing times, and 1.2 for the last quarter over the third.
+
+| | κ₁ | N | at 10, 50, 75, 100 crossings | end / at 10 | last quarter / third | |
+|---|---|---|---|---|---|---|
+| E1 | 0 | 12 | 8.4, 15.6, 18.9, 22.3 | 2.66 | 1.179 | met |
+| E1 | 0 | 16 | 7.6, 9.2, 10.3, 14.9 | 1.95 | **1.444** | missed |
+| E1 | 0.02 | 12 | 9.4, 18.9, 21.5, 24.7 | 2.63 | 1.150 | met |
+| E1 | 0.02 | 16 | 7.7, 10.0, 14.0, 19.9 | 2.61 | **1.425** | missed |
+| E2 | 0 | 12 | 21, 194, 600, 1530 | **72.8** | **2.56** | missed |
+| E2 | 0 | 16 | 28, 1110, 7800, 44100 | **1573** | **5.65** | missed |
+| E2 | 0.02 | 12 | 18, 75, 124, 290 | **16.0** | **2.34** | missed |
+| E2 | 0.02 | 16 | 26, 270, 952, 4190 | **162** | **4.40** | missed |
+
+For comparison, today's default on record: 39 → 55 (N = 12) and 47 → 70 (N = 16), level from 50 crossings on.
+
+- **E2 is unstable,** and more so on the finer grid.
+- **E1 stays small,** below today's default to the end, **but has not come to rest,** and at N = 16 it grows faster after 70 crossings than before. Whether that levels off or goes on is not known from these runs.
+- The scan of 23 December that section 5 leans on ended at 40 crossing times, too early to see this: at N = 16 without damping the value has risen by 12 % there, and by 95 % at 100.
+- **Where** (looked at afterwards, no criterion; `tools/trace.py`): in both the largest values are those of γ̃ᵢⱼ, which has no condition of its own. E1, N = 16, κ₁ = 0: at the corner and the edges of the cube; root mean square at 100 crossings 0.7 inside, 1.1 on faces, 2.6 on edges, 5.0 at the corner. With κ₁ = 0.02 it is another picture: 3.4, 3.8, 4.2 and 5.4, with the mean of γ̃ₓₓ over the grid at −11, so there most of it fills the whole box. E2, N = 12: next to and inside the inner layer of the band, over the faces. The traces of γ̃ and Ã stay below 10⁻⁸, so imposing the algebraic conditions would not have changed the outcome.
+
+**L2, reported** (no criterion). Largest violation inside, in 10⁻³, at 24 and 36 points per half side; for the lapse's pulse on a sphere the violation at the finest spacing:
+
+| | pulse of the lapse, sphere | clean quadrupole wave: violation | the same wave: error of curl Ã after it has left | pulse that violates the constraints |
+|---|---|---|---|---|
+| today's default | 0.068 | 2.16, 1.24 | 2.62, 1.05 | 4.22, 3.43 |
+| B of 23 December | 0.218 | 2.07, 0.88 | 3.24, 0.98 | 4.33, 3.45 |
+| E1 | 0.218 | 3.93, 1.61 | 6.89, 2.88 | 13.64, 7.54 |
+| E2 | 0.228 | 1.35, 1.00 | 1.32, 0.68 | 2.04, 2.02 |
+
+E1 makes more violation than today's default in every column, E2 less in the last three; but E2 is the unstable one.
+
+**Nothing in the solver is changed.** S, W, H, P and B were not run, nor was the control of section 8. Another placement, or another reading of L1, needs a new plan.
