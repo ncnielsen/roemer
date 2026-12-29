@@ -224,7 +224,7 @@ are the same to the last bit. The 13.85 GB are calculated and hold for the boxes
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
-holds the whole grid (in a cosmological run the spectra and averages take more on top), the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+holds the whole grid (in a cosmological run the spectra and averages take more on top), the second only the buffers of the cable (under 0.5 GB for black holes; for a cosmological run they grow with the box's faces, to about 1 GB at 512³ points). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
 is free there.
 
 The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.

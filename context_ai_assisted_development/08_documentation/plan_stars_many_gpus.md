@@ -687,3 +687,26 @@ It prints every timing, a line `RESULT` with r for each set, and the marks misse
 | Time | the new tests of the suite under 3 minutes with 2 test threads |
 
 **Left for real computers:** an NVIDIA and an AMD card in one universe (rounding of the fluid's kernels on both), the speed of a step against the prediction, 512³ on two computers, the cable pulled out.
+
+**As built.** `gpu/src/multi/pair.rs` has the trait `Shared` (`BlockedTree` and `BlockedPeriodic`), one invitation, one `join` and one loop `obey` for both; `periodic.rs` keeps only its own cards' blocks and works through the link of its `Mail`. The step of a universe is `Order::StepOfUniverse`. The wire format is version 3. `run_with` calls the other computer for every run that is not of stars.
+
+**Results (28 and 29 December, a laptop, emulated cards only)**
+
+| Criterion | Found |
+|---|---|
+| U2-a | the part in the suite: met, 0 values differ in eight comparisons with 1 + 1, 2 + 1 and 1 + 2 cards. **The whole matrix has not run** |
+| U2-b | met. A message lost, sent twice, or with one bit flipped in its values or its header, in either direction: both sides end with an error after about 2 s. Without the wait for the upload 129 324 of 212 992 values differ, without that for the packing 188 412 |
+| U2-c | met |
+| U2-d | met |
+| U2-e | met: 4 492 928 bytes each way in a step at 24³ and 24 461 056 at 64³ (two slices a message), and an order of 240 bytes and its header of 32 from the first |
+| U2-f | missed at first by 24 bytes on each card: the estimate left out the three rooms of the mail that a periodic box does not use, on one computer too. The estimate now counts them; met: 137 339 544 and 128 034 840 bytes, estimated and held |
+| U2-g | **missed.** Under 0.5 GB: met, 0.268 GB at 96³ and 0.302 GB at 128³. At most 10 % more: missed, 12.6 %. What grows are the halos on their way, with the faces of the box; `roemer check` counts them (0.94 GB at 512³). The test keeps the criterion and fails |
+| U2-h | met: the short tests of `multi::pair` and `multi::link` and all cases of `golden_computers`; 2 300 096 and 19 872 064 bytes, an order of 112 |
+| U2-i | met |
+| U2-j | met; `roemer check` was tried by hand on 512³, not in a test |
+| U2-k | met without a limit on the time. The three moments of a universe added to `whoever_is_left_ends_within_15_seconds` (each side killed, the cable stopped) have not run |
+| Time | met: 77 s with 2 test threads |
+
+A run on several cards of one computer now also ends before its initial data if the processor has too little free memory for the state.
+
+**To run on the larger computer:** the matrix `a_universe_on_two_computers_matches_one_card_whole_matrix`, `whoever_is_left_ends_within_15_seconds` (idle machine), and the suites of all three crates. Of the emulated library suite only `multi::` and `cosmology::` were tried here, and were stopped before their end: most of `multi::star` and the last of `multi::tests` have not run; what ran passed.

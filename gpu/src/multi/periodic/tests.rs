@@ -1,7 +1,9 @@
 //! `plan_stars_many_gpus.md`, section 9 (C1): a periodic box in blocks on several cards is identical, in every bit, to one card
 //! and to the processor, and each mistake named there is noticed. (In emulation, as `multi::tests`.)
 
-use super::super::tests::{assignments, differing, in_order, open, open_on_both, saved_for, ASSIGNMENTS};
+use super::super::tests::{assignments, differing, in_order, open_on_both, saved_for, ASSIGNMENTS};
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+use super::super::tests::open;
 use super::*;
 use crate::cosmology::GpuPeriodic;
 use crate::gpu_available;

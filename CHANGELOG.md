@@ -12,7 +12,6 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
-- In Rust, `roemer_gpu::multi::BlockedPeriodic::download` takes `&mut self`, as it may ask the other computer.
 
 ## [0.17.0] — 2026-12-28
 
