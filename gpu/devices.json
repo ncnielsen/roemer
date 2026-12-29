@@ -443,7 +443,7 @@
    "backend": "",
    "os": "macOS",
    "status": "no",
-   "note": "No double precision on the GPU; the code runs on the processor"
+   "note": "The graphics part of these chips has no double precision (64-bit numbers), which Roemer needs. Roemer on their processor has not been tested."
   },
   {
    "category": "unsupported",
@@ -453,7 +453,7 @@
    "backend": "",
    "os": "",
    "status": "no",
-   "note": "No backend; Arc lacks native double precision"
+   "note": "Roemer has no version for Intel cards. The Arc A series also has no double precision (64-bit numbers) in hardware."
   }
  ]
 }
