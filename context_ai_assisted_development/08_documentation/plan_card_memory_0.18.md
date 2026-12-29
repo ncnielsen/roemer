@@ -172,3 +172,19 @@ In emulation, on the processor, unless it says otherwise. "Before" is the progra
 
 `compare_card_programs.py` between acc67858 and the commit of step C: of 123 programs, for NVIDIA and for AMD, 121 are the same and two are changed: `fluid_tree` and `fluid_tree_mhd`, each by 60 new lines and none taken away. This confirms K6.
 Stars on several cards and on two computers: no file of theirs is changed, and their programs are the same; their tests were not run again here.
+
+## K7 on the RTX 4090, 30 December 2026, 00:04
+
+Alone on the card, processor load 1.4 (`star_memory.py`, acc67858 against 5d34794d). No value differs in any case.
+
+| Case | Time per step, new/old | 95 % interval | At most 1.03 |
+|---|---|---|---|
+| star | 1.0308 | 1.0305 to 1.0311 | **missed** |
+| magnetic field | 1.0237 | 1.0227 to 1.0243 | met |
+| leakage | 1.0150 | 1.0143 to 1.0152 | met |
+| M1 | 1.0005 | 1.0002 to 1.0008 | met |
+| fixed spacetime | 0.9222 | 0.9217 to 0.9225 | met |
+| one grid | 0.9952 | 0.9946 to 0.9961 | met |
+| RAM expansion | 0.6295 | 0.6292 to 0.6300 | met |
+
+**K7 is missed in one of seven cases, by 0.08 of a per cent of the step.** The driver's figure of the memory falls by 28 to 29 % for the first three. The change stays in 0.18 with the miss on record, and the limit stays 3 % (decided under D157). The RX 9070 XT is still to be measured.
