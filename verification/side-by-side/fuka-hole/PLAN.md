@@ -303,3 +303,25 @@ If T3 shrinks, its M_irr is placed beside R3's in time. Predictions: T3 shrinks 
 - **Nothing follows before T3.** If T3 shrinks, the loss belongs to the equations with these settings; if it keeps, the loss is ours.
 
 **S, 29 December, 19:21 (the test of section 12): PASSED.** H_rms, M_irr and J are B2's at all eight outputs, to every printed digit (nine). E2 and T3 run with the mirror symmetry. S did 33 units of t an hour, twice B2's speed; E2 should so take about 60 hours. It starts by itself after T3.
+
+**T3, 29 December, 22:39: SHRINKS.** The Toolkit loses the hole too as soon as κ₃ is 1. M_irr at t = 101.4 is 1.07 % below its largest earlier value (shrinks: from 1 %); with κ₃ = 0.5 and nothing else different (C1) it was 0.016 %.
+
+| Fall of M_irr by t = 101.4 | κ₃ = 0.5 | κ₃ = 1 | κ₃ = 1, κ₁/α |
+|---|---|---|---|
+| Toolkit | 0.016 % (C1) | **1.07 %** (T3) | |
+| Roemer | not possible today | 3.4 % (R3) | 0.95 % (R3d) |
+
+| t | M_irr T3 | R3 | R3d | C1 | J T3 | R3 |
+|---|---|---|---|---|---|---|
+| 30.7 | 0.88711 | 0.88748 | 0.88747 | 0.88726 | 0.83895 | 0.84049 |
+| 49.2 | 0.88666 | 0.88869 | 0.88836 | 0.88724 | 0.83762 | 0.84114 |
+| 73.7 | 0.88430 | 0.88229 | 0.88519 | 0.88730 | 0.83184 | 0.82374 |
+| 98.3 | 0.87875 | 0.86244 | 0.88044 | 0.88720 | 0.81952 | 0.77940 |
+
+**Outcome by the table, second row, at this spacing:** the loss belongs to the published equations with κ₃ = 1 and κ₁ = 0.02, in both programs, as their authors report for black holes. That κ₁/α does not hold the hole in ours is a finding of its own.
+
+**What this does not show:**
+- **The size and the path differ.** T3 passes the 1 % mark only just; ours loses three times as much by the same time. M_irr falls in T3 from t = 18 on; in R3 it first rises by 0.15 % until t = 49 and then falls. A growing error can differ by such a factor with its start, and the two programs have different errors; that is a possible reading, not a result.
+- One spacing. A conclusion that nothing in our CCZ4 is at fault needs the second (D121), or a run of ours with κ₃ = 0.5, which should then keep the hole as C1 does.
+
+**Next, by the coordination:** κ₃ as a setting of Roemer, written there from the papers with criteria first, tried on this hole with 0.5; C1 is its partner (fall 0.016 %; M_irr 0.88720, J 0.83919 at t = 98.3).
