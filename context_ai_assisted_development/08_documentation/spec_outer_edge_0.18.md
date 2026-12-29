@@ -272,3 +272,17 @@ Decided by the lead (D157): the free metric ends here, and nothing more is tried
 - S3, S4, *rise*: the largest value in the window less the first one there; *fall*: the first one less the smallest. Both of the control are held against a third of the rise with `"sommerfeld"` on the same grid.
 - W3: root mean square of the Hamiltonian constraint in r ≤ 2.5. W4: root mean square over the sphere r = 2.5 of the error of Ψ₄, against the same reading of the exact wave on points twice as dense; the largest over the whole run and the largest for 5 ≤ t ≤ 9 must both be within the limit.
 - P3, if it is needed: met if the control is nearer by the factor 1.25, missed if the default is, else "not decided", which is reported as such and not as met.
+
+## 12. Outcome of L for the control, 29 December 2026: met in all four cases
+
+| κ₁ | N | at 10, 50, 75, 100 crossings | end / at 10 | last quarter / third |
+|---|---|---|---|---|
+| 0 | 12 | 0.34, 4.9·10⁻⁶, 4.7·10⁻⁹, 9.6·10⁻¹² | 0.000 | 0.001 |
+| 0 | 16 | 0.50, 3.8·10⁻⁵, 1.0·10⁻⁷, 2.7·10⁻¹⁰ | 0.000 | 0.003 |
+| 0.02 | 12 | 0.17, 1.3·10⁻⁷, 2.1·10⁻¹¹, 4.6·10⁻¹² | 0.000 | 0.000 |
+| 0.02 | 16 | 0.26, 1.1·10⁻⁶, 4.8·10⁻¹⁰, 1.1·10⁻¹¹ | 0.000 | 0.000 |
+
+**The noise dies out,** by a factor of about 10 every 10 crossing times, down to rounding. With the default it stays: 55 and 70 at the end on record. (Expected from section 1: with power 1 a constant offset, S = −vu/r, is left alone in the band, with power 3 it is pulled back.)
+
+**L2, reported,** in 10⁻³ at 24 and 36 points per half side: clean quadrupole wave, violation 2.02 and 1.15 (default 2.16 and 1.24), error of curl Ã after it has left 2.48 and 0.99 (2.62 and 1.05); pulse that violates the constraints 3.03 and 2.19 (4.22 and 3.43). Pulse of the lapse on the sphere: 0.069 (0.068).
+

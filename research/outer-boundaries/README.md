@@ -29,6 +29,7 @@ works: a clean pulse makes a hundred times less violation than with today's cond
 |---|---|
 | `sphere.json`, `gauge_sphere.json` | S1, S2; the lapse pulse |
 | `cube_LABEL_N.json` | K2, K3, K4 with time series. Labels: `today`; `B-biased`; `C3e5`; `BL-biased`; `todayL` (today's with a damped layer that leaves the last three points free) |
+| `noise_today3_*`, `l2_today3.txt`, `cube_today3_*`, `gauge_sphere_today3.json` | today's band with power 3 |
 | `noise_E1_*`, `noise_E2_*`, `l2_E1_E2.txt`, `gauge_sphere_E1_E2.json`, `trace_*` | the conditions of the specification for 0.18, on the outermost layer (E1) and in the band (E2); `k0` and `k002`: κ₁ = 0 and 0.02 |
 | `sphere_scan_log.txt` | K1 to 100 L, after the lines of the sphere. The first pair of B lines is B, the second is BL (`LAYER=3,2`) |
 | `stability_scans.txt` | the shorter noise scans, copied from the terminal |
@@ -39,7 +40,9 @@ The queue of `run_all.sh` was stopped by hand once K1 had decided: N = 48, K1 at
 ## Second question: four fields under a condition, the metric free (0.18)
 
 [Specification](../../context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), outcome in its section 10. **Both placements miss the noise criterion L1:** in today's band (E2) the noise grows without end; on the outermost layer alone (E1)
-it stays small but still grows at 100 crossing times with 16 points per half side. So nothing was written in the solver.
+it stays small but still grows at 100 crossing times with 16 points per half side. So nothing of them was written in the solver.
+
+**Today's band with the interior's rate falling off as 1/r³ (`today3`) meets it in every case:** the noise dies out to rounding (`noise_today3_*`, `l2_today3.txt`; section 12 there).
 
 ```
 cd research/outer-boundaries/tools
