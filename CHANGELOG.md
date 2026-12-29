@@ -30,6 +30,10 @@ All notable changes are recorded here. The format follows
 ### Tests
 - Nine tests that compare a graphics card with the processor allowed small differences; they now ask for none, bit by bit. Two of them, of the linearised system's image and its waves, keep their limits on a real card
   for one step that uses the library's `pow`, and ask for no difference in all that follows from it.
+- **Passed comparisons with papers that had no test have one:** the boson stars of Macedo et al. 2013 and Palenzuela et al. 2017; the magnetised infall of Mösta et al. 2014; the growth of a Proca field of Dolan
+  2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
+- The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
+  about an hour longer.
 
 ## [0.17.0] — 2026-12-28
 

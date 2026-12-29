@@ -26,6 +26,12 @@
 #                 time shift (±5) and phase optimised (benchmarks/tools/cce_gate_b.py, test G1)
 #   memory_growth_ratio   on an output of `roemer cce`: the growth of Re h20 from `early` ([-50, -40]) to `late`
 #                 ([70, 80]) about the peak of |h22|, over the same growth of `reference_data` (cce_gate_b.py, G4)
+#   ringdown_frequency / ringdown_damping   one damped wave fitted to `series`.`column` from 20 to 50 after its largest value at
+#                 t >= `radius` (verification/new-checks-0.16/judge.py, check 1)
+#   head_on_energy   the energy radiated in l = 2, 3, 4 (m = 0) by a head-on collision of total mass 1, a straight line in 1/R through
+#                 `radii` (verification/soft-checks/head-on-third/tools/judge.py)
+#   hole_throat / hole_lapse / hole_curvature   a hole at rest of mass 1, from the last output of the observer `fields` (one box, a plane):
+#                 the areal radius where the lapse is zero; lapse and K where the areal radius is 2 (verification/new-checks-0.16b/judge.py, check 7)
 # Optional keys of every quantity: `t_max` (only samples at t <= t_max count: a run that goes on longer than the
 # quantity's definition); `cce = "SERIES"` (measure on the output of `roemer cce RUN.h5 --series SERIES`, with
 # `cce_args = [...]` added; made once per series and arguments, in <outputs>/<case>/derived/).
@@ -516,3 +522,135 @@ series = "flrw"
 column = "a_V"
 reference = 633.8227953435239
 tolerance = 1e-6
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 6: the ringing after a head-on collision against the slowest mode of a hole without spin (Leaver 1985; Berti, Cardoso & Starinets 2009,
+# arXiv:0905.2975): M omega = 0.3737 - 0.0890 i. The run on record of 13 Dec 2026, made again: 6 levels of 73^3 to t = 100, about 15 min on an RTX 4090.
+# Criteria and measure of check 1 of verification/new-checks-0.16: frequency within 2 %, damping within 7 %, at r = 20, 25 and 30.
+# Found then: 0.3721, 0.3726, 0.3723 and 0.0846, 0.0919, 0.0843.
+[[case]]
+name = "headon_ringing"
+run_file = "benchmarks/runs/black_holes/head_on_waves_far.toml"
+gpu = true
+
+[[case.quantity]]
+name = "frequency_r20_vs_leaver"
+measure = "ringdown_frequency"
+series = "waves"
+column = "r20_l2m0_re"
+radius = 20.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.3737
+tolerance = 0.02
+
+[[case.quantity]]
+name = "damping_r20_vs_leaver"
+measure = "ringdown_damping"
+series = "waves"
+column = "r20_l2m0_re"
+radius = 20.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.089
+tolerance = 0.07
+
+[[case.quantity]]
+name = "frequency_r25_vs_leaver"
+measure = "ringdown_frequency"
+series = "waves"
+column = "r25_l2m0_re"
+radius = 25.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.3737
+tolerance = 0.02
+
+[[case.quantity]]
+name = "damping_r25_vs_leaver"
+measure = "ringdown_damping"
+series = "waves"
+column = "r25_l2m0_re"
+radius = 25.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.089
+tolerance = 0.07
+
+[[case.quantity]]
+name = "frequency_r30_vs_leaver"
+measure = "ringdown_frequency"
+series = "waves"
+column = "r30_l2m0_re"
+radius = 30.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.3737
+tolerance = 0.02
+
+[[case.quantity]]
+name = "damping_r30_vs_leaver"
+measure = "ringdown_damping"
+series = "waves"
+column = "r30_l2m0_re"
+radius = 30.0
+paper = "Leaver 1985; Berti, Cardoso & Starinets 2009: the slowest l = 2 mode without spin"
+reference = 0.089
+tolerance = 0.07
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 7: two equal holes that fall together from rest, 12.74 M apart, against Sperhake et al. 2011 (arXiv:1105.5391, Table I, q = 1): the energy
+# radiated, 5.39e-4 M within 3 %, and the mass of the final hole, 1 minus that energy within 0.003 (at every output in the comparison, here the
+# mean). Criteria and measure of verification/soft-checks/head-on-third. The comparison judged the finer of two runs; this is the coarser one
+# (spacings 1.25 times wider, 39 min and up to 17.9 GB on an RTX 4090), whose energy lay 0.16 % beside it.
+[[case]]
+name = "headon_12m"
+run_file = "verification/soft-checks/head-on-third/runs/equal_coarse.toml"
+gpu = true
+
+[[case.quantity]]
+name = "energy_vs_sperhake2011"
+measure = "head_on_energy"
+series = "waves_4"
+radii = [40.0, 45.0, 50.0, 55.0, 60.0]
+paper = "Sperhake et al. 2011, Table I: q = 1, d = 12.74 M"
+reference = 5.39e-4
+tolerance = 0.03
+
+[[case.quantity]]
+name = "final_mass_vs_sperhake2011"
+measure = "mean_after"
+series = "horizon_3"
+column = "M_irr"
+t_min = 100.0
+t_max = 180.0
+paper = "Sperhake et al. 2011, Table I: 1 minus the energy radiated"
+reference = 0.999461
+tolerance = 0.003
+tolerance_kind = "absolute"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 8: the shape to which a hole settles in the moving-puncture gauge, against Hannam et al. 2008 (arXiv:0804.0628): the areal radius of the
+# throat 1.31241 M within 1 %, the lapse on the horizon 0.376179 within 0.2 %, K there 0.066811/M within 1 %. Criteria and measure of check 7 of
+# verification/new-checks-0.16b. The comparison judged the run "high"; this is its run "low" (finest spacing M/21.3, about 6 min on an RTX 4090),
+# which met the same criteria: -0.202 %, +0.006 %, +0.019 %. Not repeated: the order between the runs.
+[[case]]
+name = "hole_shape"
+run_file = "verification/new-checks-0.16b/runs/trumpet_low.toml"
+gpu = true
+
+[[case.quantity]]
+name = "throat_vs_hannam2008"
+measure = "hole_throat"
+paper = "Hannam et al. 2008: the stationary 1+log slice"
+reference = 1.31241
+tolerance = 0.01
+
+[[case.quantity]]
+name = "lapse_vs_hannam2008"
+measure = "hole_lapse"
+paper = "Hannam et al. 2008: the stationary 1+log slice"
+reference = 0.376179
+tolerance = 0.002
+
+[[case.quantity]]
+name = "curvature_vs_hannam2008"
+measure = "hole_curvature"
+paper = "Hannam et al. 2008: the stationary 1+log slice"
+reference = 0.066811
+tolerance = 0.01
