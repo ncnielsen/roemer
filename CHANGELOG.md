@@ -12,7 +12,7 @@ All notable changes are recorded here. The format follows
 - **`roemer cce` finds worldtubes whose observers have names of their own.** It looked only for series called `cce_worldtube` or `cce_worldtube_N` and said of others that the file had no worldtube, although two worldtubes in one run must have names. It now goes by the
   recorded radius: a single worldtube is taken, `--radius` picks one of several, and the list names them all. In 0.17.0, give the name with `--series`. No value changes.
 - **`roemer check` and the log warn of boxes that cannot follow their stars.** With `[grid.chains]` or the observer `track`, Proca stars were accepted without a word, although their boxes stay where they are built and `track` writes no positions.
-- **`[checkpoint] keep_last` for a universe:** no checkpoint is kept any more, because none can be continued, and `roemer check` and the log say so. Before, the log promised that `roemer run --from` continues it, and that was refused.
+- **`[checkpoint] keep_last` for a universe:** `roemer check` and the log say that no run can continue the kept checkpoint. Before, the log's last line promised that `roemer run --from` does, and that was refused.
 
 ### Tests
 - The guide's examples are held more strictly to the program: every key stands in its own table with the right kind of value, a complete run file draws no warning, and every command and option exists.

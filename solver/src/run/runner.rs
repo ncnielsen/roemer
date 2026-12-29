@@ -1297,7 +1297,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 
 /// What is said of a run before its first step, in its log and by `roemer check`: spheres too near the coarsest level's
 /// face, where the shells of `constraints` lie, what a tabulated equation of state lacks, boxes that cannot follow their
-/// stars, and a last checkpoint that nothing could continue.
+/// stars, and a last checkpoint that no run can continue.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn notes_before(rf: &RunFile) -> Vec<String> {
     let mut all: Vec<String> = reach::too_near(rf).into_iter().map(|w| format!("warning: {w}")).collect();
@@ -1318,7 +1318,7 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
         all.push("warning: these stars cannot be followed: the boxes of [grid.chains] stay where they are built, also when a star moves out of them, and the observer track writes no positions".into());
     }
     if rf.evolution.keep_last_checkpoint && crate::spacetime::cosmology::run::is_cosmological(rf) {
-        all.push("warning: [checkpoint] keep_last: a universe cannot be continued from a kept checkpoint (roemer run --from) yet, so none is kept".into());
+        all.push("warning: [checkpoint] keep_last: the checkpoint is kept, but a universe cannot be continued from it (roemer run --from) yet".into());
     }
     all
 }
@@ -1503,7 +1503,7 @@ fields = ["abs_phi"]
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../benchmarks/runs/several_cards/universe_tiny.toml");
         let Ok(universe) = std::fs::read_to_string(root) else { return };
         assert!(!told(&universe).contains("keep_last"));
-        assert!(told(&format!("{universe}\n[checkpoint]\nkeep_last = true\n")).contains("none is kept"));
+        assert!(told(&format!("{universe}\n[checkpoint]\nkeep_last = true\n")).contains("cannot be continued from it"));
     }
 
     /// A puncture whose horizon does not fit (review 5.4: mass 100 in a box of half-width 8), or is larger than the
