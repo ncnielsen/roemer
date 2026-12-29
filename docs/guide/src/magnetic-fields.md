@@ -220,8 +220,8 @@ operation as on the processor (no fused multiply-add), so the output is computat
 curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
 edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
 processor between a download and an upload, as for the hydrodynamics. The card holds per point of the boxes about
-31 more doubles (the magnetic state, its Runge–Kutta states, the states before and after a step, the points'
-metric) and 35 shared by all boxes; `roemer check` adds them to its estimate.
+16 more doubles (the magnetic state, what a box keeps of its parent's, the points'
+metric) and 42 shared by all boxes, its Runge–Kutta states among them; `roemer check` adds them to its estimate.
 
 | Test | What it covers |
 |---|---|

@@ -358,8 +358,8 @@ pub(crate) fn fixed_bytes(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
     shared + boxes.iter().flatten().map(|b| b.fixed).sum::<u64>()
 }
 
-/// For tests: a budget with some boxes on the card and some in host memory (the largest such, scanning down from the
-/// need with every box on the card), and the least budget (every box in host memory).
+/// For tests: the least budget of a plan with some boxes on the card and some in host memory (the first such, scanning down from the
+/// need with every box on the card), so that the pool has no more than the plan says, and the least budget (every box in host memory).
 #[cfg(test)]
 pub(crate) fn test_budgets(boxes: &[Vec<BoxBytes>], shared: u64) -> (u64, u64) {
     use roemer_core::run::residency::{least_budget, plan};
@@ -368,5 +368,5 @@ pub(crate) fn test_budgets(boxes: &[Vec<BoxBytes>], shared: u64) -> (u64, u64) {
     let total = boxes.iter().flatten().count();
     let on = |b: u64| plan(boxes, shared, b).resident.iter().flatten().filter(|&&r| r).count();
     let mixed = (1..400u64).map(|k| full - (full - least) * k / 400).find(|&b| (1..total).contains(&on(b))).expect("no budget with some boxes on the card");
-    (least, mixed)
+    (least, plan(boxes, shared, mixed).device_bytes)
 }

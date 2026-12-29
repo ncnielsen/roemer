@@ -62,9 +62,9 @@ ram_expansion = true
 ```
 
 It does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
-set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the states before and
-after its step that its children read for their ghost cells, its flux registers and the cells' metric of its spacetime,
-for the whole run, although it needs them only while it and its children step. With the key these come from one pool
+set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the part of its
+parent's states before and after the parent's step that its ghost cells read, its flux registers and the cells' metric of its spacetime,
+for the whole run, although it needs them only while it, its parent and its children step. With the key these come from one pool
 shared by all boxes, so they exist once per level instead of once per box: that helps where a level has several boxes,
 for example one around each star.
 
@@ -74,8 +74,7 @@ boxes stay on the card, then the next coarser, and so on while the estimate fits
 less 1 GB); the coarse boxes, which step rarely, live in pinned host memory. Each time one of them is needed, it's
 copied onto the card:
 
-- for its own step, with its parent's states for its boundary points and ghost cells;
-- for each step of its children, which read its states before and after its step;
+- for its own step, with what it keeps of its parent for its boundary points and ghost cells, and with what its children keep of it, which this step writes;
 - for the restriction of each child into it, and the refluxing;
 - for its primitives at the end of its step.
 
@@ -88,13 +87,13 @@ run's identity, so you can resume a run with or without it.
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
-on the GPU about 12.90 GB of its memory at the start (12.16 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 28.97 GB after the stars' finest boxes merge into one of 169³ (about 29.40 GB at the merger itself, while
+on the GPU about 10.60 GB of its memory at the start (9.87 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 27.41 GB after the stars' finest boxes merge into one of 169³ (about 27.83 GB at the merger itself, while
 the old boxes still exist); 0.56 GB more with the failure ring kept once a horizon exists (...); at the start with
-RAM expansion: every box on the card, the work arrays pooled: about 11.84 GB of a budget of 24.04 GB (without RAM
-expansion 12.16 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
-about 23.79 GB of a budget of 24.04 GB (without RAM expansion 28.24 GB), pinned host memory 14.80 GB, streaming about
-1332.2 GB to the card and 1587.4 GB back per coarse step (...)
+RAM expansion: every box on the card, the work arrays pooled: about 9.55 GB of a budget of 24.04 GB (without RAM
+expansion 9.87 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–7 in host memory, level 8 on the card; the card
+about 23.60 GB of a budget of 24.04 GB (without RAM expansion 26.68 GB), pinned host memory 6.10 GB, streaming about
+319.8 GB to the card and 271.9 GB back per coarse step (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -114,10 +113,10 @@ diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
-| 24 GB (an RTX 4090 alone) and 20 GB | nothing | 0 | 0 |
-| 18 GB | levels 1–4 | 26.5 GB, 16.8 GB | 1.7 s, 3.6 s |
-| 16 GB | levels 1–6 | 112.9 GB, 71.4 GB | 7.4 s, 15 s |
-| 14.3 GB | levels 1–8 (every box) | 1005 GB, 1036 GB | 82 s, 170 s |
+| 24 GB (an RTX 4090 alone), 20 GB and 18 GB | nothing | 0 | 0 |
+| 16 GB | levels 1–4 | 14.0 GB, 12.0 GB | 1.0 s, 2.2 s |
+| 14 GB | levels 1–7 | 319.8 GB, 271.9 GB | 24 s, 49 s |
+| 12 GB | levels 1–8 (every box) | 991 GB, 770 GB | 70 s, 147 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
 the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which

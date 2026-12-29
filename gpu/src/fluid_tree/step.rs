@@ -97,6 +97,10 @@ impl GpuFluidTree {
         }
     }
 
+    fn children(&self, l: usize, i: usize) -> Vec<usize> {
+        self.boxes.get(l + 1).map_or(Vec::new(), |next| (0..next.len()).filter(|&c| next[c].parent == i).collect())
+    }
+
     fn is_parent(&self, l: usize, i: usize) -> bool {
         self.boxes.get(l + 1).is_some_and(|next| next.iter().any(|b| b.parent == i))
     }
@@ -106,25 +110,28 @@ impl GpuFluidTree {
         if self.tiers.is_none() {
             return self.lend_work(l, i);
         }
-        let (has_kids, pi) = (self.is_parent(l, i), self.boxes[l][i].parent);
+        let kids = self.children(l, i);
         // the box's own step: its state (read and changed), the cells' metric (computed from the spacetime unless
-        // Cowling), its time history, the registers over its parent's step; with children its states before and
-        // after the step and its own registers (written); its parent's states before and after its step (and
-        // optical depths) for the band and ghost cells
+        // Cowling), what it keeps of its parent, the registers over its parent's step; with children its own registers
+        // and what they keep of it (written); its parent's optical depths for the ghost cells
         let metric = if self.cowling { Read } else { Write };
         let mut own: Vec<(usize, Access)> = OWN_STEP.iter().map(|&k| (k, ReadWrite)).collect();
         own.extend([(MET, metric), (VM, metric), (ZOLDER, Read)]);
+        if l > 0 {
+            own.extend(WINDOWS.iter().map(|&k| (k, Read)));
+        }
         if self.boxes[l][i].up_on {
             own.extend(UP_REGS.iter().map(|&k| (k, ReadWrite)));
         }
-        if has_kids {
-            own.extend(WINDOWS.iter().chain(&OWN_REGS).map(|&k| (k, Write)));
+        if !kids.is_empty() {
+            own.extend(OWN_REGS.iter().map(|&k| (k, Write)));
         }
         self.bring(l, i, &own)?;
+        for c in kids {
+            self.bring(l + 1, c, &WINDOWS.map(|k| (k, Write)))?;
+        }
         if l > 0 {
-            let mut parent: Vec<(usize, Access)> = WINDOWS.iter().map(|&k| (k, Read)).collect();
-            parent.push((TAU, Read));
-            self.bring(l - 1, pi, &parent)?;
+            self.bring(l - 1, self.boxes[l][i].parent, &[(TAU, Read)])?;
         }
         self.lend_work(l, i)
     }
@@ -137,6 +144,9 @@ impl GpuFluidTree {
         }
         if l > 0 {
             self.release(l - 1, self.boxes[l][i].parent)?;
+        }
+        for c in self.children(l, i) {
+            self.release(l + 1, c)?;
         }
         if !self.cowling && !self.is_parent(l, i) {
             // the evolving spacetime's cell metric ends with the step (not written to the host)
@@ -186,51 +196,47 @@ impl GpuFluidTree {
     }
 
     fn hold_radiation(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let s = self.stream();
-        let b = &mut self.boxes[l][i];
-        let cells = b.cells();
-        s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_old, 15 * cells)?).map_err(err)
+        self.leave_to_children(l, i, &HELD_RADIATION)
     }
 
-    /// The box's values before its step, for its children.
+    /// The box's values before its step, for its children. In the last step that it takes in a coarse step, its spacetime also goes whole into the
+    /// computer's memory ([`FBox::before`]).
     fn hold(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let s = self.stream();
+        self.leave_to_children(l, i, &HELD)?;
+        let gpu = Gpu { ctx: self.gpu.ctx.clone(), stream: self.stream() };
         let b = &mut self.boxes[l][i];
-        let cells = b.cells();
-        if let Some(sp) = b.space.as_mut() {
-            let len = sp.z.u.len();
-            s.memcpy_dtod(&sp.z.u, ensure(&s, &mut sp.old, len)?).map_err(err)?;
-        }
-        s.memcpy_dtod(&b.u, ensure(&s, &mut b.u_old, 5 * cells)?).map_err(err)?;
-        if let Some(mb) = b.mag.as_mut() {
-            let len = mb.mag.len();
-            s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_old, len)?).map_err(err)?;
-        }
-        if self.tab {
-            s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_old, cells)?).map_err(err)?;
+        b.held += 1;
+        if b.space.is_some() && b.held == 1 << l {
+            b.room_before(&gpu)?;
+            gpu.stream.memcpy_dtoh(&b.space.as_ref().unwrap().z.u, b.before.as_mut()).map_err(err)?;
+            b.before_on = true;
         }
         Ok(())
     }
 
     /// The box's values after its step, for its children.
     fn keep(&mut self, l: usize, i: usize) -> Result<(), String> {
+        self.leave_to_children(l, i, &KEPT)
+    }
+
+    /// Each child gets, of the box's values in the first slot of each pair, the cube it reads ([`Cut`]) into its second.
+    fn leave_to_children(&mut self, l: usize, i: usize, parts: &[(usize, usize)]) -> Result<(), String> {
+        let there = |k: usize| match k {
+            ZU => !self.cowling,
+            MAG => self.k.mhd.is_some(),
+            DYE => self.tab,
+            RAD => self.m1.is_some(),
+            _ => true,
+        };
+        let parts: Vec<_> = parts.iter().filter(|p| there(p.0)).collect();
         let s = self.stream();
-        let b = &mut self.boxes[l][i];
-        if let Some(sp) = b.space.as_mut() {
-            let len = sp.z.u.len();
-            s.memcpy_dtod(&sp.z.u, ensure(&s, &mut sp.new, len)?).map_err(err)?;
-        }
-        let cells = b.cells();
-        s.memcpy_dtod(&b.u, ensure(&s, &mut b.u_new, 5 * cells)?).map_err(err)?;
-        if let Some(mb) = b.mag.as_mut() {
-            let len = mb.mag.len();
-            s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_new, len)?).map_err(err)?;
-        }
-        if self.tab {
-            s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_new, cells)?).map_err(err)?;
-        }
-        if self.m1.is_some() {
-            s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_new, 15 * cells)?).map_err(err)?;
+        let (up, down) = self.boxes.split_at_mut(l + 1);
+        let b = &up[l][i];
+        for c in down.first_mut().into_iter().flatten().filter(|c| c.parent == i) {
+            for &&(from, to) in &parts {
+                let cube = c.cut.of_slot(from, b.n);
+                take_cut(&s, &self.k.cut, c.field(to), b.field_ref(from), cube)?;
+            }
         }
         Ok(())
     }
@@ -241,14 +247,14 @@ impl GpuFluidTree {
             return Ok(());
         }
         let i = self.boxes[l][c].parent;
-        // the restriction and refluxing: the parent's state changed, its state before the step and its
-        // registers read; the child's state and registers read, its time history written
+        // the restriction and refluxing: the parent's state changed, its registers read; the child's state and registers
+        // read, and what it has of the parent before the step, which becomes its time history
         let mut parent: Vec<(usize, Access)> = RESTRICTED.iter().map(|&k| (k, ReadWrite)).collect();
-        parent.extend([(CHI, ReadWrite), (ZOLD, Read)]);
+        parent.push((CHI, ReadWrite));
         parent.extend(OWN_REGS.iter().map(|&k| (k, Read)));
         self.bring(l - 1, i, &parent)?;
         let mut child: Vec<(usize, Access)> = RESTRICTED.iter().chain(&[CHI]).chain(&UP_REGS).map(|&k| (k, Read)).collect();
-        child.push((ZOLDER, Write));
+        child.extend([(ZOLD, Read), (ZOLDER, Write)]);
         self.bring(l, c, &child)?;
         Ok(())
     }
@@ -263,9 +269,8 @@ impl GpuFluidTree {
     /// The parent's spacetime before its step, for the band one step later.
     fn hand(&mut self, l: usize, c: usize) -> Result<(), String> {
         let s = self.stream();
-        let (p, ch) = Self::pair(&mut self.boxes, l, c);
-        if let (Some(ps), Some(cs)) = (p.space.as_ref(), ch.space.as_mut()) {
-            s.memcpy_dtod(ps.old.as_ref().unwrap(), cs.older.as_mut().unwrap()).map_err(err)?;
+        if let Some(cs) = self.boxes[l][c].space.as_mut() {
+            s.memcpy_dtod(cs.old.as_ref().unwrap(), cs.older.as_mut().unwrap()).map_err(err)?;
             cs.has_older = true;
         }
         Ok(())
@@ -351,6 +356,7 @@ impl GpuFluidTree {
             return Ok(());
         }
         self.discard(l, c, &UP_REGS)?;
+        self.discard(l, c, &WINDOWS)?;
         self.release(l, c)?;
         self.release(l - 1, self.boxes[l][c].parent)
     }
@@ -371,7 +377,7 @@ impl GpuFluidTree {
         if self.tiers.is_none() || !self.is_parent(l, i) {
             return Ok(());
         }
-        let mut ks: Vec<usize> = WINDOWS.iter().chain(&OWN_REGS).copied().collect();
+        let mut ks = OWN_REGS.to_vec();
         if !self.cowling {
             ks.extend([MET, VM]);
         }

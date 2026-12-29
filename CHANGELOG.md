@@ -14,6 +14,8 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name. They also refuse each other if the kernels of the run would differ.
+- **Stars on refinement levels need less memory on one card.** A box keeps only the part of its parent's states that its edge reads, not the whole of them. `roemer check` tells the new need. The values stay the same, and so do the checkpoints: a run can go on from one written before.
+  The state that a moving box may read at its new place waits in the computer's main memory, 176 bytes for each point of a box that has finer boxes in it.
 - Stars on cards of different speeds: a faster card gets a larger part of each box, where that leaves the busiest card at least 10 % less to do. The values stay the same.
 
 ### Breaking

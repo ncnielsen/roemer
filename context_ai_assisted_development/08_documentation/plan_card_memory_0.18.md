@@ -132,3 +132,20 @@ Each step is committed alone and must meet all of these. A miss is reported and 
 - **K8,** `roemer check` tells the new need.
 
 For C there is one more thing to show, by reading: nothing changes the values between the copy at the start of a stage and the sum at its end.
+
+## 8. Results
+
+In emulation, on the processor, unless it says otherwise. "Before" is the program of commit acc67858.
+
+### Step A, the part of the parent that is read
+
+- **K1, met** in what was run: seven cases of `star_memory.py` (a star; with a field; leakage; transport; a fixed spacetime; one grid; every box in main memory), 0 values differ from the program before. The comparisons with the processor pass for refluxing with and without Y_e, leakage, transport, the field with a table, the schemes, excision, boxes that follow a star and merge, and all physics together with RAM expansion.
+- **K2, met:** `a_star_goes_on_from_its_downloaded_state` (new; the boxes move after it goes on), a branch from a checkpoint, and the run file that is stopped and resumed with RAM expansion.
+- **K3, met to the byte:** 210 242 776 bytes given out at the start and 227 821 652 after the merger, the formula's figure and 900 and 812 bytes of small buffers. The formula gives 9.87 and 16.83 GB, and 17.42 and 32.38 GB, as calculated.
+- **K4, met at the second attempt.** The first formula for a plan with boxes in main memory took too much for the one box that is brought: a plan with every box there asked for more than one with every box on the card, and `fluid_memory_is_the_allocations` failed. The formula now takes the largest need of one operation, over all boxes.
+  The least budget: 5.75 GB (before 7.32) and 11.78 GB (14.23) for the frontier run, 6.37 (10.47) and 19.91 (22.53) for the merger n96s. The peak is 194.0 MB, the plan with the table 194.2 MB; no buffer goes beyond the limit.
+  The test had taken the budget as the largest with some boxes in main memory, and the pool may fill a budget with more than the plan needs; it now takes the plan's own figure.
+- **K5, met:** `work_arrays_go_from_box_to_box`.
+- **K6, met by reading:** no existing kernel text is changed; the new kernel is in a file of its own that only stars on refinement levels on one card include.
+- **K7, open:** the real cards.
+- **K8, met:** `roemer check` uses the same formula.
