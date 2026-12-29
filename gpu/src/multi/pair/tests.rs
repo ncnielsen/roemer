@@ -8,6 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 
+mod stars;
 mod universe;
 
 const CARDS: &str = "ROEMER_TEST_SECOND_CARDS";
@@ -79,6 +80,12 @@ pub(in crate::multi) fn share(k: usize) -> (usize, Option<TcpStream>) {
         Some(s) if k > s.cards => (k - s.cards, Some(s.call())),
         _ => (k, None),
     })
+}
+
+/// The link over `socket` of a computer with this card, the greeting done.
+pub(in crate::multi) fn greeted(socket: TcpStream, card: &Gpu) -> Result<Link, String> {
+    let link = Link::new(socket, card.ctx.clone(), Patience::default())?;
+    greet(&link).map(|_| link)
 }
 
 /// Run `f` with the last `cards` cards of every [`super::super::BlockedTree`] on a second process; not if there are fewer.
@@ -223,9 +230,14 @@ fn callers_that_do_not_belong_are_refused() {
     }
     let own = env!("CARGO_PKG_VERSION");
     // (another text of the periodic box's kernels alone)
-    let mut others = sources();
-    others[PERIODIC] += "// (one line more)\n";
-    for (version, kernels, says) in [("0.1.0", all_kernels(), "has Roemer 0.1.0"), (own, all_kernels() ^ 1, "different kernels"), (own, kernels_in(&others), "different kernels")] {
+    let others = |k: usize| {
+        let mut texts = texts();
+        texts[k] += "// (one line more)\n";
+        kernels_in(&texts)
+    };
+    // (and another of a star's spacetime, and of its fluid with a field and neutrinos)
+    let [periodic, spacetime, fluid] = [4, 8, 15].map(others);
+    for (version, kernels, says) in [("0.1.0", all_kernels(), "has Roemer 0.1.0"), (own, all_kernels() ^ 1, "different kernels"), (own, periodic, "different kernels"), (own, spacetime, "different kernels"), (own, fluid, "different kernels")] {
         let here = assistant("127.0.0.1");
         let to = here.address().unwrap();
         let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));

@@ -33,6 +33,25 @@ pub(super) struct Upward {
     pub sums: Vec<Copy>,
 }
 
+/// How a level's boxes are shared: the first of these that fits the cards is taken ([`StarPlan::shared`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shared {
+    /// [`StarPlan::new`].
+    BySpeed,
+    /// [`StarPlan::even`]: equal blocks, of which a faster card may have more.
+    EqualBlocks,
+    /// The same as if the cards were alike.
+    Alike,
+}
+
+impl Shared {
+    pub const ALL: [Shared; 3] = [Shared::BySpeed, Shared::EqualBlocks, Shared::Alike];
+}
+
+/// How much less the card that takes longest must have to do for cuts by the cards' speeds: measured speeds of like cards differ by a few
+/// per cent.
+const WORTH: f64 = 0.1;
+
 /// The cells between the points of `b`.
 pub(super) fn cells(b: &Brick) -> Brick {
     Brick { lo: b.lo, hi: b.hi.map(|v| v - 1) }
@@ -53,9 +72,9 @@ impl Matter {
     }
 }
 
-/// The first points of `k` pieces of an axis, at even points, so that the piece with most of the `work` of the planes has as little as
-/// possible.
-fn evenly(work: &[f64], k: usize) -> Vec<usize> {
+/// The first points of the pieces of an axis, at even points, so that the piece that takes longest with its share of the `work` of the
+/// planes, at its one of the `speeds`, takes as short as possible.
+fn evenly(work: &[f64], speeds: &[f64]) -> Vec<usize> {
     let n = work.len();
     let mut before = vec![0.0; n + 1];
     (0..n).for_each(|i| before[i + 1] = before[i] + work[i]);
@@ -63,10 +82,10 @@ fn evenly(work: &[f64], k: usize) -> Vec<usize> {
     let mut best = vec![(f64::INFINITY, 0); n + 1];
     best[0].0 = 0.0;
     let mut starts = Vec::new();
-    for _ in 0..k {
+    for speed in speeds {
         let next: Vec<(f64, usize)> = (0..=n)
             .map(|end| {
-                let from = (0..(end + 1).saturating_sub(MIN_POINTS)).step_by(2).map(|s| (best[s].0.max(before[end] - before[s]), s));
+                let from = (0..(end + 1).saturating_sub(MIN_POINTS)).step_by(2).map(|s| (best[s].0.max((before[end] - before[s]) / speed), s));
                 from.fold((f64::INFINITY, 0), |a, b| if b.0 < a.0 { b } else { a })
             })
             .collect();
@@ -84,8 +103,8 @@ fn evenly(work: &[f64], k: usize) -> Vec<usize> {
 impl StarPlan {
     /// [`StarPlan::new`] with shares that follow the matter: every axis cut so that no piece has much more work than another, and the
     /// blocks shared by their work; the even shares where these are no better for the busiest card.
-    pub fn following(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64], matter: &Matter) -> Self {
-        let plan = Self::new(boxes, above, options, speeds);
+    pub fn following(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64], how: Shared, matter: &Matter) -> Self {
+        let plan = Self::shared(boxes, above, options, speeds, how);
         if matter.extra <= 0.0 {
             return plan;
         }
@@ -98,7 +117,7 @@ impl StarPlan {
                     (p.lo[a], p.hi[a]) = (i, i + 1);
                     matter.work(bx, b.n - 1, &p)
                 };
-                evenly(&(0..b.n).map(plane).collect::<Vec<f64>>(), starts[a].len() - 1)
+                evenly(&(0..b.n).map(plane).collect::<Vec<f64>>(), &vec![1.0; starts[a].len() - 1])
             };
             Cuts::at([along(0), along(1), starts[2].clone()])
         }).collect();
@@ -113,9 +132,35 @@ impl StarPlan {
         if busiest(&followed) < busiest(&plan) { followed } else { plan }
     }
 
+    pub fn shared(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64], how: Shared) -> Self {
+        match how {
+            Shared::BySpeed => Self::new(boxes, above, options, speeds),
+            Shared::EqualBlocks => Self::even(boxes, above, options, speeds),
+            Shared::Alike => Self::even(boxes, above, options, &vec![1.0; speeds.len()]),
+        }
+    }
+
+    /// [`StarPlan::even`]; or, without `options.block_points` and if the card that takes longest then has at least [`WORTH`] less to do,
+    /// slabs along x, one per card and as thick as it is fast.
+    pub fn new(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64]) -> Self {
+        let even = Self::even(boxes, above, options, speeds);
+        let boxes = &even.points.boxes;
+        if options.block_points.is_some() || boxes.iter().any(|b| speeds.len() > Cuts::most(b.n)) {
+            return even;
+        }
+        let cuts = boxes.iter().map(|b| Cuts::at([evenly(&vec![1.0; b.n], speeds), vec![0, b.n], vec![0, b.n]])).collect();
+        let slabs = LevelPlan::on_cards(boxes.clone(), cuts, |own| (0..own.len()).map(|i| i % speeds.len()).collect());
+        let longest = |p: &LevelPlan| {
+            let mut points = vec![0; speeds.len()];
+            p.spots.iter().for_each(|s| points[s.card] += s.own.points());
+            points.iter().zip(speeds).map(|(n, s)| *n as f64 / s).fold(0.0, f64::max)
+        };
+        if longest(&slabs) <= (1.0 - WORTH) * longest(&even.points) { Self::with_halo(slabs, above) } else { even }
+    }
+
     /// `boxes` with `above` layers of halo points above a block, cut into about `options.block_points` per side or, without them,
     /// into one block per card with the least surface.
-    pub fn new(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64]) -> Self {
+    pub fn even(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64]) -> Self {
         let pieces = |n: usize| {
             let most = Cuts::most(n);
             let [x, y] = match options.block_points {
@@ -138,7 +183,7 @@ impl StarPlan {
         Self::with_halo(LevelPlan::cut(boxes, cuts, options.assign, speeds), above)
     }
 
-    fn with_halo(mut points: LevelPlan, above: usize) -> Self {
+    pub fn with_halo(mut points: LevelPlan, above: usize) -> Self {
         for s in &mut points.spots {
             s.stored = Brick { lo: s.own.lo.map(|v| v.saturating_sub(HALO)), hi: s.own.hi.map(|v| (v + above).min(points.boxes[s.bx].n)) };
         }

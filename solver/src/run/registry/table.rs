@@ -173,7 +173,7 @@ const GPUS: KeySpec = k("gpus", IntegerOrIntegers, "how many cards, \"all\" of t
 const BLOCK_POINTS: KeySpec =
     k("block_points", Integer, "about how many points per side a block of a box has on several cards").or_computed("chosen for the cards").from(MIN_BLOCK_POINTS as f64).needs(ON_A_GPU_EVEN_DEFAULT);
 const COMPUTERS: KeySpec =
-    k("computers", Texts, "black holes, Maxwell fields and cosmological runs: another computer whose cards take part, as [\"192.168.1.2:4040\"], where `roemer assist` listens").needs(ON_A_GPU_EVEN_DEFAULT);
+    k("computers", Texts, "black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as [\"192.168.1.2:4040\"], where `roemer assist` listens").needs(ON_A_GPU_EVEN_DEFAULT);
 const MACHINE: KeySpec = k("machine", Table, "numbers of the cards and connections given in place of measured ones").keys(MACHINE_TABLES).needs(ON_A_GPU_EVEN_DEFAULT);
 const MACHINE_FILE: KeySpec = k("machine_file", File, "... or a file with those tables")
     .needs(&[need(When::Is("device.kind", &["gpu"]), "needs kind = \"gpu\""), need(When::Absent("device.machine"), "and the table [device.machine] both give the cards' numbers: leave one out")]);

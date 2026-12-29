@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 /// The version of what the two computers say to each other: raise it with every change of the header below or of what is in a message
 /// (`pair`: the greeting, the invitation, the orders; `measure`: the numbers). Every message begins with it and it is checked before
 /// anything else, so that each side refuses another build by name. 2: the greeting's answer says what memory is free. 3: the invitation
-/// says what the run evolves, and a periodic box has a step of its own.
-pub(super) const WIRE: u16 = 3;
+/// says what the run evolves, and a periodic box has a step of its own. 4: stars, and in every invitation what the run's kernels are.
+pub(super) const WIRE: u16 = 4;
 /// Values in one message at most: 4 MB.
 pub(super) const SLICE: usize = 1 << 19;
 /// Long transfers wait for the other side after this many slices, so that neither piles them up in memory.
@@ -97,6 +97,10 @@ pub(super) enum What {
     Shift,
     /// The timing of the cable.
     Timing,
+    /// What the cards of a star report of a step.
+    Report,
+    /// The table of an equation of state.
+    Table,
 }
 
 impl Tag {
@@ -126,6 +130,8 @@ impl fmt::Display for Tag {
             What::Weights => write!(f, "the outer boundary's weights"),
             What::Shift => write!(f, "the shift near the punctures"),
             What::Timing => write!(f, "the timing of the cable"),
+            What::Report => write!(f, "what the cards report of level {level}"),
+            What::Table => write!(f, "the table of the equation of state"),
         }
     }
 }
@@ -549,15 +555,35 @@ impl Link {
         self.in_windows(from.len(), |r| self.send_slice(tag, stream, from, r), || self.expect(Kind::Taken, tag, false).map(|_| ()))
     }
 
-    /// The same from ordinary memory.
+    fn send_part(&self, tag: Tag, from: &[f64]) -> Result<(), String> {
+        let mut b = self.shared.pool.take()?;
+        b.values()?[..from.len()].copy_from_slice(from);
+        self.put(Kind::Values, tag, Load::Values(b, from.len()))
+    }
+
+    /// Send these values, few enough to wait in memory. Returns at once, so that both sides may do it at the same time.
+    pub fn say_values(&self, tag: Tag, from: &[f64]) -> Result<(), String> {
+        slices(from.len()).try_for_each(|r| self.send_part(tag, &from[r]))
+    }
+
+    /// The `len` values of the other side's [`Link::say_values`].
+    pub fn hear_values(&self, tag: Tag, len: usize) -> Result<Vec<f64>, String> {
+        let mut v = Vec::with_capacity(len);
+        slices(len).try_for_each(|r| self.take_part(tag, r.len(), &mut v))?;
+        Ok(v)
+    }
+
+    /// The next slice behind `v`.
+    fn take_part(&self, tag: Tag, n: usize, v: &mut Vec<f64>) -> Result<(), String> {
+        let mut b = self.slice(tag, n)?;
+        v.extend_from_slice(&b.values()?[..n]);
+        self.shared.pool.give_back(b);
+        Ok(())
+    }
+
+    /// [`Link::give`] from ordinary memory.
     pub fn give_values(&self, tag: Tag, from: &[f64]) -> Result<(), String> {
-        let send = |r: Range<usize>| {
-            let mut b = self.shared.pool.take()?;
-            let n = r.len();
-            b.values()?[..n].copy_from_slice(&from[r]);
-            self.put(Kind::Values, tag, Load::Values(b, n))
-        };
-        self.in_windows(from.len(), send, || self.expect(Kind::Taken, tag, false).map(|_| ()))
+        self.in_windows(from.len(), |r| self.send_part(tag, &from[r]), || self.expect(Kind::Taken, tag, false).map(|_| ()))
     }
 
     /// The receiving side of [`Link::give`], into a card's memory.
@@ -568,13 +594,7 @@ impl Link {
     /// The same into ordinary memory.
     pub fn take_values(&self, tag: Tag, len: usize) -> Result<Vec<f64>, String> {
         let mut v = Vec::with_capacity(len);
-        let take = |r: Range<usize>| {
-            let mut b = self.slice(tag, r.len())?;
-            v.extend_from_slice(&b.values()?[..r.len()]);
-            self.shared.pool.give_back(b);
-            Ok(())
-        };
-        self.in_windows(len, take, || self.put(Kind::Taken, tag, Load::Bytes(Vec::new())))?;
+        self.in_windows(len, |r| self.take_part(tag, r.len(), &mut v), || self.put(Kind::Taken, tag, Load::Bytes(Vec::new())))?;
         Ok(v)
     }
 

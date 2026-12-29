@@ -15,6 +15,7 @@ use roemer_core::hydro::fluid_options::FluidOptions;
 use roemer_core::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use roemer_core::hydro::fluid_tree::stars::MovingStar;
 use roemer_core::mesh::refinement_tree::FollowTarget;
+use roemer_core::run::residency::FluidPhysics;
 use roemer_core::run::runner::RefinedFluidStepper;
 use roemer_core::hydro::m1::{ClosureKind, Initial, M1};
 use roemer_core::hydro::mhd::{MhdParams, OuterPotential};
@@ -809,7 +810,7 @@ fn memory_is_as_estimated(sizes: &[Option<usize>], cards: std::ops::RangeInclusi
         for &points in sizes {
             for k in cards.clone() {
                 let options = about(points, 0);
-                let estimate = bytes(&levels, run, &options, &vec![1.0; k]).unwrap().1;
+                let estimate = shares(&levels, run, &options, &Machine::of_saved(Z4C_FIELDS, k)).unwrap().cards;
                 assert!((0..k).all(|c| card_bytes(c).0 == 0), "something is left on the cards");
                 let mut b = BlockedFluidTree::on(ft, open(k).unwrap(), options, LeftOut::Nothing).unwrap();
                 b.step(0.1).unwrap();
@@ -1313,3 +1314,191 @@ mod work;
 
 mod before_a_merge;
 mod cost;
+
+// ---- section 19: two computers ----
+
+/// T2-a, a part: every kind of physics on 1 + 1 cards, or on three with small blocks.
+pub(in crate::multi) fn on_two_computers(k: usize) {
+    let warm = M1 { initial: Initial::Equilibrium, ..Default::default() };
+    let best = scheme(Reconstruction::WenoZ, Riemann::Hllc, true);
+    let (options, how) = if k == 2 { (about(None, 0), "the chosen cuts") } else { (about(Some(8), 2), "blocks of about 8, scattered") };
+    let some: [fn() -> Case; 3] = [|| two_boxes(2), magnetised_electrons, radiating_boxes_that_merge];
+    if k > 2 {
+        some.iter().for_each(|c| c().matches(k, options, how));
+        return;
+    }
+    for c in [boosted(best, true, 2), two_boxes(2), crossing(true), with_table(Prolongation::Mc), magnetised_star(2), leaking(two_hot_boxes(), false, 2, 2), radiating(two_hot_boxes(), false, warm, 2), boxes_that_merge()] {
+        c.matches(k, options, how);
+    }
+}
+
+/// T2-a, whole.
+pub(in crate::multi) fn whole_matrix() {
+    before_a_merge::everything();
+}
+
+/// T2-i.
+pub(in crate::multi) fn failures() {
+    a_failed_recovery_is_named_as_on_one_card();
+    a_failure_in_the_first_box_is_named_before_an_earlier_one_in_its_sibling();
+    a_magnetised_failure_is_named_as_on_one_card();
+    the_failure_ring_is_as_on_one_card();
+}
+
+/// T2-b (2) and (3), and T2-c: each of these must change values.
+pub(in crate::multi) fn mistakes_on_two_computers() {
+    let noticed = |c: Case, all: &[LeftOut]| {
+        for &left_out in all {
+            let Some(found) = c.compared(2, about(None, 0), left_out) else { return };
+            println!("{} on two computers, {left_out:?}: {} values differ, {:?}", c.name, found.values, found.stopped);
+            assert!(found.values > 0 || found.stopped.is_some(), "{left_out:?} is not noticed");
+        }
+    };
+    noticed(crossing(true), &[LeftOut::FaceSums, LeftOut::Told(Number::Gamma)]);
+    if EMULATED {
+        noticed(two_boxes(2), &[LeftOut::PackEvent, LeftOut::Arrival]);
+    }
+    noticed(magnetised_star(2), &[LeftOut::Told(Number::Xi)]);
+    noticed(leaking(two_hot_boxes(), false, 2, 2), &[LeftOut::Told(Number::Rates)]);
+    // (a sphere that both computers have half of)
+    let excised = Case::new("excised star", 0.1, 1, || {
+        let mut f = still_tree();
+        f.set_excision(2.0, 2.0, CENTRE);
+        f
+    });
+    assert!(excised.after[0].excised());
+    noticed(excised, &[LeftOut::Told(Number::Excision)]);
+}
+
+/// A star of the kinds whose memory and traffic are counted, and what `roemer check` knows of it.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub(in crate::multi) fn known(ft: &FluidTree) -> (Vec<Vec<BoxAt>>, Physics) {
+    let f = &ft.fluids[0][0];
+    let run = Physics { ghost: f.ghost(), table: crate::eos::table_of(&f.eos).map(<[f64]>::len), fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
+    (ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect(), run)
+}
+
+impl BlockedFluidTree {
+    /// What `roemer check` says of this run of `ft`.
+    #[cfg(all(feature = "emulate", not(feature = "hip")))]
+    pub(in crate::multi) fn estimate(&self, ft: &FluidTree) -> Shares {
+        let (levels, run) = known(ft);
+        shares(&levels, run, &self.options, self.planned_with()).unwrap()
+    }
+
+    /// Bytes both ways, in a step of two cards on two computers, of the order and of what the cards report.
+    #[cfg(all(feature = "emulate", not(feature = "hip")))]
+    pub(in crate::multi) fn report_bytes(&self) -> usize {
+        let (header, message) = (32, |values: usize| 8 * values + 32 * values.div_ceil(super::super::link::SLICE));
+        let mut all = header + 16 + 2 * header;
+        for (l, level) in self.levels.iter().enumerate() {
+            let flags = FLAGS * RECOVERIES * level.plan.points.boxes.len();
+            let closings = if l + 1 < self.levels.len() { 2 } else { 1 };
+            let outer = if l == 0 { STATES * self.outer_at[1].len() } else { 0 };
+            // (with a magnetic field no rows)
+            assert!(self.problem.field.is_some());
+            all += (1 << l) * (message(flags) * (2 * closings - 1) + message(flags + outer));
+        }
+        if self.problem.m1.is_some() {
+            all += message(RADIATION * self.outer_at[1].len());
+        }
+        all + message(2)
+    }
+}
+
+/// The numbers of a star, without a table.
+pub(in crate::multi) fn one_star_problem() -> Problem {
+    Problem::of(&still_tree())
+}
+
+/// The states of [`memory_is_as_estimated`].
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub(in crate::multi) fn of_every_physics() -> Vec<(&'static str, FluidTree)> {
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    let boxes = [vec![(33, 1.0, CENTRE)], vec![(25, 0.5, [-6.0, 0.0, 0.0]), (17, 0.5, [6.0, 1.0, 0.0])]];
+    let wide = gamma2().with_scheme(scheme(Reconstruction::WenoZ, Riemann::Hllc, true));
+    let plain = |fixed: bool, options: FluidOptions| {
+        let mut t = tree(&boxes, |x| tov.at(x).0);
+        t.levels[0][0].grid.set_radpower(Some(1.0));
+        FluidTree::new(t, options, |x| tov.at(x).1, Z4cParams::default(), 0.1, fixed).unwrap()
+    };
+    vec![("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)()), ("leakage", hot_leaking_star(&two_hot_boxes(), false, few_sweeps())), ("magnetised, M1", hot_magnetised(true))]
+}
+
+/// A star in one box of `n` points per side, with MC.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub(in crate::multi) fn one_star(n: usize) -> FluidTree {
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    FluidTree::new(tree(&[vec![(n, 24.0 / (n - 1) as f64, CENTRE)]], |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
+}
+
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub(in crate::multi) fn in_blocks(ft: &FluidTree, k: usize) -> BlockedFluidTree {
+    BlockedFluidTree::on(ft, open(k).unwrap(), about(None, 0), LeftOut::Nothing).unwrap()
+}
+
+/// Every number of the matter arrives as it was sent.
+#[test]
+fn a_problem_arrives_as_it_was_sent() {
+    for ft in [still_tree(), (magnetised_star(0).start)(), hot_magnetised(true), hot_leaking_star(&two_hot_boxes(), false, few_sweeps())] {
+        let (sent, mut w) = (Problem::of(&ft), pair::Writer::default());
+        sent.write(&mut w);
+        let bytes = w.bytes();
+        let arrived = Problem::read(&mut pair::Reader::new(&bytes), sent.equations).unwrap();
+        assert_eq!(arrived, sent);
+        assert!(Problem::read(&mut pair::Reader::new(&bytes[..bytes.len() - 8]), sent.equations).is_err());
+    }
+}
+
+/// T2-l: cuts by the cards' speeds only where they are worth it and fit.
+#[test]
+fn faster_cards_get_more_of_a_star() {
+    let same = |a: &StarPlan, b: &StarPlan| a.spots() == b.spots();
+    let (new, even) = (|n: usize, s: &[f64]| StarPlan::new(vec![one_box(n)], 3, &Options::default(), s), |n: usize, s: &[f64]| StarPlan::even(vec![one_box(n)], 3, &Options::default(), s));
+    for n in [97, 129, 193] {
+        for k in 1..=8 {
+            for speeds in [vec![1.0; k], (0..k).map(|c| 1.0 - 0.05 * (c % 2) as f64).collect::<Vec<f64>>()] {
+                assert!(same(&new(n, &speeds), &even(n, &speeds)), "{n}, {speeds:?}");
+            }
+        }
+    }
+    for speeds in [[2.0, 1.0], [1.0, 2.0]] {
+        let p = new(129, &speeds);
+        p.check().unwrap();
+        let longest = p.spots().iter().map(|s| s.own.points() as f64 / speeds[s.card]).fold(0.0, f64::max);
+        println!("T2-l speeds {speeds:?}: {:?}, {:.3} of the ideal", p.spots().iter().map(|s| s.own.size()[0]).collect::<Vec<_>>(), longest / (129f64.powi(3) / 3.0));
+        assert!(longest <= 1.05 * 129f64.powi(3) / 3.0);
+    }
+    // where the larger share does not fit, the even one is taken
+    let (levels, run) = (vec![vec![one_box(129)]], Physics { ghost: 2, table: None, fixed: false, field: false, leakage: false, m1: false, reflux: true, newrad: false });
+    let of = |free: f64| {
+        let mut m = Machine::of_speeds(&[2.0, 1.0]);
+        m.cards.iter_mut().for_each(|c| c.values[0].value = free);
+        shares(&levels, run, &Options::default(), &m).unwrap().cards
+    };
+    let (by_speed, alike) = (of(1000.0), shares(&levels, run, &Options::default(), &Machine::of_speeds(&[1.0; 2])).unwrap().cards);
+    let least = *alike.iter().max().unwrap();
+    println!("T2-l by speed {by_speed:?} bytes, alike {alike:?}");
+    assert!(by_speed[0] > least && by_speed[1] > 0);
+    assert_eq!(of(1.02 * least as f64 / 0.97 / 1e9), alike);
+}
+
+/// The same with unequal cards, given: 0 values differ, and the faster one has the larger block.
+pub(in crate::multi) fn on_unequal_cards() {
+    let c = two_boxes(2);
+    let mut state = (c.start)();
+    let mut set = Machine::of_saved(Z4C_FIELDS, 2).as_set();
+    set.cards[1].values[2] = set.cards[0].values[2].map(|v| 2.0 * v);
+    let (own, socket) = pair::tests::share(2);
+    let cards: Vec<Gpu> = open(own).unwrap();
+    let link = socket.map(|s| pair::tests::greeted(s, &cards[0]).unwrap());
+    let mut b = BlockedFluidTree::with_shares(&state, cards, Options::default(), Some(Layer::new("the test", set)), link, LeftOut::Nothing, MATTER).unwrap();
+    let points: Vec<usize> = b.levels[0].plan.spots().iter().map(|s| s.own.points()).collect();
+    println!("T2-l two unequal computers: blocks of {points:?} points on level 1");
+    assert!(points[0] > points[1] && points[1] > 0);
+    for one in &c.after {
+        b.step(c.dt).unwrap();
+        b.download_into(&mut state).unwrap();
+        assert_eq!(differing(one, &state).0, 0);
+    }
+}

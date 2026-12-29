@@ -13,28 +13,30 @@
 //! The boxes of a level step together, each level on every card. A refined level takes its band and ghost cells from patches of
 //! its parents, before and after their step; its corrections of the parents (the restriction, the refluxing) are formed where the
 //! children are and applied where the parents are.
+//!
+//! The cards may be spread over two computers ([`super::pair`]): each has the whole plan and its own cards' blocks, and both take the same
+//! steps. The second is told what the kernels take of the matter ([`Problem`]) and reads no run file.
 
 use super::cuts::{Brick, HALO};
 use super::here::Here;
 use super::layout::{BoxAt, Interpolation, Options, Spot};
-use super::link::{Tag, What};
+use super::link::{Link, Tag, What};
 use super::machine::{Layer, Machine};
+use super::pair::{self, Evolves, Order, Shared};
 use super::route::{self, Copy, List, Mail, Post, Slots};
-use super::tree::{spoil, FromParent};
-use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
-use crate::device::{CudaFunction, CudaSlice};
+use super::tree::{spoil, FromParent, Shape};
+use super::{err, measure, planner, run, Card, Copies, Copying, LeftOut, Number};
+use crate::device::{CudaFunction, CudaSlice, CudaView};
 use crate::fluid::{failed_point, kernel_source, STRESS};
 use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, VMSZ, VSZ};
 use crate::leakage::LEAKAGE_SRC;
 use crate::m1::M1_SRC;
 use crate::{newrad_weights, Gpu};
 use launch::{at, On, Stage, MC};
+use memory::offset;
 use roemer_core::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use roemer_core::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
-use roemer_core::hydro::fluid_tree::{cell_offset, FluidTree};
-use roemer_core::hydro::m1::ClosureKind;
-use roemer_core::hydro::mhd::MhdParams;
-use roemer_core::run::residency::FluidPhysics;
+use roemer_core::hydro::fluid_cells::{CellFluid, Kept};
+use roemer_core::hydro::fluid_tree::FluidTree;
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
 use plan::{cells, Matter, StarPlan, Upward};
@@ -47,8 +49,10 @@ mod parts;
 mod plan;
 mod ring;
 mod stepper;
+mod told;
 
-pub(super) use memory::{bytes, Physics};
+pub(super) use memory::{shares, Physics, Shares};
+pub(super) use told::Problem;
 
 /// Values per cell of the conserved and of the primitive variables.
 const FLUID: usize = 5;
@@ -226,9 +230,8 @@ struct Work {
     fp: CudaSlice<f64>,
     /// The budget's rows of every block of the level that steps.
     rows: CudaSlice<f64>,
-    /// The rest-mass flux through the outer faces on this card, stage after stage, and which faces those are.
+    /// The rest-mass flux through the outer faces on this card ([`BlockedFluidTree::outer_at`]), stage after stage.
     outer: CudaSlice<f64>,
-    outer_at: Vec<usize>,
     /// With a magnetic field.
     field: Option<FieldWork>,
     neutrinos: Option<NeutrinoWork>,
@@ -253,7 +256,7 @@ struct NeutrinoWork {
     faces: CudaSlice<f64>,
     new: CudaSlice<f64>,
     constants: CudaSlice<f64>,
-    /// The radiation's fluxes through the outer faces ([`Work::outer_at`]), and the fall-backs and failures of a step.
+    /// The radiation's fluxes through the outer faces ([`BlockedFluidTree::outer_at`]), and the fall-backs and failures of a step.
     left: CudaSlice<f64>,
     counts: CudaSlice<i32>,
 }
@@ -335,76 +338,13 @@ kernel_set! {
     extra {}
 }
 
-/// What every block needs to know of the run.
-struct Problem {
-    ghost: usize,
-    gamma: f64,
-    /// The equation of state is a table.
-    table: bool,
-    /// Reconstruction, Riemann solver, positivity, as [`crate::fluid_tree::GpuFluidTree`]'s `scheme`.
-    scheme: (i32, i32, i32),
-    /// `fc_ghosts`' mode.
-    prolongation: i32,
-    /// The magnetic field's treatment, if there is a field.
-    field: Option<MhdParams>,
-    /// The leakage's sweeps per step; whether the M1 transport has Eddington's closure; the constants of either.
-    leakage: Option<usize>,
-    m1: Option<bool>,
-    constants: Vec<f64>,
-    equations: stage::Equations,
-    newrad: bool,
-    /// The spacetime does not evolve (Cowling).
-    fixed: bool,
-    reflux: bool,
-    rho_atm: f64,
-    atm: [f64; 9],
-    strong_sqrt_gamma: f64,
-}
-
-impl Problem {
-    /// As the kernels take it.
-    fn tab(&self) -> i32 {
-        self.table as i32
-    }
-
-    /// Values of an array of D Y_e, Y_e or ln T that would have `cells`.
-    fn ye(&self, cells: usize) -> usize {
-        if self.table { cells } else { 1 }
-    }
-
-    /// The arrays of the fluid's state in this run.
-    fn kept(&self) -> Vec<Kept> {
-        FluidPhysics { mhd: self.field.is_some(), table: self.table, leakage: self.leakage.is_some(), m1: self.m1.is_some(), ..Default::default() }.kept()
-    }
-
-    fn neutrinos(&self) -> bool {
-        self.leakage.is_some() || self.m1.is_some()
-    }
-
-    /// Values of the leakage's and of M1's arrays that would have `len`.
-    fn with_depths(&self, len: usize) -> usize {
-        if self.leakage.is_some() { len } else { 1 }
-    }
-
-    fn with_radiation(&self, len: usize) -> usize {
-        if self.m1.is_some() { len } else { 1 }
-    }
-
-    /// Values of each of the quantities ([`QUANTITIES`]) in `count` cells or faces.
-    fn quantities(&self, count: usize) -> [usize; QUANTITIES] {
-        [FLUID * count, self.ye(count), self.with_radiation(RADIATION * count), self.with_depths(DEPTHS * count), self.with_radiation(SPECIES * count)]
-    }
-
-    /// Values of an array of the magnetic field that would have `len`.
-    fn with_field(&self, len: usize) -> usize {
-        if self.field.is_some() { len } else { 1 }
-    }
-}
-
 /// A level: its blocks, and what travels.
 struct Level {
     plan: StarPlan,
+    /// Those on this computer's cards, in the order of the plan, which has all of them.
     blocks: Vec<Block>,
+    /// Where the rows of the budget of every block of the plan start among those of its card.
+    rows: Vec<usize>,
     /// Per box: it has children; its time history means something; what its recoveries did in this step of level 0, and the first
     /// face with a zeroed flux.
     has_children: Vec<bool>,
@@ -426,22 +366,41 @@ struct Failure {
     first: bool,
 }
 
+/// What the first computer asks for of a star's state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Given {
+    All,
+    /// D and ρ.
+    Density,
+    /// The failure ring's copies.
+    Ring,
+}
+
+impl Given {
+    pub const ALL: [Given; 3] = [Given::All, Given::Density, Given::Ring];
+}
+
 /// A star in blocks on several cards; it steps as [`crate::fluid_tree::GpuFluidTree`], computationally equivalent to it and to
-/// `FluidTree::step`. Its boxes move through the processor ([`BlockedFluidTree::upload_from`]).
+/// `FluidTree::step`. Its boxes move through the processor ([`BlockedFluidTree::upload_from`]). The cards may be spread over two computers:
+/// then each has a `BlockedFluidTree` with the whole plan and its own cards' blocks, as [`super::BlockedTree`].
 pub struct BlockedFluidTree {
     pub t: f64,
     problem: Problem,
     options: Options,
-    /// The numbers the blocks are shared with.
-    machine: Machine,
+    /// The numbers the blocks are shared with (none on the second computer, which gets the plan).
+    machine: Option<Machine>,
     /// As [`MATTER`].
     matter: f64,
+    /// The number and name of every card of the run.
+    names: Vec<(usize, String)>,
     cards: Here<Card>,
-    kernels: Vec<Kernels>,
+    kernels: Here<Kernels>,
     /// The equation of state's table on each card, which the kernels read.
-    _tables: Vec<Option<CudaSlice<f64>>>,
+    _tables: Here<Option<CudaSlice<f64>>>,
     levels: Vec<Level>,
-    work: Vec<Work>,
+    work: Here<Work>,
+    /// Per card of the run: which outer faces of level 0 its fluxes are of ([`outer_faces`]).
+    outer_at: Vec<Vec<usize>>,
     mail: Mail,
     excised: bool,
     resets: [u64; 2],
@@ -452,7 +411,41 @@ pub struct BlockedFluidTree {
     /// The first in the one-card order that this step has met.
     failure: Option<Failure>,
     ring: Ring,
+    /// Why something that cannot fail by itself did not reach the cards: the next step says it.
+    fault: Option<String>,
     left_out: LeftOut,
+}
+
+/// Cards with a star's kernels, the numbers and the table of its equation of state.
+pub(super) struct Ready {
+    pub cards: Here<Card>,
+    kernels: Here<Kernels>,
+    tables: Here<Option<CudaSlice<f64>>>,
+}
+
+/// `cards`, numbered from `first` in the run, for this problem; `table`: the values of a tabulated equation of state.
+pub(super) fn ready(cards: Vec<Gpu>, p: &Problem, table: Option<&[f64]>, first: usize) -> Result<Ready, String> {
+    ready_with(cards, p, table, first, LeftOut::Nothing)
+}
+
+fn ready_with(cards: Vec<Gpu>, p: &Problem, table: Option<&[f64]>, first: usize, left_out: LeftOut) -> Result<Ready, String> {
+    if cards.is_empty() {
+        return Err("no card given".into());
+    }
+    let (z4c, fluid) = (z4c_source(), fluid_source(left_out, p.magnetised(), p.neutrinos()));
+    let names = [Kernels::NAMES, if p.magnetised() { FieldKernels::NAMES } else { &[] }, if p.neutrinos() { NeutrinoKernels::NAMES } else { &[] }].concat();
+    let (mut all, mut kernels, mut tables) = (Vec::new(), Vec::new(), Vec::new());
+    for gpu in cards {
+        let card = Card::new(gpu, &z4c)?;
+        let of_fluid = card.gpu.load_named(&fluid, &names)?;
+        let field = p.field.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
+        let k = Kernels::load(&of_fluid, field, p.neutrinos().then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
+        crate::eos::set_coefficients(&card.gpu, &k.eos_set, &p.coefficients)?;
+        tables.push(table.map(|t| crate::eos::set_table_data(&card.gpu, &k.eos_set_table, t)).transpose()?);
+        all.push(card);
+        kernels.push(k);
+    }
+    Ok(Ready { cards: Card::together(first, all, Copies::asked()?), kernels: Here::new(first, kernels), tables: Here::new(first, tables) })
 }
 
 /// The spacetime's kernels of a star, for [`super::blocks_source`].
@@ -490,14 +483,21 @@ const WHAT: &str = "the star";
 impl BlockedFluidTree {
     /// The state of `ft` on `cards`.
     pub fn new(ft: &FluidTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
-        Self::on_cards(ft, cards, options, None)
+        Self::on_cards(ft, cards, options, None, None)
     }
 
-    /// On cards that are taken to be alike, as the tests of values and bytes need them.
+    /// On cards that are taken to be alike, as the tests of values and bytes need them; the last ones are another process's, if the test
+    /// has one ([`pair::tests::share`]).
     #[cfg(test)]
-    fn on(ft: &FluidTree, cards: Vec<Gpu>, options: Options, left_out: LeftOut) -> Result<Self, String> {
+    fn on(ft: &FluidTree, mut cards: Vec<Gpu>, options: Options, left_out: LeftOut) -> Result<Self, String> {
+        let (own, socket) = pair::tests::share(cards.len());
         let alike = Self::alike(cards.len());
-        Self::with_shares(ft, cards, options, alike, left_out, MATTER)
+        cards.truncate(own);
+        let link = socket.map(|s| pair::tests::greeted(s, &cards[0])).transpose()?;
+        let two = link.is_some();
+        let me = Self::with_shares(ft, cards, options, alike, link, left_out, MATTER)?;
+        assert!(!two || [true, false].iter().all(|here| me.levels[0].plan.spots().iter().any(|s| me.cards.has(s.card) == *here)), "a computer without blocks");
+        Ok(me)
     }
 
     #[cfg(test)]
@@ -505,64 +505,42 @@ impl BlockedFluidTree {
         (cards > 0).then(|| Layer::new("cards alike", Machine::of_saved(Z4C_FIELDS, cards).as_set()))
     }
 
-    /// The same with some numbers of the machine `given` (the others are measured).
-    pub(super) fn on_cards(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>) -> Result<Self, String> {
-        Self::with_shares(ft, cards, options, given, LeftOut::Nothing, MATTER)
+    /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind `link`
+    /// (numbered after these).
+    pub(super) fn on_cards(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
+        Self::with_shares(ft, cards, options, given, link, LeftOut::Nothing, MATTER)
     }
 
-    fn with_shares(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, left_out: LeftOut, matter: f64) -> Result<Self, String> {
-        if cards.is_empty() {
-            return Err("no card given".into());
-        }
-        let (f, grid) = (&ft.fluids[0][0], &ft.tree.levels[0][0].grid);
-        let z4c = z4c_source();
-        let (mut all, mut kernels, mut tables) = (Vec::new(), Vec::new(), Vec::new());
-        let neutrinos = ft.leakage.is_some() || ft.m1.is_some();
-        let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }].concat();
-        for gpu in cards {
-            let card = Card::new(gpu, &z4c)?;
-            let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos), &names)?;
-            let field = f.mhd.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
-            let k = Kernels::load(&of_fluid, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
-            crate::eos::set_eos(&card.gpu, &k.eos_set, &f.eos)?;
-            tables.push(crate::eos::set_table(&card.gpu, &k.eos_set_table, &f.eos)?);
-            all.push(card);
-            kernels.push(k);
-        }
-        let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Card::together(0, all, Copies::asked()?);
-        let machine = measure::machine(&cards, &names, Z4C_FIELDS, &stage::Equations::new(&ft.params, ft.eps_ko), given, None)?;
-        let problem = Problem {
-            ghost: f.ghost(),
-            gamma: f.eos.gamma_arg(),
-            table: f.eos.is_tabulated(),
-            scheme: (f.scheme.reconstruction.code(), f.scheme.riemann.code(), f.scheme.positivity as i32),
-            prolongation: (f.prolongation == Prolongation::Mc) as i32,
-            field: f.mhd,
-            leakage: ft.leakage.as_ref().map(|(leakage, _)| leakage.sweeps),
-            m1: ft.m1.as_ref().map(|(m1, _)| m1.closure == ClosureKind::Eddington),
-            constants: ft.m1.as_ref().map(|(_, constants)| constants.clone()).or(ft.leakage.as_ref().map(|(_, constants)| constants.to_vec())).unwrap_or_default(),
-            equations: stage::Equations::new(&ft.params, ft.eps_ko),
-            newrad: grid.radpower().is_some(),
-            fixed: ft.cowling,
-            reflux: ft.reflux,
-            rho_atm: f.rho_atm,
-            atm: f.atm.gpu_params(),
-            strong_sqrt_gamma: f.strong_sqrt_gamma,
-        };
-        let mail = Mail::new(&cards, 1, None)?;
-        let mut me = Self {
-            t: ft.tree.t,
+    fn with_shares(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>, left_out: LeftOut, matter: f64) -> Result<Self, String> {
+        let (problem, table) = (Problem::of(ft), crate::eos::table_of(&ft.fluids[0][0].eos));
+        let ready = ready_with(cards, &problem, table, 0, left_out)?;
+        let mut names: Vec<_> = ready.cards.iter().map(|c| (c.number, c.name.clone())).collect();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, Z4C_FIELDS, &Evolves::Stars { problem: &problem.told_with(left_out), table })).transpose()?.unwrap_or_default();
+        names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
+        let machine = measure::machine(&ready.cards, &names, Z4C_FIELDS, &problem.equations, given, link.as_ref())?;
+        let mut me = Self::empty(ready, names, problem, link)?;
+        (me.machine, me.options, me.matter, me.left_out) = (Some(machine), options, matter, left_out);
+        me.upload_from(ft)?;
+        Ok(me)
+    }
+
+    /// Without blocks yet.
+    pub(super) fn empty(ready: Ready, names: Vec<(usize, String)>, problem: Problem, link: Option<Link>) -> Result<Self, String> {
+        let Ready { cards, kernels, tables } = ready;
+        Ok(Self {
+            t: 0.0,
             problem,
-            options,
-            machine,
-            matter,
+            options: Options::default(),
+            machine: None,
+            matter: MATTER,
+            names,
+            work: Here::new(cards.numbers().start, Vec::new()),
+            mail: Mail::new(&cards, 1, link)?,
             cards,
             kernels,
             _tables: tables,
             levels: Vec::new(),
-            work: Vec::new(),
-            mail,
+            outer_at: Vec::new(),
             excised: false,
             resets: [0; 2],
             budget: FluidBudget::default(),
@@ -570,10 +548,18 @@ impl BlockedFluidTree {
             fallbacks: [0; 2],
             failure: None,
             ring: Ring::default(),
-            left_out,
-        };
-        me.upload_from(ft)?;
-        Ok(me)
+            fault: None,
+            left_out: LeftOut::Nothing,
+        })
+    }
+
+    /// Whether this is the computer with the run.
+    fn leads(&self) -> bool {
+        self.machine.is_some()
+    }
+
+    fn planned_with(&self) -> &Machine {
+        self.machine.as_ref().expect("the computer with the run plans")
     }
 
     /// Layers of points a block stores above its own.
@@ -582,15 +568,15 @@ impl BlockedFluidTree {
     }
 
     /// The blocks of these levels, whose shares follow the matter of `ft` as [`MATTER`] says.
-    fn plans(&self, ft: &FluidTree, levels: &[Vec<BoxAt>], matter: f64) -> Result<Vec<StarPlan>, String> {
-        let (above, options, speeds) = (self.above(), &self.options, &self.machine.speeds()[..]);
+    fn plans(&self, ft: &FluidTree, levels: &[Vec<BoxAt>], matter: f64, how: plan::Shared) -> Result<Vec<StarPlan>, String> {
+        let (above, options, speeds) = (self.above(), &self.options, &self.planned_with().speeds()[..]);
         let mut plans = Vec::new();
         for (l, boxes) in levels.iter().enumerate() {
             let boxes = boxes.clone();
             let plan = match self.left_out {
                 LeftOut::CutAlongZ => StarPlan::cut(boxes, above, |_| [1, 1, speeds.len()], 0, options, speeds),
                 LeftOut::OddCut => StarPlan::cut(boxes, above, |_| [2, 1, 1], 1, options, speeds),
-                _ => StarPlan::following(boxes, above, options, speeds, &matter_of(ft, l, matter)),
+                _ => StarPlan::following(boxes, above, options, speeds, how, &matter_of(ft, l, matter)),
             };
             if self.left_out != LeftOut::OddCut {
                 plan.check()?;
@@ -605,10 +591,9 @@ impl BlockedFluidTree {
 
     /// Whether every card has the memory for these plans (the inner error: which has not). The table is on the cards already.
     fn fit(&self, plans: &[StarPlan], levels: &[Vec<BoxAt>]) -> Result<Result<(), String>, String> {
-        let p = &self.problem;
-        let run = Physics { ghost: p.ghost, table: p.table.then_some(0), fixed: p.fixed, field: p.field.is_some(), leakage: p.leakage.is_some(), m1: p.m1.is_some(), reflux: p.reflux, newrad: p.newrad };
-        let bytes = memory::bytes_of(plans, levels, run, self.cards.numbers().len())?.1;
-        Ok(planner::check_cards(&bytes, &self.machine))
+        // (the table is there already)
+        let bytes = memory::bytes_of(plans, levels, self.problem.physics(None), self.names.len())?.1;
+        Ok(planner::check_cards(&bytes, self.planned_with()))
     }
 
     /// Replace the state by that of `ft`, whose boxes may have moved, merged or come anew: the blocks are planned and made again.
@@ -617,25 +602,31 @@ impl BlockedFluidTree {
             return Err(format!("a box of {} points per side is too large: its faces are numbered with 32 bits", f.nc + 1));
         }
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
-        let mut plans = self.plans(ft, &levels, self.matter)?;
-        // shares that follow the matter are taken only where they fit, so a run needs no more memory than even ones do
-        if self.matter > 0.0 && self.fit(&plans, &levels)?.is_err() {
-            plans = self.plans(ft, &levels, 0.0)?;
-        }
-        if self.levels.is_empty() {
-            self.fit(&plans, &levels)??;
-        }
-        // the old blocks go first: both are never on the cards. Their mail must have been copied
-        self.synchronize()?;
+        // the first of these that fits: shares that follow the matter or the speeds are taken only where they do
+        let shares = |me: &Self| {
+            let with_matter = (me.matter > 0.0).then_some((me.matter, plan::Shared::BySpeed));
+            for (matter, how) in with_matter.into_iter().chain(plan::Shared::ALL.map(|how| (0.0, how))) {
+                let plans = me.plans(ft, &levels, matter, how)?;
+                if me.fit(&plans, &levels)?.is_ok() {
+                    return Ok(plans);
+                }
+            }
+            let plans = me.plans(ft, &levels, 0.0, plan::Shared::EqualBlocks)?;
+            if me.levels.is_empty() {
+                me.fit(&plans, &levels)??;
+            }
+            Ok(plans)
+        };
+        // (before anything is sent)
+        let plans = self.told(shares(self))?;
         let moved = !self.levels.is_empty();
-        self.levels.clear();
-        self.work.clear();
-        self.upload(ft, plans)?;
+        let has_older = (0..plans.len()).map(|l| (0..ft.fluids[l].len()).map(|i| !self.problem.fixed && ft.tree.older(l, i).is_some()).collect()).collect();
+        let shape = Shape { t: ft.tree.t, plans: plans.into_iter().map(|p| p.points).collect(), has_older };
+        self.both(|| Order::Build(shape.clone()), |me| me.build(&shape, Some(ft)))?;
         if moved && self.left_out == LeftOut::OldPrimitives {
             self.each_block(|on, b| on.card.gpu.stream.memset_zeros(&mut b.q).map_err(err))?;
         }
         let f = &ft.fluids[0][0];
-        self.t = ft.tree.t;
         self.excised |= ft.excised();
         self.resets = [ft.covered_resets(), ft.strong_field_resets()];
         self.budget = ft.budget.clone();
@@ -657,26 +648,45 @@ impl BlockedFluidTree {
         self.cards.iter().try_for_each(|c| c.synchronize())
     }
 
-    /// The blocks of these plans with the state of `ft` (halos too), the work arrays of every card, and the mail.
-    fn upload(&mut self, ft: &FluidTree, plans: Vec<StarPlan>) -> Result<(), String> {
-        let mut room = vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; self.cards.numbers().end];
-        let mut outer_at = vec![Vec::new(); room.len()];
+    /// The blocks of `shape` with the state of `ft` (halos too) or, on the second computer (none), with what comes over the link; the work
+    /// arrays of every card, and the mail.
+    fn build(&mut self, shape: &Shape, ft: Option<&FluidTree>) -> Result<(), String> {
+        // the old blocks go first: both are never on the cards. Their mail must have been copied
+        self.synchronize()?;
+        self.levels.clear();
+        self.work = Here::new(self.cards.numbers().start, Vec::new());
+        self.t = shape.t;
+        let plans: Vec<StarPlan> = shape.plans.iter().map(|p| StarPlan::with_halo(p.clone(), self.above())).collect();
+        let all = self.names.len();
+        let mut room = vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; all];
+        self.outer_at = vec![Vec::new(); all];
         for (l, plan) in plans.iter().enumerate() {
-            let boxes = ft.fluids[l].len();
-            let kids = |i: usize| ft.tree.levels.get(l + 1).into_iter().flatten().enumerate().filter(move |c| c.1.parent == i).map(|c| c.0);
-            let mut rows = vec![0; room.len()];
-            let mut made = Vec::new();
+            let boxes = plan.points.boxes.len();
+            let kids = |i: usize| plans.get(l + 1).into_iter().flat_map(|p| &p.points.boxes).enumerate().filter(move |c| c.1.parent == i).map(|c| c.0);
+            let (mut of_card, mut rows, mut made) = (vec![0; all], Vec::new(), Vec::new());
             for spot in plan.spots() {
-                let block = self.block(ft, l, plan, spot, kids(spot.bx).next().is_some(), rows[spot.card], &mut outer_at[spot.card])?;
-                let r = &mut room[spot.card];
-                rows[spot.card] += row_values(&block.own);
-                *r = Room { points: r.points.max(block.points()), cells: r.cells.max(block.cells.points()), rows: r.rows.max(rows[spot.card]), boxes: r.boxes.max(boxes) };
-                made.push(block);
+                let c = spot.card;
+                let own = plan.own_cells(spot);
+                let mut list = Slots::default();
+                let stored = cells(&spot.stored);
+                for (face, axis, i) in outer_faces(plan.points.boxes[spot.bx].n - 1, self.problem.ghost).filter(|x| l == 0 && own.contains(x.2)) {
+                    list.at.push((axis * stored.points() + stored.index(i)) as i32);
+                    list.slot.push(self.outer_at[c].len() as i32);
+                    self.outer_at[c].push(face);
+                }
+                rows.push(of_card[c]);
+                of_card[c] += row_values(&own);
+                let r = &mut room[c];
+                *r = Room { points: r.points.max(spot.stored.points()), cells: r.cells.max(stored.points()), rows: r.rows.max(of_card[c]), boxes: r.boxes.max(boxes) };
+                let has_children = kids(spot.bx).next().is_some();
+                let has_before = has_children && kids(spot.bx).any(|k| shape.has_older[l + 1][k]);
+                made.extend(self.block(ft, l, plan, spot, [has_children, has_before], rows[rows.len() - 1], &list)?);
             }
             let level = Level {
                 blocks: made,
+                rows,
                 has_children: (0..boxes).map(|i| kids(i).next().is_some()).collect(),
-                has_older: (0..boxes).map(|i| !self.problem.fixed && ft.tree.older(l, i).is_some()).collect(),
+                has_older: shape.has_older[l].clone(),
                 budget: vec![FluidBudget::default(); boxes],
                 zeroed: vec![None; boxes],
                 halos: self.halos(plan)?,
@@ -690,9 +700,8 @@ impl BlockedFluidTree {
             }
         }
         let share = |c: usize| {
-            let (card, r, outer_at) = (&self.cards[c], room[c], std::mem::take(&mut outer_at[c]));
+            let (card, r, outer_faces) = (&self.cards[c], room[c], self.outer_at[c].len());
             let zeros = |len: usize| card.zeros(len.max(1), WHAT);
-            let outer_faces = outer_at.len();
             Ok(Work {
                 vert: zeros(VSZ * r.points)?,
                 faces: zeros(3 * FLUID * r.cells)?,
@@ -705,8 +714,7 @@ impl BlockedFluidTree {
                 dm: zeros(r.cells)?,
                 fp: zeros(17)?,
                 rows: zeros(r.rows)?,
-                outer: zeros(STATES * outer_at.len())?,
-                outer_at,
+                outer: zeros(STATES * outer_faces)?,
                 field: match &self.problem.field {
                     None => None,
                     Some(m) => Some(FieldWork {
@@ -733,7 +741,7 @@ impl BlockedFluidTree {
                 flags: card.indices(&vec![0; FLAGS * RECOVERIES * r.boxes], WHAT)?,
             })
         };
-        self.work = self.cards.numbers().map(share).collect::<Result<_, String>>()?;
+        self.work = self.cards.try_map::<_, String>(share)?;
         for l in 0..self.levels.len() {
             let level = &self.levels[l];
             for exchange in [Some(&level.halos), level.patches.as_ref(), level.upward.as_ref()].into_iter().flatten() {
@@ -747,41 +755,76 @@ impl BlockedFluidTree {
         Ok(())
     }
 
-    /// Block `spot` of level `l` with its state; `rows`: the card's rows of the budget before its own.
+    /// The values `k` ([`Kept`], or [`SPACETIME`] and the other tags) of a block of level `l`, which the computer with the run has `made`
+    /// ([`pair::fill`]).
+    fn fill(&self, l: usize, spot: &Spot, k: usize, len: usize, made: Option<impl FnOnce() -> Vec<f64>>) -> Result<Option<CudaSlice<f64>>, String> {
+        pair::fill(&self.cards, self.mail.link.as_ref(), spot.card, Tag::new(What::State, l, k), len, WHAT, made)
+    }
+
+    /// Block `spot` of level `l` with its state, that of `ft` or (none) what comes over the link; None if its card is the other
+    /// computer's. `has`: children, and the state before the last step; `rows`: the card's rows of the budget before its own.
     #[allow(clippy::too_many_arguments)]
-    fn block(&self, ft: &FluidTree, l: usize, plan: &StarPlan, spot: &Spot, has_children: bool, rows: usize, outer_at: &mut Vec<usize>) -> Result<Block, String> {
-        let (p, card, stored, own) = (&self.problem, &self.cards[spot.card], cells(&spot.stored), plan.own_cells(spot));
-        let (f, node) = (&ft.fluids[l][spot.bx], &ft.tree.levels[l][spot.bx]);
-        let (n, nc, points, ncells) = (node.grid.n(), f.nc, spot.stored.points(), stored.points());
-        // an array of the fluid's state on the block's cells (points); one value for physics the run does not have
-        let given = |k: Kept| {
-            let v = match (p.kept().contains(&k), k) {
-                (false, _) => vec![0.0],
-                (true, Kept::Mag) => field_on_brick(f.kept(k), n, &spot.stored),
-                (true, _) => {
-                    let (v, per_cell) = (f.kept(k), k.values(n) / nc.pow(3));
-                    stored.iter().flat_map(|i| &v[per_cell * whole(i, nc)..][..per_cell]).copied().collect()
+    fn block(&self, ft: Option<&FluidTree>, l: usize, plan: &StarPlan, spot: &Spot, has: [bool; 2], rows: usize, list: &Slots) -> Result<Option<Block>, String> {
+        let (p, stored, own, bx) = (&self.problem, cells(&spot.stored), plan.own_cells(spot), &plan.points.boxes[spot.bx]);
+        let (n, nc, points, ncells) = (bx.n, bx.n - 1, spot.stored.points(), stored.points());
+        // (in the order in which they cross the cable)
+        let z = self.fill(l, spot, SPACETIME, Z4C_FIELDS * points, ft.map(|ft| move || on_brick(ft.tree.levels[l][spot.bx].grid.raw(), n, &spot.stored, Z4C_FIELDS)))?;
+        let [has_children, has_before] = has;
+        let before = if has_before {
+            let raw = ft.map(|ft| history(ft, l, spot.bx)).transpose()?.flatten();
+            self.fill(l, spot, EARLIER, Z4C_FIELDS * points, raw.map(|raw| move || on_brick(raw, n, &spot.stored, Z4C_FIELDS)))?
+        } else {
+            None
+        };
+        // the masks as numbers: 1 a covered cell, 2 one that counts
+        let masks = ft.map(|ft| {
+            let (cov, comp) = (ft.covered_mask(l, spot.bx), ft.composite_mask(l, spot.bx));
+            let of = |m: &[bool], i| (!m.is_empty() && m[whole(i, nc)]) as i32;
+            stored.iter().map(|i| of(&cov, i) + 2 * of(&comp, i)).collect::<Vec<i32>>()
+        });
+        let masks = self.masks(l, spot, ncells, masks)?;
+        let weights = if l == 0 && p.newrad {
+            let made = ft.map(|ft| {
+                let grid = &ft.tree.levels[l][spot.bx].grid;
+                move || {
+                    let w = newrad_weights(n, grid.h(), grid.radpower().expect("fall-off weights"));
+                    spot.own.iter().map(|i| w[whole(i, n)]).collect()
                 }
-            };
-            card.numbers(&v, WHAT)
+            });
+            self.fill(l, spot, WEIGHTS, spot.own.points(), made)?
+        } else {
+            None
         };
-        let mask = |m: &[bool]| stored.iter().map(|i| (!m.is_empty() && m[whole(i, nc)]) as i32).collect::<Vec<i32>>();
-        let mut list = Slots::default();
-        for (face, axis, i) in outer_faces(nc, p.ghost).filter(|x| l == 0 && own.contains(x.2)) {
-            list.at.push((axis * ncells + stored.index(i)) as i32);
-            list.slot.push(outer_at.len() as i32);
-            outer_at.push(face);
+        // the arrays of the fluid's state on the block's cells (points)
+        let mut kept = Vec::new();
+        for k in p.kept() {
+            let made = ft.map(|ft| {
+                let f = &ft.fluids[l][spot.bx];
+                move || match k {
+                    Kept::Mag => field_on_brick(f.kept(k), n, &spot.stored),
+                    _ => {
+                        let (v, per_cell) = (f.kept(k), k.values(n) / nc.pow(3));
+                        stored.iter().flat_map(|i| &v[per_cell * whole(i, nc)..][..per_cell]).copied().collect()
+                    }
+                }
+            });
+            kept.push((k, self.fill(l, spot, KEPT + k as usize, p.values(k, points, ncells), made)?));
         }
-        let later = |len: usize| card.zeros(if p.fixed { 1 } else { len }, WHAT);
-        let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, Z4C_FIELDS)) } else { None };
-        let before = match before {
-            Some(z) => card.numbers(&z, WHAT)?,
-            None => later(Z4C_FIELDS * points)?,
+        if !self.cards.has(spot.card) {
+            return Ok(None);
+        }
+        let card = &self.cards[spot.card];
+        // (one value for physics the run does not have)
+        let mut given = |k: Kept| match kept.iter_mut().find(|x| x.0 == k) {
+            Some((_, v)) => Ok(v.take().expect("a block here, once")),
+            None => card.zeros(1, WHAT),
         };
-        let weights = node.grid.radpower().filter(|_| l == 0).map(|power| newrad_weights(n, node.grid.h(), power));
+        let (z, [cov, comp]) = (z.expect("a block here"), masks.expect("a block here"));
+        let later = |len: usize| card.zeros(if p.fixed { 1 } else { len }, WHAT);
+        let before = before.map_or_else(|| later(Z4C_FIELDS * points), Ok)?;
         let register = |on: bool| (on && p.reflux).then(|| Ok::<_, String>(Fluxes([card.zeros(3 * FLUID * ncells, WHAT)?, card.zeros(p.ye(3 * ncells), WHAT)?, card.zeros(p.with_radiation(3 * RADIATION * ncells), WHAT)?]))).transpose();
         let region = plan.points.region(spot, l > 0);
-        Ok(Block {
+        Ok(Some(Block {
             spot: *spot,
             cells: stored,
             own,
@@ -789,7 +832,7 @@ impl BlockedFluidTree {
             at_cells: at(&stored, &own),
             at_points: at(&spot.stored, &spot.own),
             at_region: at(&spot.stored, &region),
-            z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, Z4C_FIELDS), WHAT)?, before, later(Z4C_FIELDS * points)?],
+            z: [z, before, later(Z4C_FIELDS * points)?],
             u: [given(Kept::U)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
             q: given(Kept::Q)?,
             met: card.zeros(MSZ * ncells, WHAT)?,
@@ -798,10 +841,10 @@ impl BlockedFluidTree {
             lt: given(Kept::Temp)?,
             mag: [given(Kept::Mag)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
             vm: card.zeros(p.with_field(VMSZ * points), WHAT)?,
-            cov: card.indices(&mask(&ft.covered_mask(l, spot.bx)), WHAT)?,
-            comp: card.indices(&mask(&ft.composite_mask(l, spot.bx)), WHAT)?,
-            w: card.numbers(&weights.map_or(vec![0.0], |w| spot.own.iter().map(|i| w[whole(i, n)]).collect()), WHAT)?,
-            outer: List::new(card, &list, WHAT)?,
+            cov,
+            comp,
+            w: weights.map_or_else(|| card.zeros(1, WHAT), Ok)?,
+            outer: List::new(card, list, WHAT)?,
             rows,
             own_flux: register(has_children)?,
             up_flux: register(l > 0)?,
@@ -818,12 +861,28 @@ impl BlockedFluidTree {
             sums: None,
             corrected: None,
             field_means: [const { None }; FIELD],
-        })
+        }))
+    }
+
+    /// The covered cells and those that count of a block, from `made` ([`BlockedFluidTree::block`]) or from what comes over the link.
+    fn masks(&self, l: usize, spot: &Spot, ncells: usize, made: Option<Vec<i32>>) -> Result<Option<[CudaSlice<i32>; 2]>, String> {
+        let (tag, link) = (Tag::new(What::State, l, MASKS), || self.mail.link.as_ref().expect("a link"));
+        let bits = match (made, self.cards.has(spot.card)) {
+            (Some(bits), true) => bits,
+            (Some(bits), false) => {
+                link().give_values(tag, &bits.into_iter().map(f64::from).collect::<Vec<f64>>())?;
+                return Ok(None);
+            }
+            (None, true) => link().take_values(tag, ncells)?.into_iter().map(|v| v as i32).collect(),
+            (None, false) => return Ok(None),
+        };
+        let mask = |bit: i32| self.cards[spot.card].indices(&bits.iter().map(|b| b / bit % 2).collect(), WHAT);
+        Ok(Some([mask(1)?, mask(2)?]))
     }
 
     /// `copies` of `nf` values each, from blocks of `from` to blocks of `to`.
     fn post(&self, copies: &[Copy], from: &StarPlan, to: &StarPlan, nf: usize) -> Result<Post, String> {
-        Post::new(&self.cards, self.cards.numbers().end, copies, &from.points.cards(), &to.points.cards(), nf, WHAT)
+        Post::new(&self.cards, self.names.len(), copies, &from.points.cards(), &to.points.cards(), nf, WHAT)
     }
 
     /// The exchange within a level: the fluid in the halo cells; the spacetime in the halo points, and of the 4th layer above χ and the
@@ -883,42 +942,54 @@ impl BlockedFluidTree {
     }
 
     /// What the blocks of level `l` take from their parents and give to them.
-    fn join_parents(&mut self, ft: &FluidTree, l: usize) -> Result<(), String> {
+    fn join_parents(&mut self, ft: Option<&FluidTree>, l: usize) -> Result<(), String> {
+        let link = self.mail.link.as_ref();
         let (above, below) = self.levels.split_at_mut(l);
         let (up, level) = (&mut above[l - 1], &mut below[0]);
         let (plan, p) = (&level.plan, &self.problem);
-        let offs: Vec<[usize; 3]> = plan.points.boxes.iter().zip(&ft.fluids[l]).map(|(b, f)| cell_offset(&ft.fluids[l - 1][b.parent], f)).collect();
+        let offs: Vec<[usize; 3]> = plan.points.boxes.iter().map(|b| offset(&up.plan.points.boxes[b.parent], b)).collect();
         let (mut of_cells, mut of_points, mut of_field) = (Vec::new(), Vec::new(), Vec::new());
-        for (b, block) in level.blocks.iter_mut().enumerate() {
-            let (spot, card) = (block.spot, &self.cards[block.spot.card]);
+        let mut blocks = level.blocks.iter_mut();
+        for (b, spot) in plan.spots().iter().enumerate() {
+            // (what travels is listed for every block, what a block holds made for this computer's)
+            let mut here = self.cards.has(spot.card).then(|| (blocks.next().expect("a block here"), &self.cards[spot.card]));
             let bx = &plan.points.boxes[spot.bx];
-            if let Some(from) = plan.ghosts(&spot, offs[spot.bx], p.ghost) {
+            if let Some(from) = plan.ghosts(spot, offs[spot.bx], p.ghost) {
                 of_cells.extend(from.needed.iter().map(|&i| up.plan.copy_cell(bx.parent, i, b, from.patch.index(i))));
-                let patch = || Ok::<_, String>([card.zeros(FLUID * from.patch.points(), WHAT)?, card.zeros(p.ye(from.patch.points()), WHAT)?]);
-                let cells = from.patch.points();
-                let rad = || card.zeros(p.with_radiation(RADIATION * cells), WHAT);
-                block.ghosts = Some(Ghosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()?, rad: [rad()?, rad()?], tau: card.zeros(p.with_depths(DEPTHS * cells), WHAT)? });
+                if let Some((block, card)) = &mut here {
+                    let cells = from.patch.points();
+                    let patch = || Ok::<_, String>([card.zeros(FLUID * cells, WHAT)?, card.zeros(p.ye(cells), WHAT)?]);
+                    let rad = || card.zeros(p.with_radiation(RADIATION * cells), WHAT);
+                    block.ghosts = Some(Ghosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()?, rad: [rad()?, rad()?], tau: card.zeros(p.with_depths(DEPTHS * cells), WHAT)? });
+                }
             }
             let pn = up.plan.points.boxes[bx.parent].n;
-            if let Some(from) = plan.field_ghosts(&spot, offs[spot.bx], p.ghost, pn).filter(|_| p.field.is_some()) {
+            if let Some(from) = plan.field_ghosts(spot, offs[spot.bx], p.ghost, pn).filter(|_| p.field.is_some()) {
                 of_field.extend(from.needed.iter().map(|&i| up.plan.points.copy(bx.parent, i, b, from.patch.index(i))));
-                let patch = || card.zeros(FIELD * from.patch.points(), WHAT);
-                block.field_ghosts = Some(FieldGhosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()? });
+                if let Some((block, card)) = &mut here {
+                    let patch = || card.zeros(FIELD * from.patch.points(), WHAT);
+                    block.field_ghosts = Some(FieldGhosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()? });
+                }
             }
             if p.fixed {
                 continue;
             }
             let interior = bx.interior();
-            let found = Interpolation::new(&plan.points, &up.plan.points, &spot, false, |i| !interior.contains(i));
+            let found = Interpolation::new(&plan.points, &up.plan.points, spot, false, |i| !interior.contains(i));
             if let Some(ip) = found.map_err(|e| format!("box at {:?}: {e}", bx.origin))? {
                 of_points.extend(ip.copies(&up.plan.points, bx.parent, b));
-                let patch = || card.zeros(Z4C_FIELDS * ip.patch.points(), WHAT);
                 // (it becomes the older one when the parent's next step begins)
-                let old = match ft.tree.older(l, spot.bx) {
-                    Some(raw) => card.numbers(&on_brick(raw, up.plan.points.boxes[bx.parent].n, &ip.patch, Z4C_FIELDS), WHAT)?,
-                    None => patch()?,
+                let (len, pn) = (Z4C_FIELDS * ip.patch.points(), up.plan.points.boxes[bx.parent].n);
+                let old = if level.has_older[spot.bx] {
+                    let made = ft.map(|ft| || on_brick(ft.tree.older(l, spot.bx).expect("a time history"), pn, &ip.patch, Z4C_FIELDS));
+                    pair::fill(&self.cards, link, spot.card, Tag::new(What::History, l, 0), len, WHAT, made)?
+                } else {
+                    None
                 };
-                block.band = Some(Band { from: FromParent::new(card, &ip, WHAT)?, older: patch()?, old, new: patch()? });
+                if let Some((block, card)) = &mut here {
+                    let patch = || card.zeros(len, WHAT);
+                    block.band = Some(Band { from: FromParent::new(card, &ip, WHAT)?, older: patch()?, old: old.map_or_else(patch, Ok)?, new: patch()? });
+                }
             }
         }
         if p.leakage.is_some() {
@@ -931,12 +1002,14 @@ impl BlockedFluidTree {
             let count = places.len();
             (count > 0).then(|| Ok(Sums { at: on(spot).indices(&places, WHAT)?, count, out: room(spot, count, quantities)? })).transpose()
         };
+        let (children, fine) = (of_these(&self.cards, plan, children), of_these(&self.cards, plan, fine));
         for ((block, children), fine) in level.blocks.iter_mut().zip(children).zip(fine) {
             block.means = sums_of(&block.spot, children, QUANTITIES)?;
             if p.reflux {
                 block.sums = sums_of(&block.spot, fine, FLOWING)?;
             }
         }
+        let (cell, face) = (of_these(&self.cards, &up.plan, cell), of_these(&self.cards, &up.plan, face));
         for ((block, cell), face) in up.blocks.iter_mut().zip(cell).zip(face).filter(|((_, cell), _)| p.reflux && !cell.is_empty()) {
             let (card, count) = (on(&block.spot), cell.len());
             block.corrected = Some(Corrected { cell: card.indices(&cell, WHAT)?, face: card.indices(&face, WHAT)?, count, sums: room(&block.spot, count, FLOWING)? });
@@ -944,7 +1017,7 @@ impl BlockedFluidTree {
         let mut of_entries = Vec::new();
         if p.field.is_some() {
             for (k, (places, copies)) in plan.field_upward(&up.plan, &offs, p.ghost).into_iter().enumerate() {
-                for (block, at) in level.blocks.iter_mut().zip(places).filter(|(_, at)| !at.is_empty()) {
+                for (block, at) in level.blocks.iter_mut().zip(of_these(&self.cards, plan, places)).filter(|(_, at)| !at.is_empty()) {
                     let card = on(&block.spot);
                     block.field_means[k] = Some(FieldMeans { at: card.indices(&at, WHAT)?, count: at.len(), out: card.zeros(at.len(), WHAT)? });
                 }
@@ -1003,9 +1076,19 @@ impl BlockedFluidTree {
 
     /// The hydro-excision, as `FluidTree::set_excision`.
     pub fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) -> Result<(), String> {
+        let v = [lapse, radius, centre[0], centre[1], centre[2], self.problem.strong_sqrt_gamma];
+        let mut told = v;
+        if self.left_out == LeftOut::Told(Number::Excision) {
+            told[1] *= 1.5;
+        }
+        self.both(|| Order::Excision(told), |me| me.excise(v))
+    }
+
+    fn excise(&mut self, [lapse, radius, x, y, z, strong_sqrt_gamma]: [f64; 6]) -> Result<(), String> {
+        self.problem.strong_sqrt_gamma = strong_sqrt_gamma;
         let p = &self.problem;
-        let fp = [&[p.gamma, p.rho_atm, lapse, radius], &centre[..], &p.atm, &[p.strong_sqrt_gamma]].concat();
-        self.cards.iter().zip(&mut self.work).try_for_each(|(card, w)| card.gpu.stream.memcpy_htod(&fp, &mut w.fp).map_err(err))
+        let fp = [&[p.gamma, p.rho_atm, lapse, radius, x, y, z][..], &p.atm, &[strong_sqrt_gamma]].concat();
+        self.cards.iter().zip(self.work.iter_mut()).try_for_each(|(card, w)| card.gpu.stream.memcpy_htod(&fp, &mut w.fp).map_err(err))
     }
 
     /// `f` for block `b` of level `l`.
@@ -1038,12 +1121,11 @@ impl BlockedFluidTree {
     /// earlier can still fail; else the step is completed and the failure that one card meets first is reported (what the blocks then
     /// hold is not what one card holds, whose other boxes have not stepped on).
     pub fn step(&mut self, dt: f64) -> roemer_core::Result<()> {
-        self.failure = None;
-        self.ring.next_step();
-        self.advance(0, dt, 0.0, 0.0, &mut Vec::new())?;
-        self.collect_fallbacks()?;
+        if let Some(e) = self.fault.take() {
+            return Err(e.into());
+        }
+        self.both(|| Order::StepOfStars { dt }, |me| me.whole_step(dt))?;
         if let Some(failure) = self.failure.take() {
-            self.ring.stopped(&failure.when);
             return Err(failure.error);
         }
         // the boxes' budgets into the run's, in (level, index) order
@@ -1059,6 +1141,19 @@ impl BlockedFluidTree {
             }
         }
         self.t += dt;
+        Ok(())
+    }
+
+    /// This computer's part of a step. A recovery that fails is no error here: both know of it ([`BlockedFluidTree::failure`]), and the state
+    /// can still be asked for.
+    fn whole_step(&mut self, dt: f64) -> Result<(), String> {
+        self.failure = None;
+        self.ring.next_step();
+        self.advance(0, dt, 0.0, 0.0, &mut Vec::new())?;
+        self.end_of_step()?;
+        if let Some(failure) = &self.failure {
+            self.ring.stopped(&failure.when);
+        }
         Ok(())
     }
 
@@ -1078,14 +1173,14 @@ impl BlockedFluidTree {
         }
         if l > 0 {
             // the parent may have been corrected since the ghost cells were last filled
-            self.fill(l, None, s0)?;
+            self.fill_ghosts(l, None, s0)?;
         }
         // (a, b, c) of u <- a*u0 + b*u_stage + c*rate, the weight of its fluxes, and the fraction of the step it reaches
         let stages = [((1.0, 0.0, dt), dt / 6.0, 1.0), ((0.75, 0.25, 0.25 * dt), dt / 6.0, 0.5), ((1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt), 2.0 / 3.0 * dt, 1.0)];
         for (k, (sum, weight, frac)) in stages.into_iter().enumerate() {
             self.each(l, |on, b| on.stage(b, Stage { k, sum, weight, lambda: dt / on.bx.h }))?;
             if l > 0 {
-                self.fill(l, Some(k), s0 + frac * ds)?;
+                self.fill_ghosts(l, Some(k), s0 + frac * ds)?;
             } else {
                 if k + 1 == READ.len() {
                     self.each(l, |on, b| on.end_step(b, WRITE[k]))?;
@@ -1158,7 +1253,7 @@ impl BlockedFluidTree {
 
     /// The band (after stage k) and the ghost cells of level l at the fraction `s` of the parents' step, then the halos: the points
     /// first, because the ghost cells' fall-back needs the metric there. Without a stage: at the start of a step.
-    fn fill(&mut self, l: usize, stage: Option<usize>, s: f64) -> Result<(), String> {
+    fn fill_ghosts(&mut self, l: usize, stage: Option<usize>, s: f64) -> Result<(), String> {
         let (state, left_out) = (stage.map_or(0, |k| WRITE[k]), self.left_out);
         // (the stage or the recovery after this takes the metric computed here)
         let metric = !self.problem.fixed && self.problem.prolongation == MC;
@@ -1250,7 +1345,7 @@ impl BlockedFluidTree {
     /// of level 0, the interventions, a failed recovery. The sums run in the order of `fluid_budget::reduce_box` and
     /// `fluid_budget::boundary_rows`.
     fn collect(&mut self, l: usize, dt: f64, closing: bool, halves: &[usize]) -> Result<(), String> {
-        let Level { plan, blocks, has_children, .. } = &self.levels[l];
+        let Level { plan, has_children, rows: starts, .. } = &self.levels[l];
         let boxes = &plan.points.boxes;
         let stepped: Vec<bool> = has_children.iter().map(|&children| children || !closing).collect();
         let outflow = l == 0 && !closing;
@@ -1258,36 +1353,68 @@ impl BlockedFluidTree {
         let mut flux = vec![0.0; if outflow { STATES * 6 * m * m } else { 0 }];
         // (the recovery with a magnetic field is not counted in the budget, on one card neither)
         let counted = self.problem.field.is_none();
-        let mut rows: Vec<Vec<[f64; 2]>> = boxes.iter().zip(&stepped).map(|(b, &on)| vec![[0.0; 2]; if on && counted { PATHS * (b.n - 1).pow(2) } else { 0 }]).collect();
+        let spots = |c: usize| plan.spots().iter().zip(starts).filter(move |(s, _)| s.card == c).filter(|(s, _)| stepped[s.bx] && counted);
+        // how many values card c has of each: its flags, its rows of the budget, its outer fluxes; the last two only the first computer needs
+        let lengths = |c: usize| {
+            let rows = spots(c).map(|(s, start)| start + row_values(&plan.own_cells(s))).max().unwrap_or(0);
+            [FLAGS * RECOVERIES * boxes.len(), rows, if outflow { STATES * self.outer_at[c].len() } else { 0 }]
+        };
+        let mut reports: Vec<[Vec<f64>; 3]> = Vec::new();
+        for c in self.cards.numbers() {
+            let (s, w, [flags, rows, outer]) = (&self.cards[c].gpu.stream, &mut self.work[c], lengths(c));
+            let read = |v: &CudaSlice<f64>, len: usize| if len > 0 { s.clone_dtoh(&v.slice(0..len)).map_err(err) } else { Ok(Vec::new()) };
+            let outer = read(&w.outer, outer)?;
+            let rows = read(&w.rows, rows)?;
+            reports.push([s.clone_dtoh(&w.flags).map_err(err)?[..flags].iter().map(|v| f64::from(*v)).collect(), rows, outer]);
+            s.memset_zeros(&mut w.flags).map_err(err)?;
+        }
+        if let Some(link) = &self.mail.link {
+            let (leads, tag) = (self.leads(), Tag::new(What::Report, l, closing as usize));
+            // (the first needs all of the second's, the second only the flags)
+            link.say_values(tag, &reports.iter().flat_map(|r| r[..if leads { 1 } else { 3 }].concat()).collect::<Vec<f64>>())?;
+            let others = (0..self.names.len()).filter(|c| !self.cards.has(*c));
+            let theirs: Vec<[usize; 3]> = others.map(|c| if leads { lengths(c) } else { [lengths(c)[0], 0, 0] }).collect();
+            let values = link.hear_values(tag, theirs.iter().flatten().sum())?;
+            let mut rest = &values[..];
+            let theirs = theirs.into_iter().map(|each| {
+                each.map(|len| {
+                    let (now, later) = rest.split_at(len);
+                    rest = later;
+                    now.to_vec()
+                })
+            });
+            // (in the order of the cards: the first's come first)
+            reports = if leads { reports.into_iter().chain(theirs).collect() } else { theirs.chain(reports).collect() };
+        }
+        let mut rows: Vec<Vec<[f64; 2]>> = boxes.iter().zip(&stepped).map(|(b, &on)| vec![[0.0; 2]; if on && counted && self.leads() { PATHS * (b.n - 1).pow(2) } else { 0 }]).collect();
         let mut flags = vec![[[0i32; FLAGS]; RECOVERIES]; boxes.len()];
-        for (c, w) in self.work.iter_mut().enumerate() {
-            let s = &self.cards[c].gpu.stream;
-            if outflow {
-                for (i, v) in s.clone_dtoh(&w.outer).map_err(err)?.chunks_exact(w.outer_at.len().max(1)).enumerate() {
-                    w.outer_at.iter().zip(v).for_each(|(face, v)| flux[i * 6 * m * m + face] = *v);
-                }
+        for (c, [of_flags, of_rows, outer]) in reports.iter().enumerate() {
+            for (all, one) in flags.iter_mut().flatten().zip(of_flags.chunks_exact(FLAGS)) {
+                (1..5).for_each(|k| all[k] += one[k] as i32);
+                (5..FLAGS).for_each(|k| all[k] = all[k].max(one[k] as i32));
             }
-            let mine = || blocks.iter().filter(|b| b.spot.card == c && stepped[b.spot.bx] && counted);
-            let len = mine().map(|b| b.rows + row_values(&b.own)).max().unwrap_or(0);
-            let theirs = if len > 0 { s.clone_dtoh(&w.rows.slice(0..len)).map_err(err)? } else { Vec::new() };
-            for b in mine() {
-                let (lo, size, nc) = (b.own.lo, b.own.size(), boxes[b.spot.bx].n - 1);
-                for (t, v) in theirs[b.rows..b.rows + row_values(&b.own)].chunks_exact(2).enumerate() {
+            if !self.leads() {
+                continue;
+            }
+            let faces = &self.outer_at[c];
+            for (i, v) in outer.chunks_exact(faces.len().max(1)).enumerate() {
+                faces.iter().zip(v).for_each(|(face, v)| flux[i * 6 * m * m + face] = *v);
+            }
+            for (spot, start) in spots(c) {
+                let own = plan.own_cells(spot);
+                let (lo, size, nc) = (own.lo, own.size(), boxes[spot.bx].n - 1);
+                for (t, v) in of_rows[*start..start + row_values(&own)].chunks_exact(2).enumerate() {
                     let (path, i, j) = (t / (size[0] * size[1]), t / size[1] % size[0], t % size[1]);
-                    let row = &mut rows[b.spot.bx][(path * nc + lo[0] + i) * nc + lo[1] + j];
+                    let row = &mut rows[spot.bx][(path * nc + lo[0] + i) * nc + lo[1] + j];
                     (row[0], row[1]) = (row[0] + v[0], row[1] + v[1]);
                 }
             }
-            for (all, one) in flags.iter_mut().flatten().zip(s.clone_dtoh(&w.flags).map_err(err)?.chunks_exact(FLAGS)) {
-                (1..5).for_each(|k| all[k] += one[k]);
-                (5..FLAGS).for_each(|k| all[k] = all[k].max(one[k]));
-            }
-            s.memset_zeros(&mut w.flags).map_err(err)?;
         }
-        if outflow {
+        if outflow && self.leads() {
+            let h = boxes[0].h;
             for (stage, weight) in [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt].into_iter().enumerate() {
                 let sums: Vec<f64> = flux[stage * 6 * m * m..][..6 * m * m].chunks_exact(m).map(row_sum).collect();
-                self.budget.outflow += stage_outflow(&sums, weight, boxes[0].h);
+                self.budget.outflow += stage_outflow(&sums, weight, h);
             }
         }
         for i in (0..stepped.len()).filter(|&i| stepped[i]) {
@@ -1357,72 +1484,104 @@ impl BlockedFluidTree {
         })
     }
 
-    /// The message of a recovery that failed in this cell of box (l, i).
+    /// The message of a recovery that failed in this cell of box (l, i); on the second computer it says less, and nobody reads it.
     fn message(&self, l: usize, i: usize, cell: usize) -> Result<String, String> {
         let level = &self.levels[l];
         let bx = &level.plan.points.boxes[i];
         let nc = bx.n - 1;
         let c = [cell / (nc * nc), cell / nc % nc, cell % nc];
-        let b = level.blocks.iter().find(|b| b.spot.bx == i && b.own.contains(c)).expect("every cell has an owner");
-        let (s, p) = (&self.cards[b.spot.card].gpu.stream, b.cells.index(c));
-        let u = s.clone_dtoh(&b.u[0].slice(FLUID * p..FLUID * (p + 1))).map_err(err)?;
-        let met = s.clone_dtoh(&b.met.slice(MSZ * p..MSZ * (p + 1))).map_err(err)?;
+        let spot = level.plan.spots().iter().find(|s| s.bx == i && level.plan.own_cells(s).contains(c)).expect("every cell has an owner");
+        let p = cells(&spot.stored).index(c);
+        let of_cell = |per_cell: usize| per_cell * p..per_cell * (p + 1);
+        let u = self.brought(l, spot, Kept::U as usize + KEPT, FLUID, |b| b.u[0].slice(of_cell(FLUID)))?;
+        let met = self.brought(l, spot, METRIC, MSZ, |b| b.met.slice(of_cell(MSZ)))?;
+        let (Some(u), Some(met)) = (u, met) else { return Ok("a recovery failed".into()) };
         Ok(crate::fluid_tree::failure(l, i, c, nc, bx.h, bx.origin, &u, &met))
     }
 
-    /// State `k` of the spacetime of box (l, i), as `Z4cGrid::raw`.
+    /// `len` values that the block `spot` of level `l` has, on the computer with the run; the other one sends those of its own cards (None).
+    fn brought(&self, l: usize, spot: &Spot, k: usize, len: usize, of: impl for<'a> FnOnce(&'a Block) -> CudaView<'a, f64>) -> Result<Option<Vec<f64>>, String> {
+        if !self.cards.has(spot.card) {
+            return self.fetched(spot.card, Tag::new(What::State, l, k), len, None);
+        }
+        let b = self.levels[l].blocks.iter().find(|b| b.spot == *spot).expect("a block here");
+        self.fetched(spot.card, Tag::new(What::State, l, k), len, Some(of(b)))
+    }
+
+    /// The same for values `here`, on card `c` of this computer, or (none) on one of the other's.
+    fn fetched(&self, c: usize, tag: Tag, len: usize, here: Option<CudaView<f64>>) -> Result<Option<Vec<f64>>, String> {
+        let link = || self.mail.link.as_ref().expect("a link");
+        match (here, self.leads()) {
+            (Some(v), true) => self.cards[c].gpu.stream.clone_dtoh(&v).map(Some).map_err(err),
+            (Some(v), false) => link().give(tag, &self.cards[c].gpu.stream, &v).map(|_| None),
+            (None, true) => link().take_values(tag, len).map(Some),
+            (None, false) => Ok(None),
+        }
+    }
+
+    /// State `k` of the spacetime of box (l, i), as `Z4cGrid::raw` (on the second computer: nothing).
     fn spacetime(&self, l: usize, i: usize, k: usize) -> Result<Vec<f64>, String> {
-        let level = &self.levels[l];
-        let mut raw = vec![0.0; Z4C_FIELDS * level.plan.points.boxes[i].n.pow(3)];
-        for b in level.blocks.iter().filter(|b| b.spot.bx == i) {
-            self.points_of(&b.spot, &b.z[k], &mut raw)?;
+        let plan = &self.levels[l].plan;
+        let n = plan.points.boxes[i].n;
+        let mut raw = vec![0.0; if self.leads() { Z4C_FIELDS * n.pow(3) } else { 0 }];
+        for spot in plan.spots().iter().filter(|s| s.bx == i) {
+            if let Some(z) = self.brought(l, spot, if k == BEFORE { EARLIER } else { SPACETIME }, Z4C_FIELDS * spot.stored.points(), |b| b.z[k].as_view())? {
+                points_of(spot, &z, n, &mut raw);
+            }
         }
         Ok(raw)
     }
 
-    /// The own points of a block's array `z` of the spacetime into its box's raw values.
-    fn points_of(&self, spot: &Spot, z: &CudaSlice<f64>, raw: &mut [f64]) -> Result<(), String> {
-        let z = self.cards[spot.card].gpu.stream.clone_dtoh(z).map_err(err)?;
-        let (n, points) = ((raw.len() / Z4C_FIELDS) as f64, spot.stored.points());
-        let n = n.cbrt().round() as usize;
-        for i in spot.own.iter() {
-            let (p, q) = (whole(i, n), spot.stored.index(i));
-            (0..Z4C_FIELDS).for_each(|v| raw[p * Z4C_FIELDS + v] = z[v * points + q]);
-        }
+    /// Copy the state into `ft`, which has the same boxes, as [`crate::fluid_tree::GpuFluidTree::download_into`].
+    pub fn download_into(&mut self, ft: &mut FluidTree) -> Result<(), String> {
+        self.both(|| Order::GiveStars(Given::All), |me| me.bring(Some(&mut *ft)))?;
+        ft.tree.t = self.t;
+        [ft.resets_covered, ft.resets_strong] = self.resets;
+        ft.budget = self.budget.clone();
+        ft.m1_left = self.left;
+        [ft.m1_fallbacks, ft.m1_failures] = self.fallbacks;
         Ok(())
     }
 
-    /// Copy the state into `ft`, which has the same boxes, as [`crate::fluid_tree::GpuFluidTree::download_into`].
-    pub fn download_into(&self, ft: &mut FluidTree) -> Result<(), String> {
+    /// The state of every block into `ft`; on the second computer (none) to the first.
+    fn bring(&self, mut ft: Option<&mut FluidTree>) -> Result<(), String> {
         for (l, level) in self.levels.iter().enumerate() {
             for (i, bx) in level.plan.points.boxes.iter().enumerate() {
-                assert_eq!((ft.tree.levels[l][i].grid.n(), ft.tree.levels[l][i].origin), (bx.n, bx.origin), "box ({l}, {i}): the layouts differ");
-                if !self.problem.fixed {
-                    ft.tree.levels[l][i].grid.raw_mut().copy_from_slice(&self.spacetime(l, i, 0)?);
+                if let Some(ft) = &ft {
+                    assert_eq!((ft.tree.levels[l][i].grid.n(), ft.tree.levels[l][i].origin), (bx.n, bx.origin), "box ({l}, {i}): the layouts differ");
                 }
+                let now = if self.problem.fixed { None } else { Some(self.spacetime(l, i, 0)?) };
                 let older = if level.has_older[i] { Some(self.spacetime(l - 1, bx.parent, BEFORE)?) } else { None };
-                ft.tree.set_older(l, i, older);
-                ft.fluids[l][i].excised = self.excised;
+                if let Some(ft) = &mut ft {
+                    if let Some(now) = now {
+                        ft.tree.levels[l][i].grid.raw_mut().copy_from_slice(&now);
+                    }
+                    ft.tree.set_older(l, i, older);
+                    ft.fluids[l][i].excised = self.excised;
+                }
             }
-            for b in &level.blocks {
-                let read = |v: &CudaSlice<f64>| self.cards[b.spot.card].gpu.stream.clone_dtoh(v).map_err(err);
-                let f = &mut ft.fluids[l][b.spot.bx];
+            for spot in level.plan.spots() {
+                let (stored, own) = (cells(&spot.stored), level.plan.own_cells(spot));
                 for k in self.problem.kept() {
-                    let (from, n) = (read(b.kept(k))?, f.nc + 1);
+                    let len = self.problem.values(k, spot.stored.points(), stored.points());
+                    let (Some(from), Some(ft)) = (self.brought(l, spot, KEPT + k as usize, len, |b| b.kept(k).as_view())?, &mut ft) else { continue };
+                    let f = &mut ft.fluids[l][spot.bx];
+                    let (nc, n) = (f.nc, f.nc + 1);
                     if k == Kept::Mag {
-                        for i in b.spot.own.iter() {
-                            let (p, at) = (whole(i, n), b.spot.stored.index(i));
-                            (0..FIELD).for_each(|c| f.mag[c * n.pow(3) + p] = from[c * b.points() + at]);
+                        for i in spot.own.iter() {
+                            let (p, at) = (whole(i, n), spot.stored.index(i));
+                            (0..FIELD).for_each(|c| f.mag[c * n.pow(3) + p] = from[c * spot.stored.points() + at]);
                         }
                     } else {
-                        let (nc, per_cell) = (f.nc, k.values(n) / f.nc.pow(3));
+                        let per_cell = k.values(n) / nc.pow(3);
                         let to = f.kept_mut(k);
-                        for i in b.own.iter() {
-                            to[per_cell * whole(i, nc)..][..per_cell].copy_from_slice(&from[per_cell * b.cells.index(i)..][..per_cell]);
+                        for i in own.iter() {
+                            to[per_cell * whole(i, nc)..][..per_cell].copy_from_slice(&from[per_cell * stored.index(i)..][..per_cell]);
                         }
                     }
                 }
             }
+            let Some(ft) = &mut ft else { continue };
             if self.problem.neutrinos() || self.problem.field.is_some() {
                 // (the observers of the neutrinos and of the magnetic field read the cells' metric and field of this state)
                 for (f, node) in ft.fluids[l].iter_mut().zip(&ft.tree.levels[l]) {
@@ -1435,11 +1594,6 @@ impl BlockedFluidTree {
                 }
             }
         }
-        ft.tree.t = self.t;
-        [ft.resets_covered, ft.resets_strong] = self.resets;
-        ft.budget = self.budget.clone();
-        ft.m1_left = self.left;
-        [ft.m1_fallbacks, ft.m1_failures] = self.fallbacks;
         Ok(())
     }
 
@@ -1455,20 +1609,73 @@ impl BlockedFluidTree {
 
     /// The cards and the blocks on them, for the run's log; then the numbers they were shared with.
     pub fn describe(&self) -> String {
-        let blocks = run::describe(self.cards.iter().map(|c| (c.number, &c.name[..], true)), self.levels.iter().map(|l| l.plan.spots()));
-        std::iter::once(blocks).chain(self.machine.describe()).collect::<Vec<_>>().join("\n")
+        let cards = self.names.iter().enumerate().map(|(c, (number, name))| (*number, &name[..], self.cards.has(c)));
+        let blocks = run::describe(cards, self.levels.iter().map(|l| l.plan.spots()));
+        std::iter::once(blocks).chain(self.machine.iter().flat_map(Machine::describe)).collect::<Vec<_>>().join("\n")
+    }
+}
+
+impl Shared for BlockedFluidTree {
+    fn mail(&self) -> &Mail {
+        &self.mail
+    }
+
+    fn mail_mut(&mut self) -> &mut Mail {
+        &mut self.mail
+    }
+
+    fn wait(&self) -> Result<(), String> {
+        self.synchronize()
+    }
+
+    fn obey(&mut self, order: Order) -> Result<(), String> {
+        match order {
+            Order::Build(shape) => self.build(&shape, None),
+            Order::StepOfStars { dt } => self.whole_step(dt),
+            Order::Excision(v) => self.excise(v),
+            Order::Ring(depth) => {
+                self.keep_copies(depth);
+                Ok(())
+            }
+            Order::GiveStars(Given::All) => self.bring(None),
+            Order::GiveStars(Given::Density) => self.bring_density(None),
+            Order::GiveStars(Given::Ring) => self.bring_ring().map(|_| ()),
+            _ => Err(pair::NOT_FOR_THIS_RUN.into()),
+        }
     }
 }
 
 impl Drop for BlockedFluidTree {
-    /// A card may still be copying from another card's mail.
     fn drop(&mut self) {
-        let _ = self.synchronize();
+        self.part();
+    }
+}
+
+/// What a message of a block's state holds, for its tag: the spacetime, that before the last step, the cells' masks, the outer boundary's
+/// weights, the cells' metric, D and ρ; then the arrays of the fluid ([`Kept`]).
+const SPACETIME: usize = 0;
+const EARLIER: usize = 1;
+const MASKS: usize = 2;
+const WEIGHTS: usize = 3;
+const METRIC: usize = 4;
+const DENSITY: usize = 5;
+const KEPT: usize = 8;
+
+/// Of `all`, one for each block of `plan`, those of the blocks on these cards.
+fn of_these<T>(cards: &Here<Card>, plan: &StarPlan, all: Vec<T>) -> Vec<T> {
+    plan.spots().iter().zip(all).filter(|(s, _)| cards.has(s.card)).map(|x| x.1).collect()
+}
+
+/// The own points of a block from its spacetime `z` into the raw values of its box of `n` points per side.
+fn points_of(spot: &Spot, z: &[f64], n: usize, raw: &mut [f64]) {
+    let points = spot.stored.points();
+    for i in spot.own.iter() {
+        let (p, q) = (whole(i, n), spot.stored.index(i));
+        (0..Z4C_FIELDS).for_each(|v| raw[p * Z4C_FIELDS + v] = z[v * points + q]);
     }
 }
 
 /// The kernel program of a star's fluid in blocks.
-#[cfg(test)]
 pub(crate) fn fluid_program(field: bool, neutrinos: bool) -> String {
     fluid_source(LeftOut::Nothing, field, neutrinos)
 }
@@ -1537,4 +1744,4 @@ fn row_sum(v: &[f64]) -> f64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -2,17 +2,20 @@
 //! the failure ring's.
 
 use super::super::layout::{BoxAt, Interpolation, Options};
+use super::super::machine::Machine;
+use super::super::{planner, room};
 use super::super::memory::Traffic;
-use super::super::route::Copy;
+use super::super::route::{Copy, ROOMS};
 use super::super::run::describe_blocks;
 use super::parts::Part;
-use super::plan::{cells, StarPlan};
+use super::plan::{cells, Shared, StarPlan};
 use super::{COEFFICIENTS, DEPTHS, MOMENTS, RADIATION, SPECIES};
 use super::{halo_above, outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECOVERIES, STATES};
 use crate::fluid::STRESS;
 use crate::fluid_tree::{FDSZ, MSZ, VMSZ, VSZ};
 use crate::BAND;
 use roemer_core::hydro::{m1::NMP, neutrinos::NP};
+use roemer_core::run::residency::FluidPhysics;
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 /// What a star's memory depends on, beside its boxes.
@@ -32,14 +35,55 @@ pub(in super::super) struct Physics {
     pub newrad: bool,
 }
 
-/// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are, with even shares.
-/// A run needs no more: shares that follow the matter are taken only where they fit.
-pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Options, speeds: &[f64]) -> Result<(String, Vec<u64>), String> {
-    let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
-    bytes_of(&plans, levels, run, speeds.len())
+/// How a run is spread, before it is there.
+pub(in super::super) struct Shares {
+    /// The blocks in words ([`describe_blocks`]).
+    pub blocks: String,
+    /// Bytes on each card, and in the memory of each computer's processor.
+    pub cards: Vec<u64>,
+    pub processors: Vec<u64>,
 }
 
-/// The same for these plans of the levels.
+/// The shares of `levels` on the cards of `m`: the first of [`Shared`] that fits, as [`super::BlockedFluidTree`]
+/// takes them. A run needs no more: shares that follow the matter are taken only where they fit.
+pub(in super::super) fn shares(levels: &[Vec<BoxAt>], run: Physics, options: &Options, m: &Machine) -> Result<Shares, String> {
+    let (speeds, above) = (m.speeds(), halo_above(run.ghost));
+    let of = |how: Shared| {
+        let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::shared(boxes.clone(), above, options, &speeds, how)).collect();
+        bytes_of(&plans, levels, run, speeds.len()).map(|(blocks, cards)| (plans, blocks, cards))
+    };
+    let mut found = None;
+    for how in Shared::ALL {
+        let this = of(how)?;
+        if planner::check_cards(&this.2, m).is_ok() {
+            found = Some(this);
+            break;
+        }
+    }
+    let (plans, blocks, cards) = found.map_or_else(|| of(Shared::EqualBlocks), Ok)?;
+    Ok(Shares { blocks, cards, processors: processor_bytes(&plans, levels, run, m) })
+}
+
+/// Bytes each computer's processor needs. The one with the run: the state with its time histories, and a block's on its way in two copies.
+/// Each: the lists of what travels while they are made; with two computers the cable's buffers; the second also the table on its way.
+fn processor_bytes(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, m: &Machine) -> Vec<u64> {
+    let physics = FluidPhysics { mhd: run.field, table: run.table.is_some(), leakage: run.leakage, m1: run.m1, ..Default::default() };
+    let fluid: usize = levels.iter().flatten().flat_map(|b| physics.kept().into_iter().map(|k| k.values(b.n))).sum();
+    let block = plans.iter().flat_map(|p| p.spots()).map(|s| s.stored.points()).max().unwrap_or(0);
+    let state = room::tree_bytes(levels, Z4C_FIELDS) + 8 * (fluid + 2 * Z4C_FIELDS * block) as u64;
+    let halo = plans.iter().map(|p| p.halo_points(false).len()).max().unwrap_or(0);
+    let lists = (LISTED * halo) as u64;
+    let mut all = planner::with_buffers(|| halo, m, state);
+    all.iter_mut().for_each(|b| *b += lists);
+    all.iter_mut().skip(1).for_each(|b| *b += 8 * run.table.unwrap_or(0) as u64);
+    all
+}
+
+/// Bytes of a processor's memory for each halo point of a level while the lists of the level's exchanges are made. Measured for one level
+/// (129³ and 145³): 210; a refined level has lists to and from its parents too.
+const LISTED: usize = 400;
+
+/// The blocks of `levels` in words, and the bytes on each of the cards, for these plans.
 pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, cards: usize) -> Result<(String, Vec<u64>), String> {
     let ye = |n: usize| if run.table.is_some() { n } else { 1 };
     let field = |n: usize| if run.field { n } else { 1 };
@@ -156,12 +200,13 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
         let of_neutrinos = if run.leakage || run.m1 { depths(n) + radiation(MOMENTS, n) + radiation(3 * RADIATION, n) + radiation(RADIATION, n) + radiation(RADIATION, outer[c]).max(1) + if run.m1 { NMP } else { NP } + 1 } else { 0 };
         let shared = of_neutrinos + of_field + VSZ * r.points + unless_fixed(STRESS * r.points) + (3 * FLUID + FLUID + STRESS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
         let integers = whole[c] + 2 * outer[c] + n + FLAGS * RECOVERIES * r.boxes;
-        (8 * (held[c] + shared + mail[c] + run.table.unwrap_or(0)) + 4 * integers + lists[c]) as u64
+        // (the mail has one room that is used, and one value in each of the others)
+        (8 * (held[c] + shared + mail[c] + ROOMS.len() - 1 + run.table.unwrap_or(0)) + 4 * integers + lists[c]) as u64
     };
     Ok((describe_blocks(plans.iter().map(|p| p.spots()), cards), (0..cards).map(total).collect()))
 }
 
 /// [`roemer_core::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
-fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
+pub(super) fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
     crate::refine_tree::restrict_offset(p.n, p.h, p.origin, b.n, b.origin).map(|v| v as usize)
 }

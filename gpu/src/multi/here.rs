@@ -29,6 +29,10 @@ impl<T> Here<T> {
         self.each.iter()
     }
 
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.each.iter_mut()
+    }
+
     /// Those of all these cards, in order.
     pub fn each(&self) -> &[T] {
         &self.each

@@ -981,7 +981,7 @@ impl Shared for BlockedTree {
             Order::Move { shifts, origins } => self.move_boxes(&shifts, &origins),
             Order::Give { level, bx, old, fields } => self.give_box(level, bx, old, fields),
             Order::Shift(stencils) => self.give_shift(&stencils),
-            Order::StepOfUniverse { .. } | Order::End => Err(pair::NOT_FOR_THIS_RUN.into()),
+            _ => Err(pair::NOT_FOR_THIS_RUN.into()),
         }
     }
 }

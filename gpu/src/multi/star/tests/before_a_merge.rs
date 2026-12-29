@@ -179,3 +179,15 @@ fn stars_with_neutrinos_on_one_to_four_cards() {
     on_one_to_four([leaking(two_hot_boxes(), false, 2, 2), radiating(two_hot_boxes(), false, warm, 2), radiating_boxes_that_merge()]);
     on_one_to_four([Case::new("magnetised hot star with M1", 0.175, 2, || hot_magnetised(true))]);
 }
+
+/// T2-a, whole: every comparison above of values with one card, on the cards that a test on two computers has.
+pub fn everything() {
+    a_star_in_blocks_matches_one_card_whole_matrix();
+    a_refined_star_in_blocks_matches_one_card_whole_matrix();
+    a_magnetised_star_in_blocks_matches_one_card_whole_matrix();
+    a_star_with_neutrinos_in_blocks_matches_one_card_every_case();
+    stars_in_more_random_orders();
+    a_refined_star_with_each_prolongation();
+    every_star_with_a_table();
+    every_magnetised_star();
+}
