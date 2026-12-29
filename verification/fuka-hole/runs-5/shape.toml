@@ -1,0 +1,53 @@
+# ../PLAN.md, section 8: the evolution of ../runs-2/fine.toml to t = 12.288, the same surface read on level 8 with l_max = 6 (as before), 8, 10, 12.
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 4.096
+points = 97
+levels = 9
+[initial_data]
+kind = "fuka_hole"
+file = "../data/n17_97.values"
+horizon_radius = 0.541624
+mass = 1.0
+dimensionless_spin = 0.84
+filling_order = 6
+[gauge]
+initial = "from_data"
+eta = 1.0
+[evolution]
+t_end = 12.288
+courant = 0.25
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+name = "horizon_l6"
+every = 3.072
+r0 = 0.45
+level = 8
+l_max = 6
+[[observe]]
+kind = "horizon"
+name = "horizon_l8"
+every = 3.072
+r0 = 0.45
+level = 8
+l_max = 8
+[[observe]]
+kind = "horizon"
+name = "horizon_l10"
+every = 3.072
+r0 = 0.45
+level = 8
+l_max = 10
+[[observe]]
+kind = "horizon"
+name = "horizon_l12"
+every = 3.072
+r0 = 0.45
+level = 8
+l_max = 12
