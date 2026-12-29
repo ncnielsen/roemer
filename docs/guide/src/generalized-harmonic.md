@@ -143,7 +143,7 @@ excision mask is made on the processor and uploaded.
 
 ## Verification
 
-The equations are validated against the constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767) and against
+The equations are compared with the constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767) and tested against
 exact solutions; excision passes for holes at rest and fails for moving holes. Results:
 [Generalized harmonic and excision](https://numericalsolution.com/verification/harmonic-excision.html). The tests are in
 `solver/src/spacetime/gh/tests.rs` (`cargo test --release -p roemer-core gh::`).
@@ -167,7 +167,8 @@ exact solutions; excision passes for holes at rest and fails for moving holes. R
 the dissipated fields); `GhGrid::with_fields`, `GhTree::nested_with`, `fill_with` and `step_kernel_with` evolve any
 such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss–Bonnet keeps the 24 GH fields first
 (so the constraint, ADM and horizon measurements apply) and adds its own; its kernel builds the GH terms from
-`GhKernel::derivs` and replaces the division by g^tt with its linear solve. The GPU kernels are the GH system's.
+`GhKernel::derivs` and replaces the division by g^tt with its linear solve. On the GPU it has kernels of its own (`sgb.cu`), which use
+the stencils, boxes and copies of the GH system's (`gh.cu`).
 
 ## Not yet
 

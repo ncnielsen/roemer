@@ -45,8 +45,8 @@ since the row before (the first row: zeros). The terms are explained in [Neutron
 | `remainder` | `change` − (−`outflow` + Σ `<path>_mass` + `regrid`): round-off, unless something is not accounted for |
 
 At the end the attribute `fluid_interventions` sums up the whole run (cells and rest mass per path, the outflow, the
-regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
-attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
+regrids, the zeroed fluxes and where the first one was), and the log has the same line. Checkpoints keep
+the counters (section `fluid.budget`), so a resumed run writes the rows of one run straight through.
 
 ## Where the floor of χ acts: the `chi_floor` attribute
 
@@ -148,8 +148,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
   or the scalar potential Φ of a Proca star (NaN on boxes that carry no matter).
 
 Scalar–Gauss–Bonnet runs (`system = "scalar_gauss_bonnet"`) have a `fields` observer of their own, with the same keys and files:
-`phi` (the scalar) and `alpha` (the lapse of g_ab), NaN at excised points; several `fields` observers write
-`<name>_fields_1.xmf`, `<name>_fields_2.xmf`, …
+`phi` (the scalar) and `alpha` (the lapse of g_ab), NaN at excised points.
 
 `H` and `M` are NaN within four points of a box's faces, and the Ψ₄ fields within five, where their stencils
 would leave the box. The derived fields are computed on the processor when they are written; on the GPU the
@@ -166,7 +165,7 @@ waves travel, and the fine ones hold the black holes. To make one picture, paint
 finest, so each point shows the finest level that has it; `benchmarks/tools/render_fields.py` does exactly
 that (and in ParaView you can show one level at a time, or put the finer blocks on top).
 
-**Files.** For a run `<name>` and the observer's series `fields` (or `fields_<k>` when a file has several):
+**Files.** For a run `<name>` and an observer without a name of its own, whose series is `fields`:
 
 ```text
 <name>_fields.xmf            the XDMF file: every output so far, a temporal collection
@@ -176,9 +175,12 @@ that (and in ParaView you can show one level at a time, or put the finer blocks 
 ```
 
 Each block is a uniform grid (XDMF `3DCoRectMesh`, geometry `ORIGIN_DXDYDZ` in the global coordinates), so
-nested levels and boxes that move or merge (`follow`, `[grid.chains]`) appear exactly as they were. The run's main
+nested levels and boxes that move or merge (`[grid.follow]`, `[grid.chains]`) appear exactly as they were. The run's main
 file `<name>.h5` records the outputs too: series `fields` (t, blocks) and `fields_blocks` (output, level, box,
 origin x0/y0/z0, spacing dx, points nx/ny/nz).
+
+**Several `fields` observers.** A second observer of the same kind needs a `name`, and its files and series carry it. With `name = "whole"` they are
+`<name>_whole.xmf`, `<name>_whole/000000.h5`, …, and the series `whole` and `whole_blocks`.
 
 **Opening the files.**
 - *ParaView:* File → Open → `<name>_fields.xmf`, choose "XDMF Reader" (or "Xdmf3 Reader S"), Apply. The times
@@ -229,7 +231,7 @@ integrate_every_steps = 1  # steps of level 1 per tracer step
 unbound = "bernoulli"    # or "geodesic"
 ```
 
-For an observer whose series is `tracers` (or `tracers_<k>` when a file has several):
+For an observer without a `name` of its own (with one, that name stands in place of `tracers` at the start of each series):
 
 | Series | Columns |
 |---|---|
