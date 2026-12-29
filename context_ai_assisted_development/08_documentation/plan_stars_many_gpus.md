@@ -772,3 +772,29 @@ A run on several cards of one computer now also ends before its initial data if 
 | Time | the new tests of the suite under 6 minutes with 2 test threads |
 
 **Risks.** The processor waits at each report for the other computer, so an uneven pair waits there too; the flags cost no turn more than the budget does already. The state of a star with a table and a field is 40 to 70 values a point: a move of a box costs seconds over the cable. A card's rounding on another maker's hardware is a question for the real computers, as for the universe.
+
+**Results (29 December, a laptop, emulated cards only)**
+
+| Criterion | Found |
+|---|---|
+| T2-a | the part in the suite: met, 0 values differ, budgets and counts identical, in twelve comparisons with 1 + 1, 1 + 2 and 2 + 1 cards (one level, refined, a blob with refluxing across the cable, table, field, leakage, M1, boxes that merge). Stars with M1 whose boxes merge on three cards, 1 + 2 and 2 + 1: met. **The whole matrix has not run** |
+| T2-b (1) | met. Each of the four damages, to a halo, a report (both ways) and the restriction: both sides end with an error, at once. The restriction goes from the second to the first only in this case. For the table: met too, in a test of its own that is not in the suite (5 minutes); a table in one part that is lost is noticed only after the 120 s that a computer waits for one that is alive, because nothing comes after it |
+| T2-b (2) | met. Without the wait for the upload 59 217 values differ and a recovery fails; without that for the packing a recovery fails in the first step |
+| T2-b (3) | noticed, **but not as written**: the values do not change, the run stops. The next message comes where the missing one was due, and both sides end with an error |
+| T2-c | met: Γ off by 10⁻⁹ changes 2 088 762 values, ξ by 1 % 792 667, the rates by 10⁻⁹ 726 671, the excision's radius times 1.5 33 052. The first case chosen for the radius changed nothing: its sphere is small and touches no matter that the larger one would add. It was replaced by a star with a sphere of radius 2 in its centre |
+| T2-d | met: `refined_tov`, `refined_stars`, `refined_collapse`, `failure_snapshot`, `branch_courant` give the recorded digests |
+| T2-e | met, with stops after steps 52 (before the horizon, t = 20) and 104 (after it): 1, 2, 1 computers; 2, the processor, 2 |
+| T2-f | met to the byte: at 33³ 2 094 144 bytes to the second and 2 101 392 back, at 97³ 18 222 240 and 18 389 232; the refined magnetised star with M1 12 865 536 both ways, of which 175 040 are reports and the order |
+| T2-g | missed at first by 24 bytes on each card, as U2-f: three rooms of the mail that stars do not use, on one computer too. The estimate now counts them; met for seven kinds of runs and for one level of 65³, 97³, 129³ and 145³. The second says its peak, which is 8 bytes more: one value of the mail while it grows, seen on the first card as well |
+| T2-h | met: 74 MB at 65³ (283 estimated), 220 at 97³ (301), 308 at 129³ (326), 316 at 145³ (341); with a table 68 (286). Below 129³ the cable's buffers are not all in use. The lists take about 210 bytes per halo point of one level; the estimate has 400, because refined levels have lists between levels too |
+| T2-i | met with 1 + 1 and 2 + 1 cards: message, ring and state |
+| T2-j | met |
+| T2-k | met; `roemer check` was tried by hand on a magnetised star of three levels, not in a test |
+| T2-l | met: 86 and 43 points for speeds 2 : 1, the busiest card within 1.2 % of the ideal; equal speeds and speeds within 5 % keep the cuts. Where the larger share does not fit, equal blocks are tried, then the shares of equal cards |
+| T2-m | met: `multi::pair`, `multi::link` and `multi::periodic` 27 passed; every case of `golden_computers` passed, those of vacuum and cosmology included. Of `multi::star` with `multi::link` and the first of the new tests 50 passed and 3 failed (T2-c, T2-g and the fault below); those three pass now, the whole short set was not run again after the last repair. Nine cases of `golden_cards` passed, stars among them |
+| T2-n | met: the first ends within a second of the kill, and the checkpoint goes on to the recorded digest |
+| Time | **missed as measured**: 6 minutes for the new cases of `golden_computers` and 18 for `multi::pair::tests::stars` with the tests of the shares, 2 test threads each, while other programs kept the laptop at three times its cores. To be measured on an idle computer. The two longest legs of the collapse and the merging stars with M1 are behind `#[ignore]` |
+
+Found on the way: a card without a block on any level had room for the flags of one box only; a run whose shares follow the matter stopped there. It was in this step's code only, and is repaired. The programs that both makers' cards compile are the same text for all three kinds of runs, so the hash does not depend on the build.
+
+**To run on the larger computer:** `stars_on_two_computers_match_one_card_whole_matrix`, `whoever_is_left_ends_within_15_seconds` (three moments of a star added; idle machine), the time of the new tests, and the suites of all three crates. **On real cards:** a star on two computers of different makers; how long the second compiles a star's kernels (the first waits for that as long as the second is alive); the step's time against the copies' 0.08 s per stage and box.
