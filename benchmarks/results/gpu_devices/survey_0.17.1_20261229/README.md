@@ -1,6 +1,6 @@
 # Survey of rented graphics cards with Roemer 0.17.1, 29 December 2026
 
-19 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
+20 card models, each in a rented computer of RunPod, and the speed of the Author's RTX 4090 for comparison. The NVIDIA cards all ran the same programs: tag v0.17.1 (5f164bdf), built once in the image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` with `gpu/survey_card.sh build` and copied to every computer. `gpu/survey_card.sh run` then measured the
 speeds, with nothing else running, and ran the tests. The AMD card's programs were built from the same tag with
 `gpu/survey_card.sh build hip` in the image `rocm/dev-ubuntu-24.04`. Each card's folder has its own output. The rental of the finished cards cost about $20.
@@ -28,6 +28,7 @@ speeds, with nothing else running, and ran the tests. The AMD card's programs we
 | RTX A6000 | 0.61 | 22.4 | 30.3 | 101.3 | 0.466 | 5.5 / 0.5 | 0.69 |
 | A40 | 0.68 | 28.1 | 32.9 | 124.4 | 0.540 | 5.8 / 0.5 | 0.59 |
 | L4 | 1.03 | 33.9 | 43.0 | 156.4 | 0.651 | 7.1 / 0.6 | 0.69 |
+| RTX A4000 | 1.15 | 44.1 | 56.4 | 198.1 | 0.899 | 8.5 / 0.8 | 0.25 |
 | RTX 2000 Ada | 1.81 | 58.5 | not measured | 274.0 | 1.240 | 4.7 / 0.5 | 0.24 |
 
 - **Wave equation** (test GP2, 256³ points), **Z4c right-hand side** (GP4, 149³ points) and **Z4c time step** (the same grid, one step of four stages): nanoseconds per
