@@ -1296,7 +1296,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 }
 
 /// What is said of a run before its first step, in its log and by `roemer check`: spheres too near the coarsest level's
-/// face, where the shells of `constraints` lie, and what a tabulated equation of state lacks.
+/// face, where the shells of `constraints` lie, what a tabulated equation of state lacks, boxes that cannot follow their
+/// stars, and a last checkpoint that nothing could continue.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn notes_before(rf: &RunFile) -> Vec<String> {
     let mut all: Vec<String> = reach::too_near(rf).into_iter().map(|w| format!("warning: {w}")).collect();
@@ -1309,6 +1310,15 @@ pub fn notes_before(rf: &RunFile) -> Vec<String> {
     };
     if let Some(crate::hydro::eos::Eos::Tabulated(t)) = eos.filter(|e| e.table.is_some()).and_then(|e| e.build().ok()) {
         all.extend(t.table.without_equilibrium().map(|w| format!("warning: {w}")));
+    }
+    // bodies of a field that has no tracking density (Proca stars): nothing says where they are, so their boxes stay (an
+    // extension's own data are not known here)
+    let unfollowed = || Registry::builtin().initial_data_of(rf).ok().flatten().is_some_and(|d| !d.positions().is_empty() && d.tracking_density(&[0.0; 64]).is_none());
+    if (rf.grid.chains_from.is_some() || rf.observe.iter().any(|o| o.kind == "track")) && rf.initial_data.puncture_positions().is_empty() && unfollowed() {
+        all.push("warning: these stars cannot be followed: the boxes of [grid.chains] stay where they are built, also when a star moves out of them, and the observer track writes no positions".into());
+    }
+    if rf.evolution.keep_last_checkpoint && crate::spacetime::cosmology::run::is_cosmological(rf) {
+        all.push("warning: [checkpoint] keep_last: a universe cannot be continued from a kept checkpoint (roemer run --from) yet, so none is kept".into());
     }
     all
 }
@@ -1333,11 +1343,11 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             b.room_for(rf, opts.pieces(), note)?;
         }
     }
-    if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
-    }
     for w in notes_before(rf) {
         log(&format!("{name}: {w}"));
+    }
+    if crate::spacetime::cosmology::run::is_cosmological(rf) {
+        return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
     }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
@@ -1442,6 +1452,58 @@ radius = 3.0
         assert!(o.attr("result").unwrap().starts_with("completed"));
         assert_eq!(o.attr("run_file"), Some(text));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Said before the first step: boxes that cannot follow their stars (Proca stars have no tracking density; boson stars have
+    /// one), and `keep_last` for a universe, which no run can continue.
+    #[test]
+    fn boxes_that_stay_and_a_useless_last_checkpoint_are_told() {
+        let told = |text: &str| notes_before(&crate::run::runfile::parse(text).unwrap()).join("\n");
+        let proca = r#"format = 4
+defaults = "0.17"
+system = "proca"
+[grid]
+spacing = 4.0
+points = 33
+levels = 3
+[grid.chains]
+first_level = 3
+common_points = 41
+points = 25
+[initial_data]
+kind = "proca_star"
+[[initial_data.star]]
+frequency = 0.9
+position = [-17.0, 0.0, 0.0]
+velocity = [0.0, 0.4, 0.0]
+[[initial_data.star]]
+frequency = 0.9
+position = [17.0, 0.0, 0.0]
+velocity = [0.0, -0.4, 0.0]
+[gauge]
+eta = 0.25
+[evolution]
+t_end = 30.0
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "noether"
+every = 5.0
+[[observe]]
+kind = "track"
+every = 5.0
+[[observe]]
+kind = "fields"
+every = 30.0
+fields = ["abs_phi"]
+"#;
+        assert!(told(proca).contains("cannot be followed"), "{}", told(proca));
+        let still = proca.replace("first_level = 3\n", "").replace("[grid.chains]\ncommon_points = 41\npoints = 25\n", "").replace("[[observe]]\nkind = \"track\"\nevery = 5.0\n", "");
+        assert!(!told(&still).contains("cannot be followed"), "{}", told(&still));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../benchmarks/runs/several_cards/universe_tiny.toml");
+        let Ok(universe) = std::fs::read_to_string(root) else { return };
+        assert!(!told(&universe).contains("keep_last"));
+        assert!(told(&format!("{universe}\n[checkpoint]\nkeep_last = true\n")).contains("none is kept"));
     }
 
     /// A puncture whose horizon does not fit (review 5.4: mass 100 in a box of half-width 8), or is larger than the

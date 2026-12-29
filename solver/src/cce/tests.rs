@@ -377,6 +377,18 @@ fn roemer_cce_finds_the_worldtube_series() {
     let e = pick_series(&o, Some("cce_worldtube"), None).unwrap_err();
     assert!(e.contains("cce_worldtube_6 (r = 30)"), "{e}");
     assert!(pick_series(&RunOutput::new(), None, None).is_err());
+    // observers with names of their own, as a run with two worldtubes must give them
+    let mut o = RunOutput::new();
+    o.declare("waves", &["t", "x"]);
+    o.declare("inner", &["t", "x"]);
+    o.set_attr("inner.radius", "30");
+    assert_eq!(pick_series(&o, None, None).unwrap(), "inner");
+    o.declare("outer", &["t", "x"]);
+    o.set_attr("outer.radius", "50");
+    let e = pick_series(&o, None, None).unwrap_err();
+    assert!(e.contains("inner (r = 30), outer (r = 50)") && !e.contains("waves"), "{e}");
+    assert_eq!(pick_series(&o, None, Some(50.0)).unwrap(), "outer");
+    assert_eq!(default_output("run.h5", "outer"), std::path::PathBuf::from("run_outer.h5"));
     assert_eq!(default_output("run.h5", "cce_worldtube"), std::path::PathBuf::from("run_cce.h5"));
     assert_eq!(default_output("run.h5", "cce_worldtube_7"), std::path::PathBuf::from("run_cce_7.h5"));
 }

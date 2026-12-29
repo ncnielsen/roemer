@@ -1186,7 +1186,7 @@ mod tests {
     #[test]
     fn sly_mass_and_radius_match_read_et_al() {
         use crate::hydro::eos::{PiecewisePolytrope, READ_FITS, LENGTH_UNIT_CGS};
-        for name in ["sly", "apr4"] {
+        for name in ["sly", "apr4", "mpa1", "h4", "eng", "ms1"] {
             let eos = PiecewisePolytrope::builtin(name).unwrap();
             let f = READ_FITS.iter().find(|f| f.name == name).unwrap();
             let [m_tab, m_pc, r_tab, r_pc] = [f.m_max, f.m_max_fit_pc, f.r14_km, f.r14_fit_pc];

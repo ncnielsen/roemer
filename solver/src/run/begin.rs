@@ -119,7 +119,7 @@ impl<'a> Begin<'a> {
     /// The run of a run file with the caller's options.
     pub fn of_file(rf: &'a RunFile, identity: &'a Identity, files: Files, attrs: &'a [(&'a str, &'a str)], opts: &'a RunOptions, masses: &'a [Mass]) -> Self {
         Self {
-            whose: Whose::File { identity, full_text: &rf.full_text, keep_last: rf.evolution.keep_last_checkpoint, branch_from: opts.branch_from.as_deref() },
+            whose: Whose::File { identity, full_text: &rf.full_text, keep_last: rf.evolution.keep_last_checkpoint && !crate::spacetime::cosmology::run::is_cosmological(rf), branch_from: opts.branch_from.as_deref() },
             attrs,
             output: Some(files.output),
             checkpoint: Some(files.checkpoint),
