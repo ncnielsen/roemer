@@ -601,7 +601,8 @@ count = 6
     /// with tracers: the GPU run, straight and stopped and resumed, writes series computationally equivalent to the processor's.
     #[test]
     fn gpu_refined_lorene_run_file_matches_cpu() {
-        use roemer_core::initial_data::lorene::{points_of, write_points, RawValues};
+        use roemer_core::initial_data::lorene::{write_points, RawValues};
+        use roemer_core::run::import_points::points_of;
         if !gpu_available() {
             println!("GR15 skipped: no GPU device");
             return;
@@ -669,7 +670,8 @@ count = 8
     #[test]
     fn gpu_lorene_chains_follow_and_match_cpu() {
         use roemer_core::hydro::fluid_tree::stars::MovingStar;
-        use roemer_core::initial_data::lorene::{points_of, write_points, RawValues};
+        use roemer_core::initial_data::lorene::{write_points, RawValues};
+        use roemer_core::run::import_points::points_of;
         if !gpu_available() {
             println!("GR16 skipped: no GPU device");
             return;
@@ -750,7 +752,8 @@ count = 8
     fn gpu_fuka_chains_follow_and_match_cpu() {
         use roemer_core::hydro::fluid_tree::stars::MovingStar;
         use roemer_core::initial_data::fuka::{km_per_unit, RawFuka};
-        use roemer_core::initial_data::lorene::{points_of, write_points_in};
+        use roemer_core::initial_data::lorene::write_points_in;
+        use roemer_core::run::import_points::points_of;
         if !gpu_available() {
             println!("GR32 skipped: no GPU device");
             return;
@@ -822,7 +825,8 @@ r_out = 4.0
         use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic};
         use roemer_core::hydro::fluid_tree::stars::MovingStar;
         use roemer_core::initial_data::fuka::{km_per_unit, RawFuka};
-        use roemer_core::initial_data::lorene::{points_of, write_points_in};
+        use roemer_core::initial_data::lorene::write_points_in;
+        use roemer_core::run::import_points::points_of;
         std::fs::create_dir_all(base).unwrap();
         let (values, table) = (base.join("bns.values"), base.join("synthetic_m1.h5"));
         let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3);
@@ -1001,7 +1005,8 @@ kind = \"gpu\"
     #[test]
     fn gpu_benchmark_combination_matches_cpu() {
         use roemer_core::hydro::fluid_tree::stars::MovingStar;
-        use roemer_core::initial_data::lorene::{points_of, write_points, RawValues};
+        use roemer_core::initial_data::lorene::{write_points, RawValues};
+        use roemer_core::run::import_points::points_of;
         if !gpu_available() {
             println!("GR17 skipped: no GPU device");
             return;

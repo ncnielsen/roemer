@@ -4,7 +4,7 @@
 //! own multi-domain grids; its `Bin_NS` export class evaluates them at any Cartesian points. The software does
 //! not link LORENE. The import runs in three steps:
 //!
-//! 1. `roemer lorene-points FILE.toml` writes every grid point of the run's initial boxes ([`write_points`]);
+//! 1. `roemer lorene-points FILE.toml` writes every grid point of the run's initial boxes (`run::import_points`, [`write_points`]);
 //! 2. the small C++ program `tools/lorene-export` (built against LORENE) evaluates the data set at those points
 //!    and writes the values, in LORENE's units, with the physical constants LORENE used;
 //! 3. the run reads them ([`LoreneData::read`]), converts them to G = c = M_sun = 1 ([`units`]) and sets up the
@@ -62,6 +62,40 @@ pub mod units {
     /// (p = κ n^Γ in units ρ_nuc c² / n_nuc^Γ): K = κ ρ_nuc^(1−Γ) with ρ_nuc in the software's units.
     pub fn kappa_to_k(kappa: f64, gamma: f64) -> f64 {
         kappa * (RHONUC_SI / density_si()).powf(1.0 - gamma)
+    }
+}
+
+/// `kind = "lorene"`: a binary neutron star imported from LORENE; also the parsed form of
+/// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
+/// as the registry's [`Other`](crate::run::runfile::InitialDataSpec::Other) and [`imported`](crate::run::runfile::InitialDataSpec::imported) reads.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct LoreneSpec {
+    /// The values file of `lorene-export` (or `fuka-export`).
+    pub file: String,
+    pub rho_atm: f64,
+    /// The initial lapse and shift: from the data set (true, `[gauge] initial = "from_data"`), or `[gauge] initial` one
+    /// or pre-collapsed and zero shift (false).
+    pub gauge_from_data: bool,
+    /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
+    /// boxes that follow the stars and by the `track` observer; empty when not given.
+    pub star_centres: Vec<[f64; 3]>,
+    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
+    /// LORENE (whose polytrope comes from the data set).
+    pub fuka: Option<crate::initial_data::fuka::FukaSpec>,
+}
+
+impl LoreneSpec {
+    /// The run file's kind: "lorene" or "fuka".
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn kind(&self) -> &'static str {
+        if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
+    }
+
+    /// The command that prints the stars' centres, for messages.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn centres_command(&self) -> &'static str {
+        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
     }
 }
 
@@ -135,47 +169,6 @@ const N_ARRAYS: usize = 24;
 /// A point's key in the lookup: its coordinates in units of 1e-6 (grid points lie far further apart).
 pub(crate) fn key(x: [f64; 3]) -> [i64; 3] {
     x.map(|c| (c * 1e6).round() as i64)
-}
-
-/// The grid points of every box of `rf`'s initial layout, global coordinates, each once; for a run whose fluid
-/// lives on the cells of refined boxes ([`crate::run::runner::refined_fluid_run`]: `[grid] levels > 1`) also the
-/// centres of every box's cells (ghost cells included), where the fluid's primitives are taken
-/// ([`crate::hydro::fluid_cells::CellFluid::new`]). One-level runs: the points only, as before.
-///
-/// Boxes that follow the stars (`[grid.chains]`, `[grid.follow]`) are laid out about the centres of the run file's
-/// `[[initial_data.star_centre]]` entries, as `kind = "stars"` lays them out about its stars.
-pub fn points_of(rf: &crate::run::runfile::RunFile) -> Result<Vec<[f64; 3]>, String> {
-    if crate::run::runner::refined_fluid_run(rf) {
-        crate::run::runner::check_refined_stars(rf)?;
-    }
-    let r = crate::run::runner::layout(rf)?;
-    let mut seen = std::collections::HashSet::new();
-    let mut pts = Vec::new();
-    for node in r.levels.iter().flatten() {
-        let n = node.grid.n();
-        let o = node.origin;
-        for ix in 0..n {
-            for iy in 0..n {
-                for iz in 0..n {
-                    let p = node.grid.point(ix, iy, iz);
-                    let x = [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
-                    if seen.insert(key(x)) {
-                        pts.push(x);
-                    }
-                }
-            }
-        }
-    }
-    if crate::run::runner::refined_fluid_run(rf) {
-        for node in r.levels.iter().flatten() {
-            for x in cell_centres(node.grid.n() - 1, node.grid.h(), node.origin) {
-                if seen.insert(key(x)) {
-                    pts.push(x);
-                }
-            }
-        }
-    }
-    Ok(pts)
 }
 
 /// The centres of the `nc`³ cells of spacing `h` of a box centred on `origin`, in the order and with the
@@ -481,11 +474,11 @@ impl LoreneData {
     /// Γ-law gas ([`Self::eos`]); for FUKA the run file's, the data checked against it and the pressures taken
     /// from it ([`crate::initial_data::fuka::adopt_eos`]). The values file must be of the run file's kind.
     /// An error is a [`crate::Error::InitialData`].
-    pub fn load(spec: &crate::run::runfile::LoreneSpec) -> crate::Result<(Self, crate::hydro::eos::Eos)> {
+    pub fn load(spec: &LoreneSpec) -> crate::Result<(Self, crate::hydro::eos::Eos)> {
         Self::load_s(spec).map_err(crate::Error::initial_data)
     }
 
-    fn load_s(spec: &crate::run::runfile::LoreneSpec) -> Result<(Self, crate::hydro::eos::Eos), String> {
+    fn load_s(spec: &LoreneSpec) -> Result<(Self, crate::hydro::eos::Eos), String> {
         let mut d = Self::read(Path::new(&spec.file))?;
         match (&spec.fuka, d.info.fuka.is_some()) {
             (None, false) => {
@@ -807,6 +800,7 @@ pub fn adm_mass_conformally_flat(grid: &crate::spacetime::z4c_grid::Z4cGrid, rad
 mod tests {
     use crate::hydro::fluid_options::FluidOptions;
     use super::*;
+    use crate::run::import_points::points_of;
     use crate::hydro::fluid3d::Tov;
 
     /// The unit conversions against independent numbers: the length unit G M_sun/c² with LORENE's constants, and

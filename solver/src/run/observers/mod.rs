@@ -10,6 +10,7 @@ pub(crate) mod holes;
 mod psi4;
 mod rows;
 mod stars;
+mod tracers;
 
 use crate::analysis::sampler::Sampler;
 use crate::hydro::fluid_budget;
@@ -21,6 +22,7 @@ use crate::run::runner::refined_fluid::FLUID_INTERVENTIONS;
 use crate::run::system::SystemKind;
 use std::path::Path;
 
+pub(crate) use psi4::note_vectors;
 pub(crate) use rows::waves_columns;
 
 /// The run whose observers are made: its file, its name and folder, its boxes as they are at the start and how many objects it tracks.
@@ -88,7 +90,7 @@ pub(crate) fn make(s: &Start, out: &mut RunOutput, ext: Vec<Option<BuiltObserver
         false => {
             declare_fields(out);
             let series: Vec<String> = observe.iter().map(|o| o.name.clone()).collect();
-            crate::hydro::tracers::observers(observe, &series, s.dt())?
+            tracers::observers(observe, &series, s.dt())?
         }
     };
     let mut kinds = Vec::new();

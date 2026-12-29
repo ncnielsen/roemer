@@ -327,7 +327,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let (mut r, masses) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
     crate::run::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
     let mut out = begin::output_with(attrs);
-    crate::analysis::psi4::note_vectors(rf, &mut out);
+    crate::run::observers::note_vectors(rf, &mut out);
     // the extensions' tables set up their physics on the filled boxes (a checkpoint, if any, is restored later)
     for (table, p) in reg.physics_of(rf)? {
         if let Some(note) = p.setup_tree(&mut r, rf).map_err(|e| e.or_kind(crate::Error::initial_data).map_message(|m| format!("[{table}] {m}")))? {

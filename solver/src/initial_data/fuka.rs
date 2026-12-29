@@ -41,7 +41,7 @@
 //! does not state it).
 
 use crate::hydro::eos::Eos;
-use crate::initial_data::lorene::{read_points, Cursor, LoreneData, LoreneInfo, ImportedPoint};
+use crate::initial_data::lorene::{read_points, Cursor, LoreneData, LoreneInfo, LoreneSpec, ImportedPoint};
 use std::path::Path;
 
 const VALUES_MAGIC: &[u8; 8] = b"NRFVAL02";
@@ -94,6 +94,21 @@ pub const FUKA_DENSITY_CGS: f64 = 6.17714470405638e17;
 /// unit of the tabulated EOS ([`crate::hydro::eos::LENGTH_UNIT_CGS`]).
 pub fn km_per_unit() -> f64 {
     crate::hydro::eos::LENGTH_UNIT_CGS / 1e5
+}
+
+/// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
+/// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
+/// gives the evolution's: a piecewise polytrope (`[fluid.eos]`), or a single polytrope evolved as the
+/// Γ-law gas of `[fluid.eos] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct FukaSpec {
+    /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
+    pub eos: Option<crate::hydro::eos::spec::EosSpec>,
+    pub gamma: f64,
+    /// The largest relative difference between the data's pressure and the evolution EOS's (cold, β-equilibrated)
+    /// pressure at the data's density allowed (over the points above 10⁻³ of the largest density).
+    pub eos_tolerance: f64,
 }
 
 /// What FUKA states besides the fields (in the software's units).
@@ -499,7 +514,7 @@ fn mismatch(d: &LoreneData, eos: &Eos, grhayl: bool) -> (f64, f64, f64) {
 /// pressures within `eos_tolerance` ([`eos_mismatch`]), a table's cold temperature FUKA's `T_beta`; then each
 /// point's pressure set to the EOS's cold pressure at its density (the Γ-law keeps the data's), so that the stars
 /// start in the evolution's equilibrium. The comparison is kept in [`FukaInfo::eos_check`].
-pub fn adopt_eos(d: &mut LoreneData, spec: &crate::run::runfile::FukaSpec) -> Result<Eos, String> {
+pub fn adopt_eos(d: &mut LoreneData, spec: &FukaSpec) -> Result<Eos, String> {
     let eos = match &spec.eos {
         Some(e) => e.build()?,
         None => Eos::GammaLaw(crate::hydro::eos::GammaLaw { gamma: spec.gamma }),
@@ -601,51 +616,12 @@ pub fn describe(d: &LoreneData) -> String {
 /// The run file's kind.
 pub const KIND: &str = "fuka";
 
-/// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::run::registry::builtin`]): LORENE's and the tolerance of the
-/// comparison of the equations of state. (The kept table has beside them the evolution's `eos`, the table `[fluid.eos]`, and `rho_atm`.)
-pub const KEYS: &[crate::run::registry::KeySpec] = {
-    use crate::run::registry::{table::STAR_CENTRE, KeySpec, KeyType::*};
-    &[
-        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
-        KeySpec::new("star_centre", Tables).doc("the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
-        KeySpec::new("eos_tolerance", Number).doc("the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
-    ]
-};
-
-/// `kind = "fuka"` as the registry's initial data ([`crate::run::registry::InitialData`]): the parsed keys
-/// ([`crate::run::runfile::LoreneSpec`] with its FUKA part). Its positions are the stars' centres, so that chains of
+/// `kind = "fuka"` as the registry's initial data (made and described by `run::registry`): the parsed keys
+/// ([`LoreneSpec`] with its FUKA part). Its positions are the stars' centres, so that chains of
 /// boxes are laid out about them and follow them; the boxes themselves are filled by the fluid systems on LORENE's
 /// import path ([`crate::run::runfile::InitialDataSpec::imported`]).
 #[derive(Clone, Debug)]
-pub struct FukaImport(pub crate::run::runfile::LoreneSpec);
-
-impl FukaImport {
-    /// From the `[initial_data]` table as the reader keeps it (with the fluid's `eos` and `rho_atm`).
-    pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        crate::run::runfile::imported_spec(t, KIND).map(Self)
-    }
-}
-
-impl crate::run::registry::InitialData for FukaImport {
-    /// The data set read and checked against the evolution's EOS (as `roemer check` reports it).
-    fn describe(&self) -> String {
-        let spec = &self.0;
-        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial, zero shift)" };
-        match LoreneData::load(spec) {
-            Ok((d, _)) => format!("{}; ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
-            Err(e) => format!("imported from FUKA ({e})"),
-        }
-    }
-    fn positions(&self) -> Vec<[f64; 3]> {
-        self.0.star_centres.clone()
-    }
-    fn fill_tree(&self, _r: &mut crate::mesh::refinement_tree::RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
-        Err("FUKA's data are a fluid's: the fluid systems set them up (as LORENE's), not a vacuum tree".into())
-    }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
-    }
-}
+pub struct FukaImport(pub LoreneSpec);
 
 #[cfg(test)]
 mod tests;

@@ -92,3 +92,15 @@ The log's table rounds the tolerance to one digit; the exact one and `paper` com
 tested commit, for a record of an earlier release).
 
 The tool's own tests: `python -m pytest benchmarks/tools/test_release_record.py`.
+
+## Which tests a small release needs
+
+The choice (decision D154) follows from the changed files and from whether a program for graphics cards has changed. This command gives both, for two commits:
+
+```sh
+python3 benchmarks/tools/compare_card_programs.py v0.17.0 HEAD     # neither a card nor its compiler is needed; about four minutes on a laptop
+```
+
+It names the programs that are changed, new or gone, for NVIDIA and AMD cards, and the changed source files, and keeps the texts and their differences. Exit code 0: every program and the
+compiler settings are the same; 1: they are not; 2: the two commits could not be compared. It does not choose the tests. Its own tests:
+`python -m pytest benchmarks/tools/test_compare_card_programs.py`.

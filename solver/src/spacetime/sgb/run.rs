@@ -17,6 +17,8 @@ use crate::run::runner::RunOptions;
 use crate::run::{Controller, Env};
 use std::sync::Arc;
 
+pub mod fields;
+
 /// Makes the steppers of a device (the GPU crate provides one).
 pub trait SgbDevice: Send + Sync {
     fn stepper(&self, tree: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn GhStepper>, String>;
@@ -238,7 +240,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         let obs: Box<dyn Observer> = match o.kind.as_str() {
             // the visualisations' planes, of which there may be several
             "fields" => {
-                let f = super::fields::Fields::new(o, rf.levels, &o.name, name, out_dir)?;
+                let f = fields::Fields::new(o, rf.levels, &o.name, name, out_dir)?;
                 f.declare(&mut out);
                 Box::new(f)
             }

@@ -29,9 +29,8 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use super::{ProcaField, P_FIELDS};
+use super::P_FIELDS;
 use crate::mesh::refinement_tree::RefinedTree;
-use crate::run::registry::{keys::Keys, table::{PROCA_DAMPING, PROCA_STAR}};
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -774,7 +773,7 @@ pub struct StarSpec {
     pub phase: f64,
 }
 
-/// The `[initial_data] kind = "proca_star"` section of a run file.
+/// The `[initial_data] kind = "proca_star"` section of a run file (read by `run::registry`).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct ProcaStarSpec {
@@ -806,50 +805,5 @@ impl ProcaStarSpec {
             stars.push(PlacedStar { star, position: s.position, velocity: s.velocity, phase: s.phase });
         }
         ProcaStarData::new(stars).map_err(Into::into)
-    }
-}
-
-/// See [`crate::initial_data::boson_star`]'s: `[initial_data] ` left out of the messages.
-impl ProcaStarSpec {
-    /// From the `[initial_data]` table of `kind = "proca_star"` (without `kind`) with `gauss` of `[evolution.damping]`.
-    pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        let id = Keys::read_with(id, "initial_data", [PROCA_STAR, PROCA_DAMPING])?;
-        let list = id.list("star");
-        if list.is_empty() {
-            return Err("kind = \"proca_star\" needs at least one [[initial_data.star]]".into());
-        }
-        let mut stars = Vec::new();
-        for t in &list {
-            let choice = match (t.opt_num("central_potential"), t.opt_num("frequency")) {
-                (Some(p), None) => StarChoice::CentralPotential(p),
-                (None, Some(w)) => StarChoice::Frequency(w),
-                _ => return Err(t.say("give one of central_potential and frequency")),
-            };
-            stars.push(StarSpec { choice, position: t.vec3("position"), velocity: t.vec3("velocity"), phase: t.num("phase") });
-        }
-        crate::run::runfile::checks::bodies(&list)?;
-        crate::run::runfile::checks::speeds(&list)?;
-        Ok(ProcaStarSpec { stars, kappa: id.num("gauss"), dr: id.num("dr") })
-    }
-}
-
-/// `kind = "proca_star"` as initial data of the registry ([`crate::run::registry::builtin`]): every box carries the Proca
-/// field (μ = 1, damping κ); the stars are solved once when the boxes are filled.
-impl crate::run::registry::InitialData for ProcaStarSpec {
-    fn describe(&self) -> String {
-        format!("{} Proca star(s) (plain superposition), Gauss-constraint damping κ = {}", self.stars.len(), self.kappa)
-    }
-    fn matter(&self) -> Option<Arc<dyn crate::spacetime::matter::Matter>> {
-        Some(Arc::new(ProcaField::new(1.0, self.kappa)))
-    }
-    fn positions(&self) -> Vec<[f64; 3]> {
-        self.stars.iter().map(|s| s.position).collect()
-    }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
-        self.data()?.fill_tree(r);
-        Ok(())
-    }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
     }
 }

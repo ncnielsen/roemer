@@ -817,7 +817,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
         return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()).into());
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
-    let pts = roemer_core::initial_data::lorene::points_of(&rf)?;
+    let pts = roemer_core::run::import_points::points_of(&rf)?;
     if fuka {
         roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
     } else {

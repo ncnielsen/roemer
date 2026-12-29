@@ -27,9 +27,12 @@
 //! computed on a card if its matter is built in or a [`PointMatter`](crate::spacetime::matter::PointMatter).
 
 mod boson_star;
+mod fuka;
+mod fuka_hole;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 pub(crate) mod keys;
+mod proca_star;
 pub(crate) mod table;
 
 use crate::error::ResultExt;

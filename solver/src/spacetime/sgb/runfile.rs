@@ -102,7 +102,7 @@ pub fn parse(text: &str) -> Result<SgbRunFile, String> {
     let levels = grid.int("levels");
     let observe = observers(&file);
     for o in observe.iter().filter(|o| o.kind == "fields") {
-        super::fields::parse(o, levels)?;
+        super::run::fields::parse(o, levels)?;
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     Ok(SgbRunFile {
