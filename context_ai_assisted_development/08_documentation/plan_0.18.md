@@ -29,8 +29,13 @@ Begun 28 December 2026, 23:27, by the Author's word. Collects what earlier decis
 
 A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, the postponed measurements of 0.17, A3.
 
+## State, 29 December, 01:20
+
+Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1.
+
 ## Open, for the Author when it is their turn
 
+- C1: whether the boxes of `mesh` hold any kind of grid (`RefinedTree<G>`), which ends the last four upward uses and is Breaking for two stable paths; before 1.0 or never. The proposal: a small trait in `mesh`, what only Z4c needs moves to `spacetime`; about 81 files name the tree.
 - B1: whether the new way becomes the usual one. To be asked with the numbers still missing: the speed on a card, magnetic fields, and a star falling into a hole (near a puncture the new way's volume element is worse by 30 to 57 per cent).
 - B3 and B4: which runs, and what a rental may cost.
 - The test of A1 and A2 on two real computers: the second one of 0.15 is given back.
