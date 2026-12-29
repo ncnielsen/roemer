@@ -29,7 +29,7 @@ You can vary the setup with these options:
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
 - `--kappa1` sets the constraint damping κ₁; `--divide-by-lapse true` puts κ₁/α in its place
   ([constraint damping](run-files.md)). A damping too strong for the time step gives a warning, once.
-- `--impose-algebraic-constraints true` imposes det γ̃ = 1 and tr Ã = 0 after every step ([below](#with-the-algebraic-constraints-imposed));
+- `--impose-algebraic-constraints true` [imposes det γ̃ = 1 and tr Ã = 0](#with-the-algebraic-constraints-imposed) after every step;
   the output's name then has `_imposed`.
 - `--ricci-gamma from_metric` (Z4c only) takes the published form of one term of the Ricci tensor ([run files](run-files.md)); the output's name then has
   `_ricci-from-metric`.
@@ -59,7 +59,7 @@ Judged against criteria taken from the published runs, not every test passes. Kn
 - **Robust stability: the noise does grow.** No run crashes and the growth is not exponential, but without damping and
   dissipation the error of γ_xx rises from 1.4·10⁻⁹ at t = 10 to 1.6·10⁻⁶ at t = 1000 (Z4c, ρ = 1), eleven-fold between
   t = 500 and 1000 alone. The constraint norms stay small meanwhile, so look at the `error` column. The cause, shown at
-  ρ = 1, is the algebraic constraints ([below](#the-algebraic-constraints)). The check fails without the option that imposes them and passes with it.
+  ρ = 1, is [the algebraic constraints](#the-algebraic-constraints). The check fails without the option that imposes them and passes with it.
 - **Expanding Gowdy ends early.** The runs stop being finite at t = 12 to 14 with the specified exact lapse (Gowdy time, which starts
   at 1; the output counts from 0), and are useless a little before. They end at t = 14, 16 and 17 (ρ = 1, 2, 4)
   with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
@@ -73,7 +73,7 @@ Judged against criteria taken from the published runs, not every test passes. Kn
   survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
   t = 105 to 110. After that no grid follows it, and in our runs the lapse falls to zero everywhere at t ≈ 130 to 140, at every
   resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`. The check fails.
-  The Einstein Toolkit (ET_2026_05) does the same with the plain wave of A = 0.1: its lapse is below 0.5 everywhere first at t = 141.00, ours with BSSN at 142.50, on 200 points; 1.75 apart was allowed ([the numbers](https://github.com/ncnielsen/roemer/blob/73b3ee9b/verification/side-by-side/gauge-wave/PLAN_collapse.md)).
+  The Einstein Toolkit (ET_2026_05) does the same with the plain wave of A = 0.1: its lapse is below 0.5 everywhere first at t = 141.00, ours with BSSN at 142.50, on 200 points; [1.75 apart was allowed](https://github.com/ncnielsen/roemer/blob/73b3ee9b/verification/side-by-side/gauge-wave/PLAN_collapse.md).
   So the collapse is no fault of Roemer alone. It does not show that the exact wave collapses, or that either code is right there.
   On a finer grid (ρ = 8) the waves converge to the independent program's solution, but a wave of A = 0.03 is still 3.4 % (plain) and 3.7 % (shifted) of its size away after 666 crossing times; that check, which allows 2 %, fails too.
 - **Collapsing Gowdy** converges at fourth order to the exact solution, with Z4c and with CCZ4: this check passes, at resolutions that had not been computed before (ρ = 3, 6, 8;
@@ -127,8 +127,8 @@ makes det γ̃ drift linearly). Data that satisfy the two algebraic constraints 
 
 ## The algebraic constraints
 
-Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer does so only on
-request ([below](#with-the-algebraic-constraints-imposed)). With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
+Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer does so [only on
+request](#with-the-algebraic-constraints-imposed). With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
 error of the robust-stability test grows all the same. In a trial run at ρ = 1 that imposed both after every step, the error at
 t = 1000 was 2.7·10⁻⁸ instead of 1.6·10⁻⁶ and grew linearly. The test's noise breaks these constraints on purpose.
 

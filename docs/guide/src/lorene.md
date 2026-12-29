@@ -265,7 +265,7 @@ For the Γ = 2 data sets κ = 0.0332 gives K = 123.6, the value the papers that 
 ## How well it works
 
 The import is checked on the benchmark binary at three spacings (masses, constraints, conversions, a short
-evolution): [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
+evolution); the website has [the results](https://numericalsolution.com/verification/neutron-stars.html). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
 suite, as it needs the evaluated files) reproduces those numbers:
 `NR_LORENE_RUNS=bns_h1.0.toml,bns_h0.75.toml,… cargo test --release -p roemer-core lorene_benchmark -- --ignored --nocapture`.
 
