@@ -15,8 +15,8 @@ that reads HDF5, can open.
 **Where to begin.** Install it ([Installation](installation.md)), then follow [Your first run](first-run.md): a
 neutron star on a laptop in a few minutes. After that, the [run-file reference](run-files.md) is the chapter
 you'll come back to most. If you want to go further (use the software as a library in your own program, add your
-own kind of matter, run on a graphics card or on several machines), the later chapters show how, and the last
-ones explain how it is built inside.
+own kind of matter, run on a graphics card or on several machines), the later chapters show how, and
+[Design](design.md) explains how it is built inside.
 
 **Elsewhere.** What the software can and can't do yet is on the
 [Software](https://numericalsolution.com/software.html) pages, the evidence that it is right on

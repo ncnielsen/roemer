@@ -161,7 +161,7 @@ arXiv:2110.08635):
   Bondi-like gauge, and gives h, N and Ψ₄ in simple closed forms.
 - **The hierarchy**: β, Q, U, W, H are integrated along each ray from the worldtube to null infinity at every step;
   only J is evolved in time (∂_u J = H).
-- **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 1
+- **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 2
   points), angular derivatives spectrally (ð, ð̄ as multipliers on the modes), the compactified radius
   y = 1 − 2R/r on Legendre–Gauss–Lobatto points, the radial equations by collocation, the classical Runge–Kutta
   scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H and from J, an exponential filter on the
