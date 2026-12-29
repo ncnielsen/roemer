@@ -397,6 +397,10 @@ impl System for CosmoSystem {
     fn kind(&self) -> SystemKind {
         SystemKind::Cosmology
     }
+    fn can_branch(&self) -> bool {
+        false
+    }
+
     fn policy(&self) -> Policy {
         Policy { nan_at_checkpoint: NanAtCheckpoint::Skip, progress: Progress::Runner(10), timing: true, scan_observers: false, finish: true, closing_lines: true }
     }

@@ -184,7 +184,7 @@ on a card is in [How much memory a run needs](gpu.md#how-much-memory-a-run-needs
 
 The M1 transport is checked on the tests of Radice et al. 2022 (sec. 4), the homogeneous sphere of Smit et al. 1997,
 conservation and refluxing on refined grids, and on LS220 (`NR_EOS_TABLE=… cargo test --release -p roemer-core
-m1_hot_star_with_a_real_table -- --ignored`). Results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
+m1_hot_star_with_a_real_table -- --ignored`). The website has [the results](https://numericalsolution.com/verification/neutron-stars.html).
 
 
 **M1 against the leakage.** The two give luminosities that agree in order of magnitude, not more: the leakage's

@@ -22,7 +22,7 @@ Before you write one, check whether you need to. Often you don't:
 | Your runs need | Use |
 |---|---|
 | Grids, black holes, stars, the built-in observers | a run file; no extension |
-| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of run files ([below](#pieces-of-run-files-the-registry)) |
+| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that [registers pieces of run files](#pieces-of-run-files-the-registry) |
 | A new kind of matter in your own program | the `PointMatter` trait ([Your own matter](matter.md)) |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension that claims its files |
 | Full control in your own program | the library directly ([Using the library](library.md)) |

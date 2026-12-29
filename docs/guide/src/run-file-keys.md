@@ -29,7 +29,7 @@ The boxes.
 | `levels` | a whole number ≥ 1 | `1` |  | nested boxes, the spacing halved from each to the next |
 | `centre` | three numbers [x, y, z] | `[0, 0, 0]` | L | centre of the boxes. Only with refined levels, for a star; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"` |
 | `follow` | a table | – |  | the refined boxes, one per level, follow a body |
-| `chains` | a table | – |  | one box per body on the finer levels, each following it |
+| `chains` | a table | – |  | one box per body on the finer levels, each following it (Proca stars: the boxes stay where they are built) |
 | `adaptive` | a table | – |  | adaptive refinement: the boxes of the finer levels are laid out anew from a criterion |
 
 ### `[grid.follow]`
@@ -43,7 +43,7 @@ The refined boxes, one per level, follow a body.
 
 ### `[grid.chains]`
 
-One box per body on the finer levels, each following it.
+One box per body on the finer levels, each following it (Proca stars: the boxes stay where they are built).
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
@@ -390,7 +390,7 @@ How often the state is saved, and what a completed run keeps (not part of the ch
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
-| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`) |
+| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`); not for a universe |
 | `minutes` | a number > 0 | `15.0` | min | the time between two checkpoints |
 
 ### `[fluid]`
@@ -784,7 +784,7 @@ How often the state is saved, and what a completed run keeps.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
-| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`) |
+| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`); not for a universe |
 | `minutes` | a number > 0 | `15.0` | min | the time between two checkpoints |
 
 ### `[[observe]]`
@@ -916,7 +916,7 @@ How often the state is saved, and what a completed run keeps.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
-| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`) |
+| `keep_last` | true or false | `false` |  | a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`); not for a universe |
 | `minutes` | a number > 0 | `15.0` | min | the time between two checkpoints |
 
 ### `[[observe]]`

@@ -42,7 +42,7 @@ pub(crate) const GRID: &[KeySpec] = &[
         need_beyond_default(NO_UNIVERSE, "has no effect in a cosmological run (its box goes from 0 on along each axis): leave it out"),
     ]),
     k("follow", Table, "the refined boxes, one per level, follow a body").keys(FOLLOW),
-    k("chains", Table, "one box per body on the finer levels, each following it").keys(CHAINS),
+    k("chains", Table, "one box per body on the finer levels, each following it (Proca stars: the boxes stay where they are built)").keys(CHAINS),
     k("adaptive", Table, "adaptive refinement: the boxes of the finer levels are laid out anew from a criterion").keys(ADAPTIVE),
 ];
 const FOLLOW: &[KeySpec] = &[
@@ -206,7 +206,7 @@ pub(crate) const MACHINE_TABLES: &[KeySpec] = &[
 ];
 
 pub(crate) const CHECKPOINT: &[KeySpec] = &[
-    k("keep_last", Bool, "a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`)").or_flag(false),
+    k("keep_last", Bool, "a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (`roemer run --from`); not for a universe").or_flag(false),
     k("minutes", Number, "the time between two checkpoints").or(15.0).above(0.0).unit("min"),
 ];
 

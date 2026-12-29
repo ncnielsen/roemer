@@ -1,0 +1,297 @@
+{
+ "format": 1,
+ "version": "0.17.1",
+ "released": "2026-12-29",
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --release --workspace --exclude roemer-python",
+   "commit": "943bb91b0990d78b2d93341bdfd838b14a04e425",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 8
+   },
+   "passed": 1318,
+   "failed": 0,
+   "ignored": 127,
+   "wall_time_s": 2889.46,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated",
+   "command": "cargo test --release -p roemer-gpu --features emulate",
+   "commit": "943bb91b0990d78b2d93341bdfd838b14a04e425",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 8
+   },
+   "passed": 423,
+   "failed": 0,
+   "ignored": 51,
+   "wall_time_s": 2260.76,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on the card",
+   "command": "cargo test --release -p roemer-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 303,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 23260.52,
+   "verdict": "passed",
+   "note": "Each test in its own process: most of them four at a time, those that measure a time by themselves; the time is the sum over the tests."
+  },
+  {
+   "name": "Golden runs on the card",
+   "command": "cargo test --release -p roemer-gpu --test golden_gpu -- --test-threads 1",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 23,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 442.18,
+   "verdict": "passed"
+  },
+  {
+   "name": "Release integration test",
+   "command": "benchmarks/regression/run.sh star headon sgb",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090",
+    "driver": "580.196.07"
+   },
+   "passed": 1,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 1131.98,
+   "verdict": "passed",
+   "cases": [
+    {
+     "name": "star",
+     "wall_time_s": 200.0
+    },
+    {
+     "name": "headon",
+     "wall_time_s": 150.0
+    },
+    {
+     "name": "sgb",
+     "wall_time_s": 782.0
+    }
+   ],
+   "quantities": [
+    {
+     "case": "star",
+     "name": "horizon_from",
+     "reference": 55.0,
+     "value": 55.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "M_irr_t61",
+     "reference": 1.4560538965574876,
+     "value": 1.456053894957933,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rest_mass_outside_t61",
+     "reference": 0.001333944804500443,
+     "value": 0.001333944804500503,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t20",
+     "reference": 0.008638785961983465,
+     "value": 0.008638785961983461,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t40",
+     "reference": 0.011507236764566706,
+     "value": 0.011507236764566726,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t50",
+     "reference": 0.013923649247600124,
+     "value": 0.01392364924760014,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "run_ends_at",
+     "reference": 80.0,
+     "value": 80.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "common_horizon_from",
+     "reference": 6.0,
+     "value": 6.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "M_irr_final",
+     "reference": 0.9986623999035723,
+     "value": 0.9986623770082095,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "E_rad_r10",
+     "reference": 0.00011328406949732538,
+     "value": 0.00011328406949732484,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_vs_er2021",
+     "reference": 0.1308,
+     "value": 0.12985582062121093,
+     "tolerance": 0.02,
+     "tolerance_kind": "relative",
+     "verdict": "passed",
+     "paper": "East & Ripley 2021, Fig. 2: <phi>_AH at 100M, spin 0"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_t100",
+     "reference": 0.12985582062121093,
+     "value": 0.12985582062121093,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "phi_peak",
+     "reference": 0.13729885437335038,
+     "value": 0.13729885437335038,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "mass_t100",
+     "reference": 0.9927230098163222,
+     "value": 0.9927230098163222,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "sgb",
+     "name": "run_ends_at",
+     "reference": 99.2,
+     "value": 99.2,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    }
+   ],
+   "note": "The runs star, headon and sgb, which this release could touch. Left out: r1, a pair of black holes through the merger, and sigw, a universe with radiation, because no equation, grid, horizon search or periodic box is changed since 0.17.0, where both passed."
+  },
+  {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "f2be8b8bb547212a42701da4116c8e572c8ff104",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 21,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 2.32,
+   "verdict": "passed"
+  },
+  {
+   "name": "Run files on both devices",
+   "command": "cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 6,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 182.11,
+   "verdict": "passed"
+  },
+  {
+   "name": "Options on the card",
+   "command": "cargo test --release -p roemer-gpu --test '*_on_the_card' -- --test-threads 1; cargo test --release -p roemer --test scalar_field_extension -- --test-threads 1",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 51,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 2132.7,
+   "verdict": "passed"
+  },
+  {
+   "name": "Cost of matter, a measurement on the card",
+   "command": "cargo test --release -p roemer-gpu --lib cost_of_matter -- --ignored --test-threads 1",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 0,
+   "failed": 1,
+   "ignored": 0,
+   "wall_time_s": 406.85,
+   "verdict": "failed",
+   "note": "For stars with M1 neutrinos the predicted time of a step is 15.2 % too low, where 15 % is allowed; in the repeat too, and in 0.17.0. The other four kinds of star met the criterion. No run uses this number and no result depends on it; the limit is not changed, and the release goes out with this miss on record."
+  },
+  {
+   "name": "GPU suite, emulated, with the address checker",
+   "command": "tools/memory-check.sh",
+   "commit": "71d9296f5f32e57a3554fa0f73c972cd33379eed",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 16
+   },
+   "passed": 419,
+   "failed": 0,
+   "ignored": 51,
+   "wall_time_s": 4220.0,
+   "verdict": "passed"
+  }
+ ]
+}

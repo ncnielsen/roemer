@@ -483,7 +483,6 @@ mod tests {
     /// A lapse pulse crossing the refinement interface: the fine level agrees with a uniform
     /// grid of the fine spacing, and the difference converges as both are refined.
     #[test]
-    #[ignore = "about a minute; run with --ignored"]
     fn pulse_through_the_interface_converges() {
         let params = Z4cParams::default();
         let run = |n: usize, h0: f64| {

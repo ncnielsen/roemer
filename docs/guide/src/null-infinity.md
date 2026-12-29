@@ -51,7 +51,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 
 | Option | Meaning |
 |---|---|
-| `--series` | The observer's series: its `name`, or `cce_worldtube` for an observer without one. A worldtube with a `name` of your own has to be given here, for `roemer cce` finds by itself only series called `cce_worldtube` or `cce_worldtube_N` (N a number): a single one is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
+| `--series` | The observer's series: its `name`, or `cce_worldtube` for an observer without one. Without this option the file's single worldtube is taken, whatever its name; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
 | `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given (and, without `--series`, it picks the series recorded at that radius) |
 | `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max; default 24). Keep it above the record's l_max: a record of l_max 16 evolved at l_max 16 drifts in the even-l, m = 0 strain (see "Resolution" below) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
@@ -108,7 +108,7 @@ fast orbits), make these checks before you believe either answer.
 Mode l also needs a record up to l + 2 (`l_max` of the observer), because the metric is recorded in Cartesian components, and `--l-max` of at
 least l + 3. The defaults (16 and 24) carry the output's l ≤ 8 with room to spare; otherwise the command prints a note.
 
-The numbers: [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob/main/verification/orbiting-binary/results/cce/high_modes.md).
+The repository has the numbers for [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob/main/verification/orbiting-binary/results/cce/high_modes.md).
 
 ## The memory and the balance law
 
@@ -192,7 +192,7 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): in progress. It meets
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
 with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
-From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
+From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions [differ by as much as the wave is high](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md).
 Both programs use the same method, so this says nothing about the method. Results and criteria:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p roemer-core cce::`).
