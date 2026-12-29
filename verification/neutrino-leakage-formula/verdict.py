@@ -5,7 +5,7 @@ import numpy as np
 
 here = os.path.dirname(os.path.abspath(__file__))
 R = [json.load(open(f"{here}/results/star{i}.json")) for i in range(1, 10)]
-V, REF = ("K6", "L3", "L6"), {"T1": ("T1_0.01", "T1_0.02"), "T2": ("T2_0.01", "T2_0.02"), "S": ("S_0.02", "S_0.04")}
+V, REF = ("K6", "L3", "L6"), {"T1": ("T1_0.01", "T1_0.02"), "T2": ("T2_0.01", "T2_0.02"), "S": ("S_0.02", "S_0.04"), "T3": ("T3_0.01", "T3_0.02")}
 A = np.array
 ref = lambda s, k: A(s[REF[k][0]]["NL"])
 lk = lambda s, v: A(s["leak_0.01"][v])
