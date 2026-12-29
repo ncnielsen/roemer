@@ -110,17 +110,28 @@ impl GhRunFile {
     pub fn ends_beside(&self) -> Option<String> {
         crate::run::clock::end_beside(self.t_end, 0.0, self.courant * self.spacing)
     }
-    /// What a user should know before running the file: excision is supported for holes at rest only.
+    /// What a user should know before running the file: excision is supported for holes at rest only, and a hole at rest needs an edge that
+    /// keeps its values.
     pub fn warnings(&self) -> Vec<String> {
-        match self.data.black_hole() {
-            Some(k) if self.excision.is_some() && k.velocity != [0.0; 3] => vec![format!(
+        let Some(k) = self.data.black_hole() else { return Vec::new() };
+        let mut found = Vec::new();
+        if self.excision.is_some() && k.velocity != [0.0; 3] {
+            found.push(format!(
                 "warning: excision of a moving black hole (velocity = {:?}) is not supported yet: at a spacing of 0.2 M and finer such runs have stopped with non-finite \
                  values (v = 0.1 at 0.1 M: at t = 15 M), and they converge at first to second order; see \"Moving black holes are open\" in the guide's chapter on the \
                  generalized harmonic formulation",
                 k.velocity
-            )],
-            _ => Vec::new(),
+            ));
         }
+        // (numbers: CHANGELOG.md, 0.16.0; 33 points at a spacing of 0.4 M)
+        if self.boundary == GhBoundary::Radiative && k.velocity == [0.0; 3] {
+            found.push(
+                "warning: [boundary] kind = \"sommerfeld\" with a black hole at rest: this condition disturbs the hole's own field at the edge, and the disturbance travels inward. \
+                 In our test, with the edge at 6.4 M, the irreducible mass was 2 % too small after a time of 15 M; with \"fixed\" it kept its value to 0.01 %. Use kind = \"fixed\""
+                    .into(),
+            );
+        }
+        found
     }
 }
 

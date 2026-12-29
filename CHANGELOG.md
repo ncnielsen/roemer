@@ -46,6 +46,9 @@ All notable changes are recorded here. The format follows
   With 3 the edge no longer pushes a field at rest that falls off as 1/r², as the ones around a star and a hole do: for a star with its edge at 21 to 22 the false rate of χ at the edge is 13 to 15 times smaller. It works on the processor and on cards, for everything that has this edge.
   How long runs fare with it has not been measured, so it is off unless a run file asks for it.
   Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
+- **Five more warnings of limits that our own runs have shown,** from `roemer check`, and four of them in the log at the start of a run: a black hole at rest away from the middle of the grid, when light reaches the outer edge during the run; an atmosphere whose `threshold` × `rho_atm` is so
+  dense that a star loses more than 1 % of its rest mass; neutrino leakage with a finest spacing of 0.15 or more; a universe with strong density waves on a grid too coarse for their gravitational waves; and `[boundary] kind = "sommerfeld"` for a black hole at rest in the generalized harmonic
+  formulation. Each says the number that was measured and what to do. Nothing is refused, and no value changes. Which other known limits a run file shows, and which it cannot, is in [a list](context_ai_assisted_development/08_documentation/check_warnings_0.18.md).
 
 ## [0.17.1] — 2026-12-29
 

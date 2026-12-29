@@ -59,7 +59,7 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
 - **The spacing decides the luminosity.** The neutrinos of a hot neutron star leave a layer about 0.15 M_sun (0.2 km) thick. The
   luminosities of a 1.5 M_sun star at 10 MeV come out at 13 to 20 % of their limit with cells of 0.6 M_sun, 59 to 64 % with
   0.15 and 79 to 87 % with 0.075 (measured: `verification/neutrino-leakage-convergence/`). Do not read a leakage luminosity
-  from one spacing.
+  from one spacing. `roemer check` warns of a finest spacing of 0.15 M_sun or more.
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
 top of the source, `solver/src/hydro/neutrinos.rs`.

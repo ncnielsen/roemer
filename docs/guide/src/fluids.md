@@ -623,7 +623,7 @@ of the step, the cell becomes atmosphere and that matter is gone. What counts is
 A finer grid did not help: at spacing 0.375 the losses with `rho_atm = 1e-10` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
 An unstable star that throws off matter lost 7.7 % by t = 900 with the settings of the first row at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
 
-**No warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
+`roemer check` warns of a uniform atmosphere whose `threshold` × `rho_atm` is at least 7.8 × 10⁻⁴ of the star's central density, as in the last row. **Of smaller losses no warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
 
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has
