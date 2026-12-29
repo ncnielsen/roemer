@@ -177,8 +177,8 @@ attributes of the same names.
 The `fields` observer writes `nu_E` and `nu_flux_factor`. Checkpoints carry the radiation as named sections
 (`m1.rad`, `m1.chi`, `m1.boundary`, `m1.counters`; [the registry](extensions.md#a-built-in-table-with-state-neutrinos)).
 
-**Memory.** 18 values per cell (radiation and χ), plus about 130 per cell of the largest box as work space during
-a step (on the GPU too).
+**Memory.** The radiation and χ are 18 values per cell. The states of a step, the flux registers and the work arrays need several times as much. `roemer check` counts all of it; what it comes to
+on a card is in [How much memory a run needs](gpu.md#how-much-memory-a-run-needs).
 
 ### How it is checked
 

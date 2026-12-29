@@ -22,14 +22,39 @@ Each RK stage computes the right-hand side at a point and updates that point's s
 once, in one pass through memory, with the same operations in the same order as the processor,
 so the results stay computationally equivalent (identical to the last bit) to the processor's.
 
-To give you a sense of scale, on an RTX 4090 (24 GB) that is up to about 38 million points (a 335³ grid) with the
-low-storage integrator.
+Run files use the classical scheme; the low-storage one is there in the library.
+
+## How much memory a run needs
+
+These are the numbers that `roemer check` of version 0.17.0 prints for a run on one card (its line "memory of the card"). For stars the driver takes about 0.4 GB more.
+When the boxes around two bodies meet, they become one box that covers both, so a run can start on a card and not fit it later. **Where the last column has a number, choose the card by it.** It is an upper limit, for boxes that meet on a diagonal.
+
+| Run | Points at the start | Memory at the start | Once the boxes have merged, at most |
+|---|---|---|---|
+| **Vacuum, one uniform grid** of 129³ points | 2.1 million | 1.54 GB | – |
+| the same with 289³ | 24.1 million | 17.27 GB | – |
+| the same with 321³ | 33.1 million | 23.66 GB | – |
+| **Two black holes** on seven levels, boxes of 81³ and 45³ (`verification/orbiting-binary/runs/binary_r1.toml`) | 2.7 million | 2.44 GB | 5.12 GB |
+| the same on a finer grid, 121³ and 69³ (`binary_r1f.toml`) | 9.1 million | 8.25 GB | 18.32 GB |
+| **Two stars**: a grid of 129³ and, on three finer levels, a box of 57³ around each star | 3.3 million | 7.66 GB | 17.95 GB |
+| the same with boxes of 121³ | 12.8 million | 19.89 GB | 135.05 GB |
+| … with the spacetime fixed | 12.8 million | 10.97 GB | 77.58 GB |
+| … with a magnetic field | 12.8 million | 22.74 GB | 156.32 GB |
+| … with a table as equation of state | 12.8 million | 21.24 GB | 142.29 GB |
+| … with a table and M1 neutrinos | 12.8 million | 34.38 GB | 237.66 GB |
+| **Two magnetised neutron stars** with a table and M1 neutrinos (`verification/frontier-bns/runs/bns_apr_0000_coarse.toml`) | 3.5 million | 12.50 GB | 29.00 GB |
+| the same without neutrinos | 3.5 million | 8.11 GB | 18.72 GB |
+| **A universe** of 256³ points | 16.8 million | 15.68 GB | – |
+| the same with 512³ | 134.2 million | 121.20 GB | – |
+
+The table is the APR one of the frontier runs. A star's memory depends on the sizes of its boxes and not only on their points, because the boxes share their work arrays. So let `roemer check` read your own file:
+it needs no card.
 
 ## Refined boxes on the card
 
 A refined box takes the points near its faces, a band three points wide in vacuum, from the box around it. The card starts one
 thread for each point of that band and none for the points inside. For a binary black hole on seven boxes (four of
-81³ and three of 97³ points) an RTX 4090 needs 6.4 s for a coarse step, 1.4 s of it for these fills.
+81³ and three of 97³ points) an RTX 4090 needed 6.4 s for a coarse step, 1.4 s of it for these fills (measured with version 0.14, December 2026).
 
 ## RAM expansion
 
@@ -37,7 +62,7 @@ With RAM expansion, one run on one graphics card can have a grid larger than the
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
 One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
-Run files have it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
+In a run file it is there for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)); for other runs `roemer` refuses the key.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
@@ -48,7 +73,8 @@ The results are computationally equivalent to those without it.
 
 The limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
-18.5 GB/s, and a step takes about 2.7 times as long as without RAM expansion (measured at n = 201).
+18.5 GB/s, and a step took about 2.7 times as long as without RAM expansion (n = 201, measured in December 2026 with version 0.1
+and not since).
 
 ### Refinement trees larger than the card
 
@@ -262,9 +288,8 @@ For one uniform grid evolved through the library:
 | Fits only with half the memory | the grid on the card, LSRK |
 | Larger than the GPU | RAM expansion, LSRK |
 
-`roemer check` prints the grid size, so you can estimate the memory before running. For stars on refined grids with
-`[device] kind = "gpu"` it also prints the card's memory the run needs
-(see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
+With `[device] kind = "gpu"`, `roemer check` prints the card's memory that the run needs, for every kind of run but the generalized harmonic system
+and scalar–Gauss–Bonnet gravity. Examples are in [How much memory a run needs](#how-much-memory-a-run-needs).
 
 ## Checking kernels without a card
 
@@ -310,8 +335,7 @@ roemer run --out results a.toml b.toml c.toml     # b's initial data are solved 
 The details:
 
 - One file ahead only: memory for one extra state (the next run's grid) on the host.
-- The results are computationally equivalent to running the files one after another with one processor thread (with
-  several, parallel sums can differ in the last digit from run to run anyway). The preparing thread uses as many
+- The results are computationally equivalent to running the files one after another. The preparing thread uses as many
   threads as the run would.
 - Only beside a run on the GPU; runs on the processor keep the plain order. `--prepare-ahead always` overlaps also
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.

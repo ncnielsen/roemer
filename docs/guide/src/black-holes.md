@@ -177,8 +177,9 @@ for _ in 0..400 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
-faster than eight processor threads on an RTX 4090.
+`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor. For two holes on
+four levels of 65³ points a coarse step took 0.58 s on an RTX 4090, 28.8 s on the eight threads of a laptop's processor and 24.0 s on 16 threads
+of the card's own computer (measured in December 2026 with a development version of 0.5).
 
 For several black holes, you'll want boxes around each one, and that's what
 `roemer_core::mesh::refinement_tree::RefinedTree` does: it holds several boxes per level.
