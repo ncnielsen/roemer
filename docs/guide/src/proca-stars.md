@@ -91,7 +91,7 @@ large enough for the star's whole path. The observer `track` gives no positions 
 ## Verification
 
 Compared with Sanchis-Gual et al. 2017: the masses of equilibrium Proca stars agree within 0.1 %, the charges within
-0.2 %. The mark, half a unit of the last printed digit, is missed by one charge (ω = 0.95: 0.8622 against 0.864), so this
+0.2 %. The criterion, half a unit of the last printed digit, is missed by one charge (ω = 0.95: 0.8622 against 0.864), so this
 comparison counts as failed. In 3D the stars are tested by convergence; results:
 [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html). The longer test of a stable
 star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads).

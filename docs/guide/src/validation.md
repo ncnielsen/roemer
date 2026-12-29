@@ -3,7 +3,7 @@
 The tests are part of the repository, and you can run them yourself: the test suite, the GPU tests, the
 standard testbeds, the release integration test and the regression tests (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct). This chapter says how.
 
-The evidence that the code is right (the comparisons with published papers, the pass marks fixed before each
+The evidence that the code is right (the comparisons with published papers, the criteria for each
 run, the results and the status of each area of physics, failures included) is on the website's
 [Verification](https://numericalsolution.com/verification.html) pages, one page for each area of
 physics.
@@ -123,7 +123,7 @@ It prints a table (quantity, reference, value, difference, tolerance, ok) and fa
 quantity it cannot measure, and on a quantity without a reference. After an intended change of results, record
 the new values with `NR_REGRESSION_RECORD=1` (the file keeps its comments), check them, and run once more
 without recording: the second run shows the run-to-run variation the tolerances must cover. A comparison with a paper keeps
-the paper's number and its pass mark; recording never overwrites them. With
+the paper's number and its criterion; recording never overwrites them. With
 `NR_REGRESSION_OUTPUTS=dir1:dir2` the test measures existing outputs (`<run file name>.h5`) instead of running.
 The quantities are computed with the code of the tools (`roemer_core::analysis::waveforms::analyse` is `roemer waves`).
 
@@ -141,13 +141,13 @@ pages.
 - **The gravitational-wave memory is compared with a published waveform on one binary only, and passes at one worldtube
   (r = 30):** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
-  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
+  r = 50 it misses its criterion narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
 - **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
   late in the run.
 - **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
-  4.9 ms, falling steadily, where 3 % is allowed by its pass mark. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
+  4.9 ms, falling steadily, where 3 % is allowed by its criterion. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
   Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
   the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
   At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
@@ -157,13 +157,13 @@ pages.
   `[boundary] kind = "interior_rate"`, and by +0.41 and +0.63 % with `"sommerfeld"`. The change begins when a signal from the edge reaches the star; a farther edge delays it. No warning is given. Keep the edge well away from the star, and compare two sizes of the box
   ([The outer edge](run-files.md)). The numbers were measured with a development version whose fluid is coupled to the spacetime more accurately; how large the effect is without that has not been measured by itself.
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
-  still rise as the grid is refined. The collapse to a black hole meets its marks.
+  still rise as the grid is refined. The collapse to a black hole meets its criteria.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with `rho_atm = 1e-10` (0.1 % with WENO-Z), and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).
 - <a id="neutrino-blocking"></a>**Neutrino rates in very dense matter are partly too large.** Where protons and neutrons are degenerate, both slow the reactions with electrons and positrons (Ruffert et al. 1996, A13 and A14); by default the software counts one of the two. `[neutrinos] nucleon_blocking = "both"` counts [both](neutrinos.md#both-nucleons-in-degenerate-matter).
   For Y_e < ½ the emission of electron neutrinos and the absorption of electron antineutrinos come out too large, for Y_e > ½ the reverse. Estimated with the SFHo table and two simplified remnants of a merger, for the leakage: the total energy lost is off by 2 to 4 %,
   electron neutrinos by 1 to 7 %, electron antineutrinos by 1 to 8 % (too low), and the net loss of lepton number, which changes Y_e, by up to 28 %. No run has been compared, and the effect on a merger with M1, which uses the same rates, is not known. No warning is given.
 - <a id="leakage-spacing"></a>**The leakage's luminosities need cells far smaller than a star's grid usually has.** The light of a hot neutron star (1.5 M_sun, 10 MeV, LS220) comes from a layer about 0.15 M_sun thick: cells of 0.6 M_sun give 13 to 20 % of the limit for zero spacing, 0.15 give 59 to 64 %, and only 0.04 comes within 10 %. The optical depth follows the six directions of the grid, so even at that limit the star shines 11 to 18 % less than with depths along the radius. No warning is given ([the leakage](neutrinos.md), `verification/neutrino-leakage-convergence/`).
-- **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
+- **Binary neutron stars: the merger time and frequency miss their criteria.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **Head-on collisions of black holes: do not read the energy near the hole.** From rest at a separation of 12.74M two equal holes radiate 1.009 of the published energy, and holes of mass ratio 1/2 0.994 (Sperhake et al. 2011; 3 % allowed), with a line through the spheres from r = 40 to 60M.
   From r = 25 to 45M the same runs give 1.044 and 1.028. A parabola through all spheres gives 2.5 % less than the line.
@@ -233,7 +233,7 @@ pages.
 - <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a
   magnetised merger.** The magnetic-field module passes its tests against exact solutions, but its comparison with
   a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities. The late
-  merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is inside its mark, but the number of
+  merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is within its criterion, but the number of
   orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 - **Collisions of boson stars: the published test has not been made.** With `[grid.chains]` the boxes follow each boson star (its

@@ -114,7 +114,7 @@ The numbers: [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob
 
 The memory is compared with SXS:BBH_ExtCCE:0001 on one binary. It passed at the worldtube r = 30, on the second
 judgement; at r = 50 the energy-flux
-memory misses its pass mark narrowly (see
+memory misses its criterion narrowly (see
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Compared are the growth of h₂₀
 across merger and ringdown, the energy-flux balance law and the energy-flux memory; not the absolute value, nor the
 ordinary and the spin memory. Keep the default `l_max` (24): at
@@ -193,7 +193,7 @@ Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
 with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
 From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
-Both programs use the same method, so this says nothing about the method. Results and pass marks:
+Both programs use the same method, so this says nothing about the method. Results and criteria:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p roemer-core cce::`).
 
