@@ -857,10 +857,10 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 1.0 kB coupled to Z4c
+`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 0.95 kB coupled to Z4c
 (the spacetime and the part of the parent's states for the boundary points, then the fluid on the cells with its metric
 and the sums of the fluxes at the boxes' faces, and the arrays that the boxes share) and 0.6 kB with the spacetime
-fixed. On a 24 GB card that's around 23 million points coupled, for example two stars with chains of 121³ boxes on
+fixed. On a 24 GB card that's around 24 million points coupled, for example two stars with chains of 121³ boxes on
 three levels below a 129³ root.
 The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 0.4 kB
 per cell with its flux sums and work arrays); `roemer check` counts each of them, the table and the driver's

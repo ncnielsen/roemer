@@ -158,3 +158,12 @@ In emulation, on the processor, unless it says otherwise. "Before" is the progra
 - **K4, met:** the least budget is 4.63 and 10.53 GB for the frontier run, 5.82 and 18.90 GB for n96s; the peak is 161.81 MB, the plan with the table 161.85 MB.
 - **K5, met. K6, met by reading:** `fc_reflux` in `fluid_cells.cu` is now used by no program. It stays, since that file is part of the text of other programs.
 - **K7, open. K8, met.**
+
+### Step C, a stage's sum in place
+
+- **Shown by reading:** between the start of a stage and its sum only the rates, the fluxes and the flux sums are calculated. Their kernels take the spacetime, the fluid, the field and D Y_e as constants. The ghost cells, the recovery and the edge come after the sum.
+- **K1, met** in what was run: the same seven cases, 0 values differ from the program before step A; the same comparisons with the processor pass.
+- **K2, met:** the same tests as in step A.
+- **K3, met to the byte:** 161 108 744 bytes at the start and 173 825 060 after the merger, the formula's figure and 772 and 716 bytes of small buffers. The formula gives 6.72 and 12.38 GB, and 13.90 and 26.64 GB, as calculated.
+- **K4, met:** the least budget is 4.34 and 9.88 GB for the frontier run, 5.32 and 17.04 GB for n96s; the peak is 152.80 MB, the plan with the table 152.80 MB (6 kB below it).
+- **K5, met. K6, met by reading. K7, open. K8, met.**

@@ -132,10 +132,10 @@ pub fn fluid_box(n: usize, refined: bool, has_kids: bool, ph: &FluidPhysics) -> 
     let persistent = sp * FIELDS * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
     let sums = up * fluxes * of_box as u64;
     let window = from_parent + sums + if space { metric } else { 0 };
-    // the spacetime's right-hand side and its two Runge–Kutta states, the fluid's, D Y_e's and the vector potential's,
-    // the leakage's second buffer of optical depths
+    // the spacetime's right-hand side, the values at the start of the step (the spacetime's, the fluid's, D Y_e's and the vector potential's), the
+    // leakage's second buffer of optical depths
     let depths = leak * 6 * c;
-    let scratch = sp * 3 * FIELDS * p + 10 * c + tab * 2 * c + mhd * 8 * p + depths;
+    let scratch = sp * 2 * FIELDS * p + 5 * c + tab * c + mhd * 4 * p + depths;
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
@@ -403,7 +403,7 @@ mod tests {
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
         // the allocations at the start and after the merger, without the table's 0.33 GB
-        for ((b, s), want) in [((&start, s0), 7.02), ((&boxes, shared), 13.04)] {
+        for ((b, s), want) in [((&start, s0), 6.72), ((&boxes, shared), 12.38)] {
             let got = gb(bytes_without_expansion(b, s));
             assert!((got - want).abs() < 0.01, "{got}");
         }
@@ -431,7 +431,7 @@ mod tests {
         assert!(GpuMemory::default().decide(&boxes, shared, 1).is_none());
         println!("{}\n{}\n{}", all.describe(), p.describe(), small.describe());
         // the guide's table: the merged layout on smaller cards
-        for gbs in [14.0, 12.0, 11.0] {
+        for gbs in [14.0, 12.0, 11.0, 10.0] {
             let q = plan(&boxes, shared, (gbs * 1e9) as u64);
             println!("budget {gbs} GB: {}", q.describe());
         }
@@ -443,7 +443,7 @@ mod tests {
     /// of 85³, or after the merger one of 205³.
     #[test]
     fn a_plain_merger_takes_what_it_took() {
-        for (finest, want) in [(vec![(85, 0), (85, 0)], 14.41), (vec![(205, 0)], 28.50)] {
+        for (finest, want) in [(vec![(85, 0), (85, 0)], 13.90), (vec![(205, 0)], 26.64)] {
             let layout = [vec![vec![(133, 0)]; 5], vec![vec![(121, 0)], finest]].concat();
             let (boxes, shared) = fluid_bytes(&layout, &FluidPhysics { reflux: true, ..Default::default() });
             let got = bytes_without_expansion(&boxes, shared) as f64 / 1e9;

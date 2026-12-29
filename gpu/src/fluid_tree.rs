@@ -27,7 +27,7 @@
 //! Memory per box: the state (22 fields), the fluid's u and q, and the cells' metric. A refined box also keeps, of its parent's
 //! states before and after the parent's step and of the spacetime before the step before that, the cube that its band and ghost cells read
 //! (`Cut`), and the sums of the fluxes at its faces, its parent's and its own. The whole of that earlier spacetime waits in the computer's memory at the end of a coarse step (`FBox::before`), for the processor's tree. The vertex quantities, the stress-energy at cells and points, the face fluxes, the rates
-//! and the Runge–Kutta states are work arrays that all boxes share: one set, as large as the largest box needs, since
+//! and the values at the start of a step are work arrays that all boxes share: one set, as large as the largest box needs, since
 //! the boxes step one after the other.
 //!
 //! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = true` the Runge–Kutta work
@@ -209,9 +209,8 @@ impl Cut {
 /// A box's spacetime on the GPU (none in a Cowling run).
 struct Space {
     z: GpuZ4c,
-    /// The Runge–Kutta states: at the start of the step, and of the last stage.
+    /// Its values at the start of the step.
     z0: CudaSlice<f64>,
-    z1: CudaSlice<f64>,
     /// Of refined boxes, for their bands, the parent in the cube [`Cut`]: before and after its step, and before its step before (and whether
     /// there is that).
     old: Option<CudaSlice<f64>>,
@@ -257,7 +256,6 @@ struct FBox {
     q: CudaSlice<f64>,
     met: CudaSlice<f64>,
     u0: CudaSlice<f64>,
-    u1: CudaSlice<f64>,
     /// The parent's fluid before and after its step, in the cube [`Cut`] (refined boxes, for their ghost cells).
     u_old: Option<CudaSlice<f64>>,
     u_new: Option<CudaSlice<f64>>,
@@ -268,14 +266,13 @@ struct FBox {
     up: Option<CudaSlice<f64>>,
     own_on: bool,
     up_on: bool,
-    /// With a tabulated EOS: D Y_e and Y_e, its Runge–Kutta states, the parent's before and after its step (as [`FBox::u_old`]), and
+    /// With a tabulated EOS: D Y_e and Y_e, D Y_e at the start of the step, the parent's before and after its step (as [`FBox::u_old`]), and
     /// the sums of its fluxes ([axis][side][face]); one-value placeholders otherwise.
     dye: CudaSlice<f64>,
     ye: CudaSlice<f64>,
     /// y = ln T of every cell (a table).
     lt: CudaSlice<f64>,
     y0: CudaSlice<f64>,
-    y1: CudaSlice<f64>,
     y_old: Option<CudaSlice<f64>>,
     y_new: Option<CudaSlice<f64>>,
     own_ye: Option<CudaSlice<f64>>,
@@ -299,12 +296,11 @@ struct FBox {
     resident: bool,
 }
 
-/// A box's magnetic state on the GPU: [A_x | A_y | A_z | Φ̃] (4 n³), its Runge–Kutta states, the parent's state before
+/// A box's magnetic state on the GPU: [A_x | A_y | A_z | Φ̃] (4 n³), at the start of the step, the parent's state before
 /// and after its step in the cube [`Cut`] (refined boxes, for their ghost entries), and the metric at the points (`VMetric`).
 struct MagBox {
     mag: CudaSlice<f64>,
     m0: CudaSlice<f64>,
-    m1: CudaSlice<f64>,
     m_old: Option<CudaSlice<f64>>,
     m_new: Option<CudaSlice<f64>>,
     vm: CudaSlice<f64>,
@@ -349,12 +345,11 @@ macro_rules! slot_field {
 }
 
 impl FBox {
-    /// The arrays that mean something only while the box steps, placeholders otherwise: its spacetime's rates and two Runge–Kutta states, and
-    /// those of the fluid, the magnetic field and D Y_e, as [`work_lengths`] has them.
+    /// The arrays that mean something only while the box steps, placeholders otherwise: its spacetime's rates and its values at the start of the
+    /// step, and those of the fluid, the magnetic field and D Y_e, as [`work_lengths`] has them.
     fn work(&mut self) -> [Option<&mut CudaSlice<f64>>; LENT] {
-        let (r, z0, z1) = self.space.as_mut().map(|sp| (&mut sp.z.r, &mut sp.z0, &mut sp.z1)).map_or((None, None, None), |(r, a, b)| (Some(r), Some(a), Some(b)));
-        let (m0, m1) = self.mag.as_mut().map_or((None, None), |m| (Some(&mut m.m0), Some(&mut m.m1)));
-        [r, z0, z1, Some(&mut self.u0), Some(&mut self.u1), m0, m1, Some(&mut self.y0), Some(&mut self.y1)]
+        let (r, z0) = self.space.as_mut().map(|sp| (&mut sp.z.r, &mut sp.z0)).unzip();
+        [r, z0, Some(&mut self.u0), self.mag.as_mut().map(|m| &mut m.m0), Some(&mut self.y0)]
     }
 
     /// Slot k's field (with RAM expansion; the Option fields hold a buffer or a placeholder of one value).
@@ -435,7 +430,7 @@ pub(crate) use kernel_set;
 kernel_set! {
     /// The compiled kernels.
     struct Kernels {
-        lin = "fluid_lin",
+        combine = "fc_combine",
         cut = "fc_cut",
         vertex = "fc_vertex",
         metric = "fc_metric",
@@ -521,13 +516,13 @@ struct MhdWork {
 }
 
 /// Arrays that a box needs only while it steps ([`FBox::work`]).
-const LENT: usize = 9;
+const LENT: usize = 5;
 
 /// What box of `points` and `cells` needs of each of [`FBox::work`] (1: nothing).
 fn work_lengths(points: usize, cells: usize, evolving: bool, field: bool, table: bool) -> [usize; LENT] {
     let on = |b: bool, len: usize| if b { len } else { 1 };
     let (z, u, m, y) = (on(evolving, Z4C_FIELDS * points), 5 * cells, on(field, 4 * points), on(table, cells));
-    [z, z, z, u, u, m, m, y, y]
+    [z, z, u, m, y]
 }
 
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
@@ -660,12 +655,12 @@ fn ensure<'a>(s: &Arc<device::CudaStream>, buf: &'a mut Option<CudaSlice<f64>>, 
     Ok(buf.as_mut().unwrap())
 }
 
-/// out = a·x + b·y + c·k over `len` values (fluid.cu's `fluid_lin`, the TVD RK3 combinations).
-#[allow(clippy::too_many_arguments)]
-fn lin(s: &Arc<device::CudaStream>, f: &CudaFunction, out: &mut CudaSlice<f64>, x: &CudaSlice<f64>, a: f64, y: &CudaSlice<f64>, b: f64, k: &CudaSlice<f64>, c: f64, len: usize) -> Result<(), String> {
+/// v = a·x + b·v + c·k over `v`'s values (`fc_combine`, the TVD RK3 combinations): [`matter::mean`] of the values before the step (x), those of the
+/// stage (v) and its rates (k).
+fn combine(s: &Arc<device::CudaStream>, f: &CudaFunction, v: &mut CudaSlice<f64>, x: &CudaSlice<f64>, k: &CudaSlice<f64>, (a, b, c): (f64, f64, f64), len: usize) -> Result<(), String> {
     let l = len as i64;
     let mut kb = s.launch_builder(f);
-    kb.arg(out).arg(x).arg(&a).arg(y).arg(&b).arg(k).arg(&c).arg(&l);
+    kb.arg(v).arg(x).arg(&a).arg(&b).arg(k).arg(&c).arg(&l);
     unsafe { kb.launch(blocks(len)) }.map(|_| ()).map_err(err)
 }
 
@@ -1138,7 +1133,7 @@ impl GpuFluidTree {
                 None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), nd.grid.raw(), Storage::StateOnly)?,
             };
             let of = || of_parent(true, Z4C_FIELDS * cp);
-            Some(Space { z, z0: lent()?, z1: lent()?, old: of()?, new: of()?, older: of()?, has_older: false, stencil: None })
+            Some(Space { z, z0: lent()?, old: of()?, new: of()?, older: of()?, has_older: false, stencil: None })
         };
         let slots = if small {
             let (sp, mhd, tab, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.m1.is_some());
@@ -1186,7 +1181,6 @@ impl GpuFluidTree {
             q: alloc(5 * cells)?,
             met: alloc(MSZ * cells)?,
             u0: lent()?,
-            u1: lent()?,
             u_old: of_parent(true, 5 * cc)?,
             u_new: of_parent(true, 5 * cc)?,
             own: of_parent(self.reflux, 5 * own)?,
@@ -1195,7 +1189,7 @@ impl GpuFluidTree {
             up_on: false,
             mag: if self.k.mhd.is_some() {
                 let nv = 4 * n * n * n;
-                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m1: lent()?, m_old: of_parent(true, 4 * cn)?, m_new: of_parent(true, 4 * cn)?, vm: alloc(VMSZ * n * n * n)? })
+                Some(MagBox { mag: alloc(nv)?, m0: lent()?, m_old: of_parent(true, 4 * cn)?, m_new: of_parent(true, 4 * cn)?, vm: alloc(VMSZ * n * n * n)? })
             } else {
                 None
             },
@@ -1203,7 +1197,6 @@ impl GpuFluidTree {
             ye: alloc(yl)?,
             lt: alloc(yl)?,
             y0: lent()?,
-            y1: lent()?,
             y_old: of_parent(self.tab, cc)?,
             y_new: of_parent(self.tab, cc)?,
             own_ye: of_parent(self.reflux && self.tab, own)?,
@@ -1911,23 +1904,6 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Remember box (l, i)'s values of the stage that begins (the first stage's are those of [`Self::begin`]).
-    fn keep_stage(&mut self, l: usize, i: usize) -> Result<(), String> {
-        let s = self.stream();
-        let b = &mut self.boxes[l][i];
-        s.memcpy_dtod(&b.u, &mut b.u1).map_err(err)?;
-        if let Some(mb) = b.mag.as_mut() {
-            s.memcpy_dtod(&mb.mag, &mut mb.m1).map_err(err)?;
-        }
-        if self.tab {
-            s.memcpy_dtod(&b.dye, &mut b.y1).map_err(err)?;
-        }
-        if let Some(sp) = b.space.as_mut() {
-            s.memcpy_dtod(&sp.z.u, &mut sp.z1).map_err(err)?;
-        }
-        Ok(())
-    }
-
     /// The fluxes of a stage of box (l, i) into the registers that are on, with `weight`, and from the coarsest box what flows out.
     fn add_fluxes(&mut self, l: usize, i: usize, weight: f64) -> Result<(), String> {
         let s = self.stream();
@@ -1980,27 +1956,20 @@ impl GpuFluidTree {
     /// Box (l, i)'s values after `stage` of a step of `dt`: a·(those before the step) + b·(the stage's) + c·(its rates).
     fn combine(&mut self, l: usize, i: usize, stage: usize, dt: f64) -> Result<(), String> {
         let s = self.stream();
-        let (a, bw, c) = matter::mean(stage, dt);
+        // (the values are still the stage's own: its rates have only read them)
+        let mean = matter::mean(stage, dt);
         let (k, w) = (&self.k, &self.w);
         let b = &mut self.boxes[l][i];
+        let (points, cells) = (b.points(), b.cells());
         if let Some(sp) = b.space.as_mut() {
-            let zlen = Z4C_FIELDS * b.n * b.n * b.n;
-            // stage 0 combines u0 with itself (weight 0), as the processor does
-            let y = if stage == 0 { &sp.z0 } else { &sp.z1 };
-            lin(&s, &k.lin, &mut sp.z.u, &sp.z0, a, y, bw, &sp.z.r, c, zlen)?;
+            combine(&s, &k.combine, &mut sp.z.u, &sp.z0, &sp.z.r, mean, Z4C_FIELDS * points)?;
         }
-        let flen = 5 * b.cells();
-        let y = if stage == 0 { &b.u0 } else { &b.u1 };
-        lin(&s, &k.lin, &mut b.u, &b.u0, a, y, bw, &w.k, c, flen)?;
+        combine(&s, &k.combine, &mut b.u, &b.u0, &w.k, mean, 5 * cells)?;
         if let (Some(mb), Some(mw)) = (b.mag.as_mut(), w.mhd.as_ref()) {
-            let mlen = 4 * b.n * b.n * b.n;
-            let y = if stage == 0 { &mb.m0 } else { &mb.m1 };
-            lin(&s, &k.lin, &mut mb.mag, &mb.m0, a, y, bw, &mw.kmag, c, mlen)?;
+            combine(&s, &k.combine, &mut mb.mag, &mb.m0, &mw.kmag, mean, 4 * points)?;
         }
         if self.tab {
-            let yy = if stage == 0 { &b.y0 } else { &b.y1 };
-            let cells = b.cells();
-            lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
+            combine(&s, &k.combine, &mut b.dye, &b.y0, &w.kye, mean, cells)?;
         }
         Ok(())
     }

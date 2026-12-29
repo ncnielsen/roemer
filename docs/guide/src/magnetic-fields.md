@@ -221,7 +221,7 @@ curl and the cell fields, the recovery with Brent's method, the faces with the f
 edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
 processor between a download and an upload, as for the hydrodynamics. The card holds per point of the boxes about
 16 more doubles (the magnetic state, what a box keeps of its parent's, the points'
-metric) and 42 shared by all boxes, its Runge–Kutta states among them; `roemer check` adds them to its estimate.
+metric) and 38 shared by all boxes, its values at the start of a step among them; `roemer check` adds them to its estimate.
 
 | Test | What it covers |
 |---|---|

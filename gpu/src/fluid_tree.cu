@@ -50,3 +50,10 @@ extern "C" __global__ void fc_correct(double* __restrict__ pu, const double* __r
     double sign = side == 0 ? 1.0 : -1.0;
     for (int v = 0; v < nv; v++) pu[q * nv + v] += sign * (phi_c[v] - 0.25 * s[v]) / hp;
 }
+
+// fluid_lin with v in the place of y: v = a x + b v + c k, for a stage whose values nothing has changed since its rates were calculated from them
+extern "C" __global__ void fc_combine(double* __restrict__ v, const double* __restrict__ x, double a, double b, const double* __restrict__ k, double c, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= len) return;
+    v[i] = a * x[i] + b * v[i] + c * k[i];
+}

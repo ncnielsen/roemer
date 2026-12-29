@@ -65,12 +65,7 @@ impl GpuFluidTree {
             Op::Hold { .. } => self.hold(l, i),
             Op::Cells { at, .. } => self.fill_cells(l, i, at),
             Op::Begin { .. } => self.begin(l, i),
-            Op::Rates { stage, .. } => {
-                if stage > 0 {
-                    self.keep_stage(l, i)?;
-                }
-                self.rates(l, i, dt)
-            }
+            Op::Rates { .. } => self.rates(l, i, dt),
             Op::Fluxes { stage, .. } => self.add_fluxes(l, i, matter::flux_weight(stage, dt)),
             Op::Combine { stage, .. } => self.combine(l, i, stage, dt),
             Op::Band { at, .. } => self.band(l, i, at),

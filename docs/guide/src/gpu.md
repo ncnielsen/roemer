@@ -87,12 +87,12 @@ run's identity, so you can resume a run with or without it.
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
-on the GPU about 7.75 GB of its memory at the start (7.02 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 22.51 GB after the stars' finest boxes merge into one of 169³ (about 22.93 GB at the merger itself, while
+on the GPU about 7.45 GB of its memory at the start (6.72 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 21.27 GB after the stars' finest boxes merge into one of 169³ (about 21.70 GB at the merger itself, while
 the old boxes still exist); 0.56 GB more with the failure ring kept once a horizon exists (...); at the start with
-RAM expansion: every box on the card, the work arrays pooled: about 6.85 GB of a budget of 24.04 GB (without RAM
-expansion 7.02 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work arrays pooled:
-about 21.78 GB of a budget of 24.04 GB (without RAM expansion 21.78 GB), nothing streamed (...)
+RAM expansion: every box on the card, the work arrays pooled: about 6.55 GB of a budget of 24.04 GB (without RAM
+expansion 6.72 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work arrays pooled:
+about 20.54 GB of a budget of 24.04 GB (without RAM expansion 20.54 GB), nothing streamed (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -113,8 +113,9 @@ diagonal give up to 169³, and more is streamed):
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
 | 24 GB (an RTX 4090 alone) down to 14 GB | nothing | 0 | 0 |
-| 12 GB | levels 1–5 | 19.6 GB, 17.1 GB | 1.5 s, 3.1 s |
-| 11 GB | levels 1–8 (every box) | 642 GB, 523 GB | 47 s, 97 s |
+| 12 GB | levels 1–3 | 4.3 GB, 3.8 GB | 0.3 s, 0.7 s |
+| 11 GB | levels 1–7 | 210 GB, 184 GB | 16 s, 33 s |
+| 10 GB | levels 1–8 (every box) | 642 GB, 523 GB | 47 s, 97 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
 the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which
