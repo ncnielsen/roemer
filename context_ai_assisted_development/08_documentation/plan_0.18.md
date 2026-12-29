@@ -31,7 +31,7 @@ A1, C1 and C2 begin now. The order on the RTX 4090: the FUKA hole at 0.006 M, th
 
 ## State, 29 December, 01:20
 
-Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1. Begun at 02:48: C3 (the determinant that is not positive, and a plan for less card memory) and the specification for B5, by a reader who does not write the code.
+Written: C1 (33 of 37 lines gone; the four in `mesh` stay), C2, A1 in emulation. Their suite runs on the joint branch `try/step1-0.18`. Being written: A2, B1. Begun at 02:48: C3 (the determinant that is not positive, and a plan for less card memory) and the specification for B5, by a reader who does not write the code. The specification is written (spec_outer_edge_0.18.md); its step L, the noise in the linear model, comes first and can stop the work. The control beside it, today's edge with the power 3 instead of 1, runs in the same comparisons; if it does as well, the smaller change is taken.
 
 **Before the release:** a review of the website and the guide against the release candidate, by a reader who did not write them (D156).
 
