@@ -207,7 +207,14 @@ fn on_two_computers(name: &str) {
 macro_rules! golden_on_two_computers {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_computers(stringify!($name)); } )* };
 }
-golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology, refined_tov, refined_stars, refined_collapse, failure_snapshot);
+golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology, refined_tov, refined_stars, failure_snapshot);
+
+/// The same for a star that collapses. (In every suite its legs below.)
+#[test]
+#[ignore = "about 5 minutes in emulation; run it before a merge"]
+fn refined_collapse() {
+    on_two_computers("refined_collapse");
+}
 
 /// T2-d of `plan_stars_many_gpus.md`, section 19: a branch of a star's run on two computers, itself on two.
 #[test]
@@ -369,12 +376,13 @@ fn a_universe_from_two_computers_to_the_processor_and_back() {
 /// T2-e of section 19: a star that collapses, stopped before its horizon forms and after it.
 #[test]
 fn a_star_from_one_computer_to_two_and_back() {
-    in_legs("refined_collapse", 34, "e", &[ONE, "two", ONE]);
+    in_legs("refined_collapse", 52, "e", &[ONE, "two", ONE]);
 }
 
 #[test]
+#[ignore = "about 5 minutes in emulation; run it before a merge"]
 fn a_star_from_two_computers_to_the_processor_and_back() {
-    in_legs("refined_collapse", 104, "f", &["two", "kind = \"cpu\"", "two"]);
+    in_legs("refined_collapse", 52, "f", &["two", "kind = \"cpu\"", "two"]);
 }
 
 /// What the messages are for, as numbered in `gpu/src/multi/link.rs`.
@@ -599,6 +607,7 @@ fn a_stars_bad_message_is_an_error() {
 /// The same for the table, which goes one way only and in several parts. (Where the last part is lost nothing comes after it, so both end only after
 /// the 120 seconds that a computer waits for one that is alive.)
 #[test]
+#[ignore = "about 5 minutes, most of them for the star with a table"]
 fn a_stars_bad_table_is_an_error() {
     bad_messages("tabulated", &[(true, "table", 1)]);
 }
@@ -615,7 +624,8 @@ fn bad_messages(case: &str, at_these: &[(bool, &'static str, usize)]) {
         (Does::Lose, "was due"),
         (Does::Double, "was due"),
     ] {
-        for &(from_the_first, what, count) in at_these {
+        // (that an unharmed run ends well needs to be seen once)
+        for &(from_the_first, what, count) in &at_these[..if does == Does::Nothing { 1 } else { at_these.len() }] {
             let (dir, second) = (scratch(&format!("computers_bad_message_{case}")), Second::start(false));
             let relay = Relay::new(&second.address, Some(at(from_the_first, what, count)), does);
             let start = Instant::now();

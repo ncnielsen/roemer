@@ -21,6 +21,15 @@ fn stars_on_two_computers_match_one_card() {
     }
 }
 
+/// T2-a, a longer part.
+#[test]
+#[ignore = "about 10 minutes in emulation; run it before a merge"]
+fn stars_with_neutrinos_whose_boxes_merge_match_one_card_on_two_computers() {
+    for (cards, seed) in [(1, None), (2, Some(5))] {
+        on_two(cards, seed, cases::neutrinos_and_boxes_that_merge);
+    }
+}
+
 /// T2-a, whole.
 #[test]
 #[ignore = "hours of a few processor threads in emulation; run it before a merge"]

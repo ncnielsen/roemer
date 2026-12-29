@@ -658,7 +658,9 @@ impl BlockedFluidTree {
         self.t = shape.t;
         let plans: Vec<StarPlan> = shape.plans.iter().map(|p| StarPlan::with_halo(p.clone(), self.above())).collect();
         let all = self.names.len();
-        let mut room = vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; all];
+        // (a card without a block reports nothing for every box too)
+        let boxes = plans.iter().map(|p| p.points.boxes.len()).max().unwrap_or(1);
+        let mut room = vec![Room { points: 1, cells: 1, rows: 1, boxes }; all];
         self.outer_at = vec![Vec::new(); all];
         for (l, plan) in plans.iter().enumerate() {
             let boxes = plan.points.boxes.len();
@@ -677,7 +679,7 @@ impl BlockedFluidTree {
                 rows.push(of_card[c]);
                 of_card[c] += row_values(&own);
                 let r = &mut room[c];
-                *r = Room { points: r.points.max(spot.stored.points()), cells: r.cells.max(stored.points()), rows: r.rows.max(of_card[c]), boxes: r.boxes.max(boxes) };
+                *r = Room { points: r.points.max(spot.stored.points()), cells: r.cells.max(stored.points()), rows: r.rows.max(of_card[c]), boxes: r.boxes };
                 let has_children = kids(spot.bx).next().is_some();
                 let has_before = has_children && kids(spot.bx).any(|k| shape.has_older[l + 1][k]);
                 made.extend(self.block(ft, l, plan, spot, [has_children, has_before], rows[rows.len() - 1], &list)?);

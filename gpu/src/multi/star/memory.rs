@@ -96,7 +96,7 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
     let given = |n: usize| flowing(n) + depths(n) + radiation(SPECIES, n);
     // per card: values, and integers
     let (mut held, mut whole, mut lists) = (vec![0; cards], vec![0; cards], vec![0; cards]);
-    let (mut room, mut mail, mut outer) = (vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; cards], vec![1; cards], vec![0; cards]);
+    let (mut room, mut mail, mut outer) = (vec![Room { points: 1, cells: 1, rows: 1, boxes: levels.iter().map(Vec::len).max().unwrap_or(1) }; cards], vec![1; cards], vec![0; cards]);
     for (l, plan) in plans.iter().enumerate() {
         let has_children = |bx: usize| levels.get(l + 1).is_some_and(|f| f.iter().any(|b| b.parent == bx));
         let mut rows = vec![0; cards];
@@ -114,7 +114,7 @@ pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, 
             }
             rows[c] += row_values(&own);
             let r = &mut room[c];
-            *r = Room { points: r.points.max(points), cells: r.cells.max(n), rows: r.rows.max(rows[c]), boxes: r.boxes.max(levels[l].len()) };
+            *r = Room { points: r.points.max(points), cells: r.cells.max(n), rows: r.rows.max(rows[c]), boxes: r.boxes };
         }
         let mut exchange = |routes: Vec<(Part, Vec<Copy>)>, from: &StarPlan, to: &StarPlan| {
             let mut slots = vec![0; cards];

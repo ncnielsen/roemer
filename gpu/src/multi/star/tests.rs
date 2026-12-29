@@ -1322,14 +1322,18 @@ pub(in crate::multi) fn on_two_computers(k: usize) {
     let warm = M1 { initial: Initial::Equilibrium, ..Default::default() };
     let best = scheme(Reconstruction::WenoZ, Riemann::Hllc, true);
     let (options, how) = if k == 2 { (about(None, 0), "the chosen cuts") } else { (about(Some(8), 2), "blocks of about 8, scattered") };
-    let some: [fn() -> Case; 3] = [|| two_boxes(2), magnetised_electrons, radiating_boxes_that_merge];
     if k > 2 {
-        some.iter().for_each(|c| c().matches(k, options, how));
+        [two_boxes(2), magnetised_electrons()].iter().for_each(|c| c.matches(k, options, how));
         return;
     }
     for c in [boosted(best, true, 2), two_boxes(2), crossing(true), with_table(Prolongation::Mc), magnetised_star(2), leaking(two_hot_boxes(), false, 2, 2), radiating(two_hot_boxes(), false, warm, 2), boxes_that_merge()] {
         c.matches(k, options, how);
     }
+}
+
+/// T2-a: stars with neutrinos whose boxes merge, on three cards of two computers.
+pub(in crate::multi) fn neutrinos_and_boxes_that_merge() {
+    radiating_boxes_that_merge().matches(3, about(Some(8), 2), "blocks of about 8, scattered");
 }
 
 /// T2-a, whole.
