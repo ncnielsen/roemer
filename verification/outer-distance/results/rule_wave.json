@@ -1,0 +1,23 @@
+{
+ "wave at r = 2, rate": {
+  "a": NaN,
+  "p": NaN,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ },
+ "wave at r = 2, sommerfeld": {
+  "a": NaN,
+  "p": NaN,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ },
+ "wave at r = 2, cubed": {
+  "a": NaN,
+  "p": NaN,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ }
+}

@@ -1,0 +1,20 @@
+wave: distances counted in 2.0000
+         D1 wave at r = 2, rate, edge 4: not tested, no output between the start and 0.9
+         D1 wave at r = 2, rate, edge 8: not tested, no output between the start and 3.3
+         D1 wave at r = 2, rate, edge 16: not tested, no output between the start and 8.0
+         D1 wave at r = 2, sommerfeld, edge 4: not tested, no output between the start and 0.9
+         D1 wave at r = 2, sommerfeld, edge 8: not tested, no output between the start and 3.3
+         D1 wave at r = 2, sommerfeld, edge 16: not tested, no output between the start and 8.0
+         D1 wave at r = 2, cubed, edge 4: not tested, no output between the start and 0.9
+         D1 wave at r = 2, cubed, edge 8: not tested, no output between the start and 3.3
+         D1 wave at r = 2, cubed, edge 16: not tested, no output between the start and 8.0
+         wave at r = 2, rate: nan with the edge at 4 = 2.0, nan with the edge at 8 = 4.0, nan with the edge at 16 = 8.0
+met      D2 wave at r = 2, rate: smaller by inf, inf at each doubling, asked for 2
+MISSED   D3 wave at r = 2, rate: every point within a factor nan of a power, allowed 2; error = nan (m/edge)^nan
+         wave at r = 2, sommerfeld: nan with the edge at 4 = 2.0, nan with the edge at 8 = 4.0, nan with the edge at 16 = 8.0
+met      D2 wave at r = 2, sommerfeld: smaller by inf, inf at each doubling, asked for 2
+MISSED   D3 wave at r = 2, sommerfeld: every point within a factor nan of a power, allowed 2; error = nan (m/edge)^nan
+         wave at r = 2, cubed: nan with the edge at 4 = 2.0, nan with the edge at 8 = 4.0, nan with the edge at 16 = 8.0
+met      D2 wave at r = 2, cubed: smaller by inf, inf at each doubling, asked for 2
+MISSED   D3 wave at r = 2, cubed: every point within a factor nan of a power, allowed 2; error = nan (m/edge)^nan
+3 missed
