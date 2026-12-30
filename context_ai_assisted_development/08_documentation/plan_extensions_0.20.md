@@ -32,8 +32,8 @@ pub trait InitialData: Send + Sync {
     fn at(&self, x: [f64; 3], p: &mut PointState) -> Result<()>;      // in any order, from many threads
     fn matter(&self) -> Option<Arc<dyn Matter>> { None }
     fn positions(&self) -> Vec<[f64; 3]> { vec![] }
-    fn tracking_density(&self) -> Option<TrackingDensity> { None }
-    fn far_metric(&self) -> Option<FarMetric> { None }
+    fn tracking_density(&self, matter: &[f64]) -> Option<f64> { None }
+    fn far_metric(&self) -> Option<[f64; 6]> { None }
 }
 
 #[non_exhaustive]
@@ -50,18 +50,20 @@ pub trait Matter: Send + Sync {
 }
 
 pub trait Observer: Send {
-    fn fields(&self) -> Fields { Fields::METRIC }
     fn each_step(&self) -> bool { false }
     fn step(&mut self, t: f64, view: &View) -> Result<()> { Ok(()) }
     fn observe(&mut self, t: f64, view: &View) -> Result<Option<Vec<f64>>>;
-    fn stop_request(&self) -> Option<String> { None }
+    fn stop_request(&mut self) -> Option<String> { None }
     fn save(&self) -> Vec<f64> { vec![] }
     fn restore(&mut self, v: &[f64]) -> Result<()> { Ok(()) }
 }
 ```
 
-`View`: `levels`, `finest`, `spacing`, `centre`, `sample(field, x)`, `sphere(field, r, n_theta)`, `sum(level, f)`, `total(f)` (each place once, by its finest
-box), `max(level, f)`, `tracked`. A field that `fields` does not name is refused.
+`View`: `levels`, `finest`, `spacing`, `dt`, `centre`, `tracked`, `sample(x, f)`, `sphere(radius, n_theta, f)`, `max(level, f)`, `sum(level, f)`, `total(f)`
+(each place once, by its finest box). What is measured is a closure of a `Point`, such as `|p| p.matter[0].abs()`.
+
+The first version of this note had a function `fields` in `Observer`, with which an observer declares what it reads. It is left out: the whole state comes to the
+processor for every observation today, so the declaration would do nothing. It can be added later as a function with a default, without breaking an extension.
 
 Decisions:
 
