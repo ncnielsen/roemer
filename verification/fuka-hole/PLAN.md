@@ -141,7 +141,7 @@ without it. The default stays 1 either way. Missed: the loss is looked for in ou
 
 Not answered by these runs: whether it holds at another spacing and for longer times, and why ours loses three times as much as the Toolkit with κ₃ = 1.
 
-## 10. CCZ4 with κ₃ = 0.5 on a finer grid and four times as long. Written on 30 December 2026, 02:50, before the runs
+## 10. CCZ4 with κ₃ = 0.5 on a finer grid and four times as long. Written on 30 December 2026, 02:41, before the runs
 
 Section 9 was one grid (0.024) and t = 101. Two runs with the same program and κ₃ = 0.5: `runs-6/k3_fine.toml`, finest spacing 0.016, to t = 101.376, and `runs-6/k3_long.toml`, 0.024, to t = 399.36. Horizon on level 7 (boxes of the same size on both grids).
 The numbers to compare with are those of Z4c on the same grids (sections 6 and results/README.md).

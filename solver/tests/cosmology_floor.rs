@@ -54,7 +54,7 @@ fn ten_thousandfold(formulations: &[&str]) {
         let mut text = universe("kind = \"flrw\"", f, 0.003, 100.0, 5.0);
         if *f != "bssn" {
             // (the damping κ₁ α would pass the limit of the time integrator where the lapse is some hundreds)
-            text = text.replace("[[observe]]", "[evolution.damping]\ndivide_by_lapse = true\n[[observe]]");
+            text = text.replace("kappa1 = 0.02\n", "kappa1 = 0.02\ndivide_by_lapse = true\n");
         }
         assert!(parse(&text).unwrap().warnings().is_empty(), "{:?}", parse(&text).unwrap().warnings());
         let (out, lines) = floored::run(&text, f, &dir, &never());
