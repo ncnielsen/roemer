@@ -66,4 +66,39 @@ class Word(unittest.TestCase):
     def test_short(self): self.assertEqual(self.word(a05_fine=(0.0, 0.0, 90.0))[0], 2)
 
 
+
+class Where(unittest.TestCase):
+    def test_place(self):
+        """a made-up saved state: two levels, ghost cells filled with nonsense, one spike"""
+        try: import h5py
+        except ImportError: self.skipTest("h5py is not here")
+        import where
+        kind = np.dtype([(k, "i4") for k in ("lo_i", "lo_j", "lo_k", "hi_i", "hi_j", "hi_k")]); names = ["chi", "K", "Theta", "phi", "Pi"]
+        with tempfile.TemporaryDirectory() as t:
+            with h5py.File(t + "/c.hdf5", "w") as f:
+                f.attrs["num_components"] = 5
+                for i, k in enumerate(names): f.attrs[f"component_{i}"] = np.bytes_(k)
+                for l, (dx, boxes) in enumerate(((2.0, [(0, 0, 0, 7, 7, 3), (8, 0, 0, 15, 7, 3), (0, 8, 0, 7, 15, 3), (8, 8, 0, 15, 15, 3)]), (1.0, [(8, 8, 0, 23, 23, 7)]))):
+                    g = f.create_group(f"level_{l}"); g.attrs["dx"] = dx; g.attrs["time"] = 20.0; g["boxes"] = np.array(boxes, dtype=kind); parts = []
+                    for b in boxes:
+                        a = np.full((5, b[5] - b[2] + 3, b[4] - b[1] + 3, b[3] - b[0] + 3), 99.0); a[:, 1:-1, 1:-1, 1:-1] = 0; a[3, 1:-1, 1:-1, 1:-1] = 1
+                        if l == 0 and b[:2] == (0, 8): a[2, 1 + 3, 1 + 6, 1 + 0] = -5.0        # cell (0, 14, 3)
+                        parts.append(a.ravel())
+                    g["data:datatype=0"] = np.concatenate(parts); g["data:offsets=0"] = np.cumsum([0] + [len(q) for q in parts])
+            r = {(l, v): (q, x) for l, dx, time, v, q, x in where.scan(t + "/c.hdf5")}
+            self.assertEqual(r[0, "Theta"], (5.0, (-15.0, 13.0, 7.0))); self.assertEqual(r[1, "Theta"][0], 0.0); self.assertEqual(r[0, "phi"][0], 0.0)
+
+
+class Settings(unittest.TestCase):
+    def test_damping_as_in_the_example(self):
+        """kappa1 times the longest time step is at most the example's 0.5 in every run, and only kappa1 differs from the first run"""
+        import make_runs as M
+        read = lambda s: dict(q.split(" = ", 1) for q in s.splitlines() if " = " in q)
+        for n, a in M.RUNS.items():
+            d = read(M.make(*a)); self.assertLessEqual(float(d["kappa1"]) * float(d["L_full"]) / float(d["N_full"]) * float(d["dt_multiplier"]), 0.5 + 1e-12, n)
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "../runs/a05_coarse_first.txt")) as f: old = read(f.read())
+        new = read(M.make(*M.RUNS["a05_coarse"])); self.assertEqual({k for k in old.keys() | new.keys() if old.get(k) != new.get(k)}, {"kappa1"})
+
+
 if __name__ == "__main__": unittest.main()

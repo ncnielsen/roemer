@@ -1,9 +1,11 @@
 """Parameter files of the plan's runs in GRFolres' example KerrBH4dST: make_runs.py FOLDER   (../PLAN.md, sections 3 and 7)
-What the plan fixes is set here; everything under "as in the example" has the value of the example's own params.txt at 5700231."""
+What the plan fixes is set here; everything under "as in the example" has the value of the example's own params.txt at 5700231.
+runs/a05_coarse_first.txt is the run of 30 December that broke down, with kappa1 = 2 (../PLAN.md, section 11)."""
 import os, sys
 
 L, FAR = 204.8, 1.0          # box: the outer faces 102.4 M from the hole, as Roemer's; the field's value far away and at the start
 LAMBDA = 1e-4                # f'(phi) = LAMBDA phi, so the coupling is LAMBDA FAR up to parts in 10^4 (section 3)
+KAPPA1 = 0.625               # the example's 2 on a coarsest spacing of 1M, times 1/3.2 for ours of 3.2M: the same kappa1 dt = 0.5 (section 11)
 
 
 def make(cells, spin, order=4, end=160.0):
@@ -39,6 +41,7 @@ max_spatial_derivative_order = {order}
 num_nonzero_asymptotic_vars = 6
 nonzero_asymptotic_vars = chi h11 h22 h33 lapse phi
 nonzero_asymptotic_values = 1.0 1.0 1.0 1.0 1.0 {FAR}
+kappa1 = {KAPPA1}
 
 # as in the example
 regrid_interval = 4 0 0 0 0 0 0
@@ -59,7 +62,6 @@ lapse_power = 1.0
 shift_advec_coeff = 0.0
 shift_Gamma_coeff = 0.75
 eta = 0.5
-kappa1 = 2.0
 kappa2 = -0.1
 kappa3 = 1.
 covariantZ4 = 1
