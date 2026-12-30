@@ -90,3 +90,25 @@ Set before the code, and not changed afterwards.
 5. Every regression test keeps its stored value.
 6. Built-in matter is not slower on the processor (best of several timings, at most 3 % for noise).
 7. A test compiles the examples of the guide's chapter.
+
+## Results
+
+Measured on 30 December 2026 on a laptop that other work kept busy, with emulated cards. Nothing here ran on a real card or a second computer.
+
+1. Met. `ring_wave`, `massive_scalar` and `peak` from one run file (`roemer/examples/waves.rs`): on the processor, on a card whole, in 1, 2 and 4 blocks, each also stopped
+   in the middle and resumed on the same device and on the processor. No value differs, in the series and in the whole state at the end.
+2. Met. The star, with an observer that uses the whole view, in the same way. The two counts of ghost cells that fell back are left out, as in the tests of the built-in stars:
+   runs in blocks do not count them. The program's own `kind = "stars"` gives the same spacetime, fluid and rows; only the place that the run follows differs, by
+   less than 1e-4, because the program measures the radius of an extension's star from its density.
+3. Met: in tables, in lists of tables, in tables inside them, in `[extension.NAME]`, and in the value of a key that takes anything.
+4. Met. Program before against program after, for a run of each: rows, planes of fields and (for `scalar_field`) the whole state have the same bits.
+5. The regression tests' stored values are untouched. Which have been run is in the report of this step.
+6. Met. A boson star on two levels, best of 8 and of 7 runs in turn: 7.46 s against 7.58 s before, and 7.86 s against 7.98 s.
+7. Met. The two programs of the chapter are compared word for word with the examples that a test compiles and runs, and its run files are read.
+
+## Open
+
+- A real card and two real computers.
+- The boxes are filled on the first computer and sent from there; a second computer does not yet ask the data by itself. `at` allows it.
+- For an observation the whole state of a card comes to the processor, whatever the observer reads.
+- Stars of an extension with a tabulated equation of state, and matter of an extension beside a fluid, are refused.
