@@ -7,7 +7,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased] — 0.18
 
 ### Added
-- **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's; tested in emulation. `roemer check` prints the blocks and the memory
+- **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's: a universe of 192³ points ran on two real computers with NVIDIA and AMD cards, the rest is tested in emulation. `roemer check` prints the blocks and the memory
   of both. The guide: [Cosmology](docs/guide/src/cosmology.md), "Two computers".
 - **Neutron stars on two computers**, with a magnetic field, a table of the equation of state and neutrinos, and with boxes that move and merge. `[device] computers` works for every run with stars that `gpus` takes. The second computer needs neither the run file nor the table.
   No value differs from one card's: two stars ran on two real computers with NVIDIA and AMD cards, the rest is tested in emulation. The guide: [Fluids](docs/guide/src/fluids.md), "Several cards".
