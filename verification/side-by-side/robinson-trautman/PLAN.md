@@ -45,3 +45,15 @@ If half the step changes the error at l = 16 by more than half of itself, there 
 **9. Stopping rules, time, prediction.** The gate. A setting the program refuses (`--check-options` before each run) stops all. Two hours a run at most. No criterion moves after the first run.
 *Time and memory:* 8 runs of one core with 1040 or 2080 steps each. **About 0.5 core-hours in all, below 4 GB.** An estimate from the size of the grids; nothing is measured. The records take 90 MB each and under two minutes. Machine: any with the release's folder.
 *Prediction:* alike (55 %), ours alone (25 %), both miss but not alike (20 %).
+
+## Result, 30 December 2026, 23:33
+The gate passed (news 2·10⁻¹⁰, strain 2·10⁻¹¹; 10⁻³ allowed). **Ours alone** (`results/judge.txt`): SpECTRE meets all three criteria for both waves.
+
+| Error of the news | l = 8 | l = 12 | l = 16 |
+|---|---|---|---|
+| A = 0.01, theirs | 1.5·10⁻¹⁰ | 3.8·10⁻¹¹ | 6.1·10⁻¹⁰ |
+| A = 0.01, ours | 1.8·10⁻⁹ | 2.8·10⁻⁹ | 6.4·10⁻⁹ |
+| A = 0.1, theirs | 1.1·10⁻⁶ | 2.9·10⁻⁹ | 6.1·10⁻¹¹ |
+| A = 0.1, ours | 3.6·10⁻⁶ | 1.4·10⁻⁷ | 1.6·10⁻⁹ |
+
+For the weak wave SpECTRE's error does not fall steadily either: it meets the last criterion because all three errors lie below 10⁻⁹, where the criterion asks for no fall. Ours lie 10 to 70 times higher and grow with l. Half the time step changes theirs by 8 and 25 per cent. The next plan asks where the two part; no cause is named here.

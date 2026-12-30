@@ -1,0 +1,13 @@
+A = 0.1: 281 times, l to 24; largest mode with l >= 2: 3.89e-01; largest in the two highest l: 4.0e-07
+reading a time between two samples from its six neighbours, at twice the spacing: wrong by at most 1.7e-08
+a0.1/l8 exit 0 27 s 2026-12-30 23:21:18
+gate: modes l = 2, news 2.0e-10, strain 1.9e-11, allowed 1e-3
+a0.1/l12 exit 0 32 s 2026-12-30 23:22:01
+a0.1/l16 exit 0 64 s 2026-12-30 23:23:05
+a0.1/l16_half exit 0 135 s 2026-12-30 23:25:21
+A = 0.01: 281 times, l to 24; largest mode with l >= 2: 1.65e-01; largest in the two highest l: 5.7e-15
+reading a time between two samples from its six neighbours, at twice the spacing: wrong by at most 6.9e-10
+a0.01/l8 exit 0 28 s 2026-12-30 23:26:15
+a0.01/l12 exit 0 34 s 2026-12-30 23:26:49
+a0.01/l16 exit 0 67 s 2026-12-30 23:27:56
+a0.01/l16_half exit 0 137 s 2026-12-30 23:30:13

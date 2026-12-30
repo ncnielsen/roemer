@@ -1,0 +1,19 @@
+A = 0.01 l8: news 1.52e-10 (l = 6, t = 0.00), strain 9.99e-11; ours, news 1.76e-09
+A = 0.01 l12: news 3.83e-11 (l = 10, t = 1.52), strain 7.37e-11; ours, news 2.80e-09
+A = 0.01 l16: news 6.09e-10 (l = 14, t = 2.40), strain 8.58e-10; ours, news 6.39e-09
+A = 0.01 l16_half: news 5.59e-10 (l = 14, t = 2.40), strain 1.66e-09
+  met    10a news at l = 16: 6.1e-10, allowed 1e-08
+  met    10b strain at l = 16: 8.6e-10, allowed 1e-05
+  met    10c news from l = 8 to 12: falls 3.96 times (below 1e-9)
+  met    10c news from l = 12 to 16: falls 0.0629 times (below 1e-9)
+  half the time step at l = 16 changes the error of the news by 8%: the step does not decide
+A = 0.1 l8: news 1.09e-06 (l = 6, t = 0.00), strain 1.28e-07; ours, news 3.61e-06
+A = 0.1 l12: news 2.88e-09 (l = 10, t = 0.00), strain 3.29e-10; ours, news 1.37e-07
+A = 0.1 l16: news 6.05e-11 (l = 14, t = 2.40), strain 8.60e-11; ours, news 1.57e-09
+A = 0.1 l16_half: news 4.57e-11 (l = 14, t = 2.40), strain 1.22e-10
+  met    10a news at l = 16: 6.1e-11, allowed 1e-06
+  met    10b strain at l = 16: 8.6e-11, allowed 1e-05
+  met    10c news from l = 8 to 12: falls 378 times
+  met    10c news from l = 12 to 16: falls 47.5 times (below 1e-9)
+  half the time step at l = 16 changes the error of the news by 25%: the step does not decide
+ANSWER, A = 0.01: ours alone: their error falls, ours does not
