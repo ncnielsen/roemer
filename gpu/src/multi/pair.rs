@@ -327,7 +327,7 @@ impl Field {
         match Written::from_line(&line) {
             Some(written) if Z4C_FIELDS + written.fields() == nf => Ok(Some(Self { name, written })),
             Some(written) => Err(format!("the matter '{name}' of this run has {} fields, but its boxes hold {}", written.fields(), nf.saturating_sub(Z4C_FIELDS))),
-            None => Err(format!("the matter '{name}' of this run is not known to the Roemer on the other computer: install the same on both")),
+            None => Err(format!("only one of the two computers knows the matter '{name}' of this run: install the same Roemer on both")),
         }
     }
 }

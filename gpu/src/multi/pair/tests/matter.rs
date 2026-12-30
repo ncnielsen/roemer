@@ -128,5 +128,5 @@ fn different_matter_is_refused_by_name() {
         link.say(Kind::Command, w.0).unwrap();
         link.hear(Kind::Answer, true).unwrap_err()
     };
-    call(&unknown, &["the matter 'dark-matter'", "is not known", "install the same"]);
+    call(&unknown, &["only one of the two computers knows the matter 'dark-matter'", "install the same"]);
 }

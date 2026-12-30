@@ -136,7 +136,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes, Maxwell fields, such stars and cosmological runs")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for all of these")
         })
     }
 }
