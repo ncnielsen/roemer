@@ -31,3 +31,12 @@
 **Weaker than they look.** Superradiance, cosmology, memory and extrapolation are compared with a model, a theory or an analysis tool, not with a second simulation. Our CCE was written from the paper that describes SpECTRE's: agreement shows that we wrote it correctly, not that the method is right. Proca stars have no code of their own in this list.
 
 **Added on 24 December, at the laptop's request (D96): one star of a paper, where ours misses by one digit.** ExoZvezda's star solver on the second solitonic star of arXiv:2504.17775v2, Table I: σ₀ = 0.08, central amplitude 0.06. Wanted: M and r₉₉ to four digits. Our compactness M/r₉₉ is 0.31516, the paper prints 0.31; its own M and r₉₉ allow 0.3145 to 0.3168. Seven of the eight numbers of the two stars agree. *What it decides:* whether the printed digit is a matter of rounding, or our star differs. Only the star solver is needed, no evolution, so it can run as soon as ExoZvezda is built.
+
+**Added on 30 December: the four checks of stars that fail** (D121). The hours are core hours; their sources stand in the plans.
+
+| Check | Beside | State | Coarse | Fine |
+|---|---|---|---|---|
+| A star in equilibrium | GR-Athena++ | partly done: 0.5 with Roemer's settings and runs on two levels exist. The check's own spacings: [planned, ready](star-at-rest-check/PLAN.md) | 38 | 99 and 119; at 0.25 10 and 12 |
+| An unstable star, the migration | GR-Athena++ | [planned, ready](unstable-star-3d/PLAN.md) after a trial of ten steps | 247 to 281 | 602 to 687 |
+| the same | NRPy | [planned on 24 December](unstable-star/PLAN.md), ready, not run | 2 | 9 and 36 |
+| A single magnetised star; a second one, tried blind | AsterX | [planned](magnetised-star/PLAN.md); **the code is not built, its speed is not known**. Not possible in GR-Athena++ as it is: another field, another form of the table | not known | not known |

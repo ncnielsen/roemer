@@ -1,0 +1,106 @@
+<job>
+problem_id = star
+<problem>
+rhoc = 7.993e-3
+dr = 1.0e-3
+npts = 200000
+interp_dr = 0.01
+<hydro>
+gamma = 1.9999999999999998
+k_adi = 100.0
+bmass = 1.0
+dfloor = 1e-13
+tfloor = 1e-11
+dthreshold = 1.0
+rsolver = llf
+<z4c>
+cowling_true = 0
+lapse_harmonicf = 1.0
+lapse_harmonic = 0.0
+lapse_oplog = 2.0
+lapse_advect = 1.0
+shift_eta = 2.0
+shift_Gamma = 0.75
+shift_advect = 1.0
+diss = 0.5
+chi_div_floor = 1.0e-5
+damp_kappa1 = 0.02
+damp_kappa2 = 0.0
+<time>
+cfl_number = 0.25
+tlim = 900
+integrator = rk3
+xorder = weno5z
+ncycle_out = 100
+<mesh>
+num_threads = 16
+refinement = static
+numlevel = 4
+nx1 = 120
+x1min = -96
+x1max = 96
+ix1_bc = gr_sommerfeld
+ox1_bc = gr_sommerfeld
+nx2 = 120
+x2min = -96
+x2max = 96
+ix2_bc = gr_sommerfeld
+ox2_bc = gr_sommerfeld
+nx3 = 120
+x3min = -96
+x3max = 96
+ix3_bc = gr_sommerfeld
+ox3_bc = gr_sommerfeld
+<meshblock>
+nx1 = 30
+nx2 = 30
+nx3 = 30
+<refinement1>
+level = 1
+x1min = -47.99
+x1max = 47.99
+x2min = -47.99
+x2max = 47.99
+x3min = -47.99
+x3max = 47.99
+<refinement2>
+level = 2
+x1min = -23.99
+x1max = 23.99
+x2min = -23.99
+x2max = 23.99
+x3min = -23.99
+x3max = 23.99
+<refinement3>
+level = 3
+x1min = -11.99
+x1max = 11.99
+x2min = -11.99
+x2max = 11.99
+x3min = -11.99
+x3max = 11.99
+<output1>
+file_type = hst
+dt = 1.0
+data_format = %.16e
+<output2>
+file_type = hdf5
+variable = hydro.prim
+x3_slice = 0.1
+dt = 1.0
+<output3>
+file_type = hdf5
+variable = geom.z4c
+x3_slice = 0.1
+dt = 1.0
+<output4>
+file_type = hdf5
+variable = hydro.prim
+dt = 100
+<output5>
+file_type = hdf5
+variable = geom.z4c
+dt = 100
+<output6>
+file_type = rst
+dt = 50

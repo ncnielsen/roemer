@@ -1,0 +1,72 @@
+# Side by side: the unstable star that swings back, in three dimensions
+
+30 December 2026, before any run of this star in the other code. The form is that of [the folder](../README.md). Row 6 of the area of stars, "An unstable star": only the migration fails.
+
+## 1. Question
+Roemer's star comes back at the right times and not dense enough: four heights are missed. **Does GR-Athena++ reach them on the same nested grids and spacings?**
+
+**What exists already:** [a plan for NRPy](../unstable-star/PLAN.md) with settings, criteria and judge, in spherical coordinates and far finer. **It has not been run**, and it stays as it is. It asks another question: *are the published numbers right?* This one asks *what does another code give on our grid?* The two are read together (section 8).
+
+## 2. The other code
+GR-Athena++ **f534ca0f**, its newest on 30 December; `build_cx` (four ghost layers) for all runs, since with three it does not run on levels (star-two-levels/PLAN.md, 5b). Nothing is built.
+
+## 3. The common problem
+K = 100, Γ = 2, ρ_c = 7.993·10⁻³, energy evolved, M = 1.4476. Nothing pushes the star but the error of the grid. Boxes of half-width 96, 48, 24 and 12, finest spacing **0.25** and **0.2**, to t = 900: Roemer's second judgement (`soft-checks/runs/migration_refined_h025.toml`, `_h020.toml`). Step a quarter of the finest spacing, RK3; Z4c with κ₁ = 0.02, η = 2.
+
+## 4. Differences that remain
+The table of [star-at-rest](../star-at-rest/PLAN.md), section 4, and:
+
+| | GR-Athena++ | Roemer | Can change |
+|---|---|---|---|
+| derivatives of the spacetime | 6th order | 4th | the spacetime's error |
+| step on the coarse levels | the smallest one everywhere | each level its own | the coarse levels' error |
+| transfer between levels | its own | its own | matter that crosses the boxes at 12, 24 and 48 |
+| the centre | between eight points | on a point | the reading, and the grid's push at the start |
+
+**The start is a difference of its own:** the grid's error decides when the star leaves, and could decide which way. So only times *between* maxima are compared, as in the check.
+
+## 5. Known when this is written
+Of this star in the other code: nothing. Of Roemer: intervals 0.828, 0.746, 0.732 ms, heights 0.358, 0.232, 0.202, 0.184 at 0.2; heights 0.309, 0.189, 0.164, 0.153 at 0.25.
+
+**A trial first, at most an hour, its numbers not used:** ten steps of `m025` show whether the grid is accepted (232 blocks), the speed and the memory. The same ten steps with `inputs.py --half` (z ≥ 0 only, mirrored). If the central density and lapse of both are equal to 10⁻¹² of their values, all runs use the half grid and cost half; else the whole grid.
+
+## 6. The gate
+At t = 0 the central density is within 1 % of 7.993·10⁻³ and the rest mass within 0.1 % of Roemer's. Not passed: nothing further runs until the reason is known.
+
+## 7. The runs, in this order
+
+| Run | Settings | Finest spacing | Cells | Cell updates | Core hours | On 16 threads | Memory, a guess |
+|---|---|---|---|---|---|---|---|
+| `m025` | Roemer's (MC, HLLE, floor 10⁻¹⁰, dissipation 0.1) | 0.25 | 3.2 M | 4.6·10¹⁰ | 247 to 281 | 15 to 18 h | 15 GB |
+| `m020` | the same | 0.2 | 6.3 M | 1.1·10¹¹ | 602 to 687 | 38 to 43 h | 25 GB |
+| `o025` | its own (WENO-Z, LLF, floor 10⁻¹³, dissipation 0.5) | 0.25 | 3.2 M | 4.6·10¹⁰ | 247 to 281 | 15 to 18 h | 15 GB |
+| `o020` | the same | 0.2 | 6.3 M | 1.1·10¹¹ | 602 to 687 | 38 to 43 h | 25 GB |
+
+*Speeds, measured:* the first number by 52 000 cells a second and core (star-at-rest/PLAN.md, section 7, this build on one level); the second by 45 600, from the known binary's coarse run, on levels but without matter: 2.6·10¹⁰ updates in 9.9 hours on 16 threads (orbiting-binary/PLAN.md, sections 8 and 9). A star on levels with blocks of this size has not been timed. Half of all this if the trial allows the half grid. Memory is not measured: 2 kB a point with ghost points.
+**`o020` runs only if the heights of the pair `m` are *shared* or *in part*, or that pair is not resolved.** Without it: 1100 to 1250 core hours, about three days on 16 threads.
+
+**NRPy beside it, by its own plan:** the trial there (100 points, t = 5, 5 s on four threads) gives 0.6, 2.2 and 9 h for 200, 400 and 800 points, about 47 core hours, a few GB at most (a guess). Four threads. It is the cheaper by far and can run first.
+
+## 8. Criteria (`tools/judge.py`)
+**The check's own, unchanged** (`soft-checks/plan_marks.md`, section 6): intervals 0.8395, 0.7610, 0.7480 ± 0.035 ms; heights 0.421, 0.3125, 0.256, 0.2325 ± 0.030 of the initial density. As in Roemer's second judgement the run at 0.2 is judged, and the check is *not resolved* if the two spacings differ by more than a tolerance.
+
+**What counts as alike,** for the four heights at 0.2 with Roemer's settings. The words are read whether or not the pair is resolved, since Roemer's is not either:
+
+| Word | If |
+|---|---|
+| **shared** | the other code misses all four, and each is within 0.030 of Roemer's |
+| **ours** | it meets all four |
+| **in part** | anything else |
+
+| GR-Athena++ on our grid | NRPy, far finer | It means |
+|---|---|---|
+| ours | the papers' numbers hold | the miss is Roemer's; the place and time where the two part is looked for |
+| shared | they hold | these settings are not enough at 0.2 in either code; its own settings then say whether others are |
+| shared | they do not hold | the published numbers are in question; by D96 a second fine code is asked first |
+| ours | they do not hold | no conclusion without a further run |
+
+**Predictions:** *in part* (50 %), *shared* (35 %), *ours* (15 %). Its own settings come closer to the papers than Roemer's settings do (75 %).
+**Not concluded:** any cause; the collapse, which passes and is not run.
+
+## 9. Stopping rules
+Each run once; restart and crash as in [star-at-rest-check](../star-at-rest-check/PLAN.md), section 9. A run that collapses, or has no four maxima by t = 900, is reported as *not decided*; no push is added, the Author is asked. No setting is tuned. Coarse first; `m025` is read before `m020` starts, only to see that it has four maxima.

@@ -1,0 +1,81 @@
+<job>
+problem_id = star
+<problem>
+rhoc = 1.28e-3
+dr = 1.0e-3
+npts = 200000
+interp_dr = 0.01
+<hydro>
+gamma = 1.9999999999999998
+k_adi = 100.0
+bmass = 1.0
+dfloor = 1e-13
+tfloor = 1e-11
+dthreshold = 1.0
+rsolver = llf
+<z4c>
+cowling_true = 0
+lapse_harmonicf = 1.0
+lapse_harmonic = 0.0
+lapse_oplog = 2.0
+lapse_advect = 1.0
+shift_eta = 2.0
+shift_Gamma = 0.75
+shift_advect = 1.0
+diss = 0.5
+chi_div_floor = 1.0e-5
+damp_kappa1 = 0.02
+damp_kappa2 = 0.0
+<time>
+cfl_number = 0.25
+tlim = 20
+integrator = rk3
+xorder = weno5z
+ncycle_out = 100
+<mesh>
+num_threads = 16
+refinement = none
+nx1 = 192
+x1min = -24
+x1max = 24
+ix1_bc = gr_sommerfeld
+ox1_bc = gr_sommerfeld
+nx2 = 192
+x2min = -24
+x2max = 24
+ix2_bc = gr_sommerfeld
+ox2_bc = gr_sommerfeld
+nx3 = 192
+x3min = -24
+x3max = 24
+ix3_bc = gr_sommerfeld
+ox3_bc = gr_sommerfeld
+<meshblock>
+nx1 = 32
+nx2 = 32
+nx3 = 32
+<output1>
+file_type = hst
+dt = 0.5
+data_format = %.16e
+<output2>
+file_type = hdf5
+variable = hydro.prim
+x3_slice = 0.1
+dt = 0.5
+<output3>
+file_type = hdf5
+variable = geom.z4c
+x3_slice = 0.1
+dt = 0.5
+<output4>
+file_type = hdf5
+variable = hydro.prim
+dt = 10
+<output5>
+file_type = hdf5
+variable = geom.z4c
+dt = 10
+<output6>
+file_type = rst
+dt = 10
