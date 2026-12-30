@@ -394,7 +394,7 @@ t = 1000 with the spacetime evolving alongside the fluid:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 0.5
@@ -763,7 +763,7 @@ A star on refined levels in a run file is a `tov` star with `levels > 1`:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 1.0
@@ -793,7 +793,7 @@ Two stars, each with its own chain of boxes, are `kind = "stars"`:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 1.0

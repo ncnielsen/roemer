@@ -243,7 +243,7 @@ Its `Cargo.toml` needs `roemer` and nothing else. A run file says which matter t
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "vacuum"
 [grid]
 spacing = 0.5
@@ -352,7 +352,7 @@ A run file of this program then reads:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "vacuum"
 [grid]
 spacing = 0.5

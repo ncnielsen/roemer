@@ -28,7 +28,7 @@ A neutron star coupled to Einstein's equations, about two and a half minutes on 
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 
 [grid]
@@ -88,7 +88,7 @@ radiation-filled expanding universe. Every key: [Run files](https://numericalsol
 
 ```toml
 [dependencies]
-roemer = { version = "0.17", default-features = false }   # the library only, without the program
+roemer = { version = "0.18", default-features = false }   # the library only, without the program
 ```
 
 This crate re-exports the core crate [`roemer-core`](https://crates.io/crates/roemer-core)

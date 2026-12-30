@@ -13,7 +13,7 @@ done. Numbers are finite, whole numbers 0 or more. The path of a file counts fro
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `format` | a whole number ≥ 0 | required |  | how the file is written: 4 |
-| `defaults` | a string | required |  | the version of the program whose defaults hold, such as "0.17" |
+| `defaults` | a string | required |  | the version of the program whose defaults hold, such as "0.18" |
 | `system` | "vacuum", "fluid", "complex_scalar", "proca", "cosmology" or "scalar_gauss_bonnet" | required |  | what is evolved |
 
 ## The blocks

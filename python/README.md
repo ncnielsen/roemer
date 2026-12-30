@@ -24,7 +24,7 @@ A neutron star coupled to Einstein's equations, about two and a half minutes on 
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 
 [grid]

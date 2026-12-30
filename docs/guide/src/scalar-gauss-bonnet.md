@@ -43,7 +43,7 @@ the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run 
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "scalar_gauss_bonnet"
 [grid]
 spacing = 3.2            # level 1; the finest of 6 levels has 0.1

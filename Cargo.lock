@@ -248,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "moving-excision"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "rayon",
 ]
@@ -444,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "roemer"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "hdf5-pure",
  "rayon",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "roemer-core"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
@@ -468,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "roemer-gpu"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "cudarc",
  "hdf5-pure",
@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "roemer-python"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "numpy",
  "pyo3",

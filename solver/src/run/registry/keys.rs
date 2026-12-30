@@ -24,7 +24,7 @@ impl Version {
     /// The first whose defaults this format knows.
     pub const OLDEST: Version = Version(0, 16);
     /// The last in which a default changed or a key came, up to this program's own version.
-    pub const NEWEST: Version = Version(0, 17);
+    pub const NEWEST: Version = Version(0, 18);
 
     /// Of `"0.17"` or `"0.17.1"`.
     pub(crate) fn parse(s: &str) -> Option<Self> {
@@ -875,7 +875,7 @@ pub(crate) fn one_message(mut found: Vec<String>) -> Option<String> {
 /// The lines before the first table.
 pub(crate) const TOP: &[KeySpec] = &[
     KeySpec::new("format", KeyType::Integer).doc("how the file is written: 4").required(),
-    KeySpec::new("defaults", KeyType::Text).doc("the version of the program whose defaults hold, such as \"0.17\"").required(),
+    KeySpec::new("defaults", KeyType::Text).doc("the version of the program whose defaults hold, such as \"0.18\"").required(),
     KeySpec::new("system", KeyType::Text)
         .doc("what is evolved")
         .required()

@@ -15,7 +15,7 @@ with the main options noted in comments:
 
 ```toml
 format = 4               # how the file is written
-defaults = "0.17"        # the version of roemer whose defaults hold for what the file leaves out
+defaults = "0.18"        # the version of roemer whose defaults hold for what the file leaves out
 system = "vacuum"        # what is evolved: "vacuum", "fluid", "complex_scalar", "proca", "cosmology" or "scalar_gauss_bonnet"
 
 [grid]

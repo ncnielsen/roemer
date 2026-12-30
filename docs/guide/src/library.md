@@ -89,7 +89,7 @@ changes without notice, and only the cargo feature `internals` opens it:
 
 ```toml
 [dependencies]
-roemer-core = { version = "0.17", features = ["internals"] }
+roemer-core = { version = "0.18", features = ["internals"] }
 ```
 
 The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
@@ -281,7 +281,7 @@ message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
 use roemer_core::Error;
-match roemer_core::run::runfile::parse("format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
+match roemer_core::run::runfile::parse("format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
     Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
     Err(e) => eprintln!("{e}"),
     Ok(_) => {}
