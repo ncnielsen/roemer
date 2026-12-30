@@ -1,0 +1,29 @@
+star: distances counted in 1.4002
+met      D1 central density, rate, edge 12: before 7.1 at most 1.01e-06 of the largest difference, allowed 0.01; a hundredth is passed at 16 = 1.33 edges
+met      D1 central density, rate, edge 24: before 14.1 at most 3.66e-06 of the largest difference, allowed 0.01; a hundredth is passed at 28 = 1.17 edges
+met      D1 central density, rate, edge 48: before 28.3 at most 6.28e-05 of the largest difference, allowed 0.01; a hundredth is passed at 48 = 1.00 edges
+met      D1 central density, sommerfeld, edge 12: before 7.1 at most 2.82e-06 of the largest difference, allowed 0.01; a hundredth is passed at 16 = 1.33 edges
+met      D1 central density, sommerfeld, edge 24: before 14.1 at most 9.78e-06 of the largest difference, allowed 0.01; a hundredth is passed at 28 = 1.17 edges
+met      D1 central density, sommerfeld, edge 48: before 28.3 at most 1.08e-04 of the largest difference, allowed 0.01; a hundredth is passed at 44 = 0.92 edges
+met      D1 central density, cubed, edge 12: before 7.1 at most 5.88e-08 of the largest difference, allowed 0.01; a hundredth is passed at 16 = 1.33 edges
+met      D1 central density, cubed, edge 24: before 14.1 at most 1.05e-05 of the largest difference, allowed 0.01; a hundredth is passed at 28 = 1.17 edges
+met      D1 central density, cubed, edge 48: before 28.3 at most 7.05e-04 of the largest difference, allowed 0.01; a hundredth is passed at 44 = 0.92 edges
+         central density, rate: 3.676e-02 with the edge at 12 = 8.6, 1.190e-02 with the edge at 24 = 17.1, 1.646e-03 with the edge at 48 = 34.3
+met      D2 central density, rate: smaller by 3.09, 7.23 at each doubling, asked for 2
+met      D3 central density, rate: every point within a factor 1.33 of a power, allowed 2; error = 6.93 (m/edge)^2.24
+         rest mass, rate: 1.989e-03 with the edge at 12 = 8.6, 1.399e-06 with the edge at 24 = 17.1, 4.304e-07 with the edge at 48 = 34.3
+met      D2 rest mass, rate: smaller by 1422.17, 3.25 at each doubling, asked for 2
+MISSED   D3 rest mass, rate: every point within a factor 7.59 of a power, allowed 2; error = 951 (m/edge)^6.09
+         central density, sommerfeld: 7.806e-02 with the edge at 12 = 8.6, 1.270e-02 with the edge at 24 = 17.1, 1.710e-03 with the edge at 48 = 34.3
+met      D2 central density, sommerfeld: smaller by 6.15, 7.43 at each doubling, asked for 2
+met      D3 central density, sommerfeld: every point within a factor 1.07 of a power, allowed 2; error = 32 (m/edge)^2.76
+         rest mass, sommerfeld: 2.058e-03 with the edge at 12 = 8.6, 6.953e-07 with the edge at 24 = 17.1, 1.335e-05 with the edge at 48 = 34.3
+MISSED   D2 rest mass, sommerfeld: smaller by 2959.89, 0.05 at each doubling, asked for 2
+MISSED   D3 rest mass, sommerfeld: every point within a factor 38.45 of a power, allowed 2; error = 5.06 (m/edge)^3.63
+         central density, cubed: 1.093e-02 with the edge at 12 = 8.6, 7.100e-04 with the edge at 24 = 17.1, 6.879e-05 with the edge at 48 = 34.3
+met      D2 central density, cubed: smaller by 15.40, 10.32 at each doubling, asked for 2
+met      D3 central density, cubed: every point within a factor 1.14 of a power, allowed 2; error = 28.2 (m/edge)^3.66
+         rest mass, cubed: 2.023e-03 with the edge at 12 = 8.6, 2.114e-07 with the edge at 24 = 17.1, 1.043e-08 with the edge at 48 = 34.3
+met      D2 rest mass, cubed: smaller by 9571.19, 20.26 at each doubling, asked for 2
+MISSED   D3 rest mass, cubed: every point within a factor 7.79 of a power, allowed 2; error = 3.16e+05 (m/edge)^8.78
+4 missed
