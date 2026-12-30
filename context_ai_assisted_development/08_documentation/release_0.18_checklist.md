@@ -291,4 +291,5 @@ tools/memory-check.sh FOLDER $SUITE          # a new folder; JOBS, THREADS, BUIL
 $R add 0.18.0 --name "GPU suite, emulated, with the address checker" --command "tools/memory-check.sh" --processor "$CPU" --threads N --commit $SUITE --log FOLDER/summary.log
 ```
 
-Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked.
+Exit code 0 and "0 failed, 0 reports". In 0.18 one test fails there for the checker's sake: `a_star_on_two_computers_takes_the_memory_that_check_says` counts the memory of the process, and the checker holds back up to 256 MB of
+freed memory (`quarantine_size_mb`). With 1 MB held back, and the checker still on, it passes with no report (30 December, `~/scratch/memcheck018-again/q1.log` on the laptop): give that log as its `--repeat`. Exit code 2 means that nothing was checked.
