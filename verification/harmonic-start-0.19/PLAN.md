@@ -64,3 +64,60 @@ Set before the code; none is loosened after a miss. Holes of mass 1, excised ins
 | 9 | A checkpoint of the program before, resumed by the one after | goes on, and ends with the bits of the uninterrupted run |
 
 A short run of the moving hole (a few M, coarse) only shows that it starts. It has no criterion: simple excision of moving holes has known faults, and nothing is tuned here.
+
+---
+
+# Part two: a black hole in harmonic coordinates
+
+Written 31 December 2026, 00:18, before any code of it. The formulas are derived below; the published form they were checked against is Cook, Living Rev. Relativ. 3, 5 (2000), gr-qc/0007085, Sec. 3.3.2, Eqs. (95)–(103), which gives those of Cook & Scheel 1997
+(PRD 56, 4775). The review was read; of the 1997 paper only the abstract.
+
+## 6. Why
+
+A Kerr–Schild hole does not stay as it is in the harmonic gauge: its horizon changes its coordinate size, at rest too. In harmonic coordinates a hole at rest is static, a moving one is its Lorentz boost, and the exact solution is known at all times.
+
+## 7. The solution
+
+Schwarzschild with the areal radius R and the static time T: ds² = −f dT² + dR²/f + R² dΩ², f = 1 − 2M/R. Harmonic means □x^a = g^bc ∇_b ∇_c x^a = 0 for the four coordinates as functions, which is the same as Γ^a = g^bc Γ^a_bc = 0.
+
+**Space.** x^i = ρ(R) n^i is harmonic if (R² f ρ′)′ = 2ρ. Solved by ρ = R − M. So **r = R − M**, x^i = r n^i.
+
+**Time.** t = T + F(R) is harmonic if (R² f F′)′ = 0, F′ = c/(R² f). The ingoing null coordinate T + R + 2M ln|R/2M − 1| is regular at the future horizon; F has the same logarithm there for c = 4M² and no other c:
+**t = T + 2M ln|1 − 2M/R|**. This is Eq. (95) of the review for spin and charge 0.
+
+**The metric.** With s = 2M/R, R = r + M, n^i = x^i/r:
+
+    g_tt = −(1 − s)
+    g_ti = s² n_i
+    g_ij = (R/r)² (δ_ij − n_i n_j) + (1 + s)(1 + s²) n_i n_j
+
+The lapse is N = [(1 + s)(1 + s²)]^(−½), the shift β^i = s² N² n^i. These are Eqs. (96), (97), (99), (101) of the review with a = Q = 0. The horizon R = 2M lies at **r = M** with the area 4πR² = 16πM². Everything is smooth for r > 0; at r = 0
+(R = M) the coordinates end. So the excised sphere has 0 < r_ex < M.
+
+**The densitised inverse metric** 𝔤^ab = √−g g^ab is short, and shows that the coordinates are harmonic (∂_a 𝔤^ab = 0):
+
+    𝔤^tt = −(R/r)² (1 + s)(1 + s²),   𝔤^ti = 4M² n^i/r²,   𝔤^ij = δ^ij − M² n^i n^j/r²
+
+**Moving.** x′ = Λ(x − x₀) with a constant velocity v (γ = 1/√(1 − v²)): t′ = γ(t − v·y), y′ = y + [(γ − 1)(v·y)/v² − γt] v, y = x − x₀, and g_ab(t, x) = Λ^c_a Λ^d_b g′_cd(y′). A linear map of harmonic coordinates is harmonic. The horizon is an ellipsoid
+flattened by γ along v, its area still 16πM².
+
+## 8. In the program
+
+`[initial_data] kind = "harmonic_schwarzschild"` with `mass`, `position`, `velocity`. H_a is 0 exactly, with `source = "initial"` as with `"harmonic"`. Q_ab = ∂_t g_ab, lapse and shift included, comes from the formula as for the other data. Boxes, excision, observers and
+the edge treat it as they treat the Kerr–Schild hole, with the horizon at M and not 2M. An excised radius that reaches the horizon, M/γ, is refused.
+
+## 9. Criteria
+
+Set before the code. M = 1; excised inside r = 0.75M; "moving" is speed 0.1.
+
+| # | What | Criterion |
+|---|---|---|
+| 10 | By computer algebra, from the metric above: □x^a at rest and for a boost along x with any v; the Ricci tensor at rest | exactly 0 |
+| 11 | In the program: C_a = Γ_a with the formula's derivatives (differences of step 0.01), at rest, moving, and at velocity (0.3, 0.1, −0.2) | ≤ 10⁻¹⁰ where the hole's own radius is ≥ 1.5M; ≤ 10⁻⁷ where it is ≥ 0.75M |
+| 12 | In the program: ∂_t Q_ab of the evolution equations against ∂_t² g_ab of the solution | ≤ 10⁻⁷ outside the horizon, ≤ 10⁻⁶ at a point inside |
+| 13 | On the grid at t = 0: RMS of C_a, Hamiltonian and momentum constraint, 1.5M < r ≤ 2M, h = 0.1M and 0.05M, at rest and moving | order ≥ 3.5 each |
+| 14 | The horizon: from the formula g_tt = 0 and the area at r = M; by the horizon finder at h = 0.05M | formula: to 10⁻¹²; finder: area within 10⁻³ of 16πM² at rest and moving, mean radius within 10⁻³ of M at rest |
+| 15 | Runs to t = 2M on a cube of half width 3.2M whose edge has the exact solution, h = 0.2M and 0.1M, dissipation 0.1, shift term: RMS of g_ab − exact outside the horizon | order ≥ 3 at rest (as for the Kerr–Schild hole in the tests); ≥ 1 moving (simple excision is of first to second order there) |
+| 16 | A run file at rest and one moving, three levels, h = 0.1M at the hole, to t = 4M | end; a horizon at every search; its mean radius within 2 % of the first |
+| 17 | Run files at rest and moving: processor against emulated card, as criterion 7 | the same bits |
+| 18 | Criteria 8 and 9 again with the final code | as there |
