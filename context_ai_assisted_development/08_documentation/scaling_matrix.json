@@ -220,12 +220,7 @@
     "note": "Runs resume from a checkpoint."
    },
    "multi_gpu": {"status": "works today", "test": "stars_on_a_tree_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run a pair of stars 3.10 times as fast as one. Stars on one level need one card, unless they have a magnetic field or a table."},
-   "multi_machine": {
-    "status": "planned",
-    "version": "0.18",
-    "item": "F1-F3",
-    "note": "Refused by name today."
-   }
+   "multi_machine": { "status": "works today", "test": "gpu/src/multi/pair/tests/stars.rs: stars_on_two_computers_match_one_card_whole_matrix", "note": "In two computers, an RTX 4090 and an RX 9070 XT joined by a cable, 30 December 2026: a pair of stars has every value of the RTX 4090 alone. Boxes that move and merge have run in emulation only. The speed has not been measured." }
   },
   {
    "evolver": "Magnetic fields in stars",
@@ -256,12 +251,7 @@
     "note": "Runs resume from a checkpoint."
    },
    "multi_gpu": {"status": "works today", "test": "magnetised_stars_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card."},
-   "multi_machine": {
-    "status": "planned",
-    "version": "0.18",
-    "item": "F4",
-    "note": "Refused by name today."
-   }
+   "multi_machine": { "status": "works today", "test": "gpu/src/multi/pair/tests/stars.rs: stars_on_two_computers_match_one_card_whole_matrix", "note": "In two computers, an RTX 4090 and an RX 9070 XT joined by a cable, 30 December 2026: a magnetised star with a table and neutrinos has every value of the RTX 4090 alone. The speed has not been measured." }
   },
   {
    "evolver": "Neutrinos in stars",
@@ -292,12 +282,7 @@
     "note": "Runs resume from a checkpoint."
    },
    "multi_gpu": {"status": "works today", "test": "stars_with_neutrinos_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. One of eight comparisons on four cards, transport with a magnetic field, ran out of time."},
-   "multi_machine": {
-    "status": "planned",
-    "version": "0.18",
-    "item": "F5",
-    "note": "Refused by name today."
-   }
+   "multi_machine": { "status": "works today", "test": "gpu/src/multi/pair/tests/stars.rs: stars_on_two_computers_match_one_card_whole_matrix", "note": "In two computers, an RTX 4090 and an RX 9070 XT joined by a cable, 30 December 2026: a magnetised star with each of the two schemes has every value of the RTX 4090 alone. The star was cold, so little light left it. The speed has not been measured." }
   },
   {
    "evolver": "Generalized harmonic and scalar–Gauss–Bonnet",
@@ -408,12 +393,7 @@
     "note": "Runs resume from a checkpoint."
    },
    "multi_gpu": {"status": "works today", "test": "a_periodic_box_in_blocks_matches_one_card, cosmology", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run 384³ points 3.30 times as fast as one."},
-   "multi_machine": {
-    "status": "planned",
-    "version": "0.18",
-    "item": "C1",
-    "note": "Refused by name today."
-   }
+   "multi_machine": { "status": "works today", "test": "gpu/src/multi/pair/tests/universe.rs: a_universe_on_two_computers_matches_one_card_whole_matrix", "note": "In two computers, an RTX 4090 and an RX 9070 XT joined by a cable, 30 December 2026: a universe of 192³ points has every value of the RTX 4090 alone. The speed has not been measured." }
   },
   {
    "evolver": "Waves at null infinity (CCE)",
@@ -584,7 +564,7 @@
    "item": "F1-F3",
    "version": "0.18",
    "title": "Domain decomposition: neutron stars on real cards",
-   "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. It runs on up to four real cards in one computer, 3.10 times as fast as on one. Still to do: two computers.",
+   "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. It runs on up to four real cards in one computer, 3.10 times as fast as on one, and since 0.18 on two computers. Still to do: measure the speed there.",
    "agent_hours": [
     3.5,
     5
@@ -594,7 +574,7 @@
    "item": "F4",
    "version": "0.18",
    "title": "Domain decomposition: magnetic fields",
-   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. It runs on up to four real cards in one computer. Still to do: two computers.",
+   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. It runs on up to four real cards in one computer, and since 0.18 on two computers.",
    "agent_hours": [
     1,
     1.5
@@ -604,7 +584,7 @@
    "item": "F5",
    "version": "0.18",
    "title": "Domain decomposition: neutrinos",
-   "roadmap": "Carry neutrino cooling and transport across the blocks. It runs on up to four real cards in one computer. Still to do: two computers.",
+   "roadmap": "Carry neutrino cooling and transport across the blocks. It runs on up to four real cards in one computer, and since 0.18 on two computers.",
    "agent_hours": [
     1,
     1.5
@@ -612,7 +592,7 @@
   },
   {
    "item": "F6",
-   "version": "0.18",
+   "version": "open",
    "title": "Balanced work for stars",
    "roadmap": "Share the uneven work inside stars out evenly among the cards. Built and off. The cost of matter is now measured on an A100; for neutrino transport the measurement missed its criterion.",
    "agent_hours": [
@@ -624,7 +604,7 @@
    "item": "C1",
    "version": "0.18",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer, and time and memory are estimated beforehand. Still to do: two computers.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer, and since 0.18 on two computers. Time and memory are estimated beforehand. Still to do: measure the speed on two computers.",
    "agent_hours": [
     1,
     1.5
