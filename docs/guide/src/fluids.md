@@ -898,7 +898,7 @@ of a box sends the whole state of the other computer's blocks to the first and b
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
   four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
-- On two computers, with an RTX 4090 in one and an RX 9070 XT in the other, two neutron stars ran to the same fields as on one card, to the last bit. Magnetic fields, neutrinos and tables are tested on two computers in emulation only.
+- On two computers, with an RTX 4090 in one and an RX 9070 XT in the other, two neutron stars ran to the same fields as on one card, to the last bit, and so did a magnetised star with a table and each of the two neutrino schemes. On two computers, stars' boxes that move and merge are tested in emulation only.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 
