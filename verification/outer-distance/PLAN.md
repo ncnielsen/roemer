@@ -77,6 +77,13 @@ Together 63 + 20 + 40 + 20 + 6 = 149 minutes. They run in this order; the rules 
 The card's times are from recorded steps of an RTX 4090 (four levels of 65³ points: 0.58 s a coarse step; a star of 49³ points: 10.7 ms a step), without the time for horizons and waves.
 Rules and blind cases there: `long-star`, blind `long-blind-star`; `long-hole` (horizon mass, constraint), blind `long-spin`; `long-spin` (waves), blind `long-pair`. The criteria are the same. Comparing `long-star` with `star` at the edges 24 and 48 shows what the spacing does; that is reported, not judged.
 
+## Correction, 30 December 2026, 21:30: the first runs of the wave do not count
+
+The far run of `wave` gave no numbers from t = 32 on. My program for the wave had taken the usual damping of the shift, η = 2, and the coarsest time step of that run is 2.67: η Δt is 5.3, where run files are refused above 2.
+The program did not check it. The judge compared with these values and called D2 met, which was a fault of its own; it now refuses values that are not numbers. No error of the wave has been seen: every one came out as "nan" (`results/wave_first_runs.txt`).
+**Changed:** η = 0.5 in every run of `wave` and `blind-wave`, and the program refuses more than 2 and stops at the first value that is not a number. **Not changed:** the grids, the edges, the times, the criteria.
+The ten runs are made again after `hole` and `blind-star`, within the same 3 hours, which the first ones count in; if the time does not suffice, what is missing is listed as not done.
+
 ## Commands
 
 From the top of the repository, with everything committed; FOLDER lies outside it:

@@ -151,6 +151,12 @@ class Kinds(unittest.TestCase):
             self.assertEqual(code, 0, out)
             with open(os.path.join(d, "rule_wave.json")) as f:
                 self.assertAlmostEqual(json.load(f)["wave at r = 2, rate"]["p"], 2.0, delta=0.15)
+            wave("far", math.nan, 20.0)
+            os.remove(os.path.join(d, "rule_wave.json"))
+            code, out = said(j.main, ["fit", d, "wave", "--write"])
+            self.assertEqual(code, 2)
+            self.assertIn("far: wave at r = 2 is no number from t = ", out)
+            wave("far", 0.0, 0.0)
             wave("rate_8", 0.1, 8, end="")
             self.assertEqual(said(j.main, ["fit", d, "wave"])[0], 2)
 
@@ -190,6 +196,8 @@ class RunFiles(unittest.TestCase):
         with open(os.path.join(HERE, "..", "..", "solver", "examples", "outer_distance_wave.rs")) as f:
             source = f.read()
         number = lambda name: float(re.search(rf"const {name}: \w+ = ([\d.]+);", source).group(1))  # noqa: E731
+        for w in j.WAVES.values():      # the shift's damping times the coarsest time step
+            self.assertLessEqual(number("ETA") * number("COURANT") * j.WAVE_GRID["fine"] * 2 ** (w["far"] - 1), 2.0)
         self.assertEqual((number("POINTS"), number("RADIUS")), (j.WAVE_GRID["points"], j.WAVE_RADIUS))
         self.assertAlmostEqual(2 * number("HALF") / (number("POINTS") - 1), j.WAVE_GRID["fine"])
 

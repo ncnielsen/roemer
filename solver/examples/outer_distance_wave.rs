@@ -10,7 +10,7 @@ use roemer_core::analysis::psi4::sample_psi4;
 use roemer_core::analysis::sphere::SphereQuadrature;
 use roemer_core::cce::analytic::teukolsky_metric;
 use roemer_core::mesh::refinement_tree::RefinedTree;
-use roemer_core::spacetime::z4c::Z4cParams;
+use roemer_core::spacetime::z4c::{Gauge, Shift, Z4cParams};
 use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::io::Write;
 
@@ -21,6 +21,8 @@ const HALF: f64 = 4.0;
 /// Six cells of the finest box inside its face.
 const RADIUS: f64 = 2.0;
 const COURANT: f64 = 0.5;
+/// The damping of the shift. Times the coarsest time step it has to be at most 2, as in run files.
+const ETA: f64 = 0.5;
 
 /// The metric about a centre that is on no point of any box (the formula is 0/0 there).
 fn metric(tau: f64, t: f64, x: [f64; 3], h: f64) -> [f64; 6] {
@@ -53,11 +55,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let sphere = SphereQuadrature::new(RADIUS, 12);
     let dt = COURANT * fine * (1u64 << (levels - 1)) as f64;
+    if ETA * dt > 2.0 {
+        return Err(format!("eta times the coarsest time step is {}: at most 2, or the shift is unstable", ETA * dt).into());
+    }
     let mut file = std::io::BufWriter::new(std::fs::File::create(out)?);
-    let params = Z4cParams::default();
+    let params = Z4cParams::default().with_gauge(Gauge { shift: Shift::gamma_driver(ETA), ..Gauge::default() });
     loop {
         let g = &tree.levels[levels - 1][0].grid;
         let psi4 = sample_psi4(&g.weyl_fields(), g.metric_fields(), g.n(), g.h(), &sphere);
+        if psi4.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(format!("no finite value of the wave any more at time {}", tree.t).into());
+        }
         write!(file, "{:?}", tree.t)?;
         psi4.iter().flatten().try_for_each(|v| write!(file, ",{v:e}"))?;
         writeln!(file)?;

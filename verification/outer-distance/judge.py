@@ -63,6 +63,15 @@ def wave_table(path):
     return rows[:, 0], rows[:, 1:]
 
 
+def finite(name, found):
+    """What a run gave, or its first time without a number."""
+    for q, (t, v) in found.items():
+        bad = ~np.isfinite(v).all(axis=1)
+        if bad.any():
+            raise Missing(f"{name}: {q} is no number from t = {t[bad][0]:g} on")
+    return found
+
+
 def grid_of(problem):
     """Finest spacing, points, the edges' levels, the levels of far."""
     if problem in WAVES:
@@ -156,12 +165,12 @@ def measure(problem, folder):
     """{(quantity, kind): [(levels, edge, error, before, arrival), ...]}: the largest difference up to WINDOW edges, the largest one before the first
     signal over it (None: no output there after the start), and the first time at which a hundredth of it is passed."""
     _, _, levels, _ = grid_of(problem)
-    far = quantities(problem, folder, "far")
+    far = finite("far", quantities(problem, folder, "far"))
     out = {}
     for kind in KINDS:
         for l in levels:
             e = edge_of(problem, l)
-            run = quantities(problem, folder, f"{kind}_{e:g}")
+            run = finite(f"{kind}_{e:g}", quantities(problem, folder, f"{kind}_{e:g}"))
             for q in run:
                 t, d = difference(run[q], far[q], scale(problem, folder, q, far))
                 in_window = t <= WINDOW * e + 1e-6
