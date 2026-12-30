@@ -132,10 +132,10 @@ import roemer as nr
 
 logging.basicConfig(level=logging.INFO)   # show the progress lines
 
-c = nr.check("star.toml")                 # what will be computed, and how much memory it needs
+c = nr.check("first.toml")                # what will be computed, and how much memory it needs
 print(c)                                  # the description, as roemer check prints it
 print(c.kind, c.grid.points, c.memory_gb, c.warnings)
-h5 = nr.run("star.toml", out="results")   # results/star.h5
+h5 = nr.run("first.toml", out="results")  # results/first.h5
 res = nr.load(h5)
 res                                       # the series and their columns
 

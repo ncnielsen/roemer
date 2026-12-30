@@ -1,7 +1,7 @@
 # The interior's rate falling off as 1/r³ at the outer edge
 
 The question: is `[boundary] fall_off = 3.0` better than the default (1) and than `kind = "sommerfeld"` for a star at rest, and no worse for waves, a hole at rest and a binary? The criteria were set before any run, in
-[the specification](../../context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), sections 8 and 11. The star has run; the holes and the pair have not been judged yet. What the tests on the processor gave (29 December 2026):
+[the specification](../../context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), sections 8 and 11. All three have run: the hole at rest and the pair met their criteria, the star missed one (S4). What the tests on the processor gave (29 December 2026):
 
 | | Asked for | Found |
 |---|---|---|

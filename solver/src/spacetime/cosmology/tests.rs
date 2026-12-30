@@ -261,13 +261,9 @@ fn initial_data_satisfy_the_constraints() {
 /// A_ζ = 1e-6 (their "percent-level agreement" on the finer grids), but 30 at 32³ with k⋆ = 4 and A_ζ = 1e-6 (a
 /// 10-minute run there gave R_p = 7.6, the excess in the bin k = k⋆).
 ///
-/// Measured (16 Dec 2026, 1572 steps, 23 min on 3 threads): the spectra have the same shape and peak bin, metric and
-/// Ã estimators agree to 1 %, but full GR lies above second order by R_p = 1.23, R_E = 1.22 (bins k/k⋆ = 0.5, 1, 1.5,
-/// 2: ratios 0.87, 1.23, 1.29, 1.74). The excess is truncation error of the full-GR run (17 Dec 2026, test
-/// `sigw_excess_is_truncation` and the diagnostics `sigw_excess_diagnostics`): independent of A_ζ, of the box (16³
-/// with k⋆L/2π = 1, the same k⋆Δx = 0.39, gives the same 22 %), and falling at about second order in Δx (k⋆τ = 10π,
-/// k⋆L/2π = 1: 22 %, 9 %, 4 % at 16³, 24³, 32³) while the second-order reference changes by less than 1 %. The
-/// bound here stays 30 %.
+/// Measured (30 Dec 2026, version 0.18): the same shape and peak bin, R_p = 1.003 and R_E = 0.994 from the metric, 0.991
+/// and 0.988 from Ã. Until 20 Dec 2026 the peak was 23 % high, the grid's error of a fluid flux of second order
+/// (`sigw_excess_is_truncation` follows it with the spacing).
 #[test]
 #[ignore = "about 25 minutes on 3 threads: cargo test --release -p roemer-core --lib sigw -- --ignored --nocapture"]
 fn sigw_matches_second_order() {
@@ -317,7 +313,7 @@ fn sigw_matches_second_order() {
         e_met / e_2,
         e_at / e_2
     );
-    assert!((p_met / p_2 - 1.0).abs() < 0.3 && (e_met / e_2 - 1.0).abs() < 0.3, "R_p {} R_E {}", p_met / p_2, e_met / e_2);
+    assert!((p_met / p_2 - 1.0).abs() < 0.05 && (e_met / e_2 - 1.0).abs() < 0.05, "R_p {} R_E {}", p_met / p_2, e_met / e_2);
     assert!((p_at / p_met - 1.0).abs() < 0.05);
     assert!((k_met - k_2).abs() < 1e-9);
 }
@@ -422,12 +418,10 @@ fn sigw_peak_ratio(n: usize, k_star: f64, amp: f64, epoch_pi: f64) -> (f64, f64)
     (peak(&s_met) / peak(&s2), peak(&s2) / (amp * amp))
 }
 
-/// The full-GR excess over second order is truncation error, not physics or a normalization: on one physical box
-/// (k⋆L/2π = 1, k⋆τ = 10π) it falls from about 22 % at k⋆Δx = 0.39 (16³) to 9 % at 0.26 (24³), close to second order
-/// in Δx (the fluid's WENO reconstruction of point values with a plain flux difference, the papers' scheme, is fourth
-/// order only for the linear part of the fluxes), while the second-order reference changes by less than 1 %; and it
-/// does not depend on A_ζ (a third-order correction would scale with A_ζ, a leak of the linear scalar modes with
-/// 1/A_ζ). The 32³ values of the test above (k⋆Δx = 0.39, 22 %) are the same excess.
+/// The difference between full GR and second order is the grid's error, not physics or a normalization: on one physical box
+/// (k⋆L/2π = 1, k⋆τ = 10π) the peak is 4.4 % low at k⋆Δx = 0.39 (16³) and 2.5 % low at 0.26 (24³), while the
+/// second-order reference changes by less than 1 %. It does not depend on A_ζ either: a third-order correction would
+/// scale with A_ζ, a leak of the linear scalar modes with 1/A_ζ.
 #[test]
 #[ignore = "about 10 minutes on 2 threads: cargo test --release -p roemer-core --lib sigw_excess_is_truncation -- --ignored --nocapture"]
 fn sigw_excess_is_truncation() {
@@ -435,16 +429,16 @@ fn sigw_excess_is_truncation() {
     let (r16q, _) = sigw_peak_ratio(16, 1.0, 2.5e-5, 10.0);
     let (r24, p24) = sigw_peak_ratio(24, 1.0, 1e-4, 10.0);
     println!(
-        "C9 SIGW excess at k⋆τ = 10π (k⋆L/2π = 1): 16³ R_p − 1 = {:.4} (A_ζ = 1e-4), {:.4} (A_ζ = 2.5e-5); 24³ {:.4}; order {:.2}; second order 16³ → 24³: {:.2e}",
+        "C9 SIGW difference at k⋆τ = 10π (k⋆L/2π = 1): 16³ R_p − 1 = {:.4} (A_ζ = 1e-4), {:.4} (A_ζ = 2.5e-5); 24³ {:.4}; order {:.2}; second order 16³ → 24³: {:.2e}",
         r16 - 1.0,
         r16q - 1.0,
         r24 - 1.0,
         ((r16 - 1.0) / (r24 - 1.0)).ln() / 1.5f64.ln(),
         p24 / p16 - 1.0
     );
-    assert!(r16 - 1.0 > 0.1 && r16 - 1.0 < 0.35, "16³ excess {}", r16 - 1.0);
-    assert!(((r16q - 1.0) / (r16 - 1.0) - 1.0).abs() < 0.02, "excess depends on A_ζ: {} {}", r16 - 1.0, r16q - 1.0);
-    assert!((r24 - 1.0).abs() < 0.55 * (r16 - 1.0), "24³ excess {} not below 16³ {}", r24 - 1.0, r16 - 1.0);
+    assert!((r16 - 1.0).abs() < 0.06, "16³ difference {}", r16 - 1.0);
+    assert!((r16q - r16).abs() < 0.002, "the difference depends on A_ζ: {} {}", r16 - 1.0, r16q - 1.0);
+    assert!((r24 - 1.0).abs() < 0.65 * (r16 - 1.0).abs(), "24³ difference {} not below 16³ {}", r24 - 1.0, r16 - 1.0);
     assert!((p24 / p16 - 1.0).abs() < 0.01);
 }
 

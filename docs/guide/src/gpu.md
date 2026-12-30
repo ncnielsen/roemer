@@ -193,7 +193,7 @@ was waiting for. The last checkpoint stays; start the run again, on one computer
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
 Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
-went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only. Stars of fluid and cosmological runs on two computers are tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only. Two neutron stars ran on the RTX 4090 and the RX 9070 XT in two computers with a development version of 0.18, and every field was the RTX 4090's to the last bit. Cosmological runs on two computers are tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
 
 ### What the program measures, and what limits a run
 
@@ -227,13 +227,13 @@ needed and what is free ([when](#is-there-enough-memory)). The measurements chan
 
 **How good is the prediction?** It was compared with measured steps on one card at a time, without matter: the boxes of a black-hole binary, apart and merged, and single boxes with 97 and 193 points
 per side. It was within 2 % in all four cases on an RTX 4090, with the numbers timed at the start and with the saved ones, and within 5 % on an RX 9070 XT.
-The comparisons on several cards, on two computers and for a universe that follow were made with version 0.16, whose kernels took longer.
+The comparisons on several cards, on two computers and for a universe that follow were made with versions 0.15 and 0.16, whose kernels took longer.
 On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
 side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
 On up to four NVIDIA A100 cards in one computer the prediction was within 10 % for the boxes of black holes. For a single large box it was 23 and 30 % too short.
 For a universe on one RTX 4090 it was 5 % too long, with 192³ and with 256³ points. For stars there is no comparison to go by.
 
-**What does a second card bring?** These times are of version 0.16 as well. Each card computes faster now and the cable does not, so expect less from the second card than they say.
+**What does a second card bring?** These times are of 23 and 24 December 2026, before version 0.16. Each card computes faster now and the cable does not, so expect less from the second card than they say.
 With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
 instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
 

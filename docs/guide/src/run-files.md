@@ -122,7 +122,7 @@ computer, and says what it did not check; `roemer run` needs them.
 The example shows the format on a coarse, small grid; it is not a precise run. The horizon's irreducible mass falls by 1.1 %
 to t = 40, and the hole creeps by 0.007 towards the grid's centre.
 
-Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
+<a id="observers"></a>Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
 it (`every`); the table says what each kind's own keys do, and the columns it writes. The keys' types, defaults and units are in
 [Every key of a run file](run-file-keys.md#observe).
 
@@ -249,7 +249,7 @@ resistance. [Neutrinos](neutrinos.md) explains both.
 
 ```toml
 [neutrinos]
-scheme = "leakage"       # or "none" (the same as leaving the section out)
+scheme = "leakage"       # or "m1"; without neutrinos leave the table out
 sweeps = 1               # optical-depth sweeps per box step (default 1)
 initial_sweeps = 2048    # at most this many sweeps at the start (default 2048) ...
 initial_tolerance = 1e-8 # ... until the relative change is below this (default 1e-8)
@@ -589,10 +589,10 @@ The [list of keys](run-file-keys.md) gives each one's condition.
 
 **Values that make no sense**: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual for stars; for black holes keep 0.1
-and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](validation.md#cells-per-mass), without a warning, and less
-dissipation is no cure;
-negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) With two
-or more punctures or stars each needs a `position`, and no two may be the same; one body without a position is at the origin. A
+and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](validation.md#cells-per-mass), less dissipation is
+no cure, and `roemer check` warns of them;
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) Every
+puncture and every star in a list needs a `position`, and no two may be the same. A
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
 around it.
 
@@ -682,11 +682,13 @@ u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 - `"sommerfeld"` is the condition alone.
 - `fall_off = p` goes with `"interior_rate"` and takes the difference times (r_inside/r)ᵖ; p = 1 is the default. Of a field at rest that falls off as 1/rⁿ the condition alone makes a false rate of change as 1/rⁿ⁺¹, so p = n + 1 takes just that away: the 1/r² parts of the
   field of a star or a hole at rest are left alone with `fall_off = 3.0`. For a star at rest at spacing 1.5 or 1.0 with the edge at 21 or 22 the false rate of χ in the middle of a face is then 13 to 15 times smaller than with the default, by one evaluation of the equations.
-  **What it does to long runs of stars and holes has not been measured.**
+  In our long runs a hole at rest with the edge at 48M had errors at its horizon 17 to 213 times smaller than with the default and 3 to 15 times smaller than with `"sommerfeld"`, and the waves of an orbiting pair did not change. For a star at rest it missed one of its criteria:
+  far from the edge the star's density rose as much as with the other two. So it is an option and not the default ([the results](https://github.com/ncnielsen/roemer/tree/main/verification/outer-edge)).
 
 What to know:
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
-- **Which of the two is better for black holes is not known.** If the edge matters to a result, compare both, and a box twice as large.
+- **For a black hole at rest with a near edge use `fall_off = 3.0` or `"sommerfeld"`.** With the edge at 48M the default's lapse at the horizon was off by 1.2 % at t = 300 to 400M, with `"sommerfeld"` by 0.04 % and with `fall_off = 3.0` by 0.005 %. The (2,2) wave of an orbiting pair was the same with
+  all three to t = 300. Other cases have not been measured: if the edge matters to a result, compare the conditions, and a box twice as large.
 - **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge [well away from a star](validation.md#star-near-the-edge).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
@@ -723,7 +725,7 @@ input files changed (a LORENE or FUKA data set of other contents, say): the chec
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
 `completed`, with the same values and input files); `roemer run --rerun` computes it again. The line names the version that computed it, if that is another one. A completed output with
-other values or input files, or one that cannot be read, is replaced, and `roemer run` says so. A completed output that does not say its values (0.16 and older) is not replaced without `--rerun`.
+other values or input files, or one that cannot be read, is replaced, and `roemer run` says so. A completed output that does not say its values is not replaced without `--rerun`.
 
 A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
@@ -768,8 +770,8 @@ formulation and scalar–Gauss–Bonnet gravity (these two with an unchanged tim
 processor and the GPU alike.
 
 - **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `join_order`, `courant` and `t_end`, `[boundary]` and `[device]`; the
-  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
-  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
+  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity`, `prolongation`, `coupling` and `excision_lapse`, and the whole
+  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `kappa3`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.
 - **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`

@@ -212,11 +212,9 @@ there are not physical; use a table that reaches lower Y_e.
 - The non-linear solve is Newton's method with R22's Jacobian rather than the GSL's Powell hybrid method.
 - The heavy-lepton species are one evolved species for all four.
 - Where the matter's Y_e would leave the table, only the ν_e and ν̄_e number changes are limited (see Time
-  stepping). We first scaled all of a cell's changes by one factor: at the table's edge of Y_e that switched the
-  cell's opacities off, the radiation streamed freely through matter of κΔx ~ 10² (|F| = E at 10¹⁴ g/cm³), and in
-  the LS220 hot star on two levels this grew at the stellar surface, just outside the refined box, until the
-  primitive recovery failed near t = 50. It was not a refinement effect (the same free streaming was present on one
-  level, which only survived longer); with the limits apart both runs reach t = 60.
+  stepping). One common factor for all of
+  a cell's changes would switch the cell's opacities off at the table's edge of Y_e, and the radiation would stream freely through
+  opaque matter: the LS220 hot star then fails near t = 50.
 - Luminosities are not redshifted to infinity; the flux through a sphere is taken from the cell containing each
   quadrature node (no interpolation). With the default of 16 rings this is good to about 0.4 % on a smooth flux and to
   about 2 % on one with short waves of 10 %; with `n_theta = 48` to about 0.1 %.

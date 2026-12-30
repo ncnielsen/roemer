@@ -178,7 +178,7 @@ compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed55
 licence is CC BY-NC-SA 3.0.
 
 The tables are checked on synthetic tables with exact answers, on LS220 and on SFHo's hot stars against Cheong & Rosswog
-2026 (the real tables with `NR_EOS_TABLE=… cargo test --release -p roemer-core real_table sfho_hot_stars -- --ignored`;
+2026 (in a clone of the repository, `NR_EOS_TABLE=LS220.h5 cargo test --release -p roemer-core --lib real_table -- --ignored`, and `NR_EOS_TABLE=SFHo.h5 cargo test --release -p roemer-core --lib sfho_hot_stars -- --ignored`, each with the table's own path;
 the website has [the results](https://numericalsolution.com/verification/neutron-stars.html)).
 
 ## Higher-order numerics
@@ -571,7 +571,7 @@ only next to the hole: a degenerate state inside a star would also lose the pres
 faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery:
 if the cold fallback inside a collapse (lapse below 0.2) returned NaN primitives as a success, they would
 reach the spacetime as its source, and the run would stop only where the resets above do not
-apply, just beyond 1.2 times the horizon's radius (as it once did). And the cold fallback (surface layers below `cold_below`,
+apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
 or inside a collapse) caps its velocity at a Lorentz factor of 10, IllinoisGRMHD's `GAMMA_SPEED_LIMIT`: without the cap a
 state that fails with |S| near τ + D moves with W of several hundred, and its stress-energy, D h W, is hundreds of
 times the cell's energy. Where a cell's metric itself is not finite, the run stops there, whatever the excision
@@ -898,7 +898,7 @@ of a box sends the whole state of the other computer's blocks to the first and b
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
   four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
-- Stars on two computers are tested in emulation only, with two programs on one computer.
+- On two computers, with an RTX 4090 in one and an RX 9070 XT in the other, two neutron stars ran to the same fields as on one card, to the last bit. Magnetic fields, neutrinos and tables are tested on two computers in emulation only.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 

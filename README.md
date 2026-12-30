@@ -3,7 +3,7 @@
 # Roemer
 
 **Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
-gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
+gravitational waves, on the processor or on NVIDIA and AMD graphics cards, and tested to give the processor's results on them to the
 last bit. This repository holds its crates (`roemer`, `roemer-core`, `roemer-gpu`), its benchmarks, its research projects and its
 reproductions of published papers. The name honours Ole Rømer, who first measured the speed of light (1676).
 

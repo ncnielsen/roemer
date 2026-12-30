@@ -136,7 +136,7 @@ pub(crate) const EVOLUTION: &[KeySpec] = &[
         .idle(&[FROZEN_SPACETIME]),
     k("dissipation_weight", Text, "\"sqrt_chi\": the dissipation times √χ at each point").or_word("one").words(&["one", "sqrt_chi"]).idle(&[
         need_beyond_default(
-            When::Any(&[When::NotZero("evolution.dissipation"), When::NotZero("evolution.dissipation_shift_weight"), When::On("evolution.cowling")]),
+            When::Any(&[When::NotZero("evolution.dissipation"), When::NotZero("evolution.dissipation_shift_weight")]),
             "has no effect with dissipation = 0 (there is no dissipation to weight): leave it out, or give a dissipation",
         ),
         FROZEN_SPACETIME,

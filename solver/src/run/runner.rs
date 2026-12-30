@@ -386,7 +386,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
                     (s - s.round()).abs() < 1e-6
                 });
                 if on_point {
-                    return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p));
+                    return Err(format!("puncture {} at {:?} lies on a grid point of level {}: move it by half a cell", i + 1, p, l + 1));
                 }
             }
         }

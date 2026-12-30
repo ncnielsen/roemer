@@ -194,7 +194,7 @@ leave a spurious field there, with `outer_boundary = "extrapolate"`, the default
 - **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
 - **Why `"gradient"` is not the default:** for one star near the edge it is the right choice, but it failed its test in a neutron-star binary with the edge at 128 solar masses, to t = 1600. Four criteria, set before the runs, asked that the two edges give the same values inside,
   and all four were missed: the magnetic energy differs by 2.2 × 10⁻³ (10⁻⁴ allowed), the largest field by 4.6 × 10⁻³ (10⁻³), the rest mass by 9.3 × 10⁻⁶ (10⁻⁶) and the largest density by 1.8 × 10⁻⁴ (10⁻⁴).
-  A tiny change of the start also grows in this binary, but the largest field differs by 5.5 times what that makes. Which of the two edges is right is not known (`verification/frontier-bns/results/magnetised_star/gradient` on the branch `verify/gradient-edge-0.16`).
+  A tiny change of the start also grows in this binary, but the largest field differs by 5.5 times what that makes. Which of the two edges is right is not known ([the results](https://github.com/ncnielsen/roemer/tree/verify/gradient-edge-0.16/verification/frontier-bns/results/magnetised_star/gradient)).
 - **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
 - **Open:** a longer run, or one with more matter at the boundary, has not been examined.
 

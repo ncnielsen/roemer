@@ -307,7 +307,7 @@ Time, Courant factor, dissipation, the formulation and its damping.
 | `damping` | a table | – |  | the damping of the constraints; positive values damp. Only without `[evolution] cowling` = `true` |
 | `impose_algebraic_constraints` | true or false | `false` |  | det γ̃ = 1 and tr Ã = 0 after every step. Only without `[evolution] cowling` = `true` |
 | `ricci_gamma` | "evolved" or "from_metric" | `"evolved"` |  | which Γ stands without a derivative in the conformal Ricci tensor ("from_metric": as published). Only with `[evolution] formulation` = `"z4c"`; without `[evolution] cowling` = `true` |
-| `dissipation_weight` | "one" or "sqrt_chi" | `"one"` |  | "sqrt_chi": the dissipation times √χ at each point. Only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0 or with `[evolution] cowling` = `true`; without `[evolution] cowling` = `true` |
+| `dissipation_weight` | "one" or "sqrt_chi" | `"one"` |  | "sqrt_chi": the dissipation times √χ at each point. Only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0; without `[evolution] cowling` = `true` |
 | `join_order` | a whole number from 4 to 6 | `4` |  | runs without a fluid: points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6. Only with `[grid] levels` above 1 |
 | `hubble_courant` | a number > 0 | `0.01` |  | C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref). Only with `system` = `"cosmology"` |
 
@@ -768,7 +768,7 @@ The sphere cut out inside the horizon; needed by a black hole.
 
 ### `[device]`
 
-Where the run is computed (on one card).
+Where the run is computed. It takes one card: `gpus` can only be 1, and the keys that share a run between cards or computers are refused.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
@@ -900,7 +900,7 @@ The sphere cut out inside the horizon.
 
 ### `[device]`
 
-Where the run is computed (on one card).
+Where the run is computed. It takes one card: `gpus` can only be 1, and the keys that share a run between cards or computers are refused.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|

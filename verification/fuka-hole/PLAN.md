@@ -152,3 +152,7 @@ The numbers to compare with are those of Z4c on the same grids (sections 6 and r
 - **d. Long:** M_irr never falls by more than 0.3 % below its largest earlier value (Z4c: 0.18 %), and J stays within 0.9 % of 0.84 from t = 25 on (Z4c: 0.59 % at the end).
 
 **What follows:** met, then the guide says so and names the longer time and the second grid. Missed, then the guide names what was lost, `kappa3 = 0.5` stays the advice only up to t = 100M, and the same run is made with the Toolkit before any cause is looked for.
+
+**Result, 30 December 2026, 03:59: c and d met** ([verdict-5.txt](results/verdict-5.txt), judged once). Fine: M_irr falls by at most 0.0003 %, and at t = 98.304 it is 0.887606, 0.016 % above Z4c's; J is 0.84033, 0.039 % above 0.84.
+Long: M_irr falls by at most 0.073 %, less than Z4c's 0.18 % on this grid. J rises slowly after t = 150 and is 0.46 % too large at most, near the end, where Z4c's was 0.59 % too small. The constraint error grows after t = 290, as it does with Z4c.
+One RTX 4090, 40 minutes for the fine run and 37 for the long one, the Toolkit's run on the processor beside them.

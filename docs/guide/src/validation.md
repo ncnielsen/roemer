@@ -38,7 +38,7 @@ test run (for example while it runs a simulation), hide it: `CUDA_VISIBLE_DEVICE
 
 Every GPU path has a processor twin, and its tests require the GPU's results to be computationally equivalent
 (identical to the last bit) to the processor's: every value is compared, and the count of differing values must
-be zero. On a machine with a card:
+be zero. Two tests of the linearised system are the exception: on a real card they allow a small difference in one step, which uses the maths library's `pow`. On a machine with a card:
 
 ```sh
 NR_REQUIRE_GPU=1 cargo test --release -p roemer-gpu --lib -- --include-ignored --test-threads 1
@@ -183,7 +183,7 @@ pages.
 - **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
   `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised: use
   punctures for them ([The generalized harmonic formulation](generalized-harmonic.md)).
-- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
+- **Spinning holes with excision are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
   1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
@@ -194,11 +194,11 @@ pages.
   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. These runs were made with version 0.16; a development version of 0.17 ran a binary's boxes, one large grid and a universe with radiation for four steps each on two and four RTX 4090 cards, with no value different. Light on several cards is tested in
-  emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes, last with version 0.17.0. A second computer takes part in runs with black holes, Maxwell fields, stars of fluid and in cosmological runs, the last two tested in emulation only
+- <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. These runs were made with version 0.15.0; a development version of 0.17 ran a binary's boxes, one large grid and a universe with radiation for four steps each on two and four RTX 4090 cards, with no value different. Light on several cards is tested in
+  emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes, last with version 0.17.0, and with two neutron stars, with a development version of 0.18: no value of the fields differs from one card's. A second computer also takes part in runs with Maxwell fields and in cosmological runs, which are tested in emulation only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.16: all 410 GPU tests passed, one of them
-  after a correction of the test itself. They compare every value with the processor's; 0 differ. With version 0.17.0, 258 of the 432 GPU tests have run there and all of them passed; the other 174 have not run yet with this version. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="amd-cards"></a>**AMD cards: the full tests have run on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.16: all 410 GPU tests passed, one of them
+  after a correction of the test itself. They compare every value with the processor's; 0 differ. With version 0.17.0, 258 of the 432 GPU tests have run there and all of them passed; the other 174 have not run yet with this version. The release integration test has run on the RTX 4090 only. An Instinct MI350X passed all 30 basic tests of 0.17.1, and an Instinct MI300X those of an earlier version. Other AMD cards are not tested. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
@@ -213,7 +213,7 @@ pages.
 - <a id="ccz4-spin"></a>**With `formulation = "ccz4"` and `kappa3 = 1`, its default, a spinning black hole shrinks and disappears. Set `[evolution.damping] kappa3 = 0.5`, or use Z4c.** Our test is a hole of spin 0.84 at rest, finest spacing 0.024M,
   `kappa1 = 0.02`. With `kappa3 = 1` it had lost 3.4 % of its irreducible mass at t = 101M and a third at t = 200M, and at t = 270M no horizon was found any more. With `kappa3 = 0.5` it had lost at most 0.02 % at t = 101M, and mass and spin agreed with those of the
   Einstein Toolkit's CCZ4 to 0.04 % ([the test](https://github.com/ncnielsen/roemer/blob/main/verification/fuka-hole/PLAN.md)). The Toolkit loses the hole too with `kappa3 = 1`, but more slowly: 1.1 % at t = 101M, and we do not know why ours is faster. `divide_by_lapse` slows the loss and does not stop it.
-  The value 0.5 has been tested on this one hole, on one grid and to t = 101M. `roemer check` warns of `kappa3 = 1` with a black hole, and the log warns once when `M_irr` of the observer `horizon` has fallen by more than 1 % ([the attribute `<series>_shrinks`](outputs.md)).
+  The value 0.5 has been tested on this one hole, on two grids to t = 101M and on the coarser one to t = 399M, where it had lost at most 0.07 % and its spin was at most 0.5 % too large. `roemer check` warns of `kappa3 = 1` with a black hole, and the log warns once when `M_irr` of the observer `horizon` has fallen by more than 1 % ([the attribute `<series>_shrinks`](outputs.md)).
 - <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is not its value at infinity.** In every code whose tetrad belongs to the grid's observers it is larger by 1/(1 − 2M/R), with R the areal radius: 7 % at r = 30M,
   4 % at 50M, 2 % at 100M; the near zone changes it further. `roemer waves` prints the values at infinity ([Waveforms](run-files.md)); [`roemer cce`](null-infinity.md) computes them.
   **An output without the attribute `psi4_vectors` has a further error:** its angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the

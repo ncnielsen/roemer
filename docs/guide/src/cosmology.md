@@ -173,9 +173,9 @@ only, with two programs on one computer.
 
 ## What to check in your own run
 
-- **Resolution of the peak.** On small grids full GR lies above the second-order calculation (22 % in peak height at
-  32³ with k⋆L/2π = 2): truncation error of the fluid scheme, which is the papers' own and falls at about second order
-  in Δx (`k⋆Δx` is the number to watch; at k⋆Δx = 0.26 it is about 5 %). Compare two grids before trusting a peak.
+- **Resolution of the peak.** On small grids the peak of full GR differs from the second-order calculation's by the grid's error, and
+  `k⋆Δx` is the number to watch: with one wave in the box, at k⋆τ = 10π, the peak was 4.4 % low at k⋆Δx = 0.39 (16³) and 2.5 % low at 0.26 (24³).
+  Compare two grids before trusting a peak.
 - **Small amplitudes.** The linear scalar modes leak into the TT projection on the lattice, with power relative to the
   induced waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³ with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at 512³. Keep that ratio
   small.

@@ -98,7 +98,7 @@ make HOME_LORENE=/path/to/Lorene
 
 ## The data sets
 
-The Meudon group publishes binaries of equal-mass Γ = 2 polytropes at several separations. The 0.9 benchmark is
+The Meudon group publishes binaries of equal-mass Γ = 2 polytropes at several separations. The benchmark here is
 `G2_I14vs14_D4R33_45km`: two irrotational stars of baryon mass 1.625 each (gravitational mass 1.515 each in
 isolation), 45 km apart, ADM mass 2.9984, angular momentum 8.83542:
 

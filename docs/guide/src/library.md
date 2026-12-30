@@ -42,7 +42,7 @@ The software is three crates. Most programs need only the core, or `roemer`, whi
 | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `roemer_core::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
-The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
+<a id="commands"></a>The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
 
 | Command | What it does |
 |---|---|
