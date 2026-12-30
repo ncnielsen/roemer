@@ -121,6 +121,25 @@ Entered at the laptop session's word, 24 December, 22:45.
 
 The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
 
+## Reader: the helper who prepared the boson star, the scalar field and S-170
+
+Entered 30 December 2026, 22:55, from its own record. It read to find out whether these codes can start our problems, and ran none of them. The plans are [moving-boson-star](moving-boson-star/PLAN.md), [scalar-around-hole](scalar-around-hole/PLAN.md) and [star-s170](star-s170/PLAN.md).
+
+| Code | Part | How much |
+|---|---|---|
+| ExoZvezda 6ef344c | `SingleBosonStarLevel.cpp`; `SimulationParameters.hpp` of the single star and of the plain superposition; `ComplexPotential.hpp`, `BosonStarParams.hpp`, `SingleBosonStar.hpp` and `.impl.hpp`, `BosonStarHelperFunction.hpp`, `BinaryPlainSuperposition.impl.hpp`, `NoetherCharge.hpp`, `ComplexPhiAndChiExtractionTaggingCriterion.hpp`, `BosonStarSolver.hpp` | **read**, whole |
+| the same | `BosonStarSolver.impl.hpp`, all but part of the Runge–Kutta routines; in the other start-data files the lines that name `vars.K` | **read** |
+| GRFolres 5700231 | `KerrBH4dST` and `BinaryBH4dST`: `CouplingAndPotential.hpp`, `InitialScalarData.hpp`, `SimulationParameters.hpp`, the level's `.cpp`; `Main_KerrBH4dST.cpp`, lines 20–120; the coupling headers of the tests and the default one; `paper.md` | **read** |
+| the same | `ModifiedGravitySimulationParametersBase.hpp`, lines 20–140; `FourDerivScalarTensor.impl.hpp`, lines 545–570 and 655–690, and about 120 single lines of a search (the coupling, the momentum, the Gauss–Bonnet terms) | **read in part** |
+| GRChombo 37e6595 | `FixedGridsTaggingCriterion.hpp`, `KerrBH.impl.hpp` | **read**, whole |
+| the same | `ApparentHorizon.impl.hpp`, lines 430–560 and 1015–1260; `AHSphericalGeometry.hpp`, 20–140; `SphericalGeometry.hpp`, some 20 single lines; `AHParams.hpp`, 195–260; `PETScAHSolver.impl.hpp`, 150–200; `AHInterpolation.impl.hpp`, 93–99; `SmallDataIO.cpp`, 1–140 and 313–335; `BoundaryConditions.cpp`, lines of a search within 35–47 and 163–294; names of settings in `ChomboParameters.hpp` | **read in part** |
+| A public Python star solver by an author of arXiv:2108.11995 (repository `BosonStar`, 4386182) | the solver, its example and its test | **read**, whole |
+| Canuda `Scalar` b20c267 | settings, interface, schedule, documentation, README; no program source | settings, guide |
+| Canuda `canuda_edgb_dec` ea69a58 | README and file names | names |
+| Einstein Toolkit ET_2026_05 | `param.ccl` of `ML_CCZ4`, `CarpetRegrid2`, `CarpetIOScalar`, `TmunuBase`, in part; the component list; a build option file | settings |
+
+**This helper therefore does not write** Roemer's boson stars (start data, boost, evolution), its scalar field with Gauss–Bonnet coupling, or its horizon finder. `moving-boson-star/tools/star.py` is a tool of the comparison, written from the published equations after this reading; it is not to be taken over into Roemer.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
