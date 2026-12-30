@@ -143,7 +143,7 @@ impl Matter for Maxwell {
     fn field_names(&self) -> &[&'static str] {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let e = [p.fields[0], p.fields[1], p.fields[2]];
         let b = [p.fields[3], p.fields[4], p.fields[5]];
         let (rho, s_i, s_ij, s) = em_matter(&e, &b, &p.gamma);
@@ -177,8 +177,8 @@ impl Matter for MaxwellCleaning {
     fn field_names(&self) -> &[&'static str] {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z", "psi_e", "phi_b"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        Maxwell.stress_energy(p)
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        Maxwell.stress_energy(p, d)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         let e = [p.fields[0], p.fields[1], p.fields[2]];
@@ -219,7 +219,7 @@ impl Matter for ScalarField {
     fn field_names(&self) -> &[&'static str] {
         &["phi", "pi", "psi_x", "psi_y", "psi_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let (gi, _) = sf_inverse(&p.gamma);
         let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
         let mut psi2 = 0.0;
@@ -303,7 +303,7 @@ impl Matter for ComplexScalarField {
     fn field_names(&self) -> &[&'static str] {
         &crate::fields::complex_scalar::FIELD_NAMES
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let f = p.fields;
         let (gi, _) = cs_inverse(&p.gamma);
         let a2 = f[0] * f[0] + f[1] * f[1];
@@ -405,7 +405,7 @@ impl Matter for ProcaField {
     fn field_names(&self) -> &[&'static str] {
         &crate::fields::proca::FIELD_NAMES
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let f = p.fields;
         let g = &p.gamma;
         let (gi, det) = pinv(g);

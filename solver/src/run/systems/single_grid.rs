@@ -6,7 +6,7 @@
 //! `observer/<i>/simulation` (each observer's state). The configuration text is the identity (`[identity] config`).
 
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::simulation::{sphere_key, Error, Evolver, View};
@@ -129,7 +129,7 @@ fn with_view<R>(g: &GridView, t: f64, dt: f64, f: impl FnOnce(&View, &mut dyn Fn
     f(&view, &mut psi4)
 }
 
-impl Observer for SimObserver<'_> {
+impl StepObserver for SimObserver<'_> {
     fn is_due(&self, _next: f64, _t: f64, _s: usize) -> bool {
         true
     }

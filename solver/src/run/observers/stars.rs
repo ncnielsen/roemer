@@ -6,7 +6,7 @@ use crate::analysis::horizon::HorizonSettings;
 use crate::analysis::sampler::Place;
 use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::horizon_search::{find, report, Before};
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::runfile::ObserveSpec;
 use crate::run::runner::key_usize;
 use crate::run::runner::refined_fluid::{horizon_cadence, HORIZON_CENTRES};
@@ -26,7 +26,7 @@ impl Horizon {
     }
 }
 
-impl Observer for Horizon {
+impl StepObserver for Horizon {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let (o, boxes, i) = (&self.spec, cx.view.boxes(), cx.index);
         let centre = if self.follows { cx.shared.horizon_centre[i] } else { boxes.centre };

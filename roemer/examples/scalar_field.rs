@@ -33,9 +33,8 @@ struct Pulse { amplitude: f64 }
 
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a pulse of the scalar field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<()> {
-        r.fill_flat();
-        r.fill_matter(|x, f| f[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp());
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> Result<()> {
+        p.matter[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp();
         Ok(())
     }
 }

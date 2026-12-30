@@ -70,7 +70,7 @@ impl Matter for ComplexScalarField {
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         Written::ComplexScalarField(self.potential).stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {

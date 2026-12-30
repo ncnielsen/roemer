@@ -116,7 +116,7 @@ impl Matter for Radiation {
     fn field_names(&self) -> &[&'static str] {
         &["e_tilde", "s_tilde_x", "s_tilde_y", "s_tilde_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let gi = inverse(&p.gamma);
         stress_energy(p.fields, &p.gamma, &gi, det(&p.gamma).sqrt())
     }

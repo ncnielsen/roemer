@@ -20,7 +20,7 @@ use crate::run::state::{self, values_of, Saved};
 use crate::hydro::fluid_tree::FluidTree;
 use crate::run::registry::keys::{need, Keys, Need, When};
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, Registry, SectionEntry, SystemKind};
-use crate::run::{ObserveCx, Observer, SystemView};
+use crate::run::{ObserveCx, StepObserver, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
 
 const fn k(name: &'static str, ty: KeyType, doc: &'static str) -> KeySpec {
@@ -250,7 +250,7 @@ enum Luminosities {
     M1 { radii: Vec<f64>, n_theta: usize },
 }
 
-impl Observer for Luminosities {
+impl StepObserver for Luminosities {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let SystemView::FluidTree(v) = cx.view else { return Err("neutrinos observes stars on refinement boxes".into()) };
         let row = |t: f64, l: [f64; 6]| {

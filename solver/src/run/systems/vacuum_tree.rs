@@ -324,7 +324,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::mesh::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let (mut r, masses) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
+    let (mut r, masses, data) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
     crate::run::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
     let mut out = begin::output_with(attrs);
     crate::run::observers::note_vectors(rf, &mut out);
@@ -335,7 +335,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
             out.set_attr(&table, &note);
         }
     }
-    let idata = reg.initial_data_of(rf)?;
+    let idata = data.map(|d| d.data);
     let ext = reg.ext_observers(rf, SystemKind::VacuumTree, name, out_dir, idata.as_deref()).or_kind(crate::Error::run_file)?;
     // stars of a field (no punctures) with chains: tracked by their density's centroid on the common region (the
     // probe asks the initial data whether they have a tracking density at all)
@@ -349,7 +349,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let mut slots = observers::make(&observers::Start { rf, name, out_dir, system: SystemKind::VacuumTree, boxes, tracked: tracked.len() }, &mut out, ext)?;
     let mut sys = VacuumTree::new(rf, r, None, name);
     sys.far_metric = far_metric;
-    let track: Box<dyn Controller<VacuumTree>> = match (stars, reg.initial_data_of(rf)?) {
+    let track: Box<dyn Controller<VacuumTree>> = match (stars, idata) {
         (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data, lost: Default::default() }),
         _ => Box::new(TrackPunctures),
     };

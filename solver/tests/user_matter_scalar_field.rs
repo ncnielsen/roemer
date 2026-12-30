@@ -45,7 +45,7 @@ impl Matter for ScalarField {
     fn field_names(&self) -> &[&'static str] {
         &["phi", "pi", "psi_x", "psi_y", "psi_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         let (gi, _) = inverse(&p.gamma);
         let (pi, psi) = (p.fields[1], [p.fields[2], p.fields[3], p.fields[4]]);
         let mut psi2 = 0.0;

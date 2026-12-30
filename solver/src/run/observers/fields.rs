@@ -4,7 +4,7 @@
 use super::holes::Unused;
 use super::Start;
 use crate::analysis::fields_output::{field_info, FieldsObserver, FieldsSpec, FIELDS};
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::output::RunOutput;
 use crate::run::registry::{keys::Keys, table as rows};
 use crate::run::runfile::ObserveSpec;
@@ -89,7 +89,7 @@ impl Fields {
     }
 }
 
-impl Observer for Fields {
+impl StepObserver for Fields {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let boxes = cx.view.boxes();
         self.writer.observe(cx.out, cx.t, boxes.all())?;

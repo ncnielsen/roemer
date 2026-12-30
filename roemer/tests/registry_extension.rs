@@ -7,8 +7,8 @@
 use roemer::cli::{extensions_listing, main_with, Extension, Registry};
 use roemer::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, StressEnergy};
 use roemer::mesh::refinement_tree::RefinedTree;
-use roemer::run::registry::{BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, SectionEntry};
-use roemer::run::{ObserveCx, Observer, SystemView};
+use roemer::run::registry::{BuiltObserver, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, Observer, ObserverEntry, Physics, PointState, SectionEntry, View};
+use roemer::run::{ObserveCx, StepObserver, SystemView};
 use roemer::spacetime::z4c_grid::{Z_B, Z_E};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -23,8 +23,8 @@ impl Matter for OwnLight {
     fn field_names(&self) -> &[&'static str] {
         Maxwell.field_names()
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        Maxwell.stress_energy(p)
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        Maxwell.stress_energy(p, d)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         Maxwell.rhs(p, d, out)
@@ -65,24 +65,14 @@ impl InitialData for Pulse {
     fn positions(&self) -> Vec<[f64; 3]> {
         vec![self.centre]
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> roemer_core::Result<()> {
-        if r.levels[0][0].grid.matter().is_none() {
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> roemer_core::Result<()> {
+        if p.matter.len() < 6 {
             return Err("the boxes carry no electromagnetic field: add an [extension.light_test.light] table".into());
         }
-        r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
-        // E^i, B^i follow the Z4c fields at every point (any matter with Maxwell's six fields: set them directly)
-        let (a, w, c) = (self.amplitude, self.width, self.centre);
-        for node in r.levels.iter_mut().flatten() {
-            let (o, n) = (node.origin, node.grid.n());
-            let xs: Vec<f64> = (0..n).map(|i| node.grid.coord(i)).collect();
-            let stride = node.grid.raw().len() / (n * n * n);
-            for (p, row) in node.grid.raw_mut().chunks_mut(stride).enumerate() {
-                let x = [xs[p / (n * n)] + o[0], xs[(p / n) % n] + o[1], xs[p % n] + o[2]];
-                let (dx, dy, dz) = (x[0] - c[0], x[1] - c[1], x[2] - c[2]);
-                let f = a * (-(dx * dx + dy * dy + dz * dz) / (w * w)).exp();
-                row[Z_E..Z_E + 6].copy_from_slice(&[-dy * f, dx * f, 0.0, 0.0, 0.0, 0.0]);
-            }
-        }
+        // E^i and B^i are the first six fields of any matter of this test
+        let (dx, dy, dz) = (x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]);
+        let f = self.amplitude * (-(dx * dx + dy * dy + dz * dz) / (self.width * self.width)).exp();
+        p.matter[..2].copy_from_slice(&[-dy * f, dx * f]);
         Ok(())
     }
 }
@@ -105,12 +95,12 @@ fn pulse(t: &toml::Table) -> roemer_core::Result<Box<dyn InitialData>> {
 }
 
 /// `kind = "em_budget"`: the field's energy U = ∫ (E² + B²)/8π on the coarsest box, and the RMS of div E inside
-/// `radius`; its state (the number of rows so far) goes into the checkpoint.
+/// `radius`; its state (the number of rows so far) goes into the checkpoint. (An observer of the program's own kind: the divergence needs the grid.)
 struct Budget {
     radius: f64,
     rows: f64,
 }
-impl Observer for Budget {
+impl StepObserver for Budget {
     fn observe(&mut self, cx: &mut ObserveCx) -> roemer_core::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("em_budget observes refinement boxes".into()) };
         let g = &v.r.levels[0][0].grid;
@@ -144,7 +134,7 @@ fn budget(a: &ObserverArgs) -> roemer_core::Result<BuiltObserver> {
         return Err("needs the extension's initial data".into());
     }
     let radius = a.spec.number("radius").unwrap_or(4.0);
-    Ok(BuiltObserver::new(["t", "U", "div_e_rms", "rows"], Budget { radius, rows: 0.0 }))
+    Ok(BuiltObserver::of_steps(["t", "U", "div_e_rms", "rows"], Budget { radius, rows: 0.0 }))
 }
 
 struct LightTest;
@@ -325,7 +315,7 @@ impl Matter for Place {
     fn field_names(&self) -> &[&'static str] {
         &["x", "y", "z"]
     }
-    fn stress_energy(&self, _: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, _: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         StressEnergy::default()
     }
     fn rhs(&self, p: &MatterPoint, _: &MatterDerivs, out: &mut [f64]) {
@@ -344,19 +334,17 @@ impl Physics for Place {
 /// The largest difference between the fields and the time multiplied by the place in the run's coordinates, inside the boxes' bands.
 struct Off;
 impl Observer for Off {
-    fn observe(&mut self, cx: &mut ObserveCx) -> roemer_core::Result<Option<Vec<f64>>> {
-        let SystemView::Tree(v) = cx.view else { return Err("refinement boxes only".into()) };
-        let mut off = 0.0f64;
-        for node in v.r.levels.iter().flatten() {
-            let g = &node.grid;
-            let (n, stride) = (g.n(), g.raw().len() / g.n().pow(3));
+    fn observe(&mut self, t: f64, view: &View) -> roemer_core::Result<Option<Vec<f64>>> {
+        let (centre, mut off) = (view.centre(), 0.0f64);
+        for l in 0..view.levels() {
             // (next to the edge the outer boundary comes in)
-            for i in 10..n - 10 {
-                let (x, at) = (g.point(i, n / 2, n / 2), g.index(i, n / 2, n / 2) + stride - 3);
-                off = (0..3).map(|a| (g.raw()[at + a] - cx.t * (x[a] + node.origin[a])).abs()).fold(off, f64::max);
-            }
+            let inside = 2.0 * view.spacing(l) + 1e-9;
+            off = off.max(view.max(l, |p| {
+                let near = (0..3).all(|a| (p.x[a] - centre[a]).abs() <= inside);
+                if near { (0..3).map(|a| (p.matter[a] - t * p.x[a]).abs()).fold(0.0, f64::max) } else { 0.0 }
+            }));
         }
-        Ok(Some(vec![cx.t, off]))
+        Ok(Some(vec![t, off]))
     }
 }
 

@@ -10,7 +10,7 @@ use crate::analysis::horizon::{find_horizon_from, horizon_akv, horizon_spin, sea
 use crate::analysis::sampler::Place;
 use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::horizon_search::{find, keeps_surface, report, Before};
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::runfile::ObserveSpec;
 use crate::run::runner::{key_f64, key_usize};
 use crate::run::system::Restore;
@@ -157,7 +157,7 @@ impl Horizon {
     }
 }
 
-impl Observer for Horizon {
+impl StepObserver for Horizon {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let (o, boxes, tracked) = (&self.spec, cx.view.boxes(), cx.shared.tracked.clone());
         let mut row = vec![f64::NAN; COLUMNS.len()];

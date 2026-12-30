@@ -139,7 +139,7 @@ fn models_at_a_point_have_the_bits_of_the_functions_before() {
             let [a, b] = [&now, &before].map(|m| {
                 let mut out = vec![0.0; nf];
                 m.rhs(&p, &d, &mut out);
-                out.extend(Sources::numbers(&m.stress_energy(&p)));
+                out.extend(Sources::numbers(&m.stress_energy(&p, &d)));
                 out
             });
             assert_eq!(different(&a, &b).0, 0, "{:?}", now.written());

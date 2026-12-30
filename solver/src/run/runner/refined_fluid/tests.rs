@@ -122,7 +122,7 @@ struct Direct(Option<[f64; 3]>);
 /// The grid's centre in the runs of one star.
 const ABOUT: [f64; 3] = [1.0, 0.0, 0.0];
 
-impl crate::run::observer::Observer for Direct {
+impl crate::run::observer::StepObserver for Direct {
     fn observe(&mut self, cx: &mut crate::run::observer::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let crate::run::system::SystemView::FluidTree(v) = cx.view else { unreachable!() };
         let l = v.ft.tree.levels.len() - 1;
@@ -147,7 +147,7 @@ fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64,
     use crate::run::registry::{BuiltObserver, ObserverEntry, Registry};
     let mut reg = Registry::builtin().clone();
     fn built(at: Option<[f64; 3]>) -> crate::Result<BuiltObserver> {
-        Ok(BuiltObserver::new(["t", "H", "M", "y", "points"].map(String::from).to_vec(), Direct(at)))
+        Ok(BuiltObserver::of_steps(["t", "H", "M", "y", "points"].map(String::from).to_vec(), Direct(at)))
     }
     assert!(about.is_none_or(|c| c == ABOUT));
     reg.as_owner("test", |r| r.observer(if about.is_some() { ObserverEntry::new("direct", |_| built(Some(ABOUT))) } else { ObserverEntry::new("direct", |_| built(None)) }.systems(&[crate::run::SystemKind::FluidTree]))).unwrap();

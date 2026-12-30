@@ -6,7 +6,7 @@ use crate::analysis::psi4::{psi4_mode, psi4_on, Psi4Flux, Psi4Vectors, PSI4_VECT
 use crate::analysis::sampler::Sampler;
 use crate::analysis::sphere::SphereQuadrature;
 use crate::analysis::waveforms::{modes, RINGS};
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::output::RunOutput;
 use crate::run::runfile::{ObserveSpec, RunFile};
 use crate::run::runner::reach::psi4_radius;
@@ -40,7 +40,7 @@ impl Psi4 {
     }
 }
 
-impl Observer for Psi4 {
+impl StepObserver for Psi4 {
     fn needs(&self) -> Need {
         Need::Level(0)
     }

@@ -1,9 +1,8 @@
 //! `[initial_data] kind = "fuka"`: its keys read into a [`FukaImport`], and that as initial data of the registry.
 
-use super::{FillCx, InitialData};
+use super::{InitialData, PointState};
 use crate::initial_data::fuka::{FukaImport, KIND};
 use crate::initial_data::lorene::LoreneData;
-use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::runfile::imported_spec;
 
 impl FukaImport {
@@ -26,7 +25,7 @@ impl InitialData for FukaImport {
     fn positions(&self) -> Vec<[f64; 3]> {
         self.0.star_centres.clone()
     }
-    fn fill_tree(&self, _r: &mut RefinedTree, _cx: &FillCx) -> crate::Result<()> {
+    fn at(&self, _x: [f64; 3], _p: &mut PointState) -> crate::Result<()> {
         Err("FUKA's data are a fluid's: the fluid systems set them up (as LORENE's), not a vacuum tree".into())
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {

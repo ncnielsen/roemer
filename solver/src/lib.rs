@@ -64,7 +64,7 @@
 //! |---|---|
 //! | [`prelude`] | the common types in one import |
 //! | [`error`] | the crate's [`Error`] and [`Result`] |
-//! | [`run`] | run files ([`run::runfile`]) and running them ([`run::runner`]), the registry and extensions ([`run::registry`], [`run::extension`]), the output file ([`run::output`]), your own loop ([`run::simulation`]), observers of run files ([`run::Observer`]) |
+//! | [`run`] | run files ([`run::runfile`]) and running them ([`run::runner`]), the registry and extensions ([`run::registry`], [`run::extension`]), the output file ([`run::output`]), your own loop ([`run::simulation`]), observers of run files ([`run::registry::Observer`]) |
 //! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), hyperboloidal slices ([`spacetime::hyperboloidal`], *experimental*) |
 //! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
 //! | [`hydro`] | fluids on one level and on boxes, equations of state |

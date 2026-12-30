@@ -363,7 +363,7 @@ impl Matter for SixDecayingFields {
     fn field_names(&self) -> &[&'static str] {
         &["a", "b", "c", "d", "e", "f"]
     }
-    fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, _p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
     }
     fn rhs(&self, p: &MatterPoint, _d: &MatterDerivs, out: &mut [f64]) {

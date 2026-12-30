@@ -18,7 +18,7 @@ impl Matter for SixDecayingFields {
     fn field_names(&self) -> &[&'static str] {
         &["a", "b", "c", "d", "e", "f"]
     }
-    fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, _p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
     }
     fn rhs(&self, p: &MatterPoint, _d: &MatterDerivs, out: &mut [f64]) {
@@ -337,7 +337,7 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
 fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
     use roemer_core::run::registry::{InitialData, InitialDataEntry, Registry};
     use roemer_core::Error;
-    use roemer_core::run::registry::{toml::Table, FillCx};
+    use roemer_core::run::registry::{toml::Table, PointState};
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     // (as a table on disk that is damaged after the file was read)
     static DAMAGED: AtomicBool = AtomicBool::new(false);
@@ -346,7 +346,7 @@ fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
         fn describe(&self) -> String {
             "data".into()
         }
-        fn fill_tree(&self, _: &mut roemer_core::mesh::refinement_tree::RefinedTree, _: &FillCx) -> roemer_core::Result<()> {
+        fn at(&self, _: [f64; 3], _: &mut PointState) -> roemer_core::Result<()> {
             Ok(())
         }
     }
