@@ -7,7 +7,11 @@
 #[path = "../../solver/tests/golden/mod.rs"]
 #[allow(dead_code)]
 mod golden;
+#[path = "field_stars/mod.rs"]
+#[allow(dead_code)]
+mod field_stars;
 
+use field_stars::{BOSON, FOLLOWED, PROCA};
 use golden::*;
 use roemer_core::run::runfile::parse;
 use roemer_core::mesh::refinement_tree::{FollowTarget, RefinedTree};
@@ -433,112 +437,6 @@ fn layout_b_fits_in_40_gb() {
         println!("  boxes: {:?}", boxes.iter().map(|l| l.iter().map(|b| b.n).collect::<Vec<_>>()).collect::<Vec<_>>());
     }
 }
-
-/// GR28's boson-star file and GR31's Proca-star file (two levels of 21 points), and a boosted boson star whose chain boxes
-/// follow it.
-const BOSON: &str = r#"
-format = 4
-defaults = "0.16"
-system = "complex_scalar"
-[grid]
-spacing = 0.8
-points = 21
-levels = 2
-[complex_scalar]
-potential = "mini"
-[initial_data]
-kind = "boson_star"
-dr = 0.002
-[[initial_data.star]]
-central_amplitude = 0.07
-position = [0.2, 0.0, 0.0]
-velocity = [0.1, 0.0, 0.0]
-[gauge]
-eta = 2.0
-[evolution]
-t_end = 1.2
-[evolution.damping]
-kappa1 = 0.02
-[[observe]]
-kind = "noether"
-every = 0.4
-[[observe]]
-kind = "constraints"
-every = 0.4
-[[observe]]
-kind = "adm"
-every = 0.4
-radius = 4.5
-"#;
-
-const PROCA: &str = r#"
-format = 4
-defaults = "0.16"
-system = "proca"
-[grid]
-spacing = 0.8
-points = 21
-levels = 2
-[initial_data]
-kind = "proca_star"
-dr = 0.002
-[[initial_data.star]]
-central_potential = 0.03
-position = [0.2, 0.0, 0.0]
-velocity = [0.1, 0.0, 0.0]
-[gauge]
-eta = 2.0
-[evolution]
-t_end = 1.2
-[evolution.damping]
-kappa1 = 0.02
-[[observe]]
-kind = "noether"
-every = 0.4
-[[observe]]
-kind = "constraints"
-every = 0.4
-"#;
-
-const FOLLOWED: &str = r#"
-format = 4
-defaults = "0.16"
-system = "complex_scalar"
-[grid]
-spacing = 1.0
-points = 33
-levels = 3
-[grid.chains]
-first_level = 3
-points = 17
-common_points = 33
-[complex_scalar]
-potential = "solitonic"
-sigma0 = 0.2
-[initial_data]
-kind = "boson_star"
-[[initial_data.star]]
-central_amplitude = 0.17
-position = [-2.0, 0.0, 0.0]
-velocity = [0.6, 0.0, 0.0]
-[gauge]
-eta = 2.0
-[evolution]
-t_end = 6.0
-[evolution.damping]
-kappa1 = 0.02
-[[observe]]
-kind = "noether"
-every = 1.0
-[[observe]]
-kind = "track"
-every = 1.0
-[[observe]]
-kind = "fields"
-every = 3.0
-fields = ["alpha", "phi_re"]
-plane = "xy"
-"#;
 
 /// Run `text` in `out` with this `[device]` table until it ends or reaches step `stop`; the log.
 fn run_text(text: &str, out: &Path, device: &str, stop: Option<usize>) -> Vec<String> {

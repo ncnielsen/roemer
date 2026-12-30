@@ -7,6 +7,8 @@
 #[path = "../../solver/tests/golden/mod.rs"]
 #[allow(dead_code)]
 mod golden;
+#[path = "field_stars/mod.rs"]
+mod field_stars;
 
 use golden::*;
 use roemer_core::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -22,7 +24,10 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// A golden case; or `tabulated`, a star with a table; or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
+/// The run files of boson and Proca stars, which have no recorded digest: they are compared with the processor.
+const FIELD_STARS: [(&str, &str); 4] = [("boson", field_stars::BOSON), ("proca", field_stars::PROCA), ("followed", field_stars::FOLLOWED), ("regridded", field_stars::REGRIDDED)];
+
+/// A golden case; one of [`FIELD_STARS`]; or `tabulated`, a star with a table; or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
 /// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
 /// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_cubed`: with the interior's rate falling off as 1/r³ there; with `_join`:
 /// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
@@ -33,12 +38,17 @@ fn the_case(name: &str) -> Case {
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
         (name, keys) = (n, keys + key);
     }
+    let of_field = FIELD_STARS.iter().find(|f| f.0 == name);
     let golden = match name {
+        _ if of_field.is_some() => "fx_vacuum",
         "moving" => "fx_vacuum",
         "tabulated" => "refined_tov",
         name => name,
     };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
+    if let Some((_, text)) = of_field {
+        c.text = text.to_string();
+    }
     if name == "moving" {
         // A box moves when its hole passes 2.8 (half a cell of the coarse grid from its centre). The right hole starts at that place and passes it
         // outwards and back; the left one passes it inwards, the only move whose new points come from the other computer's half.
@@ -337,6 +347,75 @@ fn in_legs(name: &str, steps: usize, tag: &str, legs: &[&str]) {
 
 const ONE: &str = "kind = \"gpu\"";
 
+/// A star of [`FIELD_STARS`] through these legs, each a device and the step at which it stops; the digest, the logs, and what crossed the cable.
+fn star_through(name: &str, tag: &str, second: &Second, legs: &[(&str, Option<usize>)]) -> (Digest, Vec<String>, Vec<(bool, &'static str)>) {
+    let (dir, mut logs, mut seen, mut result) = (scratch(&format!("computers_star_{name}_{tag}")), Vec::new(), Vec::new(), String::new());
+    for (k, (leg, stop)) in legs.iter().enumerate() {
+        let relay = (*leg == "two").then(|| Relay::new(&second.address, None, Does::Nothing));
+        let device = relay.as_ref().map_or(leg.to_string(), |r| with_an_equal(&r.address));
+        let (r, log) = run(name, &dir, &device, *stop, 1e9);
+        assert_eq!(r, "completed", "{name}, leg {k}: {log:?}");
+        assert!(k == 0 || log.iter().any(|l| l.contains(&format!("resuming at step {} ", legs[k - 1].1.unwrap()))), "leg {k} did not resume: {log:?}");
+        if let Some(relay) = relay {
+            took_part(name, &log);
+            seen.extend(relay.seen.lock().unwrap().iter());
+        }
+        logs.extend(log);
+        result = r;
+    }
+    let d = digest_dir(&dir, name, &result);
+    let _ = std::fs::remove_dir_all(&dir);
+    (d, logs, seen)
+}
+
+/// N2 of `plan_after_0.18.md`: the run file on two processes, whole and stopped at step `stop` on the way to and from two, gives the bits of one card
+/// and of the processor. The logs and the messages of the whole run.
+fn a_field_star(name: &str, stop: usize) -> Option<(Vec<String>, Vec<(bool, &'static str)>)> {
+    if no_card() {
+        return None;
+    }
+    let (second, cpu) = (Second::start(true), "kind = \"cpu\"");
+    let one = star_through(name, "one", &second, &[(ONE, None)]).0;
+    assert_eq!(star_through(name, "cpu", &second, &[(cpu, None)]).0, one, "{name}: the processor and one card");
+    let (two, logs, seen) = star_through(name, "two", &second, &[("two", None)]);
+    assert_eq!(two, one, "{name}: two computers and one card");
+    for (from, to) in [("two", "two"), (ONE, "two"), ("two", ONE)] {
+        assert_eq!(star_through(name, "legs", &second, &[(from, Some(stop)), (to, None)]).0, one, "{name}: from {from:?} to {to:?}");
+    }
+    println!("{name}: 0 values differ between one card, the processor, two computers, and three runs resumed at step {stop}");
+    Some((logs, seen))
+}
+
+#[test]
+fn a_boson_star() {
+    a_field_star("boson", 3);
+}
+
+#[test]
+fn a_proca_star() {
+    a_field_star("proca", 3);
+}
+
+/// Boxes that follow a boson star: new points of a box came from the other computer.
+#[test]
+fn boxes_follow_a_boson_star() {
+    let Some((_, seen)) = a_field_star("followed", 10) else { return };
+    let layers = seen.iter().filter(|s| s.1 == "layers").count();
+    println!("{layers} messages with new points of moved boxes");
+    assert!(layers > 0, "no box took new points from the other computer");
+}
+
+/// Boxes that are laid anew around a Proca star.
+#[test]
+fn boxes_are_laid_anew_around_a_proca_star() {
+    let Some((_, seen)) = a_field_star("regridded", 3) else { return };
+    // the blocks of new boxes are sent as those of the first ones were
+    let sent = |seen: &[(bool, &str)]| seen.iter().filter(|s| **s == (true, "state")).count();
+    let first = sent(&star_through("regridded", "begun", &Second::start(false), &[("two", Some(1))]).2);
+    println!("{first} blocks sent at the start, {} in the whole run", sent(&seen));
+    assert!(sent(&seen) > first || seen.iter().any(|s| s.1 == "layers"), "the boxes stayed as they were");
+}
+
 /// V-b of 4u: too little memory on the cards of both, as measured, or for the other's processor, as given, ends the run before its initial
 /// data (nothing is written yet); the other computer ends too and says why.
 #[cfg(feature = "emulate")]
@@ -434,7 +513,8 @@ impl Relay {
         let all = seen.clone();
         std::thread::spawn(move || {
             let first = listener.accept().unwrap().0;
-            let second = TcpStream::connect(to).unwrap();
+            // (between two runs it takes a moment until the second listens again, as `Partner::call` knows)
+            let second = (0..100).find_map(|_| TcpStream::connect(&to).inspect_err(|_| std::thread::sleep(Duration::from_millis(100))).ok()).expect("the second listens");
             let stopped = Arc::new(Mutex::new(false));
             for (from, to, is_first) in [(first.try_clone().unwrap(), second.try_clone().unwrap(), true), (second, first, false)] {
                 let (moment, tell, all, stopped) = (moment.clone().filter(|m| m.from_the_first == is_first), tell.clone(), all.clone(), stopped.clone());
