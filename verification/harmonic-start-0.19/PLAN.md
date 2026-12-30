@@ -121,3 +121,18 @@ Set before the code. M = 1; excised inside r = 0.75M; "moving" is speed 0.1.
 | 16 | A run file at rest and one moving, three levels, h = 0.1M at the hole, to t = 4M | end; a horizon at every search; its mean radius within 2 % of the first |
 | 17 | Run files at rest and moving: processor against emulated card, as criterion 7 | the same bits |
 | 18 | Criteria 8 and 9 again with the final code | as there |
+
+## 10. The error against the exact solution, as an observer
+
+Added 31 December 2026, 00:21, before any code of it. `[[observe]] kind = "metric_error"` with `r_min` and `r_max`, for black holes in the coordinates of their data. At each time t it writes
+
+    √⟨ Σ_(a ≤ b) (g_ab − exact g_ab)² ⟩   (ten components),
+
+⟨…⟩ the mean over the volume r_min ≤ |x − x₀ − vt| ≤ r_max in the grid's coordinates, the exact solution taken at the same t and x; and the same of Q_ab = ∂_t g_ab, whose exact values come with it. Every evolved point counts with h³ of the finest box that evolves
+its place. A run whose gauge source leaves the data's coordinates (a Kerr–Schild hole with `"harmonic"`; `mu_l` or `mu_s` other than 0) has no exact solution here: refused by name. So is a shell that leaves the grid.
+
+| # | What | Criterion |
+|---|---|---|
+| 19 | The observer at t = 0, for the holes in both coordinates, at rest and moving | ≤ 10⁻¹³ |
+| 20 | It gives a known value: a tree whose g_xx is changed by 10⁻³ everywhere | 10⁻³ to 10⁻¹² |
+| 21 | Run files of the hole in harmonic coordinates to t = 2M, h = 0.2M and 0.1M at the hole, the shell from 1.5M to 2.4M: the last value | order ≥ 3 at rest, ≥ 1 moving |
