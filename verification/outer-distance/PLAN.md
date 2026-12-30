@@ -99,3 +99,10 @@ python3 verification/outer-distance/judge.py blind FOLDER blind-wave wave
 ```
 
 A surprising result is reported without a cause. If a criterion is missed, it stays missed; no criterion, window or form of the rule is changed after a run.
+
+## Longer runs, 31 December 2026, 00:24: the rules before their blind cases
+Run on a rented RTX 3080 Ti; the waves on two processor threads. The rules are committed here before a blind case begins.
+
+- **`long-star`, central density:** D1, D2 and D3 are met for all three edges. The change is 243 (m/L)^3.53 with the default edge, 95.1 (m/L)^3.13 with `sommerfeld` and 2.93 (m/L)^3.25 with `fall_off = 3`. At half the spacing the default edge at 24 changes the density by 0.80 %, not by 1.19 %.
+- **`long-star`, rest mass:** D2 is missed for all three edges. The changes are at most 3.1·10⁻⁷.
+- **`wave`:** D2 is missed for all three edges and D3 for two of them. The change grows from the edge at 4 to the edge at 8 with the default and with `fall_off = 3`, and falls 7 to 8 times from 8 to 16. So there is no rule for the waves from these three distances.

@@ -1,0 +1,23 @@
+{
+ "wave at r = 2, rate": {
+  "a": 0.48149770753977494,
+  "p": 1.0801402226425112,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ },
+ "wave at r = 2, sommerfeld": {
+  "a": 0.8385578046248575,
+  "p": 1.6658360313723821,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ },
+ "wave at r = 2, cubed": {
+  "a": 0.4668739594060011,
+  "p": 1.0723038893007708,
+  "rule": false,
+  "nearest": 2.0,
+  "farthest": 8.0
+ }
+}
