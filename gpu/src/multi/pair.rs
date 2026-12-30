@@ -18,7 +18,8 @@ use super::star::{self, BlockedFluidTree, Given, Problem};
 use super::tree::{BlockedTree, Shape, Stencil};
 use super::Card;
 use crate::device::CudaSlice;
-use crate::{default_z4c_source, kernel_numbers, Gpu};
+use crate::{default_z4c_source, kernel_numbers, written_source, Gpu};
+use roemer_core::fields::complex_scalar::Potential;
 use roemer_core::hydro::fluid_cells::Coupling;
 use roemer_core::hydro::fluid_tree::FluidTree;
 use roemer_core::mesh::join::JoinOrder;
@@ -27,11 +28,13 @@ use roemer_core::mesh::refinement_tree::RefinedTree;
 use roemer_core::run::cards::Cards;
 use roemer_core::run::registry::Registry;
 use roemer_core::run::runfile::RunFile;
+use roemer_core::spacetime::card::Written;
 use roemer_core::spacetime::cosmology::{CosmoEvolver, COSMO_FIELDS};
 use roemer_core::spacetime::z4c::{DissipationWeight, DriverCoefficient, Formulation, Lapse, RicciGamma, Shift, Z4cParams, Z4C_FIELDS};
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::ops::Range;
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 /// What the second computer does next, beside the first.
@@ -272,12 +275,11 @@ pub(super) struct Theirs {
     pub name: String,
 }
 
-pub(super) const ONE_COMPUTER: &str = "a run on two computers evolves vacuum, Maxwell fields, stars of fluid or a universe with radiation; this run's matter needs one computer";
-
 pub(super) const NOT_FOR_THIS_RUN: &str = "an order for another kind of run";
 
 /// The kernels of the spacetime that a run on two computers can use: of trees, of a periodic box ([`PERIODIC`]) and of stars ([`STARS`]);
-/// both have the same ([`greet`]). With the name of their stage and the fields it can have.
+/// both have the same ([`greet`]). With the name of their stage and the fields it can have. Boxes with another field than Maxwell's have
+/// kernels of their own ([`source_of`]).
 fn sources() -> [(String, &'static str, [usize; 2]); 3] {
     [
         (default_z4c_source(), "z4c_rk4_block", [Z4C_FIELDS, Z4C_FIELDS + 6]),
@@ -286,13 +288,54 @@ fn sources() -> [(String, &'static str, [usize; 2]); 3] {
     ]
 }
 
+const BOXES: usize = 0;
 const PERIODIC: usize = 1;
 const STARS: usize = 2;
 
+/// Number `which` of the [`sources`] and the name of its stage; of boxes, with this matter.
+fn source_of(which: usize, matter: Option<&Field>) -> Result<(String, &'static str), String> {
+    let (source, name, _) = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
+    match matter {
+        None => Ok((source, name)),
+        Some(m) if which == BOXES => Ok((written_source(&m.written), name)),
+        Some(m) => Err(format!("the matter '{}' in a run that is not one of boxes", m.name)),
+    }
+}
+
+/// The matter in the boxes of a run: its name, for messages, and its operations with every parameter. They travel to the other computer, which
+/// makes its kernels from them: it needs neither the run file nor the program in which a user wrote the model.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Field {
+    pub name: String,
+    pub written: Written,
+}
+
+impl Field {
+    fn write(field: Option<&Self>, w: &mut Writer) {
+        w.int(field.is_some() as usize);
+        if let Some(f) = field {
+            w.text(&f.name).text(&f.written.line());
+        }
+    }
+
+    /// From [`Self::write`], for a run with `nf` fields per point.
+    fn read(r: &mut Reader, nf: usize) -> Result<Option<Self>, String> {
+        if r.int()? == 0 {
+            return Ok(None);
+        }
+        let (name, line) = (r.text()?, r.text()?);
+        match Written::from_line(&line) {
+            Some(written) if Z4C_FIELDS + written.fields() == nf => Ok(Some(Self { name, written })),
+            Some(written) => Err(format!("the matter '{name}' of this run has {} fields, but its boxes hold {}", written.fields(), nf.saturating_sub(Z4C_FIELDS))),
+            None => Err(format!("the matter '{name}' of this run is not known to the Roemer on the other computer: install the same on both")),
+        }
+    }
+}
+
 /// What a run on two computers evolves.
 pub(super) enum Evolves<'a> {
-    /// Boxes, with these kernels; `newrad`: the outer boundary has fall-off weights.
-    Boxes { z4c: &'a str, newrad: bool, equations: Equations },
+    /// Boxes, with matter in them or none; `newrad`: the outer boundary has fall-off weights.
+    Boxes { matter: Option<&'a Field>, newrad: bool, equations: Equations },
     /// A periodic box.
     Periodic(Timed),
     /// Stars, and the table of their equation of state.
@@ -368,26 +411,41 @@ fn hash_all(texts: impl IntoIterator<Item = String>) -> usize {
 }
 
 /// Of every kernel this program could use, with the rates printed from the equations for the default options: of boxes in vacuum and with
-/// Maxwell fields, of a periodic box in vacuum and with its fluid, of stars with every kind of matter and either coupling.
+/// each of the built-in fields, of a periodic box in vacuum and with its fluid, of stars with every kind of matter and either coupling. (Those of a
+/// user's own field are compared with the invitation, [`kernels_of`].)
 fn all_kernels() -> usize {
-    kernels_in(&texts())
+    static ALL: LazyLock<usize> = LazyLock::new(|| kernels_in(&texts()));
+    *ALL
 }
+
+/// The built-in fields beside Maxwell's, with some parameters.
+const FIELDS: [Written; 6] = [
+    Written::MaxwellCleaning { kappa: 1.0 },
+    Written::ScalarField,
+    Written::ComplexScalarField(Potential::Mini),
+    Written::ComplexScalarField(Potential::SelfInteracting { lambda: 1.0 }),
+    Written::ComplexScalarField(Potential::Solitonic { sigma0: 1.0 }),
+    Written::ProcaField { mu: 1.0, kappa: 1.0 },
+];
 
 /// The programs of [`all_kernels`].
 fn texts() -> Vec<String> {
     let Equations { params, eps_ko } = Equations::default();
     let stages = sources().into_iter().flat_map(|(s, name, fields)| fields.into_iter().flat_map(move |nf| crate::stages::programs_of_both(&s, name, &params, eps_ko, nf)));
     let fluids = [Coupling::Mean, Coupling::FourthOrder].into_iter().flat_map(|c| [(false, false), (false, true), (true, false), (true, true)].map(|(field, neutrinos)| star::fluid_program(field, neutrinos, c)));
-    stages.chain(fluids).collect()
+    let name = sources()[BOXES].1;
+    let fields = FIELDS.iter().flat_map(|w| crate::stages::programs_of_both(&written_source(w), name, &params, eps_ko, Z4C_FIELDS + w.fields()));
+    stages.chain(fluids).chain(fields).collect()
 }
 
 fn kernels_in(texts: &[String]) -> usize {
     hash_all(texts.iter().cloned())
 }
 
-/// Of the programs that one run compiles, with its own options printed into them; `which` of the [`sources`], for `nf` fields per point.
-fn kernels_of(which: usize, nf: usize, e: &Equations, stars: Option<&Problem>) -> Result<usize, String> {
-    let (source, name, _) = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
+/// Of the programs that one run compiles, with its own options printed into them; `which` of the [`sources`], for `nf` fields per point,
+/// with this `matter` in its boxes.
+fn kernels_of(which: usize, matter: Option<&Field>, nf: usize, e: &Equations, stars: Option<&Problem>) -> Result<usize, String> {
+    let (source, name) = source_of(which, matter)?;
     let stage = crate::stages::programs_of_both(&source, name, &e.params, e.eps_ko, nf);
     Ok(hash_all(stage.into_iter().chain(stars.map(|p| star::fluid_program(p.magnetised(), p.neutrinos(), p.coupling())))))
 }
@@ -442,20 +500,17 @@ pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, run: &Ev
 }
 
 /// `kernels`: as [`kernels_of`].
-fn invite_as(link: &Link, names: &[(usize, String)], nf: usize, run: &Evolves, kernels: impl Fn(usize, usize, &Equations, Option<&Problem>) -> Result<usize, String>) -> Result<Vec<Theirs>, String> {
-    let (which, equations, more, stars) = match run {
-        Evolves::Boxes { z4c, newrad, equations } => (sources().iter().position(|s| s.0 == *z4c), *equations, [*newrad, false], None),
-        Evolves::Periodic(t) => (Some(PERIODIC), t.equations, [t.lapse, t.at_rest], None),
-        Evolves::Stars { problem, .. } => (Some(STARS), problem.equations(), [false; 2], Some(*problem)),
-    };
-    let Some(which) = which else {
-        link.say_failed(ONE_COMPUTER);
-        return Err(ONE_COMPUTER.into());
+fn invite_as(link: &Link, names: &[(usize, String)], nf: usize, run: &Evolves, kernels: impl Fn(usize, Option<&Field>, usize, &Equations, Option<&Problem>) -> Result<usize, String>) -> Result<Vec<Theirs>, String> {
+    let (which, equations, more, matter, stars) = match run {
+        Evolves::Boxes { matter, newrad, equations } => (BOXES, *equations, [*newrad, false], *matter, None),
+        Evolves::Periodic(t) => (PERIODIC, t.equations, [t.lapse, t.at_rest], None, None),
+        Evolves::Stars { problem, .. } => (STARS, problem.equations(), [false; 2], None, Some(*problem)),
     };
     let mut w = Writer::default();
     w.int(which).int(nf).int(more[0] as usize).int(more[1] as usize);
     write_equations(&mut w, &equations);
-    w.list(names, |w, n| _ = w.int(n.0).text(&n.1)).int(kernels(which, nf, &equations, stars)?);
+    Field::write(matter, &mut w);
+    w.list(names, |w, n| _ = w.int(n.0).text(&n.1)).int(kernels(which, matter, nf, &equations, stars)?);
     if let Some(problem) = stars {
         problem.write(&mut w);
     }
@@ -466,8 +521,8 @@ fn invite_as(link: &Link, names: &[(usize, String)], nf: usize, run: &Evolves, k
     if let Evolves::Stars { table: Some(table), .. } = run {
         link.give_values(TABLE, table)?;
     }
-    // (the other compiles its kernels first; those of a star may take minutes)
-    let answer = link.hear(Kind::Answer, stars.is_some())?;
+    // (the other compiles its kernels first; those of a star or a field may take minutes)
+    let answer = link.hear(Kind::Answer, stars.is_some() || matter.is_some())?;
     // (numbered in the run after this computer's)
     Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()? }))
 }
@@ -633,13 +688,15 @@ fn join(link: &Link, cards: Vec<Gpu>) -> Result<Box<dyn Shared>, String> {
     let invitation = link.hear(Kind::Command, true)?;
     let r = &mut Reader(&invitation);
     let (which, nf, more, equations) = (r.int()?, r.int()?, [r.int()? != 0, r.int()? != 0], read_equations(r)?);
+    let matter = Field::read(r, nf)?;
     let mut names = r.list(|r| Ok((r.int()?, r.text()?)))?;
     let kernels = r.int()?;
     let stars = if which == STARS { Some((Problem::read(r, equations)?, r.int()?)) } else { None };
-    if kernels != kernels_of(which, nf, &equations, stars.as_ref().map(|s| &s.0))? {
-        return Err("the two computers would compile different kernels for this run: install the same Roemer on both".into());
+    if kernels != kernels_of(which, matter.as_ref(), nf, &equations, stars.as_ref().map(|s| &s.0))? {
+        let with = matter.map_or_else(String::new, |m| format!(" with the matter '{}'", m.name));
+        return Err(format!("the two computers would compile different kernels for this run{with}: install the same Roemer on both"));
     }
-    let source = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?.0;
+    let source = source_of(which, matter.as_ref())?.0;
     // the cards say who they are, and are timed
     let meet = |cards: &Here<Card>, names: &mut Vec<(usize, String)>, work: &Work| {
         let own: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();

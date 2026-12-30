@@ -21,8 +21,9 @@ use std::time::{Duration, Instant};
 /// The version of what the two computers say to each other: raise it with every change of the header below or of what is in a message
 /// (`pair`: the greeting, the invitation, the orders; `measure`: the numbers). Every message begins with it and it is checked before
 /// anything else, so that each side refuses another build by name. 2: the greeting's answer says what memory is free. 3: the invitation
-/// says what the run evolves, and a periodic box has a step of its own. 4: stars, and in every invitation what the run's kernels are.
-pub(super) const WIRE: u16 = 4;
+/// says what the run evolves, and a periodic box has a step of its own. 4: stars, and in every invitation what the run's kernels are. 5: the
+/// invitation says which matter the boxes hold.
+pub(super) const WIRE: u16 = 5;
 /// Values in one message at most: 4 MB.
 pub(super) const SLICE: usize = 1 << 19;
 /// Long transfers wait for the other side after this many slices, so that neither piles them up in memory.

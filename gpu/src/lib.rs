@@ -771,15 +771,21 @@ fn listed_source(l: &Listed, w: &Written) -> String {
 
 /// The kernel source for this model, or that a card cannot run it. The model is asked what it is; the number of its fields says nothing about its equations.
 pub(crate) fn model_source(m: &dyn Matter) -> Result<String, String> {
+    let known = m.written().ok_or_else(|| format!("the matter '{}' has functions of its own, which run on the processor only: write it as a `PointMatter` to run it on a card", m.name()))?;
+    Ok(written_source(&known))
+}
+
+/// The kernel source for a model whose operations are known. It follows from `w` alone, so that a computer without the program that wrote the model
+/// makes the same text.
+pub(crate) fn written_source(w: &Written) -> String {
     use roemer_core::spacetime::matter::{Maxwell, MaxwellCleaning, ScalarField};
-    match m.written() {
-        Some(w @ Written::Listed(l)) => Ok(listed_source(l, &w)),
-        Some(Written::Maxwell) => Ok(matter_source(&Maxwell)),
-        Some(Written::MaxwellCleaning { kappa }) => Ok(matter_source(&MaxwellCleaning::new(kappa))),
-        Some(Written::ScalarField) => Ok(matter_source(&ScalarField)),
-        Some(Written::ComplexScalarField(v)) => Ok(matter_source(&ComplexScalarField::new(v))),
-        Some(Written::ProcaField { mu, kappa }) => Ok(matter_source(&ProcaField::new(mu, kappa))),
-        None => Err(format!("the matter '{}' has functions of its own, which run on the processor only: write it as a `PointMatter` to run it on a card", m.name())),
+    match *w {
+        Written::Listed(l) => listed_source(l, w),
+        Written::Maxwell => matter_source(&Maxwell),
+        Written::MaxwellCleaning { kappa } => matter_source(&MaxwellCleaning::new(kappa)),
+        Written::ScalarField => matter_source(&ScalarField),
+        Written::ComplexScalarField(v) => matter_source(&ComplexScalarField::new(v)),
+        Written::ProcaField { mu, kappa } => matter_source(&ProcaField::new(mu, kappa)),
     }
 }
 

@@ -4,7 +4,6 @@
 
 use super::layout::{BoxAt, Options};
 use super::machine::{Layer, Machine};
-use super::pair::ONE_COMPUTER;
 use super::periodic::{self, PeriodicPlan};
 use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
@@ -17,19 +16,15 @@ use roemer_core::run::registry::Registry;
 use roemer_core::run::runfile::RunFile;
 use roemer_core::run::runner::{fluid_card_bytes, refined_fluid_run};
 use roemer_core::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
-use roemer_core::spacetime::card::Written;
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 const F64: u64 = 8;
 
 type Res<T> = roemer_core::Result<T>;
 
-/// Fields per point of a run without a fluid; an error if its matter cannot use the computers asked for.
+/// Fields per point of a run without a fluid.
 pub(super) fn fields(rf: &RunFile, registry: &Registry) -> Res<usize> {
     let matter = registry.matter_of(rf)?;
-    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| m.written() != Some(Written::Maxwell)) {
-        return Err(ONE_COMPUTER.into());
-    }
     Ok(Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len()))
 }
 

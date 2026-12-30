@@ -394,7 +394,8 @@ pub(super) fn machine_of(cards: &Here<Card>, names: &[(usize, String)], nf: usiz
     }
     let mut found = this_computer(cards, nf, work, timed)?;
     if let Some(link) = link {
-        let theirs = String::from_utf8_lossy(&link.hear(Kind::Answer, false)?).into_owned();
+        // (it compiles the stage first, which takes long for matter with many fields)
+        let theirs = String::from_utf8_lossy(&link.hear(Kind::Answer, true)?).into_owned();
         join(&mut found, Set::from_text(&theirs, "the other computer's numbers")?);
         if timed {
             let (numbers, scatter) = cable(link, cards.iter().next().ok_or("no card")?)?;
