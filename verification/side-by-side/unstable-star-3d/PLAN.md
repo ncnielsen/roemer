@@ -70,3 +70,6 @@ At t = 0 the central density is within 1 % of 7.993·10⁻³ and the rest mass w
 
 ## 9. Stopping rules
 Each run once; restart and crash as in [star-at-rest-check](../star-at-rest-check/PLAN.md), section 9. A run that collapses, or has no four maxima by t = 900, is reported as *not decided*; no push is added, the Author is asked. No setting is tuned. Coarse first; `m025` is read before `m020` starts, only to see that it has four maxima.
+
+## 11. The trial, and the start, 31 December 2026, 00:52
+Ten steps of `m025` on 20 threads (EPYC 7663): 232 blocks were accepted. The whole grid took 16.9 GB and the half grid 8.5 GB, at 740 000 and 760 000 cells a second. The central density and lapse of both are the same to all printed digits, so by section 5 all runs use the half grid. `m025` has begun on it; at this speed it takes 8 to 9 hours.
