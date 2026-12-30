@@ -38,3 +38,5 @@
 
 **9. Stopping rules, time, prediction.** The gate. No criterion moves after the first run. *Time and memory:* minutes on one core for everything, below 1 GB; our half took under a second a run here. Machine: any with Python; kuibit must be installed (`pip install kuibit==1.6.1` in a fresh environment).
 *Prediction:* alike (80 %), ours alone (5 %), both miss but not alike (15 %).
+
+**Added 30 December 2026, 23:30, after a first start that gave no numbers.** The other tool refuses a cut-off whose period is longer than half the record. The made-up wave of the gate was given 0.02 (a period of 314M in a record of 250M); it now has 0.0674, that of the M/32 record. Nothing else is changed.
