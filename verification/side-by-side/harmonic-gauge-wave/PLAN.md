@@ -1,0 +1,54 @@
+# The gauge wave over 1000 crossings, beside SpECTRE: plan and criteria, before any run
+
+30 December 2026 (decisions D109 and D121). Nothing has been run for this yet. Row "A gauge wave over 1000 crossings" of the generalized-harmonic area; ours is [check 8](https://github.com/ncnielsen/roemer/blob/ac928132/verification/new-checks-0.16/PLAN.md).
+
+**1. Question.** Flat space in wavy coordinates runs around a periodic box 1000 times. For the strong wave (A = 0.1) on the coarsest grid our error at the end is 3.25, which is 22.7 times the published one. Does another code with the same equations stay below the published error there?
+- *It does:* the miss is ours alone, and the next plan asks where the two part.
+- *It does not:* both codes miss. The Author decides what the row should say.
+
+No cause is named here.
+
+**2. The other code.** SpECTRE, release v2026.11.17 (commit be70623a), MIT licence, program `EvolveGhNoBlackHole1D`. It is not in the release's ready-built set: it must be built in the project's `deploy` image, as `EvolveGhSingleBlackHole` was for the [spinning hole](../spinning-hole/PLAN.md) (7 minutes on 12 threads there).
+
+**3. The common problem.** The metric of Babiuc et al., ds² = (1 − H)(−dt² + dx²) + dy² + dz², H = A sin(2π(x − t)), A = 0.01 and 0.1, one wavelength, periodic, harmonic gauge, 1000 crossings, output every 10. Both codes evolve the first-order generalized-harmonic equations with γ₀ = 1.
+
+**4. Every difference that remains**
+
+| | Ours | Theirs | What it can do |
+|---|---|---|---|
+| derivatives | finite differences, 50ρ points | discontinuous Galerkin, 8ρ elements | the main difference; two sets of points per element show its effect |
+| points in a wavelength | 50ρ | 32ρ (set of order 4) or 48ρ (order 6) | theirs is never finer than ours |
+| dissipation | 0.1 | from the flux between elements | not matched |
+| step | 0.005/ρ, Runge–Kutta of order 4 | the same | none. The step is within the limit of a scalar wave for both sets (computed: 0.0075 is stable, 0.01 is not, for 6 points) |
+| γ₁, γ₂ | ours | −1, 1, its example's | acts on constraints only |
+| error | largest \|g_xx − exact\| on the points | the same, on its own points | a peak can fall between points: below 1 % |
+
+**5. What has been seen.** Ours: everything in check 8; `ours/` holds copies of its six tables and of the paper's curve. In ours the error grows like t² between 500 and 1000 (A = 0.01, and A = 0.1 at ρ = 2 and 4) and like t^2.85 for A = 0.1 at ρ = 1. Theirs: nothing.
+
+**6. The gate.** `inputs.py EXAMPLE FOLDER 10` makes the same inputs for 10 crossings, in a folder of their own. The error at t = 0 is below 10⁻¹², and at t = 10 the error for A = 0.01 falls from ρ = 1 to ρ = 2. If not, the input is wrong.
+
+**7. The runs** (`tools/run.sh`), coarse first: ρ = 1, 2, 4; both amplitudes; two sets.
+- *Matched:* 4 points an element, so order 4 in space as ours.
+- *Its own habit:* 6 points an element. It normally takes more points rather than more elements.
+
+**8. Criteria** (`tools/judge.py`, tested by `test_judge.py` on made-up data and on our own six tables, for which it returns check 8's own verdict).
+
+| | Criterion of check 8, unchanged |
+|---|---|
+| 8a | all six runs reach 1000 crossings with finite values |
+| 8b | the error of g_xx is at most the paper's at every output from 100 on |
+| 8c | order between 3.5 and 4.5 at the end; from ρ = 1 to 2 only if the wave is still in step at ρ = 1 |
+
+For 6 points an element an order above 4.5 is expected; it is printed as missed with that remark and does not count against the other code.
+
+The answer is read from A = 0.1, ρ = 1:
+- **Alike:** theirs misses 8a or 8b there too.
+- **Ours alone:** theirs meets both, and its error grows no faster than t^1.5 between 500 and 1000.
+- **Same kind of growth, smaller:** theirs meets both, but its error grows faster than t^1.5.
+- The two sets give different words: no conclusion.
+
+*Not concluded:* which part of either code makes the difference. The two methods differ in more than one thing.
+
+**9. Stopping rules, time, prediction.** The gate. A setting the program refuses stops that run. Six hours a run at most. No criterion moves after the first run.
+*Time and memory:* 200 000 steps at ρ = 1, 800 000 at ρ = 4, with 8 to 32 small elements on one core. **About 0.2 core-hours a run at ρ = 1 and 3 at ρ = 4; about 15 core-hours for all twelve; below 2 GB a run.** A guess from the counts, not a measurement: the gate measures it, and the runs start only if the measured time gives less than 60 core-hours. Machine: the one with the `deploy` image; no graphics card.
+*Prediction:* ours alone (45 %), same kind of growth but smaller (30 %), alike (15 %), the sets differ (10 %).

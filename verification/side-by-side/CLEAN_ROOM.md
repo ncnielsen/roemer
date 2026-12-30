@@ -121,6 +121,33 @@ Entered at the laptop session's word, 24 December, 22:45.
 
 The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
 
+## Reader: the helper who prepared the wave and generalized-harmonic comparisons, 30 December, evening
+
+For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-infinity/PLAN_r30.md), [waves-extrapolated](waves-extrapolated/PLAN.md), [harmonic-gauge-wave](harmonic-gauge-wave/PLAN.md) and [moving-hole](moving-hole/PLAN.md). Entered the same evening from the session's record of its commands. Input files and guides are not listed.
+
+### SpECTRE v2026.11.17 (be70623a)
+
+| Part | How much |
+|---|---|
+| `Cce/AnalyticSolutions/RobinsonTrautman.cpp`: the function for the time derivative of the scalar, about lines 191–222, and search lines from 41 to 450; `RobinsonTrautman.hpp`, to line 200 | **read** |
+| `Cce/Events/ObserveFields.hpp`: documentation, options, and search lines of the writing part (to 480); names in `Cce/Tags.hpp`; limits in `Cce/OptionTags.hpp` | documentation; some 60 lines read |
+| `Domain/Creators/TimeDependentOptions/Sphere.hpp`, lines 30–330; help texts of `ShapeMap.hpp`, `TranslationMap.hpp`, `RotationMap.hpp`; help texts of `Domain/Creators/Sphere.hpp` | **read**, mostly options |
+| `KerrSchild.hpp` (lines 186–240) and `GaugeWave.hpp` (25–75): documentation of the two solutions | documentation |
+| `ControlSystem/ControlErrors/Translation.hpp`, lines 25–130; search lines of `Measurements/SingleHorizon.hpp`, `Systems/Translation.hpp`, `Systems/Shape.hpp` | **read** |
+| `EvolveGhNoBlackHole.hpp`, lines 40–120; search lines of `EvolveGhSingleBlackHole.hpp`, `GeneralizedHarmonicBase.hpp`; `HorizonAliases.hpp`, 30–60 | read |
+| `GaugeSourceFunctions/Factory.hpp`, `Harmonic.hpp` (declarations), documentation of `SetPiAndPhiFromConstraints.hpp` | declarations, documentation |
+| documentation and option names of `ObserveNorms.hpp`, `VariableOrderAlgorithm.hpp`, `AdamsBashforth.hpp`, `ClassicalRungeKutta4.hpp` | names |
+| `tests/InputFiles/Cce/CheckCceOutput.py`; `AnalyticTestVolumeUtils.py`, lines 60–150 | read |
+
+### kuibit f755bcc0 (GPL-3.0-or-later)
+
+| Part | How much |
+|---|---|
+| `kuibit/cactus_waves.py`: lines 50–76, 183–232, parts of 1395–1660, 1673–1790, **1851–1940: the extrapolation to infinity** | **read** |
+| `gw_utils.py`, 415–510 (retarded times); `cactus_multipoles.py`: the readers of its input files; names of its tests | **read** |
+
+**This helper therefore does not write for Roemer:** the extraction and extrapolation of waves, the characteristic extraction, the generalized-harmonic equations and gauges, excision and the following of a hole. The output `--stages` that [PLAN_r30.md](waves-at-infinity/PLAN_r30.md) asks for is for another writer. The small program `robinson-trautman/tools/rt.py` was written from the paper's equations by this helper, who had read SpECTRE's function for the scalar; it is a tool of the comparison and must not enter Roemer.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
