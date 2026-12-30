@@ -54,7 +54,10 @@ internals! {
 
 #[doc(hidden)]
 pub use observer::{ObserveCx, Shared, StepObserver};
-pub use system::{Need, Restore, SystemKind, SystemView};
+pub use system::SystemKind;
+#[doc(hidden)]
+pub use system::{Need, Restore, SystemView};
+#[doc(hidden)]
 pub use systems::{fluid_tree::FluidTreeSystem, point_star::PointStar, single_grid::GridView, vacuum_tree::VacuumTree};
 #[cfg(not(feature = "internals"))]
 pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};

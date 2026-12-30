@@ -378,4 +378,9 @@ fn a_file_that_the_data_read_belongs_to_the_run() {
 fn the_guide_shows_this_example() {
     let guide = include_str!("../../docs/guide/src/extensions.md");
     assert!(guide.contains(include_str!("../examples/waves.rs")), "docs/guide/src/extensions.md does not hold roemer/examples/waves.rs word for word");
+    // and its run files are right
+    let reg = registry(&[&Waves]);
+    let files: Vec<&str> = guide.split("```toml").skip(1).filter_map(|b| b.split("```").next()).filter(|b| b.contains("\"waves:")).collect();
+    assert_eq!(files.len(), 2);
+    files.iter().for_each(|f| assert!(parse_with(f, &reg).is_ok(), "{:?}\n{f}", parse_with(f, &reg).err()));
 }

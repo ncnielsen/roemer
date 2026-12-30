@@ -4,7 +4,7 @@ use crate::spacetime::z4c_grid::Z4cGrid;
 
 type Metric = ([f64; 6], [f64; 6], f64, [f64; 3]);
 
-/// Two bodies with a chain of boxes each inside two common boxes; the boxes of the third level overlap or not, as `apart` says.
+/// Two bodies at ±`apart` about the centre, with a chain of boxes each inside two common boxes.
 fn chains(apart: f64) -> RefinedTree {
     let centre = [1.0, 0.0, -2.0];
     let bodies = [[centre[0] - apart, 0.0, centre[2]], [centre[0] + apart, 0.0, centre[2]]];
@@ -24,7 +24,7 @@ fn view(r: &RefinedTree) -> View<'_> {
 
 #[test]
 fn every_place_counts_once() {
-    for apart in [3.5, 6.0] {
+    for apart in [3.5, 1.0] {
         let r = chains(apart);
         let v = view(&r);
         println!("{apart}: {:?} boxes", r.levels.iter().map(|l| l.len()).collect::<Vec<_>>());
@@ -34,21 +34,20 @@ fn every_place_counts_once() {
         assert!((v.sum(0, |_| 1.0) / whole - 1.0).abs() < 1e-13);
         // a linear function: its value in the middle
         assert!((v.total(|p| p.x[0] + 3.0 * p.x[2]) / whole - (1.0 - 6.0)).abs() < 1e-12);
-        // the boxes of one level together, without what two of them share
-        let side = 16.0 * v.spacing(2);
-        let boxes = &r.levels[2];
-        let shared = if boxes.len() == 2 { (side - (boxes[1].origin[0] - boxes[0].origin[0]).abs()).max(0.0) } else { 0.0 };
-        if boxes.len() == 2 {
-            assert!((v.sum(2, |_| 1.0) - (2.0 * side - shared) * side * side).abs() < 1e-9, "{} {side} {shared}", v.sum(2, |_| 1.0));
+        // the boxes of a level do not overlap: near bodies have one box together
+        let sides: Vec<f64> = r.levels[2].iter().map(|b| (b.grid.n() - 1) as f64 * v.spacing(2)).collect();
+        if r.levels[2].len() == 2 {
+            assert!((v.sum(2, |_| 1.0) - sides.iter().map(|w| w.powi(3)).sum::<f64>()).abs() < 1e-9, "{} {sides:?}", v.sum(2, |_| 1.0));
         }
+        assert_eq!(r.levels[2].len(), if apart > 2.0 { 2 } else { 1 });
     }
 }
 
 #[test]
 fn a_cubic_is_sampled_as_it_is() {
-    let r = chains(6.0);
+    let r = chains(3.5);
     let v = view(&r);
-    for x in [[1.3, 0.2, -1.7], [7.01, 0.33, -2.2], [-9.4, 8.8, 3.1], [7.0, 0.0, -2.0]] {
+    for x in [[1.3, 0.2, -1.7], [4.51, 0.33, -2.2], [-9.4, 8.8, 3.1], [4.5, 0.0, -2.0]] {
         let got = [v.sample(x, |p| p.lapse).unwrap(), v.sample(x, |p| p.shift[2]).unwrap(), v.sample(x, |p| p.x[1]).unwrap()];
         let (_, _, alpha, beta) = metric(x);
         assert!((got[0] - alpha).abs() < 1e-11 && (got[1] - beta[2]).abs() < 1e-11 && (got[2] - x[1]).abs() < 1e-11, "{x:?}: {got:?}");
@@ -63,7 +62,7 @@ fn a_cubic_is_sampled_as_it_is() {
 
 #[test]
 fn the_largest_value_shows_a_value_that_is_none() {
-    let mut r = chains(6.0);
+    let mut r = chains(3.5);
     assert_eq!(view(&r).max(0, |p| p.x[0]), 17.0);
     assert_eq!(view(&r).max(0, |p| -p.x[2]), 18.0);
     let grid: &mut Z4cGrid = &mut r.levels[0][0].grid;
