@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased] — 0.19
+
+### Added
+- **Refinement boxes for any kind of grid, in Rust.** The tree of boxes that move, merge and are rebuilt, and the fixed nested boxes, hold every grid that has the trait `mesh::grid::BoxGrid`, and step it with your own `mesh::grid::Equations`: `mesh::tree::RefinedTree` and `mesh::nested::Refined`.
+  A scalar wave in such boxes is a test and an example (`solver/tests/scalar_wave_tree.rs`). `mesh::refinement_tree::RefinedTree` and `mesh::refinement::Refined` are the same boxes with a spacetime inside. They keep their paths, functions and values: a program needs no change.
+
 ## [Unreleased] — 0.18
 
 ### Added

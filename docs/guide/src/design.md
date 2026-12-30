@@ -85,13 +85,16 @@ This section is for those who change the code. The modules of `roemer-core` lie 
 
 The folders are not the layers: `spacetime` holds the equations at a point, the grid and whole runs. `solver/tests/layers/layers.txt` gives the place of every module; a module without a line there has the place of the module around it.
 
+The boxes of `mesh` hold any grid that has the trait `mesh::grid::BoxGrid`, and step it with any `mesh::grid::Equations`; `solver/tests/scalar_wave_tree.rs` does it with a scalar wave. `mesh::refinement_tree::RefinedTree` and
+`mesh::refinement::Refined` are those boxes with a spacetime inside, so these two modules lie in the layer `systems`. What only a spacetime needs of its boxes is in `spacetime/z4c_boxes.rs`.
+
 The test `cargo test -p roemer-core --test layers` reads the sources and fails on a use of an upper layer. It names the file, the line and what is allowed. Then
 
 - move the code that needs the upper layer up, or what it needs down. A type can stay in a lower layer while the code that reads it from a run file lies in `run`, as for the boson stars: `initial_data/boson_star.rs` and
   `run/registry/boson_star.rs`. A public name keeps its old path through a `pub use` in the *upper* module;
 - or give a new module its line in `layers.txt`, if the module around it lies in another layer.
 
-`solver/tests/layers/exceptions.txt` lists the uses of an upper layer that are known. The list may only shrink: when a line's use is gone, the test asks for the line to be deleted. Tests may use every layer.
+`solver/tests/layers/exceptions.txt` is the place for uses of an upper layer that are known. It is empty and stays so. Tests may use every layer.
 
 ## Engineering rules
 

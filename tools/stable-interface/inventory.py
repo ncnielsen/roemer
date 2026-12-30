@@ -155,6 +155,8 @@ class Doc:
     def __init__(self, data):
         self.index, self.paths, self.root = data["index"], data["paths"], str(data["root"])
         self.uses, self.walked = [], set()
+        # inside an alias of a generic struct: what stands for its parameters
+        self.given = {}
         self.lines, self.stats, self.lib = set(), collections.Counter(), self.index[str(data["root"])]["name"]
 
     def ty(self, t):
@@ -165,7 +167,9 @@ class Doc:
         (k, v), = t.items()
         if k == "resolved_path":
             return self.path(v)
-        if k in ("primitive", "generic"):
+        if k == "generic":
+            return self.given.get(v, v)
+        if k == "primitive":
             return v
         if k == "tuple":
             return "(" + ", ".join(map(self.ty, v)) + ")"
@@ -224,6 +228,39 @@ class Doc:
             elif k in ("assoc_const", "assoc_type"):
                 self.add(f"{k:6} {where}::{it['name']}", it)
 
+    def fields(self, name, v, ne):
+        kind = v["kind"]
+        fields = kind["plain"]["fields"] if isinstance(kind, dict) and "plain" in kind else [f for f in kind["tuple"] if f is not None] if isinstance(kind, dict) and "tuple" in kind else []
+        hidden = isinstance(kind, dict) and kind.get("plain", {}).get("has_stripped_fields", False)
+        shown = [self.index[str(f)] for f in fields if str(f) in self.index and self.index[str(f)]["visibility"] == "public"]
+        if shown and not hidden and not ne and len(shown) == len(fields):
+            self.stats["struct with every field public, not non_exhaustive"] += 1
+            self.lines.add(f"open   struct {name} ({len(shown)} fields)")
+        for f in shown:
+            self.add(f"field  {name}.{f['name']}: {self.ty(f['inner']['struct_field'])}", f)
+
+    @staticmethod
+    def arguments(path):
+        """The types between the angle brackets of a path."""
+        args = (path.get("args") or {}).get("angle_bracketed", {}).get("args", [])
+        return [a["type"] for a in args if isinstance(a, dict) and "type" in a]
+
+    def alias(self, name, target, struct):
+        """The fields and methods of a struct of this crate under the name of its alias, the alias's types in the place of the parameters."""
+        given = [self.ty(a) for a in self.arguments(target)]
+        parameters = [p["name"] for p in struct["generics"]["params"] if "type" in p["kind"]]
+        self.given = dict(zip(parameters, given))
+        self.fields(name, struct, True)
+        for b in struct["impls"]:
+            im = self.index.get(str(b))
+            im = im and im["inner"].get("impl")
+            if im and not im["trait"]:
+                of = self.arguments(im["for"]["resolved_path"])
+                if all("generic" in a or self.ty(a) == g for a, g in zip(of, given)):
+                    self.given = {a["generic"]: g for a, g in zip(of, given) if "generic" in a}
+                    self.assoc(name, im["items"])
+        self.given = {}
+
     def shown_by_use(self):
         """Items that a public `use` shows from a module that is not public itself, with their contents."""
         for i, at, name in self.uses:
@@ -267,15 +304,7 @@ class Doc:
                 self.stats["function returning Result<_, String>"] += 1
         elif k == "struct":
             ne = self.add(f"struct {name}", it)
-            kind = v["kind"]
-            fields = kind["plain"]["fields"] if isinstance(kind, dict) and "plain" in kind else [f for f in kind["tuple"] if f is not None] if isinstance(kind, dict) and "tuple" in kind else []
-            hidden = isinstance(kind, dict) and kind.get("plain", {}).get("has_stripped_fields", False)
-            shown = [self.index[str(f)] for f in fields if str(f) in self.index and self.index[str(f)]["visibility"] == "public"]
-            if shown and not hidden and not ne and len(shown) == len(fields):
-                self.stats["struct with every field public, not non_exhaustive"] += 1
-                self.lines.add(f"open   struct {name} ({len(shown)} fields)")
-            for f in shown:
-                self.add(f"field  {name}.{f['name']}: {self.ty(f['inner']['struct_field'])}", f)
+            self.fields(name, v, ne)
         elif k == "enum":
             if not self.add(f"enum   {name}", it):
                 self.stats["enum, not non_exhaustive"] += 1
@@ -294,12 +323,18 @@ class Doc:
             self.assoc(name, v["items"], trait=True)
         elif k in ("constant", "static", "type_alias"):
             self.add(f"{'const' if k == 'constant' else 'type' if k == 'type_alias' else k:6} {name}: {self.ty(v['type'])}", it)
+            target = v["type"].get("resolved_path") if k == "type_alias" else None
+            struct = target and self.index.get(str(target["id"]), {}).get("inner", {}).get("struct")
+            if struct:
+                self.alias(name, target, struct)
         if k in ("struct", "enum"):
             for b in v["impls"]:
                 im = self.index.get(str(b))
                 im = im and im["inner"].get("impl")
                 if im and not im["trait"]:
-                    self.assoc(name, im["items"])
+                    # methods that only one kind of a generic type has are listed at the alias of that kind
+                    if all("generic" in a for a in self.arguments(im["for"]["resolved_path"])):
+                        self.assoc(name, im["items"])
                 elif im and im["trait"] and not im["is_synthetic"] and not im["blanket_impl"]:
                     t = im["trait"]["path"].split("::")[-1]
                     if t in ("Copy", "Clone", "Default", "PartialEq", "Eq", "Debug", "Display", "Error", "From", "Drop") or str(im["trait"]["id"]) in self.index:

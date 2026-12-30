@@ -6,6 +6,7 @@ roemer-core: const  roemer_core::analysis::horizon::MIN_CELLS: f64
 roemer-core: const  roemer_core::analysis::psi4::FLAT: [f64; 6]
 roemer-core: const  roemer_core::analysis::psi4::PSI4_VECTORS: &str
 roemer-core: const  roemer_core::hydro::fluid3d::DEFAULT_EXCISION_LAPSE: f64
+roemer-core: const  roemer_core::mesh::grid::BAND: usize
 roemer-core: const  roemer_core::run::output::OUTPUT_FORMAT: i64
 roemer-core: const  roemer_core::run::runfile::FORMAT: i64
 roemer-core: const  roemer_core::spacetime::matter::MAX_MATTER_FIELDS: usize
@@ -33,7 +34,7 @@ roemer-core: enum   roemer_core::hydro::fluid_scheme::Riemann
 roemer-core: enum   roemer_core::initial_data::boson_star::Superposition
 roemer-core: enum   roemer_core::initial_data::punctures::InitialLapse
 roemer-core: enum   roemer_core::mesh::join::JoinOrder #[non_exhaustive]
-roemer-core: enum   roemer_core::mesh::refinement_tree::FollowTarget
+roemer-core: enum   roemer_core::mesh::tree::FollowTarget
 roemer-core: enum   roemer_core::run::Need #[non_exhaustive]
 roemer-core: enum   roemer_core::run::Restore #[non_exhaustive]
 roemer-core: enum   roemer_core::run::SystemView #[non_exhaustive]
@@ -259,16 +260,23 @@ roemer-core: field  roemer_core::initial_data::xcts::XctsSolution.n: usize
 roemer-core: field  roemer_core::initial_data::xcts::XctsSolution.newton_iterations: usize
 roemer-core: field  roemer_core::initial_data::xcts::XctsSolution.origin: [f64; 3]
 roemer-core: field  roemer_core::initial_data::xcts::XctsSolution.residual: f64
+roemer-core: field  roemer_core::mesh::nested::Refined.levels: Vec<G>
+roemer-core: field  roemer_core::mesh::nested::Refined.t: f64
 roemer-core: field  roemer_core::mesh::refinement::Refined.levels: Vec<Z4cGrid>
 roemer-core: field  roemer_core::mesh::refinement::Refined.t: f64
-roemer-core: field  roemer_core::mesh::refinement_tree::Cube.h: f64
-roemer-core: field  roemer_core::mesh::refinement_tree::Cube.n: usize
-roemer-core: field  roemer_core::mesh::refinement_tree::Cube.origin: [f64; 3]
 roemer-core: field  roemer_core::mesh::refinement_tree::Node.grid: Z4cGrid
 roemer-core: field  roemer_core::mesh::refinement_tree::Node.origin: [f64; 3]
 roemer-core: field  roemer_core::mesh::refinement_tree::Node.parent: usize
-roemer-core: field  roemer_core::mesh::refinement_tree::RefinedTree.levels: Vec<Vec<Node>>
+roemer-core: field  roemer_core::mesh::refinement_tree::RefinedTree.levels: Vec<Vec<Node<Z4cGrid>>>
 roemer-core: field  roemer_core::mesh::refinement_tree::RefinedTree.t: f64
+roemer-core: field  roemer_core::mesh::tree::Cube.h: f64
+roemer-core: field  roemer_core::mesh::tree::Cube.n: usize
+roemer-core: field  roemer_core::mesh::tree::Cube.origin: [f64; 3]
+roemer-core: field  roemer_core::mesh::tree::Node.grid: G
+roemer-core: field  roemer_core::mesh::tree::Node.origin: [f64; 3]
+roemer-core: field  roemer_core::mesh::tree::Node.parent: usize
+roemer-core: field  roemer_core::mesh::tree::RefinedTree.levels: Vec<Vec<Node<G>>>
+roemer-core: field  roemer_core::mesh::tree::RefinedTree.t: f64
 roemer-core: field  roemer_core::prelude::StressEnergy.rho: T
 roemer-core: field  roemer_core::prelude::StressEnergy.s: T
 roemer-core: field  roemer_core::prelude::StressEnergy.s_i: [T; 3]
@@ -476,6 +484,10 @@ roemer-core: field  roemer_core::spacetime::z4c::DampingLoad.dt: f64
 roemer-core: field  roemer_core::spacetime::z4c::DampingLoad.limit: DampingLimit
 roemer-core: field  roemer_core::spacetime::z4c::Gauge.lapse: Lapse
 roemer-core: field  roemer_core::spacetime::z4c::Gauge.shift: Shift
+roemer-core: field  roemer_core::spacetime::z4c::Z4cMatter.rho: T
+roemer-core: field  roemer_core::spacetime::z4c::Z4cMatter.s: T
+roemer-core: field  roemer_core::spacetime::z4c::Z4cMatter.s_i: [T; 3]
+roemer-core: field  roemer_core::spacetime::z4c::Z4cMatter.s_ij: [T; 6]
 roemer-core: field  roemer_core::spacetime::z4c::Z4cParams.damping: Damping
 roemer-core: field  roemer_core::spacetime::z4c::Z4cParams.dissipation_weight: DissipationWeight
 roemer-core: field  roemer_core::spacetime::z4c::Z4cParams.formulation: Formulation
@@ -654,9 +666,29 @@ roemer-core: fn     roemer_core::initial_data::xcts::XctsPoint::adm(self: &Self)
 roemer-core: fn     roemer_core::initial_data::xcts::XctsSolution::adm(self: &Self, standard_gauge: Option<InitialLapse>) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
 roemer-core: fn     roemer_core::initial_data::xcts::XctsSolution::at(self: &Self, xg: [f64; 3]) -> Option<XctsPoint>
 roemer-core: fn     roemer_core::initial_data::xcts::solve(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result<XctsSolution>
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::criterion_field(self: &Self, _criterion: RefineCriterion) -> Option<usize> {default}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::empty_box(self: &Self, n: usize, h: f64) -> Self {required}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::fields(self: &Self) -> usize {default}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::h(self: &Self) -> f64 {required}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::model(self: &Self) -> String {default}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::n(self: &Self) -> usize {required}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::raw(self: &Self) -> &[f64] {required}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::raw_mut(self: &mut Self) -> &mut [f64] {required}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::same_model(self: &Self, other: &Self) -> bool {default}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::set_origin(self: &mut Self, _origin: [f64; 3]) {default}
+roemer-core: fn     roemer_core::mesh::grid::BoxGrid::set_prescribed_boundary(self: &mut Self, on: bool) {required}
+roemer-core: fn     roemer_core::mesh::grid::Equations::edge(self: &Self, _grid: &mut G, _at: f64) {default}
+roemer-core: fn     roemer_core::mesh::grid::Equations::finish(self: &Self, _grid: &mut G) {default}
+roemer-core: fn     roemer_core::mesh::grid::Equations::rates(self: &Self, grid: &G) -> Vec<f64> {required}
 roemer-core: fn     roemer_core::mesh::join::JoinOrder::margin(self: Self) -> usize
 roemer-core: fn     roemer_core::mesh::join::JoinOrder::of(n: usize) -> Option<Self>
 roemer-core: fn     roemer_core::mesh::join::JoinOrder::points(self: Self) -> usize
+roemer-core: fn     roemer_core::mesh::nested::Refined::follow(self: &mut Self, from: usize, centre: [f64; 3])
+roemer-core: fn     roemer_core::mesh::nested::Refined::needs_follow(self: &Self, from: usize, centre: [f64; 3]) -> bool
+roemer-core: fn     roemer_core::mesh::nested::Refined::new(levels: Vec<G>) -> Self
+roemer-core: fn     roemer_core::mesh::nested::Refined::origin(self: &Self, l: usize) -> [f64; 3]
+roemer-core: fn     roemer_core::mesh::nested::Refined::step_with(self: &mut Self, dt: f64, equations: &impl Equations<G>)
+roemer-core: fn     roemer_core::mesh::nested::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool>
 roemer-core: fn     roemer_core::mesh::refinement::Refined::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
 roemer-core: fn     roemer_core::mesh::refinement::Refined::follow(self: &mut Self, from: usize, centre: [f64; 3])
 roemer-core: fn     roemer_core::mesh::refinement::Refined::needs_follow(self: &Self, from: usize, centre: [f64; 3]) -> bool
@@ -664,12 +696,11 @@ roemer-core: fn     roemer_core::mesh::refinement::Refined::new(levels: Vec<Z4cG
 roemer-core: fn     roemer_core::mesh::refinement::Refined::origin(self: &Self, l: usize) -> [f64; 3]
 roemer-core: fn     roemer_core::mesh::refinement::Refined::shift_at(self: &Self, x: [f64; 3]) -> [f64; 3]
 roemer-core: fn     roemer_core::mesh::refinement::Refined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
+roemer-core: fn     roemer_core::mesh::refinement::Refined::step_with(self: &mut Self, dt: f64, equations: &impl Equations<Z4cGrid>)
 roemer-core: fn     roemer_core::mesh::refinement::Refined::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
 roemer-core: fn     roemer_core::mesh::refinement::Refined::track_from(self: &Self, x: [f64; 3], start: [f64; 3], dt: f64) -> [f64; 3]
 roemer-core: fn     roemer_core::mesh::refinement::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool>
 roemer-core: fn     roemer_core::mesh::refinement::nested_cubes(n: usize, h0: f64, n_levels: usize) -> Vec<Z4cGrid>
-roemer-core: fn     roemer_core::mesh::refinement_tree::Cube::half_width(self: &Self) -> f64
-roemer-core: fn     roemer_core::mesh::refinement_tree::Cube::overlaps(self: &Self, other: &Cube) -> bool
 roemer-core: fn     roemer_core::mesh::refinement_tree::Node::contains(self: &Self, x: [f64; 3]) -> bool
 roemer-core: fn     roemer_core::mesh::refinement_tree::Node::half_width(self: &Self) -> f64
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
@@ -688,8 +719,24 @@ roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::regrid(self
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::set_join_order(self: &mut Self, join: JoinOrder) -> Result<()>
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::shift_at(self: &Self, x: [f64; 3]) -> Option<[f64; 3]>
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
+roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::step_with(self: &mut Self, dt: f64, equations: &impl Equations<Z4cGrid>)
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
 roemer-core: fn     roemer_core::mesh::refinement_tree::RefinedTree::track_from(self: &Self, x: [f64; 3], start: [f64; 3], dt: f64) -> Option<[f64; 3]>
+roemer-core: fn     roemer_core::mesh::tree::Cube::half_width(self: &Self) -> f64
+roemer-core: fn     roemer_core::mesh::tree::Cube::overlaps(self: &Self, other: &Cube) -> bool
+roemer-core: fn     roemer_core::mesh::tree::Node::contains(self: &Self, x: [f64; 3]) -> bool
+roemer-core: fn     roemer_core::mesh::tree::Node::half_width(self: &Self) -> f64
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::finest_at(self: &Self, x: [f64; 3]) -> (usize, usize)
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::join_order(self: &Self) -> JoinOrder
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::needs_follow(self: &Self, from: usize, punctures: &[[f64; 3]]) -> bool
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::needs_follow_to(self: &Self, from: usize, target: FollowTarget) -> bool
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::new(levels: Vec<Vec<(G, [f64; 3])>>) -> Result<Self>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::regrid(self: &mut Self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::set_join_order(self: &mut Self, join: JoinOrder) -> Result<()>
+roemer-core: fn     roemer_core::mesh::tree::RefinedTree::step_with(self: &mut Self, dt: f64, equations: &impl Equations<G>)
 roemer-core: fn     roemer_core::prelude::StressEnergy::vacuum() -> Self
 roemer-core: fn     roemer_core::run::FluidTreeSystem::budget(self: &Self) -> FluidBudget
 roemer-core: fn     roemer_core::run::FluidTreeSystem::on_gpu(self: &Self) -> bool
@@ -923,6 +970,7 @@ roemer-core: fn     roemer_core::spacetime::z4c::RicciGamma::parse(s: &str) -> O
 roemer-core: fn     roemer_core::spacetime::z4c::Shift::eta(self: &Self) -> Option<f64>
 roemer-core: fn     roemer_core::spacetime::z4c::Shift::gamma_driver(eta: f64) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Shift::name(self: &Self) -> &str
+roemer-core: fn     roemer_core::spacetime::z4c::Z4cMatter::vacuum() -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::eta_or_default(self: &Self) -> f64
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_damping(self: Self, kappa1: f64, kappa2: f64) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_damping_divided_by_lapse(self: Self, divide_by_lapse: bool) -> Self
@@ -969,6 +1017,7 @@ roemer-core: fn     roemer_core::spacetime::z4c_grid::Z4cGrid::raw_mut(self: &mu
 roemer-core: fn     roemer_core::spacetime::z4c_grid::Z4cGrid::set_radpower(self: &mut Self, power: Option<f64>)
 roemer-core: fn     roemer_core::spacetime::z4c_grid::Z4cGrid::step_rk4(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 roemer-core: fn     roemer_core::spacetime::z4c_grid::Z4cGrid::weyl_fields(self: &Self) -> Vec<f64>
+roemer-core: impl   BoxGrid for roemer_core::spacetime::z4c_grid::Z4cGrid
 roemer-core: impl   Clone for roemer_core::analysis::horizon::Horizon
 roemer-core: impl   Clone for roemer_core::analysis::horizon::HorizonSettings
 roemer-core: impl   Clone for roemer_core::analysis::horizon::HorizonSpin
@@ -1014,8 +1063,8 @@ roemer-core: impl   Clone for roemer_core::initial_data::two_punctures::Spectral
 roemer-core: impl   Clone for roemer_core::initial_data::xcts::XctsOptions
 roemer-core: impl   Clone for roemer_core::initial_data::xcts::XctsPoint
 roemer-core: impl   Clone for roemer_core::mesh::join::JoinOrder
-roemer-core: impl   Clone for roemer_core::mesh::refinement_tree::Cube
-roemer-core: impl   Clone for roemer_core::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Clone for roemer_core::mesh::tree::Cube
+roemer-core: impl   Clone for roemer_core::mesh::tree::FollowTarget
 roemer-core: impl   Clone for roemer_core::prelude::StressEnergy
 roemer-core: impl   Clone for roemer_core::run::GridView
 roemer-core: impl   Clone for roemer_core::run::Need
@@ -1110,8 +1159,8 @@ roemer-core: impl   Copy for roemer_core::initial_data::two_punctures::SpectralR
 roemer-core: impl   Copy for roemer_core::initial_data::xcts::XctsOptions
 roemer-core: impl   Copy for roemer_core::initial_data::xcts::XctsPoint
 roemer-core: impl   Copy for roemer_core::mesh::join::JoinOrder
-roemer-core: impl   Copy for roemer_core::mesh::refinement_tree::Cube
-roemer-core: impl   Copy for roemer_core::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Copy for roemer_core::mesh::tree::Cube
+roemer-core: impl   Copy for roemer_core::mesh::tree::FollowTarget
 roemer-core: impl   Copy for roemer_core::prelude::StressEnergy
 roemer-core: impl   Copy for roemer_core::run::GridView
 roemer-core: impl   Copy for roemer_core::run::Need
@@ -1193,8 +1242,8 @@ roemer-core: impl   Debug for roemer_core::initial_data::two_punctures::Spectral
 roemer-core: impl   Debug for roemer_core::initial_data::xcts::XctsOptions
 roemer-core: impl   Debug for roemer_core::initial_data::xcts::XctsPoint
 roemer-core: impl   Debug for roemer_core::mesh::join::JoinOrder
-roemer-core: impl   Debug for roemer_core::mesh::refinement_tree::Cube
-roemer-core: impl   Debug for roemer_core::mesh::refinement_tree::FollowTarget
+roemer-core: impl   Debug for roemer_core::mesh::tree::Cube
+roemer-core: impl   Debug for roemer_core::mesh::tree::FollowTarget
 roemer-core: impl   Debug for roemer_core::prelude::StressEnergy
 roemer-core: impl   Debug for roemer_core::run::Need
 roemer-core: impl   Debug for roemer_core::run::Restore
@@ -1365,7 +1414,7 @@ roemer-core: impl   PartialEq for roemer_core::initial_data::punctures::Puncture
 roemer-core: impl   PartialEq for roemer_core::initial_data::two_punctures::SpectralResolution
 roemer-core: impl   PartialEq for roemer_core::initial_data::xcts::XctsOptions
 roemer-core: impl   PartialEq for roemer_core::mesh::join::JoinOrder
-roemer-core: impl   PartialEq for roemer_core::mesh::refinement_tree::Cube
+roemer-core: impl   PartialEq for roemer_core::mesh::tree::Cube
 roemer-core: impl   PartialEq for roemer_core::run::Need
 roemer-core: impl   PartialEq for roemer_core::run::Restore
 roemer-core: impl   PartialEq for roemer_core::run::Shared
@@ -1439,9 +1488,12 @@ roemer-core: mod    roemer_core::initial_data::punctures
 roemer-core: mod    roemer_core::initial_data::two_punctures
 roemer-core: mod    roemer_core::initial_data::xcts
 roemer-core: mod    roemer_core::mesh
+roemer-core: mod    roemer_core::mesh::grid
 roemer-core: mod    roemer_core::mesh::join
+roemer-core: mod    roemer_core::mesh::nested
 roemer-core: mod    roemer_core::mesh::refinement
 roemer-core: mod    roemer_core::mesh::refinement_tree
+roemer-core: mod    roemer_core::mesh::tree
 roemer-core: mod    roemer_core::prelude
 roemer-core: mod    roemer_core::run
 roemer-core: mod    roemer_core::run::extension
@@ -1465,7 +1517,7 @@ roemer-core: open   enum roemer_core::hydro::fluid_scheme::Reconstruction
 roemer-core: open   enum roemer_core::hydro::fluid_scheme::Riemann
 roemer-core: open   enum roemer_core::initial_data::boson_star::Superposition
 roemer-core: open   enum roemer_core::initial_data::punctures::InitialLapse
-roemer-core: open   enum roemer_core::mesh::refinement_tree::FollowTarget
+roemer-core: open   enum roemer_core::mesh::tree::FollowTarget
 roemer-core: open   enum roemer_core::spacetime::z4c::DampingLimit
 roemer-core: open   enum roemer_core::spacetime::z4c::DissipationWeight
 roemer-core: open   enum roemer_core::spacetime::z4c::DriverCoefficient
@@ -1505,7 +1557,7 @@ roemer-core: open   struct roemer_core::initial_data::xcts::XctsGrid (6 fields)
 roemer-core: open   struct roemer_core::initial_data::xcts::XctsOptions (4 fields)
 roemer-core: open   struct roemer_core::initial_data::xcts::XctsPoint (6 fields)
 roemer-core: open   struct roemer_core::initial_data::xcts::XctsProblem (8 fields)
-roemer-core: open   struct roemer_core::mesh::refinement_tree::Cube (3 fields)
+roemer-core: open   struct roemer_core::mesh::tree::Cube (3 fields)
 roemer-core: open   struct roemer_core::prelude::StressEnergy (4 fields)
 roemer-core: open   struct roemer_core::run::runner::SharedTagger (1 fields)
 roemer-core: open   struct roemer_core::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
@@ -1557,10 +1609,10 @@ roemer-core: struct roemer_core::initial_data::xcts::XctsOptions
 roemer-core: struct roemer_core::initial_data::xcts::XctsPoint
 roemer-core: struct roemer_core::initial_data::xcts::XctsProblem
 roemer-core: struct roemer_core::initial_data::xcts::XctsSolution
-roemer-core: struct roemer_core::mesh::refinement::Refined
-roemer-core: struct roemer_core::mesh::refinement_tree::Cube
-roemer-core: struct roemer_core::mesh::refinement_tree::Node
-roemer-core: struct roemer_core::mesh::refinement_tree::RefinedTree
+roemer-core: struct roemer_core::mesh::nested::Refined
+roemer-core: struct roemer_core::mesh::tree::Cube
+roemer-core: struct roemer_core::mesh::tree::Node
+roemer-core: struct roemer_core::mesh::tree::RefinedTree
 roemer-core: struct roemer_core::prelude::StressEnergy
 roemer-core: struct roemer_core::run::FluidTreeSystem
 roemer-core: struct roemer_core::run::GridView #[non_exhaustive]
@@ -1618,6 +1670,8 @@ roemer-core: struct roemer_core::spacetime::z4c_grid::PeriodicConstraints
 roemer-core: struct roemer_core::spacetime::z4c_grid::Z4cGrid
 roemer-core: trait  roemer_core::error::ResultExt: 
 roemer-core: trait  roemer_core::initial_data::xcts::XctsMatter: Sync
+roemer-core: trait  roemer_core::mesh::grid::BoxGrid: Clone
+roemer-core: trait  roemer_core::mesh::grid::Equations: 
 roemer-core: trait  roemer_core::run::Observer: 
 roemer-core: trait  roemer_core::run::extension::Extension: Sync
 roemer-core: trait  roemer_core::run::registry::InitialData: Send + Sync
@@ -1634,6 +1688,9 @@ roemer-core: type   roemer_core::hydro::fluid3d::Prim5: [f64; 5]
 roemer-core: type   roemer_core::initial_data::xcts::RegularField: &dyn Fn([f64; 3]) -> Option<[f64; 5]> + Sync
 roemer-core: type   roemer_core::initial_data::xcts::ScalarFn: &dyn Fn([f64; 3]) -> f64 + Sync
 roemer-core: type   roemer_core::initial_data::xcts::TensorField: &dyn Fn([f64; 3]) -> [f64; 6] + Sync
+roemer-core: type   roemer_core::mesh::refinement::Refined: Refined<Z4cGrid>
+roemer-core: type   roemer_core::mesh::refinement_tree::Node: Node<Z4cGrid>
+roemer-core: type   roemer_core::mesh::refinement_tree::RefinedTree: RefinedTree<Z4cGrid>
 roemer-core: type   roemer_core::run::extension::Prepared: Box<dyn Any + Send>
 roemer-core: type   roemer_core::run::registry::InitialDataBuild: fn(&Table) -> Result<Box<dyn InitialData>>
 roemer-core: type   roemer_core::run::registry::MatterBuild: fn(&Table) -> Result<Arc<dyn Matter>>
@@ -1648,11 +1705,19 @@ roemer-core: use    roemer_core::analysis::psi4::weyl_eb = crate::spacetime::wey
 roemer-core: use    roemer_core::fields::complex_scalar::Potential = crate::spacetime::matter_rates::complex_scalar::Potential
 roemer-core: use    roemer_core::hydro::fluid_options::Coupling = crate::hydro::fluid_cells::Coupling
 roemer-core: use    roemer_core::hydro::fluid_options::Prolongation = crate::hydro::fluid_cells::Prolongation
-roemer-core: use    roemer_core::mesh::refinement_tree::PunctureTags = adaptive::PunctureTags
-roemer-core: use    roemer_core::mesh::refinement_tree::RefineCriterion = adaptive::RefineCriterion
-roemer-core: use    roemer_core::mesh::refinement_tree::RefinementTagger = adaptive::RefinementTagger
-roemer-core: use    roemer_core::mesh::refinement_tree::RegridReport = adaptive::RegridReport
-roemer-core: use    roemer_core::mesh::refinement_tree::RegridSettings = adaptive::RegridSettings
+roemer-core: use    roemer_core::mesh::refinement::nested_cubes = crate::spacetime::z4c_boxes::nested_cubes
+roemer-core: use    roemer_core::mesh::refinement_tree::Cube = crate::mesh::tree::Cube
+roemer-core: use    roemer_core::mesh::refinement_tree::FollowTarget = crate::mesh::tree::FollowTarget
+roemer-core: use    roemer_core::mesh::refinement_tree::PunctureTags = crate::mesh::tree::PunctureTags
+roemer-core: use    roemer_core::mesh::refinement_tree::RefineCriterion = crate::mesh::tree::RefineCriterion
+roemer-core: use    roemer_core::mesh::refinement_tree::RefinementTagger = crate::mesh::tree::RefinementTagger
+roemer-core: use    roemer_core::mesh::refinement_tree::RegridReport = crate::mesh::tree::RegridReport
+roemer-core: use    roemer_core::mesh::refinement_tree::RegridSettings = crate::mesh::tree::RegridSettings
+roemer-core: use    roemer_core::mesh::tree::PunctureTags = adaptive::PunctureTags
+roemer-core: use    roemer_core::mesh::tree::RefineCriterion = adaptive::RefineCriterion
+roemer-core: use    roemer_core::mesh::tree::RefinementTagger = adaptive::RefinementTagger
+roemer-core: use    roemer_core::mesh::tree::RegridReport = adaptive::RegridReport
+roemer-core: use    roemer_core::mesh::tree::RegridSettings = adaptive::RegridSettings
 roemer-core: use    roemer_core::prelude::BowenYork = crate::initial_data::punctures::BowenYork
 roemer-core: use    roemer_core::prelude::CheckpointConfig = crate::run::simulation::CheckpointConfig
 roemer-core: use    roemer_core::prelude::Eos = crate::hydro::eos::Eos
@@ -1758,8 +1823,8 @@ roemer-core: variant roemer_core::initial_data::punctures::InitialLapse::One
 roemer-core: variant roemer_core::initial_data::punctures::InitialLapse::PreCollapsed
 roemer-core: variant roemer_core::mesh::join::JoinOrder::Four
 roemer-core: variant roemer_core::mesh::join::JoinOrder::Six
-roemer-core: variant roemer_core::mesh::refinement_tree::FollowTarget::Point([f64; 3])
-roemer-core: variant roemer_core::mesh::refinement_tree::FollowTarget::Punctures(&[[f64; 3]])
+roemer-core: variant roemer_core::mesh::tree::FollowTarget::Point([f64; 3])
+roemer-core: variant roemer_core::mesh::tree::FollowTarget::Punctures(&[[f64; 3]])
 roemer-core: variant roemer_core::run::Need::All
 roemer-core: variant roemer_core::run::Need::Density
 roemer-core: variant roemer_core::run::Need::Level(usize)
@@ -1932,8 +1997,8 @@ roemer-gpu: foreign roemer_core::hydro::fluid3d::Prim5
 roemer-gpu: foreign roemer_core::hydro::fluid_budget::FluidBudget
 roemer-gpu: foreign roemer_core::hydro::fluid_tree::FluidTree
 roemer-gpu: foreign roemer_core::mesh::refinement::Refined
-roemer-gpu: foreign roemer_core::mesh::refinement_tree::FollowTarget
 roemer-gpu: foreign roemer_core::mesh::refinement_tree::RefinedTree
+roemer-gpu: foreign roemer_core::mesh::tree::FollowTarget
 roemer-gpu: foreign roemer_core::run::registry::Registry
 roemer-gpu: foreign roemer_core::run::runfile::RunFile
 roemer-gpu: foreign roemer_core::run::runner::RunOptions
