@@ -4,7 +4,7 @@
 //! [`Plan`] writes down what a step of the coarsest box does: which box computes what, at which stage, from which values, in which order.
 //! It is plain data and depends only on which box lies in which. [`Plan::check`] goes through it without any fields and refuses a list in
 //! which something is missing, comes twice, or is out of order or for the wrong time. `execute` carries it out on the processor for
-//! whatever implements `Boxes`: the vacuum systems of Z4c, CCZ4 and BSSN, those of the generalized harmonic code, and a universe. A star goes
+//! whatever implements `Boxes`: refinement boxes with any grid ([`super::grid`]; Z4c, CCZ4 and BSSN among them), those of the generalized harmonic code, and a universe. A star goes
 //! through its list in [`crate::hydro::fluid_tree`] and [`crate::hydro::fluid3d`]. A card goes through the same lists with its own kernels
 //! (`step.rs` and `fluid_tree.rs` of `roemer-gpu`).
 //!
@@ -406,8 +406,8 @@ fn combine(values: &mut [f64], m: &mut Memory, stage: usize, dt: f64) {
     }
 }
 
-mod z4c;
-pub(crate) use z4c::{Z4cBox, Z4cBoxes};
+mod boxes;
+pub(crate) use boxes::{step_one, GridBox, GridBoxes};
 
 #[cfg(test)]
 mod tests;

@@ -12,7 +12,7 @@ use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
 use super::grid::{GhBoundary, GhGrid, BAND};
 use crate::mesh::place::{self, nearest, Cells};
-use crate::mesh::refinement::{MARGIN, RESTRICT_MARGIN};
+use crate::mesh::nested::{MARGIN, RESTRICT_MARGIN};
 use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
 use crate::analysis::sphere::interpolate;
 

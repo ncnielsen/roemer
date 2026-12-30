@@ -1,0 +1,466 @@
+//! Fixed mesh refinement: nested boxes, each with half the spacing of its parent.
+//!
+//! Levels are concentric cubic grids centred on the origin; level l has spacing h₀/2^l and an
+//! odd point count, so every second point of a fine level coincides with a point of its parent.
+//! Level 0 has the outer boundary; every finer level's boundary band is
+//! *prescribed*: filled from its parent by 4th-order Lagrange interpolation in space and
+//! quadratic interpolation in time (parent states at t − Δt, t, t + Δt; linear on the first
+//! step). Time stepping is Berger–Oliger with RK4 (one list of operations, `mesh/step.rs`): a level takes two steps per parent step, its
+//! band refilled at every Runge–Kutta stage. After a parent step, the parent points covered by
+//! the child's interior (away from the interface) take the child's values (restriction by
+//! injection).
+//!
+//! The levels hold any grid that has [`BoxGrid`]. With the grid of the spacetime they are [`crate::mesh::refinement::Refined`].
+//!
+//! The time interpolation
+//! of the band to Runge–Kutta stage times is second order in time at the interface.
+
+use crate::analysis::sphere::interpolate;
+use crate::mesh::grid::{BoxGrid, Equations, BAND};
+use crate::mesh::join::JoinOrder;
+use crate::mesh::place::{self, nearest, Cells};
+use crate::mesh::step::{execute, GridBox, GridBoxes, Plan};
+
+/// Points of a fine level's interior next to the interface that are not restricted to the parent.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub const RESTRICT_MARGIN: usize = 6;
+
+/// The cells of the parent between the faces of a box joined with 4 points per axis and its parent's.
+pub(crate) const MARGIN: usize = 4;
+
+/// A hierarchy of nested levels; level 0 is the coarsest.
+pub struct Refined<G> {
+    pub levels: Vec<G>,
+    /// For each level l ≥ 1: its parent's state at the previous parent time (for the quadratic
+    /// time interpolation), if a step has been taken.
+    older: Vec<Option<Vec<f64>>>,
+    /// Global position of each level's centre (its grid's coordinates are local, centred on it).
+    /// Zero for concentric levels; moved in whole parent cells by [`Refined::shift_level`].
+    origins: Vec<[f64; 3]>,
+    /// The same in whole cells ([`place::Cells`]): what is decided is decided with these. The two change together.
+    cells: Vec<Cells>,
+    pub t: f64,
+    /// What the last step did, in order ([`Refined::step_with`]).
+    plan: Option<Plan>,
+}
+
+impl<G: BoxGrid> Refined<G> {
+    /// Nest `levels` (coarsest first). Each must have an odd n, half the
+    /// spacing of the previous, and lie inside it with room for the interpolation stencils.
+    pub fn new(mut levels: Vec<G>) -> Self {
+        assert!(!levels.is_empty());
+        for l in 1..levels.len() {
+            let (p, c) = (&levels[l - 1], &levels[l]);
+            // even child indices must fall on parent points: (n_child − 1)/2 even
+            assert!(c.n() % 4 == 1 && p.n() % 2 == 1, "a refined level needs n ≡ 1 (mod 4), its parent an odd n");
+            assert!((c.h() * 2.0 - p.h()).abs() < 1e-12 * p.h(), "level {l} must have half its parent's spacing");
+            let (hc, hp) = ((c.n() - 1) as f64 / 2.0 * c.h(), (p.n() - 1) as f64 / 2.0 * p.h());
+            assert!(place::fits(c.n(), [0; 3], p.n(), MARGIN), "level {l} (half-width {hc}) must lie inside its parent (half-width {hp}) with a margin");
+        }
+        for g in levels.iter_mut().skip(1) {
+            g.set_prescribed_boundary(true);
+        }
+        let older = vec![None; levels.len()];
+        let origins = vec![[0.0; 3]; levels.len()];
+        let cells = vec![[0; 3]; levels.len()];
+        Self { levels, older, origins, cells, t: 0.0, plan: None }
+    }
+
+    /// As [`Refined::new`], with every level centred on `centre` (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn new_centred(levels: Vec<G>, centre: [f64; 3]) -> Self {
+        let mut r = Self::new(levels);
+        r.origins = vec![centre; r.levels.len()];
+        r.tell_origins();
+        r
+    }
+
+    /// The grids' own copy of their places ([`BoxGrid::set_origin`]).
+    fn tell_origins(&mut self) {
+        self.levels.iter_mut().zip(&self.origins).for_each(|(g, o)| g.set_origin(*o));
+    }
+
+    /// Everything besides the grids' fields that a checkpoint must keep: the time, the levels'
+    /// origins and each level's parent history (for time interpolation).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn checkpoint_state(&self) -> (f64, Vec<[f64; 3]>, Vec<Option<Vec<f64>>>) {
+        (self.t, self.origins.clone(), self.older.clone())
+    }
+
+    /// Restore what [`Refined::checkpoint_state`] returned (the grids' fields are restored
+    /// separately through `levels[l].raw_mut()`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn restore_state(&mut self, t: f64, origins: Vec<[f64; 3]>, older: Vec<Option<Vec<f64>>>) {
+        assert_eq!(origins.len(), self.levels.len());
+        assert_eq!(older.len(), self.levels.len());
+        self.t = t;
+        self.cells = vec![[0; 3]; origins.len()];
+        for l in 1..origins.len() {
+            let place = place::read(origins[l], origins[l - 1], self.cells[l - 1], self.levels[l - 1].h());
+            self.cells[l] = place.unwrap_or_else(|| panic!("level {l} at {:?} is not centred on a point of its parent", origins[l]));
+        }
+        self.origins = origins;
+        self.older = older;
+        self.tell_origins();
+    }
+
+    /// Global position of level `l`'s centre.
+    pub fn origin(&self, l: usize) -> [f64; 3] {
+        self.origins[l]
+    }
+
+    /// Offset of level `l`'s centre from its parent's, in the parent's local coordinates.
+    fn offset(&self, l: usize) -> [f64; 3] {
+        let (c, p) = (self.origins[l], self.origins[l - 1]);
+        [c[0] - p[0], c[1] - p[1], c[2] - p[2]]
+    }
+
+    /// Whether level `l` lies inside its parent with the margin the interpolation stencils need, the levels at `places`.
+    fn fits(&self, l: usize, places: &[Cells]) -> bool {
+        place::fits(self.levels[l].n(), place::offset(places[l], places[l - 1]), self.levels[l - 1].n(), MARGIN)
+    }
+
+    /// Fill level `l`'s boundary band from its parent at time fraction `s` ∈ [0, 1] of the
+    /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`; in space of order `join`.
+    pub(crate) fn fill_band(child: &mut G, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64, join: JoinOrder) {
+        let (n, h, st) = (child.n(), child.h(), child.fields());
+        let band = BAND;
+        // weights at s for nodes −1, 0, 1 (in units of the parent step): quadratic or linear
+        let (w_older, w_old, w_new) = match older {
+            Some(_) => (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)),
+            None => (0.0, 1.0 - s, s),
+        };
+        let coord = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * h;
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let edge = ix < band || iy < band || iz < band || ix >= n - band || iy >= n - band || iz >= n - band;
+                    if !edge {
+                        continue;
+                    }
+                    // the parent's local coordinates of this child point
+                    let x = [coord(ix) + offset[0], coord(iy) + offset[1], coord(iz) + offset[2]];
+                    let b = ((ix * n + iy) * n + iz) * st;
+                    for f in 0..st {
+                        let at = |state: &[f64]| join.interpolate(state, parent_n, parent_h, st, f, x).expect("refined level must lie inside its parent");
+                        let mut v = w_old * at(old) + w_new * at(new);
+                        if let Some(o) = older {
+                            v += w_older * at(o);
+                        }
+                        child.raw_mut()[b + f] = v;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Copy the child's values to the coincident parent points inside the child's interior; `d`: its [`place::offset`].
+    pub(crate) fn restrict(parent: &mut G, child: &G, d: Cells) {
+        let (nc, np) = (child.n(), parent.n());
+        let st = child.fields();
+        // parent index of child index 0 (child index even), per axis
+        let off: [usize; 3] = place::first_point(np, nc, d).map(|v| v as usize);
+        let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+        for cx in (lo..nc - lo).step_by(2) {
+            for cy in (lo..nc - lo).step_by(2) {
+                for cz in (lo..nc - lo).step_by(2) {
+                    let (px, py, pz) = (off[0] + cx / 2, off[1] + cy / 2, off[2] + cz / 2);
+                    let (bc, bp) = (((cx * nc + cy) * nc + cz) * st, ((px * np + py) * np + pz) * st);
+                    let vals: Vec<f64> = child.raw()[bc..bc + st].to_vec();
+                    parent.raw_mut()[bp..bp + st].copy_from_slice(&vals);
+                }
+            }
+        }
+    }
+
+    /// One step of the coarsest level by `dt` with `equations` (finer levels take 2^l steps).
+    pub fn step_with(&mut self, dt: f64, equations: &impl Equations<G>) {
+        self.tell_origins(); // (the grids are public)
+        let parts = self.levels.iter_mut().zip(self.origins.iter().zip(&self.cells)).zip(&mut self.older);
+        let levels = parts.map(|((grid, (origin, cells)), older)| vec![GridBox { grid, origin: *origin, cells: *cells, parent: 0, older }]).collect();
+        let mut boxes = GridBoxes { levels, join: JoinOrder::Four, equations };
+        execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
+        self.t += dt;
+    }
+
+    /// Move level `l` ≥ 1 by `cells` of its parent's spacing (so its points stay on the parent's
+    /// grid). Call between steps. Points still covered keep their values; the newly covered region
+    /// is filled from the parent. The time history of the level's own child is reset (its next
+    /// step interpolates linearly in time). Finer levels are not moved: use [`Refined::follow`].
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn shift_level(&mut self, l: usize, cells: [i64; 3]) {
+        assert!(l >= 1, "the coarsest level does not move");
+        let hp = self.levels[l - 1].h();
+        self.cells[l] = place::moved(self.cells[l], cells);
+        assert!(self.fits(l, &self.cells), "level {l} would leave its parent");
+        let old = self.levels[l].raw().to_vec();
+        let (n, st) = (self.levels[l].n(), self.levels[l].fields());
+        // fill everything from the parent first, then copy the still-covered points
+        let parent = self.levels[l - 1].raw().to_vec();
+        let (pn, ph) = (self.levels[l - 1].n(), hp);
+        for a in 0..3 {
+            self.origins[l][a] += cells[a] as f64 * hp;
+        }
+        let offset = self.offset(l);
+        let g = &mut self.levels[l];
+        g.set_origin(self.origins[l]);
+        let hc = g.h();
+        let coord = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * hc;
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let b = ((ix * n + iy) * n + iz) * st;
+                    let src = [ix as i64 + 2 * cells[0], iy as i64 + 2 * cells[1], iz as i64 + 2 * cells[2]];
+                    if src.iter().all(|&v| v >= 0 && (v as usize) < n) {
+                        let sb = ((src[0] as usize * n + src[1] as usize) * n + src[2] as usize) * st;
+                        g.raw_mut()[b..b + st].copy_from_slice(&old[sb..sb + st]);
+                    } else {
+                        let x = [coord(ix) + offset[0], coord(iy) + offset[1], coord(iz) + offset[2]];
+                        for f in 0..st {
+                            g.raw_mut()[b + f] = interpolate(&parent, pn, ph, st, f, x).expect("inside the parent");
+                        }
+                    }
+                }
+            }
+        }
+        if l + 1 < self.levels.len() {
+            self.older[l + 1] = None;
+            assert!(self.fits(l + 1, &self.cells), "level {} would leave level {l}: move it too (follow)", l + 1);
+        }
+    }
+
+    /// Move levels `from`..finest toward `centre` (global coordinates), each by whole cells of
+    /// its parent, coarsest first, whenever it is at least one parent cell away.
+    pub fn follow(&mut self, from: usize, centre: [f64; 3]) {
+        for l in from.max(1)..self.levels.len() {
+            let hp = self.levels[l - 1].h();
+            let cells = nearest(self.origins[l], centre, hp);
+            if cells != [0; 3] {
+                // the next finer level is moved in the next iteration
+                self.shift_level_unchecked_children(l, cells);
+            }
+        }
+    }
+
+    /// Whether [`Refined::follow`] toward `centre` would move any level from `from` on.
+    pub fn needs_follow(&self, from: usize, centre: [f64; 3]) -> bool {
+        (from.max(1)..self.levels.len()).any(|l| {
+            let hp = self.levels[l - 1].h();
+            nearest(self.origins[l], centre, hp) != [0; 3]
+        })
+    }
+
+    /// As [`Refined::follow`], but first checks that every moved level stays inside its (possibly
+    /// moved) parent; returns whether anything moved, or an error and leaves everything in place.
+    pub fn try_follow(&mut self, from: usize, centre: [f64; 3]) -> crate::Result<bool> {
+        self.try_follow_s(from, centre).map_err(crate::Error::numerics)
+    }
+
+    fn try_follow_s(&mut self, from: usize, centre: [f64; 3]) -> Result<bool, String> {
+        let mut places = self.cells.clone();
+        let mut moved = false;
+        for l in from.max(1)..self.levels.len() {
+            let hp = self.levels[l - 1].h();
+            let cells = nearest(self.origins[l], centre, hp);
+            moved |= cells != [0; 3];
+            places[l] = place::moved(places[l], cells);
+            if !self.fits(l, &places) {
+                return Err(format!("level {l} would leave level {} following {centre:?}: enlarge the coarser levels or follow from a finer one", l - 1));
+            }
+        }
+        if moved {
+            self.follow(from, centre);
+        }
+        Ok(moved)
+    }
+
+    /// As [`Refined::shift_level`], without the check that the next finer level still fits
+    /// (used by `follow`, which moves that one next).
+    fn shift_level_unchecked_children(&mut self, l: usize, cells: [i64; 3]) {
+        let n_levels = self.levels.len();
+        // temporarily treat this as the finest level for the containment check
+        let finer: Vec<G> = self.levels.drain(l + 1..).collect();
+        let finer_origins: Vec<[f64; 3]> = self.origins.drain(l + 1..).collect();
+        let finer_cells: Vec<Cells> = self.cells.drain(l + 1..).collect();
+        let finer_older: Vec<Option<Vec<f64>>> = self.older.drain(l + 1..).collect();
+        self.shift_level(l, cells);
+        self.levels.extend(finer);
+        self.origins.extend(finer_origins);
+        self.cells.extend(finer_cells);
+        self.older.extend(finer_older);
+        if l + 1 < n_levels {
+            self.older[l + 1] = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::refinement::{nested_cubes, Refined};
+    use crate::spacetime::z4c::{Z4cParams, Z_ALPHA, Z_CHI};
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+    fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.02 * (-r2).exp(), [0.0; 3])
+    }
+
+    /// The band of a child filled from its parent reproduces cubic data exactly, and
+    /// restriction copies the child's values to the coincident parent points.
+    #[test]
+    fn prolongation_is_exact_for_cubics_and_restriction_injects() {
+        let cubic = |x: [f64; 3]| 1.0 + 0.1 * x[0] - 0.02 * x[1] * x[1] + 0.003 * x[0] * x[1] * x[2] + 0.001 * x[2] * x[2] * x[2];
+        let adm = move |x: [f64; 3]| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], cubic(x), [0.0; 3]);
+        let mut levels = nested_cubes(21, 0.4, 2);
+        levels[0].fill_from_adm(adm);
+        let parent = levels[0].raw().to_vec();
+        let mut r = Refined::new(levels);
+        let (pn, ph) = (r.levels[0].n(), r.levels[0].h());
+        Refined::fill_band(&mut r.levels[1], pn, ph, [0.0; 3], &parent, &parent, None, 0.0, JoinOrder::Four);
+        let c = &r.levels[1];
+        let n = c.n();
+        let mut err = 0.0f64;
+        for (ix, iy, iz) in [(0, 0, 0), (1, 5, 2), (n - 1, 7, n - 2), (10, n - 3, 0)] {
+            err = err.max((c.get(ix, iy, iz, Z_ALPHA) - cubic(c.point(ix, iy, iz))).abs());
+        }
+        assert!(err < 1e-13, "prolongation error {err}");
+        // restriction: perturb the child interior, restrict, check a coincident parent point
+        let mut child = r.levels[1].clone();
+        let mid = (n - 1) / 2;
+        let b = child.index(mid, mid, mid);
+        child.raw_mut()[b + Z_CHI] = 0.5;
+        Refined::restrict(&mut r.levels[0], &child, [0; 3]);
+        let pm = (r.levels[0].n() - 1) / 2;
+        assert_eq!(r.levels[0].get(pm, pm, pm, Z_CHI), 0.5);
+    }
+
+    /// Moving a level over cubic data reproduces the data exactly (copied points, and the
+    /// newly covered points filled from the parent); `follow` keeps the levels nested and centred
+    /// near the target; `track` moves a point by −β dt.
+    #[test]
+    fn shifted_levels_stay_exact_and_nested() {
+        let cubic = |x: [f64; 3]| 1.0 + 0.1 * x[0] - 0.02 * x[1] * x[1] + 0.003 * x[0] * x[1] * x[2] + 0.001 * x[2] * x[2] * x[2];
+        let adm = move |x: [f64; 3]| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], cubic(x), [0.3, -0.1, 0.0]);
+        let mut r = Refined::new(nested_cubes(21, 0.4, 3));
+        r.fill_from_adm(adm);
+        r.shift_level_unchecked_children(1, [1, -1, 0]);
+        r.shift_level(2, [1, -1, 0]);
+        let check = |r: &Refined, l: usize| {
+            let g = &r.levels[l];
+            let o = r.origin(l);
+            let mut err = 0.0f64;
+            for ix in 0..g.n() {
+                for iy in (0..g.n()).step_by(3) {
+                    for iz in (0..g.n()).step_by(5) {
+                        let p = g.point(ix, iy, iz);
+                        err = err.max((g.get(ix, iy, iz, Z_ALPHA) - cubic([p[0] + o[0], p[1] + o[1], p[2] + o[2]])).abs());
+                    }
+                }
+            }
+            err
+        };
+        assert!(check(&r, 1) < 1e-13 && check(&r, 2) < 1e-13, "errors {} {}", check(&r, 1), check(&r, 2));
+        assert_eq!(r.origin(1), [0.4, -0.4, 0.0]);
+        // follow a target: every level ends within half a parent cell of it, and stays nested
+        r.follow(1, [-0.5, 0.3, 0.2]);
+        for l in 1..3 {
+            let (o, hp) = (r.origin(l), r.levels[l - 1].h());
+            assert!((0..3).all(|a| (o[a] - [-0.5, 0.3, 0.2][a]).abs() <= 0.5 * hp + 1e-12), "level {l} at {o:?}");
+            assert!(r.fits(l, &r.cells));
+        }
+        assert!(check(&r, 2) < 1e-13);
+        // the shift is uniform (0.3, -0.1, 0): track moves by −β dt
+        let x = r.track([0.1, 0.0, 0.0], 0.5);
+        assert!((x[0] - (0.1 - 0.15)).abs() < 1e-13 && (x[1] - 0.05).abs() < 1e-13);
+        // (with a shift that was twice as large at the step's start: the mean)
+        let y = r.track_from([0.1, 0.0, 0.0], [0.6, -0.2, 0.0], 0.5);
+        assert!((y[0] - (0.1 - 0.225)).abs() < 1e-13 && (y[1] - 0.075).abs() < 1e-13);
+    }
+
+    /// The same pulse while the fine box moves by one parent cell halfway through: it still
+    /// agrees with a uniform fine grid, and the difference converges.
+    #[test]
+    #[ignore = "a few minutes; run with --ignored"]
+    fn moving_box_converges() {
+        let params = Z4cParams::default();
+        // a fine box of half-width 1.5 inside a coarse one of half-width 4, moved by 0.5 in x
+        let run = |n: usize, h0: f64| {
+            let nf = (3.0 / (0.5 * h0)).round() as usize + 1;
+            let levels = vec![Z4cGrid::new(n, h0, Z4cBoundary::Sommerfeld), Z4cGrid::new(nf, 0.5 * h0, Z4cBoundary::Sommerfeld)];
+            let mut r = Refined::new(levels);
+            r.fill_from_adm(pulse);
+            let mut u = Z4cGrid::new(2 * n - 1, h0 / 2.0, Z4cBoundary::Sommerfeld);
+            u.fill_from_adm(pulse);
+            let dt = 0.25 * h0;
+            let steps = (2.0 / dt).round() as usize;
+            for s in 0..steps {
+                if s == steps / 2 {
+                    r.shift_level(1, [(0.5 / h0).round() as i64, 0, 0]);
+                }
+                r.step(dt, &params, 0.1);
+                for _ in 0..2 {
+                    u.step_rk4(0.5 * dt, &params, 0.1);
+                }
+            }
+            let f = &r.levels[1];
+            let nf = f.n();
+            // the fine level is centred at x = h0 now: index offset in the uniform grid
+            let off = (u.n() - nf) / 2;
+            let shift = (r.origin(1)[0] / f.h()).round() as usize;
+            let mut d = 0.0f64;
+            for i in 3..nf - 3 {
+                for j in 3..nf - 3 {
+                    for k in 3..nf - 3 {
+                        d = d.max((f.get(i, j, k, Z_ALPHA) - u.get(i + off + shift, j + off, k + off, Z_ALPHA)).abs());
+                    }
+                }
+            }
+            d
+        };
+        let (d1, d2) = (run(17, 0.5), run(33, 0.25));
+        println!("moving box vs uniform: max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
+        // measured 5.94 (19 Dec 2026), pre-asymptotic at n = 17/33; the scheme's order at the interface is between 2 (time)
+        // and 4 (space), and the difference to a uniform grid cancels shared error: assert 3 (D30), not 2
+        assert!((d1 / d2).log2() > 3.0 && d2 < 1e-4, "{d1:e} → {d2:e}");
+    }
+
+    /// A lapse pulse crossing the refinement interface: the fine level agrees with a uniform
+    /// grid of the fine spacing, and the difference converges as both are refined.
+    #[test]
+    fn pulse_through_the_interface_converges() {
+        let params = Z4cParams::default();
+        let run = |n: usize, h0: f64| {
+            let mut r = Refined::new(nested_cubes(n, h0, 2));
+            r.fill_from_adm(pulse);
+            let mut u = Z4cGrid::new(2 * n - 1, h0 / 2.0, Z4cBoundary::Sommerfeld);
+            u.fill_from_adm(pulse);
+            let dt = 0.25 * h0;
+            let steps = (2.0 / dt).round() as usize;
+            for _ in 0..steps {
+                r.step(dt, &params, 0.1);
+                for _ in 0..2 {
+                    u.step_rk4(0.5 * dt, &params, 0.1);
+                }
+            }
+            // compare the fine level with the uniform grid on the fine level's points
+            let f = &r.levels[1];
+            let nf = f.n();
+            let off = (u.n() - nf) / 2;
+            let mut d = 0.0f64;
+            for i in 3..nf - 3 {
+                for j in 3..nf - 3 {
+                    for k in 3..nf - 3 {
+                        d = d.max((f.get(i, j, k, Z_ALPHA) - u.get(i + off, j + off, k + off, Z_ALPHA)).abs());
+                    }
+                }
+            }
+            d
+        };
+        let (d1, d2) = (run(17, 0.5), run(33, 0.25));
+        println!("refined vs uniform (lapse pulse 0.02, t = 2): max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
+        // measured 4.60 (19 Dec 2026); 4th order in space, 2nd in time at the interface, and the difference to a uniform
+        // grid cancels shared error: assert 3 (D30), not 2
+        assert!((d1 / d2).log2() > 3.0 && d2 < 1e-4, "{d1:e} → {d2:e}");
+    }
+}

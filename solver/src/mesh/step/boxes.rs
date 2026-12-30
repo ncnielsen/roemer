@@ -1,36 +1,40 @@
-//! The boxes of Z4c, CCZ4 and BSSN (with any matter that lives in the same grid) for [`super::execute`].
+//! Refinement boxes that hold any [`BoxGrid`], for [`super::execute`].
 
-use super::{BoxId, Boxes, Interval};
+use super::{execute, BoxId, Boxes, Interval, Plan};
+use crate::mesh::grid::{BoxGrid, Equations};
 use crate::mesh::join::JoinOrder;
+use crate::mesh::nested::Refined;
 use crate::mesh::place::{offset, Cells};
-use crate::mesh::refinement::Refined;
-use crate::spacetime::z4c::Z4cParams;
-use crate::spacetime::z4c_grid::Z4cGrid;
 
 /// One box: its grid, its centre (also in whole cells), and where its parent's earlier values are kept.
-pub(crate) struct Z4cBox<'a> {
-    pub grid: &'a mut Z4cGrid,
+pub(crate) struct GridBox<'a, G> {
+    pub grid: &'a mut G,
     pub origin: [f64; 3],
     pub cells: Cells,
     pub parent: usize,
     pub older: &'a mut Option<Vec<f64>>,
 }
 
-/// The boxes of every level, with what the equations need.
-pub(crate) struct Z4cBoxes<'a> {
-    pub levels: Vec<Vec<Z4cBox<'a>>>,
+/// The boxes of every level, with the equations.
+pub(crate) struct GridBoxes<'a, G, E> {
+    pub levels: Vec<Vec<GridBox<'a, G>>>,
     pub join: JoinOrder,
-    pub params: &'a Z4cParams,
-    pub eps_ko: f64,
+    pub equations: &'a E,
 }
 
-impl<'a> Z4cBoxes<'a> {
+/// One step of a grid that has no finer boxes.
+pub(crate) fn step_one<G: BoxGrid>(grid: &mut G, dt: f64, equations: &impl Equations<G>) {
+    let one = GridBox { grid, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
+    execute(Plan::one_box(), dt, &mut GridBoxes { levels: vec![vec![one]], join: JoinOrder::Four, equations });
+}
+
+impl<'a, G, E> GridBoxes<'a, G, E> {
     pub fn parents(&self) -> Vec<Vec<usize>> {
         self.levels.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect()
     }
 
     /// The box, its parent, and the offset of its centre from the parent's.
-    fn with_parent(&mut self, b: BoxId) -> (&mut Z4cBox<'a>, &mut Z4cGrid, [f64; 3]) {
+    fn with_parent(&mut self, b: BoxId) -> (&mut GridBox<'a, G>, &mut G, [f64; 3]) {
         let (up, down) = self.levels.split_at_mut(b.level);
         let child = &mut down[0][b.index];
         let parent = &mut up[b.level - 1][child.parent];
@@ -39,15 +43,18 @@ impl<'a> Z4cBoxes<'a> {
     }
 }
 
-impl Boxes for Z4cBoxes<'_> {
+impl<G: BoxGrid, E: Equations<G>> Boxes for GridBoxes<'_, G, E> {
     fn values(&mut self, b: BoxId) -> &mut [f64] {
         self.levels[b.level][b.index].grid.raw_mut()
     }
     fn rates(&self, b: BoxId) -> Vec<f64> {
-        self.levels[b.level][b.index].grid.rhs(self.params, self.eps_ko)
+        self.equations.rates(self.levels[b.level][b.index].grid)
+    }
+    fn edge(&mut self, at: f64) {
+        self.equations.edge(self.levels[0][0].grid, at);
     }
     fn finish(&mut self, b: BoxId) {
-        self.levels[b.level][b.index].grid.end_step(self.params);
+        self.equations.finish(self.levels[b.level][b.index].grid);
     }
     fn band(&mut self, b: BoxId, values: Interval, at: f64) {
         let join = self.join;

@@ -39,13 +39,14 @@
 #![allow(clippy::needless_range_loop)] // index loops over axes and levels read as the formulas do
 
 use super::{Node, RefinedTree};
-use crate::spacetime::z4c::{Z_ALPHA, Z_CHI};
+use crate::mesh::grid::BoxGrid;
 
 /// What [`RefinedTree::plan_regrid`] returns: per level from `from` on, the cubes in the parent's lattice with
 /// their parent's index; and how many boxes were clipped.
 pub type RegridPlan = (Vec<Vec<(Cube, usize)>>, usize);
 
-/// The error indicator.
+/// The error indicator. Which field of a grid it looks at says [`BoxGrid::criterion_field`]; a grid without that field is refused by
+/// [`RefinedTree::regrid`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefineCriterion {
     /// None: only the taggers' tags.
@@ -73,14 +74,9 @@ impl RefineCriterion {
         })
     }
 
-    fn field(self) -> Option<(usize, bool)> {
-        match self {
-            Self::None => None,
-            Self::ChiGradient => Some((Z_CHI, false)),
-            Self::LapseGradient => Some((Z_ALPHA, false)),
-            Self::ChiSecond => Some((Z_CHI, true)),
-            Self::LapseSecond => Some((Z_ALPHA, true)),
-        }
+    /// Whether it looks at second differences, not at first ones.
+    fn second(self) -> bool {
+        matches!(self, Self::ChiSecond | Self::LapseSecond)
     }
 }
 
@@ -352,20 +348,20 @@ pub struct RegridReport {
     pub clipped: usize,
 }
 
-impl RefinedTree {
+impl<G: BoxGrid> RefinedTree<G> {
     /// Spacing of level `l`.
     fn spacing(&self, l: usize) -> f64 {
         self.levels[l][0].grid.h()
     }
 
     /// `node`'s centre as an index of its level's lattice (the points c₀ + I·h_l, c₀ the coarsest centre).
-    fn centre_index(&self, node: &Node) -> [i64; 3] {
+    fn centre_index(&self, node: &Node<G>) -> [i64; 3] {
         // (whole cells of the level above, each two of this one's)
         node.cells.map(|c| 2 * c)
     }
 
     /// `node` as a cube of the lattice of the level above.
-    fn cube_of(&self, node: &Node) -> Cube {
+    fn cube_of(&self, node: &Node<G>) -> Cube {
         Cube { c: node.cells, k: ((node.grid.n() - 1) / 4) as i64 }
     }
 
@@ -375,12 +371,12 @@ impl RefinedTree {
     pub fn tags(&self, l: usize, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Vec<[i64; 3]> {
         use rayon::prelude::*;
         let c0 = self.levels[0][0].origin;
-        let field = s.criterion.field();
+        let field = self.levels[0][0].grid.criterion_field(s.criterion).map(|f| (f, s.criterion.second()));
         let mut out = Vec::new();
         for node in &self.levels[l - 1] {
             let g = &node.grid;
             let (n, h) = (g.n(), g.h());
-            let st = g.raw().len() / n.pow(3);
+            let st = g.fields();
             let ci = self.centre_index(node);
             let half = ((n - 1) / 2) as i64;
             let raw = g.raw();
@@ -427,6 +423,9 @@ impl RefinedTree {
         let n_levels = self.levels.len();
         if s.from < 1 || s.from >= n_levels {
             return Err(format!("regrid: from = {} needs 1 ≤ from < levels ({n_levels})", s.from));
+        }
+        if s.criterion != RefineCriterion::None && self.levels[0][0].grid.criterion_field(s.criterion).is_none() {
+            return Err(format!("regrid: the boxes ({}) have no field for the criterion {:?}: use none, and a tagger", self.levels[0][0].grid.model(), s.criterion));
         }
         // between a box and its parent's faces, as `fits`
         let margin = self.join.margin() as i64;
@@ -512,7 +511,7 @@ impl RefinedTree {
         let (c0, join) = (self.levels[0][0].origin, self.join);
         for l in s.from..n_levels {
             let (h, hp) = (self.spacing(l), self.spacing(l - 1));
-            let mut nodes: Vec<Node> = Vec::new();
+            let mut nodes: Vec<Node<G>> = Vec::new();
             for &(n, ci, parent) in &new[l - s.from] {
                 // the parent: already rebuilt, or fixed
                 let pnode = &self.levels[l - 1][parent];
@@ -527,12 +526,12 @@ impl RefinedTree {
                 }
                 let mut g = pnode.grid.empty_box(n, h);
                 g.set_prescribed_boundary(true);
-                let st = g.raw().len() / n.pow(3);
+                let st = g.fields();
                 let half = ((n - 1) / 2) as i64;
                 let (pn, praw) = (pnode.grid.n(), pnode.grid.raw());
                 // the parent's centre in this level's lattice
                 let pc: [i64; 3] = pci.map(|v| 2 * v);
-                let olds: Vec<(&Node, [i64; 3], i64)> = self.levels[l].iter().zip(&old[l]).map(|(nd, o)| (nd, o.1, ((o.0 - 1) / 2) as i64)).collect();
+                let olds: Vec<(&Node<G>, [i64; 3], i64)> = self.levels[l].iter().zip(&old[l]).map(|(nd, o)| (nd, o.1, ((o.0 - 1) / 2) as i64)).collect();
                 let raw = g.raw_mut();
                 for ix in 0..n {
                     for iy in 0..n {
@@ -545,7 +544,8 @@ impl RefinedTree {
                             });
                             match from_old {
                                 Some((nd, idx)) => {
-                                    let s0 = nd.grid.index(idx[0] as usize, idx[1] as usize, idx[2] as usize);
+                                    let (m, [i, j, k]) = (nd.grid.n(), idx.map(|v| v as usize));
+                                    let s0 = ((i * m + j) * m + k) * st;
                                     raw[b..b + st].copy_from_slice(&nd.grid.raw()[s0..s0 + st]);
                                 }
                                 None => {
@@ -600,6 +600,7 @@ fn clip(cube: &mut Cube, parents: &[Rect], margin: i64) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::refinement_tree::{Node, RefinedTree};
     use crate::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
     use crate::mesh::refinement::nested_cubes;
     use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
