@@ -1,0 +1,25 @@
+met    linear wave z4c rho 1 phase: 0.0087142, expected 0.0087255
+met    linear wave z4c rho 1 loss: 0.0012256, expected 0.0012254
+met    linear wave z4c rho 3 phase: 0.00010067, expected 0.00010772
+met    linear wave z4c rho 3 loss: 6.825e-06, expected 5.0637e-06
+met    linear wave ccz4 rho 1 phase: 0.0087142, expected 0.0087255
+met    linear wave ccz4 rho 1 loss: 0.0012253, expected 0.0012254
+met    linear wave ccz4 rho 3 phase: 0.00010126, expected 0.00010772
+met    linear wave ccz4 rho 3 loss: 9.0677e-06, expected 5.0637e-06
+met    shifted wave rho 3 reaches 1000: last T = 1000
+met    shifted wave rho 3 phase at 900: 0.01549, allowed 0.02469
+met    shifted wave rho 5 reaches 1000: last T = 1000
+met    shifted wave rho 5 phase at 900: 0.002007, allowed 0.0032
+met    shifted wave, order, CCZ4 phase: 4.000
+met    shifted wave, order, Z4c g_xx at T = 10: 4.000
+met    shock tube velocity: 0.659490, -0.0012 %
+met    shock tube pressure: 1.591099, +0.0107 %
+met    shock tube density: 3.76611, +0.406 %
+met    shock tube contact: 6 zones
+met    damping kappa 10 C_y: -5.000000 3.805051, exact -5.000000 3.805052
+met    damping kappa 10 C_x: -5.000000 3.805051, exact -5.000000 3.805052
+met    damping kappa 10 C_t: -2.220494 0.000000, exact -2.220438 0.000000
+met    damping kappa 40 C_y: -1.012594 0.000000, exact -1.012594 0.000000
+met    damping kappa 40 C_x: -1.012593 0.000000, exact -1.012594 0.000000
+met    damping kappa 40 C_t: -0.496570 0.000000, exact -0.496562 0.000000
+missed: 0
