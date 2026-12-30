@@ -140,3 +140,15 @@ without it. The default stays 1 either way. Missed: the loss is looked for in ou
 0.005 % below. The control loses 3.38 %. On level 8 the largest fall is 0.021 %, on the coarser level 6 0.88 %. Program: commit 31db9b5c, one RTX 4090, 11 minutes each, the Toolkit's fine run on the processor beside them.
 
 Not answered by these runs: whether it holds at another spacing and for longer times, and why ours loses three times as much as the Toolkit with κ₃ = 1.
+
+## 10. CCZ4 with κ₃ = 0.5 on a finer grid and four times as long. Written on 30 December 2026, 02:50, before the runs
+
+Section 9 was one grid (0.024) and t = 101. Two runs with the same program and κ₃ = 0.5: `runs-6/k3_fine.toml`, finest spacing 0.016, to t = 101.376, and `runs-6/k3_long.toml`, 0.024, to t = 399.36. Horizon on level 7 (boxes of the same size on both grids).
+The numbers to compare with are those of Z4c on the same grids (sections 6 and results/README.md).
+
+**Criteria**, for every output; a horizon that is not found is a miss:
+
+- **c. Fine:** M_irr never falls by more than 0.018 % below its largest earlier value (as much as on the coarse grid); at t = 98.304 it is within 0.05 % of Z4c's 0.887467, and J within 0.1 % of 0.84.
+- **d. Long:** M_irr never falls by more than 0.3 % below its largest earlier value (Z4c: 0.18 %), and J stays within 0.9 % of 0.84 from t = 25 on (Z4c: 0.59 % at the end).
+
+**What follows:** met, then the guide says so and names the longer time and the second grid. Missed, then the guide names what was lost, `kappa3 = 0.5` stays the advice only up to t = 100M, and the same run is made with the Toolkit before any cause is looked for.
