@@ -8,7 +8,7 @@
 use super::reach::spheres;
 use super::{follow_positions_in, key_f64};
 use crate::run::registry::Registry;
-use crate::run::runfile::RunFile;
+use crate::run::runfile::{InitialDataSpec, RunFile};
 use crate::spacetime::z4c::Lapse;
 
 /// The innermost of the edge's points, in cells from the face.
@@ -21,6 +21,13 @@ fn speed_of_the_lapse(lapse: Lapse) -> f64 {
         Lapse::Harmonic | Lapse::Frozen => 1.0,
     }
 }
+
+/// How much the edge changes the central density of a star at rest: at most a (m/L)^p of it until the time [`WINDOW`] L, with the star's mass m
+/// and L half the coarsest box. (fall_off, a, p), without a fall_off for `"sommerfeld"`. Measured, with a blind test (`verification/outer-distance/README.md`).
+const CENTRAL_DENSITY: [(Option<f64>, f64, f64); 3] = [(Some(1.0), 6.9250, 2.2404), (None, 32.0254, 2.7565), (Some(3.0), 28.1724, 3.6560)];
+const WINDOW: f64 = 2.2;
+/// The distances L/m between which it was measured.
+const MEASURED: (f64, f64) = (8.570, 34.282);
 
 /// What a signal can reach, and how far it has to go.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +75,7 @@ pub fn lines(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<String>> {
     let (g, t_end) = (&rf.grid, rf.evolution.t_end);
     let lapse = speed_of_the_lapse(rf.gauge.params.gauge.lapse);
     let mut said = vec![format!("the outer edge is {} from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:", number((g.points - 1) as f64 / 2.0 * g.spacing))];
+    let expect = expected(rf, all[0].distance / lapse);
     for Reached { what, distance } in all {
         let (light, first) = (distance, distance / lapse);
         let times = if lapse > 1.0 { format!("{} (changes of the lapse), {} (light and gravitational waves)", number(first), number(light)) } else { number(light) };
@@ -78,7 +86,34 @@ pub fn lines(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<String>> {
         };
         said.push(format!("  to {what}: {times}; {end}"));
     }
+    said.extend(expect);
     Ok(said)
+}
+
+/// The error to expect in the central density, for what was measured: one star at rest at the middle, a polytrope with Γ = 2, of an edge that was tried.
+/// Nothing where the first signal does not come before the end.
+fn expected(rf: &RunFile, first: f64) -> Option<String> {
+    let g = &rf.grid;
+    let (k, rho_c, position) = match &rf.initial_data {
+        InitialDataSpec::Tov { k, gamma, rho_c, pressure_factor, velocity, eos: None, .. } if *gamma == 2.0 && *pressure_factor == 1.0 && *velocity == 0.0 => (*k, *rho_c, [0.0; 3]),
+        InitialDataSpec::Stars { gamma, stars, eos: None, .. } if *gamma == 2.0 && stars.len() == 1 && stars[0].velocity == [0.0; 3] => (stars[0].k, stars[0].rho_c, stars[0].position),
+        _ => return None,
+    };
+    let edge = (g.points - 1) as f64 / 2.0 * g.spacing;
+    let power = rf.evolution.radpower();
+    let &(_, a, p) = CENTRAL_DENSITY.iter().find(|r| r.0 == power)?;
+    if first >= rf.evolution.t_end || (0..3).any(|i| (position[i] - g.centre[i]).abs() > g.spacing) {
+        return None;
+    }
+    let mass = crate::hydro::fluid3d::Tov::solve(k, 2.0, rho_c).mass;
+    let far = edge / mass;
+    if far < MEASURED.0 * 0.999 || far > MEASURED.1 * 1.001 {
+        return Some(format!("  the edge is {} star masses away; how much it changes the central density was measured only from {} to {}", number(far), number(MEASURED.0), number(MEASURED.1)));
+    }
+    let percent = 100.0 * a * far.powf(-p);
+    let digits = if percent < 1.0 { 2 } else { 1 };
+    let until = if rf.evolution.t_end > WINDOW * edge { format!(" until the time {}; what it does later was not measured", number(WINDOW * edge)) } else { String::new() };
+    Some(format!("  expect it to change the central density by up to {percent:.digits$} %{until} (from runs of two stars at rest on coarse grids)"))
 }
 
 /// To a tenth, without a zero after the point.
@@ -136,11 +171,57 @@ mod tests {
     fn stars_and_what_has_no_edge() {
         let star = |boundary: &str, evolution: &str, gauge: &str| format!("format = 4\ndefaults = \"0.18\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 65\n{boundary}[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n{gauge}[evolution]\nt_end = 100.0\n{evolution}");
         let free = said(&star("", "[evolution.damping]\nkappa1 = 0.02\n", "[gauge]\neta = 2.0\n"));
-        assert_eq!(free[1..], ["  to the middle of the star: 10.6 (changes of the lapse), 15 (light and gravitational waves); the run ends at 100"]);
+        assert_eq!(free[1], "  to the middle of the star: 10.6 (changes of the lapse), 15 (light and gravitational waves); the run ends at 100");
         assert_eq!(said(&star("", "cowling = true\n", "")), Vec::<String>::new());
         let boson = "format = 4\ndefaults = \"0.18\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 1.0\n[evolution]\nt_end = 4.0\n[evolution.damping]\nkappa1 = 0.02\n";
         assert_eq!(said(boson)[1], "  to the middle of the body: 5.7 (changes of the lapse), 8 (light and gravitational waves); not before the run ends at 4");
         let universe = "format = 4\ndefaults = \"0.17\"\nsystem = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.19634954084936207\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 2.0\nformulation = \"bssn\"\n";
         assert_eq!(said(universe), Vec::<String>::new());
+    }
+
+    /// The error is told for the stars, the edges and the distances that were measured, and for nothing else.
+    #[test]
+    fn the_error_to_expect_of_a_star() {
+        let star = |spacing: f64, levels: usize, boundary: &str, data: &str, t_end: f64| {
+            said(&format!("format = 4\ndefaults = \"0.18\"\nsystem = \"fluid\"\n[grid]\nspacing = {spacing:?}\npoints = 25\nlevels = {levels}\n[boundary]\n{boundary}\n[initial_data]\n{data}[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-11\n[gauge]\neta = 0.5\n[evolution]\nt_end = {t_end:?}\n[evolution.damping]\nkappa1 = 0.02\n"))
+        };
+        let (tov, rate) = ("kind = \"tov\"\nk = 100.0\nrho_c = 1.28e-3\n", "kind = \"interior_rate\"");
+        let error = |lines: &[String]| {
+            let l = lines.iter().find(|l| l.contains("expect it"))?;
+            l.split("up to ").nth(1)?.split(' ').next()?.parse::<f64>().ok()
+        };
+        // the measured values, edge at 24: 1.19, 1.27 and 0.071 %; what is told is never less, and at most twice as much
+        for (boundary, measured) in [(rate, 1.190), ("kind = \"sommerfeld\"", 1.270), ("kind = \"interior_rate\"\nfall_off = 3.0", 0.0710)] {
+            let lines = star(2.0, 2, boundary, tov, 52.0);
+            let told = error(&lines).unwrap_or_else(|| panic!("{lines:?}"));
+            assert!(told > 0.99 * measured && told < 2.0 * measured, "{boundary}: {told} for {measured}");
+            assert!(!lines.last().unwrap().contains("until the time"));
+        }
+        assert!(star(2.0, 2, rate, tov, 100.0).last().unwrap().contains("until the time 52.8; what it does later was not measured"));
+        // too far for a number, or before any signal
+        assert!(star(16.0, 5, rate, tov, 400.0).last().unwrap().contains("the edge is 137.1 star masses away; how much it changes the central density was measured only from 8.6 to 34.3"));
+        assert_eq!(star(2.0, 2, rate, tov, 10.0).len(), 2);
+        // another edge, a star that moves, two stars
+        assert_eq!(star(2.0, 2, "kind = \"interior_rate\"\nfall_off = 2.0", tov, 52.0).len(), 2);
+        let one = |x: f64, v: f64| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x:?}, 0.0, 0.0]\nvelocity = [{v:?}, 0.0, 0.0]\n");
+        let stars = |all: &str| star(4.0, 3, rate, &format!("kind = \"stars\"\n{all}"), 100.0);
+        assert!(error(&stars(&one(0.0, 0.0))).is_some());
+        assert!(error(&stars(&one(0.0, 0.1))).is_none());
+        assert!(error(&stars(&(one(-15.0, 0.0) + &one(15.0, 0.0)))).is_none());
+    }
+
+    /// The numbers here are those that were kept before the blind test.
+    #[test]
+    fn the_rule_is_the_one_measured() {
+        // (the published crate comes without the repository's results)
+        let Ok(kept) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/outer-distance/results/rule_star.json")) else { return };
+        let number = |name: &str, key: &str| -> f64 {
+            let of = kept.split(&format!("\"central density, {name}\"")).nth(1).unwrap();
+            of.split(&format!("\"{key}\": ")).nth(1).unwrap().split([',', '\n']).next().unwrap().trim().parse().unwrap()
+        };
+        for (name, (_, a, p)) in ["rate", "sommerfeld", "cubed"].into_iter().zip(CENTRAL_DENSITY) {
+            assert!((number(name, "a") / a - 1.0).abs() < 1e-3 && (number(name, "p") - p).abs() < 1e-3, "{name}");
+            assert!((number(name, "nearest") - MEASURED.0).abs() < 1e-2 && (number(name, "farthest") - MEASURED.1).abs() < 1e-2);
+        }
     }
 }
