@@ -3,7 +3,8 @@
 //!
 //! A family of equilibrium stars has one parameter, its central amplitude p. The largest difference over the printed quantities, in units of
 //! each one's last printed digit, is minimised over p: first on a grid, then around the three best local minima. No printed number is singled
-//! out as an exact input. Usage: blind_stars NAME
+//! out as an exact input. Usage: blind_stars NAME [LOWEST HIGHEST]
+//! With the two numbers the central amplitudes between them are searched, in steps of the same size, and with the finest radial step from the start.
 use roemer_core::fields::complex_scalar::Potential;
 use roemer_core::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
 use roemer_core::initial_data::boson_star::{BosonStar, SolveOptions};
@@ -117,10 +118,17 @@ impl Case {
 
 fn main() {
     let name = std::env::args().nth(1).expect("usage: blind_stars NAME");
-    let c = case(&name);
+    let mut c = case(&name);
+    let mut dr_grid = 1e-3;
+    if let (Some(low), Some(high)) = (std::env::args().nth(2), std::env::args().nth(3)) {
+        let step = (c.range.1 / c.range.0).ln() / (c.points - 1) as f64;
+        c.range = (low.parse().expect("a number"), high.parse().expect("a number"));
+        c.points = ((c.range.1 / c.range.0).ln() / step).ceil() as usize + 1;
+        dr_grid = c.dr;
+    }
     let step = (c.range.1 / c.range.0).ln() / (c.points - 1) as f64;
     let p: Vec<f64> = (0..c.points).map(|i| c.range.0 * (step * i as f64).exp()).collect();
-    let d: Vec<f64> = p.iter().map(|&p| c.distance(p, 1e-3)).collect();
+    let d: Vec<f64> = p.iter().map(|&p| c.distance(p, dr_grid)).collect();
     eprintln!("grid: {} of {} stars found", d.iter().filter(|d| d.is_finite()).count(), d.len());
     let at = |i: usize| d.get(i).copied().unwrap_or(f64::INFINITY);
     let mut minima: Vec<usize> = (0..d.len()).filter(|&i| d[i].is_finite() && d[i] <= at(i.wrapping_sub(1)) && d[i] <= at(i + 1)).collect();
