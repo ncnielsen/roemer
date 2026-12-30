@@ -1,0 +1,32 @@
+hole: distances counted in 0.9984
+met      D1 irreducible mass, rate, edge 6: before 2.8 at most 1.28e-07 of the largest difference, allowed 0.01; a hundredth is passed at 8 = 1.33 edges
+met      D1 irreducible mass, rate, edge 12: before 6.4 at most 9.51e-07 of the largest difference, allowed 0.01; a hundredth is passed at 14 = 1.17 edges
+met      D1 constraint, rate, edge 6: before 2.1 at most 4.84e-05 of the largest difference, allowed 0.01; a hundredth is passed at 6 = 1.00 edges
+met      D1 constraint, rate, edge 12: before 5.7 at most 1.47e-07 of the largest difference, allowed 0.01; a hundredth is passed at 12 = 1.00 edges
+met      D1 irreducible mass, sommerfeld, edge 6: before 2.8 at most 7.69e-06 of the largest difference, allowed 0.01; a hundredth is passed at 6 = 1.00 edges
+met      D1 irreducible mass, sommerfeld, edge 12: before 6.4 at most 4.45e-06 of the largest difference, allowed 0.01; a hundredth is passed at 14 = 1.17 edges
+met      D1 constraint, sommerfeld, edge 6: before 2.1 at most 6.22e-05 of the largest difference, allowed 0.01; a hundredth is passed at 6 = 1.00 edges
+met      D1 constraint, sommerfeld, edge 12: before 5.7 at most 4.47e-08 of the largest difference, allowed 0.01; a hundredth is passed at 12 = 1.00 edges
+met      D1 irreducible mass, cubed, edge 6: before 2.8 at most 1.84e-07 of the largest difference, allowed 0.01; a hundredth is passed at 8 = 1.33 edges
+met      D1 irreducible mass, cubed, edge 12: before 6.4 at most 2.90e-05 of the largest difference, allowed 0.01; a hundredth is passed at 12 = 1.00 edges
+met      D1 constraint, cubed, edge 6: before 2.1 at most 4.57e-05 of the largest difference, allowed 0.01; a hundredth is passed at 6 = 1.00 edges
+met      D1 constraint, cubed, edge 12: before 5.7 at most 4.01e-07 of the largest difference, allowed 0.01; a hundredth is passed at 10 = 0.83 edges
+         irreducible mass, rate: 2.230e-02 with the edge at 6 = 6.0, 5.514e-03 with the edge at 12 = 12.0
+met      D2 irreducible mass, rate: smaller by 4.04 at each doubling, asked for 2
+         D3 irreducible mass, rate: not judged, 2 edges
+         constraint, rate: 5.914e+00 with the edge at 6 = 6.0, 7.909e-01 with the edge at 12 = 12.0
+met      D2 constraint, rate: smaller by 7.48 at each doubling, asked for 2
+         D3 constraint, rate: not judged, 2 edges
+         irreducible mass, sommerfeld: 1.258e-04 with the edge at 6 = 6.0, 6.550e-03 with the edge at 12 = 12.0
+MISSED   D2 irreducible mass, sommerfeld: smaller by 0.02 at each doubling, asked for 2
+         D3 irreducible mass, sommerfeld: not judged, 2 edges
+         constraint, sommerfeld: 2.453e+01 with the edge at 6 = 6.0, 3.482e+00 with the edge at 12 = 12.0
+met      D2 constraint, sommerfeld: smaller by 7.05 at each doubling, asked for 2
+         D3 constraint, sommerfeld: not judged, 2 edges
+         irreducible mass, cubed: 2.540e-03 with the edge at 6 = 6.0, 4.329e-04 with the edge at 12 = 12.0
+met      D2 irreducible mass, cubed: smaller by 5.87 at each doubling, asked for 2
+         D3 irreducible mass, cubed: not judged, 2 edges
+         constraint, cubed: 1.001e+00 with the edge at 6 = 6.0, 1.172e-01 with the edge at 12 = 12.0
+met      D2 constraint, cubed: smaller by 8.54 at each doubling, asked for 2
+         D3 constraint, cubed: not judged, 2 edges
+1 missed
