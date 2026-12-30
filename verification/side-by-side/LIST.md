@@ -35,5 +35,5 @@
 **Added on 30 December: three failed rows of fields and of gravity beyond Einstein's.** What the other codes' own files say corrects the table above in three places.
 
 - **[A boson star crossing the grid](moving-boson-star/PLAN.md): the Einstein Toolkit with Canuda's `Scalar`, not ExoZvezda.** ExoZvezda's single star can only be boosted along x, and ours moves obliquely.
-- **[The scalar field of a hole](scalar-around-hole/PLAN.md): GRFolres can do it by settings alone.** The guess of 6 hours in the table does not hold: 400 to 1200 core-hours for both spins at two spacings, itself a guess until a trial has run.
+- **[The scalar field of a hole](scalar-around-hole/PLAN.md): GRFolres can do it by settings alone.** The guess of 6 hours in the table does not hold: about 850 core-hours for both spins at two spacings, from the speed measured in a short trial.
 - **[The mass of S-170](star-s170/PLAN.md): ExoZvezda's star solver alone,** which needs no library and minutes of one core.

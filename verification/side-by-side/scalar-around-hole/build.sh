@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh FOLDER: GRFolres with GRChombo and Chombo, its example KerrBH4dST, on Ubuntu 24.04. Not yet tried; the authors test with gcc 9 to 12.
+# build.sh FOLDER: GRFolres with GRChombo and Chombo, its example KerrBH4dST, on Ubuntu. Tried on 30 December 2026 with gcc 11.4; the authors test with gcc 9 to 12, Ubuntu 24.04 has 13.
 # First, once, as administrator:
 #   apt install csh make git gfortran g++ cpp libhdf5-dev libhdf5-openmpi-dev openmpi-bin libopenmpi-dev petsc-dev libblas-dev liblapack-dev zlib1g-dev libgetopt-complete-perl pkg-config python3-numpy
 # With gcc 12 instead of 13: apt install g++-12 gfortran-12, and GCC=12 build.sh FOLDER
