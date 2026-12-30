@@ -1,0 +1,44 @@
+# A hole that spins and rings, outer edge at 51.2, "cubed". Written by ../../make_runs.py.
+format = 4
+defaults = "0.18"
+system = "vacuum"
+[grid]
+spacing = 1.6
+points = 65
+levels = 5
+[boundary]
+kind = "interior_rate"
+fall_off = 3.0
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+bare_mass = 1.0
+position = [0.05, 0.05, 0.05]   # half a finest cell off the grid's points
+spin = [0.0, 0.0, 0.8]
+[gauge]
+initial = "pre_collapsed"
+eta = 0.5
+[evolution]
+t_end = 112.0
+courant = 0.25
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[checkpoint]
+minutes = 10.0
+[[observe]]
+kind = "horizon"
+every = 3.2
+r0 = 0.6
+[[observe]]
+kind = "constraints"     # on the second finest box, half-width 6.4
+every = 3.2
+level = 4
+r_in = 1.5
+r_out = 5.0
+[[observe]]
+kind = "waves"
+every = 3.2
+radii = [10.0, 20.0, 40.0]
+l_max = 2

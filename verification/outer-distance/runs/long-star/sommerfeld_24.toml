@@ -1,0 +1,36 @@
+# A star at rest, outer edge at 24, "sommerfeld". Written by ../../make_runs.py.
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 1
+points = 49
+levels = 2
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "stars"           # one star, on refined grids whatever the number of levels
+[[initial_data.star]]
+k = 100.0
+rho_c = 0.00128
+position = [0.0, 0.0, 0.0]
+[gauge]
+eta = 0.5
+[evolution]
+t_end = 52.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[checkpoint]
+minutes = 10.0
+[fluid]
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 1e-11
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"
+every = 4.0

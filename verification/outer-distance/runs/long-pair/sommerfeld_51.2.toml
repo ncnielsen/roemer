@@ -1,0 +1,46 @@
+# Two holes that are one from the start, outer edge at 51.2, "sommerfeld". Written by ../../make_runs.py.
+format = 4
+defaults = "0.18"
+system = "vacuum"
+[grid]
+spacing = 1.6
+points = 65
+levels = 6
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+bare_mass = 0.6
+position = [0.025, 0.025, 0.325]
+[[initial_data.puncture]]
+bare_mass = 0.6
+position = [0.025, 0.025, -0.275]
+[gauge]
+initial = "pre_collapsed"
+eta = 0.5
+[evolution]
+t_end = 112.0
+courant = 0.25
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[checkpoint]
+minutes = 10.0
+[[observe]]
+kind = "horizon"
+every = 1.6
+body = "common"
+r0 = 0.6
+[[observe]]
+kind = "constraints"     # on the second finest box, half-width 3.2
+every = 1.6
+level = 5
+r_in = 1.6
+r_out = 2.5
+[[observe]]
+kind = "waves"
+every = 1.6
+radii = [10.0, 20.0]
+l_max = 2
