@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased] — 0.20
+
+### Added
+- **`roemer check` tells when the outer edge can be felt.** The edge disturbs every run a little from its first step on, and the disturbance travels inwards. For each hole, each star and each sphere of `waves`, `psi4`, `adm` and `cce_worldtube` the command prints how long the first signal needs at least,
+  by changes of the lapse and by light, beside the end of the run. No value of any run changes. The guide says how to move the edge away with one more coarse level: [Run files](docs/guide/src/run-files.md#how-far-away-the-edge).
+
 ## [Unreleased] — 0.18
 
 ### Added

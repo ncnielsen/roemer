@@ -111,6 +111,9 @@ max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 **Resolution.** Give each hole at least 10 cells of the finest spacing per mass, and more for long runs: a hole with fewer can start to move by itself
 ([Resolution of a black hole](#resolution-of-a-black-hole), and [the measured drifts](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
+**The outer edge.** It disturbs the run a little from the start, and the disturbance travels inwards. `roemer check` tells when it can reach each hole and each sphere on which you read waves; one more coarse level moves
+the edge twice as far away for hardly any time ([how far away](run-files.md#how-far-away-the-edge)).
+
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
 dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = 2.6666666666666665` (8/3) weights it by the
 shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for

@@ -28,7 +28,7 @@ pub(crate) fn psi4_radius(half: f64, h: f64) -> f64 {
 }
 
 /// The spheres of `rf`'s `waves`, `psi4` and `adm` observers with the margin each needs: (observer, radius, cells).
-fn spheres(rf: &RunFile) -> Vec<(usize, f64, f64)> {
+pub(super) fn spheres(rf: &RunFile) -> Vec<(usize, f64, f64)> {
     let g = &rf.grid;
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     let mut all = Vec::new();

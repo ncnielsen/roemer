@@ -692,6 +692,11 @@ What to know:
 - **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge [well away from a star](validation.md#star-near-the-edge).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
+- <a id="how-far-away-the-edge"></a>**How far away the edge should be.** No condition lets everything out: the edge disturbs the run a little from its first step on, and the disturbance travels inwards. It starts at the innermost of the edge's three points, 2 h from the
+  face of the coarsest box (h is its spacing). Light and gravitational waves need the time L − 2h − r to a sphere of radius r, where L is half the width of the coarsest box, and changes of the lapse are √2 times faster with the default slicing.
+  Until then nothing of the edge is felt there. `roemer check` prints both times for each hole, each star (to its middle, where it is at the start) and each sphere of `waves`, `psi4`, `adm` and `cce_worldtube`, beside the end of the run.
+  The simplest way to move the edge is one more coarse level: take `levels` one higher and `spacing` twice as large, and the finer boxes stay as they are. That doubles L and costs one box more in memory and less than a hundredth more time with seven levels, a sixth with two.
+  Raise `level` by one too where an observer names it, and keep `[gauge] eta` times the coarsest time step (`courant` × `spacing`) at 2 or below; `roemer check` refuses more.
 - `"periodic"` boxes have no edge. With `cowling = true`, where the spacetime is not evolved, the table is refused; `formulation = "gh"` and `system = "scalar_gauss_bonnet"` have
   boundaries of their own, with the words of their pages. The fluid's and the magnetic field's own boundary (`[fluid.magnetic] outer_boundary`) is not touched.
 - Both keys are part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.

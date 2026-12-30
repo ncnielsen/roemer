@@ -651,6 +651,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 };
                 println!("{name}: format {}: {}", roemer_core::run::runfile::FORMAT, registry.describe(rf));
                 rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
+                // when the outer edge can be felt, and where (data that cannot be read are refused below)
+                roemer_core::run::runner::first_signal::lines(rf, &registry).unwrap_or_default().iter().for_each(|l| println!("{name}: {l}"));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
                 let need = registry.memory_estimate_gb(rf);

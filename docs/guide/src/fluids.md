@@ -429,7 +429,8 @@ as for every run (a resumed star run is computationally equivalent to an uninter
 **Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
 signal from there has reached it: with the edge at 2.6 times the star's radius the central density [changed by 0.4 to 2 %
 within t = 50](validation.md#star-near-the-edge). Compare with a larger box, or put the star on
-[refined grids](#stars-on-refined-grids).
+[refined grids](#stars-on-refined-grids). `roemer check` tells how long that signal needs, and
+[Run files](run-files.md#how-far-away-the-edge) how to move the edge away.
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
 transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,

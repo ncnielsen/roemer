@@ -62,7 +62,8 @@ roemer check first.toml
 This parses the file and prints the grid, its memory and the observers, and lays out the boxes, without setting
 up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
-asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It ends with exit code 1 if anything is wrong, such as a
+asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It also tells you how long the first disturbance
+from the outer edge needs to the star: here 6.4, long before the end at 50 ([how far away the edge should be](run-files.md#how-far-away-the-edge)). It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 It then says, as the run's log does before the first step, which mass was asked for and which was obtained: here the star's
 rest mass and that of its matter on the grid. A star whose mass differs from the one asked for by more than 1 % gives a warning.

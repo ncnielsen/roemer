@@ -29,6 +29,8 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub mod first_signal;
 pub(crate) mod reach;
 pub(crate) mod refined_fluid;
 
