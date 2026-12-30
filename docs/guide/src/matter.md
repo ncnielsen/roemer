@@ -96,8 +96,8 @@ struct Decaying;
 impl Matter for Decaying {
     fn name(&self) -> &str { "decaying" }
     fn field_names(&self) -> &[&'static str] { &["f"] }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        // p.fields (this model's fields), p.gamma (γ_ij), p.alpha, p.beta, p.ktr (K), p.x
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        // p.fields (this model's fields), p.gamma (γ_ij), p.alpha, p.beta, p.ktr (K), p.x; d as in `rhs`
         StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {

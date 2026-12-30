@@ -151,23 +151,23 @@ Four kinds of entry:
 
 | Entry | Names | Built into | Does |
 |---|---|---|---|
-| `InitialDataEntry` | `[initial_data] kind = "…"` | `InitialData` | fills the boxes (`fill_tree`), may say which matter they carry (`matter`) and where its objects are (`positions`, for chains of boxes), describes itself for `roemer check` |
+| `InitialDataEntry` | `[initial_data] kind = "…"` | `InitialData` | gives the state at any place (`at`), after it has solved or read what that takes (`prepare`); may say which matter the boxes carry (`matter`), where its bodies are (`positions`, for boxes that follow them) and which files it reads (`inputs`); describes itself for `roemer check` |
 | `MatterEntry` | a table `[extension.…]` | `Matter` | gives every box its matter |
-| `SectionEntry` | a table `[extension.…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
-| `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
+| `SectionEntry` | a table `[extension.…]` | `Physics` | supplies the boxes' matter (`matter`) and checks the whole file (`check`); with the feature `internals` it also adjusts the tree after the initial data (`setup_tree`, its note stored in the output), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
+| `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer`, which measures what it needs in a `View` of the run; its state goes into checkpoints (`save`, `restore`) |
 
 An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`,
 `systems` (default: vacuum spacetime on refinement boxes) and, for observers, `requires`. Entries can therefore gain settings without breaking an extension. The
-methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
+methods `setup_tree`, those for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
 [carry no promise](library.md#what-you-can-rely-on).
 
 Every entry lists its keys (`KeySpec`) with their types (`KeyType`), so a misspelt or mistyped key is refused when
 the file is read, with the nearest name suggested. A key can say more of itself, and the file is then checked against it
 before your build function is called: `required()`, the range of a number (`above`, `from`, `below`, `to`), the `words` a text may be, and
-the `keys` of a nested table. Its default (`or`, `or_whole`, `or_flag`, `or_word`, `or_zeros`) stands in the
+the `keys` of a table in it. A key whose value is a table must list the keys of that table, so that a wrong key is found at any depth. Its default (`or`, `or_whole`, `or_flag`, `or_word`, `or_zeros`) stands in the
 table that your build function gets when the file leaves the key out; one described in words with `or_computed` is worked out by the build function itself. `unit` is documentation. Numbers that are not finite are always refused.
 The build function checks what takes several values together; it runs when
-the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
+the file is read, so it must only check, not solve: solving belongs in `prepare`. An observer entry names the
 systems it observes and, if it needs them, the initial-data kinds it requires (`requires`; a top-level table it
 needs is written there as `"[name]"`, as the built-in `neutrinos` observer requires `"[neutrinos]"`).
 A required name that your extension has registered means its own piece, without the extension's name before it; any other name means a built-in one.
@@ -213,9 +213,8 @@ struct Pulse { amplitude: f64 }
 
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a pulse of the scalar field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<()> {
-        r.fill_flat();
-        r.fill_matter(|x, f| f[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp());
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> Result<()> {
+        p.matter[0] = self.amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp();
         Ok(())
     }
 }
@@ -267,7 +266,7 @@ kind = "constraints"
 every = 0.5
 ```
 
-`fill_flat` makes the spacetime flat on every box, and `fill_matter` sets the matter's fields, with the place in the coordinates of the run. For other spacetimes there is `fill_from_adm`. `number(t, "mass")` takes a number from the table that a build
+The state that `at` gets begins as flat space without matter, so the pulse sets its one field and nothing else. `number(t, "mass")` takes a number from the table that a build
 function gets; the key's row makes sure that it is there. The matter can stand beside built-in initial data too, for example `kind = "punctures"`: its fields are then 0 at the start. One piece of a run file brings matter; two are refused.
 
 A run on a card needs matter that is built in or a `PointMatter`. A `Matter` with functions of its own runs on the processor, and `roemer check` says so if the file asks for a card:
@@ -277,74 +276,110 @@ roemer: my.toml: [device] kind = "gpu": the matter "own-light" of [extension.lig
 processor only. Write it as a `PointMatter` to run on a card, or choose kind = "cpu"
 ```
 
-### A table, initial data and an observer
+### Initial data, an observer and a star
 
-Here is an extension that registers one of each:
+This program has one of each: a ring of waves as initial data, the field with mass that they are made of, an observer, and a star.
 
 ```rust,no_run
-use roemer_core::run::extension::Extension;
-use roemer_core::spacetime::matter::{Matter, Maxwell};
-use roemer_core::mesh::refinement_tree::RefinedTree;
-use roemer_core::run::registry::*;
-use roemer_core::run::{ObserveCx, Observer, SystemView};
+//! Four pieces of one extension for ordinary run files: a ring of waves and a star as initial data, a field with mass, and an observer.
+use roemer::extension::*;
+use roemer::hydro::eos::Eos;
+use roemer::hydro::fluid3d::Tov;
 use std::sync::Arc;
 
-/// `[extension.my_light]`: electromagnetic fields on every box.
-struct Light;
-impl Physics for Light {
-    fn describe(&self) -> String { "Maxwell's equations on every box".into() }
-    fn matter(&self) -> Option<Arc<dyn Matter>> { Some(Arc::new(Maxwell)) }
-}
+/// `kind = "waves:ring_wave"`: φ = A exp(−((ϱ − R)² + z²)/w²) with ϱ² = x² + y², at rest in flat space.
+struct RingWave { amplitude: f64, radius: f64, width: f64 }
 
-/// `kind = "my_light:toroidal_pulse"`: a divergence-free electric field in flat space.
-struct Pulse { amplitude: f64 }
-impl InitialData for Pulse {
-    fn describe(&self) -> String { format!("a toroidal electric field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> roemer_core::Result<()> {
-        r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
-        let a = self.amplitude;
-        r.fill_em(|x| {
-            let f = a * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp();
-            ([-x[1] * f, x[0] * f, 0.0], [0.0; 3])
-        });
+impl InitialData for RingWave {
+    fn describe(&self) -> String { format!("a ring of waves, A = {}, R = {}, w = {}", self.amplitude, self.radius, self.width) }
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> Result<()> {
+        let from_ring = (x[0] * x[0] + x[1] * x[1]).sqrt() - self.radius;
+        p.matter[0] = self.amplitude * (-(from_ring * from_ring + x[2] * x[2]) / (self.width * self.width)).exp();
         Ok(())
     }
 }
 
-/// `kind = "my_light:div_e"`: the divergence of E inside a ball, on the coarsest box.
-struct DivE { radius: f64 }
-impl Observer for DivE {
-    fn observe(&mut self, cx: &mut ObserveCx) -> roemer_core::Result<Option<Vec<f64>>> {
-        let SystemView::Tree(v) = cx.view else { return Err("div_e observes refinement boxes".into()) };
-        let c = roemer_core::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
-        Ok(Some(vec![cx.t, c.div_e_rms, c.div_e_max]))
+/// `[extension.waves.massive_scalar]`: ∇²φ = m²φ, with Π = −(∂_t φ − β^a ∂_a φ)/α.
+struct MassiveScalar { m: f64 }
+
+impl PointMatter for MassiveScalar {
+    fn name(&self) -> &str { "massive-scalar" }
+    fn field_names(&self) -> &[&'static str] { &["phi", "pi"] }
+    fn stress_energy<T: Real>(&self, at: &Near<T>) -> StressEnergy<T> {
+        let (phi, pi, dphi) = (at.f(0), at.f(1), at.d(0));
+        let (half, potential) = (T::c(0.5), T::c(self.m * self.m) * phi * phi);
+        let gradient = at.dot(&dphi, &dphi);
+        let l = half * (pi * pi - gradient - potential);
+        at.stress_energy(half * (pi * pi + gradient + potential), dphi.map(|d| pi * d), |a, b| dphi[a] * dphi[b] + at.gamma(a, b) * l)
+    }
+    fn rates<T: Real>(&self, at: &Near<T>, out: &mut [T]) {
+        let (phi, pi, dphi) = (at.f(0), at.f(1), at.d(0));
+        out[0] = at.along_shift(&dphi) - at.alpha * pi;
+        out[1] = at.along_shift(&at.d(1)) + at.alpha * (at.k * pi - at.laplacian(0) + T::c(self.m * self.m) * phi) - at.dot(&at.dalpha, &dphi);
     }
 }
 
-const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).from(0.0).or(1e-3).doc("A")];
-fn pulse(t: &toml::Table) -> roemer_core::Result<Box<dyn InitialData>> {
-    let amplitude = t["amplitude"].as_float().unwrap(); // a number: the key's row says so, with its default
-    Ok(Box::new(Pulse { amplitude }))
+/// `kind = "waves:peak"`: the largest |φ| on the finest level, and φ on the axis at height z.
+struct Peak { z: f64 }
+
+impl Observer for Peak {
+    fn observe(&mut self, t: f64, view: &View) -> Result<Option<Vec<f64>>> {
+        let largest = view.max(view.finest(), |p| p.matter[0].abs());
+        let on_axis = view.sample([0.0, 0.0, self.z], |p| p.matter[0])?;
+        Ok(Some(vec![t, largest, on_axis]))
+    }
 }
 
-const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).above(0.0).or(4.0).doc("the ball")];
-fn div_e(a: &ObserverArgs) -> roemer_core::Result<BuiltObserver> {
-    Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap() }))
+/// `kind = "waves:star"`: a star in equilibrium, with the Γ of `[fluid.eos]`.
+struct Star { k: f64, rho_c: f64, position: [f64; 3], solved: Option<Tov> }
+
+impl InitialData for Star {
+    fn describe(&self) -> String { format!("a star of central density {} at {:?}", self.rho_c, self.position) }
+    fn positions(&self) -> Vec<[f64; 3]> { vec![self.position] }
+    fn prepare(&mut self, run: &RunInfo) -> Result<()> {
+        let Some(Eos::GammaLaw(gas)) = run.eos() else { return Err("needs [fluid.eos] kind = \"gamma_law\"".into()) };
+        self.solved = Some(Tov::solve(self.k, gas.gamma, self.rho_c));
+        Ok(())
+    }
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> Result<()> {
+        let star = self.solved.as_ref().ok_or("not prepared")?;
+        let ((gamma, _, lapse, _), [density, _, _, _, pressure]) = star.at([0, 1, 2].map(|a| x[a] - self.position[a]));
+        (p.gamma, p.lapse, p.density, p.pressure) = (gamma, lapse, density, pressure);
+        Ok(())
+    }
 }
 
-pub struct MyLight;
-impl Extension for MyLight {
-    fn name(&self) -> &'static str { "my_light" }
-    fn about(&self) -> &'static str { "light on the boxes" }
-    fn register(&self, r: &mut Registry) -> roemer_core::Result<()> {
-        r.section(SectionEntry::new("my_light", |_t| Ok(Box::new(Light))).doc("Maxwell on every box"))?;
-        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
-        r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
+const RING: &[KeySpec] = &[
+    KeySpec::new("amplitude", KeyType::Number).or(1e-3).doc("A"),
+    KeySpec::new("radius", KeyType::Number).above(0.0).or(3.0).doc("R"),
+    KeySpec::new("width", KeyType::Number).above(0.0).or(1.0).doc("w"),
+];
+const MASS: &[KeySpec] = &[KeySpec::new("mass", KeyType::Number).from(0.0).required().doc("m")];
+const AXIS: &[KeySpec] = &[KeySpec::new("z", KeyType::Number).or(0.0).doc("the height on the axis")];
+const STAR: &[KeySpec] = &[
+    KeySpec::new("k", KeyType::Number).above(0.0).or(100.0).doc("K of p = K ρ^Γ"),
+    KeySpec::new("rho_c", KeyType::Number).above(0.0).required().doc("the central density"),
+    KeySpec::new("position", KeyType::Vec3).or_zeros().doc("its centre"),
+];
+
+pub struct Waves;
+
+impl Extension for Waves {
+    fn name(&self) -> &'static str { "waves" }
+    fn about(&self) -> &'static str { "a ring of waves, a field with mass, a star, and the field's peak" }
+    fn register(&self, r: &mut Registry) -> Result<()> {
+        let ring = InitialDataEntry::new("ring_wave", |t| Ok(Box::new(RingWave { amplitude: number(t, "amplitude"), radius: number(t, "radius"), width: number(t, "width") })));
+        r.initial_data(ring.keys(RING).doc("a ring of waves in flat space"))?;
+        r.matter(MatterEntry::new("massive_scalar", |t| Ok(Arc::new(MassiveScalar { m: number(t, "mass") }))).keys(MASS).doc("a real scalar field with mass"))?;
+        let star = InitialDataEntry::new("star", |t| Ok(Box::new(Star { k: number(t, "k"), rho_c: number(t, "rho_c"), position: vec3(t, "position"), solved: None })));
+        r.initial_data(star.keys(STAR).systems(&[SystemKind::FluidTree]).start(Start::Data).doc("a star in equilibrium"))?;
+        let peak = ObserverEntry::new("peak", |a| Ok(BuiltObserver::new(["t", "max", "axis"], Peak { z: a.number("z") })));
+        r.observer(peak.keys(AXIS).requires(&["[massive_scalar]"]).doc("the largest value of the field, and its value on the axis"))
     }
 }
 
 fn main() -> std::process::ExitCode {
-    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&MyLight])
+    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&Waves])
 }
 ```
 
@@ -357,11 +392,13 @@ system = "vacuum"
 [grid]
 spacing = 0.5
 points = 49
-levels = 3
+levels = 2
+[extension.waves.massive_scalar]
+mass = 0.4
 [initial_data]
-kind = "my_light:toroidal_pulse"
+kind = "waves:ring_wave"
 amplitude = 1e-3
-[extension.my_light]
+radius = 3.0
 [gauge]
 eta = 2.0
 [evolution]
@@ -369,31 +406,100 @@ t_end = 10.0
 [evolution.damping]
 kappa1 = 0.02
 [[observe]]
-kind = "my_light:div_e"
+kind = "waves:peak"
 every = 0.5
-radius = 4.0
+z = 1.0
 ```
 
-**Coordinates.** What the program gives your code as a place is in the coordinates of the run: `fill_from_adm` and `fill_em` of the tree, `MatterPoint::x` in a `Matter`, and `positions`. What you read from a box
-yourself is not: `node.grid.point(ix, iy, iz)` and the centre of `grid.constraints` count from the middle of the box, which lies at `node.origin` in the run.
+### Initial data, point by point
+
+The program asks `InitialData::at` for the state at each point of every box. Your code therefore needs to know nothing of boxes, and the
+same data serve a run on the processor, on one card and on several, with the same bits. The parts of a `PointState`:
+
+| Field | Is | Begins as |
+|---|---|---|
+| `gamma`, `k` | the spatial metric and the extrinsic curvature: xx, xy, xz, yy, yz, zz | δ, 0 |
+| `lapse`, `shift` | the gauge at the start, if the entry says that the data have one (below) | 1, 0 |
+| `matter` | the fields of the boxes' matter, in the order of its `field_names` | 0 |
+| `density`, `pressure`, `velocity` | the fluid, for data of stars | 0 |
+
+- `prepare` is called once in a run, before the first point. Solve and read files there, and return an error if the run file does not suit the
+  data. It gets a `RunInfo`: the run file, the equation of state (`eos`) and the atmosphere's density.
+- `at` is called from many threads and in any order, so its answer must depend on the place alone.
+- A state that is not finite, a metric without a positive determinant and a fluid that is as fast as light are refused, with the level and the place.
+- The gauge at the start is that of `[gauge] initial` in the run file. An entry with `.start(Start::Own)` gives its own lapse and shift, and one
+  with `.start(Start::Data)` gives them unless the file says otherwise. Data that set a lapse without either are refused, so that it is not lost unseen.
+- The files under keys of the type `KeyType::File` belong to the run: a checkpoint goes on only if their content is the same. If the data
+  read other files, name them in `inputs`.
+
+**Stars.** Data registered with `.systems(&[SystemKind::FluidTree])` fill stars on refinement boxes, as `waves:star` does. They set `density`,
+`pressure` and `velocity` beside the metric, and the program puts the atmosphere where the density is below that of `[fluid.atmosphere]`.
+Their run file has `system = "fluid"`, and `[fluid]` as for the built-in stars:
+
+```toml
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 1.5
+points = 49
+levels = 2
+[initial_data]
+kind = "waves:star"
+rho_c = 1.28e-3
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 1.0
+[evolution]
+t_end = 100.0
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "track"
+every = 5.0
+```
+
+### Observers
+
+An `Observer` is asked at the times of its `every` and gives one row, a number for each of its columns. It sees the run through a `View`. What
+is measured is a function of a `Point`, which has the place `x`, the fields of a `PointState` and `sqrt_det()`, the √γ of the proper volume:
+
+| Method of `View` | Gives |
+|---|---|
+| `sample(x, f)` | `f` at a place, interpolated with cubics on the finest box there |
+| `sphere(radius, n_theta, f)` | `f` on a sphere about the grid's centre, with the weights that integrate it and take its modes |
+| `max(level, f)` | the largest value on a level's points |
+| `sum(level, f)` | the integral ∫ f d³x over the boxes of a level |
+| `total(f)` | the integral over the whole grid, each place counted once, on the finest level that has it |
+| `tracked()` | the present places of the bodies that the run follows |
+| `levels()`, `finest()`, `spacing(level)`, `centre()`, `dt()` | the grid; the coarsest level is 0 |
+
+For example, the rest mass of a fluid at rest is `view.total(|p| p.density * p.sqrt_det())`. None of these values depends on the number of threads,
+cards or blocks. On a run on a card the state is copied to the processor for the times of the observations.
+
+An observer can do more than give rows:
+
+| Method | Does |
+|---|---|
+| `each_step`, `step` | work at every step, for example a flux added up over time. A run on a card then copies its state at every step, which is slow |
+| `save`, `restore` | what a checkpoint must keep of the observer, so that a resumed run gives the same rows |
+| `stop_request` | asked after every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
+
+A stop condition, such as a constraint over its limit, is an observer whose `stop_request` returns its reason. An error returned from `observe`
+fails the run instead, with `result` = "failed at t = …: the error" and the rows until then in the output.
+
+### Checking and testing
+
+**Coordinates.** Every place that your code gets or gives is in the coordinates of the run: in `InitialData::at` and `positions`, in `Point::x` and the places of a
+`View`, and in `MatterPoint::x`.
 
 `roemer extensions` lists each extension's pieces with their keys, `roemer check` describes and checks the file
 (the memory counts the matter's fields), and `roemer run` runs, checkpoints and resumes it. The keys of the extension's table and
 initial data, their defaults included, are part of the checkpoint's identity, so a resume with other values is refused.
-
-**Observers that work at every step, or end a run.** An `Observer` of the run loop can do more than push rows at
-its times:
-
-| Method | Does |
-|---|---|
-| `has_every_step`, `every_step` | work at every step (before the observations), for example a flux accumulated in time |
-| `needs` | what a GPU run copies back on steps without observations, for that work (`Need::Level(l)`, or `Need::All`) |
-| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives computationally equivalent rows |
-| `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
-
-A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose
-`stop_request` returns its reason; an error returned from `observe` instead fails the run, with
-`result` = "failed at t = …: the error" and the rows until then in the output.
 
 Test an extension's pieces like this: the checks of their keys, the observers against exact solutions, and that a
 resumed run and a run on the GPU give computationally equivalent results.
@@ -423,8 +529,8 @@ of the place that called the function.
 | Function | Kind of an error made from a text |
 |---|---|
 | a build function, `check` | `RunFile` |
-| `fill_tree`, `setup_tree`, `setup_fluid` | `InitialData` |
-| `every_step`, `observe` | `Numerics` |
+| `prepare`, `at`, `setup_tree`, `setup_fluid` | `InitialData` |
+| `step`, `observe` | `Numerics` |
 | `restore`, `restore_fluid` | `Checkpoint` |
 
 To say another kind, name it: `Err(Error::device("…"))`. It arrives with the caller of the run as you gave it (in Python as the
@@ -437,7 +543,7 @@ The registry's built-in entries are of two sorts. Most pieces (`flat`, `puncture
 documentation only. The fundamental fields are built-in entries *with* build functions, written exactly as
 an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
 `InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
-(`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
+(`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and the state at a point (`at`);
 `noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
 their matter lives in the core crates, whose kernels for graphics cards are built in, and because every program, the Python module and `roemer cluster` should read these files without a
 list of extensions. Their code (`solver/src/run/registry/builtin.rs`, `fields`) is a good second example after the one
@@ -448,7 +554,7 @@ not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation o
 from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
 boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
 LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file is hashed into the checkpoint's
-`[inputs]` as LORENE's is. Extensions can't register fluid initial data yet (below).
+`[inputs]` as LORENE's is.
 
 ### A built-in table with state: `[neutrinos]`
 
@@ -471,8 +577,9 @@ why the entries are built in: a source that acts inside a step of the fluid cann
 
 **Limits.**
 
-- An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
-  any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
+- An extension's initial data and matter run on refinement boxes, of vacuum spacetime (`system = "vacuum"`) or of stars (`system = "fluid"`), one
+  of the two for each kind of data. Matter of an extension beside a fluid is refused, and so are an extension's stars with a tabulated equation of state.
+  Observers may be registered for vacuum and for stars, on one grid too, and not for cosmology.
 - On a graphics card run vacuum, the built-in matter and every `PointMatter`. A `Matter` with functions of its own runs on the
   processor only; a file that asks for a card with it is refused, with the name of the matter and of its table.
 - Boxes that follow objects (`[grid.follow]`) follow punctures and stars; an extension's objects get chains of
