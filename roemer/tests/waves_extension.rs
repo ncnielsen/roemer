@@ -222,17 +222,19 @@ fn a_star_has_the_same_bits_everywhere() {
     assert!(track.iter().all(|r| (r[1] - 0.75).abs() < 0.05), "{track:?}");
 }
 
-/// The program's own kind `stars` with the same star gives the same run.
+/// The program's own kind `stars` with the same star gives the same spacetime, fluid and rows.
 #[test]
 fn the_star_is_that_of_the_program() {
     let dir = scratch("own_star");
-    // (the program knows its own star's radius and finds the extension's in its density, so `track` is left out)
+    // (the program knows its own star's radius and finds the extension's in its density: so the place that the run follows is left out)
     let star = STAR.replace("[[observe]]\nkind = \"track\"\nevery = 0.5\n", "");
     assert_ne!(star, STAR);
     let own = star.replace("kind = \"waves:star\"\n", "kind = \"stars\"\n[[initial_data.star]]\nk = 100.0\n");
     let [a, b] = [("extension", star.as_str()), ("own", own.as_str())].map(|(name, text)| {
         run(text, &dir.join(name), None);
-        Ended::read(&dir.join(name))
+        let mut e = Ended::read(&dir.join(name));
+        e.sections.retain(|s| s.name != "controller/tracking");
+        e
     });
     println!("{:?}", assert_same("the program's own star", &a, &b));
     std::fs::remove_dir_all(dir).unwrap();
