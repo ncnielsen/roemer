@@ -134,6 +134,7 @@ For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-i
 | `Domain/Creators/TimeDependentOptions/Sphere.hpp`, lines 30–330; help texts of `ShapeMap.hpp`, `TranslationMap.hpp`, `RotationMap.hpp`; help texts of `Domain/Creators/Sphere.hpp` | **read**, mostly options |
 | `KerrSchild.hpp` (lines 186–240) and `GaugeWave.hpp` (25–75): documentation of the two solutions | documentation |
 | `ControlSystem/ControlErrors/Translation.hpp`, lines 25–130; search lines of `Measurements/SingleHorizon.hpp`, `Systems/Translation.hpp`, `Systems/Shape.hpp` | **read** |
+| `HarmonicSchwarzschild.hpp`, lines 25–190, and `ControlErrors/Size.hpp`: documentation and option names; `GeneralRelativity/Factory.hpp` | documentation, names |
 | `EvolveGhNoBlackHole.hpp`, lines 40–120; search lines of `EvolveGhSingleBlackHole.hpp`, `GeneralizedHarmonicBase.hpp`; `HorizonAliases.hpp`, 30–60 | read |
 | `GaugeSourceFunctions/Factory.hpp`, `Harmonic.hpp` (declarations), documentation of `SetPiAndPhiFromConstraints.hpp` | declarations, documentation |
 | documentation and option names of `ObserveNorms.hpp`, `VariableOrderAlgorithm.hpp`, `AdamsBashforth.hpp`, `ClassicalRungeKutta4.hpp` | names |

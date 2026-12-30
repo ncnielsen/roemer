@@ -1,14 +1,15 @@
-"""The other code's input files for ../PLAN.md, from its two shipped files: inputs.py KerrSchild.yaml Ringdown.yaml FOLDER [T_END]
+"""Both codes' input files for ../PLAN.md: inputs.py KerrSchild.yaml Ringdown.yaml FOLDER [T_END]
 
-The excised sphere follows the hole by the code's own control of place, shape and size, with the settings of its ringdown file."""
+The two .yaml files are SpECTRE's own. Writes FOLDER/spectre/<speed>_<grid>/in.yaml and FOLDER/roemer/<speed>_<grid>.toml.
+In both codes the excised sphere follows the hole and its horizon: SpECTRE by its control of place, shape and size with the settings of its ringdown file."""
 import os
 import re
 import sys
 
-FACES, SLAB = (1.5, 2.5, 5.0, 10.0, 20.0, 35.0, 60.0), 0.1
+FACES, SLAB = (1.5, 4.2, 8.4, 16.0, 32.0, 56.0, 89.6), 0.1             # the outer edge of both codes: 89.6
 POINTS = {"coarse": 7, "fine": 9}
 SPEEDS = {"rest": 0.0, "v02": 0.02, "v05": 0.05, "v1": 0.1}
-GAUGES = {"damped": "      DampedHarmonic:\n        SpatialDecayWidth: 17.0152695482514\n        Amplitudes: [1.0, 0.0, 1.0]\n        Exponents: [2, 2, 2]\n", "harmonic": " Harmonic\n"}
+SIDE = {"coarse": 85, "fine": 113}                                      # ours: points a side of six nested cubes, the smallest 5.6 wide: 1/15 and 1/20
 
 
 def swap(s, old, new):
@@ -26,7 +27,7 @@ def norms(name, blocks):
     return f"      - ObserveNorms:\n          SubfileName: {name}\n          TensorsToObserve:\n{q}          BlocksToObserve: {blocks}\n          ReductionScope: WholeDomain\n"
 
 
-def text(example, ringdown, gauge, speed, points, t_end):
+def spectre(example, ringdown, speed, points, t_end):
     s = "Executable: EvolveGhSingleBlackHole\n" + example[example.index("\n---\n"):]
     s = swap(s, "    Velocity: [0.0, 0.0, 0.0]", f"    Velocity: [{speed}, 0.0, 0.0]")
     s = swap(s, "InitialSlabSize: 0.001", f"InitialSlabSize: {SLAB}")
@@ -34,7 +35,7 @@ def text(example, ringdown, gauge, speed, points, t_end):
     s = swap(s, "InnerRadius: &InnerRadius 1.9", f"InnerRadius: &InnerRadius {FACES[0]}")
     s = swap(s, "OuterRadius: 2.3", f"OuterRadius: {FACES[-1]}")
     s = swap(s, "        DirichletAnalytic:\n          AnalyticPrescription: *InitialData\n", "        DemandOutgoingCharSpeeds:\n")
-    s = swap(s, "InitialRefinement: 0", "InitialRefinement: [1, 1, 0]")
+    s = swap(s, "InitialRefinement: 0", "InitialRefinement:\n" + "".join(f"      Shell{i}: [1, 1, {int(i == 0)}]\n" for i in range(len(FACES) - 1)).rstrip("\n"))        # 24 elements a shell, the first cut in two
     s = swap(s, "InitialGridPoints: 5", f"InitialGridPoints: [{points}, {points}, {points}]")
     s = swap(s, "RadialPartitioning: []", f"RadialPartitioning: {list(FACES[1:-1])}")
     s = swap(s, "RadialDistribution: [Logarithmic]", f"RadialDistribution: [{', '.join(['Logarithmic'] * (len(FACES) - 1))}]")
@@ -53,7 +54,7 @@ def text(example, ringdown, gauge, speed, points, t_end):
       NumberOfRadialShellsWithShapeMap: Auto
 """)
     s = swap(s, "      DirichletAnalytic:\n        AnalyticPrescription: *InitialData\n", "      ConstraintPreservingBjorhus:\n        Type: ConstraintPreservingPhysical\n        IncomingWaveProfile: None\n")
-    s = swap(s, "    GaugeCondition:\n      AnalyticChristoffel:\n        AnalyticPrescription: *InitialData\n", "    GaugeCondition:" + ("" if gauge == "harmonic" else "\n") + GAUGES[gauge])
+    s = swap(s, "    GaugeCondition:\n      AnalyticChristoffel:\n        AnalyticPrescription: *InitialData\n", "    GaugeCondition: Harmonic\n")
     s = swap(s, "        Constant: 0.001\n        Amplitude: 3.0\n", "        Constant: 1.0\n        Amplitude: 0.0\n")                 # gamma0 = 1, as ours
     a = s.index("EventsAndTriggersAtSlabs:")
     every = lambda n: f"  - Trigger:\n      Slabs:\n        EvenlySpaced:\n          Interval: {n}\n          Offset: 0\n    Events:\n"
@@ -70,12 +71,65 @@ def text(example, ringdown, gauge, speed, points, t_end):
     return re.sub(r'"GhKerrSchild(\w+)"', r'"\1"', s)
 
 
+def roemer(speed, side, t_end):
+    """`fit_start` is the adjustment of the time derivatives of lapse and shift (branch next/harmonic-start-0.19)."""
+    h = 5.6 / (side - 1)
+    step = 0.125 * 32 * h
+    end = round(t_end / 0.8) * 0.8                                       # a whole number of steps on both grids
+    end += 0.8 if end < t_end else 0.0
+    return f"""format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = {32 * h!r}      # of the coarsest cube; {h:.4f} at the hole
+points = {side}
+levels = 6
+[grid.follow]
+body = 1
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+velocity = [{speed}, 0.0, 0.0]
+[gauge]
+source = "harmonic"
+fit_start = true
+[evolution]
+formulation = "gh"
+t_end = {end:.1f}
+courant = 0.125
+dissipation = 0.5
+shift_term = true
+[evolution.damping]
+gamma0 = 1.0
+[[excision]]
+body = 1
+radius = 1.2
+from_horizon = true
+buffer = 0.6
+scheme = "copy"
+[checkpoint]
+keep_last = true
+[device]
+kind = "gpu"
+[[observe]]
+kind = "constraints"
+every = {step!r}
+[[observe]]
+kind = "horizon"          # it sets the excised sphere, so at every step
+every = {step!r}
+"""
+
+
 if __name__ == "__main__":
     example, ringdown, folder = open(sys.argv[1]).read(), open(sys.argv[2]).read(), sys.argv[3]
     t_end = float(sys.argv[4]) if len(sys.argv) > 4 else 50.0
-    for gauge in GAUGES:
-        for grid, points in POINTS.items():
-            for name, speed in SPEEDS.items():
-                d = os.path.join(folder, f"{gauge}_{name}_{grid}")
-                os.makedirs(d, exist_ok=True)
-                open(os.path.join(d, "in.yaml"), "w").write(text(example, ringdown, gauge, speed, points, t_end))
+    os.makedirs(f"{folder}/roemer", exist_ok=True)
+    for grid in POINTS:
+        for name, speed in SPEEDS.items():
+            d = f"{folder}/spectre/{name}_{grid}"
+            os.makedirs(d, exist_ok=True)
+            open(f"{d}/in.yaml", "w").write(spectre(example, ringdown, speed, POINTS[grid], t_end))
+            open(f"{folder}/roemer/{name}_{grid}.toml", "w").write(roemer(speed, SIDE[grid], t_end))
