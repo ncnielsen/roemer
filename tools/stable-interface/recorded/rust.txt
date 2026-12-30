@@ -469,6 +469,7 @@ roemer-core: field  roemer_core::spacetime::matter::Near.k: T
 roemer-core: field  roemer_core::spacetime::z4c::Damping.divide_by_lapse: bool
 roemer-core: field  roemer_core::spacetime::z4c::Damping.kappa1: f64
 roemer-core: field  roemer_core::spacetime::z4c::Damping.kappa2: f64
+roemer-core: field  roemer_core::spacetime::z4c::Damping.kappa3: f64
 roemer-core: field  roemer_core::spacetime::z4c::DampingLoad.alpha_max: f64
 roemer-core: field  roemer_core::spacetime::z4c::DampingLoad.damping: Damping
 roemer-core: field  roemer_core::spacetime::z4c::DampingLoad.dt: f64
@@ -929,6 +930,7 @@ roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_dissipation_wei
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_formulation(self: Self, formulation: Formulation) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_gauge(self: Self, gauge: Gauge) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_impose_algebraic_constraints(self: Self, impose_algebraic_constraints: bool) -> Self
+roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_kappa3(self: Self, kappa3: f64) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_ko_shift_weight(self: Self, ko_shift_weight: f64) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_lapse(self: Self, lapse: Lapse) -> Self
 roemer-core: fn     roemer_core::spacetime::z4c::Z4cParams::with_ricci_gamma(self: Self, ricci_gamma: RicciGamma) -> Self
@@ -1507,7 +1509,7 @@ roemer-core: open   struct roemer_core::mesh::refinement_tree::Cube (3 fields)
 roemer-core: open   struct roemer_core::prelude::StressEnergy (4 fields)
 roemer-core: open   struct roemer_core::run::runner::SharedTagger (1 fields)
 roemer-core: open   struct roemer_core::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
-roemer-core: open   struct roemer_core::spacetime::z4c::Damping (3 fields)
+roemer-core: open   struct roemer_core::spacetime::z4c::Damping (4 fields)
 roemer-core: open   struct roemer_core::spacetime::z4c::DampingLoad (4 fields)
 roemer-core: open   struct roemer_core::spacetime::z4c::Gauge (2 fields)
 roemer-core: open   struct roemer_core::spacetime::z4c::Z4cParams (7 fields)
