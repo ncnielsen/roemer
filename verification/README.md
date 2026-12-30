@@ -17,6 +17,8 @@ from the software. On the website: Verification
 | Boson and Proca stars; gauge waves and Gowdy | [`blind-checks-0.15/`](blind-checks-0.15/) | Do nine checks hold on cases that nobody here had computed? | Judged 24 Dec 2026: three passed, six failed |
 | Boson and Proca stars, once more | [`blind-stars-0.16/`](blind-stars-0.16/) | Do the repaired star solvers agree with six papers never compared before? | Judged 27 Dec 2026: three checks, all failed; 25 of 28 Proca stars of one paper agree |
 
+How far away the outer edge has to be, measured by our own runs and not a reproduction, is in [`outer-distance/`](outer-distance/): a rule for a star's central density, holes and waves still open.
+
 Original research is in [`../research/`](../research/).
 
 ## Layout of a reproduction

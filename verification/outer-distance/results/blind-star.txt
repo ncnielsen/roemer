@@ -1,0 +1,14 @@
+blind-star against the rule of star: distances counted in 1.5738
+met      D1 central density, rate, edge 21.6: before 12.7 at most 3.04e-05 of the largest difference, allowed 0.01; a hundredth is passed at 27 = 1.25 edges
+met      D1 central density, sommerfeld, edge 21.6: before 12.7 at most 6.52e-05 of the largest difference, allowed 0.01; a hundredth is passed at 27 = 1.25 edges
+met      D1 central density, cubed, edge 21.6: before 12.7 at most 1.67e-04 of the largest difference, allowed 0.01; a hundredth is passed at 25.2 = 1.17 edges
+met      D4 central density, rate, edge 21.6 = 13.7: 1.562e-02, the rule says 1.958e-02; 0.80 of it, allowed 2
+met      D5 central density, rate, edge 21.6 = 13.7: 1.562e-02, the rule says 1.958e-02; at least 0.1 of it
+         rest mass, rate: no rule was kept; measured 5.214e-07 at 21.6
+met      D4 central density, sommerfeld, edge 21.6 = 13.7: 2.057e-02, the rule says 2.344e-02; 0.88 of it, allowed 2
+met      D5 central density, sommerfeld, edge 21.6 = 13.7: 2.057e-02, the rule says 2.344e-02; at least 0.1 of it
+         rest mass, sommerfeld: no rule was kept; measured 1.031e-06 at 21.6
+met      D4 central density, cubed, edge 21.6 = 13.7: 1.062e-03, the rule says 1.954e-03; 0.54 of it, allowed 2
+met      D5 central density, cubed, edge 21.6 = 13.7: 1.062e-03, the rule says 1.954e-03; at least 0.1 of it
+         rest mass, cubed: no rule was kept; measured 2.035e-07 at 21.6
+every criterion met

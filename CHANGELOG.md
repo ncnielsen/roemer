@@ -8,7 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 - **`roemer check` tells when the outer edge can be felt.** The edge disturbs every run a little from its first step on, and the disturbance travels inwards. For each hole, each star and each sphere of `waves`, `psi4`, `adm` and `cce_worldtube` the command prints how long the first signal needs at least,
-  by changes of the lapse and by light, beside the end of the run. No value of any run changes. The guide says how to move the edge away with one more coarse level: [Run files](docs/guide/src/run-files.md#how-far-away-the-edge).
+  by changes of the lapse and by light, beside the end of the run. For one star at rest it also tells how much the edge can change the central density, from a rule that was measured and then tested on another star:
+  for a star of 1.4 solar masses with the default edge at 24 solar masses up to 1.2 %, at 48 up to 0.25 % ([results](verification/outer-distance/README.md)). For holes and waves there is no such rule yet. No value of any run changes. The guide says how to move the edge away with one more coarse level: [Run files](docs/guide/src/run-files.md#how-far-away-the-edge).
 
 ## [Unreleased] — 0.18
 
