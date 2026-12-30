@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased] — 0.19
+
+### Added
+- **Boson stars, Proca stars and matter of your own on two computers.** `[device] computers` (or `roemer run --computers`) takes every run with boxes that `gpus` takes, also where boxes move or are laid anew, and a run resumed from a checkpoint. No value differs from one card's. This is tested with two emulated computers; it has not run on two real ones yet.
+  Matter that you write as a `PointMatter` needs your program on the first computer only: the second runs `roemer assist`, gets the model as the list of its operations with their parameters, and makes its kernels from it. If the two would compile different kernels, or if the second cannot read the model, both stop before the first step and name the matter.
+  The guide: [Several cards and two computers](docs/guide/src/gpu.md#several-cards-and-two-computers) and [Matter](docs/guide/src/matter.md).
+
+### Changed
+- `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
+
 ## [Unreleased] — 0.18
 
 ### Added

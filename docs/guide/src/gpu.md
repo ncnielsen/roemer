@@ -170,7 +170,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 ```
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
-runs with black holes and Maxwell fields, with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu) (or on one level with a magnetic field or a table), and in [cosmological runs](cosmology.md). Boson and Proca stars use the cards of one computer. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
+runs with black holes, boson stars, Proca stars, light and [matter you write yourself](matter.md), with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu) (or on one level with a magnetic field or a table), and in [cosmological runs](cosmology.md). Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
 first card, and a file that asks for more is refused.
 
 For two computers, start the helper on the second one first:
@@ -180,7 +180,7 @@ roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
 ```
 
 `--listen` is the second computer's own address on the cable between the two, `--from` the address of the one with the
-run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
+run. The second needs the same version of Roemer, but no run file, no disk and no extension of yours: a model of matter travels as the list of its operations, with its parameters. It keeps only its blocks on its card, and
 the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
 a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
 for the next, also after the cable was out: if its address went away with the cable, it says so and listens again when the address is back. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
@@ -193,7 +193,7 @@ was waiting for. The last checkpoint stays; start the run again, on one computer
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
 Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
-went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only. Version 0.18.0 made five short runs on the RTX 4090 and the RX 9070 XT in two computers: a universe with 192³ points, two neutron stars with the metric to fourth order in their cells, a spinning hole with CCZ4 and `kappa3 = 0.5`, and a magnetised star with a table and each of the two neutrino schemes. Every field was the RTX 4090's to the last bit. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only, and so are boson stars, Proca stars, light and matter of your own on two computers. Version 0.18.0 made five short runs on the RTX 4090 and the RX 9070 XT in two computers: a universe with 192³ points, two neutron stars with the metric to fourth order in their cells, a spinning hole with CCZ4 and `kappa3 = 0.5`, and a magnetised star with a table and each of the two neutrino schemes. Every field was the RTX 4090's to the last bit. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
 
 ### What the program measures, and what limits a run
 

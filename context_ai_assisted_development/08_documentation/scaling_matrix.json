@@ -145,7 +145,8 @@
     "status": "planned",
     "version": "open",
     "item": "V2",
-    "note": "Light and other Maxwell fields are accepted on two computers but have not run on two real ones. Boson and Proca stars are refused by name."
+    "note": "The code is there for boson stars, Proca stars and light, and changes no value in tests that emulate two computers. It has not run on two real computers.",
+    "implemented": true
    }
   },
   {
@@ -181,14 +182,15 @@
     "status": "planned",
     "version": "open",
     "item": "V2",
-    "note": "Through the library (BlockedTree::with_matter). The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
+    "note": "Through the library (BlockedTree::new) and from the run files of an extension. The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
     "implemented": true
    },
    "multi_machine": {
     "status": "planned",
     "version": "open",
     "item": "V2",
-    "note": "Refused by name today."
+    "note": "Through the library (BlockedTree::on_two_computers) and from the run files of an extension. The second computer gets the model from the first. The code is there and changes no value in tests that emulate two computers. It has not run on two real computers. A model with functions of its own runs on the processor only and is refused by name.",
+    "implemented": true
    }
   },
   {
@@ -640,7 +642,7 @@
    "item": "V2",
    "version": "open",
    "title": "Domain decomposition: boson stars, Proca stars and light on real cards",
-   "roadmap": "Boson and Proca stars run on several real cards in one computer. Still to do: light on real cards, and boson and Proca stars on two computers.",
+   "roadmap": "Boson and Proca stars run on several real cards in one computer. Still to do: light on several real cards; and boson stars, Proca stars, light and matter of a user's own on two real computers, where they are tested in emulation only.",
    "agent_hours": [
     0.5,
     0.5

@@ -475,6 +475,7 @@ why the entries are built in: a source that acts inside a step of the fluid cann
   any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
 - On a graphics card run vacuum, the built-in matter and every `PointMatter`. A `Matter` with functions of its own runs on the
   processor only; a file that asks for a card with it is refused, with the name of the matter and of its table.
+- On [two computers](gpu.md#several-cards-and-two-computers) your program runs on the first one only. The second runs the ordinary `roemer assist`, which gets a `PointMatter` as the list of its operations.
 - Boxes that follow objects (`[grid.follow]`) follow punctures and stars; an extension's objects get chains of
   boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of

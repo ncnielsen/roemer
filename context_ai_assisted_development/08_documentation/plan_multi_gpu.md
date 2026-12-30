@@ -1308,6 +1308,32 @@ Not covered: runs of the generalized harmonic system and with scalar–Gauss–B
 
 **Still open:** 289³ on the AMD card alone; the peak memory of 289³ in blocks (the sampling failed, so 17.19 GB is an estimate, not measured); times with the new timed block and both computers idle, P-b and P-h; one more pull of the cable for `--again`.
 
+### 4v. Boson stars, Proca stars and a user's matter on two computers (N2 of `plan_after_0.18.md`, 30 December)
+
+**Design.** A step of matter needs nothing new between the computers: halos, patches, restriction, new layers and the values of blocks already carry every field of a point. Missing was only that the second computer knows the model. It gets it with the invitation, after the equations: the model's name, and the line that names its operations (`Written::line`): for a built-in field its name and parameters as bits, for a user's `PointMatter` the whole list of operations with its constants.
+
+- **How a model is recognised.** The second computer makes the kernels' text from that line alone (`written_source`), and compares a hash of the texts for both makers' cards, with the run's options, against the first one's. So it never holds a model of its own that could differ, and needs neither the run file nor the user's program.
+- **Refused by name, before the first step, on both computers:** a line that the second cannot read; a model whose number of fields is not that of the boxes; texts that differ. A `Matter` with functions of its own is refused when the run file is read, or, through the library, when the tree is given.
+- **Before the initial data** the greeting compares the kernels of every built-in field too, so that two different builds of one version do not find out after hours. A user's list is compared with the invitation, after the initial data; it can differ only if one of the two programs is damaged or changed.
+- The names of the fields do not travel: the second computer never writes them, and they change no number.
+- The version of the wire format is 5.
+
+**Criteria, from the plan, fixed before the code.** The boson-star and the Proca-star run file give the bits of one card on two emulated computers, whole, resumed from a checkpoint in the middle, and where boxes move; a user's scalar field does so through the library; what cannot run is refused by name; every regression test keeps its stored value.
+
+**Results, two emulated computers (two processes on one machine), 31 December.**
+
+| Criterion | |
+|---|---|
+| the boson-star and the Proca-star run file, whole | met: 0 values differ between the processor, one card and two computers |
+| resumed in the middle | met: stopped at step 3 of 6 on two computers or on one card, and gone on with on two or on one: 0 values differ |
+| where boxes move | met: a boson star followed by its boxes (stopped at step 10 as well), and a Proca star whose boxes are laid anew by `[grid.adaptive]` (boxes do not follow a Proca star's centre): 0 values differ. Through the library the boxes of a boson star, a Proca star and a user's field move twice and merge once: 0 values differ over 6 steps |
+| a user's scalar field | met through the library: 0 of 7 424 688 values differ over 2 steps, in other blocks after the first; and from the run file of the guide's extension, whole and resumed, with the ordinary `roemer assist` as the second computer |
+| refused by name | met: different kernels, a wrong number of fields, an unknown model, and a `Matter` with functions of its own |
+
+The first run file for a Proca star with adaptive boxes was no test: its boxes stayed as they were. The threshold was changed until the boxes changed, and the test now asks for it.
+
+**Open:** two real computers. Emulation cannot show the cable's real timing, the time that each card's compiler takes for a field with many components, or an NVIDIA and an AMD card side by side.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
