@@ -1,0 +1,12 @@
+gate, made-up wave: strain off by 8.7e-04, energy -1.8e-03, angular momentum -1.6e-03: passed
+M/32, order 1, E: published 0.03506 +- 0.00070; ours 0.03425 OUTSIDE; theirs 0.03468 inside ; alike
+M/32, order 1, J: published 0.23200 +- 0.00630; ours 0.24587 OUTSIDE; theirs 0.25096 OUTSIDE; alike
+M/32, order 2, E: published 0.03506 +- 0.00070; ours 0.04042 OUTSIDE; theirs 0.04854 OUTSIDE; NOT ALIKE
+M/32, order 2, J: published 0.23200 +- 0.00630; ours 0.23517 inside ; theirs 0.31334 OUTSIDE; NOT ALIKE
+M/32, its own settings, order 2, reported: E 0.08274, J 0.61523
+M/48, order 1, E: published 0.03506 +- 0.00070; ours 0.03629 OUTSIDE; theirs 0.03672 OUTSIDE; alike
+M/48, order 1, J: published 0.23200 +- 0.00630; ours 0.25515 OUTSIDE; theirs 0.26053 OUTSIDE; alike
+M/48, order 2, E: published 0.03506 +- 0.00070; ours 0.03679 OUTSIDE; theirs 0.04509 OUTSIDE; NOT ALIKE
+M/48, order 2, J: published 0.23200 +- 0.00630; ours 0.23725 inside ; theirs 0.31220 OUTSIDE; NOT ALIKE
+M/48, its own settings, order 2, reported: E 0.08065, J 0.63044
+ANSWER (M/48): both miss, but not alike

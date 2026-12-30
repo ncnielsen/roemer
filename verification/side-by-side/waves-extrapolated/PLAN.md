@@ -40,3 +40,13 @@
 *Prediction:* alike (80 %), ours alone (5 %), both miss but not alike (15 %).
 
 **Added 30 December 2026, 23:30, after a first start that gave no numbers.** The other tool refuses a cut-off whose period is longer than half the record. The made-up wave of the gate was given 0.02 (a period of 314M in a record of 250M); it now has 0.0674, that of the M/32 record. Nothing else is changed.
+
+## Result, 30 December 2026, 23:32
+The gate passed (strain 9·10⁻⁴, energy 2·10⁻³). **Both miss, but not alike** (M/48; `results/judge.txt`):
+
+| | Published | Ours, order 1 and 2 | kuibit, order 1 and 2 |
+|---|---|---|---|
+| energy | 0.0351 ± 0.0007 | 0.0363, 0.0368 | 0.0367, 0.0451 |
+| angular momentum | 0.232 ± 0.006 | 0.255, 0.237 | 0.261, 0.312 |
+
+At order 1 the two agree within the criterion's own width. At order 2 kuibit lies further from the published values than ours, and with its own recommended window further still (0.081 and 0.630). So another tool, given the same spheres, does not find the published values. The row stays failed. By section 8 the two strains are compared mode by mode next, in a new plan.
