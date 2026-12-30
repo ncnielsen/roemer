@@ -1,11 +1,18 @@
 #!/bin/bash
-# The runs of ../PLAN.md, coarse first, each code by itself: run.sh check-spectre|spectre IMAGE_FOLDER THREADS   |   run.sh check-roemer|roemer FOLDER
+# The runs of ../PLAN.md, coarse first, each code by itself: run.sh check-spectre IMAGE_FOLDER   |   run.sh spectre IMAGE_FOLDER THREADS RUNS   |   run.sh check-roemer FOLDER   |   run.sh roemer FOLDER RUNS
 #   IMAGE_FOLDER holds in.sh (runs a command inside SpECTRE's image) and work/moving/<speed>_<grid>/in.yaml (inputs.py's folder spectre)
-#   FOLDER holds roemer/<speed>_<grid>.toml; ROEMER = our program with `fit_start`
+#   FOLDER holds roemer/<speed>_<grid>.toml; ROEMER = our program with the harmonic start
+#   RUNS: "gate" (the hole at rest, first) or "moving" (only when `judge.py FOLDER gate` lets both codes pass)
 # "check-" reads every input file and runs nothing. Nothing is deleted; a run with a log is not repeated. A file STOP ends the list after the run in hand.
 set -u
 what=$1; cd "$2" || exit 1; bad=0
-names=(rest_coarse v1_coarse v05_coarse v02_coarse rest_fine v1_fine v05_fine v02_fine)
+[ "$what" = spectre ] && runs=${4:-} || runs=${3:-}
+case "$what $runs" in
+  check-*) names=(rest_coarse rest_fine v1_coarse v1_fine);;
+  *" gate") names=(rest_coarse rest_fine);;
+  *" moving") names=(v1_coarse v1_fine);;
+  *) echo "say which runs: gate or moving" >&2; exit 1;;
+esac
 case $what in
   check-spectre)
     for n in "${names[@]}"; do
@@ -24,7 +31,7 @@ case $what in
         mv "$W/$n/log" "$W/$n/log.start$try"
       done
       echo "$n exit $e start $try $(( $(date +%s) - t )) s $(date '+%F %T')" >> $W/status
-    done; echo "ALL $(date '+%F %T')" >> $W/status;;
+    done; echo "ALL $runs $(date '+%F %T')" >> $W/status;;
   roemer)
     cd roemer || exit 1
     for n in "${names[@]}"; do
@@ -32,6 +39,6 @@ case $what in
       [ -e "$n.log" ] && continue
       t=$(date +%s); nice -n 19 timeout 6h "$ROEMER" run --out . "$n.toml" > "$n.log" 2>&1; e=$?
       echo "$n exit $e $(( $(date +%s) - t )) s $(date '+%F %T')" >> status
-    done; echo "ALL $(date '+%F %T')" >> status;;
+    done; echo "ALL $runs $(date '+%F %T')" >> status;;
   *) echo "check-spectre, spectre, check-roemer or roemer" >&2; exit 1;;
 esac

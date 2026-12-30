@@ -1,79 +1,91 @@
 # A moving black hole, cut out of the grid, in SpECTRE and in Roemer: plan and criteria, before any run
 
-30 December 2026, second version (decisions D109 and D121). Nothing has been run for this in either code. The first version ran SpECTRE alone, in two gauges. **The Author has decided: both codes run the hole in the harmonic gauge.** The set with the damped harmonic gauge is dropped for now.
+31 December 2026, third version (decisions D109 and D121). **Nothing has been run for this in either code, in any version.**
 Row "A moving black hole, cut out of the grid" of the generalized-harmonic area: in the gauge of the start data our run at a tenth of the speed of light stops at 39M on a spacing of 0.2M and at 15M on 0.1M.
 
-**1. Question.** A hole is cut out of the grid and moves for 50M. In the *same* gauge, from the *same* start: does it stand in SpECTRE, and does it stand in Roemer? No cause is named here.
-*Why another gauge than the row's:* SpECTRE's moving Kerr–Schild solution holds at t = 0 only, so it cannot carry the start's gauge source along with the hole, as ours does. The harmonic gauge (source zero) both can do.
+*What changed, and why.* The second version (30 December, commit fa236562) began from a Kerr–Schild hole in the harmonic gauge. That hole is not at rest in harmonic coordinates: a calculation without either code (`tools/coordinates.py`) shows its horizon shrinking from 2M to 0.41M in the first 11.5M. The hole at rest would have been a hard test by itself, and only ratios in time could be judged.
+**The Author has therefore approved a better start: the hole in harmonic coordinates from the beginning, in both codes.** Nothing shrinks, and the exact solution is known at all times. The old start, with its inputs and its judge, stays in that commit as a later option.
 
-**2. The codes.** SpECTRE v2026.11.17 (be70623a), MIT licence, `EvolveGhSingleBlackHole`, the program built for the [spinning hole](../spinning-hole/PLAN.md). Roemer with the key `[gauge] fit_start`, which another helper writes by [its own plan](https://github.com/ncnielsen/roemer/blob/next/harmonic-start-0.19/verification/harmonic-start-0.19/PLAN.md). The Roemer runs begin only when that plan's criteria are met; its commit is written down here.
+**1. Question.** A hole is cut out of the grid and moves for 50M at a tenth of the speed of light. From the *same* exact solution, in the *same* gauge: does SpECTRE follow it, and does Roemer? No cause is named here.
 
-**3. The common problem**
+**2. The codes.**
+- **SpECTRE** v2026.11.17 (be70623a, the newest release on 31 December), MIT licence, `EvolveGhSingleBlackHole`. It has the harmonic hole at rest, without a speed, and no wrapper that sets a solution in motion; its development version (c05896b7, still the newest on 31 December) changes nothing in its solutions. So **our own copy gets one more option, `Velocity`**, for this solution. The change takes the hole at rest and applies the Lorentz transformation of section 3 to the metric and its derivatives, at the time asked for. The metric, its time derivatives, the outer edge and the errors all come from that one place. The patch is kept outside this repository, because it derives from SpECTRE's code. Everything else is the release.
+- **Roemer** with the harmonic start, written on `next/harmonic-start-0.19` by someone who has not seen SpECTRE's code or this change; its commit is written down here before its first run.
+
+**3. The common problem.** A Schwarzschild hole of mass M = 1 in harmonic coordinates ([Cook & Scheel 1997](https://doi.org/10.1103/PhysRevD.56.4775)). With r the distance from its centre, n the direction from it and a = 2/(1 + r):
+
+g_tt = −(1 − a),  g_ti = a² n_i,  g_ij = (1 + 1/r)² (δ_ij − n_i n_j) + (1 + a + a² + a³) n_i n_j.
+
+For a speed v along x: x' = w (x − v t), y' = y, z' = z, t' = w (t − v x), w = 1/√(1 − v²), and the metric is transformed with it. The horizon is w² (x − v t)² + y² + z² = 1: radius 1M across the motion, 0.995M along it, with the area 16π.
+*Checked independently* (`tools/exact.py`, from these formulas alone, half a minute), at 200 random events from 0.75M to 60M, for speeds 0 and 0.1: g^bc Γ^a_bc = 0 to 2·10⁻¹⁵; the Ricci tensor and the constraints vanish to 10⁻¹¹; ∂_t g = −v ∂_x g to 10⁻¹⁶; the outgoing light rays on the horizon above do not expand (to 2·10⁻¹³) at t = 0 and at 37M.
 
 | | Both codes |
 |---|---|
-| start | Kerr–Schild hole, mass 1, no spin, at the origin; speed 0, 0.02, 0.05 or 0.1 along x |
-| gauge | harmonic, H = 0; the time derivatives of lapse and shift are set at the start so that the gauge condition holds |
+| start | this solution, metric and time derivatives, at the origin; speed 0 or 0.1 along x |
+| gauge | harmonic, H = 0, which the solution satisfies at all times |
 | equations | generalized harmonic, γ₀ = 1 everywhere |
 | outer edge | 89.6M: nothing from there reaches the hole before the end |
 | cut-out | a sphere that follows the horizon's centre and size |
-| end | judged at 50M |
+| end | judged at 50M; the moving hole has then gone 5M |
 
 **4. What cannot be matched**
 
 | | Roemer | SpECTRE | What it can do |
 |---|---|---|---|
-| method, grid | finite differences of order 4; six nested cubes of 85 or 113 points a side, spacing **1/15 or 1/20 M** at the hole (0.0667, 0.05) | 6 shells of 24 elements, the innermost cut in two, **7³ or 9³ points** an element | the main difference |
-| cut-out | points appear and vanish; time derivatives copied outwards; radius 0.6 of the horizon's | the grid itself moves and shrinks; no condition imposed; starts at 0.75 of the horizon's radius | the second main difference |
+| method, grid | finite differences of order 4; six nested cubes of 57 or 113 points a side, spacing **0.1 or 0.05M** at the hole | seven shells of 24 elements, **7³ or 9³ points** an element | the main difference |
+| cut-out | points appear and vanish; time derivatives copied outwards; radius 0.6M | the grid itself moves; no condition imposed; radius 0.75M | the second main difference |
 | γ₁, γ₂ | do not exist: the equations are of second order in space | −1; 0.001 plus a Gaussian of height 1 and width 11.3M (its example's) | act on constraints that ours does not have |
 | dissipation | 0.5, as in the row; with the shift term | none; a filter on the highest modes | not matched |
-| outer condition | outgoing-wave rule | its constraint-preserving condition | cannot reach the hole in time |
-| step | 0.27M and 0.2M on the coarsest cube, halved from cube to cube; Runge–Kutta 4 | adaptive, tolerance 10⁻⁸; Adams–Moulton 4 | small |
-| constraint measured | the gauge constraint within the smallest cube, outside r = 2M | the same constraint, in the two innermost shells | only ratios in time are judged |
+| outer condition | outgoing-wave rule | the exact moving solution | cannot reach the hole in time |
+| step | 0.4M and 0.2M on the coarsest cube, halved from cube to cube; Runge–Kutta 4 | adaptive, tolerance 10⁻⁸; Adams–Moulton 4 | small |
+| constraint measured | within the smallest cube, from 2M to 2.4M or 2.6M | from 1.5M to 2.4M of the hole | so only ratios of it are judged |
+| place of the hole | the horizon's centre | the centre of the cut-out, which its control keeps on the horizon's; the program does not write the horizon's own | small |
 
-**5. What is known, and a warning.** Ours: the row's results, in the other gauge. Neither code has been seen in this one.
-**In this gauge the horizon first shrinks to a fifth of its size.** The start is not at rest in harmonic coordinates. The coordinates obey the wave equation on the exact hole, so their course can be computed without any simulation (`tools/coordinates.py`, hole at rest; half the spacing changes the radius by less than 10⁻³):
+The spacings give 10 and 20 points in the horizon's radius. The row's 0.2M and 0.1M gave the same, as its horizon has the radius 2M.
 
-| time | 0 | 4M | 8M | 11.5M | 15M | 20M | 25M | 30M | 40M | 50M |
-|---|---|---|---|---|---|---|---|---|---|---|
-| radius of the horizon | 2.00 | 1.29 | 0.60 | **0.41** | 0.55 | 0.98 | 1.22 | 1.11 | 0.94 | 1.02 |
+**5. What has been seen.** Ours: the row's results, from the Kerr–Schild start in its own gauge. SpECTRE: a Kerr–Schild hole [at rest](../spinning-hole/PLAN.md). Neither code has been seen with this start.
 
-The area stays the same; only the coordinates move. It ends near 1M, the horizon's radius in harmonic coordinates. What follows for the runs:
-- The row's spacings (0.4, 0.2, 0.1M) would leave one to four points in the horizon's radius. So **the spacings are 1/15 and 1/20 M**: 6 and 8 points at the smallest, and 2.5 and 3.3 between the horizon and the cut-out. That is still few.
-- The hole at rest is therefore a hard test itself, and **the gate may well fail in Roemer.** That would say nothing about motion.
-- A better start exists: *the hole in harmonic coordinates from the beginning.* It is at rest there, and stays harmonic when it is given a speed, so nothing shrinks and the exact solution is known at all times. SpECTRE has this hole at rest (`HarmonicSchwarzschild`) but takes no speed for it; Roemer does not have it. It is not part of this plan. If the gate fails, it is what we propose to the Author next.
+**6. The gate.**
+(a) The change to SpECTRE: its formulas agree with `tools/exact.py` to 6·10⁻¹⁵ at 60 random points, read line by line into another language (done); compiled, they must agree to 10⁻¹².
+(b) All inputs are accepted (`run.sh check-spectre`, `check-roemer`). They have not met either program yet; a correction of a setting is noted here and is not a result.
+(c) At t = 0 SpECTRE's error of the metric is at most 10⁻¹², and its gauge constraint falls at least fourfold from the coarse grid to the fine one, at rest and in motion (`judge.py` reads it from the runs).
+(d) The hole **at rest** stands (section 8) in both codes. Otherwise there is **no answer**, and the moving hole is not run.
 
-**6. The gate.** (a) All inputs are accepted: `run.sh check-spectre` and `run.sh check-roemer`. The SpECTRE inputs are put together from two of its shipped files and have not met the program yet; a correction of a setting is noted here and is not a result. (b) The hole **at rest** stands (section 8) on both grids, in each code. Otherwise there is **no answer**.
+**7. The runs** (`tools/inputs.py` writes the eight input files, `tools/run.sh` runs them). In each code: at rest on the coarse grid, at rest on the fine one; `judge.py FOLDER gate`; then speed 0.1 on the coarse grid and on the fine one. The two codes can run at the same time.
+In Roemer's files the name of the start is a marked blank, `<<NAME OF THE HARMONIC START …>>`, which `roemer check` refuses: `inputs.py` takes the name as its last argument.
 
-**7. The runs** (`tools/inputs.py` writes all 16 input files, `tools/run.sh` runs them): speeds 0, 0.1, 0.05, 0.02 on the coarse grid, then on the fine one, in each code. The two codes can run at the same time on different machines.
-
-**8. Criteria, the same for both codes** (`tools/judge.py`, tested on made-up data in both formats by `test_judge.py`). A run **stands** if it meets all three:
+**8. Criteria, the same for both codes** (`tools/judge.py`, tested on made-up data in both formats by `test_judge.py`). The limits are our own; they are set here, before any run. A speed **stands** if both of its runs meet the first four and the pair meets the fifth:
 
 | | Criterion | Reason |
 |---|---|---|
-| stable | finite values to 50M | the row's own criterion |
-| quiet | gauge constraint near the hole: mean over 40M to 50M at most twice the mean over 25M to 35M | after 25M the size of the hole has nearly settled |
-| still there | the horizon is found between 40M and 50M, its irreducible mass within 5 % of 1 | a hole that is lost, or fed by errors, does not count. 5 %: there are only 6 points in its radius at the smallest |
+| finite | finite values to 50M | the row's own criterion |
+| mass | the horizon is found to the end; from 40M to 50M its irreducible mass is within 1 % of 1 | exact: 1 |
+| place | from 40M to 50M the hole is within 0.1M of x = v t | exact; 0.1M is our coarse spacing, and 2 % of the way |
+| no growth | the errors' mean over 40M to 50M is at most 3 times the mean over 15M to 25M: gauge constraint, and error of the metric | an error of place that grows in proportion to time gives 2.25; a runaway gives more |
+| it converges | from the coarse grid to the fine one the late error of the metric falls at least 4 times | half the spacing: 16 at order 4, 4 at order 2 |
 
-A code **stands** if all its runs stand, on both grids; it **fails** if the hole at rest stands and any moving one does not.
+An error below 10⁻⁶ counts as met in the last two rows: there SpECTRE's step control, not its grid, can set the error.
+*Error of the metric:* the root of the volume mean of the sum, over the ten independent components g_ab, of (computed − exact)², from 1.5M to 2.4M from the hole's exact centre. SpECTRE writes it. **Roemer does not write it yet.** It is asked for; its name goes into `judge.py` before the first run of either code. If it is not there by then, the gauge constraint takes its place in both codes, in both rows, and that is written here.
+
+A code **stands** if both speeds stand; it **fails** if the hole at rest stands and the moving one does not.
 
 | SpECTRE | Roemer | It means |
 |---|---|---|
-| stands | fails | The miss is ours: the same start in the same gauge can be evolved. Next: where and when ours first goes wrong, in a plan of its own. |
-| stands | stands | In this gauge both can do it. The row stays failed for the gauge of the start data. A new row may say "passed in the harmonic gauge", with the old failure told in it. |
-| fails | fails | No evidence of a fault that only ours has. The row stays failed; the Author decides whether its criterion asks for more than codes of this kind give with this start. |
-| fails | stands | Ours needs no repair in this gauge; the new row as above. It is no proof that SpECTRE is wrong: its settings here are ours to answer for. |
-| the hole at rest does not stand in one of them | | **No answer.** See the last point of section 5. |
+| stands | fails | The miss is ours: this moving hole can be followed. Next: where and when ours first departs from the exact solution, in a plan of its own. |
+| stands | stands | From this start both can do it. The row stays failed for its own start and gauge. A new row may say "passed for a hole in harmonic coordinates", with the old failure told in it. |
+| fails | fails | No evidence of a fault that only ours has. The Author decides what the row should ask for. |
+| fails | stands | Ours needs no repair for this start; the new row as above. It is no proof that SpECTRE is wrong: its settings and the added option are ours to answer for. |
+| the gate is not passed in one of them | | **No answer.** That comes first. |
 
-Reported, not judged: how much smaller the late constraint is on the finer grid; each speed by itself; whether a code fails on the coarse grid only (then a third grid would tell).
-*Not concluded:* which of the differences in section 4 is responsible, or anything about the row's own gauge.
+Reported, not judged: the fall of the constraint; whether only the coarse grid fails (then a third grid would tell).
+*Not concluded:* which difference in section 4 is responsible; anything about other speeds, the row's own gauge, or two holes.
 
-**9. Stopping rules, time, prediction.** If the hole at rest fails on the coarse grid in one code, that code still runs it on the fine grid, and nothing else until the Author has seen it. (`run.sh` does not know this rule: whoever runs it places the file STOP.) Six hours a run at most. No criterion moves after the first run.
+**9. Stopping rules, time, prediction.** If the hole at rest fails in one code, that code runs nothing more until the Author has seen it. Six hours a run at most. No criterion moves after the first run.
 
-| | Coarse run | Fine run | All eight | Memory |
+| | Coarse run | Fine run | All four | Memory |
 |---|---|---|---|---|
-| SpECTRE | 3 to 9 core-hours | 10 to 31 | **50 to 160 core-hours**: 4 to 13 hours on 12 cores | below 10 GB |
-| Roemer | about 15 minutes of an RTX 4090 | about 45 | **4 to 8 card-hours** | about 5 and 12 GB on the card |
+| SpECTRE | 3 to 9 core-hours | 10 to 31 | **26 to 80 core-hours**: 2 to 7 hours on 12 cores | below 10 GB |
+| Roemer | about 3 minutes of an RTX 4090 | about 45 | **1.5 to 3 card-hours** | about 2 and 12 GB on the card |
 
-*What it rests on.* SpECTRE: 2.5 and 8.8 s per M were measured for five shells at rest on 12 threads. Here seven layers of elements give a factor 1.4; the moving grid, horizon searches, control and the shorter steps while the hole is small are a *guessed* factor 5 to 15. Roemer: 9.4 million point updates a second were measured in the long run of the spinning hole on the RTX 4090; the runs need 7.5 and 24 thousand million. The upper end is for the horizon search at every step, which is a guess. Memory: seven copies of 24 numbers a point. An RTX 5080 (16 GB) should hold the fine run.
-*Prediction:* no answer, because the hole at rest fails in Roemer (45 %) or in SpECTRE too (15 %); SpECTRE stands and Roemer fails (30 %); both stand (7 %); the rest (3 %).
+*What it rests on.* SpECTRE: 2.5 and 8.8 s per M were measured for five shells at rest on 12 threads. Seven shells give a factor 1.4; the moving grid, horizon searches, control and the shorter steps of a smaller inner shell are a *guessed* factor 5 to 15. Roemer: 9.4 million point updates a second were measured on the RTX 4090; the runs need 1.5 and 24 thousand million. The upper end is for the horizon search at every step, a guess. The first run of each code replaces these figures.
+*Prediction:* SpECTRE stands and Roemer fails 40 %; both stand 30 %; no answer 25 % (the hole at rest in Roemer 15 %, a setting of SpECTRE's control 10 %); the rest 5 %.

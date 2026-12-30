@@ -134,7 +134,9 @@ For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-i
 | `Domain/Creators/TimeDependentOptions/Sphere.hpp`, lines 30–330; help texts of `ShapeMap.hpp`, `TranslationMap.hpp`, `RotationMap.hpp`; help texts of `Domain/Creators/Sphere.hpp` | **read**, mostly options |
 | `KerrSchild.hpp` (lines 186–240) and `GaugeWave.hpp` (25–75): documentation of the two solutions | documentation |
 | `ControlSystem/ControlErrors/Translation.hpp`, lines 25–130; search lines of `Measurements/SingleHorizon.hpp`, `Systems/Translation.hpp`, `Systems/Shape.hpp` | **read** |
-| `HarmonicSchwarzschild.hpp`, lines 25–190, and `ControlErrors/Size.hpp`: documentation and option names; `GeneralRelativity/Factory.hpp` | documentation, names |
+| `ControlErrors/Size.hpp`: documentation and option names; `GeneralRelativity/Factory.hpp` | documentation, names |
+| 31 December: `HarmonicSchwarzschild.hpp`, lines 1–240 and 395–415 and 560–957; `HarmonicSchwarzschild.cpp`, 1–90 and 470–614; `WrappedGr.hpp`, 30–214; `WrappedGr.tpp`, all | **read** |
+| 31 December: `ContainerHelpers.hpp`, 1–125; `ControlSystem/WriteData.hpp`, 25–130; `Solutions.hpp`, the list of quantities; `EvolveGhSingleBlackHole.hpp`, 95–130; `Systems/Translation.hpp`, 69–81; search lines of `KerrSchild.hpp`, `DirichletAnalytic.cpp`, `Xcts/WrappedGr.cpp`, `ObserveNorms.hpp` and `Test_HarmonicSchwarzschild.cpp` | read |
 | `EvolveGhNoBlackHole.hpp`, lines 40–120; search lines of `EvolveGhSingleBlackHole.hpp`, `GeneralizedHarmonicBase.hpp`; `HorizonAliases.hpp`, 30–60 | read |
 | `GaugeSourceFunctions/Factory.hpp`, `Harmonic.hpp` (declarations), documentation of `SetPiAndPhiFromConstraints.hpp` | declarations, documentation |
 | documentation and option names of `ObserveNorms.hpp`, `VariableOrderAlgorithm.hpp`, `AdamsBashforth.hpp`, `ClassicalRungeKutta4.hpp` | names |
@@ -146,6 +148,8 @@ For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-i
 |---|---|
 | `kuibit/cactus_waves.py`: lines 50–76, 183–232, parts of 1395–1660, 1673–1790, **1851–1940: the extrapolation to infinity** | **read** |
 | `gw_utils.py`, 415–510 (retarded times); `cactus_multipoles.py`: the readers of its input files; names of its tests | **read** |
+
+**A change to SpECTRE written by this helper,** 31 December: a velocity for its harmonic hole, for [moving-hole/PLAN.md](moving-hole/PLAN.md). The patch lies outside this repository and is not given to anyone who writes for Roemer; so are the notes on it. Roemer's harmonic start is written by someone else, from the paper. `moving-hole/tools/exact.py` was written from the paper's formulas by this helper, who had read SpECTRE's solution: it is a tool of the comparison and must not enter Roemer.
 
 **This helper therefore does not write for Roemer:** the extraction and extrapolation of waves, the characteristic extraction, the generalized-harmonic equations and gauges, excision and the following of a hole. The output `--stages` that [PLAN_r30.md](waves-at-infinity/PLAN_r30.md) asks for is for another writer. The small program `robinson-trautman/tools/rt.py` was written from the paper's equations by this helper, who had read SpECTRE's function for the scalar; it is a tool of the comparison and must not enter Roemer.
 
