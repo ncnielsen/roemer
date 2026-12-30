@@ -1,0 +1,143 @@
+#BS params
+D = 4
+mu = 1.0
+lambda = 0
+solitonic = 1 #if false will use mini BS potential
+G = 1.0 
+sigma = 0.2
+eigen = 0 #0 for ground state BS
+alpha_central = 0.5 #starting central lapse, will be rescaled
+A_central = 0.05 #0.0135, 0.014
+frequency_guess = 1.8
+freq_epsilon = 1e-19
+isotropic = 0
+r_match_fac = 0.85 #cutoff radius for BS construction
+
+#Dynamical perturbation params
+perturb = 0
+perturb_amp = 0.05
+perturb_spread = 6.0
+perturb_center = 0
+mirror_gaussian = 0
+gaussian_start = 0
+enforced_freq = 0.9
+
+#grid params
+R = 100
+n_gridpoints = 3000
+courant_factor = 0.4
+stop_time = 1000
+cell_centered = 0
+BS_resolution_factor = 1 #raise BS resolution in ID solver by this factor
+
+refinement_points = -1 1000 3000 4000 #after these points, effective resolution will be halved. Set first value as 0 or negative for no refinement
+adaptive_timestep = 0 #Berger-Oliger subcycling with mesh refinement: level L (1 = finest) steps with 2^(L-1) dt; the output cadences (write_CN_interval, AH_search_steps, write_interval) then count coarsest steps
+nonuniform_grid = 0 #non-uniform radial grid: uniform computational coordinate x (spacing R/(n_gridpoints-1)) mapped by dz/dx = 1/(1 + exp(grid_beta x^2 + grid_delta)); R is then the computational extent. Not compatible with refinement_points / adaptive_timestep; use with KO dissipation
+grid_delta = 5.0 #nonuniform_grid: spacing at the origin is dx/(1 + e^grid_delta)
+grid_beta = -1.0 #nonuniform_grid: (< 0) sets where the grid becomes uniform, x ~ sqrt(-grid_delta/grid_beta); must be uniform (dz/dx = 1) near the outer boundary
+cfl_dt = 0 #variable time step from the local light/1+log gauge speeds (grows where the lapse collapses); capped by KO stability and cfl_dt_max_factor
+cfl_dt_max_factor = 20 #cfl_dt: dt <= cfl_dt_max_factor * courant_factor * (smallest grid spacing)
+
+#Massless real scalar field params: [0.01322275631129742, 0.01322275638580322]
+add_real_field = 0 #whether to add a real SF before evolution
+real_amp = 0.01 #0.00524414125  #24414125, 2441425
+real_sigma = 5.0
+real_center = 50.0
+
+#params for critical threshold studies
+do_ah_search = 1
+critical_study = 0
+critical_gaussian_start = 0 #if 1 (with critical_study), tune perturb_amp via gauss_initialize instead of tuning real_amp
+past_super_time = 0 #if > 0, continue evolving this long after AH detection before ending a supercritical run; also logs AH radius + ADM mass at that final time in supercritical.dat
+hi_guess = 0.05
+lo_guess = 0.001
+critical_eps = 1e-12
+sub_min_time = 75 #only count subcriticality after this time
+subcritical_time = 1000 #if no horizon after this amount of time has passed, assume subcritical
+ricci_track_steps = 0 #critical studies: update the max 4-Ricci scalar (written to subcritical.dat) every this many steps; 0 = only when Diagnostics.dat is written
+ricci_min_time = 10 #critical studies: ignore the 4-Ricci scalar before this time
+fill_subcritical = 1
+
+#evolution parameters
+run_spacetime_solver = 0
+min_chi = 0.0001
+min_z = 0.00001
+max_stored_slices = 5
+stop_on_migrate = 0 #if true, exit with message when central amplitude migrates by >10%
+
+sigma_BSSN = 0.333333 #BSSN Gamma-constraint damping (not used in CCZ4)
+
+damping_factor = 0.0
+only_BS_violation = 1
+spatially_varying_BC = 1
+gamma_constraint_BC = 1 #outer BC on Gamma^z preserves the Gamma constraint (ignored if constraint_preserving_BCs = 1)
+constraint_preserving_BCs = 1 #Alcubierre-Torres CPBCs (arXiv:1407.8529), extended to CCZ4 and D > 4
+KO_outer_cutoff = 10 #no KO dissipation within this many points of the outer edge (3 = old behaviour; destabilises CCZ4)
+KO_chi_outer_frac = 0.5 #CCZ4 only: KO on chi tapered off beyond this fraction of the outer radius (<= 0: no taper)
+constraints_from_metric = 1 #report the Hamiltonian constraint from the metric alone (Gamma(h), no Z terms) rather than with the evolved Gamma variable
+k1_theta_inner_factor = 1.0 #CCZ4: scale the kappa1 damping of the Theta equation inside inner_damp_frac * R_AH (0 cuts the puncture-driven mass drift by ~30%)
+inner_damp_frac = 0.6 #switch radius for k1_theta_inner_factor as a fraction of the AH radius
+shift_taper_frac = 0.8 #with CPBCs + evolve_shift: Gamma-driver coupling tapered to zero beyond this fraction of the outer radius (<= 0: off)
+
+shock_gauge = 0 #if true enables shock-avoiding gauge evolution, Bona-Masso with f(alpha) = 1 + shock_fac / alpha^2
+shock_fac = 2.0 
+eta = 1.0
+gamma_fac = 0.75
+evolve_shift = 0
+
+use_CCZ4 = 0 #0 for BSSN, 1 for CCZ4
+c1 = 0.02
+c2 = 0.0
+c3 = 0.5 #CCZ4 kappa3; 1 is fully covariant (0.5 tested stable for single punctures)
+covariant_Z4 = 1 #if 1, CCZ4 kappa1 damping is not multiplied by the lapse
+theta_off = 0 #disables CCZ4 theta evolution; probably keep this off now
+
+#output/checkpointing parameters
+start_time = 0
+checkpoint_time = 2000
+dump_time = 100
+
+write_column_files = 0 #if 1, also write A.dat, m.dat, Phi.dat alongside BSdata.dat
+
+read_thinshell = 0 #if true will read outputs of Uli's thinshell code
+write_interval = 1
+write_CN_interval = 5
+run_quietly = 0
+make_tangherlini = 0
+store_A0 = 1
+thinshell_res_fac = 1
+
+uniform_data = 1 #if true (and read_thinshell is true) will expect data smoothed + interpolated onto uniform grid via smooth_and_interp.py
+cutoff_frac = 0.75 
+
+#Linear Perturbation params
+pert_only = 0 #toggles computing linear perturbation (1) / dynamical evolution (0)
+
+chi_sq0 = 0.0
+gamma0 = 0.0
+chi_range = 0.15
+chi_epsilon = 1e-8
+cutoff_radius = 30
+mode_number = 2
+noether_epsilon = 1e-5
+dynamic_cutoff = 0
+
+#model cycling params: for model construction/ linear perturbations
+cycle_only = 1 #if 1 will only cycle thru model construction. Priority over pert_only!
+A0 = 0.001 #initial central amp
+dA = 0.0005 #step central amp
+n_stars = 1800 #number of BS models to cycle thru
+
+
+
+solitonic = 1
+cycle_only = 1
+isotropic = 0
+sigma = 0.2
+A_central = 0.17
+A0 = 0.17
+dA = 0
+n_stars = 1
+R = 30
+n_gridpoints = 20001
+alpha_central = 0.3

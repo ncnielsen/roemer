@@ -61,7 +61,9 @@ fn roots(c: &[f64]) -> Vec<(f64, f64)> {
 fn main() {
     let mut worst = 0.0f64;
     println!("kappa,omega,perturbed,constraint,Re_s,Im_s,exact_Re,exact_Im,error_of_s");
-    for (kappa, modes) in [(20.0, 1usize), (2.0, 1), (2.0, 0)] {
+    // the damping rates to test: those of the check, or KAPPA ... from the command line, each on the first Fourier mode
+    let own: Vec<(f64, usize)> = std::env::args().skip(1).map(|k| (k.parse().expect("a damping rate"), 1)).collect();
+    for (kappa, modes) in if own.is_empty() { vec![(20.0, 1usize), (2.0, 1), (2.0, 0)] } else { own } {
         let omega = 2.0 * PI * modes as f64;
         // (perturbed metric component, constraint component, exponentials): g_xy → C_y, g_xx → C_x, g_tx → C_t
         for (comp, cc, m, name) in [(5usize, 2usize, 2usize, "C_y"), (4, 1, 2, "C_x"), (1, 0, 4, "C_t")] {
