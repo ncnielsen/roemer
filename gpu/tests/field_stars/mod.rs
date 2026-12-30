@@ -118,7 +118,7 @@ levels = 2
 [grid.adaptive]
 every_steps = 2
 criterion = "lapse_gradient"
-threshold = 0.04
+threshold = 0.06
 [initial_data]
 kind = "proca_star"
 dr = 0.002

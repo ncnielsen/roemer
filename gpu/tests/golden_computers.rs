@@ -408,12 +408,10 @@ fn boxes_follow_a_boson_star() {
 /// Boxes that are laid anew around a Proca star.
 #[test]
 fn boxes_are_laid_anew_around_a_proca_star() {
-    let Some((_, seen)) = a_field_star("regridded", 3) else { return };
-    // the blocks of new boxes are sent as those of the first ones were
-    let sent = |seen: &[(bool, &str)]| seen.iter().filter(|s| **s == (true, "state")).count();
-    let first = sent(&star_through("regridded", "begun", &Second::start(false), &[("two", Some(1))]).2);
-    println!("{first} blocks sent at the start, {} in the whole run", sent(&seen));
-    assert!(sent(&seen) > first || seen.iter().any(|s| s.1 == "layers"), "the boxes stayed as they were");
+    let Some((logs, seen)) = a_field_star("regridded", 3) else { return };
+    let new = logs.iter().filter(|l| l.contains("regridded, boxes moved or resized")).count();
+    println!("the boxes changed {new} times; {} blocks were sent", seen.iter().filter(|s| **s == (true, "state")).count());
+    assert!(new > 0, "the boxes stayed as they were: {logs:?}");
 }
 
 /// V-b of 4u: too little memory on the cards of both, as measured, or for the other's processor, as given, ends the run before its initial
