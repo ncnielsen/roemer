@@ -46,3 +46,15 @@ One core, below 1 GB. The time is expected to be minutes and is not measured; an
 
 ## 9. Stopping rules
 One hour a star. No setting is changed after `s170_1`.
+
+## Result, 30 December 2026, 23:50
+The gate passed (mini star: mass 0.39502, frequency 0.97073). **With Roemer, not with the printed 0.7134** (`results/run.out`): the authors' own public solver gives 0.713052, Roemer 0.713056, and the settings change it by at most 3.6·10⁻⁶.
+
+The solver also prints a second mass by another formula, evaluated at the outer edge of its grid:
+
+| Length of the grid | Mass | Second mass | Second less first |
+|---|---|---|---|
+| 2048 (the example's setting) | 0.713052 | **0.713410** | 3.6·10⁻⁴ |
+| 4096 | 0.713048 | 0.713233 | 1.8·10⁻⁴ |
+
+The difference halves when the grid is twice as long, so the second mass tends to the first. With the example's setting it rounds to the printed 0.7134. Whether the paper's number was made this way is not known. The row stays failed by its own criterion.
