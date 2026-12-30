@@ -140,6 +140,7 @@ key      main [evolution.damping] gamma0: a number ≥ 0; default 1/mass of the 
 key      main [evolution.damping] gauss: a number ≥ 0; default `1.0`; only with `system` = `"proca"`
 key      main [evolution.damping] kappa1: a number ≥ 0; default required; unit 1/L; only without `[evolution] formulation` = `"bssn"`
 key      main [evolution.damping] kappa2: a number; default `0.0`; only without `[evolution] formulation` = `"bssn"`
+key      main [evolution.damping] kappa3: a number from 0 to 1; default `1.0`; only with `[evolution] formulation` = `"ccz4"`
 key      main [evolution.damping] kappa: a number ≥ 0; default 1 / mass; unit 1/L
 key      main [evolution] courant: a number > 0 and ≤ 0.5; default `0.25`
 key      main [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
