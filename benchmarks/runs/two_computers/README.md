@@ -76,3 +76,17 @@ Two rented computers in different places, an RTX 3080 Ti and an RTX 5080, joined
 - **The repeat was not possible:** both rented computers had lost access to their cards ("Failed to initialize NVML"), a fault of the rented machines.
 
 The criterion asks for whole and resumed runs of all three, so it is open. A pair joined by a cable is needed.
+
+## Passed on two real computers, 31 December 2026
+
+An RTX 4090 and an RX 9070 XT in two computers joined by a network cable; both programs from commit 2b8177d5. The criterion at the top is met for all three files:
+
+| File | Blocks, RTX 4090 + RX 9070 XT, by level | Whole run | Stopped with Ctrl-C and resumed at |
+|---|---|---|---|
+| `boson_star_followed.toml` | 40 + 24, 40 + 24, 5 + 3 | 0 values differ | t = 0.5 of 6: 0 values differ |
+| `proca_star_regridded.toml` | 5 + 3, 5 + 3 | 0 values differ | t = 0.2 of 1.2, before its box changed: 0 values differ |
+| `scalar_field.toml` | 5 + 3, 5 + 3 | 0 values differ | t = 0.1 of 1: 0 values differ |
+
+"One card" is the RTX 4090 alone, and `roemer cluster compare` compares every series, table and field.
+The resumed runs needed three tries, by faults of the script around them and not of the program: first a background job that ignored Ctrl-C and so was never stopped, then a stop while the first saved state was still being written, so that the run began anew. Only the third try, whose logs say "resuming", is counted.
+At these sizes two computers are slower than one. What is tested here is that the values are equal, not the speed.
