@@ -71,8 +71,9 @@ The state stays in pinned host memory and streams through the GPU in slabs of x-
 The results are computationally equivalent to those without it.
 
 The limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
-million points. The price is speed, which is set by the PCIe link: expect a step to take
-[two to three times as long](https://numericalsolution.com/scalability/gpus.html) as without RAM expansion.
+million points. The price is speed, which depends on the card and on its link to the main memory: a step took
+[6.7 times as long](https://numericalsolution.com/performance/ram-expansion.html) as without RAM expansion on an RTX 4090 with PCIe Gen 3, and 1.7 times as long
+on an RX 9070 XT, whose link is twice as fast and which computes more slowly.
 
 ### Refinement trees larger than the card
 
