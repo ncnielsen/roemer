@@ -70,7 +70,7 @@ pool of RAM expansion are filled with NaN rather than zeros. It doesn't check th
 that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
 the tests then fail at the first step.
 
-The tests of [stars on refined grids](fluids.md#refined-stars-on-the-gpu) (`fluid_tree` tests of the GPU crate) compare every value with the processor:
+The tests of [stars on refined grids](neutron-star-collapse.md#refined-stars-on-the-gpu) (`fluid_tree` tests of the GPU crate) compare every value with the processor:
 
 | Test | What it covers |
 |---|---|
