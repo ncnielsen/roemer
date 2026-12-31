@@ -453,8 +453,8 @@ pub struct DeviceSpec {
     pub kind: DeviceKind,
     /// The graphics cards of the run (`gpus`, `block_points`, `computers`, `machine`; [`crate::run::cards`]).
     pub cards: crate::run::cards::Cards,
-    /// GPU runs of stars on refinement trees (`ram_expansion = true`, `memory_budget_gb`): the work arrays pooled and the coarse
-    /// boxes in host memory when the tree does not fit the card ([`crate::run::residency`]).
+    /// What does not fit the card waits in main memory (`ram_expansion = true`, `memory_budget_gb`); for stars on refinement trees
+    /// [`crate::run::residency`].
     pub memory: crate::run::residency::GpuMemory,
 }
 

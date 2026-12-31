@@ -168,10 +168,10 @@ pub(crate) const PROCA_DAMPING: &[KeySpec] = &[GAUSS];
 
 pub(crate) const DEVICE: &[KeySpec] = &[
     DEVICE_KIND,
-    k("ram_expansion", Bool, "stars on refinement trees: the work arrays pooled, and the coarse boxes in host memory when the tree does not fit the card")
+    k("ram_expansion", Bool, "what does not fit the card waits in main memory: the coarse boxes of a refinement tree, or a universe's box")
         .or_flag(false)
         .needs(ON_A_GPU),
-    k("memory_budget_gb", Number, "the card's memory to plan the tree for, in place of its free memory less 1 GB")
+    k("memory_budget_gb", Number, "the card's memory to plan the run for, in place of its free memory less 1 GB")
         .above(0.0)
         .unit("GB")
         .needs(&[need(When::On("device.ram_expansion"), "needs ram_expansion = true")]),

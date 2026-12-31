@@ -108,7 +108,7 @@ pub use tiers::TierStats;
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `roemer_core::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
 /// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`], on
-/// several cards [`multi::BlockedTree`]; stars on refined levels: [`GpuFluidTree`], on several cards
+/// several cards [`multi::BlockedTree`], with RAM expansion [`multi::ram::SweptTree`]; stars on refined levels: [`GpuFluidTree`], on several cards
 /// [`multi::BlockedFluidTree`]. Each is computationally equivalent to the processor.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuBackend;
@@ -133,7 +133,7 @@ impl roemer_core::run::runner::Backend for GpuBackend {
         multi::run::fluid_stepper(ft, rf).map_err(roemer_core::Error::device)
     }
     fn cosmology(&self, ev: &roemer_core::spacetime::cosmology::CosmoEvolver, rf: &roemer_core::run::runfile::RunFile) -> roemer_core::Result<Box<dyn roemer_core::spacetime::cosmology::CosmoStepper>> {
-        multi::run::cosmo_stepper(ev, &rf.device.cards).map_err(roemer_core::Error::device)
+        multi::run::cosmo_stepper(ev, &rf.device.cards, &rf.device.memory).map_err(roemer_core::Error::device)
     }
 }
 

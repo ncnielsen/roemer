@@ -526,8 +526,8 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(e.into());
     }
-    if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
-        return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
+    if rf.device.memory.ram_expansion && rf.initial_data.is_star() && !refined_fluid_run(rf) {
+        return Err("[device] ram_expansion does not take stars on one level: give the star refined levels ([grid] levels > 1), or leave the key out".into());
     }
     reg.check_pieces(rf)?;
     reg.physics_of(rf)?;

@@ -6,6 +6,7 @@ use super::layout::{BoxAt, Options};
 use super::machine::{Layer, Machine};
 use super::pair::ONE_COMPUTER;
 use super::periodic::{self, PeriodicPlan};
+use super::ram::{plan as ram, plan::{Ask, Takes}, PERIODIC_MATTER};
 use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
@@ -14,6 +15,7 @@ use roemer_core::mesh::join::JoinOrder;
 use roemer_core::mesh::refinement_tree::Cube;
 use roemer_core::run::machine::{self as set, Machine as Set};
 use roemer_core::run::registry::Registry;
+use roemer_core::run::residency::GpuMemory;
 use roemer_core::run::runfile::RunFile;
 use roemer_core::run::runner::{fluid_card_bytes, refined_fluid_run};
 use roemer_core::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
@@ -21,6 +23,9 @@ use roemer_core::spacetime::card::Written;
 use roemer_core::spacetime::z4c::Z4C_FIELDS;
 
 const F64: u64 = 8;
+
+/// The memory of the card that `roemer check` plans RAM expansion for where there is none: 24 GB.
+const CARD_BYTES: u64 = 24_000_000_000;
 
 type Res<T> = roemer_core::Result<T>;
 
@@ -56,7 +61,7 @@ fn one_card_tree(boxes: &[Vec<Cube>], nf: usize) -> u64 {
 
 /// Bytes [`crate::cosmology::GpuPeriodic`] holds for n points per side: state, right-hand side, start and sum, the outer weights it
 /// does not use, and the `fluid`'s primitives.
-fn one_card_periodic(n: usize, nf: usize, fluid: bool) -> u64 {
+pub(super) fn one_card_periodic(n: usize, nf: usize, fluid: bool) -> u64 {
     F64 * ((4 * nf + 1 + if fluid { 4 } else { 0 }) * (n + 2 * GHOST).pow(3)) as u64
 }
 
@@ -78,6 +83,105 @@ fn on_one_card(rf: &RunFile, registry: &Registry) -> Res<Vec<(&'static str, u64)
     }
     let layouts = registry.box_layouts(rf)?;
     Ok(layouts.iter().map(|(when, boxes)| (*when, one_card_tree(boxes, nf))).collect())
+}
+
+/// The card's memory that a run with RAM expansion may take.
+pub(super) fn budget(memory: &GpuMemory, free: u64) -> u64 {
+    memory.budget_for(free).min(free)
+}
+
+/// Whether the run goes through the card in windows with RAM expansion (`super::ram`); stars have a plan of their own.
+fn swept(rf: &RunFile) -> bool {
+    rf.device.memory.ram_expansion && !rf.initial_data.is_star()
+}
+
+/// A plan in words and what it takes, or why there is none.
+type Told = Result<(String, Takes), String>;
+
+/// The plans of such a run with `budget` bytes of the card, in words, and what they take; an error where none fits.
+fn plans(rf: &RunFile, registry: &Registry, budget: u64) -> Res<Vec<(&'static str, Told)>> {
+    let (n, universe, start) = (rf.grid.points, is_cosmological(rf), "at the start");
+    if universe || rf.grid.periodic {
+        let nf = if universe { COSMO_FIELDS } else { fields(rf, registry)? };
+        if !universe && nf > Z4C_FIELDS {
+            return Err(PERIODIC_MATTER.into());
+        }
+        let whole = one_card_periodic(n, nf, universe);
+        let plan = if whole <= budget {
+            Ok((format!("RAM expansion: not needed, the periodic box fits the card: {}, nothing moves in a step", size(whole)), Takes { card: whole, ..Takes::default() }))
+        } else {
+            ram::PeriodicPlan::new(n, nf, &Ask::within(budget)).map(|p| (p.describe(), p.takes))
+        };
+        return Ok(vec![(start, plan)]);
+    }
+    let nf = fields(rf, registry)?;
+    let one = |(when, boxes): (&'static str, Vec<Vec<Cube>>)| {
+        let plan = ram::Plan::new(&boxes_at(&boxes, rf.evolution.join_order), nf, super::run::fall_off(rf), &Ask::within(budget));
+        (when, plan.map(|p| (p.describe(), p.takes)))
+    };
+    Ok(registry.box_layouts(rf)?.into_iter().map(one).collect())
+}
+
+/// Bytes of main memory that such a run has beside its plan: the state, which the observers and the checkpoints read, and the time histories.
+fn state_in_main_memory(rf: &RunFile, registry: &Registry, layout: usize) -> Res<u64> {
+    if is_cosmological(rf) {
+        return Ok(periodic::state_bytes(rf.grid.points, COSMO_FIELDS));
+    }
+    let boxes = registry.box_layouts(rf)?;
+    Ok(tree_bytes(&boxes_at(&boxes[layout].1, rf.evolution.join_order), fields(rf, registry)?))
+}
+
+/// `roemer check`'s lines on such a run. Without a card or a budget: for a card of 24 GB.
+fn check_plans(rf: &RunFile, registry: &Registry, free: Option<u64>) -> Res<Vec<String>> {
+    let memory = &rf.device.memory;
+    let (budget, whose) = match (free, memory.budget) {
+        (Some(free), _) => (budget(memory, free), format!("{} of the card are free (measured)", size(free))),
+        (None, Some(b)) => (b, "no card here says what is free".into()),
+        (None, None) => (memory.budget_for(CARD_BYTES), "no card here says what is free: planned for one of 24 GB".into()),
+    };
+    let mut lines = vec![format!("planned for {} of the card; {whose}", size(budget))];
+    if rf.grid.adaptive.is_some() {
+        lines.push("the run lays out the boxes of its adaptive grid itself: what follows is for the boxes that the file gives, and the run's log tells its own plan at the start".into());
+    }
+    let processor = measure::free_processor_memory_gb().map(|gb| (gb * 1e9) as u64);
+    for (k, (when, plan)) in plans(rf, registry, budget)?.into_iter().enumerate() {
+        let state = state_in_main_memory(rf, registry, k)?;
+        lines.push(match &plan {
+            Ok((text, takes)) => format!("{when}: {text}; main memory in all: {}", size(state + takes.host)),
+            Err(e) => format!("warning: {when}: {e}; roemer run {}", if certain(rf, k) { "stops before the initial data" } else { "may stop there" }),
+        });
+        if let (Ok((_, takes)), Some(free)) = (plan, processor) {
+            lines.extend((state + takes.host > free).then(|| too_little_main_memory(when, state + takes.host, free)));
+        }
+    }
+    Ok(lines)
+}
+
+fn too_little_main_memory(when: &str, need: u64, free: u64) -> String {
+    format!("warning: not enough processor memory: the run needs {} {when} and {} are free (measured)", size(need), size(free))
+}
+
+/// [`before`] for such a run.
+fn before_a_sweep(rf: &RunFile, registry: &Registry, free: u64, log: &mut dyn FnMut(&str)) -> Res<()> {
+    let processor = measure::free_processor_memory_gb().map(|gb| (gb * 1e9) as u64);
+    for (k, (when, plan)) in plans(rf, registry, budget(&rf.device.memory, free))?.into_iter().enumerate() {
+        match plan {
+            Err(e) if certain(rf, k) => return Err(format!("not enough GPU memory {when}: {e}").into()),
+            Err(e) => log(&format!("warning: {when}: {e}; the run may stop there")),
+            // (swap cannot hold what the card copies from: only a run whose waiting boxes alone are too much is stopped)
+            Ok((_, takes)) => match processor {
+                Some(free) if takes.host > free && certain(rf, k) => return Err(format!("not enough processor memory: RAM expansion needs {} of it {when} and {} are free (measured)", size(takes.host), size(free)).into()),
+                Some(free) => {
+                    let need = state_in_main_memory(rf, registry, k)? + takes.host;
+                    if need > free {
+                        log(&too_little_main_memory(when, need, free));
+                    }
+                }
+                None => (),
+            },
+        }
+    }
+    Ok(())
 }
 
 fn vacuum_tree(rf: &RunFile) -> bool {
@@ -107,6 +211,9 @@ fn certain(rf: &RunFile, layout: usize) -> bool {
 pub(super) fn check_one_card(rf: &RunFile, registry: &Registry) -> Res<Vec<String>> {
     // (without a driver opening a card would panic)
     let free = (crate::device::card_count() > 0).then(|| Gpu::new().ok().and_then(|g| measure::free_memory(&g).ok())).flatten();
+    if swept(rf) {
+        return check_plans(rf, registry, free);
+    }
     let needs = on_one_card(rf, registry)?;
     let known = free.map_or("no card here says what is free".into(), |f| format!("{} are free (measured)", size(f)));
     let each: Vec<String> = needs.iter().map(|(when, need)| format!("{} {when}", size(*need))).collect();
@@ -134,6 +241,9 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
     super::run::numbers(cards)?;
     if cards.first_card_only() {
         let free = measure::free_memory(&Gpu::new()?)?;
+        if swept(rf) {
+            return before_a_sweep(rf, registry, free, log);
+        }
         // (what the file gets wrong is said by those who read it)
         for (k, (when, need)) in on_one_card(rf, registry).unwrap_or_default().into_iter().enumerate().filter(|(_, n)| n.1 > free) {
             let e = too_little(when, need, free) + &in_blocks(rf, registry, k, free).unwrap_or_default();

@@ -6,8 +6,9 @@ use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
 use super::periodic::{self, PeriodicPlan};
+use super::ram::{plan::Ask, SweptPeriodic, SweptTree};
 use super::stage::Equations;
-use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
+use super::{memory, model, planner, room, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use roemer_core::error::ResultExt;
 use roemer_core::mesh::join::JoinOrder;
@@ -16,11 +17,13 @@ use roemer_core::mesh::refinement_tree::{Cube, RefinedTree};
 use roemer_core::run::cards::{self, Cards, Which};
 use roemer_core::run::machine::Machine as Set;
 use roemer_core::run::registry::Registry;
+use roemer_core::run::residency::GpuMemory;
 use roemer_core::run::runfile::RunFile;
 use roemer_core::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
 use roemer_core::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
 use roemer_core::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
 use roemer_core::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use roemer_core::spacetime::z4c_grid::Z4cBoundary;
 use std::sync::Mutex;
 
 /// The numbers of the cards asked for; an error if this machine has too few.
@@ -38,8 +41,8 @@ fn equations(rf: &RunFile) -> Equations {
     Equations::new(&rf.gauge.params, rf.evolution.dissipation)
 }
 
-/// The vacuum tree `r` on the cards of `rf`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
-/// the other computer if they name one.
+/// The vacuum tree `r` on the cards of `rf`: [`crate::GpuRefinedTree`] on the first card alone ([`SweptTree`] with RAM expansion), else
+/// [`BlockedTree`], with the cards of the other computer if they name one.
 pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String> {
     let cards = &rf.device.cards;
     if !cards.computers.is_empty() {
@@ -47,6 +50,17 @@ pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>,
     }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
+    if rf.device.memory.ram_expansion {
+        let gpu = Gpu::new()?;
+        let ask = Ask::within(room::budget(&rf.device.memory, super::measure::free_memory(&gpu)?));
+        let grid = &r.levels[0][0].grid;
+        if grid.boundary() != Z4cBoundary::Periodic {
+            return Ok(Box::new(SweptTree::new(r, gpu, ask)?));
+        }
+        if room::one_card_periodic(grid.n(), Z4C_FIELDS, false) > ask.budget || grid.matter().is_some() {
+            return Ok(Box::new(SweptPeriodic::vacuum(r, gpu, &ask)?));
+        }
+    }
     if cards.first_card_only() {
         return crate::refine_tree::tree_stepper(r);
     }
@@ -54,13 +68,20 @@ pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>,
 }
 
 /// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`], with the cards of the
-/// other computer if they name one.
-pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoStepper>, String> {
+/// other computer if they name one. With RAM expansion: [`SweptPeriodic`], if the first card cannot hold it whole.
+pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards, memory: &GpuMemory) -> Result<Box<dyn CosmoStepper>, String> {
     if !cards.computers.is_empty() {
         return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.universe(ev)?));
     }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
+    if memory.ram_expansion {
+        let gpu = Gpu::new()?;
+        let ask = Ask::within(room::budget(memory, super::measure::free_memory(&gpu)?));
+        if room::one_card_periodic(ev.grid.dims()[0], COSMO_FIELDS, true) > ask.budget {
+            return Ok(Box::new(SweptPeriodic::cosmology(ev, gpu, &ask)?));
+        }
+    }
     if cards.first_card_only() {
         return crate::cosmology::cosmo_stepper(ev);
     }
