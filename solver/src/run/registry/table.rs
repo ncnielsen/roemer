@@ -443,6 +443,8 @@ const SHIFT_TERM: KeySpec = k("shift_term", Bool, "a term against the growth of 
 
 pub(crate) mod gh {
     use super::*;
+    /// The initial data with a black hole.
+    const HOLES: &[&str] = &["kerr_schild", "harmonic_schwarzschild"];
     pub const GRID: &[KeySpec] = &[
         super::GRID[0],
         HOLE_POINTS.from((2 * crate::spacetime::gh::grid::BAND + 5) as f64),
@@ -450,9 +452,9 @@ pub(crate) mod gh {
         k("centre", Vec3, "centre of the boxes").or_zeros().unit("L"),
         k("follow", Table, "the refined boxes follow the black hole")
             .keys(&[k("body", Integer, "the black hole, counted from 1").required().from(1.0).to(1.0).why("there is one black hole")])
-            .idle(&[need(When::Above("grid.levels", 1.0), FOLLOW), need(When::Is("initial_data.kind", &["kerr_schild"]), FOLLOW)]),
+            .idle(&[need(When::Above("grid.levels", 1.0), FOLLOW), need(When::Is("initial_data.kind", HOLES), FOLLOW)]),
     ];
-    const FOLLOW: &str = "has no effect here: the boxes from level 2 on follow a black hole (levels ≥ 2 and kind = \"kerr_schild\")";
+    const FOLLOW: &str = "has no effect here: the boxes from level 2 on follow a black hole (levels ≥ 2 and kind = \"kerr_schild\" or \"harmonic_schwarzschild\")";
     pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves, or its first values kept")
         .or_computed("`\"fixed\"` for a black hole at rest, else `\"sommerfeld\"`")
         .words(&["sommerfeld", "fixed"])];
@@ -463,6 +465,10 @@ pub(crate) mod gh {
         k("exponent", Number, "the power of det γ in μ_L's term")
             .or(0.5)
             .idle(&[need(When::NotZero("gauge.mu_l"), "has no effect without mu_l (it is the power of det γ in μ_L's term): give mu_l, or leave it out")]),
+        k("fit_start", Bool, "at the start, ∂_t of lapse and shift are set so that C_a = H_a + Γ_a is 0 for this source; the metric and the extrinsic curvature stay").or_flag(false).idle(&[need_beyond_default(
+            When::Any(&[When::Is("gauge.source", &["harmonic"]), When::NotZero("gauge.mu_l"), When::NotZero("gauge.mu_s")]),
+            "has no effect here: with source = \"initial\", and without mu_l and mu_s, the start satisfies the constraint already",
+        )]),
     ];
     pub const EVOLUTION: &[KeySpec] = &[
         k("formulation", Text, "the form of Einstein's equations").required().words(&["gh"]),
@@ -472,7 +478,7 @@ pub(crate) mod gh {
         SHIFT_TERM.or_computed("true with [[excision]] scheme = \"copy\", else false"),
         k("damping", Table, "the damping of the constraints").always().keys(&[k("gamma0", Number, "the constraint damping γ₀, about 1/M")
             .or_computed("1/mass of the black hole")
-            .must(When::Not("initial_data.kind", &["kerr_schild"]))
+            .must(When::Not("initial_data.kind", HOLES))
             .before(&[(Version(0, 17), Preset::Number(0.0))], When::Is("evolution.formulation", &["gh"]))
             .from(0.0)
             .unit("1/L")
@@ -493,7 +499,13 @@ pub(crate) mod gh {
         k("scheme", Text, "copied time derivatives (Alcubierre & Brügmann 2001), or one-sided differences").or_word("copy").words(&["copy", "one_sided"]),
     ];
     pub const DEVICE: &[KeySpec] = ONE_CARD;
-    pub const KERR_SCHILD: &[KeySpec] = &[HOLE_MASS, KERR_A, POSITION, k("velocity", Vec3, "its velocity, below light's").or_zeros().unit("c")];
+    const VELOCITY: KeySpec = k("velocity", Vec3, "its velocity, below light's").or_zeros().unit("c");
+    pub const KERR_SCHILD: &[KeySpec] = &[HOLE_MASS, KERR_A, POSITION, VELOCITY];
+    pub const HARMONIC_SCHWARZSCHILD: &[KeySpec] = &[HOLE_MASS, POSITION, VELOCITY];
+    pub const METRIC_ERROR: &[KeySpec] = &[
+        k("r_min", Number, "the shell's inner radius about the exact centre of the black hole").required().from(0.0).unit("L"),
+        k("r_max", Number, "the shell's outer radius, inside the grid").required().above(0.0).unit("L"),
+    ];
     pub const WAVE: &[KeySpec] = &[k("amplitude", Number, "the wave's amplitude").required().above(-1.0).below(1.0).why("from 1 on the wave's metric is singular")];
 }
 

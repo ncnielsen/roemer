@@ -1,0 +1,40 @@
+# A black hole without spin in harmonic coordinates, at speed 0.1, excised inside r = 0.75M (its horizon is at r = M). Criterion 16 of PLAN.md.
+format = 4
+defaults = "0.18"
+system = "vacuum"
+
+[grid]
+spacing = 0.4            # 0.1 M around the hole; the edge at 6.4 M
+points = 33
+levels = 3
+
+[grid.follow]
+body = 1
+
+[initial_data]
+kind = "harmonic_schwarzschild"
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+
+[evolution]
+formulation = "gh"
+t_end = 4.0
+
+[[excision]]
+body = 1
+radius = 0.75
+
+[[observe]]
+kind = "constraints"
+every = 0.5
+
+[[observe]]
+kind = "horizon"
+every = 0.5
+
+[[observe]]
+kind = "metric_error"
+every = 0.5
+r_min = 1.5
+r_max = 2.4

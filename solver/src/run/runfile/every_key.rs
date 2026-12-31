@@ -13,6 +13,7 @@ const FILES: &[(&str, &str)] = &[
     ("flat", include_str!("every_key/flat.toml")),
     ("gh_flat", include_str!("every_key/gh_flat.toml")),
     ("gh_gauge_wave", include_str!("every_key/gh_gauge_wave.toml")),
+    ("gh_harmonic_hole", include_str!("every_key/gh_harmonic_hole.toml")),
     ("gh_hole", include_str!("every_key/gh_hole.toml")),
     ("gh_linear_wave", include_str!("every_key/gh_linear_wave.toml")),
     ("hole_adaptive", include_str!("every_key/hole_adaptive.toml")),

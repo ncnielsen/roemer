@@ -43,7 +43,7 @@ fn analytic(f: &(dyn Fn(f64, [f64; 3]) -> [f64; NF] + Sync), t: f64, x: [f64; 3]
 }
 
 /// ∂_t Q from the equations against ∂_t² g of the exact solution; returns the largest difference.
-fn residual(st: &dyn Spacetime, p: &GhParams, t: f64, x: [f64; 3], source: &(dyn Fn(f64, [f64; 3]) -> [f64; 4] + Sync)) -> f64 {
+pub(super) fn residual(st: &dyn Spacetime, p: &GhParams, t: f64, x: [f64; 3], source: &(dyn Fn(f64, [f64; 3]) -> [f64; 4] + Sync)) -> f64 {
     let f = |t: f64, x: [f64; 3]| {
         let mut u = data::fields(st, t, x);
         let hs = source(t, x);
@@ -279,18 +279,25 @@ pub(super) fn run_black_hole_with(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
 /// With `shift_term`: [`super::grid::GhGrid::set_shift_term`] and a copy reach of 3, as the run files set them.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool, shift_term: bool) -> (f64, f64, f64, f64) {
+    run_black_hole_of(&ks, 2.0, |t| ks.centre(t), ks.velocity, half, h, r_ex, t_end, gamma0, copy, eps_ko, verbose, shift_term)
+}
+
+/// The same for a black hole of any known metric, whose centre at time t is `at(t)` and whose horizon is at radius `horizon`: what is
+/// measured lies outside it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_black_hole_of(hole: &dyn Spacetime, horizon: f64, at: impl Fn(f64) -> [f64; 3], velocity: [f64; 3], half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool, shift_term: bool) -> (f64, f64, f64, f64) {
     use super::excision::Excision;
     use super::grid::{GhBoundary, GhGrid, BAND};
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]);
-    g.fill(|x| data::fields(&ks, 0.0, x));
+    g.fill(|x| data::fields(hole, 0.0, x));
     g.set_copy_rhs(copy).unwrap();
     if shift_term {
         g.set_copy_reach(3).unwrap();
         g.set_shift_term(true);
     }
-    g.set_excision(Some(Excision::sphere(ks.centre(0.0), r_ex))).unwrap();
-    let p = GhParams { gamma0, velocity: ks.velocity, ..GhParams::default() };
+    g.set_excision(Some(Excision::sphere(at(0.0), r_ex))).unwrap();
+    let p = GhParams { gamma0, velocity: velocity, ..GhParams::default() };
     let dt = 0.25 * h;
     let steps = (t_end / dt).round() as usize;
     let band = |g: &mut GhGrid, t: f64| {
@@ -299,7 +306,7 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
             for iy in 0..n {
                 for iz in 0..n {
                     if ix < BAND || iy < BAND || iz < BAND || ix >= n - BAND || iy >= n - BAND || iz >= n - BAND {
-                        let u = data::fields(&ks, t, g.point(ix, iy, iz));
+                        let u = data::fields(hole, t, g.point(ix, iy, iz));
                         let b = g.index(ix, iy, iz) * NF;
                         g.raw_mut()[b..b + NF].copy_from_slice(&u);
                     }
@@ -307,18 +314,18 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
             }
         }
     };
-    let outside = |c: [f64; 3]| move |x: [f64; 3]| (0..3).map(|a| (x[a] - c[a]).powi(2)).sum::<f64>() > 4.0;
+    let outside = |c: [f64; 3]| move |x: [f64; 3]| (0..3).map(|a| (x[a] - c[a]).powi(2)).sum::<f64>() > horizon * horizon;
     let mut worst = 0.0f64;
     let mut early = f64::NAN;
-    let moving = ks.velocity != [0.0; 3];
+    let moving = velocity != [0.0; 3];
     for s in 0..steps {
         let t0 = s as f64 * dt;
         g.step_rk4_with(dt, &p, eps_ko, |g, frac| if moving { band(g, t0 + frac * dt) });
         if moving {
-            g.set_excision(Some(Excision::sphere(ks.centre(t0 + dt), r_ex))).unwrap();
+            g.set_excision(Some(Excision::sphere(at(t0 + dt), r_ex))).unwrap();
         }
         if s % 20 == 19 {
-            let c = g.constraint_rms(&p, outside(ks.centre(t0 + dt)));
+            let c = g.constraint_rms(&p, outside(at(t0 + dt)));
             if verbose {
                 // where |C| is largest
                 let cf = g.constraint_field(&p);
@@ -349,7 +356,7 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
         }
     }
     let t = steps as f64 * dt;
-    let keep = outside(ks.centre(t));
+    let keep = outside(at(t));
     let [_, ny, nz] = g.dims();
     let (mut e2, mut k) = (0.0, 0usize);
     for pidx in 0..g.npts() {
@@ -358,7 +365,7 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
         if !g.active(pidx) || !keep(x) {
             continue;
         }
-        let exact = ks.metric(t, x);
+        let exact = hole.metric(t, x);
         for c in 0..10 {
             e2 += (g.at(ix, iy, iz)[G + c] - exact[c]).powi(2);
         }

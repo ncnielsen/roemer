@@ -584,3 +584,13 @@ pub fn solve_gauge_time_derivatives(psi: &[f64; 10], q: &mut [f64; 10], dg: &[[f
         q[SYM4[0][i + 1]] = xi[i];
     }
 }
+
+/// Sets Q_ta of the [`NF`] fields `u` so that C_a = 0 for the gauge source of `p` ([`solve_gauge_time_derivatives`]), given ∂_i ψ_ab. Nothing
+/// else changes: not ψ_ab, not Q_ij, so not the extrinsic curvature.
+pub fn fit_start(u: &mut [f64; NF], dg: &[[f64; 10]; 3], p: &GhParams) {
+    // (the source has no derivative in it)
+    let hh = gauge_source_at(u, &GhDerivs::default(), p);
+    let (psi, rest) = u.split_at_mut(Q);
+    let q: &mut [f64; 10] = (&mut rest[..10]).try_into().expect("ten components");
+    solve_gauge_time_derivatives((&*psi).try_into().expect("ten components"), q, dg, &hh);
+}

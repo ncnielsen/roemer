@@ -663,7 +663,7 @@ The boxes.
 | `points` | a whole number from 11 to 100000 | required |  | points per side of every box; 4k + 1 with refined levels |
 | `levels` | a whole number from 1 to 60 | `1` |  | nested boxes, the spacing halved from each to the next |
 | `centre` | three numbers [x, y, z] | `[0, 0, 0]` | L | centre of the boxes |
-| `follow` | a table | – |  | the refined boxes follow the black hole. Only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"` |
+| `follow` | a table | – |  | the refined boxes follow the black hole. Only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"` or `"harmonic_schwarzschild"` |
 
 ### `[grid.follow]`
 
@@ -695,6 +695,16 @@ A black hole in Kerr–Schild coordinates.
 |---|---|---|---|---|
 | `mass` | a number > 0 | required | L | the mass |
 | `kerr_a` | a number | `0.0` | L | the spin's length a = J/M, along z; below the mass |
+| `position` | three numbers [x, y, z] | required | L | its place at the start |
+| `velocity` | three numbers [x, y, z] | `[0, 0, 0]` | c | its velocity, below light's |
+
+### `[initial_data]` with `kind = "harmonic_schwarzschild"`
+
+A black hole without spin in harmonic coordinates: its horizon is at radius M, not 2M.
+
+| Key | Value | Default | Unit | |
+|---|---|---|---|---|
+| `mass` | a number > 0 | required | L | the mass |
 | `position` | three numbers [x, y, z] | required | L | its place at the start |
 | `velocity` | three numbers [x, y, z] | `[0, 0, 0]` | c | its velocity, below light's |
 
@@ -732,6 +742,7 @@ The gauge source.
 | `mu_l` | a number | `0.0` | 1/L | μ_L of the damped-wave gauge (Lindblom & Szilágyi 2009) |
 | `mu_s` | a number | `0.0` | 1/L | μ_S of the damped-wave gauge |
 | `exponent` | a number | `0.5` |  | the power of det γ in μ_L's term. Only with `[gauge] mu_l` other than 0 |
+| `fit_start` | true or false | `false` |  | at the start, ∂_t of lapse and shift are set so that C_a = H_a + Γ_a is 0 for this source; the metric and the extrinsic curvature stay. Only with `[gauge] source` = `"harmonic"` or with `[gauge] mu_l` other than 0 or with `[gauge] mu_s` other than 0 |
 
 ### `[evolution]`
 
@@ -752,7 +763,7 @@ The damping of the constraints.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
-| `gamma0` | a number ≥ 0 | 1/mass of the black hole | 1/L | the constraint damping γ₀, about 1/M. Required without `[initial_data] kind` = `"kerr_schild"`. With `defaults` before 0.17: `0.0` |
+| `gamma0` | a number ≥ 0 | 1/mass of the black hole | 1/L | the constraint damping γ₀, about 1/M. Required without `[initial_data] kind` = `"kerr_schild"` or `"harmonic_schwarzschild"`. With `defaults` before 0.17: `0.0` |
 
 ### `[[excision]]`
 
@@ -811,6 +822,15 @@ No keys of its own.
 The apparent horizon, on the finest box.
 
 No keys of its own.
+
+### `[[observe]]` with `kind = "metric_error"`
+
+The metric against the exact solution, over a shell about the black hole.
+
+| Key | Value | Default | Unit | |
+|---|---|---|---|---|
+| `r_min` | a number ≥ 0 | required | L | the shell's inner radius about the exact centre of the black hole |
+| `r_max` | a number > 0 | required | L | the shell's outer radius, inside the grid |
 
 ## Scalar–Gauss–Bonnet gravity
 

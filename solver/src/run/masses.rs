@@ -7,7 +7,7 @@
 //! | `tov`, `stars`, `xcts` with a star | the rest mass of the star's TOV solution | the rest mass of the star on the grid |
 //! | `lorene`, `fuka` | the rest masses of the data set | the rest mass on the grid |
 //! | `fuka_hole` | `mass`, if given | the Christodoulou mass of the data set |
-//! | `kerr_schild` | the mass of the solution | the same |
+//! | `kerr_schild`, `harmonic_schwarzschild` | the mass of the solution | the same |
 //! | `boson_star`, `proca_star` | (a central value or a frequency) | the ADM mass of the solved star, alone |
 //!
 //! A deviation is given only where both are the same quantity ([`Mass::deviation`]). The bare mass of a puncture is a
@@ -123,8 +123,8 @@ pub(crate) fn stars(stars: &[MovingStar], ft: &crate::hydro::fluid_tree::FluidTr
 }
 
 /// A hole of a formulation that starts from the exact solution (`formulation = "gh"` or `"sgb"`).
-pub(crate) fn kerr_schild(hole: &crate::spacetime::gh::data::KerrSchild) -> Mass {
-    Mass { body: "black hole 1".into(), asked: Some((OF_SOLUTION, hole.mass)), obtained: (OF_SOLUTION, hole.mass), solver: "Kerr–Schild solution, exact".into(), error: Some("rounding only".into()) }
+pub(crate) fn exact_hole(mass: f64, solution: &str) -> Mass {
+    Mass { body: "black hole 1".into(), asked: Some((OF_SOLUTION, mass)), obtained: (OF_SOLUTION, mass), solver: solution.into(), error: Some("rounding only".into()) }
 }
 
 /// The two stars of an imported data set together: which is which on the grid is not known without their centres.

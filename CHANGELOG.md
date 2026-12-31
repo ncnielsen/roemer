@@ -31,6 +31,12 @@ All notable changes are recorded here. The format follows
 ### Added
 - **Refinement boxes for any kind of grid, in Rust.** The tree of boxes that move, merge and are rebuilt, and the fixed nested boxes, hold every grid that has the trait `mesh::grid::BoxGrid`, and step it with your own `mesh::grid::Equations`: `mesh::tree::RefinedTree` and `mesh::nested::Refined`.
   A scalar wave in such boxes is a test and an example (`solver/tests/scalar_wave_tree.rs`). `mesh::refinement_tree::RefinedTree` and `mesh::refinement::Refined` are the same boxes with a spacetime inside. They keep their paths, functions and values: a program needs no change.
+- **A start that satisfies the gauge constraint, for generalized harmonic runs: `[gauge] fit_start = true`.** With the harmonic source or the damped-wave gauge the initial data violate C_a = H_a + Γ_a, because their lapse and shift change in time as their own coordinates want it.
+  The option sets those time derivatives so that C_a = 0 for the source the run uses, and leaves the metric and the extrinsic curvature as they are. It works for holes at rest and moving, with excision, on the processor and on a card.
+  It is off unless a run file asks for it, and every other run keeps its values to the last bit. The guide: [Generalized harmonic](docs/guide/src/generalized-harmonic.md), "A start for another gauge source".
+- **A black hole in harmonic coordinates, at rest and moving: `[initial_data] kind = "harmonic_schwarzschild"`**, for generalized harmonic runs. It has no spin. The coordinates are regular through the horizon, which is at radius M, so that the inside can be cut out.
+  The gauge source is zero, the start satisfies the gauge constraint, and the exact solution is known at every time. The guide: [Generalized harmonic](docs/guide/src/generalized-harmonic.md), "A black hole in harmonic coordinates".
+- **The error against the exact solution over time: `[[observe]] kind = "metric_error"`**, for a black hole in a generalized harmonic run. It writes the root mean square of the metric's error, and of its time derivative's, over a shell `r_min` to `r_max` about the hole's exact centre.
 
 ## [Unreleased] — 0.18
 

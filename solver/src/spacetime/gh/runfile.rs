@@ -14,11 +14,12 @@
 //! kind = "fixed"           # the edge keeps its first values (the default for a black hole at rest); "sommerfeld" (the default
 //!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
 //! [initial_data]
-//! kind = "kerr_schild"     # or "flat", "gauge_wave", "linear_wave"
+//! kind = "kerr_schild"     # or "harmonic_schwarzschild", "flat", "gauge_wave", "linear_wave"
 //! mass = 1.0
 //! kerr_a = 0.0             # the spin parameter a = J/M, along z
 //! [gauge]
 //! source = "initial"       # H_a of the data, kept (carried along with the data's velocity); "harmonic": 0
+//! # fit_start = true       # with "harmonic", mu_l or mu_s: the start's ∂_t of lapse and shift are set so that C_a = 0
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
@@ -35,7 +36,7 @@
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{File, Keys};
 use crate::run::runfile::{checks, observers, root, ObserveSpec};
-use super::data::{self, GaugeWave, KerrSchild, LinearWave, Spacetime};
+use super::data::{self, GaugeWave, HarmonicSchwarzschild, KerrSchild, LinearWave, Spacetime};
 use super::equations::GhParams;
 use super::grid::GhBoundary;
 
@@ -44,6 +45,7 @@ use super::grid::GhBoundary;
 pub enum GhData {
     Flat,
     KerrSchild(KerrSchild),
+    HarmonicSchwarzschild(HarmonicSchwarzschild),
     GaugeWave { amplitude: f64 },
     LinearWave { amplitude: f64 },
 }
@@ -53,14 +55,24 @@ impl GhData {
         match self {
             GhData::Flat => Box::new(data::Flat),
             GhData::KerrSchild(k) => Box::new(*k),
+            GhData::HarmonicSchwarzschild(k) => Box::new(*k),
             GhData::GaugeWave { amplitude } => Box::new(GaugeWave { amplitude: *amplitude }),
             GhData::LinearWave { amplitude } => Box::new(LinearWave { amplitude: *amplitude }),
         }
     }
-    /// The black hole, if any.
+    /// The black hole, if any: its mass, spin, place and motion. (Of a hole in harmonic coordinates these alone are meant, not the metric.)
     pub fn black_hole(&self) -> Option<KerrSchild> {
         match self {
             GhData::KerrSchild(k) => Some(*k),
+            GhData::HarmonicSchwarzschild(k) => Some(KerrSchild { mass: k.mass, spin: 0.0, position: k.position, velocity: k.velocity }),
+            _ => None,
+        }
+    }
+    /// The radius of the black hole's horizon at rest in the coordinates of the data, without spin: 2M, or M in harmonic coordinates.
+    pub fn horizon_radius(&self) -> Option<f64> {
+        match self {
+            GhData::KerrSchild(k) => Some(2.0 * k.mass),
+            GhData::HarmonicSchwarzschild(k) => Some(k.mass),
             _ => None,
         }
     }
@@ -92,6 +104,8 @@ pub struct GhRunFile {
     pub params: GhParams,
     /// "initial" or "harmonic".
     pub gauge_source: String,
+    /// The time derivatives of lapse and shift at the start are set so that C_a = 0 for the source ([`super::equations::fit_start`]).
+    pub fit_start: bool,
     /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3. Not given in the file: on with simple excision, off without excision or
     /// with one-sided differences.
     pub shift_term: bool,
@@ -135,6 +149,35 @@ impl GhRunFile {
     }
 }
 
+/// The shell of a `metric_error` observer, about the black hole's exact centre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Shell {
+    pub r_min: f64,
+    pub r_max: f64,
+}
+
+impl Shell {
+    pub(super) fn of(o: &ObserveSpec) -> Self {
+        let num = |k: &str| o.keys.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).expect("a required number");
+        Self { r_min: num("r_min"), r_max: num("r_max") }
+    }
+    /// It is a shell, and stays among the evolved points of the coarsest box.
+    fn check(&self, grid: &Keys, data: &GhData, t_end: f64) -> Result<(), String> {
+        let said = format!("[[observe]] kind = \"metric_error\": r_min = {}, r_max = {}", self.r_min, self.r_max);
+        if self.r_min >= self.r_max {
+            return Err(format!("{said}: r_max must be above r_min"));
+        }
+        let Some(hole) = data.black_hole() else { return Err(format!("{said}: it needs a black hole")) };
+        let reach = (0.5 * (grid.int("points") as f64 - 1.0) - super::grid::BAND as f64) * grid.num("spacing");
+        let centre = grid.vec3("centre");
+        let far = [0.0, t_end].iter().flat_map(|&t| (0..3).map(move |a| (hole.centre(t)[a] - centre[a]).abs())).fold(0.0, f64::max);
+        if far + self.r_max > reach {
+            return Err(format!("{said}: the shell leaves the grid, whose evolved points reach {reach} from its centre"));
+        }
+        Ok(())
+    }
+}
+
 /// `[checkpoint]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Checkpoints {
@@ -167,6 +210,14 @@ pub(crate) fn hole(id: &Keys) -> Result<KerrSchild, String> {
     if spin.abs() < mass { Ok(KerrSchild { spin, ..KerrSchild::schwarzschild(mass) }) } else { Err(format!("[initial_data] mass = {mass}, kerr_a = {spin}: kerr_schild needs |kerr_a| < mass")) }
 }
 
+/// The velocity of a hole, if it is below light's.
+fn below_light(velocity: [f64; 3]) -> Result<[f64; 3], String> {
+    if velocity.iter().map(|v| v * v).sum::<f64>() >= 1.0 {
+        return Err(format!("[initial_data] velocity = {velocity:?}: use |velocity| < 1"));
+    }
+    Ok(velocity)
+}
+
 /// `[device] kind`; these runs (`what`) use one card.
 pub(crate) fn device(d: &Keys, what: &str) -> Result<String, String> {
     match crate::run::cards::Cards::parse(d)?.refused_for(what) {
@@ -192,10 +243,11 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     let data = match file.kind() {
         "kerr_schild" => {
             let ks = KerrSchild { position: id.vec3("position"), velocity: id.vec3("velocity"), ..hole(&id)? };
-            if ks.velocity.iter().map(|v| v * v).sum::<f64>() >= 1.0 {
-                return Err(format!("[initial_data] velocity = {:?}: use |velocity| < 1", ks.velocity));
-            }
-            GhData::KerrSchild(ks)
+            GhData::KerrSchild(KerrSchild { velocity: below_light(ks.velocity)?, ..ks })
+        }
+        "harmonic_schwarzschild" => {
+            let hole = HarmonicSchwarzschild { mass: id.num("mass"), position: id.vec3("position"), velocity: below_light(id.vec3("velocity"))? };
+            GhData::HarmonicSchwarzschild(hole)
         }
         "gauge_wave" => GhData::GaugeWave { amplitude: id.num("amplitude") },
         "linear_wave" => GhData::LinearWave { amplitude: id.num("amplitude") },
@@ -218,11 +270,26 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         (Some(e), _) if shift_term == Some(true) && !e.copy => {
             return Err("[evolution] shift_term needs [[excision]] scheme = \"copy\": the two have not been tested together, and one-sided differences grow on Kerr–Schild slices without it".into());
         }
-        (Some(_), None) => return Err("[[excision]] needs a black hole ([initial_data] kind = \"kerr_schild\")".into()),
-        (None, Some(_)) => return Err("a Kerr–Schild black hole needs an [[excision]] entry (the singularity is on the grid)".into()),
+        (Some(_), None) => return Err("[[excision]] needs a black hole ([initial_data] kind = \"kerr_schild\" or \"harmonic_schwarzschild\")".into()),
+        (None, Some(_)) => return Err("a black hole needs an [[excision]] entry (the singularity is on the grid)".into()),
         _ => {}
     }
+    // (a moving hole's horizon is flattened along its motion)
+    if let (Some(e), GhData::HarmonicSchwarzschild(k)) = (&excision, &data) {
+        let nearest = k.mass * (1.0 - k.velocity.iter().map(|v| v * v).sum::<f64>()).sqrt();
+        if e.radius >= nearest {
+            return Err(format!("[[excision]] radius = {}: the horizon of kind = \"harmonic_schwarzschild\" comes as near as {nearest} to the centre (in harmonic coordinates its radius is the mass); cut inside it, at 0.75 of that or so", e.radius));
+        }
+    }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
+    let observe = observers(&file);
+    if let Some(o) = observe.iter().find(|o| o.kind == "metric_error") {
+        let shell = Shell::of(o);
+        shell.check(&grid, &data, t_end)?;
+        if (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || params.mu_l != 0.0 || params.mu_s != 0.0 {
+            return Err("[[observe]] kind = \"metric_error\": with this [gauge] the run leaves the coordinates of its data, in which the exact solution is known".into());
+        }
+    }
     Ok(GhRunFile {
         spacing: grid.num("spacing"),
         points: grid.int("points"),
@@ -236,10 +303,11 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         dissipation,
         params,
         gauge_source,
+        fit_start: ga.flag("fit_start"),
         shift_term: shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy)),
         excision,
         device: device(&file.section("device"), "generalized harmonic runs")?,
-        observe: observers(&file),
+        observe,
         checkpoint: Checkpoints::of(&file),
         identity: file.identity(),
         full_text: file.full_text(),

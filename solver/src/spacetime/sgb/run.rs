@@ -269,7 +269,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.checkpoint.minutes),
         stop_after: opts.stop_after_steps,
         t_end: rf.t_end,
-        masses: &[crate::run::masses::kerr_schild(&rf.hole)],
+        masses: &[crate::run::masses::exact_hole(rf.hole.mass, "Kerr–Schild solution, exact")],
     };
     run.run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
