@@ -376,7 +376,7 @@ pub(super) fn metric_error(tree: &GhTree, data: &GhData, shell: Shell, t: f64) -
     ((of_g / volume).sqrt(), (of_q / volume).sqrt(), points)
 }
 
-impl Observer for MetricError {
+impl StepObserver for MetricError {
     fn needs(&self) -> Need {
         Need::All
     }
