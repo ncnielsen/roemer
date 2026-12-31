@@ -9,7 +9,7 @@
 use super::equations::GhParams;
 use super::excision::Excision;
 use super::grid::GhGrid;
-use super::runfile::{ExcisionSpec, GhRunFile};
+use super::runfile::{ExcisionSpec, GhData, GhRunFile, Shell};
 use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
 use crate::run::state::{self, Saved};
@@ -66,6 +66,10 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
         let mut u = super::data::fields(st.as_ref(), 0.0, x);
         if harmonic {
             u[super::equations::H..].fill(0.0);
+        }
+        if rf.fit_start {
+            let [_, dx, dy, dz] = super::data::metric_derivatives(st.as_ref(), 0.0, x);
+            super::equations::fit_start(&mut u, &[dx, dy, dz], &rf.params);
         }
         u
     });
@@ -252,7 +256,7 @@ fn sys_of<'a>(cx: &ObserveCx<'a>) -> &'a GhSystem {
     }
 }
 
-/// `constraints`: on the box around the black hole, outside the horizon (r > 2M, or r > the excision radius + 4h
+/// `constraints`: on the box around the black hole, outside the horizon (r > 2M, in harmonic coordinates r > M, or r > the excision radius + 4h
 /// when larger) and inside the box (4 points from its faces): the RMS of |C_a|, and the Hamiltonian and momentum
 /// constraints of its ADM data (computed by the Z4c measurement on the same spacetime).
 struct Constraints;
@@ -264,8 +268,8 @@ impl Observer for Constraints {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
         let g = sys.observed_box();
-        let (centre, r_in) = match (sys.tree.excision(), sys.rf.data.black_hole()) {
-            (Some(e), Some(ks)) => (e.centre, (2.0 * ks.mass).max(e.radius + 4.0 * g.h())),
+        let (centre, r_in) = match (sys.tree.excision(), sys.rf.data.horizon_radius()) {
+            (Some(e), Some(horizon)) => (e.centre, horizon.max(e.radius + 4.0 * g.h())),
             _ => (g.origin, 0.0),
         };
         let r_out = (g.n() as f64 - 1.0) / 2.0 * g.h() - 4.0 * g.h();
@@ -281,7 +285,7 @@ impl Observer for Constraints {
 }
 
 /// `horizon`: the apparent horizon on the box around the black hole (flow and Newton of [`crate::analysis::horizon`], started
-/// from a sphere of radius 3M or 1.2 × the last mean radius, inside the box); found, area, irreducible mass, mean radius, centroid.
+/// from a sphere of 1.5 times the horizon's radius in the data's coordinates or 1.2 × the last mean radius, inside the box); found, area, irreducible mass, mean radius, centroid.
 struct HorizonObs {
     last_r: f64,
 }
@@ -292,17 +296,19 @@ impl Observer for HorizonObs {
     }
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
-        let Some(ks) = sys.rf.data.black_hole() else { return Ok(Some(vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])) };
+        let (Some(ks), Some(horizon)) = (sys.rf.data.black_hole(), sys.rf.data.horizon_radius()) else { return Ok(Some(vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])) };
+        // (3M in Kerr–Schild coordinates)
+        let first = 1.5 * horizon;
         let g = sys.observed_box();
         let centre = sys.tree.excision().map_or(ks.centre(cx.t), |e| e.centre);
         // the starting sphere must fit the box (interpolation stencils 2h from its faces)
         let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 * g.h() - 2.0 * g.h());
-        let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 3.0 * ks.mass }).min(fit);
+        let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { first }).min(fit);
         let z = g.to_z4c();
         // (the box is the excision's own: no other could be read)
         let only = [Place { level: sys.observed().0, index: 0, origin: g.origin, grid: &z, fluid: None }];
         let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
-        let found = find(&only[0], centre, (r0, (3.0 * ks.mass).min(fit)), &before, &hs);
+        let found = find(&only[0], centre, (r0, first.min(fit)), &before, &hs);
         if let Err(why) = found {
             report(cx, &only, why, &before, r0, true, |_| None);
         }
@@ -328,6 +334,56 @@ impl Observer for HorizonObs {
     fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         self.last_r = v.first().copied().unwrap_or(0.0);
         Ok(())
+    }
+}
+
+/// `metric_error`: the evolved metric against the exact solution of the data at the same time and place, over the shell `r_min` ≤ r ≤ `r_max`
+/// about the hole's exact centre: (⟨Σ (g_ab − exact)²⟩)^½ over the ten components, ⟨…⟩ the mean over the volume; the same of Q_ab = ∂_t g_ab; and the
+/// number of points. Each point counts with h³, on the finest box that evolves its place.
+struct MetricError(Shell);
+
+/// (the error of g_ab, that of Q_ab, the points) of `tree` at time t.
+pub(super) fn metric_error(tree: &GhTree, data: &GhData, shell: Shell, t: f64) -> (f64, f64, usize) {
+    use super::equations::{G, NF, Q};
+    let centre = data.black_hole().map_or([0.0; 3], |k| k.centre(t));
+    let st = data.spacetime();
+    // the evolved cube of a box (its outer band is not evolved)
+    let holds = |g: &GhGrid, x: [f64; 3]| {
+        let half = (0.5 * (g.n() as f64 - 1.0) - super::grid::BAND as f64 + 1e-6) * g.h();
+        (0..3).all(|a| (x[a] - g.origin[a]).abs() <= half)
+    };
+    let (mut of_g, mut of_q, mut volume, mut points) = (0.0, 0.0, 0.0, 0);
+    for (l, level) in tree.levels.iter().enumerate() {
+        for g in level.iter().map(|n| &n.grid) {
+            let [_, ny, nz] = g.dims();
+            let weight = g.h().powi(3);
+            for p in (0..g.npts()).filter(|&p| g.active(p)) {
+                let x = g.point(p / (ny * nz), (p / nz) % ny, p % nz);
+                let r2 = (0..3).map(|a| (x[a] - centre[a]).powi(2)).sum::<f64>();
+                let inside = r2 >= shell.r_min * shell.r_min && r2 <= shell.r_max * shell.r_max;
+                if !inside || !holds(g, x) || tree.levels.get(l + 1).is_some_and(|finer| finer.iter().any(|b| holds(&b.grid, x))) {
+                    continue;
+                }
+                let (u, exact) = (&g.raw()[p * NF..][..NF], super::data::fields(st.as_ref(), t, x));
+                let apart = |from: usize| (from..from + 10).map(|f| (u[f] - exact[f]).powi(2)).sum::<f64>();
+                of_g += weight * apart(G);
+                of_q += weight * apart(Q);
+                volume += weight;
+                points += 1;
+            }
+        }
+    }
+    ((of_g / volume).sqrt(), (of_q / volume).sqrt(), points)
+}
+
+impl Observer for MetricError {
+    fn needs(&self) -> Need {
+        Need::All
+    }
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+        let sys = sys_of(cx);
+        let (g, q, points) = metric_error(&sys.tree, &sys.rf.data, self.0, cx.t);
+        Ok(Some(vec![cx.t, g, q, points as f64]))
     }
 }
 
@@ -406,6 +462,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     for o in &rf.observe {
         let (obs, cols): (Box<dyn Observer>, &[&str]) = match o.kind.as_str() {
             "constraints" => (Box::new(Constraints), &["t", "gh_constraint", "hamiltonian", "momentum"]),
+            "metric_error" => (Box::new(MetricError(Shell::of(o))), &["t", "metric_error", "rate_error", "points"]),
             _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "area", "irreducible_mass", "mean_radius", "x", "y", "z"]),
         };
         out.declare(&o.name, cols);
@@ -422,7 +479,8 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     env.out = out;
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
-    let hole = rf.data.black_hole().map(|h| crate::run::masses::kerr_schild(&h));
+    let solution = if matches!(rf.data, GhData::HarmonicSchwarzschild(_)) { "Schwarzschild solution in harmonic coordinates, exact" } else { "Kerr–Schild solution, exact" };
+    let hole = rf.data.black_hole().map(|h| crate::run::masses::exact_hole(h.mass, solution));
     let run = Begin {
         whose: Whose::File { identity: &rf.identity, full_text: &rf.full_text, keep_last: rf.checkpoint.keep_last, branch_from: opts.branch_from.as_deref() },
         attrs,

@@ -1,0 +1,7 @@
+g (densitised inverse) / sqrt(-det g) - 1: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+-det g - (R/r)^4: 0
+box x^a, at rest: [0, 0, 0, 0]
+L L^-1 - 1: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+box x^a, moving: [0, 0, 0, 0]
+Ricci tensor: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+at r = M: g_tt = 0 , area = 16*pi*M**2

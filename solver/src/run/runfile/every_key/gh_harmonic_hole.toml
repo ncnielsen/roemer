@@ -1,0 +1,51 @@
+# generalized harmonic: a black hole in harmonic coordinates, excised
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 0.2
+points = 41
+levels = 2
+centre = [0.0, 0.0, 0.0]
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"
+[initial_data]
+kind = "harmonic_schwarzschild"
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0]
+[evolution]
+formulation = "gh"
+t_end = 1.0
+courant = 0.25
+dissipation = 0.1
+shift_term = true
+[evolution.damping]
+gamma0 = 1.0
+[[excision]]
+body = 1
+radius = 0.7
+from_horizon = true
+buffer = 0.7
+scheme = "copy"
+[checkpoint]
+keep_last = true
+minutes = 30.0
+[device]
+kind = "gpu"
+gpus = 1
+computers = []
+machine_file = "machine.toml"
+[[observe]]
+kind = "constraints"
+every = 0.5
+[[observe]]
+kind = "horizon"
+every = 0.5
+[[observe]]
+kind = "metric_error"
+every = 0.5
+r_min = 1.5
+r_max = 2.4

@@ -195,7 +195,11 @@ fn change(key: &str, now: Option<&str>, then: Option<&str>) -> String {
 /// What a run does whose settings do not name `key`, where that is one of its values: the key came with a later version, or does not act with
 /// the other settings.
 fn when_missing(key: &str) -> Option<&'static str> {
-    (key == "[boundary] fall_off").then_some("1.0")
+    match key {
+        "[boundary] fall_off" => Some("1.0"),
+        "[gauge] fit_start" => Some("false"),
+        _ => None,
+    }
 }
 
 /// Whether the setting `key` defines the evolved state and its layout, so that a branch must keep it: what is evolved, the grid, the data
@@ -205,7 +209,7 @@ fn of_the_state(key: &str, now: Option<&str>, then: Option<&str>) -> bool {
     let block = table.trim_start_matches('[').split(['.', ' ']).next().unwrap_or_default();
     match (block, name) {
         ("evolution", _) => matches!(name, "formulation" | "cowling"),
-        ("gauge", _) => matches!(name, "initial" | "source"),
+        ("gauge", _) => matches!(name, "initial" | "source" | "fit_start"),
         ("boundary", "fall_off") => false,
         // (the two rules for waves that leave act on the rates; the others are part of the state)
         ("boundary", _) => [now, then].iter().any(|v| !matches!(v, Some("\"sommerfeld\"" | "\"interior_rate\""))),

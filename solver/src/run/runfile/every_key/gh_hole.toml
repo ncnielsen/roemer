@@ -22,6 +22,7 @@ source = "initial"
 mu_l = 0.1
 mu_s = 0.0
 exponent = 0.5
+fit_start = true
 [evolution]
 formulation = "gh"
 t_end = 1.0

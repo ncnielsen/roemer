@@ -1,6 +1,6 @@
 //! Spacetimes with known metrics for the GH system: the Apples-with-Apples gauge and linear waves (Alcubierre et
 //! al. 2004, CQG 21, 589, gr-qc/0305023, as [`crate::spacetime::testbeds`] states them), flat space, and Kerr–Schild black
-//! holes (Kerr 1963 in Kerr–Schild form; Schwarzschild for spin 0), at rest or boosted.
+//! holes (Kerr 1963 in Kerr–Schild form; Schwarzschild for spin 0), at rest or boosted, and Schwarzschild in harmonic coordinates.
 //!
 //! The evolved fields come from the 4-metric g_ab(t, x): ψ_ab = g_ab, Q_ab = ∂_t g_ab, and the gauge source that
 //! keeps these coordinates, H_a = −Γ_a (Lindblom et al. 2006, Eq. 6), with the derivatives taken by sixth-order
@@ -143,37 +143,6 @@ impl KerrSchild {
         std::array::from_fn(|i| self.position[i] + self.velocity[i] * t)
     }
 
-    /// The boost: Λ^c_a (rows c: rest frame, columns a: lab) and the rest-frame event of the lab event (t, x).
-    fn boost(&self, t: f64, x: [f64; 3]) -> ([[f64; 4]; 4], [f64; 4]) {
-        let v = self.velocity;
-        let v2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-        let mut lam = [[0.0; 4]; 4];
-        let y = [x[0] - self.position[0], x[1] - self.position[1], x[2] - self.position[2]];
-        if v2 == 0.0 {
-            for a in 0..4 {
-                lam[a][a] = 1.0;
-            }
-            return (lam, [t, y[0], y[1], y[2]]);
-        }
-        let gam = 1.0 / (1.0 - v2).sqrt();
-        lam[0][0] = gam;
-        for i in 0..3 {
-            lam[0][i + 1] = -gam * v[i];
-            lam[i + 1][0] = -gam * v[i];
-            for j in 0..3 {
-                lam[i + 1][j + 1] = if i == j { 1.0 } else { 0.0 } + (gam - 1.0) * v[i] * v[j] / v2;
-            }
-        }
-        let ev = [t, y[0], y[1], y[2]];
-        let mut out = [0.0; 4];
-        for c in 0..4 {
-            for a in 0..4 {
-                out[c] += lam[c][a] * ev[a];
-            }
-        }
-        (lam, out)
-    }
-
     /// H and l_a in the rest frame at the rest-frame position x.
     fn rest(&self, x: [f64; 3]) -> (f64, [f64; 4]) {
         let (m, a) = (self.mass, self.spin);
@@ -187,9 +156,40 @@ impl KerrSchild {
     }
 }
 
+/// The boost: Λ^c_a (rows c: rest frame, columns a: lab) and the rest-frame event of the lab event (t, x).
+fn boost(velocity: [f64; 3], position: [f64; 3], t: f64, x: [f64; 3]) -> ([[f64; 4]; 4], [f64; 4]) {
+    let v = velocity;
+    let v2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    let mut lam = [[0.0; 4]; 4];
+    let y = [x[0] - position[0], x[1] - position[1], x[2] - position[2]];
+    if v2 == 0.0 {
+        for a in 0..4 {
+            lam[a][a] = 1.0;
+        }
+        return (lam, [t, y[0], y[1], y[2]]);
+    }
+    let gam = 1.0 / (1.0 - v2).sqrt();
+    lam[0][0] = gam;
+    for i in 0..3 {
+        lam[0][i + 1] = -gam * v[i];
+        lam[i + 1][0] = -gam * v[i];
+        for j in 0..3 {
+            lam[i + 1][j + 1] = if i == j { 1.0 } else { 0.0 } + (gam - 1.0) * v[i] * v[j] / v2;
+        }
+    }
+    let ev = [t, y[0], y[1], y[2]];
+    let mut out = [0.0; 4];
+    for c in 0..4 {
+        for a in 0..4 {
+            out[c] += lam[c][a] * ev[a];
+        }
+    }
+    (lam, out)
+}
+
 impl Spacetime for KerrSchild {
     fn metric(&self, t: f64, x: [f64; 3]) -> [f64; 10] {
-        let (lam, ev) = self.boost(t, x);
+        let (lam, ev) = boost(self.velocity, self.position, t, x);
         let (hh, lr) = self.rest([ev[1], ev[2], ev[3]]);
         let mut l = [0.0; 4];
         for a in 0..4 {
@@ -203,6 +203,48 @@ impl Spacetime for KerrSchild {
             g[k] = eta[k] + 2.0 * hh * l[a] * l[b];
         }
         g
+    }
+}
+
+/// A black hole without spin in harmonic coordinates that are regular through the future horizon (Cook & Scheel 1997, PRD 56, 4775; Cook 2000,
+/// Living Rev. Relativ. 3, 5, gr-qc/0007085, Eqs. 95–103 with a = Q = 0; derived in verification/harmonic-start-0.19/PLAN.md): with the areal
+/// radius R, r = R − M and t = T + 2M ln|1 − 2M/R| (T the static time), n^i = x^i/r and s = 2M/R,
+/// g_tt = −(1 − s), g_ti = s² n_i, g_ij = (R/r)² (δ_ij − n_i n_j) + (1 + s)(1 + s²) n_i n_j.
+///
+/// The horizon is at r = M, and the coordinates end at r = 0. Moving with a constant velocity it is the Lorentz boost of this, as [`KerrSchild`]
+/// is of its own, and harmonic too: the gauge source is 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HarmonicSchwarzschild {
+    pub mass: f64,
+    pub position: [f64; 3],
+    pub velocity: [f64; 3],
+}
+
+impl Spacetime for HarmonicSchwarzschild {
+    fn metric(&self, t: f64, x: [f64; 3]) -> [f64; 10] {
+        let (lam, ev) = boost(self.velocity, self.position, t, x);
+        let r = (ev[1] * ev[1] + ev[2] * ev[2] + ev[3] * ev[3]).sqrt();
+        let n = [ev[1] / r, ev[2] / r, ev[3] / r];
+        let areal = r + self.mass;
+        let s = 2.0 * self.mass / areal;
+        let across = (areal / r) * (areal / r);
+        let along = (1.0 + s) * (1.0 + s * s) - across;
+        let mut rest = [[0.0; 4]; 4];
+        rest[0][0] = s - 1.0;
+        for i in 0..3 {
+            rest[0][i + 1] = s * s * n[i];
+            rest[i + 1][0] = rest[0][i + 1];
+            for j in 0..3 {
+                rest[i + 1][j + 1] = along * (n[i] * n[j]) + if i == j { across } else { 0.0 };
+            }
+        }
+        if self.velocity == [0.0; 3] {
+            return PAIRS.map(|(a, b)| rest[a][b]);
+        }
+        PAIRS.map(|(a, b)| (0..4).flat_map(|c| (0..4).map(move |d| (c, d))).map(|(c, d)| lam[c][a] * lam[d][b] * rest[c][d]).sum())
+    }
+    fn harmonic(&self) -> bool {
+        true
     }
 }
 

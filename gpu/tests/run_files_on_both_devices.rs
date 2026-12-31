@@ -145,6 +145,31 @@ fn gh_run_file_with_following_boxes_and_excision_from_the_horizon() {
     gh_run_file(true);
 }
 
+/// Holes at rest and at speed 0.1 with the harmonic source and a start fitted to it (`[gauge] fit_start`), on two levels.
+#[test]
+fn gh_run_file_with_a_fitted_start() {
+    if no_device("GH fitted start") {
+        return;
+    }
+    for (tag, speed) in [("gh_fitted_at_rest", 0.0), ("gh_fitted_moving", 0.1)] {
+        let text = format!("format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 33\nlevels = 2\n[grid.follow]\nbody = 1\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nposition = [0.0, 0.0, 0.0]\nvelocity = [{speed}, 0.0, 0.0]\n[gauge]\nsource = \"harmonic\"\nfit_start = true\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[[excision]]\nbody = 1\nradius = 1.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.4\n");
+        both_devices(tag, &text);
+    }
+}
+
+/// The hole in harmonic coordinates, at rest and at speed 0.1, on two levels, with its error against the exact solution.
+#[test]
+fn gh_run_file_of_a_hole_in_harmonic_coordinates() {
+    if no_device("GH harmonic hole") {
+        return;
+    }
+    for (tag, speed) in [("gh_harmonic_at_rest", 0.0), ("gh_harmonic_moving", 0.1)] {
+        let text = format!("format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 33\nlevels = 2\n[grid.follow]\nbody = 1\n[initial_data]\nkind = \"harmonic_schwarzschild\"\nmass = 1.0\nposition = [0.0, 0.0, 0.0]\nvelocity = [{speed}, 0.0, 0.0]\n[evolution]\nformulation = \"gh\"\nt_end = 0.5\n[[excision]]\nbody = 1\nradius = 0.75\n[[observe]]\nkind = \"metric_error\"\nevery = 0.2\nr_min = 1.5\nr_max = 2.4\n");
+        let e = both_devices(tag, &text).0;
+        assert!(e.rows("metric_error").iter().all(|r| r[1] < 0.01 && r[3] > 1000.0), "{:?}", e.rows("metric_error"));
+    }
+}
+
 /// The GPU for GH run files, with the state on the card changed after a step.
 struct Spoiling {
     text: String,

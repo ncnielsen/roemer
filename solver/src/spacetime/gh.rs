@@ -25,7 +25,7 @@
 //!   scalar–Gauss–Bonnet reuses the grids, refinement and excision.
 //! - [`excision`]: the mask, simple excision (Alcubierre & Brügmann 2001) or one-sided stencils, the refilled shell.
 //! - [`tree::GhTree`]: Berger–Oliger refinement with boxes that follow a target (the black hole).
-//! - [`data`]: gauge wave, linear wave, robust stability, Kerr–Schild black holes at rest or boosted.
+//! - [`data`]: gauge wave, linear wave, robust stability, black holes at rest or boosted, in Kerr–Schild and in harmonic coordinates.
 //! - [`testbeds`]: the Apples-with-Apples runs for GH.
 //! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "gh"` and an `[[excision]]` entry.
 //!
@@ -49,6 +49,10 @@ pub use grid::{GhBoundary, GhGrid};
 #[cfg(test)]
 mod determinant_tests;
 #[cfg(test)]
+mod harmonic_hole_tests;
+#[cfg(test)]
 mod rates_tests;
+#[cfg(test)]
+mod start_tests;
 #[cfg(test)]
 mod tests;

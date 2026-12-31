@@ -1,0 +1,39 @@
+# A Schwarzschild hole in Kerr-Schild coordinates at speed 0.1, excised inside r = 1.5M, evolved with the harmonic gauge source from a start
+# that satisfies the gauge constraint. Short and coarse: it shows that the run starts, not that a moving hole can be followed for long.
+format = 4
+defaults = "0.18"
+system = "vacuum"
+
+[grid]
+spacing = 0.8            # 0.4 M around the hole; the edge at 16 M
+points = 41
+levels = 2
+
+[grid.follow]
+body = 1
+
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+
+[gauge]
+source = "harmonic"
+fit_start = true
+
+[evolution]
+formulation = "gh"
+t_end = 4.0
+
+[[excision]]
+body = 1
+radius = 1.5
+
+[[observe]]
+kind = "constraints"
+every = 0.4
+
+[[observe]]
+kind = "horizon"
+every = 0.8

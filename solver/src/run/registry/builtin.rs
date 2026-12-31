@@ -129,10 +129,15 @@ pub(crate) fn gh() -> &'static Registry {
             &[
                 ("flat", &[], "flat space"),
                 ("kerr_schild", KERR_SCHILD, "a black hole in Kerr–Schild coordinates"),
+                ("harmonic_schwarzschild", HARMONIC_SCHWARZSCHILD, "a black hole without spin in harmonic coordinates: its horizon is at radius M, not 2M"),
                 ("gauge_wave", WAVE, "the gauge wave, a test"),
                 ("linear_wave", WAVE, "a linear wave, a test"),
             ],
-            &[("constraints", &[], "the constraints outside the horizon"), ("horizon", &[], "the apparent horizon, on the finest box")],
+            &[
+                ("constraints", &[], "the constraints outside the horizon"),
+                ("horizon", &[], "the apparent horizon, on the finest box"),
+                ("metric_error", METRIC_ERROR, "the metric against the exact solution, over a shell about the black hole"),
+            ],
         )
     })
 }
