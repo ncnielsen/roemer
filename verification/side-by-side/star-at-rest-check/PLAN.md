@@ -96,3 +96,16 @@ Judged once by `tools/judge.py`; [results/verdict.txt](results/verdict.txt). The
 **Not concluded, whatever comes:** which setting does it, and whether it should become the default.
 **A second run in the generalized harmonic formulation:** not yet. The criteria are the paper's for the star, and Roemer evolves no fluid with that formulation.
 **Stopping rules:** a crash is reported and repeated only if it came from outside. A change above 30 % ends the question: failed.
+
+## 12. Result with the other code's settings (31 December 2026, 19:47)
+**All three criteria are met: *passed with these options*.** Judged by `star` of `judge_second.py`, unchanged ([numbers](results/roemer_other_settings.json), [r025.h5](results/r025.h5), [r0375.h5](results/r0375.h5)).
+
+| Criterion | Allowed | Roemer, these settings | Roemer, default settings | GR-Athena++, these settings |
+|---|---|---|---|---|
+| 5a: largest change to t = 20, spacing 0.25 | 0.41 % | 0.052 % | 0.13 % | 0.020 % |
+| 5b: largest change to 4.9 ms, spacing 0.375 | 3.0 % | 1.47 % | 4.3 % | 1.64 % |
+| 5c: mean from 3.5 to 4.9 ms, spacing 0.375 | 0.77 % | 0.59 % | 3.1 % | 0.71 % |
+
+Reported besides: the rest mass changes by 1.1·10⁻⁷ of itself in 4.9 ms, the central lapse by 0.03 %. The density ends above its start (mean +0.59 %); with the default settings it falls.
+**Why it counts:** the limits come from the published paper and were set on 23 December; the settings were taken over from the other code and fixed in section 11 before the runs; nothing was tuned. The direction of the answer was known (section 11), and the default settings failed twice.
+**The default settings still fail.** Which setting does it is not concluded, nor whether any should become the default.
