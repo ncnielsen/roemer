@@ -52,3 +52,18 @@ The answer is read from A = 0.1, ρ = 1:
 **9. Stopping rules, time, prediction.** The gate. A setting the program refuses stops that run. Six hours a run at most. No criterion moves after the first run.
 *Time and memory:* 200 000 steps at ρ = 1, 800 000 at ρ = 4, with 8 to 32 small elements on one core. **About 0.2 core-hours a run at ρ = 1 and 3 at ρ = 4; about 15 core-hours for all twelve; below 2 GB a run.** A guess from the counts, not a measurement: the gate measures it, and the runs start only if the measured time gives less than 60 core-hours. Machine: the one with the `deploy` image; no graphics card.
 *Prediction:* ours alone (45 %), same kind of growth but smaller (30 %), alike (15 %), the sets differ (10 %).
+
+## Results, 31 December 2026
+All twelve runs reached 1000 crossings (`tools/judge.py`). For the strong wave on the coarsest grid, the case of the question:
+
+| A = 0.1, ρ = 1 | Error at 1000 | Largest error over the paper's | Growth from 500 to 1000 |
+|---|---|---|---|
+| Roemer | 3.25 | 22.7 at the end | t^2.85 |
+| SpECTRE, 4 points an element | 0.0032 | 0.023 | t^2.47 |
+| SpECTRE, 6 points an element | 0.000015 | 0.00011 | t^1.48 |
+
+- **8a and 8b:** SpECTRE meets both in all twelve runs. The paper's error can therefore be reached with these equations, on fewer points than ours.
+- **8c:** met with 6 points an element (orders 4.01 to 4.10). With 4 points it is missed in all four pairs: 6.87 and 6.95 from ρ = 1 to 2, then 2.99 and 2.91 from 2 to 4.
+- **The word by section 8 is "no conclusion":** the set with 4 points gives "same kind of growth, smaller" and the set with 6 points "ours alone". The two differ on how the error grows, not on whether the paper's limit is met.
+
+The row "A gauge wave over 1000 crossings" stays failed. No cause is named. Section 1 asks for a next plan on where the two part; it is written before anything runs, with its criteria.
