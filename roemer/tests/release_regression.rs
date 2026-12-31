@@ -1,7 +1,7 @@
 //! The release integration test (roadmap 6r, user decision 13 Dec 2026): a few real simulations end to end — run
 //! file, initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 //! analysis — and their results compared with the reference values in `benchmarks/regression/reference.toml`.
-//! It catches regressions that the unit tests cannot see. About 4 hours on an RTX 4090 (five cases), so it is `#[ignore]`d:
+//! It catches regressions that the unit tests cannot see. About 5 hours on an RTX 4090 (eight cases), so it is `#[ignore]`d:
 //!
 //! ```sh
 //! cargo test --release -p roemer --test release_regression -- --ignored --nocapture
@@ -132,7 +132,7 @@ fn column(o: &RunOutput, series: &str, column: &str) -> Result<Vec<(f64, f64)>, 
 }
 
 /// The measures this test knows (see the reference file's header).
-const MEASURES: [&str; 15] = [
+const MEASURES: [&str; 21] = [
     "mean_after",
     "first_finite",
     "last_finite",
@@ -148,6 +148,12 @@ const MEASURES: [&str; 15] = [
     "spectrum_peak_k",
     "news_mismatch",
     "memory_growth_ratio",
+    "ringdown_frequency",
+    "ringdown_damping",
+    "head_on_energy",
+    "hole_throat",
+    "hole_lapse",
+    "hole_curvature",
 ];
 
 /// What a measure may need besides the run's output: the output file (for `roemer cce`), a folder for derived
@@ -319,9 +325,110 @@ fn growth(t: &[f64], x: &[(f64, f64)], peak: f64, early: [f64; 2], late: [f64; 2
     Ok(mean(late)? - mean(early)?)
 }
 
+#[path = "../../gpu/examples/shared/hole_shape.rs"]
+mod hole_shape;
+use hole_shape::{least_squares, PlanePoint, Shape};
+
+/// Frequency and damping of one damped wave fitted to a mode from 20 to 50 after its largest value at t ≥ `radius`, as check 1 of
+/// `verification/new-checks-0.16/judge.py` fits it: a coarse search over both, then smaller and smaller steps.
+fn ringing(mode: &[(f64, f64)], radius: f64) -> Result<(f64, f64), String> {
+    let peak = mode.iter().filter(|p| p.0 >= radius && p.1.is_finite()).max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).ok_or("no value after the radius")?.0;
+    if mode.last().unwrap().0 < peak + 49.5 {
+        return Err(format!("the record ends less than 50 after the peak at {peak}"));
+    }
+    let (t, y): (Vec<f64>, Vec<f64>) = mode.iter().filter(|p| p.0 >= peak + 20.0 - 1e-9 && p.0 <= peak + 50.0 + 1e-9).copied().unzip();
+    let residual = |w: f64, g: f64| {
+        let wave = |f: fn(f64) -> f64| -> Vec<f64> { t.iter().map(|x| (-g * (x - t[0])).exp() * f(w * x)).collect() };
+        let columns = [wave(f64::cos), wave(f64::sin)];
+        least_squares(&columns, &y).map_or(f64::INFINITY, |c| (0..t.len()).map(|i| (y[i] - c[0] * columns[0][i] - c[1] * columns[1][i]).powi(2)).sum())
+    };
+    let best = |tried: &mut dyn Iterator<Item = (f64, f64)>| tried.map(|(w, g)| (residual(w, g), w, g)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    let (_, mut w, mut g) = best(&mut (0..41).flat_map(|i| (0..37).map(move |j| (0.2 + 0.01 * i as f64, 0.02 + 0.005 * j as f64))));
+    let (mut dw, mut dg) = (0.01, 0.005);
+    for _ in 0..60 {
+        // the middle first: of equal residuals the first is kept
+        let (_, a, b) = best(&mut [0.0, -1.0, 1.0].into_iter().flat_map(|i| [0.0, -1.0, 1.0].map(|j| (w + i * dw, g + j * dg))));
+        if (a, b) == (w, g) {
+            (dw, dg) = (0.5 * dw, 0.5 * dg);
+        }
+        (w, g) = (a, b);
+    }
+    Ok((w, g))
+}
+
+/// The natural cubic spline through (t, y), at the places `at` (ascending t).
+fn spline(t: &[f64], y: &[f64], at: &[f64]) -> Vec<f64> {
+    let n = t.len();
+    // second derivatives: a tridiagonal system
+    let (mut c, mut d) = (vec![0.0; n], vec![0.0; n]);
+    for i in 1..n - 1 {
+        let (a, b) = (t[i] - t[i - 1], t[i + 1] - t[i]);
+        let right = 6.0 * ((y[i + 1] - y[i]) / b - (y[i] - y[i - 1]) / a);
+        let pivot = 2.0 * (a + b) - a * c[i - 1];
+        c[i] = b / pivot;
+        d[i] = (right - a * d[i - 1]) / pivot;
+    }
+    for i in (1..n - 1).rev() {
+        d[i] -= c[i] * d[i + 1];
+    }
+    at.iter()
+        .map(|x| {
+            let i = t.partition_point(|s| s <= x).clamp(1, n - 1);
+            let (h, a, b) = (t[i] - t[i - 1], t[i] - x, x - t[i - 1]);
+            (d[i - 1] * a.powi(3) + d[i] * b.powi(3)) / (6.0 * h) + (y[i - 1] / h - d[i - 1] * h / 6.0) * a + (y[i] / h - d[i] * h / 6.0) * b
+        })
+        .collect()
+}
+
+/// The energy radiated by two holes that fall together along an axis (total mass 1), in l = 2, 3 and 4 (m = 0), at infinity, as
+/// `verification/soft-checks/head-on-third/tools/judge.py` measures it: at every retarded time u, from 20 to 50 after the peak, a straight line in 1/R
+/// through the spheres; both ends faded over 10; one integral over time by fixed-frequency integration (0.1).
+fn head_on_energy(o: &RunOutput, series: &str, radii: &[f64]) -> Result<f64, String> {
+    let areal: Vec<f64> = radii.iter().map(|r| r * (1.0 + 0.5 / r).powi(2)).collect();
+    let tortoise: Vec<f64> = areal.iter().map(|r| r + 2.0 * (0.5 * r - 1.0).ln()).collect();
+    let outer = column(o, series, &format!("r{}_l2m0_re", radii.last().ok_or("no radii")?))?;
+    let delay = tortoise[radii.len() - 1];
+    let peak = outer.iter().filter(|p| p.0 - delay > 30.0).max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).ok_or("the record is too short")?.0 - delay;
+    let end = peak + 50.0;
+    if end > outer.last().unwrap().0 - delay {
+        return Err("the record ends before 50 after the peak".into());
+    }
+    let step = 0.1;
+    let u: Vec<f64> = (0..).map(|i| 20.0 + step * i as f64).take_while(|u| *u < end).collect();
+    let fade = |x: f64| 0.5 * (1.0 - (std::f64::consts::PI * (x / 10.0).clamp(0.0, 1.0)).cos());
+    let mut energy = 0.0;
+    for l in 2..=4 {
+        let spheres: Vec<Vec<f64>> = (0..radii.len())
+            .map(|i| {
+                let (t, y): (Vec<f64>, Vec<f64>) = column(o, series, &format!("r{}_l{l}m0_re", radii[i]))?.into_iter().map(|p| (p.0 - tortoise[i], areal[i] * p.1)).unzip();
+                Ok(spline(&t, &y, &u))
+            })
+            .collect::<Result<_, String>>()?;
+        let columns = [vec![1.0; radii.len()], areal.iter().map(|r| 1.0 / r).collect()];
+        let mut far: Vec<[f64; 2]> = Vec::with_capacity(4 * u.len());
+        for (k, x) in u.iter().enumerate() {
+            let y: Vec<f64> = spheres.iter().map(|s| s[k]).collect();
+            far.push([least_squares(&columns, &y).ok_or("no line through the spheres")?[0] * fade(x - u[0]) * fade(u[u.len() - 1] - x), 0.0]);
+        }
+        far.resize(4 * u.len(), [0.0; 2]);
+        let news = roemer_core::analysis::psi4::ffi_integrals(&far, step, 0.1).0;
+        energy += news[..u.len()].iter().map(|n| n[0] * n[0]).sum::<f64>() * step / (16.0 * std::f64::consts::PI);
+    }
+    Ok(energy)
+}
+
+/// The shape of the hole at the last output of the observer `fields` of the run `h5`, the hole where the observer `track` has it.
+fn settled_hole(o: &RunOutput, h5: &Path) -> Result<Shape, String> {
+    let fields = o.series("fields").filter(|s| !s.rows.is_empty()).ok_or("no series 'fields'")?;
+    let (last, t) = (fields.rows.len() - 1, fields.rows[fields.rows.len() - 1][0]);
+    let hole = o.series("track").and_then(|s| s.rows.iter().find(|r| (r[0] - t).abs() < 1e-6)).ok_or(format!("no position of the hole at t = {t}"))?;
+    Shape::of(o, h5, last, [hole[1], hole[2], hole[3]])
+}
+
 /// Measure one quantity on a run's output.
 fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
     let base = cx.base.to_path_buf();
+    let h5 = cx.h5;
     let o = source(o, q, cx)?;
     let s = |k: &str| q.table.get(k).and_then(|v| v.as_str()).ok_or(format!("{}: needs {k}", q.name));
     let f = |k: &str| q.table.get(k).and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64))).ok_or(format!("{}: needs {k}", q.name));
@@ -451,6 +558,26 @@ fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
             let d = growth(&u, &ours, p, early, late).map_err(|e| format!("{}: {e}", q.name))?;
             let dr = growth(&ur, &h20r, pr, early, late).map_err(|e| format!("{}: reference: {e}", q.name))?;
             Ok(d / dr)
+        }
+        // the damped wave fitted to a mode from 20 to 50 after its largest value at t ≥ radius (`ringing`): its frequency, or its damping
+        "ringdown_frequency" | "ringdown_damping" => {
+            let (w, g) = ringing(&col(s("series")?, s("column")?)?, f("radius")?).map_err(|e| format!("{}: {e}", q.name))?;
+            Ok(if q.measure == "ringdown_frequency" { w } else { g })
+        }
+        // the energy radiated by a head-on collision, in l = 2, 3 and 4, at infinity (`head_on_energy`)
+        "head_on_energy" => {
+            let radii: Vec<f64> = q.table.get("radii").and_then(|v| v.as_array()).ok_or(format!("{}: needs radii", q.name))?.iter().filter_map(|v| v.as_float()).collect();
+            head_on_energy(o, s("series")?, &radii).map_err(|e| format!("{}: {e}", q.name))
+        }
+        // a hole at rest, from the last output of the plane z = 0 of one box round it (`Shape`)
+        "hole_throat" | "hole_lapse" | "hole_curvature" => {
+            let h5 = h5.ok_or(format!("{}: no output file whose fields could be read", q.name))?;
+            let shape = settled_hole(o, h5).map_err(|e| format!("{}: {e}", q.name))?;
+            Ok(match q.measure.as_str() {
+                "hole_throat" => shape.throat,
+                "hole_lapse" => shape.lapse,
+                _ => shape.curvature,
+            })
         }
         m => Err(format!("{}: unknown measure '{m}'", q.name)),
     }
@@ -682,7 +809,7 @@ fn predictions_name_what_lies_outside() {
 }
 
 #[test]
-#[ignore = "release integration test: about 4 hours on an RTX 4090; see benchmarks/regression/run.sh"]
+#[ignore = "release integration test: about 5 hours on an RTX 4090; see benchmarks/regression/run.sh"]
 fn release_regression() {
     let base = repo();
     let reference_path = base.join("benchmarks/regression/reference.toml");
@@ -1102,5 +1229,132 @@ fn plumbing_of_the_other_run_kinds() {
     let made: Vec<_> = std::fs::read_dir(dir.join("out/wt/derived")).unwrap().filter_map(|e| e.ok()).collect();
     assert_eq!(made.len(), 1, "{made:?}");
     assert!(v("wt", "u_end") > 1.0);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A quantity of the repository's reference file.
+fn on_record(case: &str, name: &str) -> Quantity {
+    let cases = parse_reference(&std::fs::read_to_string(repo().join("benchmarks/regression/reference.toml")).unwrap()).unwrap();
+    cases.iter().find(|c| c.name == case).and_then(|c| c.quantities.iter().find(|q| q.name == name)).unwrap_or_else(|| panic!("no quantity {case}.{name}")).clone()
+}
+
+/// Whether the value meets the published number of that quantity within its criterion.
+fn meets(q: &Quantity, value: f64) -> bool {
+    let row = Row { case: String::new(), quantity: q.name.clone(), reference: q.reference, proposed: None, value: Ok(value), tolerance: q.tolerance, relative: q.relative, paper: true };
+    row.ok()
+}
+
+const RINGING: [&str; 6] = ["frequency_r20_vs_leaver", "damping_r20_vs_leaver", "frequency_r25_vs_leaver", "damping_r25_vs_leaver", "frequency_r30_vs_leaver", "damping_r30_vs_leaver"];
+
+/// The ringing after a head-on collision: the measure finds an invented damped wave, and gives on the record of 13 December 2026
+/// (`benchmarks/results/black_holes/head_on_waves_far.h5`) what check 1 of `verification/new-checks-0.16` found, inside the criteria.
+#[test]
+fn ringing_of_an_invented_wave_and_of_the_record() {
+    let wave: Vec<(f64, f64)> = (0..400).map(|i| 0.25 * i as f64).map(|t| (t, 0.01 * (-0.0890 * (t - 30.0).abs()).exp() * (0.3737 * (t - 30.0)).cos())).collect();
+    let (w, g) = ringing(&wave, 20.0).unwrap();
+    assert!((w - 0.3737).abs() < 1e-6 && (g - 0.0890).abs() < 1e-6, "{w}, {g}");
+    assert!(ringing(&wave[..200], 20.0).is_err(), "a record that ends too early");
+    let base = repo();
+    let path = base.join("benchmarks/results/black_holes/head_on_waves_far.h5");
+    let o = RunOutput::read(&path).unwrap();
+    let mut cx = Cx::new(Some(&path), &base, &base);
+    // to the four decimals of verification/new-checks-0.16/results/check1
+    for (name, found) in RINGING.iter().zip([0.3721, 0.0846, 0.3726, 0.0919, 0.3723, 0.0843]) {
+        let q = on_record("headon_ringing", name);
+        let v = measure(&o, &q, &mut cx).unwrap();
+        println!("{name}: {v:.5}, published {}", q.reference.unwrap());
+        assert!((v - found).abs() < 6e-5, "{name}: {v}, the check found {found}");
+        assert!(meets(&q, v), "{name}: {v}");
+    }
+}
+
+/// The energy of a made-up wave of known energy that falls off as 1/R with a correction in 1/R², to the 1.5 % of
+/// `verification/soft-checks/head-on-third/tools/judge.py --test`.
+#[test]
+fn head_on_energy_of_a_made_up_wave() {
+    let radii = [40.0, 45.0, 50.0, 55.0, 60.0];
+    let news = |u: f64| 3e-2 * (-((u - 76.0) / 9.0).powi(2)).exp() * (0.37 * (u - 76.0)).cos();
+    let exact = (0..40000).map(|i| news(0.01 * i as f64).powi(2)).sum::<f64>() * 0.01 / (16.0 * std::f64::consts::PI) * (1.0 + 0.02 * 0.02);
+    let mut o = RunOutput::new();
+    let names: Vec<String> = radii.iter().flat_map(|r| [2, 3, 4].map(|l| format!("r{r}_l{l}m0_re"))).collect();
+    o.declare("waves", &std::iter::once("t").chain(names.iter().map(String::as_str)).collect::<Vec<_>>());
+    for i in 0..=160 {
+        let t = 1.25 * i as f64;
+        let mut row = vec![t];
+        for r in radii {
+            let areal = r * (1.0f64 + 0.5 / r).powi(2);
+            let u = t - areal - 2.0 * (0.5 * areal - 1.0).ln();
+            let psi = (news(u + 1e-3) - news(u - 1e-3)) / 2e-3 / areal * (1.0 + 2.0 / areal);
+            row.extend([psi, 0.0, 0.02 * psi]);
+        }
+        o.push("waves", &row);
+    }
+    let e = head_on_energy(&o, "waves", &radii).unwrap() / exact;
+    println!("energy of the made-up wave over the exact one: {e:.4}");
+    assert!((e - 1.0).abs() < 0.015, "{e}");
+}
+
+#[path = "../../gpu/examples/shared/trumpet.rs"]
+#[allow(dead_code)]
+mod trumpet;
+
+const SHAPE: [&str; 3] = ["throat_vs_hannam2008", "lapse_vs_hannam2008", "curvature_vs_hannam2008"];
+
+/// The measure of a hole's final shape on the exact stationary slice, at the points that the run of the case `hole_shape` has in its finest box: the three
+/// published numbers. And on a slice of another lapse it misses them.
+#[test]
+fn shape_of_the_exact_stationary_slice() {
+    let slice = trumpet::Trumpet::isotropic();
+    let h = 3.0 / 64.0;
+    let shape = |lapse: f64| {
+        let points: Vec<PlanePoint> = (0..65 * 65)
+            .filter_map(|q| {
+                let x = [(q % 65) as f64 * h - 1.5 - 0.5 * h, (q / 65) as f64 * h - 1.5 - 0.5 * h, -0.5 * h];
+                let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let p = slice.at(r).unwrap();
+                PlanePoint::new(x, lapse * p.alpha, (r / p.areal).powi(2), p.k(), [1.0, 0.0, 0.0, 1.0, 0.0, 1.0])
+            })
+            .collect();
+        let s = Shape::from_points(&points).unwrap();
+        [s.throat, s.lapse, s.curvature]
+    };
+    let quantities = SHAPE.map(|name| on_record("hole_shape", name));
+    for (q, v) in quantities.iter().zip(shape(1.0)) {
+        println!("{}: {v:.6}, published {}", q.name, q.reference.unwrap());
+        // the cubic through the points inside the horizon puts the exact throat 0.13 % too low
+        assert!((v / q.reference.unwrap() - 1.0).abs() < 0.2 * q.tolerance, "{}: {v}", q.name);
+    }
+    assert!(!meets(&quantities[1], shape(1.003)[1]));
+}
+
+/// The shape is read from a run's own files, with the hole from its track: the case's run file in small (two boxes, four steps on the processor). The hole
+/// has not settled: lapse and K on the horizon are still near those of the start.
+#[test]
+fn the_shape_is_read_from_the_files_of_a_run() {
+    let dir = std::env::temp_dir().join(format!("roemer_hole_shape_{}", std::process::id()));
+    let mut text = std::fs::read_to_string(repo().join("verification/new-checks-0.16b/runs/trumpet_low.toml")).unwrap();
+    for (from, to) in [
+        ("spacing = 6.0", "spacing = 0.1875"),
+        ("points = 65", "points = 33"),
+        ("levels = 8\n", "levels = 2\n"),
+        ("[0.0234375, 0.0234375, 0.0234375]", "[0.046875, 0.046875, 0.046875]"),
+        ("t_end = 100.0", "t_end = 0.1875"),
+        ("kind = \"gpu\"", "kind = \"cpu\""),
+        ("every = 0.5", "every = 0.09375"),
+        ("every = 10.0", "every = 0.1875"),
+        ("levels = [8]", "levels = [2]"),
+    ] {
+        assert_eq!(text.matches(from).count(), 1, "{from}");
+        text = text.replace(from, to);
+    }
+    let rf = roemer_core::run::runfile::parse(&text).unwrap();
+    roemer::cli::run_file(&rf, &text, "hole", &dir, |l| println!("{l}")).unwrap();
+    let h5 = dir.join("hole.h5");
+    let o = RunOutput::read(&h5).unwrap();
+    let mut cx = Cx::new(Some(&h5), &dir, &dir);
+    let [throat, lapse, k] = SHAPE.map(|name| measure(&o, &on_record("hole_shape", name), &mut cx).unwrap());
+    println!("throat {throat:.4}, lapse {lapse:.4}, K {k:.4}");
+    // where the areal radius is 2 the start has the lapse 1/4 and K = 0; there is no throat with the lapse zero yet
+    assert!((lapse - 0.25).abs() < 0.0125 && k.abs() < 0.05 && throat.is_finite(), "{throat}, {lapse}, {k}");
     std::fs::remove_dir_all(&dir).ok();
 }

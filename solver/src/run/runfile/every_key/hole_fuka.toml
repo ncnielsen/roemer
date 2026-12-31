@@ -16,6 +16,8 @@ filling_order = 6
 initial = "from_data"
 eta = 2.0  # the default of 0.16, written out
 [evolution]
+formulation = "ccz4"
 t_end = 1.0
 [evolution.damping]
+kappa3 = 0.5
 kappa1 = 0.02  # the default of 0.16, written out

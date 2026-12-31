@@ -98,6 +98,11 @@ const NO_FILE: &str = "give a run file";
 
 const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--full] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--divide-by-lapse false] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--impose-algebraic-constraints false] [--ricci-gamma evolved|from_metric] [--dissipation-weight one|sqrt_chi] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
+/// `usage` with each command on a line of its own.
+fn in_lines(usage: &str) -> String {
+    usage.replace(" | roemer ", "\n       roemer ")
+}
+
 /// What `--help` says of the command `cmd` (of an unknown one: everything).
 fn usage_of(cmd: &str) -> String {
     let lines: Vec<&str> = USAGE.trim_start_matches("usage: ").split(" | ").filter(|u| u.split_whitespace().nth(1) == Some(cmd)).collect();
@@ -447,7 +452,7 @@ pub fn extensions_listing(extensions: &[&dyn Extension], registry: &Registry) ->
 /// The whole program: `args` without the program name, and the extensions it reads other run files with.
 pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let Some(cmd) = args.first() else {
-        eprintln!("{USAGE}");
+        eprintln!("{}", in_lines(USAGE));
         return ExitCode::from(2);
     };
     if cmd == "--version" || cmd == "-V" {
@@ -458,7 +463,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if cmd != "cluster" && args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("{USAGE}");
+        println!("{}", in_lines(&usage_of(cmd)));
         return ExitCode::SUCCESS;
     }
     if cmd == "cluster" {
@@ -501,7 +506,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return ended(cmd, roemer_core::cce::cli::run(&args[1..]));
     }
     if !["run", "check", "convert"].contains(&cmd.as_str()) {
-        eprintln!("roemer: unknown {} '{cmd}'\n{USAGE}", if cmd.starts_with('-') { "option" } else { "command" });
+        eprintln!("roemer: unknown {} '{cmd}'\n{}", if cmd.starts_with('-') { "option" } else { "command" }, in_lines(USAGE));
         return ExitCode::from(2);
     }
     let mut out = PathBuf::from("results");
@@ -817,7 +822,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
         return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()).into());
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
-    let pts = roemer_core::initial_data::lorene::points_of(&rf)?;
+    let pts = roemer_core::run::import_points::points_of(&rf)?;
     if fuka {
         roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
     } else {

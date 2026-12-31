@@ -1,0 +1,2 @@
+today3e1 biased  N= 12 end t/L= 100.0 max at 10 L 3.43e-01, half 4.95e-06, 3/4 4.66e-09, end 9.59e-12 | kappa1=0 end/10L 0.000 (at most 10), largest of last quarter/third 0.001 (at most 1.2)
+today3e1 biased  N= 16 end t/L= 100.0 max at 10 L 5.00e-01, half 3.77e-05, 3/4 9.97e-08, end 2.68e-10 | kappa1=0 end/10L 0.000 (at most 10), largest of last quarter/third 0.003 (at most 1.2)

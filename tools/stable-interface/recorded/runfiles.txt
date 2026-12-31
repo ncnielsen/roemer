@@ -98,6 +98,7 @@ key      main [[observe]] kind: a string; default required
 key      main [[observe]] name: a string; default the kind
 key      main [[observe]] name: a string; default the kind
 key      main [[observe]] name: a string; default the kind
+key      main [boundary] fall_off: a number from 0 to 10; default `1.0`; only with `[boundary] kind` = `"interior_rate"`; without `[evolution] cowling` = `true`
 key      main [boundary] kind: "interior_rate", "sommerfeld", "periodic" or "flrw"; default `"interior_rate"`; only without `[evolution] cowling` = `true`
 key      main [boundary] kind: "sommerfeld" or "fixed"; default `"fixed"` for a black hole at rest, else `"sommerfeld"`
 key      main [boundary] kind: "sommerfeld"; default `"sommerfeld"`
@@ -139,6 +140,7 @@ key      main [evolution.damping] gamma0: a number ≥ 0; default 1/mass of the 
 key      main [evolution.damping] gauss: a number ≥ 0; default `1.0`; only with `system` = `"proca"`
 key      main [evolution.damping] kappa1: a number ≥ 0; default required; unit 1/L; only without `[evolution] formulation` = `"bssn"`
 key      main [evolution.damping] kappa2: a number; default `0.0`; only without `[evolution] formulation` = `"bssn"`
+key      main [evolution.damping] kappa3: a number from 0 to 1; default `1.0`; only with `[evolution] formulation` = `"ccz4"`
 key      main [evolution.damping] kappa: a number ≥ 0; default 1 / mass; unit 1/L
 key      main [evolution] courant: a number > 0 and ≤ 0.5; default `0.25`
 key      main [evolution] courant: a number > 0 and ≤ 0.75; default `0.25`
@@ -151,7 +153,7 @@ key      main [evolution] dissipation: a number from 0 to 1; default `0.1`; only
 key      main [evolution] dissipation: a number ≥ 0; default `0.1`
 key      main [evolution] dissipation: a number ≥ 0; default `0.5`
 key      main [evolution] dissipation_shift_weight: a number from 0 to 10; default `0.0`; only without `[evolution] cowling` = `true`
-key      main [evolution] dissipation_weight: "one" or "sqrt_chi"; default `"one"`; only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0 or with `[evolution] cowling` = `true`; without `[evolution] cowling` = `true`
+key      main [evolution] dissipation_weight: "one" or "sqrt_chi"; default `"one"`; only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0; without `[evolution] cowling` = `true`
 key      main [evolution] formulation: "gh"; default required
 key      main [evolution] formulation: "z4c", "ccz4", "z4cc" or "bssn"; default `"z4c"`; only without `[evolution] cowling` = `true`
 key      main [evolution] hubble_courant: a number > 0; default `0.01`; only with `system` = `"cosmology"`
@@ -195,6 +197,7 @@ key      main [fluid.magnetic] p_limits: true or false; default `true`
 key      main [fluid.magnetic] w_max: a number > 1, or 0; default `10.0`
 key      main [fluid.magnetic] xi: a number ≥ 0; default 1.5 / the coarsest time step; unit 1/L
 key      main [fluid] atmosphere: a table; default –
+key      main [fluid] coupling: "fourth_order"; default –; only with refined levels, for a star
 key      main [fluid] eos: a table; default required
 key      main [fluid] excision_lapse: a number ≥ 0 and < 1; default `0.2`
 key      main [fluid] magnetic: a table; default –

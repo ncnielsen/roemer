@@ -11,6 +11,8 @@ rust-version.workspace = true
 keywords.workspace = true
 categories = ["science", "simulation", "mathematics", "command-line-utilities"]
 readme = "README.md"
+# this test reads files of the repository, which are not beside it when published
+exclude = ["tests/release_regression.rs"]
 
 [lib]
 name = "roemer"
@@ -27,8 +29,8 @@ name = "scalar_field"
 required-features = ["cli"]
 
 [dependencies]
-roemer-core = { path = "../solver", version = "0.17.1" }
-roemer-gpu = { path = "../gpu", version = "0.17.1", features = ["internals"], optional = true }
+roemer-core = { path = "../solver", version = "0.18.0" }
+roemer-gpu = { path = "../gpu", version = "0.18.0", features = ["internals"], optional = true }
 # `roemer cluster …` (feature `cluster`): its job files, and the HDF5 outputs it compares (pure Rust, as in the core)
 serde = { version = "1", features = ["derive"], optional = true }
 toml = { version = "0.8", optional = true }

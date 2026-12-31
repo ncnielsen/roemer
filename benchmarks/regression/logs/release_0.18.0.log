@@ -1,0 +1,551 @@
+# release integration test, 2026-12-31 12:30:19 CET, iconia
+# git 15706b1243cedb97e4b3cd3b471b1dbb71e27e59
+# cases: all; record: 0
+# GPU: NVIDIA GeForce RTX 4090, 580.196.07
+    Finished `release` profile [optimized] target(s) in 0.10s
+     Running tests/release_regression.rs (/home/ncn/runs/card0180/target/release/build/roemer/4de0f75b1a54ae12/out/release_regression-4de0f75b1a54ae12)
+
+running 1 test
+release integration test: cases r1, star, headon, sgb, sigw, headon_ringing, headon_12m, hole_shape; outputs into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620
+== r1: running /home/ncn/runs/card0180/src/roemer/../verification/orbiting-binary/runs/binary_r1_cce_long.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1
+binary_r1_cce_long: black hole 1: bare mass asked for 0.483000, mass of its own end obtained 0.505047; puncture equation, finite differences level by level; error estimate: 5.8e-7 (change from the next coarser level, which gives this level's boundary values)
+binary_r1_cce_long: black hole 2: bare mass asked for 0.483000, mass of its own end obtained 0.505047; puncture equation, finite differences level by level; error estimate: 5.8e-7 (change from the next coarser level, which gives this level's boundary values)
+binary_r1_cce_long: evolving on the GPU
+binary_r1_cce_long: t = 0: warning: chi is below 1e-6 at 8 of 2672514 grid points (smallest 6.264e-7), and the evolution uses 1e-6 there; this is meant for the points next to a black hole's puncture, elsewhere the run no longer solves the equations; counted in the output's attribute chi_floor
+binary_r1_cce_long: t = 0: warning: observer horizon_2: the horizon's mean radius (0.225) is only 3.6 cells of level 6 (spacing 0.0625): its mass can be wrong by some per cent. At least 5 cells are needed. Leave out its key level, so that the finest (7) is taken, or give a finer one. The output's attribute horizon_2_too_coarse counts such rows
+binary_r1_cce_long: t = 0.000 / 320 (2 s)
+test release_regression has been running for over 60 seconds
+binary_r1_cce_long: t = 5.000 / 320 (41 s)
+binary_r1_cce_long: t = 7: warning: observer waves: on the sphere of radius 50 Psi4 in orders above l = 4 is 52 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute waves_short_waves counts such rows
+binary_r1_cce_long: t = 10.000 / 320 (76 s)
+binary_r1_cce_long: t = 13.500: boxes merged, now [1, 1, 1, 1, 1, 2, 2] per level
+binary_r1_cce_long: t = 15.000 / 320 (117 s)
+binary_r1_cce_long: t = 20.000 / 320 (162 s)
+binary_r1_cce_long: t = 25.000 / 320 (205 s)
+binary_r1_cce_long: t = 30.000 / 320 (251 s)
+binary_r1_cce_long: t = 35.000 / 320 (296 s)
+binary_r1_cce_long: t = 40.000 / 320 (340 s)
+binary_r1_cce_long: t = 45.000 / 320 (385 s)
+binary_r1_cce_long: t = 50.000 / 320 (430 s)
+binary_r1_cce_long: t = 55.000 / 320 (475 s)
+binary_r1_cce_long: t = 60.000 / 320 (519 s)
+binary_r1_cce_long: t = 65.000 / 320 (563 s)
+binary_r1_cce_long: t = 70.000 / 320 (609 s)
+binary_r1_cce_long: t = 75.000 / 320 (655 s)
+binary_r1_cce_long: t = 80.000 / 320 (701 s)
+binary_r1_cce_long: t = 85.000 / 320 (745 s)
+binary_r1_cce_long: t = 90.000 / 320 (789 s)
+binary_r1_cce_long: t = 95.000 / 320 (834 s)
+binary_r1_cce_long: t = 100.000 / 320 (879 s)
+binary_r1_cce_long: t = 105.000 / 320 (929 s)
+binary_r1_cce_long: t = 110.000 / 320 (974 s)
+binary_r1_cce_long: t = 115.000 / 320 (1018 s)
+binary_r1_cce_long: t = 120.000 / 320 (1061 s)
+binary_r1_cce_long: t = 125.000 / 320 (1106 s)
+binary_r1_cce_long: t = 130.000 / 320 (1150 s)
+binary_r1_cce_long: t = 135.000 / 320 (1192 s)
+binary_r1_cce_long: t = 138.500: boxes merged, now [1, 1, 1, 1, 1, 1, 2] per level
+binary_r1_cce_long: t = 140.000 / 320 (1248 s)
+binary_r1_cce_long: t = 145.000 / 320 (1311 s)
+binary_r1_cce_long: t = 150.000 / 320 (1429 s)
+binary_r1_cce_long: t = 155.000 / 320 (1543 s)
+binary_r1_cce_long: t = 158.000: boxes merged, now [1, 1, 1, 1, 1, 1, 1] per level
+binary_r1_cce_long: t = 160.000 / 320 (1690 s)
+binary_r1_cce_long: t = 164: warning: observer horizon_2: the surface reported as a horizon keeps an expansion of 6.01e-1, times its areal radius 2 M_irr 0.59; on a resolved horizon that is below 0.1. Do not rely on its mass and spin: the grid is too coarse (2.8 cells to its mean radius), or the surface is too far from round for its l_max, or it is no horizon. The output's attribute horizon_2_large_expansion counts such rows
+binary_r1_cce_long: t = 165.000 / 320 (1779 s)
+binary_r1_cce_long: t = 170.000 / 320 (1877 s)
+binary_r1_cce_long: t = 175.000 / 320 (1963 s)
+binary_r1_cce_long: t = 180.000 / 320 (2053 s)
+binary_r1_cce_long: t = 185.000 / 320 (2138 s)
+binary_r1_cce_long: t = 190.000 / 320 (2227 s)
+binary_r1_cce_long: t = 195.000 / 320 (2313 s)
+binary_r1_cce_long: t = 200.000 / 320 (2400 s)
+binary_r1_cce_long: t = 205.000 / 320 (2485 s)
+binary_r1_cce_long: t = 210.000 / 320 (2572 s)
+binary_r1_cce_long: t = 215.000 / 320 (2657 s)
+binary_r1_cce_long: t = 220.000 / 320 (2755 s)
+binary_r1_cce_long: t = 225.000 / 320 (2842 s)
+binary_r1_cce_long: t = 230.000 / 320 (2929 s)
+binary_r1_cce_long: t = 235.000 / 320 (3015 s)
+binary_r1_cce_long: t = 240.000 / 320 (3101 s)
+binary_r1_cce_long: t = 245.000 / 320 (3186 s)
+binary_r1_cce_long: t = 250.000 / 320 (3276 s)
+binary_r1_cce_long: t = 255.000 / 320 (3364 s)
+binary_r1_cce_long: t = 260.000 / 320 (3454 s)
+binary_r1_cce_long: t = 265.000 / 320 (3540 s)
+binary_r1_cce_long: t = 270.000 / 320 (3629 s)
+binary_r1_cce_long: t = 275.000 / 320 (3722 s)
+binary_r1_cce_long: t = 280.000 / 320 (3811 s)
+binary_r1_cce_long: t = 285.000 / 320 (3897 s)
+binary_r1_cce_long: t = 290.000 / 320 (3986 s)
+binary_r1_cce_long: t = 295.000 / 320 (4072 s)
+binary_r1_cce_long: t = 300.000 / 320 (4160 s)
+binary_r1_cce_long: t = 305.000 / 320 (4245 s)
+binary_r1_cce_long: t = 310.000 / 320 (4334 s)
+binary_r1_cce_long: t = 315.000 / 320 (4420 s)
+binary_r1_cce_long: t = 320.000 / 320 (4509 s)
+binary_r1_cce_long: time per phase: evolution: 2581.9 s (57.3%); download: 1235.1 s (27.4%); observer horizon: 297.9 s (6.6%); observer cce_worldtube: 111.3 s (2.5%); observer waves: 65.9 s (1.5%); observer constraints: 37.0 s (0.8%); checkpoints: 33.9 s (0.8%); tracking and moving boxes: 15.5 s (0.3%); output: 2.7 s (0.1%); observer track: 0.0 s (0.0%); other: 127.4 s (2.8%)
+== binary_r1_cce_long: completed in 4509 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/binary_r1_cce_long.h5
+== r1: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/binary_r1_cce_long.h5 (completed to t = 320; version 0.18.0, git 15706b1243ce; 4532 s)
+/home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/binary_r1_cce_long.h5: series cce_worldtube_6, worldtube r = 30, record l ≤ 16, 641 samples, t = 0 … 320; evolving u = 0 … 320 with l_max = 24, 12 radial points, du = 0.2
+  1601 hypersurfaces in 1022.9 s; max |h22| = 5.2111e-1; wrote /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/derived/cce_cce_worldtube_6_0.h5
+  radiated energy by l: l = 2 3.390e-2, l = 3 1.496e-4, l = 4 4.297e-4, l = 5 1.031e-5, l = 6 2.657e-4, l = 7 7.694e-6, l = 8 1.808e-3
+  note: l > 4 hold 6 % of the energy of l ≤ 4: on an equal-mass binary that was noise of the Cauchy grid, not radiation; check it, or sum over l ≤ 4 (guide, Waveforms at null infinity, "Which modes to trust")
+  memory over [-50, +80] M about the (2,2) news peak at u = 199.73 (M = 1): Δh20 = 6.14542e-2, Δ∫N20 du = 6.14538e-2, ΔJ_E,20 = 6.34567e-2; h against N +0.00 %, balance-law residual (Δh20 − ΔJ_E,20)/ΔJ_E,20 -3.16 %
+== r1: cce_r30_news_vs_extcce0001 measured in 1023 s
+/home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/binary_r1_cce_long.h5: series cce_worldtube_7, worldtube r = 50, record l ≤ 16, 641 samples, t = 0 … 320; evolving u = 0 … 320 with l_max = 24, 12 radial points, du = 0.2
+  1601 hypersurfaces in 943.3 s; max |h22| = 4.4263e-1; wrote /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/r1/derived/cce_cce_worldtube_7_1.h5
+  radiated energy by l: l = 2 3.342e-2, l = 3 1.414e-4, l = 4 2.984e-4, l = 5 1.740e-5, l = 6 9.543e-5, l = 7 9.793e-6, l = 8 7.805e-4
+  note: l > 4 hold 3 % of the energy of l ≤ 4: on an equal-mass binary that was noise of the Cauchy grid, not radiation; check it, or sum over l ≤ 4 (guide, Waveforms at null infinity, "Which modes to trust")
+  memory over [-50, +80] M about the (2,2) news peak at u = 220.69 (M = 1): Δh20 = 5.78260e-2, Δ∫N20 du = 5.78261e-2, ΔJ_E,20 = 6.21716e-2; h against N -0.00 %, balance-law residual (Δh20 − ΔJ_E,20)/ΔJ_E,20 -6.99 %
+== r1: cce_r50_news_vs_extcce0001 measured in 944 s
+== star: running /home/ncn/runs/card0180/src/roemer/../verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/star
+collapse_vm001_h025_box12: star 1: rest mass asked for 1.535408, obtained 1.535433 (+0.0016 %); TOV solution put on the grid; error estimate: none
+collapse_vm001_h025_box12: evolving the star on the GPU
+collapse_vm001_h025_box12: t = 0.000 / 80 (2 s)
+collapse_vm001_h025_box12: t = 0.625 / 80 (10 s)
+collapse_vm001_h025_box12: t = 1.250 / 80 (13 s)
+collapse_vm001_h025_box12: t = 1.875 / 80 (14 s)
+collapse_vm001_h025_box12: t = 2.500 / 80 (18 s)
+collapse_vm001_h025_box12: t = 3.125 / 80 (21 s)
+collapse_vm001_h025_box12: t = 3.750 / 80 (22 s)
+collapse_vm001_h025_box12: t = 4.375 / 80 (25 s)
+collapse_vm001_h025_box12: t = 5.000 / 80 (29 s)
+collapse_vm001_h025_box12: t = 5.625 / 80 (30 s)
+collapse_vm001_h025_box12: t = 6.250 / 80 (33 s)
+collapse_vm001_h025_box12: t = 6.875 / 80 (34 s)
+collapse_vm001_h025_box12: t = 7.500 / 80 (37 s)
+collapse_vm001_h025_box12: t = 8.125 / 80 (40 s)
+collapse_vm001_h025_box12: t = 8.750 / 80 (41 s)
+collapse_vm001_h025_box12: t = 9.375 / 80 (44 s)
+collapse_vm001_h025_box12: t = 10.000 / 80 (47 s)
+collapse_vm001_h025_box12: t = 10.625 / 80 (48 s)
+collapse_vm001_h025_box12: t = 11.250 / 80 (51 s)
+collapse_vm001_h025_box12: t = 11.875 / 80 (51 s)
+collapse_vm001_h025_box12: t = 12.500 / 80 (53 s)
+collapse_vm001_h025_box12: t = 13.125 / 80 (55 s)
+collapse_vm001_h025_box12: t = 13.750 / 80 (56 s)
+collapse_vm001_h025_box12: t = 14.375 / 80 (59 s)
+collapse_vm001_h025_box12: t = 15.000 / 80 (63 s)
+collapse_vm001_h025_box12: t = 15.625 / 80 (64 s)
+collapse_vm001_h025_box12: t = 16.250 / 80 (68 s)
+collapse_vm001_h025_box12: t = 16.875 / 80 (69 s)
+collapse_vm001_h025_box12: t = 17.500 / 80 (73 s)
+collapse_vm001_h025_box12: t = 18.125 / 80 (77 s)
+collapse_vm001_h025_box12: t = 18.750 / 80 (77 s)
+collapse_vm001_h025_box12: t = 19.375 / 80 (81 s)
+collapse_vm001_h025_box12: t = 20.000 / 80 (85 s)
+collapse_vm001_h025_box12: t = 20.625 / 80 (86 s)
+collapse_vm001_h025_box12: t = 21.250 / 80 (90 s)
+collapse_vm001_h025_box12: t = 21.875 / 80 (90 s)
+collapse_vm001_h025_box12: t = 22.500 / 80 (94 s)
+collapse_vm001_h025_box12: t = 23.125 / 80 (97 s)
+collapse_vm001_h025_box12: t = 23.750 / 80 (97 s)
+collapse_vm001_h025_box12: t = 24.375 / 80 (101 s)
+collapse_vm001_h025_box12: t = 25.000 / 80 (105 s)
+collapse_vm001_h025_box12: t = 25.625 / 80 (105 s)
+collapse_vm001_h025_box12: t = 26.250 / 80 (109 s)
+collapse_vm001_h025_box12: t = 26.875 / 80 (109 s)
+collapse_vm001_h025_box12: t = 27.500 / 80 (112 s)
+collapse_vm001_h025_box12: t = 28.125 / 80 (116 s)
+collapse_vm001_h025_box12: t = 28.750 / 80 (116 s)
+collapse_vm001_h025_box12: t = 29.375 / 80 (120 s)
+collapse_vm001_h025_box12: t = 30.000 / 80 (124 s)
+collapse_vm001_h025_box12: t = 30.625 / 80 (124 s)
+collapse_vm001_h025_box12: t = 31.250 / 80 (127 s)
+collapse_vm001_h025_box12: t = 31.875 / 80 (128 s)
+collapse_vm001_h025_box12: t = 32.500 / 80 (131 s)
+collapse_vm001_h025_box12: t = 33.125 / 80 (135 s)
+collapse_vm001_h025_box12: t = 33.750 / 80 (135 s)
+collapse_vm001_h025_box12: t = 34.375 / 80 (139 s)
+collapse_vm001_h025_box12: t = 35.000 / 80 (143 s)
+collapse_vm001_h025_box12: t = 35.625 / 80 (144 s)
+collapse_vm001_h025_box12: t = 36.250 / 80 (148 s)
+collapse_vm001_h025_box12: t = 36.875 / 80 (149 s)
+collapse_vm001_h025_box12: t = 37.500 / 80 (152 s)
+collapse_vm001_h025_box12: t = 38.125 / 80 (156 s)
+collapse_vm001_h025_box12: t = 38.750 / 80 (157 s)
+collapse_vm001_h025_box12: t = 39.375 / 80 (160 s)
+collapse_vm001_h025_box12: t = 40.000 / 80 (164 s)
+collapse_vm001_h025_box12: t = 40.625 / 80 (165 s)
+collapse_vm001_h025_box12: t = 41.250 / 80 (169 s)
+collapse_vm001_h025_box12: t = 41.875 / 80 (169 s)
+collapse_vm001_h025_box12: t = 42.500 / 80 (173 s)
+collapse_vm001_h025_box12: t = 43.125 / 80 (176 s)
+collapse_vm001_h025_box12: t = 43.750 / 80 (177 s)
+collapse_vm001_h025_box12: t = 44.375 / 80 (180 s)
+collapse_vm001_h025_box12: t = 45.000 / 80 (185 s)
+collapse_vm001_h025_box12: t = 45.625 / 80 (185 s)
+collapse_vm001_h025_box12: t = 46.250 / 80 (189 s)
+collapse_vm001_h025_box12: t = 46.875 / 80 (189 s)
+collapse_vm001_h025_box12: t = 47.500 / 80 (193 s)
+collapse_vm001_h025_box12: t = 48.125 / 80 (196 s)
+collapse_vm001_h025_box12: t = 48.750 / 80 (197 s)
+collapse_vm001_h025_box12: t = 49.375 / 80 (200 s)
+collapse_vm001_h025_box12: t = 50.000 / 80 (204 s)
+collapse_vm001_h025_box12: t = 50.625 / 80 (205 s)
+collapse_vm001_h025_box12: t = 51.250 / 80 (209 s)
+collapse_vm001_h025_box12: t = 51.875 / 80 (209 s)
+collapse_vm001_h025_box12: t = 52.500 / 80 (212 s)
+collapse_vm001_h025_box12: t = 53.125 / 80 (216 s)
+collapse_vm001_h025_box12: t = 53.750 / 80 (216 s)
+collapse_vm001_h025_box12: t = 54.375 / 80 (220 s)
+collapse_vm001_h025_box12: t = 55: warning: observer horizon: the horizon's mean radius (0.863) is only 3.5 cells of level 1 (spacing 0.25): its mass can be wrong by some per cent. At least 5 cells are needed. Give the hole a finer grid. The output's attribute horizon_too_coarse counts such rows
+collapse_vm001_h025_box12: t = 55.000 / 80 (222 s)
+collapse_vm001_h025_box12: fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 0.863; there also where its recovery fails), from t = 55
+collapse_vm001_h025_box12: t = 55.625 / 80 (223 s)
+collapse_vm001_h025_box12: t = 56.250 / 80 (224 s)
+collapse_vm001_h025_box12: t = 56.875 / 80 (225 s)
+collapse_vm001_h025_box12: t = 57.500 / 80 (227 s)
+collapse_vm001_h025_box12: t = 58.125 / 80 (229 s)
+collapse_vm001_h025_box12: t = 58.750 / 80 (229 s)
+collapse_vm001_h025_box12: t = 59.375 / 80 (231 s)
+collapse_vm001_h025_box12: t = 60.000 / 80 (233 s)
+collapse_vm001_h025_box12: t = 60.625 / 80 (234 s)
+collapse_vm001_h025_box12: t = 61.250 / 80 (235 s)
+collapse_vm001_h025_box12: t = 61.875 / 80 (236 s)
+collapse_vm001_h025_box12: t = 62.500 / 80 (238 s)
+collapse_vm001_h025_box12: t = 63.125 / 80 (240 s)
+collapse_vm001_h025_box12: t = 63.750 / 80 (240 s)
+collapse_vm001_h025_box12: t = 64.375 / 80 (242 s)
+collapse_vm001_h025_box12: t = 65.000 / 80 (244 s)
+collapse_vm001_h025_box12: t = 65.625 / 80 (245 s)
+collapse_vm001_h025_box12: t = 66.250 / 80 (247 s)
+collapse_vm001_h025_box12: t = 66.875 / 80 (247 s)
+collapse_vm001_h025_box12: t = 67.500 / 80 (249 s)
+collapse_vm001_h025_box12: t = 68.125 / 80 (251 s)
+collapse_vm001_h025_box12: t = 68.750 / 80 (251 s)
+collapse_vm001_h025_box12: t = 69.375 / 80 (253 s)
+collapse_vm001_h025_box12: t = 70.000 / 80 (255 s)
+collapse_vm001_h025_box12: t = 70.625 / 80 (256 s)
+collapse_vm001_h025_box12: t = 71.250 / 80 (258 s)
+collapse_vm001_h025_box12: t = 71.875 / 80 (258 s)
+collapse_vm001_h025_box12: t = 72.500 / 80 (260 s)
+collapse_vm001_h025_box12: t = 73.125 / 80 (262 s)
+collapse_vm001_h025_box12: t = 73.750 / 80 (262 s)
+collapse_vm001_h025_box12: t = 74.375 / 80 (264 s)
+collapse_vm001_h025_box12: t = 75.000 / 80 (266 s)
+collapse_vm001_h025_box12: t = 75.625 / 80 (267 s)
+collapse_vm001_h025_box12: t = 76.250 / 80 (269 s)
+collapse_vm001_h025_box12: t = 76.875 / 80 (269 s)
+collapse_vm001_h025_box12: t = 77.500 / 80 (271 s)
+collapse_vm001_h025_box12: t = 78.125 / 80 (273 s)
+collapse_vm001_h025_box12: t = 78.750 / 80 (273 s)
+collapse_vm001_h025_box12: t = 79.375 / 80 (275 s)
+collapse_vm001_h025_box12: t = 80.000 / 80 (277 s)
+== collapse_vm001_h025_box12: completed in 277 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/star/collapse_vm001_h025_box12.h5
+== star: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/star/collapse_vm001_h025_box12.h5 (completed to t = 80; version 0.18.0, git 15706b1243ce; 287 s)
+== headon: running /home/ncn/runs/card0180/src/roemer/../benchmarks/runs/black_holes/head_on_gpu.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon
+head_on_gpu: warning: too few cells per mass: puncture 1 (mass 0.5, finest spacing 0.0625): 8.0, puncture 2 (mass 0.5, finest spacing 0.0625): 8.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+head_on_gpu: black hole 1: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_gpu: black hole 2: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_gpu: evolving on the GPU
+head_on_gpu: t = 0: warning: observer horizon: no horizon found on level 4 (half-width 2): the search's start does not fit the box. None is found on the coarser levels either. The output's attribute horizon_left_box counts such rows
+head_on_gpu: t = 0.000 / 20 (49 s)
+head_on_gpu: t = 1.250 / 20 (98 s)
+head_on_gpu: t = 2.500 / 20 (157 s)
+head_on_gpu: t = 3.750 / 20 (197 s)
+head_on_gpu: t = 5.000 / 20 (262 s)
+head_on_gpu: t = 6.250 / 20 (312 s)
+head_on_gpu: t = 7.500 / 20 (324 s)
+head_on_gpu: t = 8.750 / 20 (332 s)
+head_on_gpu: t = 10.000 / 20 (344 s)
+head_on_gpu: t = 11.250 / 20 (353 s)
+head_on_gpu: t = 12.500 / 20 (364 s)
+head_on_gpu: t = 13.750 / 20 (372 s)
+head_on_gpu: t = 15.000 / 20 (382 s)
+head_on_gpu: t = 16.250 / 20 (390 s)
+head_on_gpu: t = 17.500 / 20 (400 s)
+head_on_gpu: t = 18.750 / 20 (408 s)
+head_on_gpu: t = 20.000 / 20 (418 s)
+head_on_gpu: time per phase: observer horizon: 324.8 s (77.8%); evolution: 49.7 s (11.9%); download: 28.3 s (6.8%); psi4 flux: 10.4 s (2.5%); observer psi4: 2.3 s (0.6%); tracking and moving boxes: 0.0 s (0.0%); output: 0.0 s (0.0%); observer track: 0.0 s (0.0%); other: 2.1 s (0.5%)
+== head_on_gpu: completed in 418 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon/head_on_gpu.h5
+== headon: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon/head_on_gpu.h5 (completed to t = 20; version 0.18.0, git 15706b1243ce; 419 s)
+== sgb: running /home/ncn/runs/card0180/src/roemer/../benchmarks/runs/sgb/er2021_fig2_a0_h010.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sgb
+er2021_fig2_a0_h010: black hole 1: mass asked for 1.000000, obtained 1.000000 (+0.0000 %); Kerr–Schild solution, exact; error estimate: rounding only
+er2021_fig2_a0_h010: t = 0.000 / 100 (3 s)
+er2021_fig2_a0_h010: t = 8.000 / 100 (71 s)
+er2021_fig2_a0_h010: t = 16.000 / 100 (139 s)
+er2021_fig2_a0_h010: t = 24.000 / 100 (207 s)
+er2021_fig2_a0_h010: t = 32.000 / 100 (275 s)
+er2021_fig2_a0_h010: t = 40.000 / 100 (345 s)
+er2021_fig2_a0_h010: t = 48.000 / 100 (414 s)
+er2021_fig2_a0_h010: t = 56.000 / 100 (482 s)
+er2021_fig2_a0_h010: t = 64.000 / 100 (550 s)
+er2021_fig2_a0_h010: t = 72.000 / 100 (618 s)
+er2021_fig2_a0_h010: t = 80.000 / 100 (688 s)
+er2021_fig2_a0_h010: t = 88.000 / 100 (756 s)
+er2021_fig2_a0_h010: t = 96.000 / 100 (825 s)
+== er2021_fig2_a0_h010: completed in 859 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sgb/er2021_fig2_a0_h010.h5
+== sgb: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sgb/er2021_fig2_a0_h010.h5 (completed to t = 100; version 0.18.0, git 15706b1243ce; 867 s)
+== sigw: running /home/ncn/runs/card0180/src/roemer/../verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sigw
+sigw_n256_a1e-3_seed2: evolving on the GPU
+sigw_n256_a1e-3_seed2: t = 0.010 / 6.283185307179586 (155 s)
+sigw_n256_a1e-3_seed2: t = 0.011 / 6.283185307179586 (162 s)
+sigw_n256_a1e-3_seed2: t = 0.012 / 6.283185307179586 (162 s)
+sigw_n256_a1e-3_seed2: t = 0.013 / 6.283185307179586 (162 s)
+sigw_n256_a1e-3_seed2: t = 0.015 / 6.283185307179586 (162 s)
+sigw_n256_a1e-3_seed2: t = 0.016 / 6.283185307179586 (179 s)
+sigw_n256_a1e-3_seed2: t = 0.018 / 6.283185307179586 (199 s)
+sigw_n256_a1e-3_seed2: t = 0.020 / 6.283185307179586 (218 s)
+sigw_n256_a1e-3_seed2: t = 0.022 / 6.283185307179586 (237 s)
+sigw_n256_a1e-3_seed2: t = 0.024 / 6.283185307179586 (256 s)
+sigw_n256_a1e-3_seed2: t = 0.027 / 6.283185307179586 (276 s)
+sigw_n256_a1e-3_seed2: t = 0.030 / 6.283185307179586 (295 s)
+sigw_n256_a1e-3_seed2: t = 0.033 / 6.283185307179586 (314 s)
+sigw_n256_a1e-3_seed2: t = 0.036 / 6.283185307179586 (334 s)
+sigw_n256_a1e-3_seed2: t = 0.040 / 6.283185307179586 (353 s)
+sigw_n256_a1e-3_seed2: t = 0.044 / 6.283185307179586 (372 s)
+sigw_n256_a1e-3_seed2: t = 0.049 / 6.283185307179586 (392 s)
+sigw_n256_a1e-3_seed2: t = 0.054 / 6.283185307179586 (411 s)
+sigw_n256_a1e-3_seed2: t = 0.060 / 6.283185307179586 (430 s)
+sigw_n256_a1e-3_seed2: t = 0.066 / 6.283185307179586 (449 s)
+sigw_n256_a1e-3_seed2: t = 0.073 / 6.283185307179586 (555 s)
+sigw_n256_a1e-3_seed2: t = 0.081 / 6.283185307179586 (555 s)
+sigw_n256_a1e-3_seed2: t = 0.089 / 6.283185307179586 (555 s)
+sigw_n256_a1e-3_seed2: t = 0.099 / 6.283185307179586 (555 s)
+sigw_n256_a1e-3_seed2: t = 0.109 / 6.283185307179586 (555 s)
+sigw_n256_a1e-3_seed2: t = 0.120 / 6.283185307179586 (572 s)
+sigw_n256_a1e-3_seed2: t = 0.133 / 6.283185307179586 (591 s)
+sigw_n256_a1e-3_seed2: t = 0.147 / 6.283185307179586 (683 s)
+sigw_n256_a1e-3_seed2: t = 0.162 / 6.283185307179586 (683 s)
+sigw_n256_a1e-3_seed2: t = 0.179 / 6.283185307179586 (683 s)
+sigw_n256_a1e-3_seed2: t = 0.198 / 6.283185307179586 (683 s)
+sigw_n256_a1e-3_seed2: t = 0.219 / 6.283185307179586 (764 s)
+sigw_n256_a1e-3_seed2: t = 0.241 / 6.283185307179586 (764 s)
+sigw_n256_a1e-3_seed2: t = 0.267 / 6.283185307179586 (823 s)
+sigw_n256_a1e-3_seed2: t = 0.295 / 6.283185307179586 (823 s)
+sigw_n256_a1e-3_seed2: t = 0.325 / 6.283185307179586 (998 s)
+sigw_n256_a1e-3_seed2: t = 0.359 / 6.283185307179586 (1024 s)
+sigw_n256_a1e-3_seed2: t = 0.397 / 6.283185307179586 (1063 s)
+sigw_n256_a1e-3_seed2: t = 0.439 / 6.283185307179586 (1063 s)
+sigw_n256_a1e-3_seed2: t = 0.485 / 6.283185307179586 (1099 s)
+sigw_n256_a1e-3_seed2: t = 0.535 / 6.283185307179586 (1132 s)
+sigw_n256_a1e-3_seed2: t = 0.591 / 6.283185307179586 (1162 s)
+sigw_n256_a1e-3_seed2: t = 0.652 / 6.283185307179586 (1346 s)
+sigw_n256_a1e-3_seed2: t = 0.713 / 6.283185307179586 (1374 s)
+sigw_n256_a1e-3_seed2: t = 0.775 / 6.283185307179586 (1401 s)
+sigw_n256_a1e-3_seed2: t = 0.836 / 6.283185307179586 (1428 s)
+sigw_n256_a1e-3_seed2: t = 0.897 / 6.283185307179586 (1454 s)
+sigw_n256_a1e-3_seed2: t = 0.959 / 6.283185307179586 (1614 s)
+sigw_n256_a1e-3_seed2: t = 1.020 / 6.283185307179586 (1642 s)
+sigw_n256_a1e-3_seed2: t = 1.082 / 6.283185307179586 (1669 s)
+sigw_n256_a1e-3_seed2: t = 1.143 / 6.283185307179586 (1695 s)
+sigw_n256_a1e-3_seed2: t = 1.204 / 6.283185307179586 (1722 s)
+sigw_n256_a1e-3_seed2: t = 1.266 / 6.283185307179586 (1722 s)
+sigw_n256_a1e-3_seed2: t = 1.327 / 6.283185307179586 (1907 s)
+sigw_n256_a1e-3_seed2: t = 1.388 / 6.283185307179586 (1959 s)
+sigw_n256_a1e-3_seed2: t = 1.450 / 6.283185307179586 (1984 s)
+sigw_n256_a1e-3_seed2: t = 1.511 / 6.283185307179586 (2010 s)
+sigw_n256_a1e-3_seed2: t = 1.572 / 6.283185307179586 (2039 s)
+sigw_n256_a1e-3_seed2: t = 1.634 / 6.283185307179586 (2200 s)
+sigw_n256_a1e-3_seed2: t = 1.695 / 6.283185307179586 (2226 s)
+sigw_n256_a1e-3_seed2: t = 1.757 / 6.283185307179586 (2252 s)
+sigw_n256_a1e-3_seed2: t = 1.818 / 6.283185307179586 (2280 s)
+sigw_n256_a1e-3_seed2: t = 1.879 / 6.283185307179586 (2306 s)
+sigw_n256_a1e-3_seed2: t = 1.941 / 6.283185307179586 (2480 s)
+sigw_n256_a1e-3_seed2: t = 2.002 / 6.283185307179586 (2506 s)
+sigw_n256_a1e-3_seed2: t = 2.063 / 6.283185307179586 (2534 s)
+sigw_n256_a1e-3_seed2: t = 2.125 / 6.283185307179586 (2559 s)
+sigw_n256_a1e-3_seed2: t = 2.186 / 6.283185307179586 (2586 s)
+sigw_n256_a1e-3_seed2: t = 2.247 / 6.283185307179586 (2744 s)
+sigw_n256_a1e-3_seed2: t = 2.309 / 6.283185307179586 (2772 s)
+sigw_n256_a1e-3_seed2: t = 2.370 / 6.283185307179586 (2799 s)
+sigw_n256_a1e-3_seed2: t = 2.431 / 6.283185307179586 (2825 s)
+sigw_n256_a1e-3_seed2: t = 2.493 / 6.283185307179586 (2851 s)
+sigw_n256_a1e-3_seed2: t = 2.554 / 6.283185307179586 (3060 s)
+sigw_n256_a1e-3_seed2: t = 2.616 / 6.283185307179586 (3086 s)
+sigw_n256_a1e-3_seed2: t = 2.677 / 6.283185307179586 (3113 s)
+sigw_n256_a1e-3_seed2: t = 2.738 / 6.283185307179586 (3139 s)
+sigw_n256_a1e-3_seed2: t = 2.800 / 6.283185307179586 (3165 s)
+sigw_n256_a1e-3_seed2: t = 2.861 / 6.283185307179586 (3327 s)
+sigw_n256_a1e-3_seed2: t = 2.922 / 6.283185307179586 (3353 s)
+sigw_n256_a1e-3_seed2: t = 2.984 / 6.283185307179586 (3379 s)
+sigw_n256_a1e-3_seed2: t = 3.045 / 6.283185307179586 (3405 s)
+sigw_n256_a1e-3_seed2: t = 3.106 / 6.283185307179586 (3433 s)
+sigw_n256_a1e-3_seed2: t = 3.168 / 6.283185307179586 (3617 s)
+sigw_n256_a1e-3_seed2: t = 3.229 / 6.283185307179586 (3643 s)
+sigw_n256_a1e-3_seed2: t = 3.291 / 6.283185307179586 (3669 s)
+sigw_n256_a1e-3_seed2: t = 3.352 / 6.283185307179586 (3696 s)
+sigw_n256_a1e-3_seed2: t = 3.413 / 6.283185307179586 (3722 s)
+sigw_n256_a1e-3_seed2: t = 3.475 / 6.283185307179586 (3890 s)
+sigw_n256_a1e-3_seed2: t = 3.536 / 6.283185307179586 (3915 s)
+sigw_n256_a1e-3_seed2: t = 3.597 / 6.283185307179586 (3943 s)
+sigw_n256_a1e-3_seed2: t = 3.659 / 6.283185307179586 (3969 s)
+sigw_n256_a1e-3_seed2: t = 3.720 / 6.283185307179586 (4018 s)
+sigw_n256_a1e-3_seed2: t = 3.781 / 6.283185307179586 (4194 s)
+sigw_n256_a1e-3_seed2: t = 3.843 / 6.283185307179586 (4194 s)
+sigw_n256_a1e-3_seed2: t = 3.904 / 6.283185307179586 (4223 s)
+sigw_n256_a1e-3_seed2: t = 3.965 / 6.283185307179586 (4249 s)
+sigw_n256_a1e-3_seed2: t = 4.027 / 6.283185307179586 (4276 s)
+sigw_n256_a1e-3_seed2: t = 4.088 / 6.283185307179586 (4303 s)
+sigw_n256_a1e-3_seed2: t = 4.150 / 6.283185307179586 (4463 s)
+sigw_n256_a1e-3_seed2: t = 4.211 / 6.283185307179586 (4491 s)
+sigw_n256_a1e-3_seed2: t = 4.272 / 6.283185307179586 (4517 s)
+sigw_n256_a1e-3_seed2: t = 4.334 / 6.283185307179586 (4544 s)
+sigw_n256_a1e-3_seed2: t = 4.395 / 6.283185307179586 (4570 s)
+sigw_n256_a1e-3_seed2: t = 4.456 / 6.283185307179586 (4735 s)
+sigw_n256_a1e-3_seed2: t = 4.518 / 6.283185307179586 (4763 s)
+sigw_n256_a1e-3_seed2: t = 4.579 / 6.283185307179586 (4789 s)
+sigw_n256_a1e-3_seed2: t = 4.640 / 6.283185307179586 (4816 s)
+sigw_n256_a1e-3_seed2: t = 4.702 / 6.283185307179586 (4845 s)
+sigw_n256_a1e-3_seed2: t = 4.763 / 6.283185307179586 (5019 s)
+sigw_n256_a1e-3_seed2: t = 4.824 / 6.283185307179586 (5044 s)
+sigw_n256_a1e-3_seed2: t = 4.886 / 6.283185307179586 (5071 s)
+sigw_n256_a1e-3_seed2: t = 4.947 / 6.283185307179586 (5100 s)
+sigw_n256_a1e-3_seed2: t = 5.009 / 6.283185307179586 (5126 s)
+sigw_n256_a1e-3_seed2: t = 5.070 / 6.283185307179586 (5287 s)
+sigw_n256_a1e-3_seed2: t = 5.131 / 6.283185307179586 (5314 s)
+sigw_n256_a1e-3_seed2: t = 5.193 / 6.283185307179586 (5343 s)
+sigw_n256_a1e-3_seed2: t = 5.254 / 6.283185307179586 (5370 s)
+sigw_n256_a1e-3_seed2: t = 5.315 / 6.283185307179586 (5397 s)
+sigw_n256_a1e-3_seed2: t = 5.377 / 6.283185307179586 (5541 s)
+sigw_n256_a1e-3_seed2: t = 5.438 / 6.283185307179586 (5570 s)
+sigw_n256_a1e-3_seed2: t = 5.499 / 6.283185307179586 (5597 s)
+sigw_n256_a1e-3_seed2: t = 5.561 / 6.283185307179586 (5624 s)
+sigw_n256_a1e-3_seed2: t = 5.622 / 6.283185307179586 (5651 s)
+sigw_n256_a1e-3_seed2: t = 5.684 / 6.283185307179586 (5811 s)
+sigw_n256_a1e-3_seed2: t = 5.745 / 6.283185307179586 (5839 s)
+sigw_n256_a1e-3_seed2: t = 5.806 / 6.283185307179586 (5866 s)
+sigw_n256_a1e-3_seed2: t = 5.868 / 6.283185307179586 (5893 s)
+sigw_n256_a1e-3_seed2: t = 5.929 / 6.283185307179586 (5947 s)
+sigw_n256_a1e-3_seed2: t = 5.990 / 6.283185307179586 (6094 s)
+sigw_n256_a1e-3_seed2: t = 6.052 / 6.283185307179586 (6121 s)
+sigw_n256_a1e-3_seed2: t = 6.113 / 6.283185307179586 (6147 s)
+sigw_n256_a1e-3_seed2: t = 6.174 / 6.283185307179586 (6174 s)
+sigw_n256_a1e-3_seed2: t = 6.236 / 6.283185307179586 (6202 s)
+sigw_n256_a1e-3_seed2: time per phase: download: 2753.7 s (43.2%); observer constraints: 2729.0 s (42.8%); evolution: 355.7 s (5.6%); observer flrw: 182.5 s (2.9%); observer gw_spectrum: 179.0 s (2.8%); checkpoints: 113.7 s (1.8%); output: 0.0 s (0.0%); other: 55.7 s (0.9%)
+== sigw_n256_a1e-3_seed2: completed in 6370 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sigw/sigw_n256_a1e-3_seed2.h5
+== sigw: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/sigw/sigw_n256_a1e-3_seed2.h5 (completed to t = 6.283185307179586; version 0.18.0, git 15706b1243ce; 6531 s)
+== headon_ringing: running /home/ncn/runs/card0180/src/roemer/../benchmarks/runs/black_holes/head_on_waves_far.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_ringing
+head_on_waves_far: warning: too few cells per mass: puncture 1 (mass 0.5, finest spacing 0.0625): 8.0, puncture 2 (mass 0.5, finest spacing 0.0625): 8.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+head_on_waves_far: black hole 1: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_waves_far: black hole 2: bare mass asked for 0.500000, mass of its own end obtained 0.562500; Brill–Lindquist data, exact; error estimate: rounding only
+head_on_waves_far: evolving on the GPU
+head_on_waves_far: t = 0.000 / 100 (0 s)
+head_on_waves_far: t = 5.000 / 100 (35 s)
+head_on_waves_far: t = 10.000 / 100 (63 s)
+head_on_waves_far: t = 15: warning: observer waves: on the sphere of radius 20 Psi4 in orders above l = 4 is 69 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute waves_short_waves counts such rows
+head_on_waves_far: t = 15.000 / 100 (91 s)
+head_on_waves_far: t = 20: warning: observer psi4: on the sphere of radius 30 Psi4 in orders above l = 4 is 51 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute psi4_short_waves counts such rows
+head_on_waves_far: t = 20.000 / 100 (119 s)
+head_on_waves_far: t = 25.000 / 100 (147 s)
+head_on_waves_far: t = 30.000 / 100 (175 s)
+head_on_waves_far: t = 35.000 / 100 (202 s)
+head_on_waves_far: t = 40.000 / 100 (230 s)
+head_on_waves_far: t = 45.000 / 100 (258 s)
+head_on_waves_far: t = 50.000 / 100 (285 s)
+head_on_waves_far: t = 55.000 / 100 (314 s)
+head_on_waves_far: t = 60.000 / 100 (342 s)
+head_on_waves_far: t = 65.000 / 100 (370 s)
+head_on_waves_far: t = 70.000 / 100 (399 s)
+head_on_waves_far: t = 75.000 / 100 (427 s)
+head_on_waves_far: t = 80.000 / 100 (455 s)
+head_on_waves_far: t = 85.000 / 100 (483 s)
+head_on_waves_far: t = 90.000 / 100 (511 s)
+head_on_waves_far: t = 95.000 / 100 (540 s)
+head_on_waves_far: t = 100.000 / 100 (568 s)
+head_on_waves_far: time per phase: evolution: 272.3 s (48.0%); download: 208.3 s (36.7%); observer waves: 46.6 s (8.2%); psi4 flux: 9.1 s (1.6%); observer psi4: 8.0 s (1.4%); output: 0.0 s (0.0%); tracking and moving boxes: 0.0 s (0.0%); other: 23.5 s (4.1%)
+== head_on_waves_far: completed in 568 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_ringing/head_on_waves_far.h5
+== headon_ringing: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_ringing/head_on_waves_far.h5 (completed to t = 100; version 0.18.0, git 15706b1243ce; 571 s)
+== headon_12m: running /home/ncn/runs/card0180/src/roemer/../verification/soft-checks/head-on-third/runs/equal_coarse.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_12m
+equal_coarse: black hole 1: bare mass asked for 0.500000, mass of its own end obtained 0.509812; Brill–Lindquist data, exact; error estimate: rounding only
+equal_coarse: black hole 2: bare mass asked for 0.500000, mass of its own end obtained 0.509812; Brill–Lindquist data, exact; error estimate: rounding only
+equal_coarse: evolving on the GPU
+equal_coarse: t = 0.000 / 200 (2 s)
+equal_coarse: t = 12.500 / 200 (97 s)
+equal_coarse: t = 18.75: warning: observer waves_4: on the sphere of radius 25 Psi4 in orders above l = 4 is 51 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute waves_4_short_waves counts such rows
+equal_coarse: t = 18.75: warning: observer waves_5: on the sphere of radius 25 Psi4 in orders above l = 4 is 51 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute waves_5_short_waves counts such rows
+equal_coarse: t = 25.000 / 200 (187 s)
+equal_coarse: t = 37.500 / 200 (276 s)
+equal_coarse: t = 50.000 / 200 (371 s)
+equal_coarse: t = 52.500: boxes merged, now [1, 1, 1, 1, 1, 1, 2, 2] per level
+equal_coarse: t = 62.500: boxes merged, now [1, 1, 1, 1, 1, 1, 1, 2] per level
+equal_coarse: t = 62.500 / 200 (486 s)
+equal_coarse: t = 66.250: boxes merged, now [1, 1, 1, 1, 1, 1, 1, 1] per level
+equal_coarse: t = 75.000 / 200 (654 s)
+equal_coarse: t = 87.500 / 200 (799 s)
+equal_coarse: t = 100.000 / 200 (961 s)
+equal_coarse: t = 112.500 / 200 (1104 s)
+equal_coarse: t = 125.000 / 200 (1250 s)
+equal_coarse: t = 137.500 / 200 (1398 s)
+equal_coarse: t = 150.000 / 200 (1549 s)
+equal_coarse: t = 162.500 / 200 (1703 s)
+equal_coarse: t = 175.000 / 200 (1866 s)
+equal_coarse: t = 187.500 / 200 (2012 s)
+equal_coarse: t = 200.000 / 200 (2158 s)
+equal_coarse: time per phase: evolution: 1160.6 s (53.8%); download: 561.9 s (26.0%); observer waves: 252.7 s (11.7%); observer horizon: 45.0 s (2.1%); checkpoints: 29.7 s (1.4%); observer cce_worldtube: 26.2 s (1.2%); tracking and moving boxes: 23.0 s (1.1%); output: 2.6 s (0.1%); observer track: 0.0 s (0.0%); other: 56.6 s (2.6%)
+== equal_coarse: completed in 2159 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_12m/equal_coarse.h5
+== headon_12m: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/headon_12m/equal_coarse.h5 (completed to t = 200; version 0.18.0, git 15706b1243ce; 2166 s)
+== hole_shape: running /home/ncn/runs/card0180/src/roemer/../verification/new-checks-0.16b/runs/trumpet_low.toml into /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/hole_shape
+trumpet_low: black hole 1: bare mass asked for 1.000000, mass of its own end obtained 1.000000; Brill–Lindquist data, exact; error estimate: rounding only
+trumpet_low: evolving on the GPU
+trumpet_low: t = 0.000 / 100 (0 s)
+trumpet_low: t = 1.5: warning: chi is below 1e-6 at 15 of 2197000 grid points (smallest -3.711e-5), and the evolution uses 1e-6 there; this is meant for the points next to a black hole's puncture, elsewhere the run no longer solves the equations; counted in the output's attribute chi_floor
+trumpet_low: t = 15.000 / 100 (56 s)
+trumpet_low: t = 30.000 / 100 (104 s)
+trumpet_low: t = 45.000 / 100 (153 s)
+trumpet_low: t = 60.000 / 100 (202 s)
+trumpet_low: t = 75.000 / 100 (251 s)
+trumpet_low: t = 90.000 / 100 (300 s)
+trumpet_low: ended at t = 100.5 (t_end = 100 is not a whole number of steps of 1.5)
+trumpet_low: time per phase: evolution: 262.2 s (78.6%); download: 65.3 s (19.6%); observer fields: 0.0 s (0.0%); output: 0.0 s (0.0%); observer track: 0.0 s (0.0%); tracking and moving boxes: 0.0 s (0.0%); other: 6.2 s (1.9%)
+== trumpet_low: completed in 334 s, /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/hole_shape/trumpet_low.h5
+== hole_shape: /home/ncn/runs/card0180/src/roemer/../target/release-regression/1798716620/hole_shape/trumpet_low.h5 (completed to t = 100.5 (t_end = 100 is not a whole number of steps of 1.5); version 0.18.0, git 15706b1243ce; 336 s)
+
+quantity                                    reference                    value  difference     tolerance ok
+r1.chi                               0.68754709853684       0.6875470980664365   -6.84e-10      1e-5 rel ok
+r1.M_H                             0.9599478284419735       0.9599478287651847    3.37e-10      1e-5 rel ok
+r1.J_akv                           0.6335755183847167       0.6335755183779301   -1.07e-11      1e-5 rel ok
+r1.psi4_22_peak_r40                212.81498939234365       212.81498939151115   -3.91e-12      1e-5 rel ok
+r1.E_rad                          0.03371252200364889       0.0337125220035546   -2.80e-12      1e-5 rel ok
+r1.J_z_rad                        0.24156999043211833      0.24156999043130475   -3.37e-12      1e-5 rel ok
+r1.common_horizon_from                            162                      162      0.00e0      1e-6 abs ok
+r1.cce_r30_news_vs_extcce0001                        0  0.000047438975270708283     4.74e-5      1e-2 abs ok
+r1.cce_r30_memory_vs_extcce0001                        1       1.0114771643019855     1.15e-2      2e-1 abs ok
+r1.cce_r50_news_vs_extcce0001                        0   0.00009663965349926418     9.66e-5      1e-2 abs ok
+r1.cce_r50_memory_vs_extcce0001                        1       0.9862699620360607    -1.37e-2      2e-1 abs ok
+r1.cce_r30_news22_peak             0.1595806441628595      0.15958064416236162   -3.12e-12      1e-5 rel ok
+r1.cce_r30_news22_peak_time        200.14278349033663        200.1427834886174   -8.59e-12      1e-5 rel ok
+r1.cce_r30_dh20                   0.06145421309892339     0.061454213103712116    7.79e-11      1e-5 rel ok
+r1.cce_r50_news22_peak            0.15701823645056825      0.15701823645030216   -1.69e-12      1e-5 rel ok
+r1.cce_r50_dh20                   0.05782603559478451     0.057826035586621506   -1.41e-10      1e-5 rel ok
+star.horizon_from                                  55                       55      0.00e0      1e-6 abs ok
+star.M_irr_t61                     1.4560538965574876        1.456053894957933    -1.10e-9      1e-6 rel ok
+star.rest_mass_outside_t61       0.001333944804500443     0.001333944804500503    4.50e-14      1e-6 rel ok
+star.rho_c_t20                   0.008638785961983465     0.008638785961983461   -4.02e-16      1e-6 rel ok
+star.rho_c_t40                   0.011507236764566706     0.011507236764566726    1.81e-15      1e-6 rel ok
+star.rho_c_t50                   0.013923649247600124      0.01392364924760014    1.12e-15      1e-6 rel ok
+star.run_ends_at                                   80                       80      0.00e0      1e-6 abs ok
+headon.common_horizon_from                          6                        6      0.00e0      1e-6 abs ok
+headon.M_irr_final                 0.9986623999035723       0.9986623770082095    -2.29e-8      1e-6 rel ok
+headon.E_rad_r10               0.00011328406949732538   0.00011328406949732484   -4.79e-15      1e-6 rel ok
+sgb.phi_vs_er2021                              0.1308      0.12985582062121093    -7.22e-3      2e-2 rel ok
+sgb.phi_t100                      0.12985582062121093      0.12985582062121093      0.00e0      1e-6 rel ok
+sgb.phi_peak                      0.13729885437335038      0.13729885437335038      0.00e0      1e-6 rel ok
+sgb.mass_t100                      0.9927230098163222       0.9927230098163222      0.00e0      1e-6 rel ok
+sgb.run_ends_at                                  99.2                     99.2      0.00e0      1e-6 abs ok
+sigw.peak_shell_vs_ning2026                      1.15                     1.15      0.00e0      1e-6 abs ok
+sigw.peak_vs_ning2026                           2.316        2.209122630515648    -4.61e-2      7e-2 rel ok
+sigw.peak                           2.209122630515648        2.209122630515648      0.00e0      1e-6 rel ok
+sigw.omega_k10               0.00000028474301410797555 0.00000028474301410797555      0.00e0      1e-6 rel ok
+sigw.omega_k40               0.0000000012157759855697677 0.0000000012157759855697677      0.00e0      1e-6 rel ok
+sigw.a_V_end                        633.8227953435239        633.8227953435239      0.00e0      1e-6 rel ok
+headon_ringing.frequency_r20_vs_leaver                   0.3737      0.37519561473309293     4.00e-3      2e-2 rel ok
+headon_ringing.damping_r20_vs_leaver                    0.089      0.08860918078340546    -4.39e-3      7e-2 rel ok
+headon_ringing.frequency_r25_vs_leaver                   0.3737      0.37459901847410937     2.41e-3      2e-2 rel ok
+headon_ringing.damping_r25_vs_leaver                    0.089      0.08848077578586527    -5.83e-3      7e-2 rel ok
+headon_ringing.frequency_r30_vs_leaver                   0.3737      0.37450617887079707     2.16e-3      2e-2 rel ok
+headon_ringing.damping_r30_vs_leaver                    0.089      0.08860926293069496    -4.39e-3      7e-2 rel ok
+headon_12m.energy_vs_sperhake2011                 0.000539    0.0005457364825708507     1.25e-2      3e-2 rel ok
+headon_12m.final_mass_vs_sperhake2011                 0.999461       0.9985421767517768    -9.19e-4      3e-3 abs ok
+hole_shape.throat_vs_hannam2008                  1.31241       1.3097775542365908    -2.01e-3      1e-2 rel ok
+hole_shape.lapse_vs_hannam2008                 0.376179       0.3762026380594994     6.28e-5      2e-3 rel ok
+hole_shape.curvature_vs_hannam2008                 0.066811      0.06682367203601505     1.90e-4      1e-2 rel ok
+
+release integration test: all quantities within tolerance
+test release_regression ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 17677.15s
+
+# exit status 0

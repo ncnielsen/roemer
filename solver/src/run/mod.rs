@@ -19,6 +19,8 @@
 //! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
 //! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).
 
+#[cfg(test)]
+mod coupling_tests;
 pub mod extension;
 pub mod output;
 pub mod registry;
@@ -36,7 +38,9 @@ internals! {
     mod finished;
     mod wave_marks;
     mod horizon_marks;
+    mod known_limits;
     mod horizon_search;
+    mod import_points;
     mod machine;
     mod masses;
     mod observer;

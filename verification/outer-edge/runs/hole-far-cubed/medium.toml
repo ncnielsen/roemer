@@ -1,0 +1,31 @@
+# medium.toml of ../../../stationary-trumpet/runs with the edge "cubed". Written by ../../make_runs.py.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 4.0
+points = 97
+levels = 8
+[boundary]
+kind = "interior_rate"
+fall_off = 3.0
+[initial_data]
+kind = "stationary_trumpet:hole"
+mass = 1.0
+coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
+position = [0.015625, 0.015625, 0.015625]   # half a finest cell off the grid's points
+[gauge]
+eta = 1.0                # as in check 7, and the value the coordinates are solved for; lapse and shift start as the slice's own
+[evolution]
+t_end = 50.0               # 50 steps of 1M
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
+[device]
+kind = "gpu"
+[[observe]]
+kind = "fields"          # the plane z = 0 of every box; judge.py takes the line y = 0 from it
+every = 10.0
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi", "K", "beta", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]

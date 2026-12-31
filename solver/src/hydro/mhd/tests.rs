@@ -183,7 +183,7 @@ impl Domain {
 
     pub fn block(&self) -> Block<'_> {
         let g = self.g;
-        Block { dims: self.dims, lo: [g; 3], hi: self.dims.map(|n| n - g), h: self.h, cells: &self.cells, verts: &self.verts, scheme: self.scheme, xi: self.xi }
+        Block { dims: self.dims, lo: [g; 3], hi: self.dims.map(|n| n - g), h: self.h, cells: &self.cells, verts: &self.verts, coupling: Default::default(), scheme: self.scheme, xi: self.xi }
     }
 
     /// The periodic ghosts of u and of the magnetic state.

@@ -6,7 +6,7 @@
 use super::layout::Interpolation;
 use super::bricks::{kept, Bricks};
 use super::link::{Tag, What};
-use super::pair::Order;
+use super::pair::{Order, Shared};
 use super::route::{Copy, Post, Room};
 use super::tree::{place, spoil, BlockedTree, FromParent};
 use super::{err, LeftOut};

@@ -13,7 +13,7 @@ done. Numbers are finite, whole numbers 0 or more. The path of a file counts fro
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `format` | a whole number ≥ 0 | required |  | how the file is written: 4 |
-| `defaults` | a string | required |  | the version of the program whose defaults hold, such as "0.17" |
+| `defaults` | a string | required |  | the version of the program whose defaults hold, such as "0.18" |
 | `system` | "vacuum", "fluid", "complex_scalar", "proca", "cosmology" or "scalar_gauss_bonnet" | required |  | what is evolved |
 
 ## The blocks
@@ -278,6 +278,7 @@ The outer edge.
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `kind` | "interior_rate", "sommerfeld", "periodic" or "flrw" | `"interior_rate"` |  | the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous. Required with `system` = `"cosmology"`. Only without `[evolution] cowling` = `true` |
+| `fall_off` | a number from 0 to 10 | `1.0` |  | the interior's rate of change is taken times (r_i/r) to this power, r_i being the distance of the nearest point inside from the centre; 3 is exact for a field at rest that falls off as 1/r². Only with `[boundary] kind` = `"interior_rate"`; without `[evolution] cowling` = `true` |
 
 ### `[gauge]`
 
@@ -306,7 +307,7 @@ Time, Courant factor, dissipation, the formulation and its damping.
 | `damping` | a table | – |  | the damping of the constraints; positive values damp. Only without `[evolution] cowling` = `true` |
 | `impose_algebraic_constraints` | true or false | `false` |  | det γ̃ = 1 and tr Ã = 0 after every step. Only without `[evolution] cowling` = `true` |
 | `ricci_gamma` | "evolved" or "from_metric" | `"evolved"` |  | which Γ stands without a derivative in the conformal Ricci tensor ("from_metric": as published). Only with `[evolution] formulation` = `"z4c"`; without `[evolution] cowling` = `true` |
-| `dissipation_weight` | "one" or "sqrt_chi" | `"one"` |  | "sqrt_chi": the dissipation times √χ at each point. Only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0 or with `[evolution] cowling` = `true`; without `[evolution] cowling` = `true` |
+| `dissipation_weight` | "one" or "sqrt_chi" | `"one"` |  | "sqrt_chi": the dissipation times √χ at each point. Only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0; without `[evolution] cowling` = `true` |
 | `join_order` | a whole number from 4 to 6 | `4` |  | runs without a fluid: points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6. Only with `[grid] levels` above 1 |
 | `hubble_courant` | a number > 0 | `0.01` |  | C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref). Only with `system` = `"cosmology"` |
 
@@ -319,6 +320,7 @@ The damping of the constraints; positive values damp.
 | `kappa1` | a number ≥ 0 | required | 1/L | κ₁ of the constraint damping; 0.02 over the mass is usual. Only without `[evolution] formulation` = `"bssn"` |
 | `kappa2` | a number | `0.0` |  | κ₂ of the constraint damping. Only without `[evolution] formulation` = `"bssn"` |
 | `divide_by_lapse` | true or false | `false` |  | κ₁/α in the place of κ₁. Only without `[evolution] formulation` = `"bssn"`; with `[evolution.damping] kappa1` other than 0 |
+| `kappa3` | a number from 0 to 1 | `1.0` |  | κ₃ of CCZ4: how much of Z there is in the terms with the shift's derivatives; 1 is the covariant system, 0.5 the usual choice with a black hole. Only with `[evolution] formulation` = `"ccz4"` |
 | `gauss` | a number ≥ 0 | `1.0` |  | damping rate of the Proca field's Gauss constraint. Only with `system` = `"proca"` |
 
 ### `[device]`
@@ -332,7 +334,7 @@ Where the run is computed (not part of the checkpoint identity).
 | `memory_budget_gb` | a number > 0 | – | GB | the card's memory to plan the tree for, in place of its free memory less 1 GB. Only with `[device] ram_expansion` = `true` |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes and Maxwell fields: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 
@@ -404,6 +406,7 @@ The fluid's numerics and equation of state.
 | `riemann` | "hlle" or "hllc" | `"hlle"` |  | the Riemann solver (with a magnetic field "hlle" only) |
 | `positivity` | true or false | `false` |  | the positivity-preserving flux limiter of the rest-mass density |
 | `prolongation` | "mc" or "minmod" | `"mc"` |  | refined grids: how a box's ghost cells come from its parent. Only with refined levels, for a star |
+| `coupling` | "fourth_order" | – |  | how the metric comes from the grid's points to the cells and their faces, and the stress-energy back; without this key by the mean of the nearest neighbours. Only with refined levels, for a star |
 | `excision_lapse` | a number ≥ 0 and < 1 | `0.2` |  | inside an apparent horizon the fluid is held at the atmosphere where the lapse is below this (0: off) |
 | `atmosphere` | a table | – |  | how the atmosphere is held |
 | `magnetic` | a table | – |  | the magnetic field (ideal GRMHD); without this table there is none |
@@ -765,14 +768,14 @@ The sphere cut out inside the horizon; needed by a black hole.
 
 ### `[device]`
 
-Where the run is computed (on one card).
+Where the run is computed. It takes one card: `gpus` can only be 1, and the keys that share a run between cards or computers are refused.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `kind` | "cpu" or "gpu" | `"cpu"` |  | where the run is computed |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes and Maxwell fields: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 
@@ -897,14 +900,14 @@ The sphere cut out inside the horizon.
 
 ### `[device]`
 
-Where the run is computed (on one card).
+Where the run is computed. It takes one card: `gpus` can only be 1, and the keys that share a run between cards or computers are refused.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `kind` | "cpu" or "gpu" | `"cpu"` |  | where the run is computed |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes and Maxwell fields: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 

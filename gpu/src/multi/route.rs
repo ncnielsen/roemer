@@ -205,6 +205,9 @@ pub(super) struct Mail {
     /// Points sent to other cards so far, by what they were (`link::What`).
     #[cfg(test)]
     pub crossed: [usize; 10],
+    /// The messages over the cable, slice by slice.
+    #[cfg(test)]
+    pub slices: usize,
     #[cfg(test)]
     pub did: Vec<Did>,
 }
@@ -221,6 +224,8 @@ impl Mail {
             copying: None,
             #[cfg(test)]
             crossed: [0; 10],
+            #[cfg(test)]
+            slices: 0,
             #[cfg(test)]
             did: Vec::new(),
         })
@@ -307,6 +312,7 @@ impl Mail {
         #[cfg(test)]
         {
             self.crossed[tag.what as usize] += messages.iter().map(|m| m.points).sum::<usize>();
+            self.slices += messages.iter().filter(|m| cards.has(m.from) != cards.has(m.to)).map(|m| (m.points * self.nf).div_ceil(super::link::SLICE)).sum::<usize>();
         }
         let packed = cards.try_map(|c| cards[c].gpu.stream.record_event(None).map(Arc::new).map_err(err))?;
         let start = match self.copying {

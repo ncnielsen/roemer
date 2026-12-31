@@ -272,7 +272,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
     }
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
-    grid.set_radpower(rf.evolution.outer_edge.radpower());
+    grid.set_radpower(rf.evolution.radpower());
     let mut solved = None;
     match xcts {
         None if lorene.is_some() => {
@@ -357,7 +357,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let mut out = begin::output_with(attrs);
-    crate::analysis::psi4::note_vectors(rf, &mut out);
+    crate::run::observers::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers::make(&observers::Start { rf, name, out_dir, system: SystemKind::PointStar, boxes: Sampler::of_star(&fz), tracked: 0 }, &mut out, ext)?;

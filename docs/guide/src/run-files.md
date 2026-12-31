@@ -15,7 +15,7 @@ with the main options noted in comments:
 
 ```toml
 format = 4               # how the file is written
-defaults = "0.17"        # the version of roemer whose defaults hold for what the file leaves out
+defaults = "0.18"        # the version of roemer whose defaults hold for what the file leaves out
 system = "vacuum"        # what is evolved: "vacuum", "fluid", "complex_scalar", "proca", "cosmology" or "scalar_gauss_bonnet"
 
 [grid]
@@ -63,6 +63,7 @@ spin = [0.0, 0.0, 0.0]             # an angular momentum J, in L²
 kind = "interior_rate"   # the outer edge: "interior_rate" (the default) or "sommerfeld" (Numerical options); "periodic": for cosmology, and
                          # for one grid without stars of fluid; it repeats after points × spacing along each axis, and lies
                          # about `centre` (in cosmology it goes from 0 on)
+#fall_off = 1.0          # with "interior_rate": the power of r_inside/r by which the interior's rate falls off at the edge (Numerical options)
 
 [gauge]
 lapse = "1+log"          # "1+log", "harmonic", "frozen"
@@ -87,6 +88,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc", "bssn" or "gh"
 kappa1 = 0.02            # 1/length: about 0.02 over the mass is usual. Required: a scale of your problem
 kappa2 = 0.0
 divide_by_lapse = false  # true: κ₁/α in the place of κ₁
+# kappa3 = 0.5           # optional, ccz4 only: how much of Z there is in the terms with the shift's derivatives (Numerical options); 1 when not given
 
 [device]                 # where the run is computed; no part of what it is: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
@@ -121,7 +123,7 @@ computer, and says what it did not check; `roemer run` needs them.
 The example shows the format on a coarse, small grid; it is not a precise run. The horizon's irreducible mass falls by 1.1 %
 to t = 40, and the hole creeps by 0.007 towards the grid's centre.
 
-Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
+<a id="observers"></a>Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
 it (`every`); the table says what each kind's own keys do, and the columns it writes. The keys' types, defaults and units are in
 [Every key of a run file](run-file-keys.md#observe).
 
@@ -172,6 +174,8 @@ riemann = "hlle"         # "hlle" (default) or "hllc"
 positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
 # prolongation = "mc"    # refined grids: how a box's ghost cells come from its parent; "mc" (default)
 #                        # or "minmod"; see the fluids page
+# coupling = "fourth_order"   # refined grids: the metric in the cells and the stress-energy at the points by cubics;
+#                        # without the key by means of the nearest neighbours; see the fluids page
 excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
                          # where the lapse is below this, inside the apparent horizon; 0 turns it off
 
@@ -246,7 +250,7 @@ resistance. [Neutrinos](neutrinos.md) explains both.
 
 ```toml
 [neutrinos]
-scheme = "leakage"       # or "none" (the same as leaving the section out)
+scheme = "leakage"       # or "m1"; without neutrinos leave the table out
 sweeps = 1               # optical-depth sweeps per box step (default 1)
 initial_sweeps = 2048    # at most this many sweeps at the start (default 2048) ...
 initial_tolerance = 1e-8 # ... until the relative change is below this (default 1e-8)
@@ -479,7 +483,7 @@ The boxes are fixed (no `[grid.adaptive]`), and the finest must hold the horizon
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (required) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
 constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`, nor `ricci_gamma`: you'd
-get an error rather than a setting that silently does nothing. Do not use `"ccz4"` for spinning black holes for now: one was lost with it ([known limitations](known-limitations.md#ccz4-spin)). `"gh"` is
+get an error rather than a setting that silently does nothing. With `"ccz4"` and a black hole set `kappa3 = 0.5`: with 1, the default, [a spinning hole was lost](known-limitations.md#ccz4-spin). `"gh"` is
 [the generalized harmonic formulation](generalized-harmonic.md), with keys of its own and an excised black hole; so is the system `"scalar_gauss_bonnet"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)), which has no `formulation`.
 
@@ -552,7 +556,7 @@ missing one, a value of the wrong type or out of its range, a key that would cha
 without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints`, `ricci_gamma` and `[boundary]` with `cowling = true`;
 `join_order` with one level; `dissipation_weight = "sqrt_chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
-`prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
+`prolongation` or `coupling` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
 `max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
 except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `[grid.follow]` without a black hole
@@ -562,10 +566,10 @@ The [list of keys](run-file-keys.md) gives each one's condition.
 
 **Values that make no sense**: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual for stars; for black holes keep 0.1
-and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](known-limitations.md#cells-per-mass), and less
-dissipation is no cure;
-negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) With two
-or more punctures or stars each needs a `position`, and no two may be the same; one body without a position is at the origin. A
+and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](known-limitations.md#cells-per-mass), less dissipation is
+no cure, and `roemer check` warns of them;
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) Every
+puncture and every star in a list needs a `position`, and no two may be the same. A
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
 around it.
 

@@ -27,9 +27,12 @@
 //! computed on a card if its matter is built in or a [`PointMatter`](crate::spacetime::matter::PointMatter).
 
 mod boson_star;
+mod fuka;
+mod fuka_hole;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 pub(crate) mod keys;
+mod proca_star;
 pub(crate) mod table;
 
 use crate::error::ResultExt;
@@ -840,6 +843,9 @@ impl Registry {
         if edge != Default::default() && (rf.grid.periodic || rf.evolution.cowling) {
             let why = if rf.grid.periodic { "a periodic box (it has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
             return Err(format!("[boundary] kind = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
+        }
+        if rf.evolution.outer_edge_fall_off != 1.0 && (edge != Default::default() || rf.grid.periodic || rf.evolution.cowling) {
+            return Err("[boundary] fall_off acts with kind = \"interior_rate\" only: leave it out".into());
         }
         let join = rf.evolution.join_order;
         if join != Default::default() {

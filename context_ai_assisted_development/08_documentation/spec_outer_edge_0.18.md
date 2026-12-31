@@ -1,6 +1,6 @@
 # The outer edge near a star: specification for a third condition (0.18, row B5)
 
-29 December 2026, branch `research/outer-edge-spec-0.18`. For a writer who has seen no other code. Nothing is written yet and nothing was run for this text. The criteria of section 8 are set before any code.
+29 December 2026, branch `research/outer-edge-spec-0.18`. For a writer who has seen no other code. Nothing was run for this text. The criteria of section 8 are set before any code. **Outcome: step L was missed by both placements, so nothing was written in the solver (section 10).**
 
 **How to read the sources.** [H] Hilditch et al. 2013, arXiv:1212.2901. [R] Ruiz, Hilditch, Bernuzzi 2011, arXiv:1010.0523. [A] Alcubierre et al. 2003, arXiv:gr-qc/0206072. [T] Hannam et al. 2008, arXiv:0804.0628. Equation numbers are those of the arXiv versions and were read there.
 *Derived* means: worked out here from Roemer's own equations (`solver/src/spacetime/z4c.rs`, head of `z4c_rhs`). *Ours* means: a recorded run or test of Roemer, with its place.
@@ -206,3 +206,85 @@ A new word for `[boundary] kind`; its name is the Author's (working name `"free_
 5. **A moving source** is not at the centre of the grid, and its fields are no function of r alone. Only P touches this.
 6. **Constraint violations** made at the edge do not converge away. How they compare with today's near a star is reported in S5, without a criterion.
 7. **The second derivatives** in the layers 1 to 3 change K̂, Θ, Γ̃ and Ã there at 2nd order. Their effect on ADM integrals near the edge is not known.
+
+## 10. Outcome of step L, 29 December 2026: both placements miss L1, so it stops here
+
+`research/outer-boundaries`, noise in every field to 100 crossing times. L1 allows 10 for the end over the value at 10 crossing times, and 1.2 for the last quarter over the third.
+
+| | κ₁ | N | at 10, 50, 75, 100 crossings | end / at 10 | last quarter / third | |
+|---|---|---|---|---|---|---|
+| E1 | 0 | 12 | 8.4, 15.6, 18.9, 22.3 | 2.66 | 1.179 | met |
+| E1 | 0 | 16 | 7.6, 9.2, 10.3, 14.9 | 1.95 | **1.444** | missed |
+| E1 | 0.02 | 12 | 9.4, 18.9, 21.5, 24.7 | 2.63 | 1.150 | met |
+| E1 | 0.02 | 16 | 7.7, 10.0, 14.0, 19.9 | 2.61 | **1.425** | missed |
+| E2 | 0 | 12 | 21, 194, 600, 1530 | **72.8** | **2.56** | missed |
+| E2 | 0 | 16 | 28, 1110, 7800, 44100 | **1573** | **5.65** | missed |
+| E2 | 0.02 | 12 | 18, 75, 124, 290 | **16.0** | **2.34** | missed |
+| E2 | 0.02 | 16 | 26, 270, 952, 4190 | **162** | **4.40** | missed |
+
+For comparison, today's default on record: 39 → 55 (N = 12) and 47 → 70 (N = 16), level from 50 crossings on.
+
+- **E2 is unstable,** and more so on the finer grid.
+- **E1 stays small,** below today's default to the end, **but has not come to rest,** and at N = 16 it grows faster after 70 crossings than before. Whether that levels off or goes on is not known from these runs.
+- The scan of 23 December that section 5 leans on ended at 40 crossing times, too early to see this: at N = 16 without damping the value has risen by 12 % there, and by 95 % at 100.
+- **Where** (looked at afterwards, no criterion; `tools/trace.py`): in both the largest values are those of γ̃ᵢⱼ, which has no condition of its own. E1, N = 16, κ₁ = 0: at the corner and the edges of the cube; root mean square at 100 crossings 0.7 inside, 1.1 on faces, 2.6 on edges, 5.0 at the corner. With κ₁ = 0.02 it is another picture: 3.4, 3.8, 4.2 and 5.4, with the mean of γ̃ₓₓ over the grid at −11, so there most of it fills the whole box. E2, N = 12: next to and inside the inner layer of the band, over the faces. The traces of γ̃ and Ã stay below 10⁻⁸, so imposing the algebraic conditions would not have changed the outcome.
+
+**L2, reported** (no criterion). Largest violation inside, in 10⁻³, at 24 and 36 points per half side; for the lapse's pulse on a sphere the violation at the finest spacing:
+
+| | pulse of the lapse, sphere | clean quadrupole wave: violation | the same wave: error of curl Ã after it has left | pulse that violates the constraints |
+|---|---|---|---|---|
+| today's default | 0.068 | 2.16, 1.24 | 2.62, 1.05 | 4.22, 3.43 |
+| B of 23 December | 0.218 | 2.07, 0.88 | 3.24, 0.98 | 4.33, 3.45 |
+| E1 | 0.218 | 3.93, 1.61 | 6.89, 2.88 | 13.64, 7.54 |
+| E2 | 0.228 | 1.35, 1.00 | 1.32, 0.68 | 2.04, 2.02 |
+
+E1 makes more violation than today's default in every column, E2 less in the last three; but E2 is the unstable one.
+
+**Nothing in the solver is changed.** S, W, H, P and B were not run, nor was the control of section 8. Another placement, or another reading of L1, needs a new plan.
+
+## 11. The control becomes the candidate: criteria, 29 December 2026, before any run or code of it
+
+Decided by the lead (D157): the free metric ends here, and nothing more is tried with it in 0.18. **The only candidate now is the control of section 8:** today's band of three layers with the interior's rate scaled by (r_i/r)³ instead of (r_i/r)¹, off unless a run file asks for it. Nothing else in the band changes: the same points, speeds, differences, and no dissipation there.
+
+**Known when this is written.** E1 and E2 missed L1 (section 10). In the linear model the control has not been run. In the solver it held the lapse at the edge of a star on one level (section 8). On paper it leaves 1.6 and 0.8·10⁻⁵ of χ's false rate, 17 times less than the default.
+
+**Order.** L1 first. A miss of any of its cases: stop, no code. All limits are those of section 8, unchanged; where it says "the new kind", the control is meant.
+
+| | For the control |
+|---|---|
+| L1 | Linear model, power 3 in the place of 1: noise in every field, 12 and 16 points per half side, κ₁ = 0 and 0.02, to 100 crossing times. End at most 10 times the value at 10 crossing times; last quarter at most 1.2 times the third. With damping, κ₁ stands only where an equation of the interior stands, as for E1 and E2 |
+| L2 | Reported: the pulse of the lapse on the sphere, and the clean quadrupole wave at 24 and 36 points, beside today's |
+| S1 | It is not zero for the exact star, so in the form that is true for it: one evaluation, dissipation off, edge at 21 (spacing 1.5) and 22 (spacing 1.0): \|∂ₜχ\| at the outermost point in the middle of a face at least **10 times smaller** than the default's at the same point. Reported: the largest over the whole outermost layer, and α |
+| S2, S3, S4 | as in section 8 |
+| S5 | reported, as in section 8 |
+| W1 | as in section 8: without the new setting no stored value moves by a bit |
+| W2 | not asked: it does not reach the edge; the existing test covers the interior, which is the same |
+| W3, W4 | as in section 8 |
+| H1, H2 | as in section 8 |
+| P1, P2, P3 | as in section 8 |
+| B | as in section 8: 0 values differ |
+
+**The far edge at spacing 1.5 is 45, not 44:** a grid has 4k + 1 points per side, and 61 points give 45. At spacing 1.0, 89 points give 44. "44" in S2 and S4 means the far edge as it can be built.
+**The fluid's metric** in the star runs is this version's usual one. Section 1's numbers were made with the metric from the grid points, so they only tell the size to expect; every comparison is between runs of one version. If that feature is merged later, the star runs are repeated with it and reported.
+
+**How the words are read, fixed now.** Central density over its value at t = 0.
+- S2: the mean over the outputs with 25 ≤ t ≤ 48, less 1.
+- S3, S4, *rise*: the largest value in the window less the first one there; *fall*: the first one less the smallest. Both of the control are held against a third of the rise with `"sommerfeld"` on the same grid.
+- W3: root mean square of the Hamiltonian constraint in r ≤ 2.5. W4: root mean square over the sphere r = 2.5 of the error of Ψ₄, against the same reading of the exact wave on points twice as dense; the largest over the whole run and the largest for 5 ≤ t ≤ 9 must both be within the limit.
+- P3, if it is needed: met if the control is nearer by the factor 1.25, missed if the default is, else "not decided", which is reported as such and not as met.
+
+## 12. Outcome of L for the control, 29 December 2026: met in all four cases
+
+| κ₁ | N | at 10, 50, 75, 100 crossings | end / at 10 | last quarter / third |
+|---|---|---|---|---|
+| 0 | 12 | 0.34, 4.9·10⁻⁶, 4.7·10⁻⁹, 9.6·10⁻¹² | 0.000 | 0.001 |
+| 0 | 16 | 0.50, 3.8·10⁻⁵, 1.0·10⁻⁷, 2.7·10⁻¹⁰ | 0.000 | 0.003 |
+| 0.02 | 12 | 0.17, 1.3·10⁻⁷, 2.1·10⁻¹¹, 4.6·10⁻¹² | 0.000 | 0.000 |
+| 0.02 | 16 | 0.26, 1.1·10⁻⁶, 4.8·10⁻¹⁰, 1.1·10⁻¹¹ | 0.000 | 0.000 |
+
+**The noise dies out,** by a factor of 11 to 34 every 10 crossing times, down to rounding. With the default it stays: 55 and 70 at the end on record. (Expected from section 1: with power 1 a constant offset, S = −vu/r, is left alone in the band, with power 3 it is pulled back.)
+
+**L2, reported,** in 10⁻³ at 24 and 36 points per half side: clean quadrupole wave, violation 2.02 and 1.15 (default 2.16 and 1.24), error of curl Ã after it has left 2.48 and 0.99 (2.62 and 1.05); pulse that violates the constraints 3.03 and 2.19 (4.22 and 3.43). Pulse of the lapse on the sphere: 0.069 (0.068).
+
+
+**S1, W3 and W4 are met too** (numbers in `verification/outer-edge/README.md`), and in emulation cards give the processor's bits (B). S2 to S5, H1, H2 and P wait for their runs. The key is `[boundary] fall_off`, a number from 0 to 10, 1 by default.

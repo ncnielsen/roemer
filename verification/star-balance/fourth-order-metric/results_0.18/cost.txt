@@ -1,0 +1,4 @@
+COST rest-fixed mc     seconds per step: 0.293 0.329, / today 1.000 1.124
+COST rest-fixed wenoz  seconds per step: 0.492 0.516, / today 1.000 1.049
+COST rest       mc     seconds per step: 1.524 1.687, / today 1.000 1.107
+COST rest       wenoz  seconds per step: 2.053 2.192, / today 1.000 1.068

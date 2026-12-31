@@ -1,0 +1,63 @@
+# The known binary on the coarse grid of ../../../orbiting-binary/far-spheres (commit fdc6f49e, coarse.toml), edge at 165, "cubed".
+# Written by ../../make_runs.py.
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 3.75
+points = 89
+levels = 8
+[grid.chains]
+first_level = 4
+points = 49
+[boundary]
+kind = "interior_rate"
+fall_off = 3.0
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+[[initial_data.puncture]]
+bare_mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+bare_mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial = "pre_collapsed"
+eta = 2.0
+[evolution]
+t_end = 300.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 0.9375
+[[observe]]
+kind = "horizon"
+name = "horizon_common"
+body = "common"
+every = 1.875
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 0.9375
+radii = [50.0, 60.0, 70.0]
+l_max = 4
+n_theta = 48
+[[observe]]
+kind = "constraints"
+every = 10.3125
+level = 5
+r_in = 1.5
+r_out = 2.5
+[[observe]]
+kind = "cce_worldtube"
+every = 0.9375
+radius = 70.0
+l_max = 32

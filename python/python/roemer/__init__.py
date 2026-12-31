@@ -153,7 +153,7 @@ def _errors() -> Iterator[None]:
 
 
 def version() -> str:
-    """The software's version, e.g. ``"0.17.1"``."""
+    """The software's version, e.g. ``"0.18.0"``."""
     return _core.version()
 
 

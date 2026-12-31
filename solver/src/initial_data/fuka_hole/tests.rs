@@ -1,5 +1,6 @@
 use super::*;
 use crate::initial_data::lorene::write_points_in;
+use crate::run::runfile::RunFile;
 use crate::run::runner::{run, run_with, RunOptions};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 

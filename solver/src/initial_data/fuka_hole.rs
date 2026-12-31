@@ -38,9 +38,6 @@ use crate::initial_data::fuka::{km_per_unit, version_text};
 use crate::initial_data::lorene::key;
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
-use crate::run::registry::keys::Keys;
-use crate::run::registry::{FillCx, KeySpec, KeyType};
-use crate::run::runfile::RunFile;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::io::Read;
@@ -79,19 +76,7 @@ const MISFIT: f64 = 1e-3;
 /// γ_ij, K_ij (xx, xy, xz, yy, yz, zz), α, β^i.
 pub type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 
-/// The keys of `[initial_data] kind = "fuka_hole"`.
-pub const KEYS: &[KeySpec] = {
-    use KeyType::*;
-    &[
-        KeySpec::new("file", File).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
-        KeySpec::new("horizon_radius", Number).doc("the coordinate radius of FUKA's excision sphere, the apparent horizon").required().above(0.0).unit("L"),
-        KeySpec::new("mass", Number).doc("the Christodoulou mass the file must have").or_computed("not checked").above(0.0).unit("L"),
-        KeySpec::new("dimensionless_spin", Number).doc("the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
-        KeySpec::new("filling_order", Integer).doc("derivatives of the filling inside that are the data's at the horizon").or_whole(FILLING_ORDER).from(2.0).to(7.0),
-    ]
-};
-
-/// The parsed keys.
+/// The parsed keys (read by `run::registry`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct HoleSpec {
     pub file: String,
@@ -101,50 +86,6 @@ pub struct HoleSpec {
     pub filling_order: usize,
     /// Lapse and shift from the data (`[gauge] initial = "from_data"`, the default).
     pub gauge_from_data: bool,
-}
-
-impl HoleSpec {
-    /// From the `[initial_data]` table as the reader keeps it (without `kind`; with `gauge_from_data`).
-    pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        let mut t = t.clone();
-        let gauge_from_data = t.remove("gauge_from_data").and_then(|v| v.as_bool()).unwrap_or(true);
-        let k = Keys::read(&t, "", KEYS)?;
-        Ok(Self { file: k.word("file").into(), horizon_radius: k.num("horizon_radius"), mass: k.opt_num("mass"), spin: k.opt_num("dimensionless_spin"), filling_order: k.int("filling_order"), gauge_from_data })
-    }
-
-    /// The spec of a run file of this kind.
-    pub fn of(rf: &RunFile) -> Option<Self> {
-        match &rf.initial_data {
-            crate::run::runfile::InitialDataSpec::Other { kind, table } if kind == FUKA_HOLE => Self::from_table(table).ok(),
-            _ => None,
-        }
-    }
-
-    /// The points of `rf` for `fuka-export`: the grid's, then the spheres'.
-    pub fn points(&self, rf: &RunFile) -> Result<Vec<[f64; 3]>, String> {
-        self.check_grid(rf, &crate::run::runner::layout(rf)?)?;
-        let mut p = crate::initial_data::lorene::points_of(rf)?;
-        p.extend(shell_points(self.horizon_radius));
-        Ok(p)
-    }
-
-    /// The boxes must be known beforehand and the finest must hold the horizon.
-    fn check_grid(&self, rf: &RunFile, r: &RefinedTree) -> Result<(), String> {
-        if rf.grid.adaptive.is_some() {
-            return Err("[grid.adaptive]: the values are known only at the points of roemer fuka-points, so the boxes must be fixed: leave it out".into());
-        }
-        if rf.grid.periodic {
-            return Err("[boundary] kind = \"periodic\": the hole is alone in space; leave it out".into());
-        }
-        let holds = r.levels.last().into_iter().flatten().any(|b| {
-            let (h, half) = (b.grid.h(), 0.5 * (b.grid.n() - 1) as f64 * b.grid.h());
-            b.origin.iter().all(|o| o.abs() + self.horizon_radius + 4.0 * h <= half)
-        });
-        if !holds {
-            return Err(format!("the finest box does not hold the hole at the origin (horizon radius {}) with 4 cells to spare: FUKA's hole sits at the origin, and the finest box must cover it", self.horizon_radius));
-        }
-        Ok(())
-    }
 }
 
 /// r_h/r on the spheres: Chebyshev points between 1/[`OUTER`] and 1/[`INNER`]; and their place ξ in (−1, 1).
@@ -639,19 +580,17 @@ impl HoleData {
     }
 }
 
-impl crate::run::registry::InitialData for HoleSpec {
-    fn describe(&self) -> String {
-        let gauge = if self.gauge_from_data { "lapse and shift from the data" } else { "standard initial gauge ([gauge] initial, zero shift)" };
-        match HoleData::load(self) {
-            Ok(d) => format!("{}; {gauge}", d.describe()),
-            Err(e) => format!("a black hole from FUKA ({e})"),
-        }
+impl HoleSpec {
+    /// Whether one of `r`'s finest boxes holds the horizon with 4 cells to spare.
+    pub(crate) fn held_by(&self, r: &RefinedTree) -> bool {
+        r.levels.last().into_iter().flatten().any(|b| {
+            let (h, half) = (b.grid.h(), 0.5 * (b.grid.n() - 1) as f64 * b.grid.h());
+            b.origin.iter().all(|o| o.abs() + self.horizon_radius + 4.0 * h <= half)
+        })
     }
-    fn positions(&self) -> Vec<[f64; 3]> {
-        vec![[0.0; 3]]
-    }
-    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> crate::Result<()> {
-        self.check_grid(cx.rf, r)?;
+
+    /// Set every box of `r` from the data; `lapse`: the initial lapse where it is not the data's.
+    pub(crate) fn fill(&self, r: &mut RefinedTree, lapse: InitialLapse) -> crate::Result<()> {
         let data = HoleData::load(self)?;
         for b in r.levels.iter_mut().flatten() {
             let (n, o) = (b.grid.n(), b.origin);
@@ -662,7 +601,7 @@ impl crate::run::registry::InitialData for HoleSpec {
             }
             b.grid.fill_from_adm(|x| {
                 let (g, k, alpha, beta) = data.sample(global(x)).expect("checked above");
-                match (self.gauge_from_data, cx.lapse) {
+                match (self.gauge_from_data, lapse) {
                     (true, _) => (g, k, alpha, beta),
                     (false, InitialLapse::One) => (g, k, 1.0, [0.0; 3]),
                     // ψ⁻² = (det γ)^(−1/6)
@@ -671,9 +610,6 @@ impl crate::run::registry::InitialData for HoleSpec {
             });
         }
         Ok(())
-    }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
     }
 }
 

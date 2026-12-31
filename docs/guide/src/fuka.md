@@ -101,7 +101,7 @@ version from FUKA's headers and writes it into the values.
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 6.0

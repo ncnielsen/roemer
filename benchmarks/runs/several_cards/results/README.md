@@ -69,11 +69,13 @@ C2 for 0.5 M on four cards, a search at every coarse step: 261 s in all, of thes
 
 No value differs from one card's in any of these runs.
 
-- **In one computer, version 0.16:** up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs.
+- **In one computer, version 0.15.0:** up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs.
 - **In one computer, a development version of 0.17:** a binary's boxes, one large grid and a universe with radiation, four steps each on two and on four RTX 4090 cards.
-- **In two computers:** an RTX 4090 in one and an RX 9070 XT in the other, with black holes, also where boxes moved and merged; last with version 0.17.0. When the cable was pulled out by hand, both ended after 10 seconds, and the run
+- **In two computers:** an RTX 4090 in one and an RX 9070 XT in the other, with black holes, also where boxes moved and merged, with versions up to 0.17.0. When the cable was pulled out by hand, both ended after 10 seconds, and the run
   went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption.
-- **In emulation only:** light on several cards. That `roemer assist --again` listens again after the cable was out is tested with a stand-in for the cable.
+- **In two computers, version 0.18.0:** five short runs on the same two cards: a universe with 192³ points, two neutron stars with the metric to fourth order in their cells, a spinning hole with CCZ4 and `kappa3 = 0.5`, and a magnetised star with a table and
+  each of the two neutrino schemes. Every field was the RTX 4090's to the last bit.
+- **In emulation only:** light on several cards or two computers, and boxes of stars that move and merge on two computers. That `roemer assist --again` listens again after the cable was out is tested with a stand-in for the cable.
 
 ## The predicted time against the measured one
 
@@ -83,16 +85,16 @@ Without matter, December 2026. "Longer" means that the step took longer than pre
 |---|---|---|---|
 | 0.17 | one RTX 4090 | boxes of a black-hole binary, apart and merged; single boxes with 97 and 193 points per side | within 2 % in all four cases, with the numbers timed at the start and with the saved ones |
 | 0.17 | one RX 9070 XT | the same | within 5 % |
-| 0.16 | both together, in two computers | a binary's boxes with 62 million points | 4 % longer |
-| 0.16 | the same | single boxes with 193 and 289 points per side | 4 % and 3 % longer |
-| 0.16 | the same | a single box with 97 points per side | 35 % longer (0.088 s a step instead of 0.065) |
-| 0.16 | up to four A100 | boxes of black holes | within 10 % |
-| 0.16 | up to four A100 | a single large box | predicted 23 and 30 % too short |
-| 0.16 | one RTX 4090 | a universe of 192³ and of 256³ points | predicted 5 % too long |
+| 0.15 or 0.16 | both together, in two computers | a binary's boxes with 62 million points | 4 % longer |
+| 0.15 or 0.16 | the same | single boxes with 193 and 289 points per side | 4 % and 3 % longer |
+| 0.15 or 0.16 | the same | a single box with 97 points per side | 35 % longer (0.088 s a step instead of 0.065) |
+| 0.15 or 0.16 | up to four A100 | boxes of black holes | within 10 % |
+| 0.15 or 0.16 | up to four A100 | a single large box | predicted 23 and 30 % too short |
+| 0.15 or 0.16 | one RTX 4090 | a universe of 192³ and of 256³ points | predicted 5 % too long |
 
-The times on two computers are rough: the first computer's processor was busy with other work. The kernels of 0.16 took longer than those of 0.17.
+The times on two computers are rough: the first computer's processor was busy with other work. The kernels of 0.15 and 0.16 took longer than those of 0.17.
 
-**What the second card brought** (version 0.16): with the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step instead of 0.56), and about 1.6 times for one with 289 points and
+**What the second card brought** (23 and 24 December 2026, before version 0.16; each card computes faster now and the cable does not, so expect less): with the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step instead of 0.56), and about 1.6 times for one with 289 points and
 for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one.
 
 **The edges of refined boxes** (version 0.14): for a binary black hole on seven boxes, four of 81³ and three of 97³ points, an RTX 4090 needed 6.4 s for a coarse step, 1.4 s of it for the points near the boxes' faces.

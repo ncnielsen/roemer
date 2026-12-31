@@ -42,7 +42,7 @@ The software is three crates. Most programs need only the core, or `roemer`, whi
 | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `roemer_core::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
-The commands of the program `roemer` are in [a chapter of their own](commands.md).
+<a id="commands"></a>The commands of the program `roemer` are in [a chapter of their own](commands.md).
 
 From Python, the same compiled code runs run files and reads their results: see [Python](python.md).
 
@@ -74,7 +74,7 @@ changes without notice, and only the cargo feature `internals` opens it:
 
 ```toml
 [dependencies]
-roemer-core = { version = "0.17", features = ["internals"] }
+roemer-core = { version = "0.18", features = ["internals"] }
 ```
 
 The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
@@ -93,8 +93,8 @@ let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 ## Parameters of the Einstein evolution
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
-the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2, divide_by_lapse }`, default 0.02,
-0 and false; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation,
+the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2, divide_by_lapse, kappa3 }`, default 0.02, 0,
+false and 1; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation,
 `dissipation_weight` (`DissipationWeight::One`, the default, or `SqrtChi`: its strength times √χ at each point),
 `impose_algebraic_constraints` (off by default: det γ̃ = 1 and tr Ã = 0 after every step), and `ricci_gamma` (Z4c only: `RicciGamma::Evolved`, the default, or `FromMetric`, the published form
 of one term of the Ricci tensor). The lapse is
@@ -113,15 +113,16 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 ```
 
 In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation`, `ricci_gamma` and `[evolution.damping] kappa1`,
-`kappa2`, `divide_by_lapse`.
+`kappa2`, `divide_by_lapse`, `kappa3`.
 
 ## Fluids
 
 Every fluid is set up from one `fluid_options::FluidOptions`: the **equation of state** (`eos::Eos`: the Γ-law
 `eos::GammaLaw`, a piecewise polytrope with a thermal part `eos::Hybrid`, or a table `eos::Tabulated`), the
 **atmosphere's density** ρ_atm and its **treatment** (`fluid3d::Atmosphere`: the reset threshold, the failed
-recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), and the **scheme** at the faces
-(`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter). `FluidOptions::new(eos, rho_atm)`
+recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), the **scheme** at the faces
+(`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter), and on refined grids the **prolongation** and the
+**coupling** of the grid's points and the cells (`fluid_options::Coupling`). `FluidOptions::new(eos, rho_atm)`
 leaves the rest at the library's defaults (MC, HLLE, a failed recovery reset to the atmosphere, the minmod
 prolongation on refined grids; a run file's defaults differ in the last two: `"keep_density"` and `"mc"`), and the
 `with_*` methods change one part. The same options set up the point
@@ -265,7 +266,7 @@ message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
 use roemer_core::Error;
-match roemer_core::run::runfile::parse("format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
+match roemer_core::run::runfile::parse("format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\npoints = \"many\"\n") {
     Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
     Err(e) => eprintln!("{e}"),
     Ok(_) => {}

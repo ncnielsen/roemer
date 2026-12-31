@@ -12,14 +12,14 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # these tests read files of the core crate's tests, which are not beside it when published
-exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs", "tests/horizon_search_start_on_the_card.rs", "tests/join_order_on_the_card.rs"]
+exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs", "tests/horizon_search_start_on_the_card.rs", "tests/join_order_on_the_card.rs", "tests/stationary_trumpet.rs"]
 
 [lib]
 name = "roemer_gpu"
 
 [dependencies]
 rayon = "1"
-roemer-core = { path = "../solver", version = "0.17.1", features = ["internals"] }
+roemer-core = { path = "../solver", version = "0.18.0", features = ["internals"] }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 
@@ -27,6 +27,8 @@ libloading = { version = "0.8", optional = true }
 roemer-gpu = { path = ".", features = ["internals"] }
 # the tables of run files in an extension (examples/stationary_trumpet.rs)
 toml = "0.8"
+# the fields that a run writes (the tests in examples/stationary_trumpet.rs)
+hdf5-pure = "=0.48.0"
 
 [features]
 # as the core crate's: the modules and items that carry no promise

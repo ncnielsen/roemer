@@ -60,7 +60,7 @@ leave a spurious field there, with `outer_boundary = "extrapolate"`, the default
 - **What to look for:** a field in the outermost cells of level 1, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (the coarsest) and a `plane` through the star shows it.
   Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
 - **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
-- **Why `"gradient"` is not the default:** for one star near the edge it is the right choice, but in a neutron-star binary with the edge at 128 solar masses the two edges gave different values inside, and all four criteria, set before the runs, were missed. Which of the two is right is not known.
+- **Why `"gradient"` is not the default:** for one star near the edge it is the right choice, but in a neutron-star binary with the edge at 128 solar masses the two edges gave different values inside, and all four criteria, set before the runs, were missed. Which of the two is right is not known ([the results](https://github.com/ncnielsen/roemer/tree/verify/gradient-edge-0.16/verification/frontier-bns/results/magnetised_star/gradient)).
 - **Open:** a longer run than the binary of this repository (boundary at 1024 solar masses, to t = 9800), or one with more matter at the boundary, has not been examined.
 
 The measurements behind this are in [the record of the magnetised star](https://github.com/ncnielsen/roemer/blob/main/verification/frontier-bns/results/magnetised_star/README.md).
@@ -92,7 +92,7 @@ operation as on the processor (no fused multiply-add), so the output is computat
 curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
 edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
 processor between a download and an upload, as for the hydrodynamics. The card also holds the magnetic
-state, its Runge–Kutta states, the states before and after a step and the points' metric; `roemer check` counts them
+state, its values at the start of a step, what a box keeps of its parent's and the points' metric; `roemer check` counts them
 ([examples](gpu.md#how-much-memory-a-run-needs)).
 
 | Test | What it covers |
@@ -177,7 +177,8 @@ reconstruction) is the mean of its two faces' B̃ over √γ. At a face the norm
 transverse components are reconstructed from the cells. The electric field at an edge along c (with a, b the next
 two axes) is IllinoisGRMHD's eq. 33: the velocities reconstructed across the a-faces and then along them to the
 edge (four states), B̃^b from the b-faces reconstructed along a, B̃^a from the a-faces along b, and the speeds of the
-two neighbouring faces on each side.
+two neighbouring faces on each side. The metric at an edge is the mean of its two points, also with `[fluid] coupling = "fourth_order"`,
+which changes the metric of the cells and the faces ([Neutron stars and matter](fluids.md)).
 
 ## Primitive recovery
 

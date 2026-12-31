@@ -783,7 +783,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
     let mut out = begin::output_with(attrs);
-    crate::analysis::psi4::note_vectors(rf, &mut out);
+    crate::run::observers::note_vectors(rf, &mut out);
     for (table, note) in &notes {
         out.set_attr(table, note);
     }

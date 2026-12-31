@@ -1,7 +1,7 @@
 //! Constraint damping of the Z4 formulations ([`Damping`]) and the time step it allows ([`DampingLoad`]).
 
 /// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`,
-/// `divide_by_lapse`): κ₁ ≥ 0 damps the constraints at the rate of about ακ₁, κ₂ adjusts the Θ equation. BSSN has none
+/// `divide_by_lapse`, `kappa3`): κ₁ ≥ 0 damps the constraints at the rate of about ακ₁, κ₂ adjusts the Θ equation. BSSN has none
 /// (both 0).
 #[derive(Clone, Copy, PartialEq)]
 pub struct Damping {
@@ -11,9 +11,12 @@ pub struct Damping {
     /// coordinate time everywhere, in a hole (α → 0) and where the lapse is large. The right-hand sides write κ₁ for the
     /// product α · κ₁/α and never divide by α. Off by default.
     pub divide_by_lapse: bool,
+    /// CCZ4's κ₃ (Alic et al. 2012, arXiv:1106.2254): how much of Z_i there is in the terms of ∂_t Γ̂ⁱ with the shift's first
+    /// derivatives, 2κ₃ (⅔ γ̃^ij Z_j ∂_k β^k − γ̃^jk Z_j ∂_k βⁱ). 1, the default, is the covariant system. The other formulations do not read it.
+    pub kappa3: f64,
 }
 
-/// `divide_by_lapse` is printed only when it is on.
+/// `divide_by_lapse` is printed only when it is on, `kappa3` only when it is not 1.
 impl std::fmt::Debug for Damping {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut s = f.debug_struct("Damping");
@@ -21,13 +24,16 @@ impl std::fmt::Debug for Damping {
         if self.divide_by_lapse {
             s.field("divide_by_lapse", &true);
         }
+        if self.kappa3 != 1.0 {
+            s.field("kappa3", &self.kappa3);
+        }
         s.finish()
     }
 }
 
 impl Damping {
     /// No damping (κ₁ = κ₂ = 0), as BSSN.
-    pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0, divide_by_lapse: false };
+    pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0, divide_by_lapse: false, kappa3: 1.0 };
 
     /// The fastest rate of the damping terms per unit of coordinate time where the lapse is `alpha`: κ₁ max(2, 2+κ₂) α
     /// (Θ decays with κ₁(2+κ₂)α, Γ̃ⁱ with 2κ₁α), without α with `divide_by_lapse`.
@@ -37,9 +43,9 @@ impl Damping {
 }
 
 impl Default for Damping {
-    /// κ₁ = 0.02, κ₂ = 0.
+    /// κ₁ = 0.02, κ₂ = 0, κ₃ = 1.
     fn default() -> Self {
-        Damping { kappa1: 0.02, kappa2: 0.0, divide_by_lapse: false }
+        Damping { kappa1: 0.02, kappa2: 0.0, divide_by_lapse: false, kappa3: 1.0 }
     }
 }
 
@@ -151,7 +157,7 @@ mod tests {
 
     #[test]
     fn the_warning_speaks_above_its_share_only() {
-        let load = |kappa1: f64, alpha_max: f64, divide_by_lapse: bool| DampingLoad { damping: Damping { kappa1, kappa2: 0.0, divide_by_lapse }, alpha_max, dt: 0.5, limit: DampingLimit::Rk4 };
+        let load = |kappa1: f64, alpha_max: f64, divide_by_lapse: bool| DampingLoad { damping: Damping { kappa1, divide_by_lapse, ..Damping::NONE }, alpha_max, dt: 0.5, limit: DampingLimit::Rk4 };
         assert!(load(2.2, 1.0, false).warning().is_none());
         let near = load(2.3, 1.0, false).warning().unwrap();
         assert!(near.contains("close to where") && near.contains("divide_by_lapse = true"), "{near}");

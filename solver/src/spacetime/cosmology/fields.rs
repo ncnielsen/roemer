@@ -1,4 +1,4 @@
-//! The `fields` observer of a cosmological run: the density contrast, the gravitational waves and the
+//! What the `fields` observer of a cosmological run ([`super::run::fields`]) writes: the density contrast, the gravitational waves and the
 //! gauge quantities on the periodic box or on a plane of it, as XDMF + HDF5 files for visualisations
 //! ([`crate::analysis::fields_output`], whose files, keys and plane it shares).
 //!
@@ -10,32 +10,17 @@
 //! is written. At second order in ζ the induced waves are mixed with the scalar perturbations' gauge-dependent tensor
 //! part; the picture is of this slicing, as Ω_GW of the spectrum is.
 
-use super::run::CosmoSystem;
 use super::{gw, CosmoEvolver, COSMO_FIELDS};
-use crate::analysis::fields_output::{Block, FieldsObserver, FieldsSpec};
-use crate::run::runfile::{ObserveSpec, RunFile};
-use crate::run::{ObserveCx, Observer, SystemView};
+use crate::analysis::fields_output::{Block, FieldsObserver};
 use crate::spacetime::z4c::{sym6, Z_ALPHA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 use rayon::prelude::*;
 use rustfft::num_complex::Complex64;
 use std::f64::consts::PI;
-use std::path::Path;
 
 /// The fields of a cosmological run (one value per point each).
 pub const FIELDS: [&str; 11] = ["delta", "hTT_xx", "hTT_xy", "hTT_xz", "hTT_yy", "hTT_yz", "hTT_zz", "rho", "alpha", "chi", "K"];
 /// What is written without the key `fields`.
 pub const DEFAULT: [&str; 2] = ["delta", "hTT_xy"];
-
-/// The keys of a `fields` observer of a cosmological run.
-pub fn parse(o: &ObserveSpec) -> Result<FieldsSpec, String> {
-    FieldsSpec::parse_with(o, 1, &DEFAULT, &|f| {
-        if FIELDS.contains(&f) {
-            Ok(())
-        } else {
-            Err(format!("fields observer: unknown field '{f}' of a cosmological run (one of {})", FIELDS.join(", ")))
-        }
-    })
-}
 
 /// The components `which` (of xx, xy, xz, yy, yz, zz) of h^TT_ij at every point, with the measures of the slice.
 pub fn tt_strain(ev: &CosmoEvolver, which: &[usize], m: &gw::VolumeMeasures) -> Vec<Vec<f64>> {
@@ -90,73 +75,40 @@ fn tt_component(qh: &[Complex64; 6], kl: [f64; 3], c: usize) -> Complex64 {
     s - 0.5 * p(i, j) * tr
 }
 
-/// The observer of a run: the shared writer, and the sampling of the periodic box.
-pub struct Fields {
-    writer: FieldsObserver,
-    t_end: f64,
-}
-
-impl Fields {
-    pub fn new(o: &ObserveSpec, series: &str, run_name: &str, out_dir: &Path, rf: &RunFile) -> Result<Self, String> {
-        // the default plane passes through the box's centre point, (n/2)Δx on each axis (as the bump's centre)
-        let centre = (rf.grid.points / 2) as f64 * rf.grid.spacing;
-        Ok(Self { writer: FieldsObserver::with_spec(parse(o)?, series, run_name, out_dir, [centre; 3]), t_end: rf.evolution.t_end })
-    }
-
-    pub fn declare(&self, out: &mut crate::run::output::RunOutput) {
-        self.writer.declare(out);
-    }
-
-    fn block(&self, ev: &CosmoEvolver) -> Result<Block, String> {
-        let spec = &self.writer.spec;
-        let (g, n) = (&ev.grid, ev.grid.dims()[0]);
-        let cut = self.writer.cut([n; 3], |_, at| at / g.h(), true).expect("a periodic box has an image of every plane");
-        let m = gw::volume_measures(ev);
-        let prims = spec.fields.iter().any(|f| f == "rho" || f == "delta").then(|| ev.primitives());
-        let tt: Vec<usize> = spec.fields.iter().filter_map(|f| component(f)).collect();
-        let strain = if tt.is_empty() { Vec::new() } else { tt_strain(ev, &tt, &m) };
-        let d = g.raw();
-        let data = spec
-            .fields
-            .iter()
-            .map(|f| {
-                let value = |p: usize| {
-                    let u = &d[p * COSMO_FIELDS..(p + 1) * COSMO_FIELDS];
-                    match f.as_str() {
-                        "delta" => prims.as_ref().expect("computed above")[p][0] / m.rho_v - 1.0,
-                        "rho" => prims.as_ref().expect("computed above")[p][0],
-                        "alpha" => u[Z_ALPHA],
-                        "chi" => u[Z_CHI],
-                        "K" => u[Z_KHAT] + 2.0 * u[Z_THETA],
-                        _ => strain[tt.iter().position(|&c| Some(c) == component(f)).expect("a component of the wave")][p],
-                    }
-                };
-                (f.clone(), cut.points().map(|[ix, iy, iz]| value((ix * n + iy) * n + iz)).collect())
-            })
-            .collect();
-        Ok(Block { level: 0, index: 0, x0: cut.first().map(|i| g.coord(i)), dx: g.h() * spec.stride as f64, dims: cut.dims(), data })
-    }
+/// The fields that `writer` was asked for, on the periodic box or its plane.
+pub(crate) fn block(writer: &FieldsObserver, ev: &CosmoEvolver) -> Result<Block, String> {
+    let spec = &writer.spec;
+    let (g, n) = (&ev.grid, ev.grid.dims()[0]);
+    let cut = writer.cut([n; 3], |_, at| at / g.h(), true).expect("a periodic box has an image of every plane");
+    let m = gw::volume_measures(ev);
+    let prims = spec.fields.iter().any(|f| f == "rho" || f == "delta").then(|| ev.primitives());
+    let tt: Vec<usize> = spec.fields.iter().filter_map(|f| component(f)).collect();
+    let strain = if tt.is_empty() { Vec::new() } else { tt_strain(ev, &tt, &m) };
+    let d = g.raw();
+    let data = spec
+        .fields
+        .iter()
+        .map(|f| {
+            let value = |p: usize| {
+                let u = &d[p * COSMO_FIELDS..(p + 1) * COSMO_FIELDS];
+                match f.as_str() {
+                    "delta" => prims.as_ref().expect("computed above")[p][0] / m.rho_v - 1.0,
+                    "rho" => prims.as_ref().expect("computed above")[p][0],
+                    "alpha" => u[Z_ALPHA],
+                    "chi" => u[Z_CHI],
+                    "K" => u[Z_KHAT] + 2.0 * u[Z_THETA],
+                    _ => strain[tt.iter().position(|&c| Some(c) == component(f)).expect("a component of the wave")][p],
+                }
+            };
+            (f.clone(), cut.points().map(|[ix, iy, iz]| value((ix * n + iy) * n + iz)).collect())
+        })
+        .collect();
+    Ok(Block { level: 0, index: 0, x0: cut.first().map(|i| g.coord(i)), dx: g.h() * spec.stride as f64, dims: cut.dims(), data })
 }
 
 /// The component of h^TT a field name stands for.
 fn component(f: &str) -> Option<usize> {
     f.strip_prefix("hTT_").and_then(|c| ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| *s == c))
-}
-
-impl Observer for Fields {
-    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-        let sys: &CosmoSystem = match cx.view {
-            SystemView::Cosmology(c) => c,
-            _ => return Err("observes cosmological runs only".into()),
-        };
-        let block = self.block(&sys.ev)?;
-        self.writer.write(cx.out, cx.t, &[block])?;
-        Ok(None)
-    }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
-        let t_end = self.t_end;
-        super::run::at_step_or_end(self, t_end, next, every, cx).map_err(Into::into)
-    }
 }
 
 #[cfg(test)]

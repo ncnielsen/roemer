@@ -26,7 +26,7 @@ Run files use the classical scheme; the low-storage one is there in the library.
 
 ## How much memory a run needs
 
-These are the numbers that `roemer check` of version 0.17.0 prints for a run on one card (its line "memory of the card"). For stars the driver takes about 0.4 GB more.
+These are the numbers that `roemer check` of version 0.18.0 prints for a run on one card (its line "memory of the card"). For stars the driver takes about 0.4 GB more.
 When the boxes around two bodies meet, they become one box that covers both, so a run can start on a card and not fit it later. **Where the last column has a number, choose the card by it.** It is an upper limit, for boxes that meet on a diagonal.
 
 | Run | Points at the start | Memory at the start | Once the boxes have merged, at most |
@@ -36,14 +36,14 @@ When the boxes around two bodies meet, they become one box that covers both, so 
 | the same with 321³ | 33.1 million | 23.66 GB | – |
 | **Two black holes** on seven levels, boxes of 81³ and 45³ (`verification/orbiting-binary/runs/binary_r1.toml`) | 2.7 million | 2.44 GB | 5.12 GB |
 | the same on a finer grid, 121³ and 69³ (`binary_r1f.toml`) | 9.1 million | 8.25 GB | 18.32 GB |
-| **Two stars**: a grid of 129³ and, on three finer levels, a box of 57³ around each star | 3.3 million | 7.66 GB | 17.95 GB |
-| the same with boxes of 121³ | 12.8 million | 19.89 GB | 135.05 GB |
-| … with the spacetime fixed | 12.8 million | 10.97 GB | 77.58 GB |
-| … with a magnetic field | 12.8 million | 22.74 GB | 156.32 GB |
-| … with a table as equation of state | 12.8 million | 21.24 GB | 142.29 GB |
-| … with a table and M1 neutrinos | 12.8 million | 34.38 GB | 237.66 GB |
-| **Two magnetised neutron stars** with a table and M1 neutrinos (`verification/frontier-bns/runs/bns_apr_0000_coarse.toml`) | 3.5 million | 12.50 GB | 29.00 GB |
-| the same without neutrinos | 3.5 million | 8.11 GB | 18.72 GB |
+| **Two stars**: a grid of 129³ and, on three finer levels, a box of 57³ around each star | 3.3 million | 4.74 GB | 11.13 GB |
+| the same with boxes of 121³ | 12.8 million | 12.14 GB | 88.90 GB |
+| … with the spacetime fixed | 12.8 million | 7.98 GB | 58.10 GB |
+| … with a magnetic field | 12.8 million | 14.43 GB | 106.64 GB |
+| … with a table as equation of state | 12.8 million | 12.88 GB | 92.24 GB |
+| … with a table and M1 neutrinos | 12.8 million | 17.31 GB | 132.15 GB |
+| **Two magnetised neutron stars** with a table and M1 neutrinos (`verification/frontier-bns/runs/bns_apr_0000_coarse.toml`) | 3.5 million | 7.05 GB | 21.30 GB |
+| the same without neutrinos | 3.5 million | 5.24 GB | 14.93 GB |
 | **A universe** of 256³ points | 16.8 million | 15.68 GB | – |
 | the same with 512³ | 134.2 million | 121.20 GB | – |
 
@@ -86,9 +86,9 @@ ram_expansion = true
 ```
 
 It does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
-set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the states before and
-after its step that its children read for their ghost cells, its flux registers and the cells' metric of its spacetime,
-for the whole run, although it needs them only while it and its children step. With the key these come from one pool
+set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the part of its
+parent's states before and after the parent's step that its ghost cells read, the sums of the fluxes at its faces and the cells' metric of its spacetime,
+for the whole run, although it needs them only while it, its parent and its children step. With the key these come from one pool
 shared by all boxes, so they exist once per level instead of once per box: that helps where a level has several boxes,
 for example one around each star.
 
@@ -98,8 +98,7 @@ boxes stay on the card, then the next coarser, and so on while the estimate fits
 less 1 GB); the coarse boxes, which step rarely, live in pinned host memory. Each time one of them is needed, it's
 copied onto the card:
 
-- for its own step, with its parent's states for its boundary points and ghost cells;
-- for each step of its children, which read its states before and after its step;
+- for its own step, with what it keeps of its parent for its boundary points and ghost cells, and with what its children keep of it, which this step writes;
 - for the restriction of each child into it, and the refluxing;
 - for its primitives at the end of its step.
 
@@ -112,13 +111,12 @@ run's identity, so you can resume a run with or without it.
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
-on the GPU about 12.90 GB of its memory at the start (12.16 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 28.97 GB after the stars' finest boxes merge into one of 169³ (about 29.40 GB at the merger itself, while
+on the GPU about 7.45 GB of its memory at the start (6.72 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 21.27 GB after the stars' finest boxes merge into one of 169³ (about 21.70 GB at the merger itself, while
 the old boxes still exist); 0.56 GB more with the failure ring kept once a horizon exists (...); at the start with
-RAM expansion: every box on the card, the work arrays pooled: about 11.84 GB of a budget of 24.04 GB (without RAM
-expansion 12.16 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
-about 23.79 GB of a budget of 24.04 GB (without RAM expansion 28.24 GB), pinned host memory 14.80 GB, streaming about
-1332.2 GB to the card and 1587.4 GB back per coarse step (...)
+RAM expansion: every box on the card, the work arrays pooled: about 6.55 GB of a budget of 24.04 GB (without RAM
+expansion 6.72 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work arrays pooled:
+about 20.54 GB of a budget of 24.04 GB (without RAM expansion 20.54 GB), nothing streamed (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -140,10 +138,10 @@ diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
-| 24 GB (an RTX 4090 alone) and 20 GB | nothing | 0 | 0 |
-| 18 GB | levels 1–4 | 26.5 GB, 16.8 GB | 1.7 s, 3.6 s |
-| 16 GB | levels 1–6 | 112.9 GB, 71.4 GB | 7.4 s, 15 s |
-| 14.3 GB | levels 1–8 (every box) | 1005 GB, 1036 GB | 82 s, 170 s |
+| 24 GB (an RTX 4090 alone) down to 14 GB | nothing | 0 | 0 |
+| 12 GB | levels 1–3 | 4.3 GB, 3.8 GB | 0.3 s, 0.7 s |
+| 11 GB | levels 1–7 | 210 GB, 184 GB | 16 s, 33 s |
+| 10 GB | levels 1–8 (every box) | 642 GB, 523 GB | 47 s, 97 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
 the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which
@@ -170,7 +168,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 ```
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
-runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
+runs with black holes and Maxwell fields, with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu) (or on one level with a magnetic field or a table), and in [cosmological runs](cosmology.md). Boson and Proca stars use the cards of one computer. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
 first card, and a file that asks for more is refused.
 
 For two computers, start the helper on the second one first:
@@ -215,7 +213,8 @@ Everything is timed several times, and the smallest time counts, because other p
 takes more than 1.25 times the smallest, other work is probably using the card, and the log warns. For an RTX 4090 the program then uses its saved numbers
 (for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
 
-Stars of fluid take only each card's share from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card.
+Stars of fluid take only the cards' speeds and memory from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card. If the cards differ, a box is cut across x into one slab per card, thicker for a faster one,
+where that leaves the busiest card at least 10 % less to do; if a faster card has too little memory for its larger share, it gets no more than the others.
 For every other run the program chooses the cuts and each card's share from them. It leaves a level whole on one card where sending would cost more than sharing saves, and
 gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops with an error that says what is
 needed and what is free ([when](#is-there-enough-memory)). The measurements change how long a run takes, never a value in it.
@@ -244,7 +243,7 @@ are the same to the last bit. The 13.85 GB are calculated and hold for the boxes
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
-holds the whole grid, the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+holds the whole grid (in a cosmological run the spectra and averages take more on top), the second only the buffers of the cable (under 0.5 GB for black holes; for a cosmological run they grow with the box's faces, to about 1 GB at 512³ points; for stars the table of the equation of state is added). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
 is free there.
 
 The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.

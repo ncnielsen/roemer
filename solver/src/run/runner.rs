@@ -204,7 +204,7 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     // (a periodic box is one level; the cosmological system lays out its own grid)
     match g.periodic {
         true => r.levels[0][0].grid.set_centred(),
-        false => r.levels[0][0].grid.set_radpower(rf.evolution.outer_edge.radpower()),
+        false => r.levels[0][0].grid.set_radpower(rf.evolution.radpower()),
     }
     Ok(r)
 }
@@ -386,7 +386,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
                     (s - s.round()).abs() < 1e-6
                 });
                 if on_point {
-                    return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p));
+                    return Err(format!("puncture {} at {:?} lies on a grid point of level {}: move it by half a cell", i + 1, p, l + 1));
                 }
             }
         }
@@ -680,6 +680,7 @@ fn fluid_physics(rf: &RunFile) -> crate::run::residency::FluidPhysics {
         table: table_spec(rf).is_some(),
         leakage: scheme == Some("leakage"),
         m1: scheme == Some("m1"),
+        fourth: rf.evolution.coupling == crate::hydro::fluid_cells::Coupling::FourthOrder,
     }
 }
 
@@ -912,6 +913,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if rf.evolution.outer_edge == crate::spacetime::z4c_grid::OuterEdge::Sommerfeld {
         s += "; the Sommerfeld condition alone at the outer edge ([boundary] kind = \"sommerfeld\")";
+    }
+    if rf.evolution.outer_edge_fall_off != 1.0 {
+        s += &format!("; the interior's rate at the outer edge falls off with the power {} ([boundary] fall_off)", rf.evolution.outer_edge_fall_off);
     }
     if rf.evolution.join_order != Default::default() {
         s += &format!("; finer boxes filled from their parents with {} points per axis (join_order = {})", rf.evolution.join_order.points(), rf.evolution.join_order.points());
@@ -1261,11 +1265,6 @@ pub trait RefinedFluidStepper {
 }
 
 
-/// Whether `rf` runs on a tree of vacuum boxes (or with matter fields on them): neither a universe nor a star.
-fn vacuum_tree_run(rf: &RunFile) -> bool {
-    !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
-}
-
 /// The files that `rf` names are on this computer; else every one that is not, with its key.
 fn inputs_are_here(rf: &RunFile) -> Result<(), String> {
     let absent = rf.inputs.iter().filter(|f| !Path::new(&f.path).exists()).map(|f| format!("{} = {}: there is no such file", f.key, f.path)).collect();
@@ -1332,17 +1331,23 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
-    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
+    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::known_limits::warnings(rf)).chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));
-        if vacuum_tree_run(rf) {
-            own = opts.gpu()?.for_run(rf, note)?;
-        }
+        own = opts.gpu()?.for_run(rf, note)?;
         if let Some(b) = own.as_deref().or(opts.backend.as_deref()) {
             b.room_for(rf, opts.pieces(), note)?;
         }
     }
+    let with_own;
+    let opts = match own {
+        Some(b) => {
+            with_own = opts.clone().backend(b);
+            &with_own
+        }
+        None => opts,
+    };
     for w in notes_before(rf) {
         log(&format!("{name}: {w}"));
     }
@@ -1356,9 +1361,6 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
-    }
-    if let Some(own) = own {
-        return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }

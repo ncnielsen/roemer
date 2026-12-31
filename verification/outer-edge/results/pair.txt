@@ -1,0 +1,6 @@
+energy at infinity in l = 2 to 4, rate: 0.03425
+met      P1 sommerfeld: ran to the end
+met      P2 sommerfeld: mismatch without a shift r = 50: 7.8e-09, r = 60: 9.3e-09, r = 70: 1.2e-08 (allowed 1e-4); energy 0.03424, -0.02 % (allowed 1 %)
+met      P1 cubed: ran to the end
+met      P2 cubed: mismatch without a shift r = 50: 9.9e-10, r = 60: 1.5e-09, r = 70: 2.3e-09 (allowed 1e-4); energy 0.03425, -0.00 % (allowed 1 %)
+cubed: all met

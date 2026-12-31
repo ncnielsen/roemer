@@ -6,6 +6,64 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] — 2027-01-01
+
+**Neutron stars and cosmology on two computers.** A run with stars or of an expanding universe can spread over the graphics cards of two computers, with the values of one card. RTX 50 cards compute stars correctly again.
+Three new options make spinning black holes with CCZ4, the outer edge and the gravity inside stars more accurate. Run files and checkpoints of 0.17 still work, and no default changes.
+
+### Added
+- **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's: a universe of 192³ points ran on two real computers with NVIDIA and AMD cards, the rest is tested in emulation. `roemer check` prints the blocks and the memory
+  of both. The guide: [Cosmology](docs/guide/src/cosmology.md), "Two computers".
+- **Neutron stars on two computers**, with a magnetic field, a table of the equation of state and neutrinos, and with boxes that move and merge. `[device] computers` works for every run with stars that `gpus` takes. The second computer needs neither the run file nor the table.
+  No value differs from one card's: two stars, and a star with a magnetic field, a table and each neutrino scheme, ran on two real computers with NVIDIA and AMD cards; boxes that move and merge are tested in emulation. The guide: [Fluids](docs/guide/src/fluids.md), "Several cards".
+- **The metric in the fluid's cells to fourth order**, for stars on refined levels: `[fluid] coupling = "fourth_order"`. The metric of cells and faces, and the stress-energy given back to the grid's points, come by cubics and not by means of the nearest neighbours. It is off unless a run file asks for it,
+  and every other run keeps its values to the last bit. Processor, one card, several cards and two computers give the same values; tested in emulation. What it gains and where it is worse: the guide, [Fluids](docs/guide/src/fluids.md), "Refined grids". In Rust: `FluidOptions::with_coupling`.
+- **The outer edge has a second number to choose: `[boundary] fall_off`.** With `kind = "interior_rate"` the interior's rate of change is taken times (r_inside/r) to this power at the edge. The default is 1, as it was, and changes no value of any run.
+  With 3 the edge no longer pushes a field at rest that falls off as 1/r², as the ones around a star and a hole do: for a star with its edge at 21 to 22 the false rate of χ at the edge is 13 to 15 times smaller. It works on the processor and on cards, for everything that has this edge.
+  In the tests of 0.18 a hole at rest with a near edge had errors at its horizon 17 to 213 times smaller than with the default, and an orbiting pair kept its waves; a star missed one criterion, so it is off unless a run file asks for it ([results](verification/outer-edge/README.md)).
+  Two free-metric conditions were tried first in a linear model and dropped, because noise kept growing with them ([numbers](context_ai_assisted_development/08_documentation/spec_outer_edge_0.18.md), section 10).
+- **CCZ4's third constant, `[evolution.damping] kappa3`.** 1 is the default and what every CCZ4 run had until now; no value of any run changes. With a black hole use 0.5: with 1 our test hole of spin 0.84 loses 3.4 % of its mass within 101M, with 0.5 at most 0.02 %, as in the Einstein Toolkit, and at most 0.07 % within 399M. `roemer check` warns of a black hole with 1. In Rust it is a new field, `Damping::kappa3`. **Breaking:** a `Damping` written out field by field needs it.
+- **Five more warnings of limits that our own runs have shown,** from `roemer check` and in the log at the start of a run: a black hole at rest away from the middle of the grid, when light reaches the outer edge during the run; an atmosphere whose `threshold` × `rho_atm` is so
+  dense that a star loses more than 1 % of its rest mass; neutrino leakage with a finest spacing of 0.15 or more; a universe with strong density waves on a grid too coarse for their gravitational waves; and `[boundary] kind = "sommerfeld"` for a black hole at rest in the generalized harmonic
+  formulation. Each says the number that was measured and what to do. Nothing is refused, and no value changes. Which other known limits a run file shows, and which it cannot, is in [a list](context_ai_assisted_development/08_documentation/check_warnings_0.18.md).
+
+### Changed
+- **NVIDIA cards: a clear message when NVRTC, the compiler library, is newer than the driver.** The driver refuses its programs then; the message says so and names what to change.
+- `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name. They also refuse each other if the kernels of the run would differ.
+- **Stars on refinement levels need less memory on one card.** A box keeps only the part of its parent's states that its edge reads, not the whole of them, and sums the fluxes only at the faces where two levels meet, and a Runge–Kutta stage needs one copy of the state less. `roemer check` tells the new need. The values stay the same, and so do the checkpoints: a run can go on from one written before.
+  The state that a moving box may read at its new place waits in the computer's main memory, 176 bytes for each point of a box that has finer boxes in it.
+- Stars on cards of different speeds: a faster card gets a larger part of each box, where that leaves the busiest card at least 10 % less to do. The values stay the same.
+
+### Breaking
+- **The oldest Rust is 1.89**, not 1.88: `hdf5-pure` 0.48, a library that reads and writes HDF5, needs it. Version 0.17.1 promises 1.88 but cannot be built with it. *What to do:* `rustup update`.
+- **`FluidOptions` has a new field, `coupling`.** *What to do:* nothing if you make it with `FluidOptions::new` and the `with_*` functions; a literal needs `coupling: Coupling::Mean`.
+- **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
+  - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.
+  - `initial_data::lorene::points_of` is `run::import_points::points_of`.
+  - `hydro::tracers::observers` is gone; `TracerObserver::new` makes one observer.
+  - `spacetime::cosmology::fields::{parse, Fields}` are in `spacetime::cosmology::run::fields`, and those of `spacetime::sgb::fields` in `spacetime::sgb::run::fields`.
+
+### Fixed
+- **RTX 50 cards (Blackwell) computed some matter wrongly.** Stars with a magnetic field, with neutrinos or with the flux method HLLC got wrong values, and in 0.17.1 these stars are affected too. Black holes and waves without matter were not affected
+  in our tests, and neither was any older card. The versions 12.8, 12.9 and 13.0 of NVRTC, NVIDIA's run-time compiler, translate part of our code wrongly for these cards; the same code gives the right values on a processor and on every other card.
+  These cards now get the program of an RTX 40 card, which their driver translates, and 368 of 373 card tests pass on an RTX 5080. The other five are regression tests, and they differ there because their stored values were made with another version of
+  the system's mathematics library. *What to do:* repeat any run with matter that an earlier version made on an RTX 50 card. Other cards get the same program as before.
+- **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
+  Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
+- **Messages:** `roemer --help` gives each command a line of its own, `roemer check --help` and the like only the one asked for, and the message about a puncture on a grid point counts the levels from 1, as everything else does.
+
+### Tests
+- Nine tests that compare a graphics card with the processor allowed small differences; they now ask for none, bit by bit. Two of them, of the linearised system's image and its waves, keep their limits on a real card
+  for one step that uses the library's `pow`, and ask for no difference in all that follows from it.
+- **Two long tests of an expanding universe did not fit the program any more,** and nobody had seen it, because the regular suite leaves them out. One had not read its run file since format 4. The other still expected an error of 10 to 35 % in the peak of the gravitational waves on a coarse grid;
+  since the correction of the fluid's fluxes in 0.11 it is 4.4 %. Both are corrected and pass; no result of the program changes.
+- **Passed comparisons with papers that had no test have one:** the boson stars of Macedo et al. 2013 and Palenzuela et al. 2017; the magnetised infall of Mösta et al. 2014; the growth of a Proca field of Dolan
+  2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
+- **One release test misses its criterion, as in 0.17.0 and 0.17.1:** `cost_of_matter`, a measurement of speed on one RTX 4090, predicts the time of a star with M1 neutrinos 15.2 % too low, where 15 % is allowed. No run uses the number.
+- **What ran on a real card with this version:** on RTX 4090s, at git 15706b12: the GPU suite (337 tests), the regression tests (23), whole run files on both devices (7), the card tests of the options and of what is new (56), and the release integration test (48 quantities, all within tolerance). On an RX 9070 XT 476 tests of a version shortly before (e7c50726) passed and 22 did not finish or run; a rented A100 and V100 passed all 286 GPU tests of the version before the last change (281681df).
+- The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
+  about an hour longer.
+
 ## [0.17.1] — 2026-12-29
 
 **Named worldtubes, and clearer warnings.** `roemer cce`, which carries a run's gravitational waves out to infinity, finds every worldtube of a run, also those with names of their own.

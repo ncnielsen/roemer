@@ -113,14 +113,6 @@ impl std::fmt::Display for Psi4Vectors {
     }
 }
 
-/// Name the vectors in the output of a run that records Ψ₄.
-pub(crate) fn note_vectors(rf: &crate::run::runfile::RunFile, out: &mut crate::run::output::RunOutput) {
-    let field = |v: &toml::Value| v.as_str().is_some_and(|s| s.contains("psi4"));
-    if rf.observe.iter().any(|o| matches!(o.kind.as_str(), "waves" | "psi4") || o.keys.get("fields").and_then(|v| v.as_array()).is_some_and(|a| a.iter().any(field))) {
-        out.set_attr(PSI4_VECTORS, &Psi4Vectors::Orthonormal.to_string());
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Modes and radiated energy and angular momentum
 // ---------------------------------------------------------------------------

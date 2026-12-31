@@ -34,7 +34,12 @@ coordinate time, summed over the composite grid, and the mean energy L/N (MeV); 
 together. L is the energy lost as Eulerian observers measure it, so ∫ L dt is exactly what τ loses (a budget
 test checks it); the redshift to infinity is not applied.
 
-**The spacing decides the luminosity.** The light of a hot star comes from a thin layer, and the leakage's luminosities come near their limit only with cells [far smaller than a star's grid usually has](known-limitations.md#leakage-spacing). The run gives no warning.
+**The spacing decides the luminosity.** The light of a hot star comes from a thin layer, and the leakage's luminosities come near their limit only with cells [far smaller than a star's grid usually has](known-limitations.md#leakage-spacing). `roemer check` warns of a finest spacing of 0.15 M_sun or more.
+
+**A leakage is an estimate, also on a fine grid.** Beside a transport calculation on eight stars, at zero spacing, the luminosities are
+typically off by a factor of 3 to 5, mostly too bright in ν_e and ν̄_e, and by more where only the outer layers are hot. With Ruffert et
+al.'s diffusion time the factor is 2 to 3, but on cells of 0.075 to 0.3 M_sun neither formula is clearly the better one
+([the comparison](https://github.com/ncnielsen/roemer/tree/main/verification/neutrino-leakage-formula)). Use [M1](#the-m1-transport) where the luminosities matter.
 
 ## Not yet (leakage)
 
@@ -208,7 +213,9 @@ there are not physical; use a table that reaches lower Y_e.
 - The non-linear solve is Newton's method with R22's Jacobian rather than the GSL's Powell hybrid method.
 - The heavy-lepton species are one evolved species for all four.
 - Where the matter's Y_e would leave the table, only the ν_e and ν̄_e number changes are limited (see Time
-  stepping).
+  stepping). One common factor for all of
+  a cell's changes would switch the cell's opacities off at the table's edge of Y_e, and the radiation would stream freely through
+  opaque matter.
 - Luminosities are not redshifted to infinity; the flux through a sphere is taken from the cell containing each
   quadrature node (no interpolation). With the default of 16 rings this is good to about 0.4 % on a smooth flux and to
   about 2 % on one with short waves of 10 %; with `n_theta = 48` to about 0.1 %.

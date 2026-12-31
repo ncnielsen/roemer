@@ -28,7 +28,7 @@ the run's time to `resumed_by`.
 
 Once a run has completed, running the same command again skips it (its output says
 `completed`, with the same values and input files); `roemer run --rerun` computes it again. The line names the version that computed it, if that is another one. A completed output with
-other values or input files, or one that cannot be read, is replaced, and `roemer run` says so. A completed output that does not say its values (0.16 and older) is not replaced without `--rerun`.
+other values or input files, or one that cannot be read, is replaced, and `roemer run` says so. A completed output that does not say its values is not replaced without `--rerun`.
 
 ## Continuing a completed run
 
@@ -66,8 +66,8 @@ formulation and scalar–Gauss–Bonnet gravity (these two with an unchanged tim
 processor and the GPU alike.
 
 - **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `join_order`, `courant` and `t_end`, `[boundary]` and `[device]`; the
-  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
-  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
+  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity`, `prolongation`, `coupling` and `excision_lapse`, and the whole
+  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `kappa3`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.
 - **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`

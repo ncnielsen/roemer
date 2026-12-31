@@ -652,3 +652,149 @@ The program (one card, alone on it):
 `cargo test --release -p numerical-relativity-gpu --lib star::tests::cost::cost_of_matter -- --ignored --nocapture --test-threads 1`
 
 It prints every timing, a line `RESULT` with r for each set, and the marks missed; if one is missed it ends as failed, and the numbers stand.
+
+## 18. A1 of 0.18: cosmology on two computers; design and criteria, fixed before the code (28 December)
+
+**Scope.** A cosmological run (radiation fluid, cosmological lapse, one periodic box) whose blocks lie on the cards of two computers, as those of black holes can (`plan_multi_gpu.md`, 4k). The periodic vacuum grid comes along in the library, not in run files. Not here: stars (A2), the FLRW exterior (processor only, as before), speed on real cards.
+
+**Design.**
+- **One mechanism.** `BlockedPeriodic` takes the link that `BlockedTree` takes: the same greeting, invitation, measuring, orders, tags, slices and signs of life. `Mail` already sends over the cable what goes to a card that is not here, so halos need nothing new. What both kinds of blocks do with the other computer (give an order, say why it failed, end) becomes one trait, with one loop on the second computer that obeys; the functions that only trees had go out.
+- **The invitation** names the kernels: those of trees, or those of a periodic box. For the latter it also says whether the cosmological lapse acts and whether the shift is 0, because the second computer times its cards with that. The greeting's hash covers the kernels of the periodic box too.
+- **The plan** travels as that of a tree does (`Order::Build` with one level of one box, its cuts and cards); each computer derives the periodic halos and pieces from it. The initial state is cut by the first computer and sent block by block.
+- **A step** is one new order: Δτ, the equations' numbers, and for each of the four stages the three coefficients of the lapse and the floor of χ. The first computer works these out and sends them as the kernels take them, so that two mathematics libraries cannot round them differently.
+- **The state** comes back with the order that fetches a tree's box (`Order::Give`). Averages, spectrum, output and checkpoints stay on the first computer, so a checkpoint goes on anywhere.
+- **The wire format becomes version 3** (invitation, new order), so an older build is refused by name.
+- **Before the initial data** the other computer is called, as for black holes, and the memory of all cards and of both processors is compared with what is free. The second needs the cable's buffers only.
+- **`roemer check`** plans the box for the cards of both and prints the memory of the cards and of the processors.
+- **Bytes** [model]: a box of n points cut once has two interfaces, since it is periodic. Each side sends 2 × 3 × (n + 6)² points of 26 values at each of four stages: 512³ gives 334.9 MB each way and stage. Over a cable of 0.3 GB/s that is 1.1 s a stage.
+- **Cuts** are still chosen by the model without the copies across the box's faces. It therefore takes the cable for half as dear as it is. This touches time, never a value.
+
+**Criteria.** "Identical" = 0 values differ in any bit from one card, after every step. Two processes on 127.0.0.1, emulated cards that run as late as their events allow unless a random order is named.
+
+| Criterion | Test |
+|---|---|
+| U2-a | universes (BSSN without, Z4c with dissipation) and a periodic vacuum grid (CCZ4): identical with 1 + 1, 2 + 1 and 1 + 2 cards, and both computers have blocks; a part in the suite, the whole matrix of C1-a (2 to 4 cards, one or two of them on the second computer) as an ignored test |
+| U2-b, must fail | (1) one halo message of a universe's step left out, one sent twice, one bit flipped in its values and one in its header: an error, no result, and neither side is left waiting; (2) the wait for the upload left out, and the wait for the packing left out: values change |
+| U2-c | the golden case `cosmology` on two processes: the digests recorded already; both have blocks; the second ends without an error |
+| U2-d | the same run stopped and resumed on 1, 2, 1 computers, and on 2, the processor, 2: the recorded digests |
+| U2-e | bytes on the wire in a step of a box cut once, each way, equal to the byte: 4 × (2 × 3 × (n + 6)² × 26 × 8 + 32 per slice), and one order from the first. At two sizes, one with more than one slice in a message |
+| U2-f | bytes held on the card of each computer equal the estimate of `roemer check` exactly, as C1-e found for one computer |
+| U2-g | the second's processor memory (peak resident size without its emulated card's share): under 0.5 GB, and at most 10 % more for 128³ points than for 96³ |
+| U2-h | black holes on two computers as before: the short tests of `multi::pair` and `multi::link` and the golden cases of `golden_computers` pass; a vacuum step sends the bytes recorded in 4k (2 300 096 at 33³, 19 872 064 at 97³, an order of 112) |
+| U2-i | refused by name, before anything is computed: stars of fluid and a periodic vacuum run file with `computers`; a build of another wire version; a build whose kernels of the periodic box alone differ |
+| U2-j | too little memory on the cards of either computer, or for the second's processor, ends a cosmological run before its initial data, and both sides say why; `roemer check` accepts the file and prints blocks, memory of the cards and of the processors |
+| U2-k | the second computer killed within a stage: the first ends with an error that names the other, and the last checkpoint goes on on one card to the recorded digest |
+| Time | the new tests of the suite under 3 minutes with 2 test threads |
+
+**Left for real computers:** an NVIDIA and an AMD card in one universe (rounding of the fluid's kernels on both), the speed of a step against the prediction, 512³ on two computers, the cable pulled out.
+
+**As built.** `gpu/src/multi/pair.rs` has the trait `Shared` (`BlockedTree` and `BlockedPeriodic`), one invitation, one `join` and one loop `obey` for both; `periodic.rs` keeps only its own cards' blocks and works through the link of its `Mail`. The step of a universe is `Order::StepOfUniverse`. The wire format is version 3. `run_with` calls the other computer for every run that is not of stars.
+
+**Results (28 and 29 December, a laptop, emulated cards only)**
+
+| Criterion | Found |
+|---|---|
+| U2-a | the part in the suite: met, 0 values differ in eight comparisons with 1 + 1, 2 + 1 and 1 + 2 cards. **The whole matrix has not run** |
+| U2-b | met. A message lost, sent twice, or with one bit flipped in its values or its header, in either direction: both sides end with an error after about 2 s. Without the wait for the upload 129 324 of 212 992 values differ, without that for the packing 188 412 |
+| U2-c | met |
+| U2-d | met |
+| U2-e | met: 4 492 928 bytes each way in a step at 24³ and 24 461 056 at 64³ (two slices a message), and an order of 240 bytes and its header of 32 from the first |
+| U2-f | missed at first by 24 bytes on each card: the estimate left out the three rooms of the mail that a periodic box does not use, on one computer too. The estimate now counts them; met: 137 339 544 and 128 034 840 bytes, estimated and held |
+| U2-g | **missed.** Under 0.5 GB: met, 0.268 GB at 96³ and 0.302 GB at 128³. At most 10 % more: missed, 12.6 %. What grows is the pool of the cable's buffers, which is not yet full at 96³ (measured below). The test keeps the criterion and fails |
+| U2-h | met: the short tests of `multi::pair` and `multi::link` and all cases of `golden_computers`; 2 300 096 and 19 872 064 bytes, an order of 112 |
+| U2-i | met |
+| U2-j | met; `roemer check` was tried by hand on 512³, not in a test |
+| U2-k | met without a limit on the time. The three moments of a universe added to `whoever_is_left_ends_within_15_seconds` (each side killed, the cable stopped) have not run |
+| Time | met: 77 s with 2 test threads |
+
+A run on several cards of one computer now also ends before its initial data if the processor has too little free memory for the state.
+
+**To run on the larger computer:** the matrix `a_universe_on_two_computers_matches_one_card_whole_matrix`, `whoever_is_left_ends_within_15_seconds` (idle machine), and the suites of all three crates. Of the emulated library suite only `multi::` and `cosmology::` were tried here, and were stopped before their end: most of `multi::star` and the last of `multi::tests` have not run; what ran passed.
+
+**U2-g: what the second's memory consists of (29 December).** The second process reported, after each phase, its resident size, the bytes on its emulated card, and the number of page-locked buffers made (4.19 MB each; 64 at most before one that a card still reads is waited for). Eight blocks, one step and one download, in MB:
+
+| Part | 96³ | 128³ |
+|---|---|---|
+| program, libraries, thread stacks, connection | 7.7 | 8.0 |
+| compiled kernels | 12.6 | 12.6 |
+| timing of the card | 1.4 | 1.5 |
+| lists of the halo, what is left of them after the build (at their peak, before any buffer exists: 15 and 29) | 3.1 | 7.7 |
+| **the cable's buffers** | **205.5** (49) | **268.4** (64) |
+| the rest, by subtraction: queues, receipts, less what of the lists was given back since | −5.3 | 5.1 |
+| all | 225 | 303 |
+
+- **The cause is the pool**, not the state and not the plan: 63 of the 78 MB. At 96³ a step ends before all 64 buffers have been made; how many are made depends on the moment (0.224 GB here, 0.268 GB on 28 December). At 128³ the pool is full. Above that it is constant until a stage has more slices under way than it holds.
+- **Smaller pools**, the same test: with 24 buffers 0.127 GB (96³; 0.128 after the download) and 0.134 GB (128³), 5.5 % more, which would meet the criterion; with 12 it is 0.077 and 0.098 GB, because then more are made than the limit: one is made whenever none is free.
+- **Whether a smaller pool slows a step cannot be told here.** The pool is what lets the processor go on giving work to a card that has not yet taken what the cable brought. Emulated steps at 128³ took 17 to 32 s with 64 buffers and 18 to 29 s with 24, beside other work on the same processor: no difference to be seen, and none that would mean anything for a real card. So the 64 buffers stay and **the miss stays**. The test on two real computers can decide: one constant, `BUFFERS` in `gpu/src/multi/link.rs`, 64 against 24, seconds per step at 256³ and 512³.
+- **From 256³ to 512³ [scaled from these parts].** A stage sends 85.7 MB each way at 256³ (21 slices) and 334.9 MB at 512³ (80 slices). At 256³ both ways together fit the pool: 22 + about 30 of lists + 268 = 0.32 GB. At 512³ the 80 slices that leave are all under way at once, and up to 80 more arrive: 336 to 671 MB of buffers, 22 MB, and about 115 MB left of the lists: 0.47 to 0.81 GB. The growth is therefore 1.5 to 2.5 times for eight times the points, with the faces of the box. `roemer check` says 0.94 GB at 512³, which covers it. The lists at their peak are about 0.45 GB at 512³, before the buffers exist, so they do not set the maximum.
+
+## 19. A2 of 0.18: neutron stars on two computers; design and criteria, fixed before the code (29 December)
+
+**Scope.** Every run that `BlockedFluidTree` takes on several cards of one computer, with its blocks on the cards of two: stars of fluid on refinement trees or one level of the cell-centred fluid, coupled or on a fixed spacetime, every reconstruction, Γ-law, piecewise polytrope or table, magnetic field, leakage, M1, boxes that move and merge, refluxing, excision, the failure ring, checkpoints. Not here: stars on one level with the vertex-centred fluid (`system = "fluid"`, one level, no table, no field), `ram_expansion`: both use the first card only and stay refused by name. Shares by the cost of matter wait for A3.
+
+**Design.**
+- **One mechanism.** `BlockedFluidTree` becomes the third implementation of `Shared`: the same greeting, invitation, timing, orders, loop, slices and signs of life. Its `Mail` gets the link; a `Parcel` already sends through `Mail::send`, so the halos, the patches from the parents, the restriction and the sums of the fluxes cross the cable without new code. Both computers have the whole plan and walk through the same levels, stages and exchanges, each with its own cards' blocks.
+- **Refluxing** stays where it is: the sums of four fine faces are formed on the child's card, travel as they do between cards, and are applied by the parent's owner. No sum is formed from parts of two computers, so nothing can round differently.
+- **What a step reports.** Three things are read back from the cards after each step of a level: the flags of the recoveries, the rows of the rest-mass budget, the fluxes through the outer boundary (with M1 the radiation's too). The sums must run in the one-card order, so the first computer does them all: the second sends its cards' values as they are. **The flags go both ways**, because a failed recovery ends the step early, and both must end it at the same place. Each computer then decides from the same integers by the same rule; nobody asks and waits for an answer. At the end of a step of level 0 the second also sends the fall-backs of the radiation and whether its card had no memory left for the failure ring.
+- **A failed recovery is a result, not a breakdown.** After it the first computer still fetches the state and the ring for the snapshot, so the second is not told that the run failed; it knows of the failure from the flags. The message quotes the failed cell's values: their owner sends them.
+- **The second reads no run file.** The invitation carries every number that the kernels take of the matter: ghost layers, Γ, the piecewise polytrope's coefficients, the scheme's codes, the atmosphere's nine numbers, the strong-field limit, the magnetic treatment (ξ, W_max, the limits on p, K, the outer boundary), the number of sweeps, the closure, the constants of the neutrino rates, refluxing, fixed or not, and the spacetime's equations. A tabulated equation of state follows as values, the numbers of the table as the first computer holds them, never a path. Nothing is worked out twice by two mathematics libraries: NewRad weights, atmosphere, rates and tables are the first computer's bits. Excision (lapse, radius, centre) and the strong-field limit change in a run and have an order of their own.
+- **Both compile the same text.** The greeting's hash gets the star's programs (spacetime with a given stress-energy; fluid alone, with a field, with neutrinos, with both), so that another build is refused before the initial data. In addition **every invitation, of trees and universes too, carries a hash of the programs this run compiles**, with its own options printed into them (formulation, gauge, damping, dissipation, which physics); the second makes the same texts from the numbers it was told and refuses if the hash differs. The text is Roemer's; an NVIDIA and an AMD card get the same one for these runs and compile it each in its own way.
+- **Boxes that move and merge** go through the first computer's processor, as on one computer: it fetches the state, moves the boxes, plans again and sends `Order::Build` with the new boxes, cuts and cards and then the state. The second frees its old blocks before it makes new ones. Dearer over a cable than between cards, and only when a box moves; blocks that move from card to card remain a later step for one computer too.
+- **The state** comes back by one walk over the plan that both computers make: whole, or only density, or the failure ring. Observers, output and checkpoints stay on the first computer; a checkpoint goes on anywhere.
+- **Wire format 4:** the invitation's hash, a third kind of run, four orders (a star's step, its excision, its ring, its state), and messages for reports and for the table.
+
+**Does the planner need more for two unequal computers?** Yes, one thing. The usual plan cuts every box into one block per card, all of the same size (`StarPlan::new` without `block_points`), and gives each card one. With equal cards that is right. With unequal ones the speeds, though measured, change nothing: a card half as fast has as much to do, and the other one waits for half of the step (half of the work at half the speed takes 1.0, where shares of 2/3 and 1/3 take 0.67 on both). `block_points` with small blocks already shares by speed, but with more halo, and the user would have to know. So:
+- Beside the even cut there is one candidate more: **slabs along x, one per card, as thick as the card is fast**, at even points, no thinner than a block may be. It is taken only if the busiest card then has at least 10 % less to do (points divided by speed). Equal cards, whose measured speeds scatter by a few per cent, keep today's cuts and today's bytes.
+- Slabs in the order of the cards cross the cable once per box, whatever the number of cards on each side.
+- If a plan by speed does not fit the cards' memory and the even one does, the even one is taken: a plan by speed never refuses a run that ran before. `roemer check`, the question before the initial data and the run itself use one function for this.
+- Not needed now, and not written: a model of the step's time for stars (F7's cost of matter first), whole boxes given to one computer, leaving a slow computer out.
+
+**Bytes [model].** A box of n points (nc = n − 1 cells) cut once along x, MC, each stage: 3 n² points of 22 values each way, and of 5 values 2 nc² cells to the lower block and 3 nc² to the upper one. At 193³ that is 24.1 MB, 22 % more than vacuum per stage, for three stages instead of four. A report has 224 bytes of flags per box, two values per column and path of the budget, and three per outer face. Over a cable of 0.3 GB/s: 0.08 s per stage and box.
+
+**Criteria.** "Identical" = 0 values differ in any bit from one card after every step, budgets and counts included. Two processes on 127.0.0.1, emulated cards that run as late as their events allow unless a random order is named.
+
+| Criterion | Test |
+|---|---|
+| T2-a | identical with 1 + 1, 2 + 1 and 1 + 2 cards, both computers with blocks: one level (WENO-Z, NewRad), refined with two boxes, refluxing with the sums crossing the cable, a table with its own Y_e, a magnetic field, leakage, M1, boxes that move and merge. A part in the suite; all cases of `before_a_merge` as ignored tests |
+| T2-b, must fail | (1) lost, sent twice, one bit flipped in values and in a header, for a halo, for the restriction with the fluxes, for a report and for the table: an error on both sides, no result, nobody left waiting; (2) the wait for the upload and for the packing left out: values change; (3) the first message of the sums of the fine faces left out: values change |
+| T2-c, must fail | the second is told one wrong number: Γ (or the table), ξ, a rate of the neutrinos, the excision's radius: each changes values. So each number arrives and acts |
+| T2-d | the golden cases `refined_tov`, `refined_stars`, `refined_collapse`, `failure_snapshot` and `branch_courant` on two processes: the digests recorded already; both have blocks; the second ends without an error |
+| T2-e | `refined_collapse` stopped and resumed on 1, 2, 1 computers and on 2, the processor, 2, before and after its horizon: the recorded digests |
+| T2-f | bytes on the wire in a step, each way, equal to the byte: one level cut once at two sizes against the formula above; a refined magnetised star with M1 against the plan's lists |
+| T2-g | bytes held on the card of each computer equal the estimate of `roemer check` to the byte, for each kind of physics |
+| T2-h | the second's own memory (peak resident size less its emulated card's) is at most what `roemer check` says of it plus 50 MB for the program, at two sizes, and with a table |
+| T2-i | a recovery that fails in a block of the second computer, and one of each: the message, the ring and the state are those of one card |
+| T2-j | refused by name before anything is computed: stars on one level of the vertex-centred fluid and `ram_expansion` with `computers`; another wire version; a build whose star kernels alone differ; an invitation whose programs differ |
+| T2-k | too little memory on the cards of either computer ends a star's run before its initial data, both say why; `roemer check` prints blocks, the memory of the cards and of the processors |
+| T2-l | the planner: equal speeds, and speeds within 5 %: the cuts of today for 1 to 8 cards; 2 : 1 at 129 points: the busiest card within 5 % of the ideal; the even cut where the other does not fit; identical values with unequal shares |
+| T2-m | what ran before runs as before: `multi::pair`, `multi::link`, `multi::periodic` and all of `golden_computers`; the short tests of `multi::star`; a vacuum step's bytes as in 4k |
+| T2-n | the second killed within a star's step: the first ends with an error that names the other, the last checkpoint goes on on one card to the recorded digest |
+| Time | the new tests of the suite under 6 minutes with 2 test threads |
+
+**Risks.** The processor waits at each report for the other computer, so an uneven pair waits there too; the flags cost no turn more than the budget does already. The state of a star with a table and a field is 40 to 70 values a point: a move of a box costs seconds over the cable. A card's rounding on another maker's hardware is a question for the real computers, as for the universe.
+
+**Results (29 December, a laptop, emulated cards only)**
+
+| Criterion | Found |
+|---|---|
+| T2-a | the part in the suite: met, 0 values differ, budgets and counts identical, in twelve comparisons with 1 + 1, 1 + 2 and 2 + 1 cards (one level, refined, a blob with refluxing across the cable, table, field, leakage, M1, boxes that merge). Stars with M1 whose boxes merge on three cards, 1 + 2 and 2 + 1: met. **The whole matrix has not run** |
+| T2-b (1) | met. Each of the four damages, to a halo, a report (both ways) and the restriction: both sides end with an error, at once. The restriction goes from the second to the first only in this case. For the table: met too, in a test of its own that is not in the suite (5 minutes); a table in one part that is lost is noticed only after the 120 s that a computer waits for one that is alive, because nothing comes after it |
+| T2-b (2) | met. Without the wait for the upload 59 217 values differ and a recovery fails; without that for the packing a recovery fails in the first step |
+| T2-b (3) | noticed, **but not as written**: the values do not change, the run stops. The next message comes where the missing one was due, and both sides end with an error |
+| T2-c | met: Γ off by 10⁻⁹ changes 2 088 762 values, ξ by 1 % 792 667, the rates by 10⁻⁹ 726 671, the excision's radius times 1.5 33 052. The first case chosen for the radius changed nothing: its sphere is small and touches no matter that the larger one would add. It was replaced by a star with a sphere of radius 2 in its centre |
+| T2-d | met: `refined_tov`, `refined_stars`, `refined_collapse`, `failure_snapshot`, `branch_courant` give the recorded digests |
+| T2-e | met, with stops after steps 52 (before the horizon, t = 20) and 104 (after it): 1, 2, 1 computers; 2, the processor, 2 |
+| T2-f | met to the byte: at 33³ 2 094 144 bytes to the second and 2 101 392 back, at 97³ 18 222 240 and 18 389 232; the refined magnetised star with M1 12 865 536 both ways, of which 175 040 are reports and the order |
+| T2-g | missed at first by 24 bytes on each card, as U2-f: three rooms of the mail that stars do not use, on one computer too. The estimate now counts them; met for seven kinds of runs and for one level of 65³, 97³, 129³ and 145³. The second says its peak, which is 8 bytes more: one value of the mail while it grows, seen on the first card as well |
+| T2-h | met: 74 MB at 65³ (283 estimated), 220 at 97³ (301), 308 at 129³ (326), 316 at 145³ (341); with a table 68 (286). Below 129³ the cable's buffers are not all in use. The lists take about 210 bytes per halo point of one level; the estimate has 400, because refined levels have lists between levels too |
+| T2-i | met with 1 + 1 and 2 + 1 cards: message, ring and state |
+| T2-j | met |
+| T2-k | met; `roemer check` was tried by hand on a magnetised star of three levels, not in a test |
+| T2-l | met: 86 and 43 points for speeds 2 : 1, the busiest card within 1.2 % of the ideal; equal speeds and speeds within 5 % keep the cuts. Where the larger share does not fit, equal blocks are tried, then the shares of equal cards |
+| T2-m | met: `multi::pair`, `multi::link` and `multi::periodic` 27 passed; every case of `golden_computers` passed, those of vacuum and cosmology included. Of `multi::star` with `multi::link` and the first of the new tests 50 passed and 3 failed (T2-c, T2-g and the fault below); those three pass now, the whole short set was not run again after the last repair. Nine cases of `golden_cards` passed, stars among them |
+| T2-n | met: the first ends within a second of the kill, and the checkpoint goes on to the recorded digest |
+| Time | **missed as measured**: 6 minutes for the new cases of `golden_computers` and 18 for `multi::pair::tests::stars` with the tests of the shares, 2 test threads each, while other programs kept the laptop at three times its cores. To be measured on an idle computer. The two longest legs of the collapse and the merging stars with M1 are behind `#[ignore]` |
+
+Found on the way: a card without a block on any level had room for the flags of one box only; a run whose shares follow the matter stopped there. It was in this step's code only, and is repaired. The programs that both makers' cards compile are the same text for all three kinds of runs, so the hash does not depend on the build.
+
+**To run on the larger computer:** `stars_on_two_computers_match_one_card_whole_matrix`, `whoever_is_left_ends_within_15_seconds` (three moments of a star added; idle machine), the time of the new tests, and the suites of all three crates. **On real cards:** a star on two computers of different makers; how long the second compiles a star's kernels (the first waits for that as long as the second is alive); the step's time against the copies' 0.08 s per stage and box.

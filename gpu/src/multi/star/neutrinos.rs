@@ -4,6 +4,7 @@
 
 use super::launch::{brick, On};
 use super::parts::Part;
+use super::super::link::{Tag, What};
 use super::{outer_faces, Block, BlockedFluidTree, Fluxes, DEPTHS, RADIATION};
 use crate::blocks;
 use crate::device::PushKernelArg;
@@ -14,6 +15,9 @@ use crate::multi::{err, LeftOut};
 /// The two states of the radiation in a step: the whole one and that of the half step.
 const WHOLE: usize = 0;
 const HALF: usize = 1;
+/// Of the reports, which these are (0 and 1: the flags of a step and of its closing recovery).
+const LEFT: usize = 2;
+const FALL_BACKS: usize = 3;
 
 impl On<'_> {
     /// The ghost cells' optical depths from the parent's.
@@ -224,11 +228,23 @@ impl BlockedFluidTree {
         let (g, nc, area) = (self.problem.ghost, bx.n - 1, bx.h * bx.h);
         let m = nc - 2 * g;
         let mut fluxes = vec![[0.0; RADIATION]; 6 * m * m];
-        for (c, w) in self.work.iter_mut().enumerate() {
-            let (s, Some(neutrinos)) = (&self.cards[c].gpu.stream, &mut w.neutrinos) else { continue };
-            for (face, v) in w.outer_at.iter().zip(s.clone_dtoh(&neutrinos.left).map_err(err)?.chunks_exact(RADIATION)) {
-                fluxes[*face].copy_from_slice(v);
+        let mut into = |c: usize, v: &[f64]| self.outer_at[c].iter().zip(v.chunks_exact(RADIATION)).for_each(|(face, v)| fluxes[*face].copy_from_slice(v));
+        let (tag, leads) = (Tag::new(What::Report, 0, LEFT), self.leads());
+        for c in 0..self.names.len() {
+            let len = RADIATION * self.outer_at[c].len();
+            let link = || self.mail.link.as_ref().expect("a link");
+            match (self.cards.has(c), leads) {
+                (true, _) => {
+                    let w = self.work[c].neutrinos.as_ref().expect("a run with neutrinos");
+                    let v = self.cards[c].gpu.stream.clone_dtoh(&w.left).map_err(err)?;
+                    if leads { into(c, &v) } else { link().say_values(tag, &v[..len])? }
+                }
+                (false, true) => into(c, &link().hear_values(tag, len)?),
+                (false, false) => {}
             }
+        }
+        if !leads {
+            return Ok(());
         }
         let add = |left: &mut [f64; 5], face: usize| {
             let sign = [-1.0, 1.0][face / (m * m) % 2];
@@ -239,9 +255,10 @@ impl BlockedFluidTree {
             left[4] += sign * area * (fx[0] - fx[5]);
         };
         if self.left_out == LeftOut::LeftPerBlock {
-            for b in &self.levels[0].blocks {
+            let plan = &self.levels[0].plan;
+            for own in plan.spots().iter().map(|s| plan.own_cells(s)) {
                 let mut of_block = [0.0; 5];
-                outer_faces(nc, g).filter(|f| b.own.contains(f.2)).for_each(|f| add(&mut of_block, f.0));
+                outer_faces(nc, g).filter(|f| own.contains(f.2)).for_each(|f| add(&mut of_block, f.0));
                 self.left.iter_mut().zip(of_block).for_each(|(a, v)| *a += v);
             }
             return Ok(());
@@ -263,14 +280,25 @@ impl BlockedFluidTree {
         Ok(())
     }
 
-    /// The fall-backs and failures of the radiation's implicit steps, counted on every card.
-    pub(super) fn collect_fallbacks(&mut self) -> Result<(), String> {
-        for (c, w) in self.work.iter_mut().enumerate() {
-            let (s, Some(neutrinos)) = (&self.cards[c].gpu.stream, &mut w.neutrinos) else { continue };
-            let counts = s.clone_dtoh(&neutrinos.counts).map_err(err)?;
-            (0..2).for_each(|k| self.fallbacks[k] += counts[k] as usize);
+    /// At the end of a step: the fall-backs and failures of the radiation's implicit steps, counted on every card, and whether the failure
+    /// ring goes on.
+    pub(super) fn end_of_step(&mut self) -> Result<(), String> {
+        let mut counts = [0.0; 2];
+        for c in self.cards.numbers() {
+            let (s, Some(neutrinos)) = (&self.cards[c].gpu.stream, &mut self.work[c].neutrinos) else { continue };
+            let of_card = s.clone_dtoh(&neutrinos.counts).map_err(err)?;
+            (0..2).for_each(|k| counts[k] += f64::from(of_card[k]));
             s.memset_zeros(&mut neutrinos.counts).map_err(err)?;
         }
-        Ok(())
+        if let Some(link) = self.mail.link.as_ref().filter(|_| self.problem.neutrinos()) {
+            let tag = Tag::new(What::Report, 0, FALL_BACKS);
+            if self.leads() {
+                link.hear_values(tag, 2)?.iter().zip(&mut counts).for_each(|(v, all)| *all += v);
+            } else {
+                link.say_values(tag, &counts)?;
+            }
+        }
+        (0..2).for_each(|k| self.fallbacks[k] += counts[k] as usize);
+        self.agree_on_the_ring()
     }
 }

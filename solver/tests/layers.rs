@@ -472,7 +472,7 @@ fn faults(src: &Path, layers: &str, exceptions: &str, most: usize) -> Vec<String
 }
 
 /// The lines of `layers/exceptions.txt`. This number may only be lowered.
-const EXCEPTIONS: usize = 37;
+const EXCEPTIONS: usize = 4;
 
 fn source() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src")

@@ -38,6 +38,8 @@ use crate::error::ResultExt;
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{one_message, File, Keys, Version};
 use crate::run::registry::{table as rows, Registry, Start};
+pub use crate::hydro::eos::spec::{EosSpec, TableSpec};
+pub use crate::initial_data::{fuka::FukaSpec, lorene::LoreneSpec};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -138,63 +140,6 @@ pub struct XctsStarSpec {
     pub eos: Option<EosSpec>,
 }
 
-/// A star's equation of state other than the single polytrope: `[fluid.eos] name = "sly"` (built in,
-/// [`crate::hydro::eos::builtin_names`]) or `[fluid.eos] kind = "piecewise", k0 = …, gammas = […], densities = […]` (explicit
-/// pieces, G = c = M_sun = 1), with the thermal index `[fluid.eos] gamma_th` (default 1.75). Left out (or
-/// `eos = "polytrope"`): the polytrope
-/// p = K ρ^Γ evolved as a Γ-law ideal gas.
-///
-/// A tabulated nuclear EOS is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
-/// ([`TableSpec`]); it is then this spec with the name "tabulated".
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct EosSpec {
-    /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
-    pub name: String,
-    pub k0: f64,
-    pub gammas: Vec<f64>,
-    pub densities: Vec<f64>,
-    pub gamma_th: f64,
-    pub table: Option<TableSpec>,
-}
-
-/// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::hydro::eos::tabulated`]).
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct TableSpec {
-    /// The HDF5 file (relative to where nr-run runs).
-    pub path: String,
-    /// The temperature of the cold, β-equilibrated slice of the initial data, MeV (default 0.01, as Wen et al. 2026).
-    pub cold_temperature: f64,
-    /// The atmosphere's temperature, MeV (default 0.01).
-    pub atm_temperature: f64,
-    /// The atmosphere's Y_e; None: β-equilibrium of the cold slice at the floor density.
-    pub atm_ye: Option<f64>,
-}
-
-impl EosSpec {
-    /// The table's file is on this computer (true without a table).
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn is_here(&self) -> bool {
-        self.table.as_ref().is_none_or(|t| Path::new(&t.path).exists())
-    }
-
-    /// The fluid's equation of state (a table is read once per program run and kept). An error is a
-    /// [`crate::Error::Eos`].
-    pub fn build(&self) -> crate::Result<crate::hydro::eos::Eos> {
-        self.build_s().map_err(crate::Error::eos)
-    }
-
-    fn build_s(&self) -> Result<crate::hydro::eos::Eos, String> {
-        if let Some(t) = &self.table {
-            let table = crate::hydro::eos::tabulated::load(Path::new(&t.path), t.cold_temperature)?;
-            return Ok(crate::hydro::eos::Eos::Tabulated(crate::hydro::eos::Tabulated::new(table, t.atm_temperature, t.atm_ye.unwrap_or(-1.0))));
-        }
-        let cold = if self.name.is_empty() { crate::hydro::eos::PiecewisePolytrope::new(self.k0, &self.gammas, &self.densities)? } else { crate::hydro::eos::PiecewisePolytrope::builtin(&self.name)? };
-        Ok(crate::hydro::eos::Eos::Hybrid(crate::hydro::eos::Hybrid { cold, gamma_th: self.gamma_th }))
-    }
-}
-
 /// The fluid's equation of state: the Γ-law of `gamma` without `eos`, else the piecewise polytrope with its thermal
 /// part (validated when the run file was read).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -265,7 +210,7 @@ pub(crate) fn imported_spec(t: &toml::Table, kind: &str) -> Result<LoreneSpec, S
     let fuka = kind == crate::initial_data::fuka::KIND;
     let mut own = t.clone();
     let [rho_atm, gauge, eos] = ["rho_atm", "gauge_from_data", "eos"].map(|k| own.remove(k));
-    let id = Keys::read(&own, "initial_data", if fuka { crate::initial_data::fuka::KEYS } else { rows::LORENE })?;
+    let id = Keys::read(&own, "initial_data", if fuka { rows::FUKA } else { rows::LORENE })?;
     let star_centres: Vec<_> = id.list("star_centre").iter().map(|c| c.vec3("position")).collect();
     if !(star_centres.is_empty() || star_centres.len() == 2) {
         return Err(format!("[[initial_data.star_centre]]: {} given; a {} binary has two stars", star_centres.len(), if fuka { "FUKA" } else { "LORENE" }));
@@ -325,55 +270,6 @@ pub struct StarSpec {
     pub rho_c: f64,
     pub position: [f64; 3],
     pub velocity: [f64; 3],
-}
-
-/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::initial_data::lorene`]); also the parsed form of
-/// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
-/// as the registry's [`InitialDataSpec::Other`] and [`InitialDataSpec::imported`] reads.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct LoreneSpec {
-    /// The values file of `lorene-export` (or `fuka-export`).
-    pub file: String,
-    pub rho_atm: f64,
-    /// The initial lapse and shift: from the data set (true, `[gauge] initial = "from_data"`), or `[gauge] initial` one
-    /// or pre-collapsed and zero shift (false).
-    pub gauge_from_data: bool,
-    /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
-    /// boxes that follow the stars and by the `track` observer; empty when not given.
-    pub star_centres: Vec<[f64; 3]>,
-    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
-    /// LORENE (whose polytrope comes from the data set).
-    pub fuka: Option<FukaSpec>,
-}
-
-impl LoreneSpec {
-    /// The run file's kind: "lorene" or "fuka".
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn kind(&self) -> &'static str {
-        if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
-    }
-
-    /// The command that prints the stars' centres, for messages.
-    #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    pub fn centres_command(&self) -> &'static str {
-        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
-    }
-}
-
-/// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
-/// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
-/// gives the evolution's: a piecewise polytrope (`[fluid.eos]`), or a single polytrope evolved as the
-/// Γ-law gas of `[fluid.eos] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct FukaSpec {
-    /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
-    pub eos: Option<EosSpec>,
-    pub gamma: f64,
-    /// The largest relative difference between the data's pressure and the evolution EOS's (cold, β-equilibrated)
-    /// pressure at the data's density allowed (over the points above 10⁻³ of the largest density).
-    pub eos_tolerance: f64,
 }
 
 /// The `[initial_data]` section.
@@ -476,12 +372,12 @@ impl RunFile {
     /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
     /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
     /// and a black hole that may start to move by itself (the run says it too), a `horizon` observer whose `level` is too coarse or whose box is too small, and
-    /// `waves` and `psi4` observers given fewer rings than they need.
+    /// `waves` and `psi4` observers given fewer rings than they need. And limits that runs of ours have shown (the run says them too).
     pub fn warnings(&self) -> Vec<String> {
         use crate::spacetime::damping::{DampingLimit, DampingLoad};
         let e = &self.evolution;
         if e.cowling {
-            return Vec::new();
+            return crate::run::known_limits::warnings(self);
         }
         let load = if crate::spacetime::cosmology::run::is_cosmological(self) {
             crate::spacetime::cosmology::run::expected_damping_load(self)
@@ -489,7 +385,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::known_limits::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
     }
 }
 
@@ -552,6 +448,8 @@ pub struct EvolutionSpec {
     /// The condition at the outer edge of an open box (`[boundary] kind`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
     /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
     pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
+    /// The power of (r_i/r) by which the interior's rate of change falls off in the outer band (`[boundary] fall_off`; 1).
+    pub outer_edge_fall_off: f64,
     /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
     /// runs without a fluid.
     pub join_order: crate::mesh::join::JoinOrder,
@@ -572,6 +470,9 @@ pub struct EvolutionSpec {
     /// (`[fluid] prolongation`: "mc", the default, or "minmod";
     /// [`crate::hydro::fluid_cells::Prolongation`]).
     pub prolongation: crate::hydro::fluid_cells::Prolongation,
+    /// Fluids in the cells between the points only: how the metric comes to them and the stress-energy goes back (`[fluid] coupling`:
+    /// "fourth_order"; without the key by means; [`crate::hydro::fluid_cells::Coupling`]).
+    pub coupling: crate::hydro::fluid_cells::Coupling,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity: the results are computationally equivalent either way.
@@ -581,11 +482,19 @@ pub struct EvolutionSpec {
 }
 
 impl EvolutionSpec {
+    /// What the coarsest grid is given for its outer edge ([`crate::spacetime::z4c_grid::Z4cGrid::set_radpower`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn radpower(&self) -> Option<f64> {
+        self.outer_edge.radpower().map(|_| self.outer_edge_fall_off)
+    }
+}
+
+impl EvolutionSpec {
     /// The fluid's options of this run: the equation of state `eos` and the atmosphere's density `rho_atm` (of
     /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_options(&self, eos: impl Into<crate::hydro::eos::Eos>, rho_atm: f64) -> crate::hydro::fluid_options::FluidOptions {
-        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
+        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation).with_coupling(self.coupling)
     }
 
 }
@@ -1070,7 +979,7 @@ fn z4c_params(ga: &Keys, ev: &Keys) -> crate::spacetime::z4c::Z4cParams {
     let mut params = Z4cParams { formulation, ..Z4cParams::default() };
     // (kappa1 and eta are not asked for where they do not act: the spacetime that is not evolved, a universe's own lapse)
     params.damping = match dt.opt_num("kappa1") {
-        Some(kappa1) if formulation.has_damping() => Damping { kappa1, kappa2: dt.num("kappa2"), divide_by_lapse: dt.flag("divide_by_lapse") },
+        Some(kappa1) if formulation.has_damping() => Damping { kappa1, kappa2: dt.num("kappa2"), divide_by_lapse: dt.flag("divide_by_lapse"), kappa3: dt.num("kappa3") },
         _ if formulation.has_damping() => params.damping,
         _ => Damping::NONE,
     };
@@ -1214,12 +1123,14 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         dissipation: ev.num("dissipation"),
         cowling: ev.flag("cowling"),
         outer_edge: crate::spacetime::z4c_grid::OuterEdge::parse(boundary).unwrap_or_default(),
+        outer_edge_fall_off: file.section("boundary").num("fall_off"),
         join_order: crate::mesh::join::JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?,
         fluid_excision_lapse: fl.opt_num("excision_lapse"),
         fluid_scheme,
         atmosphere,
         mhd: magnetic.as_ref().map(fluid_mhd).transpose()?,
         prolongation: fl.choice("prolongation", crate::hydro::fluid_cells::Prolongation::parse),
+        coupling: if fl.opt_word("coupling").is_some() { fl.choice("coupling", crate::hydro::fluid_cells::Coupling::parse) } else { Default::default() },
         keep_last_checkpoint: ck.flag("keep_last"),
         checkpoint_minutes: ck.num("minutes"),
     };

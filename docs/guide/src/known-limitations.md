@@ -4,11 +4,6 @@ What you need to know before you run: what does not work, what is experimental, 
 The list is grouped by subject. How each area of physics fared against its papers is on the
 [Verification](https://numericalsolution.com/verification.html) pages.
 
-<a id="rtx-50"></a>**Do not compute neutron stars on an NVIDIA RTX 50 card with this version.** NVIDIA's compiler translates part of
-the code for matter wrongly for this newest generation of cards, so stars can come out wrong without a message. Compute
-them on another card or on the processor. The website tells
-[what was seen and what is repaired](https://numericalsolution.com/verification/open-problems.html#rtx-50).
-
 ## Black holes
 
 - <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself.** **Use at least 10 cells of the finest spacing per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
@@ -19,15 +14,17 @@ them on another card or on the processor. The website tells
     The option `dissipation_weight = "sqrt_chi"` weakens what the dissipation does inside the hole; with 4 cells the hole still starts ([Resolution of a black hole](black-holes.md#resolution-of-a-black-hole)). The cause is open.
   - The head-on collisions run so far have 8 cells per mass (one 6.4) and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above.
 - <a id="off-centre-hole"></a>**A hole off the grid's centre moves towards the centre.** Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run. The outer boundary causes the drift; a farther one delays it and does not remove it.
+  `roemer check` warns of a hole at rest that is farther from the middle than 0.8 of its mass, if light reaches the boundary during the run.
   Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and without spin; with the boundary at 24 it has moved 0.0005 instead of 0.019 at t = 30.
   The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre.
-- <a id="ccz4-spin"></a>**With `formulation = "ccz4"` a spinning black hole can shrink and disappear. Do not use CCZ4 for spinning holes until this is understood.** Seen in one run: a hole of spin 0.84 at rest, finest spacing 0.024M,
-  `kappa1 = 0.02`. Its irreducible mass, which should stay at 0.88 to 0.89, was 0.86 at t = 98, 0.58 at t = 200 and 0.29 at t = 258; then no horizon was found, and the run stopped at t = 366 with numbers that were not finite.
-  The same run with Z4c, the default, kept the mass to 0.2 %. The cause is open. The log warns once when `M_irr` of the observer `horizon` has fallen by more than 1 % ([the attribute `<series>_shrinks`](outputs.md)); without that observer nothing is said.
+- <a id="ccz4-spin"></a>**With `formulation = "ccz4"` and `kappa3 = 1`, its default, a spinning black hole shrinks and disappears. Set `[evolution.damping] kappa3 = 0.5`, or use Z4c.** Our test is a hole of spin 0.84 at rest, finest spacing 0.024M,
+  `kappa1 = 0.02`. With `kappa3 = 1` it had lost 3.4 % of its irreducible mass at t = 101M and a third at t = 200M, and at t = 270M no horizon was found any more. With `kappa3 = 0.5` it had lost at most 0.02 % at t = 101M, and mass and spin agreed with those of the
+  Einstein Toolkit's CCZ4 to 0.04 % ([the test](https://github.com/ncnielsen/roemer/blob/main/verification/fuka-hole/PLAN.md)). The Toolkit loses the hole too with `kappa3 = 1`, but more slowly: 1.1 % at t = 101M, and we do not know why ours is faster. `divide_by_lapse` slows the loss and does not stop it.
+  The value 0.5 has been tested on this one hole, on two grids to t = 101M and on the coarser one to t = 399M, where it had lost at most 0.07 % and its spin was at most 0.5 % too large. `roemer check` warns of `kappa3 = 1` with a black hole, and the log warns once when `M_irr` of the observer `horizon` has fallen by more than 1 % ([the attribute `<series>_shrinks`](outputs.md)).
 - <a id="excision-at-rest"></a>**Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
   `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised: use
   punctures for them ([The generalized harmonic formulation](generalized-harmonic.md)).
-- <a id="excised-spin"></a>**Excised spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
+- <a id="excised-spin"></a>**Spinning holes with excision are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
   1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
@@ -75,8 +72,8 @@ them on another card or on the processor. The website tells
 - <a id="star-near-the-edge"></a>**A star at rest drifts when the outer edge is close, and no warning is given.** Keep the edge well away from the star, and compare two sizes of the box ([The outer edge](numerical-options.md#the-outer-edge-of-an-open-box)).
   With the edge at 2.6 times the star's radius the central density changed, on average over t = 25 to 50, by −1.95 % at a spacing of 0.75 and −0.85 % at 0.5 with the default
   `[boundary] kind = "interior_rate"`, and by +0.41 and +0.63 % with `"sommerfeld"`. The change begins when a signal from the edge reaches the star; a farther edge delays it.
-  The numbers were measured with a development version whose fluid is coupled to the spacetime more accurately; how large the effect is without that has not been measured by itself.
-- <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere, and no warning is given:** at rest, 0.01 % by t = 100 with `rho_atm = 1e-10` (0.1 % with WENO-Z), and 1.5 to 6.4 % with `rho_atm = 1e-8`; an unstable star that expands lost 7.7 % by t = 900. The chapter on fluids explains [how to see and avoid it](fluids.md#rest-mass-at-the-floor).
+  The numbers were measured with the fluid [coupled to the spacetime to fourth order](fluids.md#coupling). With the default coupling the density falls by more, 9 to 11 % and 4 to 5 % in the same time, whether the edge is near or far ([both measurements](https://github.com/ncnielsen/roemer/tree/main/verification/outer-edge)).
+- <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with `rho_atm = 1e-10` (0.1 % with WENO-Z), and 1.5 to 6.4 % with `rho_atm = 1e-8`; an unstable star that expands lost 7.7 % by t = 900. `roemer check` warns of an atmosphere as dense as `1e-8` is for this star; of the smaller losses no warning is given. The chapter on fluids explains [how to see and avoid it](fluids.md#rest-mass-at-the-floor).
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its criteria.
 - **A fast, compact star crossing a box's edge can stop the run**, also with the last step of the `mc`
@@ -91,8 +88,8 @@ them on another card or on the processor. The website tells
 - <a id="neutrino-blocking"></a>**Neutrino rates in very dense matter are partly too large, and no warning is given.** Where protons and neutrons are degenerate, both slow the reactions with electrons and positrons (Ruffert et al. 1996, A13 and A14); by default the software counts one of the two. `[neutrinos] nucleon_blocking = "both"` counts [both](neutrinos.md#both-nucleons-in-degenerate-matter).
   For Y_e < ½ the emission of electron neutrinos and the absorption of electron antineutrinos come out too large, for Y_e > ½ the reverse. Estimated with the SFHo table and two simplified remnants of a merger, for the leakage: the total energy lost is off by 2 to 4 %,
   electron neutrinos by 1 to 7 %, electron antineutrinos by 1 to 8 % (too low), and the net loss of lepton number, which changes Y_e, by up to 28 %. No run has been compared, and the effect on a merger with M1, which uses the same rates, is not known.
-- <a id="leakage-spacing"></a>**The leakage's luminosities need cells far smaller than a star's grid usually has, and no warning is given.** The light of a hot neutron star (1.5 M_sun, 10 MeV, LS220) comes from a layer about 0.15 M_sun thick: cells of 0.6 M_sun give 13 to 20 % of the limit for zero spacing, 0.15 give 59 to 64 %, and only 0.04 comes within 10 %. The optical depth follows the six directions of the grid, so even at that limit the star shines 11 to 18 % less than with depths along the radius
-  ([the study](https://github.com/ncnielsen/roemer/tree/main/verification/neutrino-leakage-convergence)).
+- <a id="leakage-spacing"></a>**The leakage's luminosities need cells far smaller than a star's grid usually has.** The light of a hot neutron star (1.5 M_sun, 10 MeV, LS220) comes from a layer about 0.15 M_sun thick: cells of 0.6 M_sun give 13 to 20 % of the limit for zero spacing, 0.15 give 59 to 64 %, and only 0.04 comes within 10 %. The optical depth follows the six directions of the grid, so even at that limit the star shines 11 to 18 % less than with depths along the radius.
+  `roemer check` warns of a finest spacing of 0.15 M_sun or more ([the study](https://github.com/ncnielsen/roemer/tree/main/verification/neutrino-leakage-convergence)).
 
 ## Magnetic fields
 
@@ -129,10 +126,10 @@ them on another card or on the processor. The website tells
 
 ## Graphics cards, several computers and Python
 
-- <a id="amd-cards"></a>**AMD cards are tested on one card, a Radeon RX 9070 XT**, and there only in part with version 0.17: 258 of the 432 GPU tests have run and passed, the other 174 have not run. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="amd-cards"></a>**On AMD cards the full tests have run on one card, a Radeon RX 9070 XT**, and there completely only with version 0.16; of the 432 GPU tests of 0.17.0, 258 have run and passed, the other 174 have not run. The release integration test has run on the RTX 4090 only. An Instinct MI350X has passed the 30 basic tests of 0.17.1, and an Instinct MI300X those of an earlier version. Other AMD cards are not tested. Run
   the tests on your card first ([how, and what has been tested](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
-- <a id="several-cards"></a>**One run on several cards is tested on few real computers:** up to four NVIDIA cards in one computer, mostly with version 0.16, and one pair of computers. Light on several cards is tested in
-  emulation only. A second computer takes part in runs with black holes and Maxwell fields only
+- <a id="several-cards"></a>**One run on several cards is tested on few real computers:** up to four NVIDIA cards in one computer, mostly with version 0.15.0, and one pair of computers, last with version 0.18.0 (black holes, two neutron stars, a magnetised star with a table and neutrinos, and a universe). Light on several cards is tested in
+  emulation only. A second computer also takes part in runs with Maxwell fields, which are tested in emulation only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.

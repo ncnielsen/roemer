@@ -29,6 +29,15 @@ impl<T> Here<T> {
         self.each.iter()
     }
 
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.each.iter_mut()
+    }
+
+    /// Those of all these cards, in order.
+    pub fn each(&self) -> &[T] {
+        &self.each
+    }
+
     /// One `U` for each of the same cards.
     pub fn map<U>(&self, f: impl FnMut(usize) -> U) -> Here<U> {
         Here { first: self.first, each: self.numbers().map(f).collect() }

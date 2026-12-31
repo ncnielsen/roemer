@@ -31,6 +31,20 @@ The slow loss of mass and spin on the coarse grid is nearly gone on the fine one
 **The fault that made the first reading fail.** The next search for a horizon starts from a sphere 1.3 times as large as the last horizon. That sphere did not fit into the finest box, and the search gave up without a word, though the
 horizon itself lies well inside. The repair comes with 0.16; until then: read the horizon on a level whose box is at least 1.5 times as large as it.
 
+## With CCZ4, 30 December 2026: kept with κ₃ = 0.5, lost with κ₃ = 1
+
+Criteria before the runs ([PLAN.md](../PLAN.md), sections 9 and 10); all were met.
+
+| CCZ4, κ₁ = 0.02 | Largest fall of M_irr | M_irr at t = 98.3 | J at t = 98.3 |
+|---|---|---|---|
+| κ₃ = 0.5, spacing 0.024 | 0.018 % | 0.88689 | 0.83915 |
+| the Einstein Toolkit, the same | 0.016 % | 0.88720 | 0.83919 |
+| κ₃ = 0.5, spacing 0.016 | 0.0003 % | 0.88761 | 0.84033 |
+| κ₃ = 0.5, spacing 0.024, to t = 399 | 0.073 % | 0.88689 | 0.83915 |
+| κ₃ = 1, spacing 0.024, to t = 101 | 3.38 % | | |
+
+In the long run J is at most 0.46 % too large, near the end. With κ₃ = 1 the Toolkit loses 1.07 %; why ours loses three times as much is not known. Numbers: [verdict-4.txt](verdict-4.txt), [verdict-5.txt](verdict-5.txt).
+
 ## The same hole at a finest spacing of 0.006, 29 December 2026: failed, narrowly
 
 Criteria set on 27 December, before the run ([PLAN.md](../PLAN.md), section 7), judged once by [judge3.py](../judge3.py) ([verdict-3.txt](verdict-3.txt)). Three of the four are met, one is missed.

@@ -1,4 +1,4 @@
-//! One run on several cards (in development; `plan_multi_gpu.md`). The boxes of a refinement tree are cut into blocks
+//! One run on several cards, of one computer or two (in development; `plan_multi_gpu.md`). The boxes of a refinement tree are cut into blocks
 //! ([`cuts`]), every level spread over all cards, since levels wait for each other. The result is computationally
 //! equivalent (identical to the last bit) to one card's, whatever the cuts and the assignment: every point is computed
 //! once, by its owner, with the one-card arithmetic on the same inputs (`block.cu`); everything else is copies.
@@ -16,7 +16,7 @@
 //! - `room`: what a run needs and what is free, said before its initial data;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
-//! - [`star`]: a star on one level in blocks ([`BlockedFluidTree`]);
+//! - [`star`]: stars on one level or a refinement tree in blocks ([`BlockedFluidTree`]);
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
@@ -280,6 +280,13 @@ enum LeftOut {
     ThirdLayer,
     /// The fourth layer above, of the metric and the lapse.
     FourthLayer,
+    /// Of the coupling to fourth order: the outermost layer of halo points above, or below; the shift in the layers beyond the third; the
+    /// second layer of halo cells for M1's χ.
+    CouplingLayer {
+        above: bool,
+    },
+    CouplingShift,
+    CouplingChi,
     /// The recovery in a star's halo cells.
     HaloRecovery,
     /// A star's halo cells are counted with the owned ones.
@@ -325,4 +332,19 @@ enum LeftOut {
     RadiationPatches,
     /// What leaves through the outer boundary is added block by block, not face by face in the order of one card.
     LeftPerBlock,
+    /// The second computer of a run with stars is told this number wrong.
+    Told(Number),
+}
+
+/// A number of a star's matter that the second computer is told.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(not(test), allow(dead_code))]
+enum Number {
+    Gamma,
+    /// The damping of the magnetic field's gauge.
+    Xi,
+    /// The rates of the neutrinos.
+    Rates,
+    /// The radius of the excision.
+    Excision,
 }

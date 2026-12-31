@@ -1,0 +1,26 @@
+S2, 0.75: mean change, per cent: rate -1.794, sommerfeld +0.496, cubed -0.768; sommerfeld, far edge -0.459   (on record: rate -1.95, sommerfeld +0.41, far -0.91)
+met      S2 0.75 cubed: 0.309 from the far edge, allowed 0.445
+S2, 0.5: mean change, per cent: rate -0.664, sommerfeld +0.737, cubed -0.162; sommerfeld, far edge -0.181   (on record: rate -0.85, sommerfeld +0.63, far -0.30)
+met      S2 0.5 cubed: 0.020 from the far edge, allowed 0.161
+S3, 0.75: sommerfeld rises 1.877 and falls 0.064 per cent (rise on record 1.800); rate 0.000 and 1.213
+met      S3 0.75 cubed: rises 0.025, falls 0.250, allowed 0.626
+S3, 0.5: sommerfeld rises 1.420 and falls 0.000 per cent (rise on record 1.404); rate 0.025 and 0.397
+met      S3 0.5 cubed: rises 0.075, falls 0.000, allowed 0.473
+S4, 0.75: sommerfeld rises 0.853 and falls 0.000 per cent (rise on record 1.511); rate 0.730 and 0.000
+MISSED   S4 0.75 cubed: rises 0.745, falls 0.000, allowed 0.284
+S4, 0.5: sommerfeld rises 0.776 and falls 0.000 per cent (rise on record 1.327); rate 0.688 and 0.013
+MISSED   S4 0.5 cubed: rises 0.695, falls 0.000, allowed 0.259
+S5 cubed: the difference of S2 falls with the spacing
+S5 near 0.75 rate: t = 51, x = 18 (spacing 1.5): chi -177.0e-4, alpha -28.2e-4; rest mass -7.01e-02 %; H_rms 5.95e-04, M_rms 9.45e-05
+S5 near 0.75 sommerfeld: t = 51, x = 18 (spacing 1.5): chi +83.8e-4, alpha +7.6e-4; rest mass -6.82e-02 %; H_rms 6.21e-04, M_rms 9.71e-05
+S5 near 0.75 cubed: t = 51, x = 18 (spacing 1.5): chi -12.1e-4, alpha -4.0e-4; rest mass -6.97e-02 %; H_rms 6.09e-04, M_rms 9.53e-05
+S5 near 0.5 rate: t = 50, x = 18 (spacing 1): chi -93.1e-4, alpha -15.6e-4; rest mass -5.92e-02 %; H_rms 2.90e-04, M_rms 7.51e-06
+S5 near 0.5 sommerfeld: t = 50, x = 18 (spacing 1): chi +67.0e-4, alpha +7.0e-4; rest mass -5.83e-02 %; H_rms 3.19e-04, M_rms 3.95e-05
+S5 near 0.5 cubed: t = 50, x = 18 (spacing 1): chi -0.3e-4, alpha -1.1e-4; rest mass -5.89e-02 %; H_rms 2.91e-04, M_rms 4.56e-06
+S5 far 0.75 rate: t = 51, x = 18 (spacing 1.5): chi -7.7e-4, alpha -2.2e-4; rest mass -6.75e-02 %; H_rms 6.01e-04, M_rms 3.03e-06
+S5 far 0.75 sommerfeld: t = 51, x = 18 (spacing 1.5): chi -0.8e-4, alpha -1.6e-4; rest mass -6.75e-02 %; H_rms 6.05e-04, M_rms 5.75e-06
+S5 far 0.75 cubed: t = 51, x = 18 (spacing 1.5): chi -6.2e-4, alpha -1.7e-4; rest mass -6.75e-02 %; H_rms 6.01e-04, M_rms 2.80e-06
+S5 far 0.5 rate: t = 50, x = 18 (spacing 1): chi -4.2e-4, alpha -1.3e-4; rest mass -5.89e-02 %; H_rms 2.90e-04, M_rms 1.43e-06
+S5 far 0.5 sommerfeld: t = 50, x = 18 (spacing 1): chi +1.8e-4, alpha -0.8e-4; rest mass -5.89e-02 %; H_rms 2.93e-04, M_rms 5.38e-06
+S5 far 0.5 cubed: t = 50, x = 18 (spacing 1): chi -3.0e-4, alpha -0.8e-4; rest mass -5.89e-02 %; H_rms 2.90e-04, M_rms 1.13e-06
+cubed: missed: S4 0.75, S4 0.5

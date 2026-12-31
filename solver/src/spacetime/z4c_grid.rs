@@ -1748,6 +1748,35 @@ mod tests {
         assert!(e2 < 1e-2, "relative error {e2:e}");
     }
 
+    /// Criterion S1 of `spec_outer_edge_0.18.md`, section 11: the exact star at rest, the edge at 21 and 22 as in its runs, no dissipation. The
+    /// rate of χ at the outermost point in the middle of a face, where it should be zero, is with the interior's rate falling off as 1/r³ at
+    /// least 10 times smaller than with the default.
+    #[test]
+    fn a_star_at_rest_and_the_fall_off_at_the_edge() {
+        let tov = crate::hydro::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+        for (n, h) in [(29, 1.5), (45, 1.0)] {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| tov.at(x).0);
+            let [default, plain, cubed] = [Some(1.0), None, Some(3.0)].map(|power| {
+                g.set_radpower(power);
+                let r = g.rhs(&Z4cParams::default(), 0.0);
+                let middle = |f: usize| r[((n / 2) * n + n / 2) * F + f];
+                let last = |f: usize| {
+                    let outermost = |q: usize| [q / (n * n), q / n % n, q % n].iter().any(|&i| i == 0 || i == n - 1);
+                    (0..n * n * n).filter(|&q| outermost(q)).fold(0.0f64, |m, q| m.max(r[q * F + f].abs()))
+                };
+                [middle(Z_CHI), middle(Z_ALPHA), last(Z_CHI), last(Z_ALPHA)]
+            });
+            let factor = (default[0] / cubed[0]).abs();
+            println!("S1: edge {}: chi, alpha in the middle of a face; largest at the last layer", 0.5 * (n - 1) as f64 * h);
+            for (name, v) in [("interior_rate", default), ("sommerfeld", plain), ("fall_off = 3", cubed)] {
+                println!("  {name}: {:+.2e}, {:+.2e}; {:.2e}, {:.2e}", v[0], v[1], v[2], v[3]);
+            }
+            println!("  chi: {factor:.1} times smaller than with the default");
+            assert!(factor >= 10.0, "{factor}");
+        }
+    }
+
     /// Test D4: the ADM mass of Schwarzschild data in isotropic coordinates,
     /// γ = ψ⁴δ with ψ = 1 + M/2r. For conformally flat data the integrand is
     /// −8ψ³∂_rψ/16π, so the surface integral at radius R is exactly

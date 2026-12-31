@@ -1,0 +1,12 @@
+moving, rate of D      mc     mean         3.432e-2 1.233e-2 4.287e-3  orders 1.48 1.52  / today 1.000 1.000 1.000
+moving, rate of D      mc     fourth_order 3.417e-2 1.229e-2 4.283e-3  orders 1.47 1.52  / today 0.996 0.997 0.999
+moving, rate of S      mc     mean         5.039e-2 1.831e-2 6.218e-3  orders 1.46 1.56  / today 1.000 1.000 1.000
+moving, rate of S      mc     fourth_order 5.015e-2 1.826e-2 6.207e-3  orders 1.46 1.56  / today 0.995 0.997 0.998
+moving, rate of tau    mc     mean         6.106e-2 2.225e-2 7.737e-3  orders 1.46 1.52  / today 1.000 1.000 1.000
+moving, rate of tau    mc     fourth_order 6.150e-2 2.232e-2 7.751e-3  orders 1.46 1.53  / today 1.007 1.003 1.002
+moving, rate of D      wenoz  mean         6.965e-3 1.751e-3 4.384e-4  orders 1.99 2.00  / today 1.000 1.000 1.000
+moving, rate of D      wenoz  fourth_order 1.091e-3 2.693e-4 6.714e-5  orders 2.02 2.00  / today 0.157 0.154 0.153
+moving, rate of S      wenoz  mean         5.043e-3 1.263e-3 3.157e-4  orders 2.00 2.00  / today 1.000 1.000 1.000
+moving, rate of S      wenoz  fourth_order 8.406e-4 2.229e-4 5.667e-5  orders 1.91 1.98  / today 0.167 0.177 0.180
+moving, rate of tau    wenoz  mean         5.906e-3 1.487e-3 3.726e-4  orders 1.99 2.00  / today 1.000 1.000 1.000
+moving, rate of tau    wenoz  fourth_order 1.028e-3 2.512e-4 6.289e-5  orders 2.03 2.00  / today 0.174 0.169 0.169

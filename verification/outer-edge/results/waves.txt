@@ -1,0 +1,24 @@
+n = 32, interior_rate: H/A 0.4311 (1.000 of the default's), error of Psi4/A 1.7537e0 (1.000), for t >= 5 6.1654e-1 (1.000)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met
+n = 32, sommerfeld: H/A 0.2135 (0.495 of the default's), error of Psi4/A 1.7556e0 (1.001), for t >= 5 3.6300e-1 (0.589)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met
+n = 32, fall_off = 3: H/A 0.4019 (0.932 of the default's), error of Psi4/A 1.7547e0 (1.001), for t >= 5 6.0642e-1 (0.984)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met
+n = 48, interior_rate: H/A 0.1752 (1.000 of the default's), error of Psi4/A 3.7685e-1 (1.000), for t >= 5 2.1988e-1 (1.000)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met
+n = 48, sommerfeld: H/A 0.1212 (0.692 of the default's), error of Psi4/A 3.7809e-1 (1.003), for t >= 5 1.2093e-1 (0.550)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met
+n = 48, fall_off = 3: H/A 0.1669 (0.953 of the default's), error of Psi4/A 3.7719e-1 (1.001), for t >= 5 2.1205e-1 (0.964)
+  W3: met
+  W4, whole run: met
+  W4, t >= 5: met

@@ -7,11 +7,13 @@ These keys of a run file change how the equations are solved, not what is solved
 |---|---|
 | [`kappa1`, `kappa2`](#constraint-damping-and-the-time-step) | how fast violations of the constraints are damped, and what that asks of the time step |
 | [`divide_by_lapse`](#the-damping-divided-by-the-lapse) | the damping inside a black hole and in a universe whose lapse grows |
+| [`kappa3`](#the-third-constant-of-ccz4) | how the shift's derivatives enter the equations of CCZ4; set 0.5 for black holes |
 | [`dissipation_shift_weight`](#shift-weighted-dissipation) | more dissipation where the shift is large |
 | [`dissipation_weight`](#less-dissipation-inside-a-black-hole) | less dissipation inside a black hole |
 | [`impose_algebraic_constraints`](#the-algebraic-constraints) | det γ̃ = 1 and a trace-free Ã after every step |
 | [`ricci_gamma`](#the-gamma-of-the-ricci-tensor) | the published form of one term of the Ricci tensor |
 | [`[boundary] kind`](#the-outer-edge-of-an-open-box) | what the outer edge of the grid follows |
+| [`[boundary] fall_off`](#the-outer-edge-of-an-open-box) | how fast the interior's rate falls off at the outer edge |
 | [`join_order`](#the-joins-between-refinement-boxes) | how a refined box takes its edge from its parent |
 
 All of them are part of the numerics: a checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change it.
@@ -35,6 +37,15 @@ expanding [Gowdy test](benchmarks.md), where the constant κ₁ always ends the 
 where α → 0 switches the usual damping off. The program never divides by α, so α = 0 is harmless, and the
 limit on the time step inside a hole is the same as far outside. The terms then depend on the slicing (they are no longer covariant in four dimensions). It works with
 `z4c`, `ccz4` and `z4cc`, for every kind of run, on the processor and the GPU.
+
+### The third constant of CCZ4
+
+Key: `[evolution.damping] kappa3`, 1 by default. It works with `ccz4` only.
+
+`kappa3` is the third constant of CCZ4, from Alic et al. 2012 (arXiv:1106.2254). It multiplies the part of
+the constraint vector Z in the terms of ∂ₜΓ̂ⁱ that contain the shift's first derivatives. With 1, the equations are covariant
+in four dimensions. The paper found that black holes need a smaller value with a constant κ₁, and uses 0.5.
+[Our own test](known-limitations.md#ccz4-spin) agrees, so set 0.5 whenever there is a black hole.
 
 ## Shift-weighted dissipation
 
@@ -112,24 +123,27 @@ arXiv:1212.2901). The two are the same where the constraint Γ̃ᵏ = γ̃ˡᵐ 
 
 ## The outer edge of an open box
 
-Key: `[boundary] kind`. It sets what the outermost three points on each side of the coarsest grid follow. Both
+Keys: `[boundary] kind` and `fall_off`. They set what the outermost three points on each side of the coarsest grid follow. Both
 values use the Sommerfeld condition: every variable u of the spacetime, and of matter fields on the same points, is taken as a wave that runs outwards on top of its value
 u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 
 - `"interior_rate"`, the default, adds what the evolution equations give besides such a wave: the difference between the rate of change and the Sommerfeld
   condition's at the nearest point inside the band, times r_inside/r. Parts of the solution that are not outgoing waves, such as the field of a body that moves, then change at the edge much as they do inside.
 - `"sommerfeld"` is the condition alone.
+- `fall_off = p` goes with `"interior_rate"` and takes the difference times (r_inside/r)ᵖ; p = 1 is the default. Of a field at rest that falls off as 1/rⁿ the condition alone makes a false rate of change as 1/rⁿ⁺¹, so p = n + 1 takes just that away: the 1/r² parts of the
+  field of a star or a hole at rest are left alone with `fall_off = 3.0`. It is an option and not the default, because it met its criteria for a hole at rest and an orbiting pair, but missed one for a star at rest ([the results](https://github.com/ncnielsen/roemer/tree/main/verification/outer-edge)).
 
 What to know:
 
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
-- **Which of the two is better for black holes is not known.** If the edge matters to a result, compare both, and a box twice as large.
-- **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge [well away from a star](known-limitations.md#star-near-the-edge).
+- **For a black hole at rest with a near edge use `fall_off = 3.0` or `"sommerfeld"`.** With the edge at 48M the default's lapse at the horizon was off by 1.2 % at t = 300 to 400M, with `"sommerfeld"` by 0.04 % and with `fall_off = 3.0` by 0.005 %. The (2,2) wave of an orbiting pair was the same with
+  all three to t = 300. Other cases have not been measured: if the edge matters to a result, compare the conditions, and a box twice as large.
+- **Neither kind holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. With `fall_off = 3.0` it stays nearer to that of a star with a distant edge. Keep the edge [well away from a star](known-limitations.md#star-near-the-edge).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
 - `"periodic"` boxes have no edge. With `cowling = true`, where the spacetime is not evolved, the table is refused; `formulation = "gh"` and `system = "scalar_gauss_bonnet"` have
   boundaries of their own, with the words of their pages. The fluid's and the magnetic field's own boundary (`[fluid.magnetic] outer_boundary`) is not touched.
-- The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
+- Both keys are part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
 
 ## The joins between refinement boxes
 

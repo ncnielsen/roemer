@@ -80,7 +80,7 @@ All boxes of a refinement tree have one model with the same parameters. A box wi
 
 On a card there is nothing more to do: `GpuZ4c::for_grid`, `GpuRefinedTree::new` and the evolvers of `roemer_gpu` take the grid or the tree as it is.
 For a model with more than 10 fields (measured with 22, on 65³ and 129³ points) the first step takes about 13 s on an RTX 4090 and 29 s on an RX 9070 XT, as the kernels are compiled then, and every later step takes 9 to 14 % longer on the RTX 4090, and 12 to 13 % less time on the RX 9070 XT, than with functions written by hand for the card.
-A run on two computers evolves vacuum or Maxwell's field only.
+Of matter in the form of a model, a run on two computers evolves Maxwell's field and the radiation of a cosmological run only.
 
 ## Functions of your own: the `Matter` trait
 

@@ -14,13 +14,13 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.17.1"
+version = "0.18.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Niels Christian Nielsen"]
 repository = "https://github.com/ncnielsen/roemer"
 homepage = "https://numericalsolution.com"
-rust-version = "1.88"
+rust-version = "1.89"
 keywords = ["roemer", "numerical-relativity", "general-relativity", "einstein", "gpu"]
 categories = ["science", "simulation", "mathematics"]
 

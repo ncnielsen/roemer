@@ -5,7 +5,7 @@ use super::cuts::Brick;
 use super::here::Here;
 use super::layout::{BoxAt, Interpolation, LevelPlan, Options, Spot};
 use super::link::{Link, Patience, Tag, What};
-use super::pair::Order;
+use super::pair::{Order, Shared};
 use super::route::{Mail, Post, Room, ROOMS};
 use super::stage::{end_step, Equations, Launch, Numbers};
 use super::step::{Facts, Op, Plan};
@@ -320,7 +320,7 @@ impl BlockedTree {
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c, &options.equations.unwrap_or_default())).transpose()?.unwrap_or_default();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, &pair::Evolves::Boxes { z4c: &z4c, newrad, equations: options.equations.unwrap_or_default() })).transpose()?.unwrap_or_default();
         names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
         let machine = measure::machine(&cards, &names, nf, &options.equations.unwrap_or_default(), given, link.as_ref())?;
         let mut me = Self::empty(cards, names, nf, newrad, options, Some(machine), link)?;
@@ -346,18 +346,6 @@ impl BlockedTree {
         let mail = Mail::new(&cards, nf, link)?;
         let work = Here::new(cards.numbers().start, Vec::new());
         Ok(Self { t: 0.0, nf, newrad, options, machine, need: Vec::new(), planned: None, cards, names, levels: Vec::new(), work, mail, plan: None, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
-    }
-
-    /// Tell the other computer, if there is one, to do its part of `order`, then do this one's. If that fails, the other learns why.
-    pub(super) fn both<T>(&mut self, order: impl FnOnce() -> Order, mine: impl FnOnce(&mut Self) -> Result<T, String>) -> Result<T, String> {
-        if let Some(link) = &self.mail.link {
-            link.say(super::link::Kind::Command, order().encode())?;
-        }
-        let done = mine(self);
-        if let (Err(e), Some(link)) = (&done, &self.mail.link) {
-            link.say_failed(e);
-        }
-        done
     }
 
     /// Replace everything by `r`'s state and layout.
@@ -451,18 +439,12 @@ impl BlockedTree {
         };
         let what = format!("level {}", l + 1);
         // `len` values of a block of card c: made here, or come from the other computer
-        let fill = |c: usize, tag: What, len: usize, make: &dyn Fn(&RefinedTree) -> Vec<f64>| -> Result<Option<CudaSlice<f64>>, String> {
-            let (tag, link) = (Tag::new(tag, l, 0), || self.mail.link.as_ref().expect("a link"));
-            match (values, self.cards.has(c)) {
-                (Values::Tree(r), true) => self.cards[c].numbers(&make(r), &what).map(Some),
-                (Values::Tree(r), false) => link().give_values(tag, &make(r)).map(|_| None),
-                (Values::Link, true) => {
-                    let mut v = self.cards[c].zeros(len, &what)?;
-                    link().take(tag, &self.cards[c].gpu.stream, &mut v.as_view_mut())?;
-                    Ok(Some(v))
-                }
-                (Values::Link, false) => Ok(None),
-            }
+        let fill = |c: usize, tag: What, len: usize, make: &dyn Fn(&RefinedTree) -> Vec<f64>| {
+            let made = match values {
+                Values::Tree(r) => Some(move || make(r)),
+                Values::Link => None,
+            };
+            pair::fill(&self.cards, self.mail.link.as_ref(), c, Tag::new(tag, l, 0), len, &what, made)
         };
         let mut blocks = Vec::new();
         let mut here = Vec::new();
@@ -979,13 +961,34 @@ impl BlockedTree {
     }
 }
 
-impl Drop for BlockedTree {
-    /// A card may still be copying from another card's mail.
-    fn drop(&mut self) {
-        let _ = self.synchronize();
-        if let Some(link) = &self.mail.link {
-            let _ = link.say(super::link::Kind::Command, Order::End.encode());
+impl Shared for BlockedTree {
+    fn mail(&self) -> &Mail {
+        &self.mail
+    }
+
+    fn mail_mut(&mut self) -> &mut Mail {
+        &mut self.mail
+    }
+
+    fn wait(&self) -> Result<(), String> {
+        self.synchronize()
+    }
+
+    fn obey(&mut self, order: Order) -> Result<(), String> {
+        match order {
+            Order::Build(shape) => self.build(&shape, Values::Link),
+            Order::Step { dt, equations } => self.whole_step(dt, equations),
+            Order::Move { shifts, origins } => self.move_boxes(&shifts, &origins),
+            Order::Give { level, bx, old, fields } => self.give_box(level, bx, old, fields),
+            Order::Shift(stencils) => self.give_shift(&stencils),
+            _ => Err(pair::NOT_FOR_THIS_RUN.into()),
         }
+    }
+}
+
+impl Drop for BlockedTree {
+    fn drop(&mut self) {
+        self.part();
     }
 }
 

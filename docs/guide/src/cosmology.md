@@ -15,7 +15,7 @@ Letter's Supplemental Material).
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "cosmology"
 [grid]
 points = 256
@@ -86,18 +86,26 @@ The spectra and averages are computed on the processor, which holds the whole bo
 for 512³). Tested on up to four NVIDIA A100 cards in one computer: no value
 differs from one card's, and a box of 384³ points ran 3.30 times as fast on four cards as on one. The FLRW exterior does not run on the GPU.
 
+**Two computers.** `computers = ["192.168.1.2:4040"]` under `[device]`, or `roemer run --computers`, adds the cards of a second computer, where
+`roemer assist` listens ([how to start it](gpu.md#several-cards-and-two-computers)). The second computer keeps its blocks on its cards; the first
+has the run file, sets up the initial data, computes the spectra and averages, and writes the output and the checkpoints. The results are
+computationally equivalent to one card's, and a checkpoint goes on with one computer or with two. The box is periodic, so a cut in two has two interfaces: for
+512³ points about 335 MB go each way at each of a step's four stages, 1.1 s a stage over a cable that carries 0.3 GB/s. It is tested on
+[one pair of computers](known-limitations.md#several-cards), with 192³ points.
+
 ## What to check in your own run
 
-- **Resolution of the peak.** On small grids full GR lies above the second-order calculation (22 % in peak height at
-  32³ with k⋆L/2π = 2): truncation error of the fluid scheme, which is the papers' own and falls at about second order
-  in Δx (`k⋆Δx` is the number to watch; at k⋆Δx = 0.26 it is about 5 %). Compare two grids before trusting a peak.
+- **Resolution of the peak.** On small grids the peak of full GR differs from the second-order calculation's by the grid's error, and
+  `k⋆Δx` is the number to watch: with one wave in the box, at k⋆τ = 10π, the peak was 4.4 % low at k⋆Δx = 0.39 (16³) and 2.5 % low at 0.26 (24³).
+  Compare two grids before trusting a peak.
 - **Small amplitudes.** The linear scalar modes leak into the TT projection on the lattice, with power relative to the
   induced waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³ with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at 512³. Keep that ratio
   small.
 - **The peak bin.** In small boxes the peak bin holds a few discrete pairs of scalar modes, so the spectrum at one
   instant also moves with the waves' phase.
-- **Strong waves need a fine grid, and the program does not warn of one that is too coarse.** At A_ζ = 0.01 a grid of 256³ points gives 24 % too low a peak and 20 % too
+- **Strong waves need a fine grid.** At A_ζ = 0.01 a grid of 256³ points gives 24 % too low a peak and 20 % too
   low a total; with 384³ the peak is within 1 %. Take 512³ points for such waves. At A_ζ = 0.004 the peak from 256³ points is 5.7 % low.
+  `roemer check` warns of an amplitude `a_zeta` of 0.01 or more with 12.8 cells per wave of `k_star` or fewer, as with these 256³ points, and says nothing between that and the 19.2 cells of 384³.
 
 ## The universe in the box
 

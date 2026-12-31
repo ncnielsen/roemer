@@ -7,7 +7,7 @@
 //! Several boxes per level are allowed (each with its parent); boxes of a level must not overlap (no merging yet:
 //! binary black holes in GH need it).
 
-use super::equations::{GhParams, NF};
+use super::equations::{spatial_determinant, GhParams, NF};
 use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
 use super::grid::{GhBoundary, GhGrid, BAND};
@@ -401,6 +401,19 @@ impl GhTree {
     /// Whether every box is finite.
     pub fn finite(&self) -> bool {
         self.levels.iter().flatten().all(|n| n.grid.finite())
+    }
+
+    /// Where the determinant of the spatial metric is not positive, in words; `None` where it is positive everywhere. The
+    /// finest such level is named, since the coarser ones take its values.
+    pub(crate) fn wrong_determinant(&self) -> Option<String> {
+        let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, n)| (l, i, n)));
+        let (l, i, g, (p, points)) = boxes.into_iter().find_map(|(l, i, n)| Some((l, i, &n.grid, n.grid.wrong_determinant()?)))?;
+        let [_, ny, nz] = g.dims();
+        let x = g.point(p / (ny * nz), (p / nz) % ny, p % nz);
+        let det = spatial_determinant(&g.raw()[p * g.nf()..]);
+        let which = if self.levels[l].len() > 1 { format!(", box {}", i + 1) } else { String::new() };
+        let more = if points > 1 { format!(", the first of {points} such points in that box") } else { String::new() };
+        Some(format!("the determinant of the spatial metric is {det:e} at ({}, {}, {}) on level {}{which}{more}. It must be positive: the equations have no meaning there", x[0], x[1], x[2], l + 1))
     }
 }
 

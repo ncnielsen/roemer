@@ -5,7 +5,7 @@
 use super::layout::{BoxAt, Options};
 use super::machine::{Layer, Machine};
 use super::pair::ONE_COMPUTER;
-use super::periodic::PeriodicPlan;
+use super::periodic::{self, PeriodicPlan};
 use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
@@ -172,10 +172,13 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
     let mut may = |when: &str, e: String| log(&format!("warning: {when}: {e}; the run may stop there"));
     if is_cosmological(rf) {
         let m = Machine::complete(COSMO_FIELDS, &names, &layers)?;
-        let bytes = |options: &Options, m: &Machine| Ok::<_, String>(PeriodicPlan::new(rf.grid.points, options, m)?.bytes(COSMO_FIELDS, m.cards.len()));
-        if let Err(e) = planner::check_cards(&bytes(&options, &m)?, &m) {
+        let n = rf.grid.points;
+        let plan = PeriodicPlan::new(n, &options, &m)?;
+        // (blocks are cut anew once the speeds are known, which changes what the processors need by little)
+        planner::check_processors(&plan.processor_bytes(&m, periodic::state_bytes(n, COSMO_FIELDS)), &m)?;
+        if let Err(e) = planner::check_cards(&plan.bytes(COSMO_FIELDS, m.cards.len()), &m) {
             // (whole on one card it takes least)
-            let least = bytes(&Options { block_points: Some(rf.grid.points), ..Options::default() }, &Machine::of_saved(COSMO_FIELDS, 1))?[0];
+            let least = PeriodicPlan::new(n, &Options { block_points: Some(n), ..Options::default() }, &Machine::of_saved(COSMO_FIELDS, 1))?.bytes(COSMO_FIELDS, 1)[0];
             if least as f64 > planner::usable(&m) {
                 return Err(e.into());
             }
@@ -188,10 +191,17 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
         for (k, (when, boxes)) in layouts.iter().enumerate() {
             let boxes = boxes_at(boxes, JoinOrder::Four);
+            let found = star::shares(&boxes, run, &options, &m)?;
             // (the shares follow the cards' speeds, which are measured later; whole on one card the boxes take least)
-            if let Err(e) = planner::check_cards(&star::bytes(&boxes, run, &options, &m.speeds())?.1, &m) {
+            if let Err(e) = planner::check_cards(&found.cards, &m) {
                 let whole = Options { block_points: boxes.iter().flatten().map(|b| b.n).max(), ..Options::default() };
-                if certain(rf, k) && star::bytes(&boxes, run, &whole, &[1.0])?.1[0] as f64 > planner::usable(&m) {
+                if certain(rf, k) && star::shares(&boxes, run, &whole, &Machine::of_saved(Z4C_FIELDS, 1))?.cards[0] as f64 > planner::usable(&m) {
+                    return Err(e.into());
+                }
+                may(when, e);
+            }
+            if let Err(e) = planner::check_processors(&found.processors, &m) {
+                if certain(rf, k) && m.has_two_computers() {
                     return Err(e.into());
                 }
                 may(when, e);

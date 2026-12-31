@@ -53,25 +53,33 @@ pub fn stepper(r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>,
     Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, equations: Some(equations(rf)), ..Options::default() }, given(cards)?, None)?))
 }
 
-/// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`].
+/// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`], with the cards of the
+/// other computer if they name one.
 pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoStepper>, String> {
+    if !cards.computers.is_empty() {
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.universe(ev)?));
+    }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
         return crate::cosmology::cosmo_stepper(ev);
     }
-    Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+    Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
 }
 
-/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
+/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`], with the cards of the
+/// other computer if they name one.
 pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
     let cards = &rf.device.cards;
+    if !cards.computers.is_empty() {
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.stars(ft)?));
+    }
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
         return crate::fluid_tree::fluid_tree_stepper(ft, &rf.device.memory);
     }
-    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
 }
 
 /// The numbers `[device] machine` gives.
@@ -116,12 +124,21 @@ impl Backend for WithPartner {
         crate::GpuBackend.star(fz, rf)
     }
     fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedFluidStepper>> {
-        crate::GpuBackend.fluid_tree(ft, rf)
+        match self.0.lock().expect("the other computer").take() {
+            Some(p) => Ok(Box::new(p.stars(ft).map_err(roemer_core::Error::device)?)),
+            None => crate::GpuBackend.fluid_tree(ft, rf),
+        }
     }
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> roemer_core::Result<Box<dyn RefinedStepper>> {
         match self.0.lock().expect("the other computer").take() {
             Some(p) => Ok(Box::new(p.tree(r, &rf.gauge.params, rf.evolution.dissipation).map_err(roemer_core::Error::device)?)),
             None => crate::GpuBackend.tree(r, rf),
+        }
+    }
+    fn cosmology(&self, ev: &CosmoEvolver, rf: &RunFile) -> roemer_core::Result<Box<dyn CosmoStepper>> {
+        match self.0.lock().expect("the other computer").take() {
+            Some(p) => Ok(Box::new(p.universe(ev).map_err(roemer_core::Error::device)?)),
+            None => crate::GpuBackend.cosmology(ev, rf),
         }
     }
 }
@@ -238,12 +255,12 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, measure
 
 /// Whether the outer boundary of the run `rf` has fall-off weights (`[boundary] kind`), which the cards hold.
 pub(super) fn fall_off(rf: &RunFile) -> bool {
-    rf.evolution.outer_edge.radpower().is_some()
+    rf.evolution.radpower().is_some()
 }
 
 /// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
 pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
-    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: fall_off(rf) })
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, coupling: s.coupling, reflux: true, newrad: fall_off(rf) })
 }
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
@@ -276,26 +293,35 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
         Which::List(l) => l.len(),
     };
     let asked = own + others;
+    let mut lines = Vec::new();
+    if let [at] = &cards.computers[..] {
+        lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
+    }
     if is_cosmological(rf) {
         let timed = periodic::Timed::cosmology(&Z4cParams { gauge: cosmo_params(rf.gauge.params.formulation, 0.0, 0.0).gauge, ..rf.gauge.params }, rf.evolution.dissipation, true);
         let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, |here| periodic::here(here, timed))?;
         let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &m)?;
         let bytes = plan.bytes(COSMO_FIELDS, asked);
         let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
-        let mut lines = m.describe();
+        lines.extend(m.describe());
         lines.push(format!("on {asked} card{}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(std::iter::once(&plan.spots[..]), asked), each.join(" + ")));
         lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {e}; roemer run stops there")));
+        let need = plan.processor_bytes(&m, periodic::state_bytes(rf.grid.points, COSMO_FIELDS));
+        lines.extend(processors(&need, &m, " for the state (what the observers work out takes more)"));
+        lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {e}")));
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
         let m = numbers_for_check(cards, asked, own, Z4C_FIELDS, |here| super::measure::here(here, Z4C_FIELDS, &star::z4c_source(), &equations(rf)))?;
-        let mut lines = m.describe();
+        lines.extend(m.describe());
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
-            let (blocks, bytes) = star::bytes(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m.speeds())?;
+            let star::Shares { blocks, cards: bytes, processors: need } = star::shares(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m)?;
             let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
             lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
             lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
+            lines.extend(processors(&need, &m, " for the state"));
+            lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {when}: {e}")));
         }
         return Ok(with_warning(lines, cards, present));
     }
@@ -303,10 +329,6 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
     let matter = registry.matter_of(rf)?;
     // (the kernel the run will use)
     let z4c = matter.as_deref().map_or_else(|| Ok(crate::default_z4c_source()), crate::model_source)?;
-    let mut lines = Vec::new();
-    if let [at] = &cards.computers[..] {
-        lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
-    }
     let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c, &equations(rf)))?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
@@ -326,16 +348,20 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
             Some(e) => lines.push(format!("warning: {when}: {e}; roemer run stops there")),
             None => {
                 let need = planner::processor_bytes(&plan, &m, super::room::first_needs(&boxes, &plan, nf));
-                if let [first, second] = need[..] {
-                    let free = if m.free_ram(1).is_some() { "" } else { ", which is not asked what it has free" };
-                    lines.push(format!("memory of the processors: {} on this computer; {} on the other one, for the cable's buffers alone{free}", size(first), size(second)));
-                }
+                lines.extend(processors(&need, &m, ""));
                 lines.extend(planner::describe(&plan, &m, &need));
                 lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {e}")));
             }
         }
     }
     Ok(with_warning(lines, cards, present))
+}
+
+/// The line on what the processors of two computers `need`; `what`: which part of it on the first.
+fn processors(need: &[u64], m: &Machine, what: &str) -> Option<String> {
+    let [first, second] = need[..] else { return None };
+    let free = if m.free_ram(1).is_some() { "" } else { ", which is not asked what it has free" };
+    Some(format!("memory of the processors: {} on this computer{what}; {} on the other one, for the cable's buffers and the lists of what travels{free}", size(first), size(second)))
 }
 
 /// `lines`, and a warning if this machine has fewer cards than asked for.

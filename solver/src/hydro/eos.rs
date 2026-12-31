@@ -46,6 +46,7 @@ impl GammaLaw {
 pub mod isentrope;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod tabulated;
+pub(crate) mod spec;
 
 /// Largest number of polytropic pieces (the SLy crust's four and three in the core: seven).
 #[cfg_attr(not(feature = "internals"), doc(hidden))]

@@ -464,6 +464,11 @@ impl Z4cParams {
         Self { damping: Damping { divide_by_lapse, ..self.damping }, ..self }
     }
 
+    /// With CCZ4's κ₃ ([`Damping::kappa3`]).
+    pub fn with_kappa3(self, kappa3: f64) -> Self {
+        Self { damping: Damping { kappa3, ..self.damping }, ..self }
+    }
+
     /// With this gauge.
     pub fn with_gauge(self, gauge: Gauge) -> Self {
         Self { gauge, ..self }
@@ -657,6 +662,36 @@ mod tests {
         let b = Z4cParams::default().with_formulation(Formulation::Bssn);
         u[Z_ALPHA] = 0.3;
         assert_eq!(z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b), z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b.with_damping_divided_by_lapse(true)));
+    }
+
+    /// CCZ4's κ₃ (Alic et al. 2012, arXiv:1106.2254): against κ₃ = 1 only ∂_t Γ̂ⁱ changes, by 2(κ₃ − 1)(⅔ γ̃^ij Z_j ∂_k β^k − γ̃^jk Z_j ∂_k βⁱ);
+    /// and by nothing where Γ̂ = Γ̃ (Z_i = 0), nor in the other formulations.
+    #[test]
+    fn kappa3_weighs_the_terms_of_z_with_the_shifts_derivatives() {
+        let (mut u, d) = generic_point();
+        let off = [0.11, -0.06, 0.04];
+        let still = u;
+        (0..3).for_each(|i| u[Z_GAM + i] += off[i]);
+        let rhs = |u: &[f64; Z4C_FIELDS], f: Formulation, k3: f64| z4c_rhs(u, &d, &[0.0; Z4C_FIELDS], &Z4cMatter::default(), &Z4cParams::default().with_formulation(f).with_damping(0.4, 0.3).with_kappa3(k3));
+        for k3 in [0.0, 0.5, 2.0] {
+            let (one, other) = (rhs(&u, Formulation::Ccz4, 1.0), rhs(&u, Formulation::Ccz4, k3));
+            let div = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
+            for f in 0..Z4C_FIELDS {
+                // γ̃^ij Z_j = ½(Γ̂ⁱ − Γ̃ⁱ) = ½ off
+                let want = match f.checked_sub(Z_GAM).filter(|i| *i < 3) {
+                    Some(i) => (k3 - 1.0) * (2.0 / 3.0 * off[i] * div - (0..3).map(|k| off[k] * d.dbeta[k][i]).sum::<f64>()),
+                    None => 0.0,
+                };
+                // (the driver's shift follows ∂_t only through Γ̂ⁱ itself, so it does not change)
+                assert!((other[f] - one[f] - want).abs() < 1e-14, "κ₃ = {k3}, field {f}: {:e} for {want:e}", other[f] - one[f]);
+            }
+            assert!((0..3).any(|i| (other[Z_GAM + i] - one[Z_GAM + i]).abs() > 1e-4), "κ₃ = {k3} changes nothing");
+            let (one, other) = (rhs(&still, Formulation::Ccz4, 1.0), rhs(&still, Formulation::Ccz4, k3));
+            assert!((0..Z4C_FIELDS).all(|f| (one[f] - other[f]).abs() < 1e-7), "κ₃ = {k3} changes something where Z = 0");
+            for f in [Formulation::Z4c, Formulation::Z4cc, Formulation::Bssn] {
+                assert_eq!(rhs(&u, f, 1.0), rhs(&u, f, k3), "{f:?} reads κ₃");
+            }
+        }
     }
 
     /// The fields of [`generic_fields`] at a point x0 with their derivatives (central differences of the smooth

@@ -308,7 +308,7 @@ mod fluid {
         let d = 2 * ghost + 2;
         let block_metric = vec![m; d * d * d];
         let verts = vec![VMetric { g: m.g, sqrtg: m.sqrtg, alpha: m.alpha, beta: m.beta }; (d + 1).pow(3)];
-        let b = Block { dims: [d; 3], lo: [ghost; 3], hi: [d - ghost; 3], h, cells: &block_metric, verts: &verts, scheme, xi: 0.0 };
+        let b = Block { dims: [d; 3], lo: [ghost; 3], hi: [d - ghost; 3], h, cells: &block_metric, verts: &verts, coupling: Default::default(), scheme, xi: 0.0 };
         let (mag, quadrants) = shared::edge_on_a_block(s, d, h);
         let bt = b.face_fields(&mag);
         let bc = b.cell_fields(&bt);
@@ -327,7 +327,7 @@ mod fluid {
         let block_metric = vec![*m; d * d * d];
         let verts = vec![VMetric { g: m.g, sqrtg: m.sqrtg, alpha: m.alpha, beta: m.beta }; (d + 1).pow(3)];
         let xi = s.values("potential")[16];
-        let b = Block { dims: [d; 3], lo: [ghost; 3], hi: [d - ghost; 3], h, cells: &block_metric, verts: &verts, scheme, xi };
+        let b = Block { dims: [d; 3], lo: [ghost; 3], hi: [d - ghost; 3], h, cells: &block_metric, verts: &verts, coupling: Default::default(), scheme, xi };
         let (mag, middle) = shared::potential_on_a_block(s.values("potential"), d, h);
         let bt = b.face_fields(&mag);
         let bc = b.cell_fields(&bt);
@@ -626,7 +626,7 @@ mod jumps {
                 let (l, r) = reconstruct(rec, &cells, axis);
                 shared::check_states(&mut c, s, rec.name(), &place, &l, &r);
                 for riemann in [Riemann::Hlle, Riemann::Hllc] {
-                    let flux = |positivity| val.face_flux(&FluidScheme { reconstruction: rec, riemann, positivity }, &m, &m, &cells, &ub, &uc, axis, s.number("ratio"));
+                    let flux = |positivity| val.face_flux(&FluidScheme { reconstruction: rec, riemann, positivity }, &crate::hydro::fluid3d::Valencia::mean(&m, &m), &cells, &ub, &uc, axis, s.number("ratio"));
                     shared::check_fluxes(&mut c, s, rec.name(), riemann.name(), &place, &flux(false), &flux(true));
                 }
             }

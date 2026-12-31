@@ -10,7 +10,7 @@ form [scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) builds on (modifi
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "vacuum"
 [grid]
 spacing = 0.4
@@ -55,7 +55,7 @@ every = 2.0
 ```
 
 **The outer boundary.** `"fixed"` keeps the outer band of level 1 at the initial values. For a black hole at rest these are exact, so this is the default there.
-`"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
+`"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest; `roemer check` warns of it.
 It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
 edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
 `"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
@@ -67,6 +67,9 @@ measured by the Z4c code's own measurements on the same spacetime (the GH state 
 Values that make no sense are refused when the file is read, with the key, its value and what is allowed. `courant` is above
 0 and at most 0.75 (0.25 is usual; a gauge wave ran 600 steps at 0.75 and stopped after 28 at 0.8), `dissipation` from 0 to
 0.93/`courant`, where the time step itself becomes unstable; the `amplitude` of a wave is below 1 in size.
+
+A run ends with an error when the determinant of the spatial metric is not positive at a point that is not excised, because the equations have no meaning there although all numbers may still be finite. The message
+names the time, the level, the position and the value. The processor looks at every step; on the GPU the run looks when an observer or a checkpoint is due and at the end, so the time in the message can be later than the first bad step.
 
 ## Limits of excision
 

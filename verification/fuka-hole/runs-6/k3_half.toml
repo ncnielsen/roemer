@@ -1,0 +1,62 @@
+# CCZ4 with kappa_3 = 0.5: PLAN.md, section 9. The hole of runs-3/long.toml with CCZ4, to t = 101.4
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 6.144
+points = 65
+levels = 9
+[initial_data]
+kind = "fuka_hole"
+file = "../data/n17_65.values"
+horizon_radius = 0.541624
+mass = 1.0
+dimensionless_spin = 0.84
+filling_order = 6
+[gauge]
+initial = "from_data"
+eta = 1.0
+[evolution]
+t_end = 101.376
+courant = 0.25
+formulation = "ccz4"
+[evolution.damping]
+kappa1 = 0.02
+kappa3 = 0.5
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+name = "level7"
+every = 3.072
+r0 = 0.45
+level = 7
+[[observe]]
+kind = "waves"
+every = 3.072
+radii = [20.0, 30.0]
+l_max = 2
+[[observe]]
+kind = "constraints"
+every = 3.072
+level = 6
+r_in = 1.5
+r_out = 2.4
+[[observe]]
+kind = "horizon"
+name = "level8"
+every = 3.072
+r0 = 0.45
+level = 8
+[[observe]]
+kind = "horizon"
+name = "level6"
+every = 3.072
+r0 = 0.45
+level = 6
+[[observe]]
+kind = "fields"
+every = 3.072
+plane = "xz"
+levels = "all"
+fields = ["alpha", "chi", "H"]

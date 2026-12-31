@@ -282,6 +282,8 @@ pub struct Fluid3d {
     /// The prolongation of the refined fluid ([`crate::hydro::fluid_cells::Prolongation`]): kept with the options only, a
     /// fluid on one level has no coarse–fine interface.
     pub prolongation: crate::hydro::fluid_cells::Prolongation,
+    /// Not used here (the cells are the grid's points); kept with the options.
+    pub coupling: crate::hydro::fluid_cells::Coupling,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the steps.
     pub(crate) stage_dt: f64,
     metric: Vec<Metric>,
@@ -298,10 +300,10 @@ impl Fluid3d {
     /// options `opts` (equation of state, atmosphere, scheme), primitives from `prim(x)`; below the local floor
     /// ρ_atm(x): the atmosphere.
     pub fn new(grid: &Z4cGrid, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
-        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation } = opts;
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation, coupling } = opts;
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme, prolongation, stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme, prolongation, coupling, stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
@@ -328,7 +330,7 @@ impl Fluid3d {
 
     /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
     pub fn options(&self) -> FluidOptions {
-        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation }
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation, coupling: self.coupling }
     }
 
     /// The metric quantities the fluid needs at every point of `grid` (flat in the outer two
@@ -491,7 +493,7 @@ impl Fluid3d {
                             });
                             let st: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
                             let (b, c) = (idx[2], idx[3]);
-                            face[fi] = val.face_flux(&scheme, &self.metric[b], &self.metric[c], &st, &u[b], &u[c], axis, lambda);
+                            face[fi] = val.face_flux(&scheme, &Valencia::mean(&self.metric[b], &self.metric[c]), &st, &u[b], &u[c], axis, lambda);
                         }
                         for v in 0..5 {
                             out[p][v] -= (face[1][v] - face[0][v]) / self.h;

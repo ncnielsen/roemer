@@ -5,6 +5,7 @@
 //! Black holes, boson stars, Proca stars, light, cosmological runs and stars of fluid on refinement trees can use several cards; every
 //! other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
+use crate::hydro::fluid_cells::Coupling;
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
 use crate::run::machine::{Given, Machine};
 use crate::run::registry::{keys::Keys, Registry};
@@ -135,7 +136,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes and Maxwell fields")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes, Maxwell fields, such stars and cosmological runs")
         })
     }
 }
@@ -152,12 +153,11 @@ impl std::fmt::Display for Which {
 
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
-    let one_computer = |what: &str| (!rf.device.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return one_computer("cosmological runs");
+        return None;
     } else if crate::run::runner::refined_fluid_run(rf) {
         if !rf.device.memory.ram_expansion {
-            return one_computer("stars");
+            return None;
         }
         "stars with ram_expansion"
     } else if rf.initial_data.is_star() {
@@ -184,13 +184,15 @@ pub struct StarMemory {
     /// There are neutrinos: with leakage, with the M1 transport.
     pub leakage: bool,
     pub m1: bool,
+    /// How the points and the cells are coupled.
+    pub coupling: Coupling,
 }
 
 /// [`StarMemory`] of `rf`, a run of stars on refinement trees; None for other runs.
 pub fn star_memory(rf: &RunFile) -> Option<StarMemory> {
     let table = || crate::run::runner::table_spec(rf).and_then(|e| e.build().ok()).and_then(|e| if let crate::hydro::eos::Eos::Tabulated(t) = e { Some(t.table.data.len()) } else { None });
     let scheme = rf.sections.get("neutrinos").and_then(|t| t.get("scheme")).and_then(|v| v.as_str());
-    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some() })
+    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some(), coupling: rf.evolution.coupling })
 }
 
 /// What a layout is, and its boxes per level.
@@ -341,8 +343,10 @@ mod tests {
         }
         let hole = flat.replace("kind = \"flat\"\n", "kind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.25, 0.25, 0.25]\n");
         let universe = "system = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\nformulation = \"bssn\"\n";
-        let e = gpu(&refined, "gpus = 2\nram_expansion = true").map(|_| ()).unwrap_err();
-        assert!(e.contains("stars with ram_expansion run on the first card only"), "{e}");
+        for keys in ["gpus = 2", "computers = [\"10.0.0.2:4040\"]"] {
+            let e = gpu(&refined, &format!("{keys}\nram_expansion = true")).map(|_| ()).unwrap_err();
+            assert!(e.contains("stars with ram_expansion run on the first card only"), "{keys}: {e}");
+        }
         let field = "[fluid.magnetic]\na_b = 1.0\n";
         let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
         let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
@@ -351,9 +355,8 @@ mod tests {
             assert_eq!(gpu(body, "gpus = \"all\"").unwrap().device.cards.which, Which::All);
             assert_eq!(gpu(body, "gpus = [1]").unwrap().device.cards.which, Which::List(vec![1]));
         }
-        for (body, name) in [(universe, "cosmological runs"), (&refined[..], "stars"), (&radiating, "stars")] {
-            let e = gpu(body, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();
-            assert!(e.contains(&format!("{name} use the cards of one computer")), "{e}");
+        for body in [&hole, universe, &refined, &hot, &magnetised, &one_level, &leaking, &radiating] {
+            assert_eq!(gpu(body, "computers = [\"10.0.0.2:4040\"]").unwrap().device.cards.computers, ["10.0.0.2:4040"]);
         }
         std::fs::remove_dir_all(&dir).ok();
         let e = gpu(&universe.replace("\"periodic\"", "\"flrw\""), "gpus = 2").map(|_| ()).unwrap_err();

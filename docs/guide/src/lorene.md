@@ -98,7 +98,7 @@ make HOME_LORENE=/path/to/Lorene
 
 ## The data sets
 
-The Meudon group publishes binaries of equal-mass Γ = 2 polytropes at several separations. The 0.9 benchmark is
+The Meudon group publishes binaries of equal-mass Γ = 2 polytropes at several separations. The benchmark here is
 `G2_I14vs14_D4R33_45km`: two irrotational stars of baryon mass 1.625 each (gravitational mass 1.515 each in
 isolation), 45 km apart, ADM mass 2.9984, angular momentum 8.83542:
 
@@ -113,7 +113,7 @@ The same directory has the same binary at 50, 58, 60, 70, 80 and 100 km.
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 0.75
@@ -186,7 +186,7 @@ peaks; their distance is the separation the data set states. Paste the lines und
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 6.0

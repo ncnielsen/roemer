@@ -67,7 +67,7 @@ fn check_says_what_is_needed_and_free() {
     println!("the binary on two computers:");
     let mut rf = large("computers = [\"192.168.1.2:4040\"]\n");
     let mut lines = check(&rf);
-    has(&lines, &["memory of the processors: ", "on this computer; ", "MB on the other one, for the cable's buffers alone, which is not asked what it has free"]);
+    has(&lines, &["memory of the processors: ", "on this computer; ", "MB on the other one, for the cable's buffers and the lists of what travels, which is not asked what it has free"]);
     println!("the same, the memory of both computers given (so that this one's own does not matter):");
     rf = large("computers = [\"192.168.1.2:4040\"]\n[[device.machine.computer]]\nfree_memory_gb = 64.0\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n");
     lines = check(&rf);

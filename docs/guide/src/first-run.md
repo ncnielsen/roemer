@@ -12,7 +12,7 @@ A run file says what to set up, how long to evolve it and what to measure along 
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"         # a star: matter and the spacetime about it
 
 [grid]
@@ -92,7 +92,15 @@ A resumed run gives a result computationally equivalent (identical to the last b
 
 Everything ends up in `results/first.h5`, a single HDF5 file: a group per observer with one dataset per
 column, and the run file, the program version and the git commit as attributes. You can read it with any
-HDF5 tool, or print it as CSV with the software's example:
+HDF5 tool, for example in Python with h5py:
+
+```python
+import h5py
+f = h5py.File("results/first.h5")
+print(list(f["fluid"]), f["fluid/rho_c"][-1])
+```
+
+In a clone of the repository an example of the software prints a group as CSV:
 
 ```sh
 cargo run --release -p roemer-core --example h5dump -- results/first.h5 fluid
@@ -109,8 +117,8 @@ The rest mass is conserved to 10⁻⁴. The central density, on the other hand, 
 this run, and it's worth knowing why: the box ends at 10, close to the star, whose radius is about 8, and the outer
 boundary disturbs it from t ≈ 15 on. With `points = 81` at the same spacing, a box twice as wide (eight times the points),
 the density stays within 1.6% to t = 50. Halving the spacing in the small box helps little: the drift is then 11%. [Fluids](fluids.md) shows the converged
-oscillation frequencies against the published ones, and the columns are explained in the
-[output reference](outputs.md).
+oscillation frequencies against the published ones, and the [list of observers](run-files.md#observers)
+explains the columns. All commands of the program are listed under [Commands](commands.md).
 
 ## 5. On a GPU
 

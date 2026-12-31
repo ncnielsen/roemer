@@ -14,7 +14,7 @@ t = 1000 with the spacetime evolving alongside the fluid:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 0.5
@@ -216,7 +216,7 @@ licence is CC BY-NC-SA 3.0. SFHo, the table of the hot stars below, is `https://
 (321 MB compressed, SHA-256 of the `.h5` 82a4acd670189917800567f6b75bb2a3605f6ae7f9068215a1eec0acf924cb3d).
 
 The tables are checked on synthetic tables with exact answers, on LS220 and on SFHo's hot stars against Cheong & Rosswog
-2026 (the real tables with `NR_EOS_TABLE=… cargo test --release -p roemer-core real_table sfho_hot_stars -- --ignored`;
+2026 (in a clone of the repository, `NR_EOS_TABLE=LS220.h5 cargo test --release -p roemer-core --lib real_table -- --ignored`, and `NR_EOS_TABLE=SFHo.h5 cargo test --release -p roemer-core --lib sfho_hot_stars -- --ignored`, each with the table's own path;
 the website has [the results](https://numericalsolution.com/verification/neutron-stars.html)).
 
 **Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust only) are built at a constant specific entropy s and a uniform Y_e rather than at a constant temperature: the
@@ -529,7 +529,7 @@ of the step, the cell becomes atmosphere and that matter is gone. What counts is
 A finer grid did not help: at spacing 0.375 the losses with `rho_atm = 1e-10` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
 An unstable star that throws off matter lost 7.7 % by t = 900 with the settings of the first row at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
 
-**No warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
+`roemer check` warns of a uniform atmosphere whose `threshold` × `rho_atm` is at least 7.8 × 10⁻⁴ of the star's central density, as in the last row. **Of smaller losses no warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
 
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has
@@ -575,6 +575,23 @@ the parent box, so every parent cell is exactly eight cells of its child, and th
 levels needs. A cell takes its metric as the mean of its eight corners; a point takes the fluid's stress-energy as
 the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges (four with the
 higher-order reconstructions).
+
+<a id="coupling"></a>`[fluid] coupling = "fourth_order"` carries both to fourth order instead. The metric of a cell, with its derivatives, is the cubic
+through the 4 × 4 × 4 points about it, that of a face the cubic through the 4 × 4 points in its plane, and the stress-energy at a point
+the cubic through the 4 × 4 × 4 cells about it. The mean stays where a cubic is no use: where its lapse is not positive or its metric not
+positive definite; at a point with atmosphere among the 64 cells, as at a star's surface; at a point beside the edge of a box, and where the
+cubic's energy density is not positive.
+
+- *What it changes.* For a star at rest on coarse boxes, the force left over inside the star is about ten times smaller with
+  `"wenoz"`. With `"mc"` the reconstruction's own error is the larger one and little is gained.
+- *What it does not.* The scheme as a whole stays of second order: the reconstruction's fluxes, the edges' electric fields, the
+  neutrinos' fluxes and the slopes between levels are what they are. Near a puncture, where the metric is not smooth, the volume element of
+  the cells within about a quarter of the hole's mass is worse than with the mean, and light gas there has failed recoveries where
+  the mean has none.
+- *Where it works.* Any star on refined levels, with every other option, on the processor and on one or several cards, with the same
+  values. A star on one level has its fluid on the points, and the key is refused there.
+- *What it costs.* A step of a star on two levels takes 1.4 times as long on an RTX 4090, and 1.1 times on a processor. It takes 11 numbers more per point on a card (a magnetic field has them already), and on several cards one layer more of halo
+  points on each side of a block.
 
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
 the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
@@ -631,7 +648,7 @@ A star on refined levels in a run file is a `tov` star with `levels > 1`:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 1.0
@@ -661,7 +678,7 @@ Two stars, each with its own chain of boxes, are `kind = "stars"`:
 
 ```toml
 format = 4
-defaults = "0.17"
+defaults = "0.18"
 system = "fluid"
 [grid]
 spacing = 1.0
@@ -744,20 +761,23 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 # }
 ```
 
-`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the parent's states for the boundary points,
-the fluid on the cells with its metric, states and flux registers, the arrays that the boxes share, the table and the driver's context, and
+`roemer check` gives the card's memory for such a run, at the start and after the chains' boxes merge. It counts the spacetime and the part of the parent's states for the boundary points,
+the fluid on the cells with its metric, the sums of the fluxes at the boxes' faces, the arrays that the boxes share, the table and the driver's context, and
 what a magnetic field, a table's Y_e and temperature and M1 neutrinos add.
 [How much memory a run needs](gpu.md#how-much-memory-a-run-needs) has examples. **Look at the memory after the merger too:** two stars with chains of 121³ boxes on
-three levels below a 129³ root start in 19.89 GB, on a 24 GB card, but can need up to 135.05 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
+three levels below a 129³ root start in 12.14 GB, on a 24 GB card, but can need up to 88.90 GB once their boxes have merged. RAM expansion (`[device] ram_expansion = true`) shares more
 of the buffers between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
-**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards of one
-computer: a number of cards, `"all"`, or a list such as `[0, 1]`. Every box is cut into blocks along x and y, and blocks exchange
-two to four layers of cells and points with their neighbours in every stage of a step. When boxes move or merge, the state goes
+**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards: a number of cards, `"all"`, or a list such as `[0, 1]`. `computers` adds the cards of a [second computer](gpu.md#several-cards-and-two-computers). Every box is cut into blocks along x and y, or by the cards' speeds along x where they differ much, and blocks exchange
+two to four layers of cells and points with their neighbours in every stage of a step, and one layer of points more with `coupling = "fourth_order"`. When boxes move or merge, the state goes
 through the processor, as on one card. The results are computationally equivalent to one card's, with moving boxes, tables, a
 magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
-`roemer check --gpus 4 FILE` prints the blocks and the memory on each card. Three limits:
+`roemer check --gpus 4 FILE` prints the blocks and the memory on each card.
+
+The second computer needs no run file and no table: the first one sends every number of the equation of state, the atmosphere, the magnetic field and the neutrinos, and both check that they
+compile the same kernels. For each stage a box of n points per side, cut once, sends 3n² points of 22 values and about as many cells of 5 values each way: 24 MB at 193³, 0.08 s over a cable that carries 0.3 GB/s. A move
+of a box sends the whole state of the other computer's blocks to the first and back. Four limits:
 
 - RAM expansion (`ram_expansion`) runs on one card only, and so do stars on one level (`levels = 1`) with neither a magnetic field nor a
   table, which another code evolves. `roemer` says so by name.
@@ -765,6 +785,8 @@ magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint r
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
   four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
+- On two computers, two neutron stars and a magnetised star with a table and neutrinos ran to the same fields as on one card, to the last bit
+  ([the record](https://github.com/ncnielsen/roemer/blob/main/benchmarks/runs/several_cards/results/README.md)). Boxes of stars that move and merge on two computers are tested in emulation only.
 
 What the GPU's tests of these stars cover is listed under [Running the tests](validation.md#the-gpu-tests).
 

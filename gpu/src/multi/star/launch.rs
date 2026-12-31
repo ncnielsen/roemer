@@ -79,10 +79,16 @@ impl On<'_> {
         l.arg(&self.w.vert).arg(&mut b.met).arg(&nc);
         brick!(l, b.at_cells);
         unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
-        let Some(f) = &self.f.field else { return Ok(()) };
+        if let Some(f) = &self.f.fourth {
+            let mut l = s.launch_builder(&f.metric);
+            l.arg(&self.w.vert).arg(&mut b.met).arg(&nc);
+            brick!(l, b.at_cells);
+            unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
+        }
+        let Some(f) = &self.f.points else { return Ok(()) };
         spoil(self.card, &mut b.vm.as_view_mut());
         let points = b.points();
-        let mut l = s.launch_builder(&f.vmetric);
+        let mut l = s.launch_builder(f);
         l.arg(&self.w.vert).arg(&mut b.vm).arg(&n);
         brick!(l, b.at_points);
         unsafe { l.launch(blocks(points)) }.map(|_| ()).map_err(err)
@@ -149,6 +155,9 @@ impl On<'_> {
             brick!(l, b.at_cells);
             l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.2).arg(&lambda);
             l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+            if self.f.fourth.is_some() {
+                l.arg(&b.vm);
+            }
             unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
         } else {
             let mut l = s.launch_builder(&f.to_prim);
@@ -162,10 +171,13 @@ impl On<'_> {
             brick!(l, b.at_cells);
             l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.1).arg(&p.scheme.2).arg(&lambda).arg(&mut flags);
             l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+            if self.f.fourth.is_some() {
+                l.arg(&b.vm);
+            }
             unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
         }
         if let Some(outer) = &b.outer {
-            let (all, faces) = (w.outer_at.len(), w.faces.slice(0..3 * FLUID * ncells));
+            let (all, faces) = (w.outer.len() / STATES, w.faces.slice(0..3 * FLUID * ncells));
             let to = &mut w.outer.slice_mut(all * k..all * (k + 1));
             outer.launch(&card.gpu, &card.pack, to, &faces, Major::Point.strides(faces.len(), FLUID), 1)?;
         }
@@ -282,6 +294,14 @@ impl On<'_> {
         l.arg(&self.w.cs).arg(&mut self.w.stress).arg(&nc);
         brick!(l, b.at_cells);
         unsafe { l.launch(blocks(points)) }.map_err(err)?;
+        if let Some(f) = &f.fourth {
+            let o = self.bx.origin;
+            let mut l = s.launch_builder(&f.stress);
+            l.arg(&self.w.cs).arg(&mut self.w.stress).arg(&b.q).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&self.w.fp);
+            unsafe { l.launch(blocks(points)) }.map_err(err)?;
+        }
         let (start, x, out) = of_stage(&mut b.z, k);
         let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, Z4C_FIELDS as i32, (p.newrad && !self.refined) as i32);
         stage::reads_what_is_stored(&b.spot.stored, &b.region, self.bx.n, newrad != 0)?;

@@ -1,0 +1,10 @@
+S1: edge 21: chi, alpha in the middle of a face; largest at the last layer
+  interior_rate: -2.58e-4, -7.92e-5; 2.58e-4, 7.92e-5
+  sommerfeld: +4.69e-4, +1.45e-4; 4.69e-4, 1.45e-4
+  fall_off = 3: +2.00e-5, +6.66e-6; 2.00e-5, 6.66e-6
+  chi: 12.9 times smaller than with the default
+S1: edge 22: chi, alpha in the middle of a face; largest at the last layer
+  interior_rate: -1.28e-4, -3.96e-5; 1.28e-4, 3.96e-5
+  sommerfeld: +4.07e-4, +1.23e-4; 4.07e-4, 1.23e-4
+  fall_off = 3: +8.23e-6, +1.65e-6; 8.23e-6, 1.65e-6
+  chi: 15.5 times smaller than with the default

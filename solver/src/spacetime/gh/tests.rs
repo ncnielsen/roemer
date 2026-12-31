@@ -644,6 +644,20 @@ fn a_hole_at_rest_stays_with_the_default_boundary() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Sommerfeld's condition is warned of for a black hole at rest only: a moving one, waves and flat space have it by default.
+#[test]
+fn an_edge_that_disturbs_a_hole_at_rest_is_warned_of() {
+    let of = |t: &str| super::runfile::parse(t).unwrap().warnings();
+    let edge = GH_RUN_FILE.replace("\"fixed\"", "\"sommerfeld\"");
+    let found = of(&edge);
+    assert!(found.len() == 1 && found[0].starts_with("warning: [boundary] kind = \"sommerfeld\" with a black hole at rest"), "{found:?}");
+    assert_eq!(of(GH_RUN_FILE), Vec::<String>::new());
+    assert_eq!(of(&GH_RUN_FILE.replace("[boundary]\nkind = \"fixed\"\n", "")), Vec::<String>::new());
+    assert!(of(&edge.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]")).iter().all(|w| !w.contains("[boundary]")));
+    let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\n[boundary]\nkind = \"sommerfeld\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    assert_eq!(of(flat), Vec::<String>::new());
+}
+
 /// The outer boundary when `[boundary] kind` is not given: fixed for a black hole at rest, Sommerfeld's for a moving one, waves and flat space.
 #[test]
 fn the_default_boundary_follows_the_data() {

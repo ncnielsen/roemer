@@ -75,15 +75,23 @@ const ADAPTIVE: &[KeySpec] = &[
 ];
 
 /// The conditions at the outer edge ("sommerfeld" and "fixed" also of the other formulations, in rows of their own).
-pub(crate) const BOUNDARY: &[KeySpec] = &[k(
-    "kind",
-    Text,
-    "the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous",
-)
-.or_word("interior_rate")
-.words(&["interior_rate", "sommerfeld", "periodic", "flrw"])
-.must(When::System(&["cosmology"]))
-.idle(&[FROZEN_SPACETIME])];
+pub(crate) const BOUNDARY: &[KeySpec] = &[
+    k(
+        "kind",
+        Text,
+        "the outer edge: outgoing waves with the interior's own rate of change, or alone; repeating after points × spacing; or, for a universe, its outer three layers homogeneous",
+    )
+    .or_word("interior_rate")
+    .words(&["interior_rate", "sommerfeld", "periodic", "flrw"])
+    .must(When::System(&["cosmology"]))
+    .idle(&[FROZEN_SPACETIME]),
+    k("fall_off", Number, "the interior's rate of change is taken times (r_i/r) to this power, r_i being the distance of the nearest point inside from the centre; 3 is exact for a field at rest that falls off as 1/r²")
+        .or(1.0)
+        .from(0.0)
+        .to(10.0)
+        .needs(&[need(When::Is("boundary.kind", &["interior_rate"]), "acts with kind = \"interior_rate\" only: leave it out")])
+        .idle(&[FROZEN_SPACETIME]),
+];
 
 pub(crate) const GAUGE: &[KeySpec] = &[
     k("lapse", Text, "the slicing condition").or_word("1+log").words(&["1+log", "harmonic", "frozen"]).idle(&[FROZEN_SPACETIME, NOT_A_UNIVERSE]),
@@ -128,7 +136,7 @@ pub(crate) const EVOLUTION: &[KeySpec] = &[
         .idle(&[FROZEN_SPACETIME]),
     k("dissipation_weight", Text, "\"sqrt_chi\": the dissipation times √χ at each point").or_word("one").words(&["one", "sqrt_chi"]).idle(&[
         need_beyond_default(
-            When::Any(&[When::NotZero("evolution.dissipation"), When::NotZero("evolution.dissipation_shift_weight"), When::On("evolution.cowling")]),
+            When::Any(&[When::NotZero("evolution.dissipation"), When::NotZero("evolution.dissipation_shift_weight")]),
             "has no effect with dissipation = 0 (there is no dissipation to weight): leave it out, or give a dissipation",
         ),
         FROZEN_SPACETIME,
@@ -147,6 +155,11 @@ const DAMPING: &[KeySpec] = &[
         When::NotZero("evolution.damping.kappa1"),
         "has no effect with kappa1 = 0 (there is no damping to divide): leave it out, or give a kappa1",
     )]),
+    k("kappa3", Number, "κ₃ of CCZ4: how much of Z there is in the terms with the shift's derivatives; 1 is the covariant system, 0.5 the usual choice with a black hole")
+        .or(1.0)
+        .from(0.0)
+        .to(1.0)
+        .needs(&[need_beyond_default(When::Is("evolution.formulation", &["ccz4"]), "belongs to formulation = \"ccz4\": leave it out")]),
     GAUSS.needs(&[need(When::System(&["proca"]), "belongs to system = \"proca\"")]),
 ];
 const GAUSS: KeySpec = k("gauss", Number, "damping rate of the Proca field's Gauss constraint").or(1.0).from(0.0);
@@ -173,7 +186,7 @@ const GPUS: KeySpec = k("gpus", IntegerOrIntegers, "how many cards, \"all\" of t
 const BLOCK_POINTS: KeySpec =
     k("block_points", Integer, "about how many points per side a block of a box has on several cards").or_computed("chosen for the cards").from(MIN_BLOCK_POINTS as f64).needs(ON_A_GPU_EVEN_DEFAULT);
 const COMPUTERS: KeySpec =
-    k("computers", Texts, "black holes and Maxwell fields: another computer whose cards take part, as [\"192.168.1.2:4040\"], where `roemer assist` listens").needs(ON_A_GPU_EVEN_DEFAULT);
+    k("computers", Texts, "black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as [\"192.168.1.2:4040\"], where `roemer assist` listens").needs(ON_A_GPU_EVEN_DEFAULT);
 const MACHINE: KeySpec = k("machine", Table, "numbers of the cards and connections given in place of measured ones").keys(MACHINE_TABLES).needs(ON_A_GPU_EVEN_DEFAULT);
 const MACHINE_FILE: KeySpec = k("machine_file", File, "... or a file with those tables")
     .needs(&[need(When::Is("device.kind", &["gpu"]), "needs kind = \"gpu\""), need(When::Absent("device.machine"), "and the table [device.machine] both give the cards' numbers: leave one out")]);
@@ -219,6 +232,9 @@ pub(crate) const FLUID: &[KeySpec] = &[
         .or_word("mc")
         .words(&["mc", "minmod"])
         .idle(&[need(When::NotPointStar, "has no effect for a star on one level (nothing is prolonged): leave it out, or use [grid] levels ≥ 2")]),
+    k("coupling", Text, "how the metric comes from the grid's points to the cells and their faces, and the stress-energy back; without this key by the mean of the nearest neighbours")
+        .words(&["fourth_order"])
+        .idle(&[need(When::NotPointStar, "has no effect for a star on one level (its cells are the grid's points): leave it out, or use [grid] levels ≥ 2")]),
     k("excision_lapse", Number, "inside an apparent horizon the fluid is held at the atmosphere where the lapse is below this (0: off)").or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE).from(0.0).below(1.0),
     k("atmosphere", Table, "how the atmosphere is held").keys(ATMOSPHERE).always(),
     k("magnetic", Table, "the magnetic field (ideal GRMHD); without this table there is none").keys(MAGNETIC),
@@ -318,6 +334,21 @@ pub(crate) const STAR_CENTRE: &[KeySpec] = &[k("position", Vec3, "the centre of 
 pub(crate) const LORENE: &[KeySpec] = &[
     k("file", File, "the values of lorene-export").required(),
     k("star_centre", Tables, "the two stars' centres, for boxes that follow them").keys(STAR_CENTRE),
+];
+/// `kind = "fuka"`: LORENE's and the tolerance of the comparison of the equations of state. (The kept table has beside them the evolution's `eos`, the
+/// table `[fluid.eos]`, and `rho_atm`.)
+pub(crate) const FUKA: &[KeySpec] = &[
+    k("file", File, "the values of fuka-export (at the points of roemer fuka-points)").required(),
+    k("star_centre", Tables, "the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
+    k("eos_tolerance", Number, "the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
+];
+/// `kind = "fuka_hole"`.
+pub(crate) const FUKA_HOLE: &[KeySpec] = &[
+    k("file", File, "the values of fuka-export (at the points of roemer fuka-points)").required(),
+    k("horizon_radius", Number, "the coordinate radius of FUKA's excision sphere, the apparent horizon").required().above(0.0).unit("L"),
+    k("mass", Number, "the Christodoulou mass the file must have").or_computed("not checked").above(0.0).unit("L"),
+    k("dimensionless_spin", Number, "the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
+    k("filling_order", Integer, "derivatives of the filling inside that are the data's at the horizon").or_whole(crate::initial_data::fuka_hole::FILLING_ORDER).from(2.0).to(7.0),
 ];
 /// `[complex_scalar]`: the field's equation.
 pub(crate) const COMPLEX_SCALAR: &[KeySpec] = &[

@@ -13,11 +13,6 @@
 // on the vertex lattice (entry (i·n + j)·n + k); the face fields B̃ 3 per vertex-lattice entry; the cell fields 3 per
 // cell; the vertex metric VMSZ per point; the face data [axis][cell][FDSZ].
 
-#define VMSZ 11   // VMetric: γ_ij (6), √γ, α, β^i (3)
-#define VMG 0
-#define VMSQ 6
-#define VMAL 7
-#define VMBE 8
 #define FDSZ 8    // FaceData after the flux: vl (3), vr (3), c+, c-
 
 // Where the points of a box of nc cells (n = nc + 1 points) per side are, as fluid_cells.cu's FC_ macros say it of the cells. With
@@ -521,19 +516,6 @@ extern "C" __global__ void mh_cell_fields(const double* __restrict__ bt, const d
     for (int a = 0; a < 3; a++) bc[p * 3 + a] = 0.5 * (bt[v * 3 + a] + bt[up[a] * 3 + a]) / s;
 }
 
-// CellFluid::vmetric_from (VMSZ per point) from fluid_cells.cu's vertex quantities
-extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* __restrict__ vm, BRICK int n) {
-    long long npts = FC_STORED(n);
-    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= npts) return;
-    const double* v = vert + p * VSZ;
-    double* o = vm + p * VMSZ;
-    for (int c = 0; c < 6; c++) o[VMG + c] = v[VG + c];
-    o[VMSQ] = sqrt(fl_det(v + VG));
-    o[VMAL] = v[VAL];
-    for (int i = 0; i < 3; i++) o[VMBE + i] = v[VBE + i];
-}
-
 // CellFluid::recover_at_ye with the field (mh_to_prim in fc_recover's frame; a table, tab = 1: the recovery at
 // Y_e = D Y_e / D clamped, *ye_out and *lt_out the cell's primitive Y_e and ln T, the atmosphere's where it became
 // atmosphere)
@@ -697,7 +679,7 @@ __device__ __forceinline__ void mh_rec1(int rec, const double* f, double chi_l, 
 // range the electric fields need; the flux into faces [axis][cell][5] (zero elsewhere), the rest into fd
 extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc,
                                     const double* __restrict__ bt, double* __restrict__ faces, double* __restrict__ fd, BRICK int nc, double gamma, int ghost, int rec, int pp, double lambda,
-                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
+                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) { // FOURTH_ORDER: and vm
     int n = nc + 1;
     long long ncells = FC_STORED(nc);
     long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -757,7 +739,11 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
         chr = fl_ppm_flattening(s[1][4], s[2][4], s[3][4], s[4][4], s[5][4], s[3][ax1], s[4][ax1]);
     }
     double mf[MSZ];
+#ifdef FOURTH_ORDER
+    fc_face_metric(vm, met + idx[2] * MSZ, met + idx[3] * MSZ, c, a, mf, FC_BOX(nc));
+#else
     fl_mean(met + idx[2] * MSZ, met + idx[3] * MSZ, mf);
+#endif
     bool lok = l[0] > 0.0 && l[4] > 0.0 && (lin || fl_subluminal(mf, l));
     bool rok = r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r));
     if (!lok) for (int v = 0; v < 5; v++) l[v] = s[2][v];

@@ -203,9 +203,20 @@ fn choices_of_the_evolution_are_read() {
     let r = on("evolution.damping", "divide_by_lapse = true");
     assert!(r.gauge.params.damping.divide_by_lapse && r.gauge.params.damping.kappa1 == 0.02);
     numerics_differ(&r, &base, "[evolution.damping] divide_by_lapse");
+    let ccz4 = with(HOLES, "evolution", "formulation = \"ccz4\"");
+    let half = ok(&with(&ccz4, "evolution.damping", "kappa3 = 0.5"));
+    assert_eq!((half.gauge.params.damping.kappa3, ok(&ccz4).gauge.params.damping.kappa3), (0.5, 1.0));
+    numerics_differ(&half, &ok(&ccz4), "[evolution.damping] kappa3");
+    assert_eq!(ok(&with(&ccz4, "evolution.damping", "kappa3 = 1.0")).identity, ok(&ccz4).identity);
+    refused(&with(HOLES, "evolution.damping", "kappa3 = 0.5"), "ccz4");
+    refused(&with(&ccz4, "evolution.damping", "kappa3 = 1.5"), "kappa3");
     let r = on("boundary", "kind = \"sommerfeld\"");
     assert_eq!((r.evolution.outer_edge, r.evolution.outer_edge.radpower()), (OuterEdge::Sommerfeld, None));
     numerics_differ(&r, &base, "[boundary] kind");
+    assert_eq!((base.evolution.radpower(), r.evolution.radpower()), (Some(1.0), None));
+    let r = on("boundary", "fall_off = 3");
+    assert_eq!((r.evolution.outer_edge, r.evolution.radpower()), (OuterEdge::InteriorRate, Some(3.0)));
+    numerics_differ(&r, &base, "[boundary] fall_off");
     let r = on("evolution", "join_order = 6");
     assert_eq!(r.evolution.join_order, JoinOrder::Six);
     numerics_differ(&r, &base, "[evolution] join_order");
@@ -213,7 +224,7 @@ fn choices_of_the_evolution_are_read() {
     assert_eq!(r.gauge.params.ricci_gamma, RicciGamma::FromMetric);
     numerics_differ(&r, &base, "[evolution] ricci_gamma");
     // a default written out is the file without it
-    for (at, line) in [("evolution", "dissipation_shift_weight = 0.0"), ("evolution", "dissipation_shift_weight = 0"), ("evolution.damping", "divide_by_lapse = false"), ("boundary", "kind = \"interior_rate\""), ("evolution", "join_order = 4"), ("evolution", "ricci_gamma = \"evolved\"")] {
+    for (at, line) in [("evolution", "dissipation_shift_weight = 0.0"), ("evolution", "dissipation_shift_weight = 0"), ("evolution.damping", "divide_by_lapse = false"), ("boundary", "kind = \"interior_rate\""), ("boundary", "fall_off = 1.0"), ("boundary", "fall_off = 1"), ("evolution", "join_order = 4"), ("evolution", "ricci_gamma = \"evolved\"")] {
         assert_eq!(on(at, line).identity, base.identity, "{line}");
     }
     for (at, line, why) in [
@@ -222,6 +233,8 @@ fn choices_of_the_evolution_are_read() {
         ("evolution.damping", "divide_by_lapse = 1", "divide_by_lapse must be true or false"),
         ("boundary", "kind = \"radiative\"", "[boundary] kind"),
         ("boundary", "kind = 1.0", "[boundary] kind"),
+        ("boundary", "fall_off = -1.0", "use a number from 0 to 10"),
+        ("boundary", "kind = \"sommerfeld\"\nfall_off = 3.0", "[boundary] fall_off"),
         ("evolution", "join_order = 5", "[evolution] join_order"),
         ("evolution", "join_order = 6.0", "[evolution] join_order"),
         ("evolution", "ricci_gamma = \"metric\"", "\"evolved\" or \"from_metric\""),
@@ -398,6 +411,23 @@ fn prolongation_key() {
     assert_eq!(unnamed.identity, mc.identity);
     numerics_differ(&minmod, &unnamed, "[fluid] prolongation");
     refused(&on("weno"), "\"mc\" or \"minmod\"");
+}
+
+/// `[fluid] coupling`: off without the key, which then stands nowhere in the run's settings; refused where the cells are the points.
+#[test]
+fn coupling_key() {
+    use crate::hydro::fluid_cells::Coupling;
+    let refined = with(STAR, "grid", "levels = 2");
+    let on = |v: &str| with(&refined, "fluid", &format!("coupling = \"{v}\""));
+    let (unnamed, fourth) = (ok(&refined), ok(&on("fourth_order")));
+    assert_eq!((unnamed.evolution.coupling, fourth.evolution.coupling), (Coupling::Mean, Coupling::FourthOrder));
+    assert_eq!(fourth.evolution.fluid_options(crate::hydro::eos::GammaLaw::new(2.0), 1e-10).coupling, Coupling::FourthOrder);
+    let named = |r: &RunFile| r.identity.settings.iter().any(|(key, _)| key.contains("coupling"));
+    assert!(!named(&unnamed) && named(&fourth));
+    numerics_differ(&fourth, &unnamed, "[fluid] coupling");
+    refused(&on("mean"), "\"fourth_order\"");
+    refused(&on("sixth_order"), "\"fourth_order\"");
+    refused(&with(STAR, "fluid", "coupling = \"fourth_order\""), "star on one level");
 }
 
 /// `[fluid.atmosphere]`: its values, its defaults, and what is refused.

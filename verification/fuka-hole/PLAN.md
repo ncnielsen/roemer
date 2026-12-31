@@ -120,3 +120,39 @@ spacing only (D121): it tests our reading, not the physics.
 - **Not decided:** anything else, or a horizon that is not found.
 
 Beside it, reported and not judged: J_z, M_irr and the residual for each l_max, and the row at t = 12.288. **No verdict changes:** check f of section 7 stays missed, as its criterion named the reading with l_max = 6. Whatever comes out, no default is changed by this run.
+
+## 9. CCZ4 with κ₃ = 0.5: does Roemer keep the hole? Written on 29 December 2026, 22:50, before the runs
+
+**Known:** with CCZ4 this hole loses mass in Roemer. M_irr has fallen by 3.4 % at t = 101.4 with κ₃ = 1 and κ₁ = 0.02, and by 0.95 % with κ₁/α. The Einstein Toolkit loses it too as soon as κ₃ is 1 (1.07 %), and keeps it with κ₃ = 0.5 (0.016 %).
+Alic et al. 2012 (arXiv:1106.2254, section III B) and 2013 (arXiv:1307.7391) say that black holes need κ₃ < 1, or κ₁/α. Roemer had only κ₃ = 1. The key `[evolution.damping] kappa3` is new, written from the 2012 paper.
+
+**The runs**, with the program of the branch that has the key: `runs-6/k3_half.toml` (κ₃ = 0.5), and the control `runs-6/k3_one.toml` (κ₃ = 1). Finest spacing 0.024, data, filling, gauge and edge as in the earlier CCZ4 runs. About 20 minutes each on an RTX 4090.
+
+**Criteria**, for every output to t = 101.376, the horizon read on level 7:
+
+- **Control:** with κ₃ = 1 M_irr falls by 3.4 % from its largest value, to within 0.1 %. If not, nothing is concluded.
+- **a.** With κ₃ = 0.5 M_irr never falls by more than 0.1 % below its largest earlier value.
+- **b.** At t = 98.304 M_irr is within 0.1 % of the Toolkit's 0.88720, and J within 0.2 % of its 0.83919.
+
+**Passed** if a and b are met. A horizon that is not found is a miss. **What follows:** passed, then Roemer's CCZ4 agrees with the Toolkit's at this spacing, the guide recommends κ₃ = 0.5 for CCZ4 with a black hole, and `roemer check` warns
+without it. The default stays 1 either way. Missed: the loss is looked for in our program, beside the Toolkit and at a second spacing, and the warning says to use Z4c.
+**Result, 30 December 2026, 00:35: PASSED** ([verdict-4.txt](results/verdict-4.txt), judged once by `judge4.py`, written before the numbers were read). With κ₃ = 0.5 M_irr falls by at most 0.018 %; at t = 98.304 it is 0.88689, 0.035 % below the Toolkit's, and J is 0.83915,
+0.005 % below. The control loses 3.38 %. On level 8 the largest fall is 0.021 %, on the coarser level 6 0.88 %. Program: commit 31db9b5c, one RTX 4090, 11 minutes each, the Toolkit's fine run on the processor beside them.
+
+Not answered by these runs: whether it holds at another spacing and for longer times, and why ours loses three times as much as the Toolkit with κ₃ = 1.
+
+## 10. CCZ4 with κ₃ = 0.5 on a finer grid and four times as long. Written on 30 December 2026, 02:41, before the runs
+
+Section 9 was one grid (0.024) and t = 101. Two runs with the same program and κ₃ = 0.5: `runs-6/k3_fine.toml`, finest spacing 0.016, to t = 101.376, and `runs-6/k3_long.toml`, 0.024, to t = 399.36. Horizon on level 7 (boxes of the same size on both grids).
+The numbers to compare with are those of Z4c on the same grids (sections 6 and results/README.md).
+
+**Criteria**, for every output; a horizon that is not found is a miss:
+
+- **c. Fine:** M_irr never falls by more than 0.018 % below its largest earlier value (as much as on the coarse grid); at t = 98.304 it is within 0.05 % of Z4c's 0.887467, and J within 0.1 % of 0.84.
+- **d. Long:** M_irr never falls by more than 0.3 % below its largest earlier value (Z4c: 0.18 %), and J stays within 0.9 % of 0.84 from t = 25 on (Z4c: 0.59 % at the end).
+
+**What follows:** met, then the guide says so and names the longer time and the second grid. Missed, then the guide names what was lost, `kappa3 = 0.5` stays the advice only up to t = 100M, and the same run is made with the Toolkit before any cause is looked for.
+
+**Result, 30 December 2026, 03:59: c and d met** ([verdict-5.txt](results/verdict-5.txt), judged once). Fine: M_irr falls by at most 0.0003 %, and at t = 98.304 it is 0.887606, 0.016 % above Z4c's; J is 0.84033, 0.039 % above 0.84.
+Long: M_irr falls by at most 0.073 %, less than Z4c's 0.18 % on this grid. J rises slowly after t = 150 and is 0.46 % too large at most, near the end, where Z4c's was 0.59 % too small. The constraint error grows after t = 290, as it does with Z4c.
+One RTX 4090, 40 minutes for the fine run and 37 for the long one, the Toolkit's run on the processor beside them.
