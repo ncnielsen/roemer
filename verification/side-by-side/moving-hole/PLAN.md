@@ -130,3 +130,8 @@ The late error of the metric falls 18 times between the grids and the constraint
 - No criterion, grid, tolerance or gauge changes, and the hole at rest is untouched.
 
 This was decided after the first try was seen, and before any moving hole ran in Roemer. By section 8 SpECTRE's settings are ours to answer for, so the first try does not count as "fails". It is kept in the folders `v1_coarse_first` and `v1_fine_first`. If SpECTRE stops again, that counts, and the Author sees it before anything else is changed.
+
+## 5. SpECTRE's moving hole, second try: both grids ran to 50M, but the mass was not recorded. 31 December 2026, 07:30
+**What was seen.** Both runs went to 50M and ended normally. The two searches that steer the cut-out found the horizon to the end. At 49.92M the hole is at x = 4.99197M on the coarse grid and 4.99196001M on the fine one; the exact place is 4.99196018M. The constraints stay level (the gauge constraint near the hole is 5.0·10⁻⁶ on the coarse grid and 5.5·10⁻⁸ on the fine one).
+**What is missing.** The criterion on the mass cannot be read: the search for the mass wrote nothing. The log shows that it was called at time 0, where its centre x = 4.5M is far from the hole, and never came back from there; no later call was carried out. Our input asked for "every 5 steps, offset 400", and the call at time 0 shows that this does not mean "not before step 400".
+**What follows.** No word yet. The runs did not stop, but the input would have to be changed a second time, so the Author decides first. Proposed: name the times of the search one by one (40M to 50M in steps of 0.5M), change nothing else, and run both grids again (about 45 minutes). The runs of this try are to be kept as `v1_coarse_second` and `v1_fine_second`.
