@@ -73,3 +73,17 @@ Each run once; restart and crash as in [star-at-rest-check](../star-at-rest-chec
 
 ## 11. The trial, and the start, 31 December 2026, 00:52
 Ten steps of `m025` on 20 threads (EPYC 7663): 232 blocks were accepted. The whole grid took 16.9 GB and the half grid 8.5 GB, at 740 000 and 760 000 cells a second. The central density and lapse of both are the same to all printed digits, so by section 5 all runs use the half grid. `m025` has begun on it; at this speed it takes 8 to 9 hours.
+
+## 12. `m025` read, and the gate, 31 December 2026, 10:05
+`m025` ended at t = 900 and has its four maxima: intervals 0.868, 0.759, 0.743 ms, heights 0.361, 0.217, 0.184, 0.165. Nothing is judged before `m020`.
+
+**The gate is not passed by its letter, and the reasons are known.** They were found by calculation from the star's equation (`tools/start.py`); no run was made for it.
+
+| At t = 0 | Asked | Seen | Reason |
+|---|---|---|---|
+| central density | within 1 % of 7.993·10⁻³ | 3.1 % below | The four cells that are read lie 0.217M from the centre. The exact star has 0.96935 of the central density there, and so do both codes, to five digits. |
+| rest mass, against Roemer's | within 0.1 % | 1.53617 against 1.52988, 0.41 % apart | The exact star has 1.53541, and the thin gas in the box adds 0.05 %. GR-Athena++ is 0.05 % above the exact star. Roemer is 0.36 % below: it takes the metric in a cell as the mean of its corners, which by calculation lowers the sum by 0.41 % at 0.25 and by 0.26 % at 0.2. With the thin gas that gives 0.37 and 0.22 %; seen are 0.36 and 0.21 %. |
+
+So both codes start from the same star. Roemer's evolves with a rest mass 0.36 % (0.21 % at 0.2) smaller on the grid, an error that falls with the square of the spacing. The gate's two criteria were asked of the wrong quantities and are left as they stand; whether this difference matters for the heights is not concluded.
+**Heights** are over each run's own first value, as section 8 says. That value is 3.1 % below the central density at 0.25 and 2.0 % at 0.2, in both codes.
+By section 6 the next run may start: `m020`, on the half grid, about 21 hours.
