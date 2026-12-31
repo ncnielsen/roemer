@@ -112,3 +112,8 @@ Run on a rented RTX 3080 Ti; the waves on two processor threads. The rules are c
 **`long-blind-star`, 31 December, 01:49:** every criterion is met. The central density changes by 0.48 to 1.70 times what the rule of `long-star` says (0.1 to 2 allowed), for all three edges at 21.6 and 86.4. The edge at 21.6 is a little nearer than the distances the rule was made from.
 
 **`long-hole`, the same time:** D1 is met in all 18 cases. **There is no rule for a hole.** The irreducible mass misses D2 with all three edges: it changes by 1.6·10⁻⁴ to 5.0·10⁻⁴ with the edge at 25.6 and still by about 1·10⁻⁴ at 102.4, so moving the edge away helps little there. The constraint falls 8 to 13 times from 25.6 to 51.2 and then only 1.1 to 2.6 times. It meets D2 and D3 only with `sommerfeld`: 5140 (m/L)^2.14. This rule is kept for the blind case `long-spin`, which begins after this commit.
+
+**`long-spin`, 31 December, 03:26:** the one rule that `long-hole` gave, for the constraint with `sommerfeld`, meets every criterion: 0.19 to 0.26 of what it says. For a spinning hole it is thus four to five times too cautious.
+**Rules from `long-spin`,** made after that and before the end of `long-pair`: the constraint with the default edge, 157 (m/L)^1.70, and with `sommerfeld`, 1180 (m/L)^2.11; the wave at r = 20 with `sommerfeld`, 292 (m/L)^3.35.
+**None** for the irreducible mass, for the wave at r = 10, for the wave at r = 20 with the other two edges, or for `fall_off = 3` at all. The wave at r = 40 has only two edges outside it, so D3 cannot be judged and it gets no rule.
+The blind case `long-pair` began at 03:25.
