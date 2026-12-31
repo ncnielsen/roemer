@@ -81,6 +81,9 @@ pub enum Z4cBoundary {
 pub const Z_E: usize = Z4C_FIELDS;
 pub const Z_B: usize = Z4C_FIELDS + 3;
 
+/// A point's ADM data: γ_ij, K_ij (xx, xy, xz, yy, yz, zz), α, β^i.
+pub(crate) type AdmPoint = ([f64; 6], [f64; 6], f64, [f64; 3]);
+
 /// n³ grid of Z4c fields, optionally with the electromagnetic field
 /// (Einstein–Maxwell: 28 fields per point).
 #[derive(Clone)]
@@ -478,8 +481,9 @@ impl Z4cGrid {
                         x: self.place(ix, iy, iz),
                     };
                     let se = match self.written {
-                        // it may contain derivatives
-                        Some(w @ Written::Listed(_)) => {
+                        // the built-in models' stress-energy holds no derivatives
+                        Some(w) if !matches!(w, Written::Listed(_)) => w.stress_energy_at(&p),
+                        _ => {
                             let near = |f: usize| std::array::from_fn(|a| self.d1(ix, iy, iz, a, f));
                             let slopes = Slopes {
                                 dgamma: dg,
@@ -488,9 +492,11 @@ impl Z4cGrid {
                             };
                             let first: Vec<[f64; 3]> = (F..self.stride).map(near).collect();
                             let second = |f: usize, c: usize| self.d2(ix, iy, iz, SYM6[c].0, SYM6[c].1, F + f);
-                            w.sources_and_rates(p.fields, &first, second, &Point { gamma: g, alpha: p.alpha, beta: p.beta, ktr }, &slopes).0
+                            match self.written {
+                                Some(w) => w.sources_and_rates(p.fields, &first, second, &Point { gamma: g, alpha: p.alpha, beta: p.beta, ktr }, &slopes).0,
+                                None => m.stress_energy(&p, &crate::spacetime::matter::MatterDerivs { dgamma: slopes.dgamma, dalpha: slopes.dalpha, dbeta: slopes.dbeta, dfields: &first }),
+                            }
                         }
-                        _ => m.stress_energy(&p),
                     };
                     (se.rho, se.s_i)
                 }
@@ -669,13 +675,19 @@ impl Z4cGrid {
     /// Γ̃^i = −∂_j γ̃^ij by 4th-order differences at every point: one-sided ones on
     /// the outer two layers of a Sommerfeld grid, whose values the right-hand side
     /// of the last interior points reads.
-    pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
+    pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> AdmPoint + Sync) {
+        let Ok(()) = self.fill_points(|x, _| Ok::<_, std::convert::Infallible>(adm(x)));
+    }
+
+    /// [`Self::fill_from_adm`] from data that may fail and that also set the matter's fields, which they get as they are. The error is that of the
+    /// first point, in the order of the grid's data.
+    pub(crate) fn fill_points<E: Send>(&mut self, at: impl Fn([f64; 3], &mut [f64]) -> Result<AdmPoint, E> + Sync) -> Result<(), E> {
         let [nx, ny, nz] = self.dims;
         let pts: Vec<f64> = (0..nx.max(ny).max(nz)).map(|i| self.coord(i)).collect();
         let st = self.stride;
-        self.data.par_chunks_mut(st).enumerate().for_each(|(p, row)| {
+        let set = |(p, row): (usize, &mut [f64])| {
             let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
-            let (g, k, alpha, beta) = adm([pts[ix], pts[iy], pts[iz]]);
+            let (g, k, alpha, beta) = at([pts[ix], pts[iy], pts[iz]], &mut row[F..])?;
             let z = from_adm(&g, &k);
             row[Z_CHI] = z.chi;
             row[Z_GT..Z_GT + 6].copy_from_slice(&z.gamma_t);
@@ -685,7 +697,11 @@ impl Z4cGrid {
             row[Z_GAM..Z_GAM + 3].fill(0.0);
             row[Z_ALPHA] = alpha;
             row[Z_BETA..Z_BETA + 3].copy_from_slice(&beta);
-        });
+            Ok(())
+        };
+        if let Some(e) = self.data.par_chunks_mut(st).enumerate().filter_map(|c| set(c).err()).find_first(|_| true) {
+            return Err(e);
+        }
         let inv: Vec<[f64; 6]> = (0..nx * ny * nz)
             .map(|p| {
                 let mut g = [0.0; 6];
@@ -722,6 +738,7 @@ impl Z4cGrid {
                 }
             }
         }
+        Ok(())
     }
 
     /// Indices where 4th-order central derivatives exist.
@@ -950,7 +967,7 @@ impl Z4cGrid {
                 ktr: point.ktr,
                 x: self.place(ix, iy, iz),
             };
-            matter = m.stress_energy(&p);
+            matter = m.stress_energy(&p, &md);
             m.rhs(&p, &md, out);
         }
         if let Some(src) = self.source.as_deref() {

@@ -7,7 +7,7 @@ use crate::analysis::sampler::{Place, Sampler};
 use crate::analysis::sphere::SphereQuadrature;
 use crate::analysis::waveforms;
 use crate::hydro::fluid_budget;
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::runfile::ObserveSpec;
 use crate::run::runner::reach::{about_a_star, adm_radius, psi4_radius};
 use crate::run::runner::refined_fluid::FLUID_INTERVENTIONS;
@@ -25,11 +25,11 @@ struct Rows {
     kept: Unused,
 }
 
-pub(super) fn boxed(o: &ObserveSpec, s: &Start, row: Row) -> Box<dyn Observer> {
+pub(super) fn boxed(o: &ObserveSpec, s: &Start, row: Row) -> Box<dyn StepObserver> {
     Box::new(Rows { spec: o.clone(), row, kept: Unused::of(s) })
 }
 
-impl Observer for Rows {
+impl StepObserver for Rows {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let mut row = vec![cx.t];
         row.extend((self.row)(&self.spec, cx));

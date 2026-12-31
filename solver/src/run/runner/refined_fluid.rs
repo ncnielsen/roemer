@@ -16,6 +16,8 @@
 //! the last bit) to an uninterrupted one.
 
 use super::*;
+use crate::run::registry::{InitialData, Prepared};
+use std::sync::Mutex;
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::Tov;
 use crate::hydro::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
@@ -37,23 +39,103 @@ impl std::ops::Deref for Imported {
     }
 }
 
-/// The imported data of `rf` ([`Imported`]); None for other kinds.
-pub(crate) fn lorene_of(rf: &RunFile) -> Result<Option<Imported>, String> {
+/// Data that an extension gives point by point, prepared for the run.
+pub(crate) struct Asked {
+    data: Prepared,
+    eos: Eos,
+    rho_atm: f64,
+    positions: Vec<[f64; 3]>,
+}
+
+impl Asked {
+    /// The fluid at `x`; `failed` keeps the error of the first place, by its coordinates, that has one.
+    fn primitives(&self, x: [f64; 3], failed: &Mutex<Option<([f64; 3], crate::Error)>>) -> [f64; 5] {
+        match self.data.at(x, &mut []) {
+            Ok(p) => [p.density, p.velocity[0], p.velocity[1], p.velocity[2], p.pressure],
+            Err(e) => {
+                let mut first = failed.lock().unwrap();
+                if first.as_ref().is_none_or(|(y, _)| x < *y) {
+                    *first = Some((x, e));
+                }
+                [0.0; 5]
+            }
+        }
+    }
+
+    /// The stars as the run follows them. A star reaches as far from its centre as the density along one of the axes stays above 10⁻³ of the central
+    /// one, looked at in steps of `h`, but not farther than half the way to the next star.
+    fn tracked(&self, h: f64, half_width: f64) -> crate::Result<Vec<TrackedStar>> {
+        let density = |x: [f64; 3]| self.data.at(x, &mut []).map(|p| p.density).map_err(|e| e.prefixed(format!("x = {x:?}")));
+        let apart = |a: &[f64; 3], b: &[f64; 3]| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
+        let star = |(i, &position): (usize, &[f64; 3])| {
+            let rho_c = density(position)?;
+            if rho_c <= self.rho_atm {
+                return Err(format!("star {} at {position:?}: the density there, {rho_c:e}, is not above the atmosphere's", i + 1).into());
+            }
+            let next = self.positions.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, p)| 0.5 * apart(p, &position)).fold(half_width, f64::min);
+            let mut radius = h;
+            for axis in 0..6 {
+                let mut r = h;
+                while r < next && {
+                    let mut x = position;
+                    x[axis / 2] += if axis % 2 == 0 { r } else { -r };
+                    density(x)? > 1e-3 * rho_c
+                } {
+                    r += h;
+                }
+                radius = radius.max(r.min(next));
+            }
+            Ok(TrackedStar { position, radius, rho_c })
+        };
+        self.positions.iter().enumerate().map(star).collect()
+    }
+}
+
+/// Stars that are not made from the TOV equations here.
+pub(crate) enum Given {
+    Imported(Imported),
+    Asked(Asked),
+}
+
+impl Given {
+    pub fn imported(&self) -> Option<&Imported> {
+        match self {
+            Self::Imported(i) => Some(i),
+            Self::Asked(_) => None,
+        }
+    }
+    /// An extension's data, for its observers.
+    pub fn data(&self) -> Option<&dyn InitialData> {
+        match self {
+            Self::Imported(_) => None,
+            Self::Asked(a) => Some(a.data.data.as_ref()),
+        }
+    }
+}
+
+/// The imported data of `rf` ([`Imported`]) or an extension's; None for other kinds.
+pub(crate) fn given(rf: &RunFile, reg: &Registry) -> crate::Result<Option<Given>> {
+    if let InitialDataSpec::Fluid(f) = &rf.initial_data {
+        let data = reg.prepared(rf)?.ok_or("an extension's data without a build function")?;
+        let eos = rf.initial_data.fluid_eos().expect("a star");
+        return Ok(Some(Given::Asked(Asked { data, eos, rho_atm: f.rho_atm, positions: f.positions.clone() })));
+    }
     match rf.initial_data.imported() {
         Some(spec) => {
             let (data, eos) = crate::initial_data::lorene::LoreneData::load(&spec)?;
-            Ok(Some(Imported { spec, data, eos }))
+            Ok(Some(Given::Imported(Imported { spec, data, eos })))
         }
         None => Ok(None),
     }
 }
 
 /// The fluid's equation of state, the atmosphere's density, the stars of `rf` and, for `kind = "tov"`, its pressure
-/// factor and radial velocity. Imported data (`lorene`, read by [`lorene_of`]): its equation of state, no TOV stars
-/// (the data set holds them).
-pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&Imported>) -> Result<(Eos, f64, Vec<MovingStar>, f64, f64), String> {
-    if let Some(i) = lorene {
-        return Ok((i.eos, i.spec.rho_atm, Vec::new(), 1.0, 0.0));
+/// factor and radial velocity. Of data that are `given`: their equation of state, no TOV stars.
+pub(crate) fn stars_of(rf: &RunFile, given: Option<&Given>) -> Result<(Eos, f64, Vec<MovingStar>, f64, f64), String> {
+    match given {
+        Some(Given::Imported(i)) => return Ok((i.eos, i.spec.rho_atm, Vec::new(), 1.0, 0.0)),
+        Some(Given::Asked(a)) => return Ok((a.eos, a.rho_atm, Vec::new(), 1.0, 0.0)),
+        None => {}
     }
     let eos = rf.initial_data.fluid_eos().expect("a star");
     Ok(match &rf.initial_data {
@@ -92,11 +174,21 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
         }
         return Ok(());
     }
+    let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
+    if let InitialDataSpec::Fluid(f) = &rf.initial_data {
+        let off = |p: &[f64; 3]| (0..3).map(|a| (p[a] - rf.grid.centre[a]).abs()).fold(0.0f64, f64::max);
+        if let Some((i, p)) = f.positions.iter().enumerate().find(|(_, p)| off(p) >= hw) {
+            return Err(format!("star {} at {p:?} does not lie in level 0 (half-width {hw:.2})", i + 1));
+        }
+        if f.positions.is_empty() && let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
+            return Err(format!("[[observe {}]] track: the initial data {} say no positions of stars", i + 1, f.kind));
+        }
+        return Ok(());
+    }
     if !rf.initial_data.eos_is_here() {
         return Ok(());
     }
     let (_, _, stars, _, _) = stars_of(rf, None)?;
-    let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
     for (i, s) in stars.iter().enumerate() {
         let r = s.tov.radius_isotropic;
         let off = (0..3).map(|a| (s.position[a] - rf.grid.centre[a]).abs()).fold(0.0f64, f64::max);
@@ -133,27 +225,29 @@ pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
 pub(super) const MHD_DOUBLES_PER_POINT: f64 = 4.0 + 16.0 + 11.0 + 6.0;
 
 /// Build the tree of `rf` with the stars' spacetime and fluid.
-pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
-    build_fluid_tree_with(rf, lorene_of(rf)?.as_ref())
+pub(super) fn build_fluid_tree(rf: &RunFile) -> crate::Result<FluidTree> {
+    build_fluid_tree_with(rf, given(rf, Registry::builtin())?.as_ref())
 }
 
-/// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
+/// [`build_fluid_tree`] with the data that are not made here already read ([`given`]). LORENE data: the spacetime at every
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
 /// With `[fluid.magnetic]` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
-pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
-    let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
+pub(crate) fn build_fluid_tree_with(rf: &RunFile, given: Option<&Given>) -> crate::Result<FluidTree> {
+    let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, given) };
     // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
     // one), P the pressure at the edge, P_cut a fraction of the star's central pressure; with b_max or e_mag the
     // amplitude follows from a first build with A_b = 1 (B is linear in A_b, E_mag quadratic)
-    let (_, _, stars, _, _) = stars_of(rf, lorene)?;
-    let centres: Vec<[f64; 3]> = match lorene {
-        Some(i) => {
+    let (_, _, stars, _, _) = stars_of(rf, given)?;
+    let centres: Vec<[f64; 3]> = match given {
+        Some(Given::Imported(i)) => {
             if i.spec.star_centres.is_empty() {
-                return Err(format!("[fluid.magnetic] with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()));
+                return Err(format!("[fluid.magnetic] with kind = \"{}\" needs the stars' centres (two [[initial_data.star_centre]] entries; {} prints them): the field is laid out about them", i.spec.kind(), i.spec.centres_command()).into());
             }
             i.spec.star_centres.clone()
         }
+        Some(Given::Asked(a)) if a.positions.is_empty() => return Err("[fluid.magnetic]: the initial data say no positions of stars, about which the field is laid out".into()),
+        Some(Given::Asked(a)) => a.positions.clone(),
         None => stars.iter().map(|s| s.position).collect(),
     };
     let dt0 = rf.evolution.courant * rf.grid.spacing;
@@ -198,7 +292,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
     let a_b = match (field.a_b, field.b_max, field.e_mag) {
         (Some(a), _, _) => a,
         (None, Some(b), _) => {
-            let mut trial = build_hydro_tree(rf, lorene)?;
+            let mut trial = build_hydro_tree(rf, given)?;
             magnetise(&mut trial, 1.0)?;
             let bmax = trial.magnetic_diagnostics().3;
             if bmax <= 0.0 {
@@ -208,7 +302,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
         }
         (None, None, Some(e)) => {
             // E_mag ∝ A_b² (B linear in A_b, the fluid's primitives unchanged by the field)
-            let mut trial = build_hydro_tree(rf, lorene)?;
+            let mut trial = build_hydro_tree(rf, given)?;
             magnetise(&mut trial, 1.0)?;
             let e1 = trial.magnetic_diagnostics().0;
             if e1 <= 0.0 {
@@ -218,45 +312,58 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
         }
         (None, None, None) => 0.0,
     };
-    let mut ft = build_hydro_tree(rf, lorene)?;
+    let mut ft = build_hydro_tree(rf, given)?;
     magnetise(&mut ft, a_b)?;
     Ok(ft)
 }
 
 /// The masses of the stars of `rf`, set up for it ([`crate::run::runner::initial_masses`]).
-pub(super) fn masses(rf: &RunFile) -> Result<Vec<crate::run::masses::Mass>, String> {
-    let lorene = lorene_of(rf)?;
-    let (_, _, stars, _, _) = stars_of(rf, lorene.as_ref())?;
-    Ok(masses_of(&build_fluid_tree_with(rf, lorene.as_ref())?, lorene.as_ref(), &stars))
+pub(super) fn masses(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<crate::run::masses::Mass>> {
+    let given = given(rf, reg)?;
+    let (_, _, stars, _, _) = stars_of(rf, given.as_ref())?;
+    Ok(masses_of(&build_fluid_tree_with(rf, given.as_ref())?, given.as_ref(), &stars))
 }
 
 /// The masses of the stars of a filled tree.
-pub(crate) fn masses_of(ft: &FluidTree, lorene: Option<&Imported>, stars: &[MovingStar]) -> Vec<crate::run::masses::Mass> {
-    match lorene {
-        Some(d) => vec![crate::run::masses::imported(d, ft.rest_mass())],
+pub(crate) fn masses_of(ft: &FluidTree, given: Option<&Given>, stars: &[MovingStar]) -> Vec<crate::run::masses::Mass> {
+    match given {
+        Some(Given::Imported(d)) => vec![crate::run::masses::imported(d, ft.rest_mass())],
+        Some(Given::Asked(_)) => vec![crate::run::masses::asked(ft.rest_mass())],
         None => crate::run::masses::stars(stars, ft),
     }
 }
 
 /// The tree of [`build_fluid_tree_with`] without the field.
-fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
-    let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
+fn build_hydro_tree(rf: &RunFile, given: Option<&Given>) -> crate::Result<FluidTree> {
+    let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, given)?;
+    // (the boxes of a fluid carry no other matter, and the stars' places are known: nothing is asked of the registry)
     let mut r = layout(rf)?;
-    if let Some(imported) = lorene {
+    if let Some(Given::Asked(asked)) = given {
+        let kind = rf.initial_data.registered().map_or("", |(k, _)| k);
+        let named = |e: crate::Error| e.prefixed(format!("[initial_data] {kind}"));
+        asked.data.fill(&mut r, rf).map_err(named)?;
+        let failed = Mutex::new(None);
+        let tree = FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| asked.primitives(x, &failed), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
+        return match failed.into_inner().unwrap() {
+            Some((x, e)) => Err(named(e.prefixed(format!("x = {x:?}")))),
+            None => tree,
+        };
+    }
+    if let Some(Given::Imported(imported)) = given {
         let (spec, d) = (&imported.spec, &imported.data);
         let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
         let off = rf.grid.centre.iter().fold(0.0f64, |m, c| m.max(c.abs()));
         if hw - off < d.half_width_needed() {
-            return Err(format!("[grid] level 0 (half-width {hw:.2} about {:?}) does not hold the two stars with a margin: use a half-width of at least {:.2} about the origin", rf.grid.centre, d.half_width_needed()));
+            return Err(format!("[grid] level 0 (half-width {hw:.2} about {:?}) does not hold the two stars with a margin: use a half-width of at least {:.2} about the origin", rf.grid.centre, d.half_width_needed()).into());
         }
-        tracked_stars(rf, lorene, &[])?;
+        tracked_stars(rf, given, &[])?;
         let lapse = if rf.gauge.pre_collapsed_lapse { crate::initial_data::punctures::InitialLapse::PreCollapsed } else { crate::initial_data::punctures::InitialLapse::One };
         for node in r.levels.iter_mut().flatten() {
             fill_lorene(&mut node.grid, node.origin, d, spec, lapse)?;
             d.check_covers(crate::initial_data::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
                 .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer {}-points)", spec.kind()))?;
         }
-        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into);
+        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
     }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -276,17 +383,16 @@ fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree
         }
         q
     };
-    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into)
+    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
 }
 
 /// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the
 /// run file (none when not given), checked against the data set to a cell of the finest level.
-pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&Imported>, stars: &[MovingStar]) -> Result<Vec<TrackedStar>, String> {
-    match lorene {
-        Some(i) => {
-            let finest = rf.grid.spacing / (1u64 << (rf.grid.levels - 1)) as f64;
-            i.data.stars_at(&i.spec.star_centres, finest).map_err(|e| format!("{}: {e}", i.spec.file))
-        }
+pub(crate) fn tracked_stars(rf: &RunFile, given: Option<&Given>, stars: &[MovingStar]) -> crate::Result<Vec<TrackedStar>> {
+    let finest = rf.grid.spacing / (1u64 << (rf.grid.levels - 1)) as f64;
+    match given {
+        Some(Given::Imported(i)) => Ok(i.data.stars_at(&i.spec.star_centres, finest).map_err(|e| format!("{}: {e}", i.spec.file))?),
+        Some(Given::Asked(a)) => a.tracked(finest, (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing),
         None => Ok(stars.iter().map(|s| s.tracked()).collect()),
     }
 }

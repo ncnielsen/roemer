@@ -104,7 +104,7 @@ impl<const MANY: bool> Matter for Refused<MANY> {
     fn field_names(&self) -> &[&'static str] {
         &["f"; 33][..if MANY { 33 } else { 1 }]
     }
-    fn stress_energy(&self, _: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, _: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
     }
     fn rhs(&self, _: &MatterPoint, _: &MatterDerivs, _: &mut [f64]) {}

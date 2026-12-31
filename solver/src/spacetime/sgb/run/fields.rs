@@ -4,7 +4,7 @@ use super::SgbSystem;
 use crate::analysis::fields_output::{Block, FieldsObserver, FieldsSpec};
 use crate::run::runfile::ObserveSpec;
 use crate::run::system::Need;
-use crate::run::{ObserveCx, Observer, SystemView};
+use crate::run::{ObserveCx, StepObserver, SystemView};
 use crate::spacetime::sgb::fields::{block, FIELDS};
 use std::path::Path;
 
@@ -34,7 +34,7 @@ impl Fields {
     }
 }
 
-impl Observer for Fields {
+impl StepObserver for Fields {
     fn needs(&self) -> Need {
         Need::All
     }

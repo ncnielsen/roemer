@@ -90,8 +90,8 @@ impl<M: Matter> Matter for Asked<M> {
     fn field_names(&self) -> &[&'static str] {
         self.0.field_names()
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        self.0.stress_energy(p)
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        self.0.stress_energy(p, d)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         self.0.rhs(p, d, out)
@@ -111,6 +111,21 @@ fn the_list_does_what_the_functions_do() {
         compare("proca", &grid(Arc::new(Proca { mu: 0.7, kappa: 0.3 })), &grid(Arc::new(Asked(Proca { mu: 0.7, kappa: 0.3 }))));
         compare("exponential", &grid(Arc::new(Exponential { m: 0.7, wave: false })), &grid(Arc::new(Asked(Exponential { m: 0.7, wave: false }))));
     }
+}
+
+/// A stress-energy with derivatives of the fields in it, asked of a `Matter` at each point: the bits of the list, in the rates of the spacetime and in the constraints.
+#[test]
+fn a_matter_gets_the_derivatives_for_its_stress_energy() {
+    let grids = [Arc::new(Scalar { m: 0.7 }) as Arc<dyn Matter>, Arc::new(Asked(Scalar { m: 0.7 }))].map(|m| {
+        let mut g = Z4cGrid::new_with_matter(17, 0.3, Z4cBoundary::Sommerfeld, m);
+        fill(&mut g, false);
+        g
+    });
+    // (the rates of the model's own fields have second derivatives, which a `Matter` does not get)
+    let spacetime = |g: &Z4cGrid| g.rhs(&Z4cParams::default(), 0.0).chunks(Z4C_FIELDS + 2).flat_map(|u| u[..Z4C_FIELDS].to_vec()).collect::<Vec<_>>();
+    compare("a scalar field's effect on the spacetime", &spacetime(&grids[0]), &spacetime(&grids[1]));
+    let [a, b] = grids.map(|g| g.constraints(2.0));
+    assert!(a == b && format!("{a:?}").find("NaN").is_none(), "{a:?} {b:?}");
 }
 
 /// Within 3 units in the last place of the standard library's, and the edges.

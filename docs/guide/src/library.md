@@ -72,7 +72,7 @@ pages show which comparisons passed and which failed:
 |---|---|
 | `prelude` | the common types in one import |
 | `error` | the crate's `Error` and `Result` (also at the crate's root) |
-| `run` | `runfile`, `runner` (`run`, `run_with`, `RunOptions`, `validate`, `check_layout`), `registry` and `extension`, `output`, `simulation`; at its root the observers of run files (`Observer`, `ObserveCx`) and what they see (`SystemView`) |
+| `run` | `runfile`, `runner` (`run`, `run_with`, `RunOptions`, `validate`, `check_layout`), `registry` and `extension`, `output`, `simulation`; the observers of extensions are `registry::Observer` with what they see, `registry::View` |
 | `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `hyperboloidal` (hyperboloidal slices, *experimental*) |
 | `mesh` | `refinement_tree` (boxes, moving boxes, adaptive regridding), `refinement` |
 | `hydro` | `fluid3d` (stars on one grid), `fluid_tree` (on refined boxes), `fluid_options`, `fluid_scheme`, `eos` |

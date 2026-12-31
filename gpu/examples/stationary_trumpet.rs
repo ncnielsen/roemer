@@ -17,9 +17,8 @@
 #[path = "shared/trumpet.rs"]
 mod trumpet;
 
-use roemer_core::mesh::refinement_tree::RefinedTree;
 use roemer_core::run::extension::Extension;
-use roemer_core::run::registry::{FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, Registry};
+use roemer_core::run::registry::{InitialData, InitialDataEntry, KeySpec, KeyType, PointState, Registry, RunInfo, Start};
 use roemer_core::run::{runfile, runner};
 use roemer_core::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use roemer_core::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -40,6 +39,8 @@ struct Hole {
     driver: bool,
     mass: f64,
     position: [f64; 3],
+    /// Solved before the first point.
+    slice: Option<Trumpet>,
 }
 
 impl InitialData for Hole {
@@ -52,13 +53,14 @@ impl InitialData for Hole {
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
     }
-    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> roemer_core::Result<()> {
-        self.fits(cx.rf)?;
-        let slice = if self.driver { Trumpet::driver(ETA)? } else { Trumpet::isotropic() };
-        for (l, node) in r.levels.iter_mut().enumerate().flat_map(|(l, boxes)| boxes.iter_mut().map(move |b| (l, b))) {
-            let o = node.origin;
-            fill(&slice, &mut node.grid, self.mass, std::array::from_fn(|a| self.position[a] - o[a])).map_err(|e| format!("level {}: {e}", l + 1))?;
-        }
+    fn prepare(&mut self, run: &RunInfo) -> roemer_core::Result<()> {
+        self.fits(run.rf)?;
+        self.slice = Some(if self.driver { Trumpet::driver(ETA)? } else { Trumpet::isotropic() });
+        Ok(())
+    }
+    fn at(&self, x: [f64; 3], p: &mut PointState) -> roemer_core::Result<()> {
+        let slice = self.slice.as_ref().ok_or("the slice is not solved yet")?;
+        (p.gamma, p.k, p.lapse, p.shift) = slice.adm(self.mass, std::array::from_fn(|a| x[a] - self.position[a])).ok_or(OFF_THE_SLICE)?;
         Ok(())
     }
 }
@@ -75,12 +77,14 @@ impl Hole {
     }
 }
 
+const OFF_THE_SLICE: &str = "a point lies on the hole, or farther from it than 10⁴ masses: move the hole by half a cell";
+
 /// The slice of a hole at `position` (coordinates of the box) on every point of `g`.
 fn fill(slice: &Trumpet, g: &mut Z4cGrid, mass: f64, position: [f64; 3]) -> Result<(), String> {
     g.fill_from_adm(|x| slice.adm(mass, std::array::from_fn(|a| x[a] - position[a])).unwrap_or(([f64::NAN; 6], [f64::NAN; 6], f64::NAN, [f64::NAN; 3])));
     match g.raw().iter().all(|v| v.is_finite()) {
         true => Ok(()),
-        false => Err("a point lies on the hole, or farther from it than 10⁴ masses: move the hole by half a cell".into()),
+        false => Err(OFF_THE_SLICE.into()),
     }
 }
 
@@ -96,7 +100,7 @@ fn hole(t: &toml::Table) -> roemer_core::Result<Box<dyn InitialData>> {
         "isotropic" => false,
         c => return Err(format!("coordinates = \"{c}\": use \"driver\" or \"isotropic\"").into()),
     };
-    Ok(Box::new(Hole { driver, mass, position: p.try_into().map_err(|_| "position: three numbers")? }))
+    Ok(Box::new(Hole { driver, mass, position: p.try_into().map_err(|_| "position: three numbers")?, slice: None }))
 }
 
 struct StationaryTrumpet;
@@ -110,7 +114,7 @@ impl Extension for StationaryTrumpet {
     }
     fn register(&self, r: &mut Registry) -> roemer_core::Result<()> {
         const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)"), KeySpec::new("coordinates", KeyType::Text).doc("\"driver\" (default) or \"isotropic\"")];
-        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).doc("a hole without spin on its stationary 1+log slice"))
+        r.initial_data(InitialDataEntry::new(HOLE, hole).keys(KEYS).start(Start::Own).doc("a hole without spin on its stationary 1+log slice"))
     }
 }
 

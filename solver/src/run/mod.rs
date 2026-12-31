@@ -5,7 +5,7 @@
 //! - [`System`] is what it evolves: [`systems::single_grid`] (the library's [`crate::run::simulation::Simulation`]),
 //!   [`systems::vacuum_tree`] (black holes on refinement boxes), [`systems::point_star`] (a star on one level) and
 //!   [`systems::fluid_tree`] (stars on refinement boxes).
-//! - [`Observer`]s measure (one per `[[observe]]`; those of black holes and stars are in [`observers`]), [`Controller`]s act between steps (tracking, moving boxes,
+//! - [`StepObserver`]s measure (one per `[[observe]]`; those of black holes and stars are in [`observers`]), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`begin`] starts a run, goes on with it from its checkpoint or branches it from another's: one way for every system.
 //! - [`finished`] knows the runs that are completed already.
@@ -52,8 +52,12 @@ internals! {
     mod systems;
 }
 
-pub use observer::{ObserveCx, Observer, Shared};
-pub use system::{Need, Restore, SystemKind, SystemView};
+#[doc(hidden)]
+pub use observer::{ObserveCx, Shared, StepObserver};
+pub use system::SystemKind;
+#[doc(hidden)]
+pub use system::{Need, Restore, SystemView};
+#[doc(hidden)]
 pub use systems::{fluid_tree::FluidTreeSystem, point_star::PointStar, single_grid::GridView, vacuum_tree::VacuumTree};
 #[cfg(not(feature = "internals"))]
 pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{next_time, ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};

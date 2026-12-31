@@ -758,11 +758,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let files = Files::in_folder(out_dir, name)?;
     // (the identity reads the input files: their sizes, hashes and LORENE's Γ and K, finding 1.14)
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
-    let lorene = rfl::lorene_of(rf).or_kind(crate::Error::initial_data)?;
-    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
-    let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars).or_kind(crate::Error::initial_data)?;
-    let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
-    let masses = rfl::masses_of(&ft, lorene.as_ref(), &stars);
+    let given = rfl::given(rf, reg).or_kind(crate::Error::initial_data)?;
+    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, given.as_ref()).or_kind(crate::Error::initial_data)?;
+    let followed = rfl::tracked_stars(rf, given.as_ref(), &stars).or_kind(crate::Error::initial_data)?;
+    let mut ft = rfl::build_fluid_tree_with(rf, given.as_ref()).or_kind(crate::Error::initial_data)?;
+    let masses = rfl::masses_of(&ft, given.as_ref(), &stars);
     // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
     let physics = reg.physics_of(rf)?;
     // the `fields` observer's names that only a table's physics provides (the M1 radiation)
@@ -791,7 +791,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         .iter()
         .map(|s| format!("TOV {}, rho_c: M = {:.6}, R = {:.4} (areal) at {:?} moving with {:?}", s.tov.describe_eos(), s.tov.mass, s.tov.radius, s.position, s.velocity))
         .collect();
-    if let Some(d) = &lorene {
+    if let Some(d) = given.as_ref().and_then(|g| g.imported()) {
         // the imported stars on the grid against the data set's own masses (roadmap 5g), as on one level: the
         // conformally flat ADM mass on level 0
         let g0 = &ft.tree.levels[0][0].grid;
@@ -810,8 +810,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         log(&format!("{name}: {note}"));
         desc.push(note);
     }
+    if let Some(d) = given.as_ref().and_then(|g| g.data()) {
+        desc.push(d.describe());
+    }
     out.set_attr("star", &format!("{}; {} levels, cell-centred fluid with refluxing; {}", desc.join("; "), rf.grid.levels, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }));
-    let ext = reg.ext_observers(rf, SystemKind::FluidTree, name, out_dir, None).or_kind(crate::Error::run_file)?;
+    let ext = reg.ext_observers(rf, SystemKind::FluidTree, name, out_dir, given.as_ref().and_then(|g| g.data())).or_kind(crate::Error::run_file)?;
     let start = observers::Start { rf, name, out_dir, system: SystemKind::FluidTree, boxes: Sampler::of_stars(&ft, centre), tracked: followed.len() };
     let mut slots = observers::make(&start, &mut out, ext)?;
     let dt = rf.evolution.courant * rf.grid.spacing;

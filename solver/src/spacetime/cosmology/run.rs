@@ -42,10 +42,10 @@ use super::random_field::Lognormal;
 use super::{gw, CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::run::registry::keys::Keys;
-use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs};
+use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs, PointState};
 use crate::run::state::{self, values_of, Saved};
 use crate::run::system::{NanAtCheckpoint, Policy, Progress};
-use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
+use crate::run::{Env, Need, ObserveCx, StepObserver, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
 use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
@@ -110,20 +110,27 @@ impl InitialData for CosmoData {
     }
     /// The initial state on the one periodic box (for `roemer check --data` and [`crate::run::runner::build`]; the run
     /// itself evolves a [`CosmoEvolver`]).
-    fn fill_tree(&self, r: &mut crate::mesh::refinement_tree::RefinedTree, cx: &FillCx) -> crate::Result<()> {
-        let spec = CosmologySpec::of(cx.rf)?;
-        let ev = initial_state(cx.rf, &spec);
-        let one = r.levels.len() == 1;
-        let node = r.levels.first_mut().and_then(|l| l.first_mut()).ok_or("a cosmological run needs its periodic box")?;
-        if !one || node.grid.dims() != ev.grid.dims() || node.grid.raw().len() != ev.grid.raw().len() {
-            return Err("a cosmological run is one periodic box of the radiation universe".into());
-        }
-        node.grid.raw_mut().copy_from_slice(ev.grid.raw());
-        Ok(())
+    fn fill_tree(&self, r: &mut crate::mesh::refinement_tree::RefinedTree, cx: &FillCx) -> Option<crate::Result<()>> {
+        Some(fill(r, cx.rf))
+    }
+    fn at(&self, _x: [f64; 3], _p: &mut PointState) -> crate::Result<()> {
+        Err("a universe is set up as a whole, on its one box".into())
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
     }
+}
+
+fn fill(r: &mut crate::mesh::refinement_tree::RefinedTree, rf: &RunFile) -> crate::Result<()> {
+    let spec = CosmologySpec::of(rf)?;
+    let ev = initial_state(rf, &spec);
+    let one = r.levels.len() == 1;
+    let node = r.levels.first_mut().and_then(|l| l.first_mut()).ok_or("a cosmological run needs its periodic box")?;
+    if !one || node.grid.dims() != ev.grid.dims() || node.grid.raw().len() != ev.grid.raw().len() {
+        return Err("a cosmological run is one periodic box of the radiation universe".into());
+    }
+    node.grid.raw_mut().copy_from_slice(ev.grid.raw());
+    Ok(())
 }
 
 /// The background's gauge and time step, and what surrounds the box: `[gauge] mu_l`, `[evolution] hubble_courant` and `[boundary] kind`.
@@ -496,7 +503,7 @@ fn at_end(t: f64, t_end: f64) -> bool {
 }
 
 /// The step's work of a cosmological observer: when due or at the end.
-pub(super) fn at_step_or_end(o: &mut dyn Observer, t_end: f64, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+pub(super) fn at_step_or_end(o: &mut dyn StepObserver, t_end: f64, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
     let due = cx.t + 1e-9 >= *next;
     if !due && !at_end(cx.t, t_end) {
         return Ok(false);
@@ -515,7 +522,7 @@ struct Constraints {
     t_end: f64,
 }
 
-impl Observer for Constraints {
+impl StepObserver for Constraints {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let (h, m) = constraint_norms(&system(cx)?.ev);
         Ok(Some(vec![cx.t, h, m]))
@@ -532,7 +539,7 @@ struct Flrw {
     t_end: f64,
 }
 
-impl Observer for Flrw {
+impl StepObserver for Flrw {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let m = gw::volume_measures(&system(cx)?.ev);
         let (g, t) = (&self.gauge, cx.t);
@@ -553,7 +560,7 @@ struct GwSpectrum {
     t_end: f64,
 }
 
-impl Observer for GwSpectrum {
+impl StepObserver for GwSpectrum {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let at = format!("{}_at", cx.series);
         let kname = format!("{}_k", cx.series);
@@ -618,7 +625,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let mut slots: Vec<ObserverSlot> = Vec::new();
     for (o, x) in rf.observe.iter().zip(ext) {
         let series = o.name.clone();
-        let (columns, obs): (Vec<String>, Box<dyn Observer>) = match (o.kind.as_str(), x) {
+        let (columns, obs): (Vec<String>, Box<dyn StepObserver>) = match (o.kind.as_str(), x) {
             (_, Some(b)) => (b.columns, b.observer),
             ("constraints", None) => (vec!["t".into(), "H_l2".into(), "M_l2".into()], Box::new(Constraints { t_end })),
             ("fields", None) => {

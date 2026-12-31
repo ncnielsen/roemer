@@ -16,7 +16,7 @@ use crate::hydro::fluid3d::FluidZ4c;
 use crate::run::controller::Controller;
 use crate::run::masses::Mass;
 use crate::analysis::sampler::Sampler;
-use crate::run::observer::{ObserveCx, Observer};
+use crate::run::observer::{ObserveCx, StepObserver};
 use crate::run::observers;
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -155,7 +155,7 @@ impl Tracers {
     }
 }
 
-impl Observer for Tracers {
+impl StepObserver for Tracers {
     fn is_due(&self, next: f64, t: f64, s: usize) -> bool {
         // tracers read the state at every one of their steps (copied back from the GPU as for any observer, so
         // that their histories equal the processor run's bit for bit)

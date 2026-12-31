@@ -470,7 +470,7 @@ mod operators {
         fn field_names(&self) -> &[&'static str] {
             &["a", "b", "c", "d", "e", "f", "g", "h", "i"]
         }
-        fn stress_energy(&self, _: &MatterPoint) -> StressEnergy {
+        fn stress_energy(&self, _: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
             StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
         }
         fn rhs(&self, _: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
@@ -992,7 +992,7 @@ mod fields {
             let mut got = vec![0.0; fields.len()];
             matter.rhs(&p, &d, &mut got);
             c.group(&format!("{}, rates", s.name), &place, &got, s.values("rates"), largest(s.values("rates")));
-            let t = matter.stress_energy(&p);
+            let t = matter.stress_energy(&p, &d);
             let got: Vec<f64> = [t.rho].iter().chain(&t.s_i).chain(&t.s_ij).chain([&t.s]).copied().collect();
             c.group(&format!("{}, stress-energy", s.name), &place, &got, s.values("matter"), largest(s.values("matter")));
             if s.name == "light" {

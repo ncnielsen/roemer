@@ -11,7 +11,7 @@ use crate::spacetime::gh::{Excision, GhBoundary};
 use crate::analysis::sampler::Place;
 use crate::run::horizon_marks::{look_at_surface, ReadFrom};
 use crate::run::horizon_search::{find, report, Before};
-use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::run::observer::{ObserveCx, StepObserver, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::runner::RunOptions;
 use crate::run::{Controller, Env};
@@ -152,7 +152,7 @@ fn sys_of<'a>(cx: &ObserveCx<'a>) -> &'a SgbSystem {
 /// `constraint`: the RMS of |C_a| on the finest box, outside r = 2M and four points from its faces.
 struct ConstraintObs;
 
-impl Observer for ConstraintObs {
+impl StepObserver for ConstraintObs {
     fn needs(&self) -> Need {
         Need::All
     }
@@ -185,7 +185,7 @@ struct HorizonObs {
     last_r: f64,
 }
 
-impl Observer for HorizonObs {
+impl StepObserver for HorizonObs {
     fn needs(&self) -> Need {
         Need::All
     }
@@ -237,7 +237,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     out.set_attr("formulation", "sgb");
     let mut slots: Vec<ObserverSlot> = Vec::new();
     for o in &rf.observe {
-        let obs: Box<dyn Observer> = match o.kind.as_str() {
+        let obs: Box<dyn StepObserver> = match o.kind.as_str() {
             // the visualisations' planes, of which there may be several
             "fields" => {
                 let f = fields::Fields::new(o, rf.levels, &o.name, name, out_dir)?;

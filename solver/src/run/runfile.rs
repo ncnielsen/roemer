@@ -154,18 +154,18 @@ impl InitialDataSpec {
     /// The table of the stars' equation of state is on this computer (true without a table): `roemer check` leaves out what needs it.
     pub(crate) fn eos_is_here(&self) -> bool {
         let eos = match self {
-            Self::Tov { eos, .. } | Self::Stars { eos, .. } => eos.as_ref(),
+            Self::Tov { eos, .. } | Self::Stars { eos, .. } | Self::Fluid(FluidDataSpec { eos, .. }) => eos.as_ref(),
             Self::Xcts(x) => x.star.as_ref().and_then(|s| s.eos.as_ref()),
             _ => None,
         };
         eos.is_none_or(|e| e.is_here())
     }
 
-    /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star); None for other kinds.
+    /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star, an extension's fluid); None for other kinds.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_eos(&self) -> Option<crate::hydro::eos::Eos> {
         match self {
-            Self::Tov { gamma, eos, .. } | Self::Stars { gamma, eos, .. } => Some(star_eos(*gamma, eos)),
+            Self::Tov { gamma, eos, .. } | Self::Stars { gamma, eos, .. } | Self::Fluid(FluidDataSpec { gamma, eos, .. }) => Some(star_eos(*gamma, eos)),
             Self::Xcts(x) => x.star.as_ref().map(|s| star_eos(s.gamma, &s.eos)),
             _ => None,
         }
@@ -291,9 +291,35 @@ pub enum InitialDataSpec {
     /// A kind with a registry build function: an extension's, or the built-in `boson_star` and `proca_star`
     /// ([`crate::run::registry::builtin`]); its name and the section's other keys, unparsed (checked when read).
     Other { kind: String, table: toml::Table },
+    /// An extension's data for a fluid.
+    Fluid(FluidDataSpec),
+}
+
+/// An extension's kind of initial data for stars on refinement boxes, whose fluid is asked point by point.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct FluidDataSpec {
+    /// Its name and the section's other keys, unparsed (checked when read).
+    pub kind: String,
+    pub table: toml::Table,
+    /// `[fluid.eos]`: Γ, or another equation of state in `eos`.
+    pub gamma: f64,
+    pub eos: Option<EosSpec>,
+    pub rho_atm: f64,
+    /// The stars' centres, as the data say them ([`crate::run::registry::InitialData::positions`]).
+    pub positions: Vec<[f64; 3]>,
 }
 
 impl InitialDataSpec {
+    /// The kind and the table of data that a build function of the registry makes.
+    pub(crate) fn registered(&self) -> Option<(&str, &toml::Table)> {
+        match self {
+            Self::Other { kind, table } => Some((kind, table)),
+            Self::Fluid(f) => Some((&f.kind, &f.table)),
+            _ => None,
+        }
+    }
+
     /// The positions of the punctures (black holes of `punctures` or `xcts`), in order; none for other kinds.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_positions(&self) -> Vec<[f64; 3]> {
@@ -314,10 +340,10 @@ impl InitialDataSpec {
         }
     }
 
-    /// A star whose fluid is evolved (`tov`, `stars`, `lorene`, `fuka`, or `xcts` with a star).
+    /// A star whose fluid is evolved (`tov`, `stars`, `lorene`, `fuka`, `xcts` with a star, or an extension's fluid).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_star(&self) -> bool {
-        matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some()) || self.is_fuka()
+        matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_) | Self::Fluid(_)) || matches!(self, Self::Xcts(x) if x.star.is_some()) || self.is_fuka()
     }
 
     /// `kind = "fuka"` (kept as the registry's [`Self::Other`]).
@@ -345,6 +371,7 @@ impl InitialDataSpec {
             Self::Tov { .. } => vec![[0.0; 3]],
             Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
             Self::Lorene(x) => x.star_centres.clone(),
+            Self::Fluid(f) => f.positions.clone(),
             Self::Other { .. } => self.imported().map_or_else(Vec::new, |x| x.star_centres),
             _ => Vec::new(),
         }
@@ -365,6 +392,8 @@ pub struct GaugeSpec {
     /// Formulation, damping, gauge (and the shift weight of `[evolution] dissipation_shift_weight`).
     pub params: crate::spacetime::z4c::Z4cParams,
     pub pre_collapsed_lapse: bool,
+    /// The lapse and shift at the start are those of initial data that let the run file choose.
+    pub from_data: bool,
 }
 
 impl RunFile {
@@ -645,7 +674,7 @@ fn atmosphere_bounds(a: &mut crate::hydro::fluid3d::Atmosphere, eos: &Option<Eos
     }
     if let (Some(r_min), Some((r0, power)), None) = (lowest, a.profile, a.rho_floor) {
         let rho_atm = match initial_data {
-            InitialDataSpec::Tov { rho_atm, .. } | InitialDataSpec::Stars { rho_atm, .. } => Some(*rho_atm),
+            InitialDataSpec::Tov { rho_atm, .. } | InitialDataSpec::Stars { rho_atm, .. } | InitialDataSpec::Fluid(FluidDataSpec { rho_atm, .. }) => Some(*rho_atm),
             d => d.imported().map(|x| x.rho_atm),
         };
         let hw = (grid.points - 1) as f64 / 2.0 * grid.spacing;
@@ -722,7 +751,7 @@ fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Res
         InitialDataSpec::Stars { rho_atm, stars, .. } => check_rho(*rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>()),
         // FUKA data with a table: the data's densities are checked against it when they are read (fuka::adopt_eos)
         d if d.is_fuka() => Ok(()),
-        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported FUKA data are read with one too; imported LORENE data and the XCTS star are not supported with a table".into()),
+        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported FUKA data are read with one too; imported LORENE data, the XCTS star and an extension's data are not supported with a table".into()),
     }
 }
 
@@ -1006,7 +1035,7 @@ fn check_follow(follow: Follow, initial_data: &InitialDataSpec) -> Result<(), St
     let n = match initial_data {
         InitialDataSpec::Punctures(p, _) => p.len(),
         InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
-        InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } => initial_data.star_positions().len(),
+        InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } | InitialDataSpec::Fluid(_) => initial_data.star_positions().len(),
         _ => match initial_data.imported() {
             Some(x) if x.star_centres.is_empty() => {
                 return Err(format!("[grid.follow] with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()));
@@ -1077,12 +1106,14 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         t
     };
     let imported = || with_the_fluids(own_table(), fluid.as_ref().map(|(r, _)| (*r, fl.sub_or_empty("eos").filled())), gauge_from_data);
+    let mut read_by_data = Vec::new();
     let initial_data = match entry.build {
         None if lorene => InitialDataSpec::Lorene(imported_spec(&imported(), kind)?),
         None => initial_data_spec(&id, kind, fluid.as_ref(), gauge_from_data)?,
         // built (checks only), kept as a table
         Some(build) => {
-            let table = if entry.start == Start::Data {
+            let of_extension = kind.contains(':');
+            let table = if entry.start == Start::Data && !of_extension {
                 imported()
             } else {
                 let mut t = own_table();
@@ -1093,11 +1124,15 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
                 }
                 t
             };
-            build(&table).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?;
-            InitialDataSpec::Other { kind: kind.to_string(), table }
+            let data = build(&table).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?;
+            read_by_data = data.inputs();
+            match &fluid {
+                Some((rho_atm, eos)) if of_extension => InitialDataSpec::Fluid(FluidDataSpec { kind: kind.to_string(), table, gamma: eos.gamma(), eos: eos.other(), rho_atm: *rho_atm, positions: data.positions() }),
+                _ => InitialDataSpec::Other { kind: kind.to_string(), table },
+            }
         }
     };
-    let gauge = GaugeSpec { params: z4c_params(&ga, &ev), pre_collapsed_lapse: pre_collapsed };
+    let gauge = GaugeSpec { params: z4c_params(&ga, &ev), pre_collapsed_lapse: pre_collapsed, from_data: gauge_from_data };
     // evolution
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
@@ -1176,7 +1211,8 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
             return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes ([grid.follow], [grid.chains])".into());
         }
     }
-    let inputs = file.inputs().into_iter().map(|(key, path)| Input { key, path }).collect();
+    let mut inputs: Vec<Input> = file.inputs().into_iter().map(|(key, path)| Input { key, path }).collect();
+    inputs.extend(read_by_data.iter().enumerate().map(|(i, p)| Input { key: format!("[initial_data] {kind}, file {}", i + 1), path: p.display().to_string() }));
     let rf = RunFile { grid, initial_data, gauge, evolution, device, observe: observers(&file), sections, cosmology, inputs, identity: file.identity(), full_text: file.full_text() };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());

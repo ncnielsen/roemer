@@ -1,7 +1,7 @@
 //! `[initial_data] kind = "fuka_hole"`: its keys read into a [`HoleSpec`], the points at which FUKA's data are needed, and the data as initial data
 //! of the registry.
 
-use super::{keys::Keys, table as rows, FillCx, InitialData};
+use super::{keys::Keys, table as rows, FillCx, InitialData, PointState};
 use crate::initial_data::fuka_hole::{shell_points, HoleData, HoleSpec, FUKA_HOLE};
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::import_points::points_of;
@@ -59,9 +59,11 @@ impl InitialData for HoleSpec {
     fn positions(&self) -> Vec<[f64; 3]> {
         vec![[0.0; 3]]
     }
-    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> crate::Result<()> {
-        self.check_grid(cx.rf, r)?;
-        self.fill(r, cx.lapse)
+    fn at(&self, _x: [f64; 3], _p: &mut PointState) -> crate::Result<()> {
+        Err("FUKA's values are known at the points of the boxes only".into())
+    }
+    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> Option<crate::Result<()>> {
+        Some(self.check_grid(cx.rf, r).map_err(Into::into).and_then(|()| self.fill(r, cx.lapse)))
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)

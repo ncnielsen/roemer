@@ -16,7 +16,7 @@ use crate::run::state::{self, Saved};
 use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::analysis::sampler::Place;
 use crate::run::horizon_search::{find, report, Before};
-use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::run::observer::{ObserveCx, StepObserver, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::runner::RunOptions;
 use crate::run::{Controller, Env};
@@ -257,7 +257,7 @@ fn sys_of<'a>(cx: &ObserveCx<'a>) -> &'a GhSystem {
 /// constraints of its ADM data (computed by the Z4c measurement on the same spacetime).
 struct Constraints;
 
-impl Observer for Constraints {
+impl StepObserver for Constraints {
     fn needs(&self) -> Need {
         Need::All
     }
@@ -286,7 +286,7 @@ struct HorizonObs {
     last_r: f64,
 }
 
-impl Observer for HorizonObs {
+impl StepObserver for HorizonObs {
     fn needs(&self) -> Need {
         Need::All
     }
@@ -404,7 +404,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     out.set_attr("formulation", "gh");
     let mut slots: Vec<ObserverSlot> = Vec::new();
     for o in &rf.observe {
-        let (obs, cols): (Box<dyn Observer>, &[&str]) = match o.kind.as_str() {
+        let (obs, cols): (Box<dyn StepObserver>, &[&str]) = match o.kind.as_str() {
             "constraints" => (Box::new(Constraints), &["t", "gh_constraint", "hamiltonian", "momentum"]),
             _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "area", "irreducible_mass", "mean_radius", "x", "y", "z"]),
         };

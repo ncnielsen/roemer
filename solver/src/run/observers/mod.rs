@@ -14,7 +14,7 @@ mod tracers;
 
 use crate::analysis::sampler::Sampler;
 use crate::hydro::fluid_budget;
-use crate::run::observer::{Observer, ObserverSlot, SlotLayout};
+use crate::run::observer::{StepObserver, ObserverSlot, SlotLayout};
 use crate::run::output::RunOutput;
 use crate::run::registry::BuiltObserver;
 use crate::run::runfile::{ObserveSpec, RunFile};
@@ -49,7 +49,7 @@ impl Start<'_> {
 struct Kind {
     kind: &'static str,
     columns: fn(&ObserveSpec, &Start) -> Vec<String>,
-    make: fn(&ObserveSpec, &Start) -> Box<dyn Observer>,
+    make: fn(&ObserveSpec, &Start) -> Box<dyn StepObserver>,
 }
 
 /// The kinds with a series of rows; `fields` ([`fields`]) and `tracers` ([`crate::hydro::tracers`]) declare series of their own.
@@ -118,7 +118,7 @@ pub(crate) fn make(s: &Start, out: &mut RunOutput, ext: Vec<Option<BuiltObserver
     let made = observe.iter().zip(kinds).zip(ext.iter_mut().zip(written.into_iter().zip(tracers)));
     Ok(made
         .map(|((o, kind), (x, (fields, tracers)))| {
-            let obs: Box<dyn Observer> = match (x.take(), fields, tracers, kind) {
+            let obs: Box<dyn StepObserver> = match (x.take(), fields, tracers, kind) {
                 (Some(b), ..) => b.observer,
                 (None, Some(f), ..) => Box::new(f),
                 (None, None, Some(t), _) => Box::new(crate::run::systems::point_star::Tracers(t)),

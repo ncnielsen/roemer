@@ -43,7 +43,7 @@ pub fn next_time(after: f64, every: f64, from: f64) -> f64 {
 }
 
 /// An observer.
-pub trait Observer {
+pub trait StepObserver {
     /// What it needs from the GPU on steps it does not observe ([`Self::every_step`]).
     fn needs(&self) -> Need {
         Need::Nothing
@@ -126,7 +126,7 @@ pub struct ObserverSlot<'a> {
     pub from: f64,
     pub next: f64,
     pub layout: SlotLayout,
-    pub obs: Box<dyn Observer + 'a>,
+    pub obs: Box<dyn StepObserver + 'a>,
 }
 
 impl<'a> ObserverSlot<'a> {

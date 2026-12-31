@@ -11,9 +11,9 @@
 //!    one line in the log and the attribute [`CHI_FLOOR_ATTR`] of the output, if any;
 //! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
 //!    and return at a stop;
-//! 4. [`Observer::every_step`] for every observer;
-//! 5. the observers in order ([`Observer::at_step`]) and their lines for the log ([`super::Shared::notes`]); then, if an observer asks to end the run
-//!    ([`Observer::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
+//! 4. [`StepObserver::every_step`] for every observer;
+//! 5. the observers in order ([`StepObserver::at_step`]) and their lines for the log ([`super::Shared::notes`]); then, if an observer asks to end the run
+//!    ([`StepObserver::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
 //! 6. [`Controller::after_observe`] for the controllers in order;
 //! 7. the progress line at the policy's cadence;
 //! 8. on a synced step [`System::quick_finite`], then [`System::refused_state`] (a state refused there is not written at 3 either);
@@ -70,7 +70,7 @@ pub enum Ending {
     Completed,
     /// Stopped before `stop_after` with a checkpoint.
     Stopped,
-    /// Ended early by an observer ([`super::Observer::stop_request`]), with the reason in the output's `result`
+    /// Ended early by an observer ([`super::StepObserver::stop_request`]), with the reason in the output's `result`
     /// and the output written (the checkpoint removed, as at the end of a completed run).
     EndedByObserver,
 }
@@ -436,7 +436,7 @@ mod tests {
             Ok(self.here("step", env.s)?)
         }
     }
-    impl crate::run::Observer for Fails {
+    impl crate::run::StepObserver for Fails {
         fn has_every_step(&self) -> bool {
             true
         }

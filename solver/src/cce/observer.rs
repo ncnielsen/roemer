@@ -14,7 +14,7 @@ use super::worldtube::{columns, pack};
 use crate::analysis::waveforms::default_worldtube_rings;
 use crate::run::registry::keys::Keys;
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
-use crate::run::{ObserveCx, Observer};
+use crate::run::{ObserveCx, StepObserver};
 
 const KEYS: &[KeySpec] = &[
     KeySpec::new("radius", KeyType::Number).doc("the worldtube's radius").required().above(0.0).unit("L"),
@@ -54,7 +54,7 @@ fn build(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre: k.opt_vec3("centre"), l_max, n_theta, grid: None }) })
 }
 
-impl Observer for CceWorldtube {
+impl StepObserver for CceWorldtube {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let boxes = cx.view.sampler().ok_or("cce_worldtube observes refinement boxes")?;
         let (centre, radius) = (self.centre.unwrap_or(boxes.centre), self.radius);

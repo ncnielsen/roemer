@@ -21,7 +21,7 @@ impl Matter for Place {
     fn field_names(&self) -> &[&'static str] {
         &["x", "y", "z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         self.0.lock().unwrap().push(p.x);
         StressEnergy::default()
     }

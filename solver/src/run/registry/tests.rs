@@ -66,8 +66,7 @@ impl InitialData for Dust {
     fn describe(&self) -> String {
         "flat space, by an extension".into()
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> crate::Result<()> {
-        r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+    fn at(&self, _x: [f64; 3], _p: &mut PointState) -> crate::Result<()> {
         Ok(())
     }
     fn positions(&self) -> Vec<[f64; 3]> {
@@ -260,7 +259,7 @@ every = 0.3
 #[test]
 fn an_extensions_errors_keep_their_kind() {
     use crate::Error;
-    /// Fails at `at` (a build function "build", "fill", "observe", "every_step", "restore"), with a kind or without.
+    /// Fails at `at` (a build function "build", "prepare", "at", "observe", "every_step", "restore"), with a kind or without.
     #[derive(Clone)]
     struct Fails {
         at: String,
@@ -282,12 +281,14 @@ fn an_extensions_errors_keep_their_kind() {
         fn describe(&self) -> String {
             "fails".into()
         }
-        fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> crate::Result<()> {
-            self.here("fill")?;
-            Dust.fill_tree(r, cx)
+        fn prepare(&mut self, _run: &RunInfo) -> crate::Result<()> {
+            self.here("prepare")
+        }
+        fn at(&self, _x: [f64; 3], _p: &mut PointState) -> crate::Result<()> {
+            self.here("at")
         }
     }
-    impl crate::run::Observer for Fails {
+    impl crate::run::StepObserver for Fails {
         fn has_every_step(&self) -> bool {
             true
         }
@@ -328,7 +329,8 @@ fn an_extensions_errors_keep_their_kind() {
     };
     for (at, text, place) in [
         ("build", "[initial_data] ext:fails: broken", Error::run_file as fn(String) -> Error),
-        ("fill", "[initial_data] ext:fails: broken", Error::initial_data),
+        ("prepare", "[initial_data] ext:fails: broken", Error::initial_data),
+        ("at", "]: broken", Error::initial_data),
         ("build observer", "[[observe 1]] ext:watch: broken", Error::run_file),
         ("every_step", "broken", Error::numerics),
         ("observe", "broken", Error::numerics),
@@ -353,7 +355,7 @@ fn an_extensions_errors_keep_their_kind() {
 #[test]
 fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
     struct Never;
-    impl crate::run::Observer for Never {
+    impl crate::run::StepObserver for Never {
         fn observe(&mut self, _cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
             panic!("a step was taken")
         }

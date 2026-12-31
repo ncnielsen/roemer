@@ -382,7 +382,15 @@ impl KeySpec {
             return Err(format!(" must be {} (got {v})", self.allowed()));
         }
         if self.ty == KeyType::Any {
-            return Ok(());
+            // (nothing would check the keys of a table in it)
+            fn key_in(v: &Value) -> Option<&str> {
+                match v {
+                    Value::Table(t) => Some(t.keys().next().map_or("", |k| k)),
+                    Value::Array(a) => a.iter().find_map(key_in),
+                    _ => None,
+                }
+            }
+            return key_in(v).map_or(Ok(()), |k| Err(format!(": unknown key '{k}' (the value may be anything but a table)")));
         }
         let mut numbers = Vec::new();
         fn collect(v: &Value, out: &mut Vec<f64>) {
@@ -984,7 +992,15 @@ impl<'a> File<'a> {
 
     /// The tables of `[extension]` that no extension of the program has.
     fn unknown_extensions(&self, found: &mut Vec<String>) {
+        let tables = self.reg.section_tables();
         for (name, v) in self.root[EXTENSION].as_table().into_iter().flatten() {
+            let own = format!("{EXTENSION}.{name}");
+            // (what stands in a table of the extension's name itself is checked with that table's keys)
+            if !tables.iter().any(|t| *t == own) {
+                let names: Vec<&str> = tables.iter().filter_map(|t| t.strip_prefix(&own)?.strip_prefix('.')).collect();
+                let unknown = v.as_table().into_iter().flatten().filter(|(k, _)| !names.is_empty() && !names.contains(&k.as_str()));
+                found.extend(unknown.map(|(k, _)| format!("[{own}] unknown key '{k}'{} (allowed: {})", suggestion(k, names.iter().copied()), names.join(", "))));
+            }
             let has = self.reg.section_tables().iter().any(|t| *t == format!("{EXTENSION}.{name}") || t.starts_with(&format!("{EXTENSION}.{name}.")));
             if !v.is_table() {
                 found.push(format!("[{EXTENSION}] {name} must be a table [{EXTENSION}.{name}]"));

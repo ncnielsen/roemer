@@ -46,7 +46,7 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 
 pub use crate::run::{note_resume, RESUMED_BY};
 
-/// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, or a star with `[grid] levels > 1`,
+/// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, an extension's fluid, or a star with `[grid] levels > 1`,
 /// a magnetised star (`[fluid.magnetic]`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
@@ -55,7 +55,7 @@ pub fn refined_fluid_run(rf: &RunFile) -> bool {
     // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
     let fuka_table = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some());
     let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some()) || fuka_table;
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some() || tabulated
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. } | InitialDataSpec::Fluid(_)) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some() || tabulated
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `roemer
@@ -105,16 +105,16 @@ pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg:
     build_with_masses(rf, tagger, reg).map(|b| b.0)
 }
 
-/// [`build_in`], and the masses of the holes and stars whose fields it set ([`crate::run::masses`]; a star with a fluid is
+/// [`build_in`], the initial data that a build function made, and the masses of the holes and stars whose fields it set ([`crate::run::masses`]; a star with a fluid is
 /// weighed on the grid by its own system, which has the fluid).
-pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<(RefinedTree, Vec<Mass>)> {
+pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<(RefinedTree, Vec<Mass>, Option<crate::run::registry::Prepared>)> {
     inputs_are_here(rf).map_err(crate::Error::initial_data)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
-    let ext = reg.initial_data_of(rf)?;
+    let ext = reg.prepared(rf)?;
     let mut r = layout_in(rf, reg)?;
-    let mut masses = fill_initial(rf, &mut r, ext.as_deref())?;
+    let mut masses = fill_initial(rf, &mut r, ext.as_ref())?;
     if let Some(a) = &rf.grid.adaptive {
         let mut changed = false;
         for _ in 0..4 {
@@ -125,19 +125,23 @@ pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagg
             }
         }
         if changed {
-            masses = fill_initial(rf, &mut r, ext.as_deref())?;
+            masses = fill_initial(rf, &mut r, ext.as_ref())?;
         }
     }
     // (an extension's data fill the boxes and say nothing of masses: asked here, once the boxes are final)
     if let Some(d) = &ext {
-        masses = crate::run::masses::registered(d.as_ref())?;
+        masses = crate::run::masses::registered(d.data.as_ref())?;
     }
-    Ok((r, masses))
+    Ok((r, masses, ext))
 }
 
 /// What the boxes follow and chains are built around: the punctures, else the stars, else an extension's
 /// objects ([`crate::run::registry::InitialData::positions`]).
 pub(crate) fn follow_positions_in(rf: &RunFile, reg: &Registry) -> Result<Vec<[f64; 3]>, String> {
+    // (an extension's stars were asked for their places when the file was read)
+    if let InitialDataSpec::Fluid(f) = &rf.initial_data {
+        return Ok(f.positions.clone());
+    }
     Ok(match reg.initial_data_of(rf)? {
         Some(d) => d.positions(),
         None => rf.initial_data.follow_positions(),
@@ -195,7 +199,9 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
             })
             .collect(),
     };
-    let layout = match reg.matter_of(rf)? {
+    // (beside a fluid the boxes carry no other matter)
+    let matter = if matches!(rf.initial_data, InitialDataSpec::Fluid(_)) { None } else { reg.matter_of(rf)? };
+    let layout = match matter {
         Some(m) => RefinedTree::layout_with_matter(layout, m),
         None => layout,
     };
@@ -240,9 +246,9 @@ impl AtPunctures {
     }
 }
 
-/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`). Returns the masses of
+/// Set the initial data of `rf` on every box of `r` (`ext`: those that a build function made from `rf`). Returns the masses of
 /// the holes among them.
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<Vec<Mass>> {
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&crate::run::registry::Prepared>) -> crate::Result<Vec<Mass>> {
     let mut masses = Vec::new();
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
@@ -345,8 +351,8 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                 fill_lorene(&mut node.grid, node.origin, &data, &spec, lapse)?;
             }
         }
-        InitialDataSpec::Other { kind, .. } => match ext {
-            Some(d) => d.fill_tree(r, &crate::run::registry::FillCx { rf, lapse }).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?,
+        InitialDataSpec::Other { kind, .. } | InitialDataSpec::Fluid(crate::run::runfile::FluidDataSpec { kind, .. }) => match ext {
+            Some(d) => d.fill(r, rf).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?,
             None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have").into()),
         },
     }
@@ -1286,7 +1292,7 @@ pub fn initial_masses(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<Mass>> 
     // (what an extension's table refuses on the filled boxes)
     reg.build(rf)?;
     if refined_fluid_run(rf) {
-        return refined_fluid::masses(rf).or_kind(crate::Error::initial_data);
+        return refined_fluid::masses(rf, reg).or_kind(crate::Error::initial_data);
     }
     crate::run::systems::point_star::masses(rf, reg).or_kind(crate::Error::initial_data)
 }

@@ -690,7 +690,7 @@ fn every_run_file_of_the_guide_is_read() {
             if block.lines().any(|l| l.starts_with("format = ")) {
                 whole += 1;
                 match settings(block, Path::new("")) {
-                    Err(e) if !e.contains("No such file or directory") && !e.contains("my_light") && !e.contains("needs the extension `scalar`") => bad.push(say(&e)),
+                    Err(e) if !e.contains("No such file or directory") && !["scalar", "waves"].iter().any(|x| e.contains(&format!("needs the extension `{x}`"))) => bad.push(say(&e)),
                     _ => {}
                 }
                 // (a complete example draws no warning)

@@ -10,6 +10,20 @@ All notable changes are recorded here. The format follows
 - **`roemer check` tells when the outer edge can be felt.** The edge disturbs every run a little from its first step on, and the disturbance travels inwards. For each hole, each star and each sphere of `waves`, `psi4`, `adm` and `cce_worldtube` the command prints how long the first signal needs at least,
   by changes of the lapse and by light, beside the end of the run. For one star at rest it also tells how much the edge can change the central density, from a rule that was measured and then tested on another star:
   for a star of 1.4 solar masses with the default edge at 24 solar masses up to 1.2 %, at 48 up to 0.25 % ([results](verification/outer-distance/README.md)). For holes and waves there is no such rule yet. No value of any run changes. The guide says how to move the edge away with one more coarse level: [Run files](docs/guide/src/run-files.md#how-far-away-the-edge).
+- **Stars from an extension.** Initial data of an extension registered with `.systems(&[SystemKind::FluidTree])` fill stars on refinement boxes, on the processor, a card and several: they give density, pressure and velocity beside the metric, and boxes follow the stars at their `positions`. The equation of state and the atmosphere are those of `[fluid]`; a table of the equation of state is refused at first.
+- **An observer measures in a `View`**: a value at a place, on a sphere, the largest on a level, and integrals over a level or over the whole grid with each place counted once. No value depends on the number of threads, cards or blocks.
+- `InitialData::inputs`: files that initial data read by themselves belong to the run, so a checkpoint goes on with the same content only.
+- `registry::vec3` and `ObserverArgs::number` read a key in a build function, as `number` does.
+- The guide's chapter [Extending the software](docs/guide/src/extensions.md) is written anew, with a second whole program: a ring of waves, a field with mass, an observer and a star (`roemer/examples/waves.rs`).
+
+### Breaking
+- **Initial data of an extension are asked point by point**: `InitialData::at(x, &mut PointState)` in place of `fill_tree`. They need to know nothing of boxes. *What to do:* set the state at `x` in `at`; it begins as flat space without matter. Move solving, reading files and checks against the run file into `prepare(&mut self, &RunInfo)`, which is called once. An entry whose data have a lapse or shift of their own needs `.start(Start::Own)`, else they are refused. `FillCx` is gone from the interface.
+- **`run::registry::Observer` is a new trait**: `observe(t, &View)` in place of `observe(&mut ObserveCx)`, `each_step` and `step` in place of `has_every_step` and `every_step`. *What to do:* measure with the methods of `View`; the levels count from 0. The trait of the run's own loop is now `run::StepObserver`; it is hidden and carries no promise, as are `ObserveCx`, `SystemView`, `Need`, `Restore` and the systems (`run::VacuumTree` and so on).
+- **A key of an extension that is a table must list the keys in it** (`KeySpec::keys`), and a key of type `KeyType::Any` takes no table: so an unknown key is refused by name at any depth. *What to do:* add the rows of the inner table.
+- **Observers of an extension are refused for `SystemKind::Cosmology`** when they are registered. *What to do:* take the system out of the entry.
+- `Physics::setup_tree` needs the feature `internals` and carries no promise. *What to do:* set the state in `InitialData::at`.
+- `InitialDataSpec` has a new variant, `Fluid`, for an extension's stars. *What to do:* a `match` over all its variants needs it.
+- **`Matter::stress_energy` gets the derivatives of the fields and of the metric,** as `rhs` does: a source of gravity with ∂φ in it can now be written as a `Matter` too. *What to do:* add the argument `_: &MatterDerivs` to your function; a call of your own passes the derivatives that you give `rhs`. A `PointMatter` stays as it is.
 
 ## [Unreleased] — 0.18
 

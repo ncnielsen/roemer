@@ -74,8 +74,8 @@ pub trait Matter: Send + Sync {
     fn name(&self) -> &str;
     /// Names of the evolved matter fields; their number fixes the storage.
     fn field_names(&self) -> &[&'static str];
-    /// ρ, S_i, S_ij and S at a point.
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy;
+    /// ρ, S_i, S_ij and S at a point, from the fields there and their first derivatives.
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy;
     /// Time derivatives of the matter fields at an interior point.
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]);
     /// Outer-boundary data of field `f`: its asymptotic value and wave speed for the
@@ -96,7 +96,7 @@ pub trait Matter: Send + Sync {
 }
 
 /// A model of point functions is a [`Matter`]. Its operations are what a grid asks for. The two functions of [`Matter`] give the same numbers as far as
-/// a [`MatterPoint`] and [`MatterDerivs`] go: a derivative that they do not hold is not a number, and so is what is made from it.
+/// a [`MatterPoint`] and [`MatterDerivs`] go: the second derivatives, which they do not hold, are not numbers, and so is what is made from them.
 impl<M: PointMatter> Matter for M {
     fn name(&self) -> &str {
         PointMatter::name(self)
@@ -104,11 +104,9 @@ impl<M: PointMatter> Matter for M {
     fn field_names(&self) -> &[&'static str] {
         PointMatter::field_names(self)
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        const NONE: f64 = f64::NAN;
-        let n = p.fields.len();
-        let slopes = Slopes { dgamma: [[NONE; 6]; 3], dalpha: [NONE; 3], dbeta: [[NONE; 3]; 3] };
-        PointMatter::stress_energy(self, &Near::new(&p.spacetime(), &slopes, p.fields, &[[NONE; 3]; MAX_MATTER_FIELDS][..n], &[[NONE; 6]; MAX_MATTER_FIELDS][..n]))
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        let slopes = Slopes { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta };
+        PointMatter::stress_energy(self, &Near::new(&p.spacetime(), &slopes, p.fields, d.dfields, &[[f64::NAN; 6]; MAX_MATTER_FIELDS][..p.fields.len()]))
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         out.fill(0.0);
@@ -148,7 +146,7 @@ impl Matter for Maxwell {
     fn field_names(&self) -> &[&'static str] {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         Written::Maxwell.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
@@ -192,7 +190,7 @@ impl Matter for MaxwellCleaning {
     fn field_names(&self) -> &[&'static str] {
         &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z", "psi_e", "phi_b"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         Written::MaxwellCleaning { kappa: self.kappa }.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
@@ -217,7 +215,7 @@ impl Matter for ScalarField {
     fn field_names(&self) -> &[&'static str] {
         &["phi", "pi", "psi_x", "psi_y", "psi_z"]
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+    fn stress_energy(&self, p: &MatterPoint, _: &MatterDerivs) -> StressEnergy {
         Written::ScalarField.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {

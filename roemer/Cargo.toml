@@ -27,6 +27,10 @@ required-features = ["cli"]
 [[example]]
 name = "scalar_field"
 required-features = ["cli"]
+# initial data, matter, an observer and a star (the guide shows it too)
+[[example]]
+name = "waves"
+required-features = ["cli"]
 
 [dependencies]
 roemer-core = { path = "../solver", version = "0.18.0" }

@@ -268,8 +268,8 @@ impl<M: GpuMatter> Matter for Asked<M> {
     fn field_names(&self) -> &[&'static str] {
         self.0.field_names()
     }
-    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        self.0.stress_energy(p)
+    fn stress_energy(&self, p: &MatterPoint, d: &MatterDerivs) -> StressEnergy {
+        self.0.stress_energy(p, d)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
         self.0.rhs(p, d, out)

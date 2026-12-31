@@ -148,8 +148,12 @@ pub fn initial_data(ks: &KerrSchild, amplitude: f64, r0: f64, x: [f64; 3], u: &m
     u[P_FIELDS..NF].copy_from_slice(&metric(ks, x));
 }
 
+/// The stress-energy of the Proca field holds no derivatives: none are worked out for it.
+const NO_DERIVATIVES: &[[f64; 3]] = &[[f64::NAN; 3]; P_FIELDS];
+
 /// Energy −∫T^t_t √−g d³x = ∫(αρ − β^i S_i)√γ d³x and angular momentum ∫S_φ √γ d³x of the field at the points `keep` of one grid.
 pub fn energy_and_spin(g: &GhGrid, field: &ProcaField, keep: impl Fn([f64; 3]) -> bool) -> [f64; 2] {
+    let none = MatterDerivs::flat(NO_DERIVATIVES);
     let [nx, ny, nz] = g.dims();
     let mut s = [0.0; 2];
     for ix in 0..nx {
@@ -161,7 +165,7 @@ pub fn energy_and_spin(g: &GhGrid, field: &ProcaField, keep: impl Fn([f64; 3]) -
                 }
                 let u = g.at(ix, iy, iz);
                 let b = Background::new(&u[P_FIELDS..NF], &[[0.0; 10]; 3]);
-                let t = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: 0.0, x });
+                let t = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: 0.0, x }, &none);
                 let bs: f64 = (0..3).map(|i| b.beta[i] * t.s_i[i]).sum();
                 s[0] += (b.alpha * t.rho - bs) * b.sqrt_gamma;
                 s[1] += (x[0] * t.s_i[1] - x[1] * t.s_i[0]) * b.sqrt_gamma;
@@ -216,6 +220,7 @@ pub fn amplitude_tree(t: &GhTree, r0: f64, r_min: f64) -> [f64; 2] {
 /// Where the field is: for the shells between the Kerr radii `edges` (the first from the horizon on) energy, angular momentum and the root mean square
 /// of the Gauss-constraint field Z; each region on its finest box.
 pub fn shells(t: &GhTree, field: &ProcaField, ks: &KerrSchild, edges: &[f64]) -> Vec<[f64; 3]> {
+    let none = MatterDerivs::flat(NO_DERIVATIVES);
     let mut s = vec![[0.0; 3]; edges.len() - 1];
     let mut vol = vec![0.0; edges.len() - 1];
     let a2 = ks.spin * ks.spin;
@@ -234,7 +239,7 @@ pub fn shells(t: &GhTree, field: &ProcaField, ks: &KerrSchild, edges: &[f64]) ->
                 }
                 let u = g.at(ix, iy, iz);
                 let bg = Background::new(&u[P_FIELDS..NF], &[[0.0; 10]; 3]);
-                let m = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: bg.gamma, alpha: bg.alpha, beta: bg.beta, ktr: 0.0, x });
+                let m = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: bg.gamma, alpha: bg.alpha, beta: bg.beta, ktr: 0.0, x }, &none);
                 let bs: f64 = (0..3).map(|i| bg.beta[i] * m.s_i[i]).sum();
                 let w = v * bg.sqrt_gamma;
                 s[k][0] += (bg.alpha * m.rho - bs) * w;

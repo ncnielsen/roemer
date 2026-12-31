@@ -132,6 +132,11 @@ pub(crate) fn imported(d: &crate::initial_data::lorene::LoreneData, on_grid: f64
     Mass { body: "both stars".into(), asked: Some((REST, d.info.baryon_masses.iter().sum())), obtained: (REST, on_grid), solver: "imported data evaluated at the grid's points".into(), error: None }
 }
 
+/// All the rest mass that an extension's data put on the grid.
+pub(crate) fn asked(on_grid: f64) -> Mass {
+    Mass { body: "all stars".into(), asked: None, obtained: (REST, on_grid), solver: "initial data evaluated at the grid's points".into(), error: None }
+}
+
 /// The bodies of the registry's initial data: solved or read once more here, for [`crate::run::registry::InitialData`]
 /// hands over fields only.
 pub(crate) fn registered(data: &dyn crate::run::registry::InitialData) -> crate::Result<Vec<Mass>> {

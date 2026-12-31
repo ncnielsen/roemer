@@ -77,7 +77,7 @@ impl Lost {
 /// The controller: after every step the stars move to the centroids on level `level`.
 pub struct TrackStars {
     pub level: usize,
-    pub data: Box<dyn InitialData>,
+    pub data: std::sync::Arc<dyn InitialData>,
     pub lost: Lost,
 }
 

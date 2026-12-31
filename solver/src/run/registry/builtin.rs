@@ -192,7 +192,7 @@ fn fields(r: &mut Registry) -> Result<(), String> {
         systems: VACUUM,
         start: Start::Own,
         doc: "boson stars of a complex scalar field: solved, boosted and superposed",
-        build: Some(|t| Ok(Box::new(crate::initial_data::boson_star::BosonStarSpec::from_table(t)?))),
+        build: Some(|t| Ok(Box::new(super::boson_star::BosonStars::from_table(t)?))),
     })?;
     r.initial_data(InitialDataEntry {
         kind: "proca_star",
@@ -200,7 +200,7 @@ fn fields(r: &mut Registry) -> Result<(), String> {
         systems: VACUUM,
         start: Start::Own,
         doc: "Proca stars of a complex massive vector field: solved, boosted and superposed",
-        build: Some(|t| Ok(Box::new(crate::fields::proca::star::ProcaStarSpec::from_table(t)?))),
+        build: Some(|t| Ok(Box::new(super::proca_star::ProcaStars::from_table(t)?))),
     })?;
     Ok(r.observer(ObserverEntry {
         kind: "noether",
@@ -217,7 +217,7 @@ struct Noether {
     proca: bool,
 }
 
-impl crate::run::Observer for Noether {
+impl crate::run::StepObserver for Noether {
     fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let r = cx.view.sampler().and_then(|s| s.tree).ok_or("noether observes refinement boxes")?;
         Ok(Some(if self.proca {

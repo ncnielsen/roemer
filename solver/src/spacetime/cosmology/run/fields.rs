@@ -3,7 +3,7 @@
 use super::{at_step_or_end, CosmoSystem};
 use crate::analysis::fields_output::{FieldsObserver, FieldsSpec};
 use crate::run::runfile::{ObserveSpec, RunFile};
-use crate::run::{ObserveCx, Observer, SystemView};
+use crate::run::{ObserveCx, StepObserver, SystemView};
 use crate::spacetime::cosmology::fields::{block, DEFAULT, FIELDS};
 use std::path::Path;
 
@@ -36,7 +36,7 @@ impl Fields {
     }
 }
 
-impl Observer for Fields {
+impl StepObserver for Fields {
     fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys: &CosmoSystem = match cx.view {
             SystemView::Cosmology(c) => c,
