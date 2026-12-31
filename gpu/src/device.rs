@@ -129,6 +129,20 @@ mod cuda {
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
     const KNOWN_ARCHS: [i32; 12] = [120, 100, 90, 89, 87, 86, 80, 75, 70, 61, 60, 52];
 
+    /// The architectures to compile for, in the order in which they are tried. The driver translates a program made for
+    /// an older architecture for the card when it loads it (PTX is forward compatible).
+    ///
+    /// The card's own comes first. An NVRTC older than the card refuses it, and then the newest older one that it accepts is used.
+    ///
+    /// Blackwell cards (100 and above) get the program of an RTX 40 card instead. For their own architecture NVRTC 12.8, 12.9 and
+    /// 13.0 compile `mh_faces` (mhd.cu) wrongly: the fluxes of momentum and energy at the faces of a magnetised star had other
+    /// values than on the processor and on every other card (RTX 5080, 30 December 2026).
+    fn targets(own: i32) -> Vec<i32> {
+        let mut archs = if own >= 100 { vec![89, own] } else { vec![own] };
+        archs.extend(KNOWN_ARCHS.iter().copied().filter(|&a| a < own && !(own >= 100 && a == 89)));
+        archs
+    }
+
     /// What is said when the driver does not load a program; an NVRTC newer than the driver is the case that a user can put right.
     pub(super) fn refused(e: &str) -> String {
         if e.contains("UNSUPPORTED_PTX_VERSION") {
@@ -144,22 +158,17 @@ mod cuda {
             ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR).map_err(|e| format!("{e:?}"))?,
             ctx.attribute(cudarc::driver::sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR).map_err(|e| format!("{e:?}"))?,
         );
-        // The card's own architecture first. An NVRTC older than the card (e.g. 12.4 on a
-        // Blackwell card, sm_120) rejects it: then the newest older architecture it accepts; the
-        // driver translates that code for the card at load time (PTX is forward compatible).
         let own = major * 10 + minor;
-        let mut archs = vec![own];
-        archs.extend(KNOWN_ARCHS.iter().copied().filter(|&a| a < own));
         let mut first_err = None;
         let mut ptx = None;
-        for a in archs {
+        for a in targets(own) {
             // (compute_: the text alone. For sm_ the compiler makes the same text and then machine code too, which takes as long and is not
             // used: the driver makes its own from the text)
             let arch: &'static str = Box::leak(format!("compute_{a}").into_boxed_str());
             let opts = CompileOptions { arch: Some(arch), fmad: Some(false), ..Default::default() };
             match compile_ptx_with_opts(src, opts) {
                 Ok(p) => {
-                    if a != own {
+                    if a != targets(own)[0] {
                         eprintln!("NVRTC does not know sm_{own}; compiled for {arch}, translated by the driver");
                     }
                     ptx = Some(p);
@@ -178,6 +187,15 @@ mod cuda {
         let ptx = ptx.ok_or_else(|| format!("NVRTC: {}", first_err.unwrap_or_default()))?;
         let module = ctx.load_module(ptx).map_err(|e| refused(&format!("{e:?}")))?;
         names.iter().map(|n| module.load_function(n).map_err(|e| format!("{n}: {e:?}"))).collect()
+    }
+
+    #[test]
+    fn a_blackwell_card_gets_the_program_of_an_rtx_40_card() {
+        assert_eq!(targets(120)[..3], [89, 120, 100]);
+        assert_eq!(targets(120).iter().filter(|&&a| a == 89).count(), 1);
+        assert_eq!(targets(100)[..3], [89, 100, 90]);
+        assert_eq!(targets(89)[..2], [89, 87]);
+        assert_eq!(targets(80)[..2], [80, 75]);
     }
 
     #[test]
