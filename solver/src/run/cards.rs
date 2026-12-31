@@ -153,13 +153,16 @@ impl std::fmt::Display for Which {
 
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
-    let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return None;
-    } else if crate::run::runner::refined_fluid_run(rf) {
-        if !rf.device.memory.ram_expansion {
+    let ram_expansion = rf.device.memory.ram_expansion;
+    let what = if crate::run::runner::refined_fluid_run(rf) {
+        if !ram_expansion {
             return None;
         }
         "stars with ram_expansion"
+    } else if ram_expansion {
+        "runs with ram_expansion"
+    } else if crate::spacetime::cosmology::run::is_cosmological(rf) {
+        return None;
     } else if rf.initial_data.is_star() {
         "stars on one level"
     } else if rf.grid.periodic {
@@ -346,7 +349,17 @@ mod tests {
         for keys in ["gpus = 2", "computers = [\"10.0.0.2:4040\"]"] {
             let e = gpu(&refined, &format!("{keys}\nram_expansion = true")).map(|_| ()).unwrap_err();
             assert!(e.contains("stars with ram_expansion run on the first card only"), "{keys}: {e}");
+            for body in [&hole[..], universe] {
+                let e = gpu(body, &format!("{keys}\nram_expansion = true")).map(|_| ()).unwrap_err();
+                assert!(e.contains("runs with ram_expansion run on the first card only"), "{keys}: {e}");
+            }
         }
+        // one card with RAM expansion: all but a star on one level
+        for body in [&hole[..], universe, &refined, &cases[1].0] {
+            assert!(gpu(body, "ram_expansion = true").unwrap().device.memory.ram_expansion);
+        }
+        let e = crate::run::runner::validate(&gpu(&star, "ram_expansion = true").unwrap()).unwrap_err().to_string();
+        assert!(e.contains("ram_expansion does not take stars on one level"), "{e}");
         let field = "[fluid.magnetic]\na_b = 1.0\n";
         let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
         let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
@@ -380,6 +393,10 @@ mod tests {
         }
         gh("gpus = 1").unwrap();
         sgb("gpus = 1").unwrap();
+        for (e, name) in [(gh("ram_expansion = true"), "generalized harmonic runs"), (sgb("ram_expansion = true"), "scalar–Gauss–Bonnet runs")] {
+            let e = e.unwrap_err();
+            assert!(e.contains("ram_expansion"), "{name}: {e}");
+        }
     }
 
     /// The boxes planned from the run file are those of the tree it builds, separate and overlapping.

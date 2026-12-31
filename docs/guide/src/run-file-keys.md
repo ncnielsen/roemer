@@ -330,8 +330,8 @@ Where the run is computed (not part of the checkpoint identity).
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `kind` | "cpu" or "gpu" | `"cpu"` |  | where the run is computed |
-| `ram_expansion` | true or false | `false` |  | stars on refinement trees: the work arrays pooled, and the coarse boxes in host memory when the tree does not fit the card. Only with `[device] kind` = `"gpu"` |
-| `memory_budget_gb` | a number > 0 | – | GB | the card's memory to plan the tree for, in place of its free memory less 1 GB. Only with `[device] ram_expansion` = `true` |
+| `ram_expansion` | true or false | `false` |  | what does not fit the card waits in main memory: the coarse boxes of a refinement tree, or a universe's box. Only with `[device] kind` = `"gpu"` |
+| `memory_budget_gb` | a number > 0 | – | GB | the card's memory to plan the run for, in place of its free memory less 1 GB. Only with `[device] ram_expansion` = `true` |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
 | `computers` | a list of strings | – |  | black holes, boson and Proca stars, light and other fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |

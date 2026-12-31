@@ -144,7 +144,7 @@ impl Start {
                 Running::Stars(fluid_stepper(t, &rf)?)
             }
             (Start::Stars(t), _) => Running::StarsInBlocks(Box::new(BlockedFluidTree::new(t, cards()?, Options::default())?)),
-            (Start::Universe(ev), Way::One) => Running::Universe(cosmo_stepper(ev, &Cards::default())?, ev.tau),
+            (Start::Universe(ev), Way::One) => Running::Universe(cosmo_stepper(ev, &Cards::default(), &Default::default())?, ev.tau),
             (Start::Universe(ev), _) => Running::UniverseInBlocks(Box::new(BlockedPeriodic::cosmology(ev, cards()?, Options::default())?), ev.tau),
         })
     }

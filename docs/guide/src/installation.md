@@ -57,8 +57,8 @@ You don't need a graphics card, but if you want to use one, here's what it takes
 - **Memory:**
   - with the whole grid on the card, 0.7 to 0.85 kB per grid point in vacuum with classical RK4, about half that with the
     low-storage integrator;
-  - with RAM expansion, about 770 bytes per point of *host* memory (pinned), with the GPU holding
-    only slabs.
+  - with [RAM expansion](gpu.md#ram-expansion) the boxes that do not fit the card wait in main memory: about 176 bytes per point in vacuum for each of them, and
+    352 for one with finer boxes inside, beside the run's own copy of the state.
 
 ## From source
 

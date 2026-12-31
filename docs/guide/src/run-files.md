@@ -91,7 +91,7 @@ divide_by_lapse = false  # true: κ₁/α in the place of κ₁ (below)
 
 [device]                 # where the run is computed; no part of what it is: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
-# ram_expansion = true   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
+# ram_expansion = true   # RAM expansion (gpu): what does not fit the card waits in main memory
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 # gpus = 2               # black holes, boson and Proca stars, light, cosmology, stars on refinement trees: the first two cards; "all"; or a list, [0, 1]; default 1
 # computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
@@ -527,10 +527,9 @@ when the boxes changed); stepping stays on the GPU and the results are computati
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the [regression tests](validation.md#the-regression-tests) on the card, which repeat saved runs and must give exactly the same numbers, include XCTS black holes; an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial
-data run on the card when their matter is vacuum, built in or a `PointMatter` ([Extensions](extensions.md)). For stars on refinement trees, RAM expansion (`ram_expansion = true`) shares
-more of the buffers between the boxes and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
-results; `memory_budget_gb` sets the card's memory to plan the tree for (see
-[GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
+data run on the card when their matter is vacuum, built in or a `PointMatter` ([Extensions](extensions.md)). With RAM expansion (`ram_expansion = true`) a run can be larger than the card: its coarse boxes, or the box of a universe, wait in main memory, with the same
+results; `memory_budget_gb` sets the card's memory to plan the run for (see
+[GPU and RAM expansion](gpu.md#ram-expansion)).
 
 **Pieces from extensions.** A program built with extensions reads more than the tables, kinds and
 observers listed here: an extension can register an `[initial_data] kind`, a table `[extension.NAME]` (for

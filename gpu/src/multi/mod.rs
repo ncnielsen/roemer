@@ -17,6 +17,7 @@
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
 //! - [`star`]: stars on one level or a refinement tree in blocks ([`BlockedFluidTree`]);
+//! - [`ram`]: runs on one card whose state waits in main memory (RAM expansion);
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
@@ -38,6 +39,7 @@ pub mod pair;
 pub mod parts;
 pub mod periodic;
 pub mod planner;
+pub mod ram;
 mod room;
 pub mod route;
 pub mod run;

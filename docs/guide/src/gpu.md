@@ -61,8 +61,69 @@ thread for each point of that band and none for the points inside. For a binary 
 With RAM expansion, one run on one graphics card can have a grid larger than the card's own memory: the computer's main
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
-One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
-In a run file it is there for [stars on refinement trees](#refinement-trees-larger-than-the-card); for other runs `roemer` refuses the key.
+In a run file one key asks for it:
+
+```toml
+[device]
+kind = "gpu"
+ram_expansion = true
+```
+
+These runs take the key, on one card:
+
+| Run | What waits in main memory |
+|---|---|
+| black holes and other vacuum, boson stars, Proca stars and light, on one grid or refined boxes | [the coarse boxes](#black-holes-boson-stars-and-light), as many as do not fit the card |
+| cosmology, and vacuum on a periodic grid | [the whole box](#cosmology-and-periodic-grids), if it does not fit the card |
+| stars of fluid on refined boxes | [the coarse boxes](#stars-on-refined-boxes), as many as do not fit the card |
+
+`roemer` refuses the key before the initial data for stars on one level, for a periodic grid with matter, for the generalized harmonic
+formulation and scalar–Gauss–Bonnet gravity, and together with several cards or a second computer.
+
+The results are computationally equivalent to those without it and to the processor's. The key is not part of a run's identity:
+a checkpoint resumes with or without it, on the card or on the processor.
+
+The card's budget is its free memory less 1 GB, or `memory_budget_gb`:
+
+```toml
+[device]
+kind = "gpu"
+ram_expansion = true
+memory_budget_gb = 16
+```
+
+`roemer check` tells what the run will do: which boxes stay on the card, how much of the card and of the main memory it takes, and how many bytes move
+in a step of the coarsest level. The run follows the same plan, writes it to its log at the start, and makes it again when boxes move or merge. For an adaptive grid
+`roemer check` knows only the boxes that the file gives, so the log of the run is the better source there.
+
+### Black holes, boson stars and light
+
+A box that waits in main memory goes through the card once per time step, in windows of x-planes. The four stages of the
+Runge–Kutta step follow each other through the box: when the planes up to number 40 have arrived, the first stage is computed up to plane 37,
+the second up to 34, and so on, because each stage needs three planes more than it computes. So every plane arrives once and leaves once per step,
+and no stage is computed twice. On NVIDIA cards three queues work at the
+same time: one brings the next window, one computes, one takes the finished planes back. On AMD cards the copies and the computing take turns.
+
+A finer level steps twice as often as the one above it. So the finest boxes stay on the card, then the next coarser ones, as long as
+the budget allows; the others wait in main memory. All boxes share the arrays for the stages, so a tree can need less of the card with the key even when no box leaves it.
+
+When boxes move, merge or are laid out anew, the state goes through the processor's copy of the tree. The main memory holds that copy, as in every run on a card, and
+beside it the waiting boxes, each with its state before the step if it has finer boxes inside.
+
+### Cosmology and periodic grids
+
+If the box fits the budget, the run is the one without the key, and `roemer check` says so. If not, the whole box waits in main memory and goes through the card in the same kind of
+windows. Its first 24 planes go twice, since the last planes need them as neighbours: at 512³ points 5 % more than the state itself.
+
+### What it costs
+
+The bus carries the state of each waiting box to the card and back once per step of that box: 176 bytes per point each way in vacuum, 208 for cosmology.
+From the measured speeds of the cards and of the bus, runs without a fluid should take 1.1 to 1.6 times as long as with everything on the card. This is an estimate: the time
+has not been measured on a card yet.
+
+### One uniform grid in the library
+
+`RamExpansionZ4cEvolver` evolves one grid with a low-storage integrator.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
@@ -76,18 +137,10 @@ million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3
 18.5 GB/s, and a step took about 2.7 times as long as without RAM expansion (n = 201, measured in December 2026 with version 0.1
 and not since).
 
-### Refinement trees larger than the card
+### Stars on refined boxes
 
-Stars on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) can use RAM expansion
-too. Add one key to `[device]`:
-
-```toml
-[device]
-kind = "gpu"
-ram_expansion = true
-```
-
-It does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
+For stars of fluid on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) whole boxes move, not windows.
+The key does two things. The first needs no host memory at all. The boxes of a tree step one after the other, so they share one
 set of Runge–Kutta work arrays, with the key or without it. But without the key every box also keeps the part of its
 parent's states before and after the parent's step that its ghost cells read, the sums of the fluxes at its faces and the cells' metric of its spacetime,
 for the whole run, although it needs them only while it, its parent and its children step. With the key these come from one pool
@@ -96,18 +149,15 @@ for example one around each star.
 
 The second is for a tree that doesn't fit even then. Some boxes move to the host. Which ones is easy to guess once
 you know that a finer level takes twice as many steps as the one above it. The finest level steps most often, so its
-boxes stay on the card, then the next coarser, and so on while the estimate fits the budget (the card's free memory
-less 1 GB); the coarse boxes, which step rarely, live in pinned host memory. Each time one of them is needed, it's
+boxes stay on the card, then the next coarser, and so on while the estimate fits the budget; the coarse boxes, which step rarely, live in pinned host memory. Each time one of them is needed, it's
 copied onto the card:
 
 - for its own step, with what it keeps of its parent for its boundary points and ghost cells, and with what its children keep of it, which this step writes;
 - for the restriction of each child into it, and the refluxing;
 - for its primitives at the end of its step.
 
-Afterwards only what changed is copied back. The plan is made again whenever boxes move or merge. The kernels are
-those used without it, in the same order; only where the values wait between uses has changed, so the results are
-computationally equivalent to those without it and the processor's. Checkpoints are the same files too: the key is not part of a
-run's identity, so you can resume a run with or without it.
+Afterwards only what changed is copied back. The kernels are
+those used without it, in the same order; only where the values wait between uses has changed.
 
 `roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube with
 room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
@@ -121,39 +171,29 @@ expansion 6.72 GB), nothing streamed (...); after the merger with RAM expansion:
 about 20.54 GB of a budget of 24.04 GB (without RAM expansion 20.54 GB), nothing streamed (...)
 ```
 
-Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
-run's log names the plan at the start and whenever it changes, and at the end what was streamed. To plan for a
-smaller card, to leave room for something else on it, or to test the streaming on a card that's big enough, set
-the budget for the tree yourself:
-
-```toml
-[device]
-kind = "gpu"
-ram_expansion = true
-memory_budget_gb = 16
-```
+Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides. The log also tells at the end what was
+streamed. Set the budget yourself to plan for a smaller card, to leave room for something else on it, or to test the streaming on a card that's big enough.
 
 What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
-often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
-operation counts in full). For the frontier run with a merged box of 137³ (stars that meet on a
+often. `roemer check` counts the bytes per coarse step. For the frontier run with a merged box of 137³ (stars that meet on a
 diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
 | 24 GB (an RTX 4090 alone) down to 14 GB | nothing | 0 | 0 |
-| 12 GB | levels 1–3 | 4.3 GB, 3.8 GB | 0.3 s, 0.7 s |
-| 11 GB | levels 1–7 | 210 GB, 184 GB | 16 s, 33 s |
-| 10 GB | levels 1–8 (every box) | 642 GB, 523 GB | 47 s, 97 s |
+| 12 GB | levels 1–3 | 3.3 GB, 2.9 GB | 0.2 s, 0.5 s |
+| 11 GB | levels 1–7 | 160 GB, 139 GB | 12 s, 25 s |
+| 10 GB | levels 1–8 (every box) | 424 GB, 312 GB | 29 s, 61 s |
 
 (Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
 the run's own seconds per coarse step: the second row costs a few per cent; streaming the finest level, which
-steps 128 times per coarse step, costs as much as the computing.
+steps 128 times per coarse step, costs as much as the computing. `roemer check` says so when a box of the finest level is not on the card: a step may then take more than
+twice as long as with it there.
 
-These are estimates, not yet measured on a card.
+The bytes are counted; the times are estimates, not yet measured on a card.
 
 If the budget is too small even for streaming every box (it needs room for the shared work arrays, the largest work
-arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
-(black holes) don't take the key yet.
+arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on.
 
 ## Several cards and two computers
 
