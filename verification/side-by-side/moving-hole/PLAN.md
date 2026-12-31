@@ -109,3 +109,13 @@ Every criterion for the runs is met at rest. **The check (c) of the start was mi
 - **The card** is a rented RTX 5080, with the repair of release 0.18.0 for these cards (branch `try/harmonic-start-card`).
 
 **Coarse grid at rest, 31 December, 02:39:** it ran to the end in 316 s and meets every criterion (mass off by 3.8·10⁻⁵, place by 1.1·10⁻⁵ M, constraint 6.3·10⁻⁵ then 7.2·10⁻⁵, metric 6.3·10⁻⁵ then 1.5·10⁻⁴). **The fine grid did not start:** it needs about 22.9 GB of card memory (fitted from three smaller grids), not the 12 GB of section 9, and the RTX 5080 has 16. It runs on our RTX 4090 instead. This is no result.
+
+## 3. The gate is passed by both codes, 31 December 2026, 05:23
+Roemer's fine grid at rest ran to 50.4M in 6041 s on the RTX 4090, with other work on the processor.
+
+| Roemer at rest | Mass off by | Place off by | Constraint, early then late | Metric off by, early then late |
+|---|---|---|---|---|
+| coarse | 3.8·10⁻⁵ | 1.1·10⁻⁵ M | 6.3·10⁻⁵, 7.2·10⁻⁵ | 6.3·10⁻⁵, 1.5·10⁻⁴ |
+| fine | 1.2·10⁻⁶ | 5.9·10⁻⁹ M | 2.7·10⁻⁶, 2.8·10⁻⁶ | 3.4·10⁻⁶, 8.1·10⁻⁶ |
+
+The late error of the metric falls 18 times between the grids and the constraint 25 times. Every criterion is met, so by section 9 the moving hole may run in both codes. SpECTRE's coarse run began at 05:26. Roemer's two runs wait for the tests of release 0.18.0 on the same card.
