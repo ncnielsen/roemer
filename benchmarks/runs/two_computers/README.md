@@ -1,6 +1,6 @@
 # Boson stars, Proca stars and a user's matter on two real computers
 
-What emulation cannot show: the cards' own compilers, an NVIDIA and an AMD card side by side, and a real cable. (Design and results in emulation: `plan_multi_gpu.md`, section 4v.) Nothing here has run yet.
+What emulation cannot show: the cards' own compilers, an NVIDIA and an AMD card side by side, and a real cable. (Design and results in emulation: `plan_multi_gpu.md`, section 4v.) The first try is told at the end.
 
 **Criterion, fixed before the runs:** for each of the three files no value of any series, table or field of the output differs between one card and two computers, whole and after a stop in the middle; and the log of the run on two computers shows blocks on both cards.
 
@@ -66,3 +66,13 @@ target/release/roemer cluster compare one two
 For the resumed run, stop the run on two computers with Ctrl-C after its first checkpoint (`[checkpoint] minutes = 0.05` in a copy of the file), start it again with the same command, and compare as above.
 
 The ordinary tests also run on a real card, two programs sharing it: `cargo test --release -p roemer-gpu --test golden_computers -- --test-threads=1 a_boson_star a_proca_star boxes_`.
+
+## First try, 31 December 2026: not decided
+
+Two rented computers in different places, an RTX 3080 Ti and an RTX 5080, joined by a tunnel over the internet (branch `try/stars2-card`, which adds the repair for RTX 50 cards from 0.18.0).
+
+- **Boson star:** both cards had blocks on every level. The run got to t = 1.25 of 6 in 499 s; one card alone takes 24 s for all of it. Then nothing came over the connection for 10 seconds, and the run ended as it should, with a saved state. Every row written by both runs is the same: 0 values differ.
+- **Proca star and the user's scalar field:** neither began, because the connection failed first.
+- **The repeat was not possible:** both rented computers had lost access to their cards ("Failed to initialize NVML"), a fault of the rented machines.
+
+The criterion asks for whole and resumed runs of all three, so it is open. A pair joined by a cable is needed.
