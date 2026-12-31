@@ -325,3 +325,33 @@ If T3 shrinks, its M_irr is placed beside R3's in time. Predictions: T3 shrinks 
 - One spacing. A conclusion that nothing in our CCZ4 is at fault needs the second (D121), or a run of ours with κ₃ = 0.5, which should then keep the hole as C1 does.
 
 **Next, by the coordination:** κ₃ as a setting of Roemer, written there from the papers with criteria first, tried on this hole with 0.5; C1 is its partner (fall 0.016 %; M_irr 0.88720, J 0.83919 at t = 98.3).
+
+## 15. E2 has ended, 31 December, 23:36: judged by sections 6 and 12, 1 January 2027
+To t = 399.36, all outputs finite. A power cut stopped it at t = 159.7; it went on from its saved state at t = 148, and the four outputs computed twice are the same in every digit. Files: `results/E2.txt`, `results/place_E2.txt`.
+
+**Before judging, at t = 0 against R2:** H_rms 4·10⁻⁶ % (5 % allowed), M_irr 2·10⁻⁴ % (0.05 %), J 7·10⁻⁴ % (0.1 %). Met.
+
+H_rms in 1.5 < r < 2.4, geometric means, 10⁻⁴:
+
+| t | 50–100 | 100–150 | 150–200 | 200–250 | 250–300 | 300–350 | 350–400 | g |
+|---|---|---|---|---|---|---|---|---|
+| Toolkit, 0.016 (E2) | 0.88 | 0.84 | 1.01 | 0.86 | 0.74 | 0.64 | 0.59 | **−0.37** |
+| Roemer, 0.016 (R2) | 0.44 | 0.48 | 0.54 | 0.54 | 0.78 | 1.12 | 1.62 | **1.10** |
+
+**Outcome: *ours*.** The Toolkit's g is below 0.22 on both grids (−0.04 and −0.37), Roemer's above 0.44 on both (0.69 and 1.10). The late rise belongs to Roemer's side, not to the problem or its start data.
+**Beside it.** Until t = 250 the Toolkit's H is the larger one, up to twice. Mass and spin at the end are alike: M_irr 0.88752 (Toolkit) and 0.88728 (Roemer), J 0.84008 and 0.84016 against 0.84.
+
+**Where and when they part** (ratio ours / Toolkit, as in section 11, fine grid):
+
+| t | r = 0.9–1.5 | 1.5–2.4 | 2.4–4 | 4–6 | 6–12 | 12–24 | 24–48 | 48–96 | 96–190 |
+|---|---|---|---|---|---|---|---|---|---|
+| 50–100 | 0.26 | 0.42 | 0.24 | 0.31 | 0.51 | 0.75 | 0.77 | 0.70 | 0.27 |
+| 150–200 | 0.49 | 0.59 | 0.36 | 0.55 | 1.00 | 1.19 | 1.02 | 1.33 | 2.38 |
+| 250–300 | 1.60 | 1.67 | 1.06 | 0.78 | 2.12 | 3.58 | 3.74 | 1.85 | 2.48 |
+| 350–400 | 3.71 | 3.92 | 2.65 | 3.92 | 5.48 | 5.84 | 5.10 | 3.95 | 3.89 |
+
+**What stands out on both grids:**
+- They part first outside, not at the hole: more than twice from t = 138 (fine) and 144 (coarse) between r = 6 and 24, from 160 and 181 beyond 96, and in the shell of the question only from 276 and 359.
+- In that shell it is strongest near the axis: 9.8 within 30° of it and 2.1 within 30° of the equator on the fine grid, 4.5 and 1.8 on the coarse one (t = 350–400).
+
+**Next:** section 11's differences between the programs are weighed against these two facts, and a run that separates them gets criteria first. No cause is named here.
