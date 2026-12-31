@@ -38,9 +38,10 @@ All notable changes are recorded here. The format follows
   - `spacetime::cosmology::fields::{parse, Fields}` are in `spacetime::cosmology::run::fields`, and those of `spacetime::sgb::fields` in `spacetime::sgb::run::fields`.
 
 ### Fixed
-- **RTX 50 cards (Blackwell): a star with a magnetic field had wrong fluxes of momentum and energy.** The versions 12.8, 12.9 and 13.0 of NVRTC compile one of our functions, `mh_faces`, wrongly for these cards. The function itself is
-  sound: compiled for the processor in five ways, with checks for undefined behaviour, it always gives the same values. These cards now get the program of an RTX 40 card, which their driver translates, and with it a magnetised star has the
-  processor's values again. Repeat any run of a magnetised star that an earlier version made on an RTX 50 card. Other cards get the same program as before.
+- **RTX 50 cards (Blackwell) computed some matter wrongly.** Stars with a magnetic field, with neutrinos or with the flux method HLLC got wrong values, and in 0.17.1 these stars are affected too. Black holes and waves without matter were not affected
+  in our tests, and neither was any older card. The versions 12.8, 12.9 and 13.0 of NVRTC, NVIDIA's run-time compiler, translate part of our code wrongly for these cards; the same code gives the right values on a processor and on every other card.
+  These cards now get the program of an RTX 40 card, which their driver translates, and 368 of 373 card tests pass on an RTX 5080. The other five are regression tests, and they differ there because their stored values were made with another version of
+  the system's mathematics library. *What to do:* repeat any run with matter that an earlier version made on an RTX 50 card. Other cards get the same program as before.
 - **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
   Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
 
