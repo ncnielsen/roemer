@@ -1,9 +1,10 @@
 # The generalized harmonic formulation and excision
 
-*For black holes at rest (see the
-[known limitations](known-limitations.md#excision-at-rest)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
+Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
 equations in the generalized harmonic (GH) formulation, with black holes excised instead of punctured. It is the
 form [scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) builds on (modified harmonic gauge).
+
+*It is for black holes at rest (see the [known limitations](known-limitations.md#excision-at-rest)).*
 
 ## Run files
 

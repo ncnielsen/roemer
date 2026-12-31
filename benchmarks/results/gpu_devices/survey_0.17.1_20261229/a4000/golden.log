@@ -1,0 +1,253 @@
+
+running 23 tests
+test a_branch_from_the_processor ... ok
+test a_collapse_from_the_processor ... 
+thread 'a_collapse_from_the_processor' (784) panicked at gpu/tests/golden_gpu.rs:62:5:
+assertion `left == right` failed: refined_collapse: the run continued on the GPU differs from the processor's
+  left: ("367044c07505e04bf5ad781e3002a73ba23cf1365fc9f21349e24445764a3d90", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+ right: ("65fed986460926e84cadadf66332f96a0b79d54fba99edd8483e29722b6fd3da", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test a_star_from_the_processor ... ok
+test adaptive ... adaptive on the GPU: completed in 10.0 s
+  attr result = completed to t = 1
+  series constraints: 3 rows x 3 columns; last row (first 6) 8.000000e-1 1.946100e-1 3.255284e-2
+  series track: 6 rows x 7 columns; last row (first 6) 1.000000e0 -2.949290e0 5.036310e-2 5.036310e-2 2.949290e0 5.036310e-2
+ok
+test bl_single ... bl_single on the GPU: completed in 10.9 s
+  attr psi4_vectors = orthonormal
+  attr result = completed to t = 0.4
+  series adm: 2 rows x 3 columns; last row (first 6) 4.000000e-1 1.589182e0 -1.990871e-18
+  series constraints: 3 rows x 3 columns; last row (first 6) 4.000000e-1 3.928076e-4 2.132168e-4
+  series horizon: 2 rows x 17 columns; last row (first 6) 4.000000e-1 9.993135e-1 5.228631e-1 3.285111e-3 -3.813369e-10 3.805538e-10
+  series psi4: 3 rows x 4 columns; last row (first 6) 4.000000e-1 4.247926e-7 4.794051e-5 3.708501e-10
+  series track: 5 rows x 4 columns; last row (first 6) 4.000000e-1 5.000000e-2 5.000000e-2 5.000000e-2
+  series waves: 3 rows x 21 columns; last row (first 6) 4.000000e-1 -9.294041e-19 -9.759044e-5 -9.756418e-5 -9.756418e-5 -2.173795e-6
+ok
+test branch_courant ... branch_courant on the GPU: completed in 101.1 s
+  attr branch_from = refined_tov_step3.ckpt
+  attr branch_observers_continued = 1, 2, 3
+  attr branch_step = 3 (of the original run, time step 0.3125)
+  attr branch_t0 = 0.9375
+  attr branch_time = 0.9375
+  attr fluid_interventions = floor 5824 cells (-1.710e-6), outflow 2.444e-9, regrid +0.000e0
+  attr result = completed to t = 1.55
+  attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.400160, R = 9.5856 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
+  attr tracers_4_tracers = 6 tracers placed by rest mass, 2.489801e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+  attr tracers_5_tracers = 4 tracers placed by rest mass, 3.734702e-1 each; Heun every 3 step(s), trilinear interpolation; unbo
+  series constraints: 1 rows x 3 columns; last row (first 6) 1.187500e0 9.304985e-4 5.453313e-5
+  series fields: 1 rows x 2 columns; last row (first 6) 9.375000e-1 2.000000e0
+  series fields_blocks: 2 rows x 10 columns; last row (first 6) 0.000000e0 2.000000e0 1.000000e0 -5.000000e0 -5.000000e0 -5.000000e0
+  series fluid: 3 rows x 5 columns; last row (first 6) 1.437500e0 1.259616e-3 1.259616e-3 1.493880e0 6.702221e-1
+  series fluid_interventions: 3 rows x 25 columns; last row (first 6) 1.437500e0 1.493880e0 -8.842985e-7 1.152311e-9 0.000000e0 0.000000e0
+  series tracers_4: 2 rows x 6 columns; last row (first 6) 1.437500e0 6.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_4_0001: 2 rows x 13 columns; last row (first 6) 1.437500e0 -3.896029e0 3.315851e0 1.732874e-1 4.465861e-4 4.751406e-2
+  series tracers_4_0002: 2 rows x 13 columns; last row (first 6) 1.437500e0 7.077248e-1 -4.539816e0 8.665208e-1 5.370431e-4 5.528400e-2
+  series tracers_4_0003: 2 rows x 13 columns; last row (first 6) 1.437500e0 4.489018e0 4.898536e-1 -1.126083e0 5.374088e-4 5.502665e-2
+  series tracers_4_0004: 2 rows x 13 columns; last row (first 6) 1.437500e0 -1.804173e0 -3.289699e0 -4.186061e-1 7.267882e-4 7.303710e-2
+  series tracers_4_0005: 2 rows x 13 columns; last row (first 6) 1.437500e0 2.693599e-1 -1.483660e0 -3.408858e-1 1.156977e-3 1.157076e-1
+  series tracers_4_0006: 2 rows x 13 columns; last row (first 6) 1.437500e0 2.116800e0 6.122885e-1 2.908051e0 7.560825e-4 7.593242e-2
+  series tracers_5: 0 rows x 6 columns; last row (first 6) 
+  series tracers_5_0001: 0 rows x 13 columns; last row (first 6) 
+  series tracers_5_0002: 0 rows x 13 columns; last row (first 6) 
+  series tracers_5_0003: 0 rows x 13 columns; last row (first 6) 
+  series tracers_5_0004: 0 rows x 13 columns; last row (first 6) 
+  file branch_courant_fields/000000.h5 (237920 bytes)
+  file branch_courant_fields.xmf (2542 bytes)
+ok
+test bssn ... bssn on the GPU: completed in 22.1 s
+  attr result = completed to t = 0.6
+  series constraints: 4 rows x 3 columns; last row (first 6) 6.000000e-1 1.076748e-1 1.562474e-2
+  series track: 4 rows x 7 columns; last row (first 6) 6.000000e-1 -1.949804e0 5.532818e-2 5.010323e-2 1.949801e0 4.489300e-2
+ok
+test chains_common ... chains_common on the GPU: completed in 11.6 s
+  attr result = completed to t = 0.4
+  series horizon_2: 3 rows x 17 columns; last row (first 6) 4.000000e-1 1.073595e0 2.888451e-1 6.626497e-1 -4.610484e-4 4.321047e-10
+  series horizon_3: 3 rows x 17 columns; last row (first 6) 4.000000e-1 7.974247e-1 2.808340e-1 5.446009e-1 -4.739791e-6 -1.443126e-3
+  series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 -2.999131e-1 5.000000e-2 5.000000e-2 2.999131e-1 5.000000e-2
+
+thread 'chains_common' (907) panicked at gpu/tests/golden_gpu.rs:42:5:
+assertion `left == right` failed: chains_common: the GPU run's output differs from the processor's
+  left: "fe2f9458f4b9898cc418429997e67d4d2d1f2f9f5e1335320897ec2552f2f3e9"
+ right: "3ccd27928872c72a00358315f59d3d3314242283e713b106128e5b05d9c15069"
+FAILED
+test cosmology ... cosmology on the GPU: completed in 17.5 s
+  attr result = completed to t = 0.26
+  series constraints: 3 rows x 3 columns; last row (first 6) 2.600000e-1 4.719505e-3 1.474080e-3
+  series fields: 3 rows x 2 columns; last row (first 6) 2.600000e-1 1.000000e0
+  series fields_blocks: 3 rows x 10 columns; last row (first 6) 2.000000e0 1.000000e0 1.000000e0 0.000000e0 0.000000e0 3.141593e0
+  series flrw: 7 rows x 8 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 1.299966e0 1.044911e0 1.300000e0
+  series gw_spectrum: 3 rows x 11 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 4.113858e-11 2.188393e-10 3.303831e-10
+  series gw_spectrum_at: 3 rows x 11 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 7.359074e-11 3.675947e-10 4.736999e-10
+  series gw_spectrum_k: 1 rows x 8 columns; last row (first 6) 1.000000e0 2.000000e0 3.000000e0 4.000000e0 5.000000e0 6.000000e0
+  file cosmology_fields/000000.h5 (6192 bytes)
+  file cosmology_fields/000001.h5 (6192 bytes)
+  file cosmology_fields/000002.h5 (6192 bytes)
+  file cosmology_fields.xmf (3355 bytes)
+
+thread 'cosmology' (917) panicked at gpu/tests/golden_gpu.rs:42:5:
+assertion `left == right` failed: cosmology: the GPU run's output differs from the processor's
+  left: "ce44cfa52a88c3941d3c630836aaaf72532c49b363f146426a4160c3e226b9cb"
+ right: "bca9ca5be6c298e1fc2e5e30ecc6f9a0409d32f1cc5b569f0367c1ca9d0cd596"
+FAILED
+test every_gpu_case_has_a_test ... ok
+test failure_snapshot ... failure_snapshot on the GPU: error: t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-3.750, -1.750, -0.750): D = 2.7706e-4, tau = 2.9420e-5 (densitized; sqrt(gamma) = 2.5949), lapse 0.7064 in 33.8 s
+  attr failure_snapshot = failure_failure_snapshot_t0.000.h5
+  attr fluid_interventions = outflow -4.419e-27, regrid +0.000e0
+  attr result = failed at t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-3.750, -1.7
+  attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.447594, R = 5.8381 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
+  attr tracers_tracers = 6 tracers placed by rest mass, 2.581559e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+  series fluid: 1 rows x 5 columns; last row (first 6) 0.000000e0 7.099646e-3 7.099646e-3 1.548936e0 2.732209e-1
+  series fluid_interventions: 1 rows x 25 columns; last row (first 6) 0.000000e0 1.548936e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series horizon: 1 rows x 5 columns; last row (first 6) 0.000000e0 NaN NaN NaN NaN
+  series tracers: 1 rows x 6 columns; last row (first 6) 0.000000e0 6.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_0001: 1 rows x 13 columns; last row (first 6) 0.000000e0 -2.058345e0 2.326224e0 6.935471e-2 6.790959e-4 7.216052e-2
+  series tracers_0002: 1 rows x 13 columns; last row (first 6) 0.000000e0 -7.167192e-1 -8.159052e-1 -6.532439e-1 3.810046e-3 3.870622e-1
+  series tracers_0003: 1 rows x 13 columns; last row (first 6) 0.000000e0 -2.044051e-1 -3.038918e-1 -4.505087e-1 6.304340e-3 6.425954e-1
+  series tracers_0004: 1 rows x 13 columns; last row (first 6) 0.000000e0 5.672517e-2 -1.312409e-1 -3.350890e-1 6.825033e-3 6.878912e-1
+  series tracers_0005: 1 rows x 13 columns; last row (first 6) 0.000000e0 7.157279e-1 -1.868401e-1 1.227030e0 3.320345e-3 3.347911e-1
+  series tracers_0006: 1 rows x 13 columns; last row (first 6) 0.000000e0 1.693384e0 -5.100793e-1 -6.736936e-1 2.229258e-3 2.283705e-1
+  file failure_failure_snapshot_t0.000.h5 (2395660 bytes)
+  file failure_failure_snapshot_t0.000.xmf (16788 bytes)
+ok
+test fx_vacuum ... fx_vacuum on the GPU: completed in 10.4 s
+  attr result = completed to t = 0.8
+  series constraints: 3 rows x 3 columns; last row (first 6) 8.000000e-1 5.034495e0 2.336285e-1
+  series horizon: 5 rows x 17 columns; last row (first 6) 8.000000e-1 NaN NaN NaN NaN NaN
+  series track: 5 rows x 7 columns; last row (first 6) 8.000000e-1 -2.350012e0 4.983223e-2 4.983223e-2 2.350012e0 4.983223e-2
+ok
+test keep_last_refined_star ... ok
+test keep_last_star ... ok
+test keep_last_vacuum ... ok
+test refined_collapse ... refined_collapse on the GPU: completed in 62.4 s
+  attr excision_radius = 1.4725294508378688
+  attr fluid_excision = fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 1.161; there also where 
+  attr fluid_interventions = excised 904 cells (-1.421e0), tau_nonpositive 24 cells (-1.174e-4), reset_below 368 cells (-2.808e-4
+  attr horizon_centres = 0.0 0.0 0.0; 8.654588423731272e-10 -2.6135580332098218e-9 -3.2035420760963577e-9; 0.0 0.0 0.0
+  attr result = completed to t = 22
+  attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.447594, R = 5.8381 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
+  attr tracers_tracers = 6 tracers placed by rest mass, 2.595758e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+  series fluid: 23 rows x 5 columns; last row (first 6) 2.200000e1 1.000000e-10 1.108143e-3 1.362462e-1 3.599970e-2
+  series fluid_interventions: 23 rows x 25 columns; last row (first 6) 2.200000e1 1.362462e-1 -1.219821e-2 -2.716693e-9 0.000000e0 0.000000e0
+  series horizon: 23 rows x 5 columns; last row (first 6) 2.200000e1 1.626766e0 1.472529e0 3.982678e-2 2.301063e-2
+  series tracers: 23 rows x 6 columns; last row (first 6) 2.200000e1 1.000000e0 0.000000e0 5.000000e0 0.000000e0 0.000000e0
+  series tracers_0001: 23 rows x 13 columns; last row (first 6) 2.200000e1 1.915277e-1 -5.331007e-1 -8.027448e-1 4.023299e-4 1.622527e-1
+  series tracers_0002: 23 rows x 13 columns; last row (first 6) 2.200000e1 -3.193558e-1 1.179023e-1 1.494968e-1 7.856243e-3 8.388738e-1
+  series tracers_0003: 23 rows x 13 columns; last row (first 6) 2.200000e1 -1.192980e-1 1.177436e-1 -1.652625e-1 9.679499e-3 9.052987e-1
+  series tracers_0004: 23 rows x 13 columns; last row (first 6) 2.200000e1 9.457369e-3 -4.281829e-1 3.261188e-1 5.126684e-3 6.760073e-1
+  series tracers_0005: 23 rows x 13 columns; last row (first 6) 2.200000e1 1.206628e-1 -2.936230e-2 3.561162e-2 9.679499e-3 9.052987e-1
+  series tracers_0006: 23 rows x 13 columns; last row (first 6) 2.200000e1 3.165842e-1 8.149286e-2 -2.137437e-1 7.736485e-3 8.343333e-1
+
+thread 'refined_collapse' (1103) panicked at gpu/tests/golden_gpu.rs:42:5:
+assertion `left == right` failed: refined_collapse: the GPU run's output differs from the processor's
+  left: "367044c07505e04bf5ad781e3002a73ba23cf1365fc9f21349e24445764a3d90"
+ right: "65fed986460926e84cadadf66332f96a0b79d54fba99edd8483e29722b6fd3da"
+FAILED
+test refined_stars ... refined_stars on the GPU: completed in 19.5 s
+  attr fluid_interventions = reset_below 928 cells (-2.686e-4), floor 188020 cells (-2.877e-6), outflow 1.300e-8, regrid +0.000e0
+  attr result = completed to t = 1
+  attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.400160, R = 9.5856 (areal) at [-10.0, 0.0, 0.0] moving with [0.
+  attr tracers_tracers = 10 tracers placed by rest mass, 3.407318e-1 each; Heun every 1 step(s), trilinear interpolation; unb
+  series constraints: 3 rows x 3 columns; last row (first 6) 1.000000e0 7.075794e-3 9.286039e-4
+  series fluid: 3 rows x 5 columns; last row (first 6) 1.000000e0 1.000000e-10 1.269383e-3 3.407056e0 7.373676e-1
+  series fluid_interventions: 3 rows x 25 columns; last row (first 6) 1.000000e0 3.407056e0 -1.402714e-4 9.781391e-11 0.000000e0 0.000000e0
+  series tracers: 3 rows x 6 columns; last row (first 6) 1.000000e0 1.000000e1 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_0001: 3 rows x 13 columns; last row (first 6) 1.000000e0 -1.211609e1 -4.297013e0 1.138576e0 4.758016e-4 4.931325e-2
+  series tracers_0002: 3 rows x 13 columns; last row (first 6) 1.000000e0 -7.432845e0 -5.816056e-1 -4.305871e0 4.667330e-4 4.799702e-2
+  series tracers_0003: 3 rows x 13 columns; last row (first 6) 1.000000e0 6.590514e0 -4.657184e0 9.891928e-2 3.373966e-4 3.481993e-2
+  series tracers_0004: 3 rows x 13 columns; last row (first 6) 1.000000e0 1.111276e1 3.687060e0 6.328143e0 7.938383e-5 1.117979e-2
+  series tracers_0005: 3 rows x 13 columns; last row (first 6) 1.000000e0 -1.278362e1 8.630535e-1 -3.772700e0 5.203728e-4 5.387979e-2
+  series tracers_0006: 3 rows x 13 columns; last row (first 6) 1.000000e0 -1.030595e1 5.397544e-1 -1.735212e-1 1.255083e-3 1.254082e-1
+  series tracers_0007: 3 rows x 13 columns; last row (first 6) 1.000000e0 -7.629647e0 -2.594454e0 -2.095486e0 6.546600e-4 6.596313e-2
+  series tracers_0008: 3 rows x 13 columns; last row (first 6) 1.000000e0 7.694346e0 -3.689138e0 -3.194894e0 4.083473e-4 4.091733e-2
+  series tracers_0009: 3 rows x 13 columns; last row (first 6) 1.000000e0 9.808941e0 1.583124e0 -6.173282e-1 1.123063e-3 1.126126e-1
+  series tracers_0010: 3 rows x 13 columns; last row (first 6) 1.000000e0 1.234051e1 -1.015415e-1 -1.795977e0 9.052404e-4 9.068185e-2
+  series track: 3 rows x 7 columns; last row (first 6) 1.000000e0 -9.947523e0 4.934740e-2 -2.426563e-19 9.947523e0 -4.934740e-2
+ok
+test refined_tov ... refined_tov on the GPU: completed in 27.5 s
+  attr fluid_interventions = floor 14560 cells (-5.848e-6), outflow 1.082e-6, regrid +0.000e0
+  attr result = completed to t = 1.5
+  attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.400160, R = 9.5856 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
+  attr tracers_4_tracers = 6 tracers placed by rest mass, 2.489809e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+  attr tracers_5_tracers = 4 tracers placed by rest mass, 3.734714e-1 each; Heun every 3 step(s), trilinear interpolation; unbo
+  series constraints: 4 rows x 3 columns; last row (first 6) 1.562500e0 9.767483e-4 7.868977e-5
+  series fields: 3 rows x 2 columns; last row (first 6) 1.562500e0 2.000000e0
+  series fields_blocks: 6 rows x 10 columns; last row (first 6) 2.000000e0 2.000000e0 1.000000e0 -5.000000e0 -5.000000e0 -5.000000e0
+  series fluid: 6 rows x 5 columns; last row (first 6) 1.562500e0 1.259344e-3 1.259344e-3 1.493879e0 6.702829e-1
+  series fluid_interventions: 6 rows x 25 columns; last row (first 6) 1.562500e0 1.493879e0 -1.134911e-6 1.390547e-9 0.000000e0 0.000000e0
+  series tracers_4: 6 rows x 6 columns; last row (first 6) 1.562500e0 6.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_4_0001: 6 rows x 13 columns; last row (first 6) 1.562500e0 -3.896202e0 3.316153e0 1.731795e-1 4.464741e-4 4.751593e-2
+  series tracers_4_0002: 6 rows x 13 columns; last row (first 6) 1.562500e0 7.072498e-1 -4.539868e0 2.117579e0 4.642188e-4 4.835720e-2
+  series tracers_4_0003: 6 rows x 13 columns; last row (first 6) 1.562500e0 4.489032e0 4.893970e-1 -1.125879e0 5.373101e-4 5.503968e-2
+  series tracers_4_0004: 6 rows x 13 columns; last row (first 6) 1.562500e0 -1.804252e0 -3.290513e0 2.056878e-1 7.296495e-4 7.332108e-2
+  series tracers_4_0005: 6 rows x 13 columns; last row (first 6) 1.562500e0 2.690198e-1 -1.483774e0 -3.405155e-1 1.156869e-3 1.156926e-1
+  series tracers_4_0006: 6 rows x 13 columns; last row (first 6) 1.562500e0 2.116875e0 6.121664e-1 2.908215e0 7.559773e-4 7.592393e-2
+  series tracers_5: 2 rows x 6 columns; last row (first 6) 9.375000e-1 4.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_5_0001: 2 rows x 13 columns; last row (first 6) 9.375000e-1 -1.395848e0 -6.683431e0 1.423383e0 1.380500e-4 1.714953e-2
+  series tracers_5_0002: 2 rows x 13 columns; last row (first 6) 9.375000e-1 3.208400e0 4.210332e0 -2.883305e0 2.871489e-4 3.070371e-2
+  series tracers_5_0003: 2 rows x 13 columns; last row (first 6) 9.375000e-1 -1.505572e0 2.745202e0 -1.188217e0 8.213075e-4 8.238752e-2
+  series tracers_5_0004: 2 rows x 13 columns; last row (first 6) 9.375000e-1 1.320995e0 1.086048e0 2.059596e-1 1.128075e-3 1.129639e-1
+  file refined_tov_fields/000000.h5 (237920 bytes)
+  file refined_tov_fields/000001.h5 (237920 bytes)
+  file refined_tov_fields/000002.h5 (237920 bytes)
+  file refined_tov_fields.xmf (7154 bytes)
+ok
+test spectral ... spectral on the GPU: completed in 9.4 s
+  attr result = completed to t = 0.4
+  series constraints: 3 rows x 3 columns; last row (first 6) 4.000000e-1 1.304539e0 5.277854e-2
+  series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.049992e0 5.117546e-2 5.002858e-2 -9.498459e-1 4.876961e-2
+ok
+test tov_collapse ... tov_collapse on the GPU: completed in 26.8 s
+  attr fluid_excision = fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 0.783; there also where 
+  attr result = completed to t = 16
+  attr star = TOV K = 100, Gamma = 2, rho_c = 0.007993: M = 1.447594, R = 5.8381 (areal), coupled to Z4c
+  series fluid: 17 rows x 5 columns; last row (first 6) 1.600000e1 1.000000e-10 2.987950e-4 2.351405e-2 3.804244e-2
+  series horizon: 9 rows x 5 columns; last row (first 6) 1.600000e1 1.600810e0 1.477089e0 1.393159e-2 6.116385e-3
+
+thread 'tov_collapse' (1172) panicked at gpu/tests/golden_gpu.rs:42:5:
+assertion `left == right` failed: tov_collapse: the GPU run's output differs from the processor's
+  left: "7c809988572d78e3f54abeb5651610193617247aafc36ba513830828d4536647"
+ right: "9a2ee36faaa3b1384c72356cbe8bcc39827bf11d4f1a4e77b25508076bae6713"
+FAILED
+test tov_tracers_fields ... tov_tracers_fields on the GPU: completed in 16.3 s
+  attr result = completed to t = 1
+  attr star = TOV K = 100, Gamma = 2, rho_c = 0.00128: M = 1.400160, R = 9.5856 (areal), coupled to Z4c
+  attr tracers_tracers = 8 tracers placed by rest mass, 1.881328e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+  series adm: 3 rows x 3 columns; last row (first 6) 1.000000e0 1.488551e0 -1.334134e-16
+  series constraints: 3 rows x 3 columns; last row (first 6) 1.000000e0 9.972909e-5 1.600821e-4
+  series fields: 3 rows x 2 columns; last row (first 6) 1.000000e0 1.000000e0
+  series fields_blocks: 3 rows x 10 columns; last row (first 6) 2.000000e0 1.000000e0 1.000000e0 -1.000000e1 -1.000000e1 -1.000000e1
+  series fluid: 5 rows x 5 columns; last row (first 6) 1.000000e0 1.277850e-3 1.277850e-3 1.505434e0 6.698655e-1
+  series horizon: 3 rows x 5 columns; last row (first 6) 1.000000e0 NaN NaN NaN NaN
+  series tracers: 5 rows x 6 columns; last row (first 6) 1.000000e0 8.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+  series tracers_0001: 5 rows x 13 columns; last row (first 6) 1.000000e0 -3.616750e0 -1.847592e0 -2.361340e0 5.332840e-4 5.510458e-2
+  series tracers_0002: 5 rows x 13 columns; last row (first 6) 1.000000e0 -2.933495e0 4.868223e0 1.193538e0 3.257258e-4 3.366657e-2
+  series tracers_0003: 5 rows x 13 columns; last row (first 6) 1.000000e0 -9.088288e-1 -4.107838e0 5.989949e-1 6.251198e-4 6.318141e-2
+  series tracers_0004: 5 rows x 13 columns; last row (first 6) 1.000000e0 -3.865575e-1 -4.762506e0 8.298388e-1 5.025188e-4 5.170902e-2
+  series tracers_0005: 5 rows x 13 columns; last row (first 6) 1.000000e0 -6.854558e-2 5.126333e0 -1.045961e0 4.331551e-4 4.413589e-2
+  series tracers_0006: 5 rows x 13 columns; last row (first 6) 1.000000e0 8.867862e-1 4.479880e0 -8.474045e-1 5.470280e-4 5.648976e-2
+  series tracers_0007: 5 rows x 13 columns; last row (first 6) 1.000000e0 3.239875e0 -4.789707e0 -6.916217e-1 3.216190e-4 3.392459e-2
+  series tracers_0008: 5 rows x 13 columns; last row (first 6) 1.000000e0 3.889890e0 2.221555e0 2.109439e0 4.849825e-4 4.960215e-2
+  file tov_tracers_fields_fields/000000.h5 (520712 bytes)
+  file tov_tracers_fields_fields/000001.h5 (520712 bytes)
+  file tov_tracers_fields_fields/000002.h5 (520712 bytes)
+  file tov_tracers_fields_fields.xmf (5310 bytes)
+ok
+test vacuum_from_the_processor ... ok
+test xcts_bh ... xcts_bh on the GPU: completed in 15.4 s
+  attr result = completed to t = 0.4
+  series constraints: 3 rows x 3 columns; last row (first 6) 4.000000e-1 1.282947e0 8.693802e-2
+  series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.051069e0 4.739729e-2 5.087530e-2 -9.490639e-1 5.330246e-2
+ok
+
+failures:
+
+failures:
+    a_collapse_from_the_processor
+    chains_common
+    cosmology
+    refined_collapse
+    tov_collapse
+
+test result: FAILED. 18 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 826.78s
+
