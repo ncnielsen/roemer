@@ -59,6 +59,27 @@ system's `g++` (see [Checking kernels without a card](gpu.md#checking-kernels-wi
 cargo test --release -p roemer-gpu --features emulate
 ```
 
+The tests of [stars on refined grids](fluids.md#refined-stars-on-the-gpu) (`fluid_tree` tests of the GPU crate) compare every value with the processor:
+
+| Test | What it covers |
+|---|---|
+| GF6 | a static star on three levels, coupled to Z4c and with the spacetime fixed |
+| GF7 | a boosted star whose finest box follows it and moves |
+| GF8 | a blob crossing a box edge, with and without refluxing (the conserved totals too) |
+| GF9 | the excision acting on two levels |
+| GF10 | the refined collapse, past the horizon's formation (a long test) |
+| GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
+| GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
+| GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
+| GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
+| GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
+| GF18–GF20, GR24 | the magnetic field: see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
+| GR34–GR36 | RAM expansion (see [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, without RAM expansion and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
+
+On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
+reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
+card, `cargo test --release -p roemer-gpu --features emulate -- schemes_match` runs both.
+
 <a id="the-golden-runs"></a>
 
 ## The regression tests

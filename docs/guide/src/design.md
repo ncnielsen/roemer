@@ -93,6 +93,44 @@ The test `cargo test -p roemer-core --test layers` reads the sources and fails o
 
 `solver/tests/layers/exceptions.txt` lists the uses of an upper layer that are known. The list may only shrink: when a line's use is gone, the test asks for the line to be deleted. Tests may use every layer.
 
+### Built-in pieces with build functions: boson and Proca stars
+
+The pieces of run files are entries of [the registry](extensions.md#pieces-of-run-files-the-registry). Its built-in entries are of two sorts. Most pieces (`flat`, `punctures`, `tov`, …, and the observers
+`constraints` to `tracers`) are read by the parser and made by the systems themselves; their entries list keys and
+documentation only. The fundamental fields are built-in entries *with* build functions, written exactly as
+an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
+`InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
+(`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
+`noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
+their matter lives in the core crates, whose kernels for graphics cards are built in, and because every program, the Python module and `roemer cluster` should read these files without a
+list of extensions. Their code is in `solver/src/run/registry/builtin.rs` (`fields`).
+
+FUKA's binary-neutron-star data (`kind = "fuka"`) are the one built-in entry with a build function that is
+not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation of state, which the parser copies
+from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
+boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
+LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file is hashed into the checkpoint's
+`[inputs]` as LORENE's is. An extension [cannot register fluid initial data](extensions.md#what-an-extension-cannot-do).
+
+### A built-in table with state: `[neutrinos]`
+
+The neutrino physics (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is a table on the registry too:
+`[neutrinos]` is a built-in `SectionEntry` with a build function
+and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/hydro/neutrinos/piece.rs`), and the run loop, the runner
+and the run-file reader contain no neutrino code. Its `Physics`:
+
+| Hook | `[neutrinos]` |
+|---|---|
+| `check` | refuses the table without a tabulated equation of state |
+| `memory_doubles_per_point` | the optical depths (leakage) or the radiation (M1) |
+| `setup_fluid` | switches the scheme on in the fluid tree after the initial data (the leakage's first sweeps); its note becomes the output's attribute `neutrinos` |
+| `save_fluid`, `restore_fluid` | the checkpoint sections `leakage.tau`, or `m1.rad`, `m1.chi`, `m1.boundary` and `m1.counters` |
+| `note_fluid` | M1's counters `m1_fallbacks`, `m1_failures` in the output's attributes |
+| `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
+
+The operator-split sources act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
+why the entries are built in: they use the hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`), and a source that acts inside a step of the fluid cannot come from an extension.
+
 ## Engineering rules
 
 These are the rules the code is held to. They explain a lot of the choices you'll see in it:

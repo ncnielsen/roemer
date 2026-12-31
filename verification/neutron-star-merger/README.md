@@ -66,7 +66,7 @@ remnant is still to come.
 |---|---|
 | `runs/` | `bns_g2_45km_n64.toml` (coarse, finest spacing 0.375 = 554 m), `bns_g2_45km_n96.toml` (medium, 0.25 = 369 m), `bns_g2_45km_n128.toml` (fine, 0.1875 = 277 m) |
 | `data/` | the values `lorene-export` writes for each run file (not in the repository: about 2 GB each; made as below) |
-| `results/` | the comparison of the inspiral and the merger with the papers (`README.md`, figures, numbers); the runs' HDF5 files are kept outside the repository (D22) |
+| `results/` | the comparison of the inspiral and the merger with the papers (`README.md`, figures, numbers); what was measured of the atmosphere, the resets and the young black hole ([`atmosphere_and_resets.md`](results/atmosphere_and_resets.md)); the runs' HDF5 files are kept outside the repository (D22) |
 | `tools/` | the analysis and figure scripts for `results/` |
 
 ## The grids
@@ -123,7 +123,7 @@ processor's ratio holds on the card, so read it as an estimate, to be replaced b
 (10⁻¹³ to 10⁻¹⁸ of it), with the primitive recovery's fallbacks set apart from the floor at the densities the
 earlier 10⁻¹⁰ setting gave them (`[fluid.atmosphere] reset_below = 1e-6`, `cold_below = 1e-4`) and the recovery's
 lowest pressure lowered to the atmosphere's own (`pressure_floor = 1e-22`); the guide's fluids chapter, "Atmosphere",
-explains why lower floors stopped the runs before and what each key does. Before (15 Dec, at 10⁻¹⁰) the atmosphere
+explains what each key does, and [the record of the atmosphere and the resets](results/atmosphere_and_resets.md) why lower floors stopped the runs before. Before (15 Dec, at 10⁻¹⁰) the atmosphere
 held 0.95 of rest mass on the coarse grid (0.86 medium), nearly a third of the stars' 3.25 and nearly all of it far
 out; now it holds about 10⁻⁶. Measured on the coarse file (processor, 6 threads, t_end = 12, with η = 0.2: see the
 gauge note below), at 10⁻¹⁰ and at 10⁻¹⁶:
