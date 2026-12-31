@@ -89,3 +89,14 @@ Reported, not judged: the fall of the constraint; whether only the coarse grid f
 
 *What it rests on.* SpECTRE: 2.5 and 8.8 s per M were measured for five shells at rest on 12 threads. Seven shells give a factor 1.4; the moving grid, horizon searches, control and the shorter steps of a smaller inner shell are a *guessed* factor 5 to 15. Roemer: 9.4 million point updates a second were measured on the RTX 4090; the runs need 1.5 and 24 thousand million. The upper end is for the horizon search at every step, a guess. The first run of each code replaces these figures.
 *Prediction:* SpECTRE stands and Roemer fails 40 %; both stand 30 %; no answer 25 % (the hole at rest in Roemer 15 %, a setting of SpECTRE's control 10 %); the rest 5 %.
+
+## 1. The hole at rest in SpECTRE, 31 December 2026, and a check of ours that could not be passed
+Both grids ran to 50M. The coarse one took 625 s and the fine one 1128 s, on 8 threads or fewer. The coarse one stopped with a memory error in its first second fourteen times before it started.
+
+| Grid | Mass off by | Place off by | Gauge constraint, late | Metric off by, late |
+|---|---|---|---|---|
+| coarse | 1.3·10⁻⁶ | 2.2·10⁻⁶ M | 5.1·10⁻⁶ | 1.4·10⁻⁵ |
+| fine | 6.0·10⁻⁸ | 1.3·10⁻⁷ M | 5.5·10⁻⁸ | 7.2·10⁻⁸ |
+
+Every criterion for the runs is met at rest. **The check (c) of the start was missed as it is written.** It asks that the gauge constraint at t = 0 falls fourfold between the grids, but it is 1.1·10⁻¹⁶ on both: the start has it at rounding, where nothing can fall. The check guards against a wrong start, and this start is right.
+**Changed after this was seen:** (c) also counts as met when both constraints are at most 10⁻¹², the limit it already sets for the metric. No criterion for the runs is changed. SpECTRE's moving hole does not begin before Roemer's hole at rest is judged.

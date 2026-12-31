@@ -130,7 +130,7 @@ def main(folder, gate=False):
             good[s] = speed_stands(looks, s, judged)
             if code == "spectre":
                 a, b = c["begin"], f["begin"]
-                right = max(a["metric"], b["metric"]) <= START and b["constraint"] <= a["constraint"] / FALL
+                right = max(a["metric"], b["metric"]) <= START and (b["constraint"] <= a["constraint"] / FALL or max(a["constraint"], b["constraint"]) <= START)   # rounding cannot fall (PLAN.md, the last section)
                 started = started and right
                 print(f"spectre {s:4} at t = 0: error of the metric {max(a['metric'], b['metric']):.1e}, constraint {a['constraint']:.1e} and {b['constraint']:.1e} ({'met' if right else 'MISSED: the start is not right'})")
             if not stands(c, judged) and stands(f, judged):
