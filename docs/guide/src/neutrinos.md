@@ -7,7 +7,7 @@ sources in the fluid's equations, and a **two-moment (M1) transport**, which evo
 (their energy, momentum and number density) and lets them be absorbed again elsewhere; it takes its opacities and
 emission rates from the leakage's layer. The M1 part is described [below](#the-m1-transport).
 
-Leakage and M1 need a tabulated equation of state ([Tabulated nuclear equations of state](fluids.md#tabulated-nuclear-equations-of-state)),
+Leakage and M1 need a tabulated equation of state ([Tabulated nuclear equations of state](neutron-star-matter.md#tabulated-nuclear-equations-of-state)),
 with stars of `kind = "tov"` or `"stars"` built from the table, or binaries imported from FUKA (`kind = "fuka"`,
 [FUKA](fuka.md)) whose evolution EOS is the table (the cells start, as the TOV stars' do, in the
 table's cold β-equilibrium at its `cold_temperature_mev`, which must be FUKA's T_beta; the radiation as `initial`

@@ -1,6 +1,6 @@
 # Magnetic fields: ideal GRMHD
 
-The cell-centred fluid of [refined runs](fluids.md#stars-on-refined-grids) can carry a magnetic field:
+The cell-centred fluid of [refined runs](neutron-star-collapse.md#stars-on-refined-grids) can carry a magnetic field:
 ideal general-relativistic magnetohydrodynamics (GRMHD), with the field kept divergence-free to round-off on every
 box of the refinement tree. It is turned on in the run file with the table `[fluid.magnetic]`.
 
@@ -107,7 +107,7 @@ Without a card: `cargo test --release -p roemer-gpu --features emulate -- magnet
 The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
 those are checked as well.
 
-Several cards share a magnetised star as they share any other (`[device] gpus`; see [Fluids](fluids.md#refined-stars-on-the-gpu), "Several cards"), also on
+Several cards share a magnetised star as they share any other (`[device] gpus`; see [Refined stars on the GPU](neutron-star-collapse.md#refined-stars-on-the-gpu), "Several cards"), also on
 one level. The cards exchange A and Φ̃ in every stage; each computes B from them, so ∇·B stays zero to round-off across the cuts.
 
 ## Why these methods
@@ -178,7 +178,7 @@ transverse components are reconstructed from the cells. The electric field at an
 two axes) is IllinoisGRMHD's eq. 33: the velocities reconstructed across the a-faces and then along them to the
 edge (four states), B̃^b from the b-faces reconstructed along a, B̃^a from the a-faces along b, and the speeds of the
 two neighbouring faces on each side. The metric at an edge is the mean of its two points, also with `[fluid] coupling = "fourth_order"`,
-which changes the metric of the cells and the faces ([Neutron stars and matter](fluids.md)).
+which changes the metric of the cells and the faces ([Stars on refined grids](neutron-star-collapse.md#coupling)).
 
 ## Primitive recovery
 
@@ -186,7 +186,7 @@ Palenzuela et al. 2015 (appendix A) reduce the inversion to one unknown, x = hW,
 q = τ/D, r = S²/D², s = B²/D, t = B·S/D^{3/2}: for each x the Lorentz factor, density and specific energy follow in
 closed form, and f(x) = x − (1 + ε + P(ρ, ε)/ρ) W is bracketed by 1 + q − s and 2 + 2q − s (their eq. A8) and solved
 by Brent's method. The equation of state enters only through P(ρ, ε) (`Eos::pressure_y`). With a tabulated
-equation of state ([Neutron stars](fluids.md#tabulated-nuclear-equations-of-state)) it is P(ρ, ε, Y_e): Y_e = DY_e/D
+equation of state ([Neutron stars](neutron-star-matter.md#tabulated-nuclear-equations-of-state)) it is P(ρ, ε, Y_e): Y_e = DY_e/D
 is read before the solve and held fixed, as Palenzuela et al. do, and for each trial x the table's temperature is
 found from ε̂ by its exact inversion, then p(ρ̂, T, Y_e), the same step as the hydrodynamic table recovery; the
 cell's temperature is then T(ρ, ε, Y_e) from the root's ε (from ε, not p: p need not rise with T in a table). The
@@ -195,7 +195,7 @@ through the fluxes, speeds and sources as the hydrodynamic ones do, and D Y_e is
 the upwind face value of Y_e, refluxed on refined grids like D. A cell
 without field takes the hydrodynamic recovery, so a run with B = 0 is computationally equivalent (identical to the last bit) to the hydrodynamic run. The
 atmosphere, its threshold, the cap of |S| below τ + D and the fallbacks of the hydrodynamic recovery
-([Atmosphere](fluids.md#atmosphere)) are kept; a cell reset to the atmosphere keeps its field. The cold fallback is
+([Atmosphere](neutron-star-matter.md#atmosphere)) are kept; a cell reset to the atmosphere keeps its field. The cold fallback is
 IllinoisGRMHD's (Etienne et al. 2015, sec. 3.4: "we set the pressure to P_cold, which guarantees a successful
 inversion"): the energy equation is dropped and x = h_cold(ρ̂)Ŵ is solved from D, S and B alone.
 
