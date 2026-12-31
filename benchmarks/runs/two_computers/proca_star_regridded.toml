@@ -1,0 +1,34 @@
+# A Proca star that moves; its box changes at t = 0.8. For README.md here.
+format = 4
+defaults = "0.16"
+system = "proca"
+[grid]
+spacing = 0.8
+points = 21
+levels = 2
+[grid.adaptive]
+every_steps = 2
+criterion = "lapse_gradient"
+threshold = 0.06
+[initial_data]
+kind = "proca_star"
+dr = 0.002
+[[initial_data.star]]
+central_potential = 0.1
+position = [-1.0, 0.0, 0.0]
+velocity = [0.7, 0.0, 0.0]
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "noether"
+every = 0.4
+[[observe]]
+kind = "constraints"
+every = 0.4
+[device]
+kind = "gpu"
+block_points = 11          # every box in blocks, so that both computers get some

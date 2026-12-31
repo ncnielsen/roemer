@@ -13,9 +13,9 @@ const SOLITONIC: Potential = Potential::Solitonic { sigma0: 0.2 };
 const CLEANING: MaxwellCleaning = MaxwellCleaning::new(1.0);
 
 /// A model with its data on a tree.
-struct Kind {
-    name: &'static str,
-    matter: Arc<dyn Matter>,
+pub(in crate::multi) struct Kind {
+    pub name: &'static str,
+    pub matter: Arc<dyn Matter>,
     fill: Box<dyn Fn(&mut RefinedTree)>,
 }
 
@@ -44,7 +44,7 @@ fn boson(name: &'static str, potential: Potential, amplitude: f64) -> Kind {
     Kind { name, matter: Arc::new(ComplexScalarField::new(potential)), fill: Box::new(move |t| data.fill_tree(t)) }
 }
 
-fn proca() -> Kind {
+pub(in crate::multi) fn proca() -> Kind {
     let star = Arc::new(proca_star::ProcaStar::solve(0.03, proca_star::SolveOptions { dr: 2e-3, ..Default::default() }).unwrap());
     let placed = proca_star::PlacedStar { star, position: [4.9, -0.3, 0.2], velocity: [0.25, 0.1, -0.05], phase: 0.7 };
     let data = proca_star::ProcaStarData::new(vec![placed]).unwrap();
@@ -56,17 +56,17 @@ fn proca() -> Kind {
     Kind { name: "a Proca star", matter: Arc::new(ProcaField::new(1.0, 1.0)), fill: Box::new(fill) }
 }
 
-fn cleaning() -> Kind {
+pub(in crate::multi) fn cleaning() -> Kind {
     Kind { name: "Maxwell with cleaning", matter: Arc::new(CLEANING), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
 }
 
-fn users() -> Kind {
+pub(in crate::multi) fn users() -> Kind {
     Kind { name: "a user's scalar field", matter: Arc::new(Scalar { m: 0.5 }), fill: Box::new(|t| ripple(t, 0, 1e-2)) }
 }
 
 /// The boson star with a copy of its field written as a user would. The star's data ask for the built-in field: they are made on a tree of the same
 /// boxes that has it.
-fn copied() -> Kind {
+pub(in crate::multi) fn copied() -> Kind {
     let star = solitonic();
     let fill = move |t: &mut RefinedTree| {
         let same = |g: &Z4cGrid| Z4cGrid::new_with_matter(g.n(), g.h(), Z4cBoundary::Sommerfeld, star.matter.clone());
@@ -79,7 +79,7 @@ fn copied() -> Kind {
     Kind { name: "a boson star with a user's field", matter: Arc::new(Solitonic { sigma0: 0.2 }), fill: Box::new(fill) }
 }
 
-fn solitonic() -> Kind {
+pub(in crate::multi) fn solitonic() -> Kind {
     boson("a boson star (solitonic)", SOLITONIC, 0.147)
 }
 
@@ -118,9 +118,14 @@ impl Kind {
         GpuRefinedTree::new(t).unwrap()
     }
 
-    /// On k cards, if the machine has them; planned with the saved numbers, so that all get a part whatever else this machine does.
+    /// On k cards, if the machine has them, the last ones perhaps on the second computer; planned with the saved numbers, so that all get a part whatever else this machine does.
     fn blocks(&self, t: &RefinedTree, k: usize, options: Options) -> Option<BlockedTree> {
-        Some(BlockedTree::on(t, open(k)?, options, Some(saved(k)), None).unwrap())
+        let (cards, link) = open_on_both(k)?;
+        let two = link.is_some();
+        let b = BlockedTree::on(t, cards, options, Some(saved(k)), link).unwrap();
+        // (the chosen cuts may leave a small tree on one card)
+        assert!(!two || options.block_points.is_none() || b.levels.iter().flat_map(|l| &l.plan.spots).any(|s| !b.cards.has(s.card)), "no block on the other computer");
+        Some(b)
     }
 
     fn fields(&self) -> usize {
@@ -248,7 +253,7 @@ fn matter_in_blocks_matches_one_card_whole_matrix() {
 }
 
 /// GM11 (V2-b): the boxes move on the cards and merge, with a field in them.
-fn moves_with(kind: Kind, k: usize) {
+pub(in crate::multi) fn moves_with(kind: Kind, k: usize) {
     if !gpu_available() {
         println!("GM11 skipped: no GPU device");
         return;
@@ -393,18 +398,24 @@ fn unknown_matter_is_refused_by_name() {
     refused(tree(Arc::new(Maxwell), Arc::new(SixDecayingFields)), &["level 1", "six-decaying-fields", Maxwell.name()]);
 }
 
-/// V2-h: on two computers a field whose parameters the other one does not know is refused on both, before a card is given work.
+/// Matter with functions of its own is refused by name on both computers, before a card is given work.
 #[test]
-fn two_computers_refuse_a_field_with_parameters() {
-    for kind in [cleaning(), users()] {
-        let Some(cards) = open(1) else { return };
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let socket = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
-        let other = std::thread::spawn(move || pair::assist(listener.accept().unwrap().0, open(1).unwrap(), Patience::default()));
-        let here = BlockedTree::on_two_computers(&kind.small(4.8), cards, Options::default(), socket, Patience::default()).map(|_| ());
-        for e in [here, other.join().unwrap()] {
-            let e = e.expect_err("refused");
-            assert!(e.contains("this run's matter needs one computer"), "{}: {e}", kind.name);
-        }
+fn two_computers_refuse_matter_that_only_a_processor_runs() {
+    let Some(cards) = open(1) else { return };
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let socket = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let other = std::thread::spawn(move || pair::assist(listener.accept().unwrap().0, open(1).unwrap(), Patience::default()));
+    let grid = Z4cGrid::new_with_matter(17, 0.4, Z4cBoundary::Sommerfeld, Arc::new(SixDecayingFields));
+    let tree = RefinedTree::new(vec![vec![(grid, [0.0; 3])]]).unwrap();
+    let here = BlockedTree::on_two_computers(&tree, cards, Options::default(), socket, Patience::default()).map(|_| ());
+    for e in [here, other.join().unwrap()] {
+        let e = e.expect_err("refused");
+        assert!(e.contains("six-decaying-fields") && e.contains("run on the processor only"), "{e}");
     }
+}
+
+/// For two computers (`pair::tests`): a tree that goes on in other blocks after its first step, on `k` cards and then on `then`.
+pub(in crate::multi) fn a_tree_on_both(kind: &Kind, k: usize, then: usize) {
+    let after = expected(kind, Kind::narrow, 2);
+    matter_matches(kind, Kind::narrow, &after, (k, about(8, 2)), (then, about(12, 0)), "blocks of about 8, scattered, then of about 12, in order");
 }

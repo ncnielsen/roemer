@@ -316,11 +316,16 @@ impl BlockedTree {
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind
     /// `link` (numbered after these).
     pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        let (nf, z4c) = kernels_of(r)?;
+        let (nf, z4c) = kernels_of(r).inspect_err(|e| {
+            if let Some(l) = &link {
+                l.say_failed(e);
+            }
+        })?;
+        let matter = r.levels[0][0].grid.matter().and_then(|m| Some(pair::Field { name: m.name().into(), written: m.written()? }));
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, &pair::Evolves::Boxes { z4c: &z4c, newrad, equations: options.equations.unwrap_or_default() })).transpose()?.unwrap_or_default();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, &pair::Evolves::Boxes { matter: matter.as_ref(), newrad, equations: options.equations.unwrap_or_default() })).transpose()?.unwrap_or_default();
         names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
         let machine = measure::machine(&cards, &names, nf, &options.equations.unwrap_or_default(), given, link.as_ref())?;
         let mut me = Self::empty(cards, names, nf, newrad, options, Some(machine), link)?;

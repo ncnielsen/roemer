@@ -334,7 +334,7 @@ Where the run is computed (not part of the checkpoint identity).
 | `memory_budget_gb` | a number > 0 | – | GB | the card's memory to plan the tree for, in place of its free memory less 1 GB. Only with `[device] ram_expansion` = `true` |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, boson and Proca stars, light and other fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 
@@ -786,7 +786,7 @@ Where the run is computed. It takes one card: `gpus` can only be 1, and the keys
 | `kind` | "cpu" or "gpu" | `"cpu"` |  | where the run is computed |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, boson and Proca stars, light and other fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 
@@ -927,7 +927,7 @@ Where the run is computed. It takes one card: `gpus` can only be 1, and the keys
 | `kind` | "cpu" or "gpu" | `"cpu"` |  | where the run is computed |
 | `gpus` | a whole number, "all" or a list of whole numbers | `1` |  | how many cards, "all" of them, or a list of their numbers. Only with `[device] kind` = `"gpu"` |
 | `block_points` | a whole number ≥ 8 | chosen for the cards |  | about how many points per side a block of a box has on several cards. Only with `[device] kind` = `"gpu"` |
-| `computers` | a list of strings | – |  | black holes, Maxwell fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
+| `computers` | a list of strings | – |  | black holes, boson and Proca stars, light and other fields, stars on refinement trees and cosmological runs: another computer whose cards take part, as ["192.168.1.2:4040"], where `roemer assist` listens. Only with `[device] kind` = `"gpu"` |
 | `machine` | a table | – |  | numbers of the cards and connections given in place of measured ones. Only with `[device] kind` = `"gpu"` |
 | `machine_file` | a file's path | – |  | ... or a file with those tables. Only with `[device] kind` = `"gpu"`; without `[device] machine` |
 

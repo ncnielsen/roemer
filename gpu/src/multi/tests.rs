@@ -850,4 +850,4 @@ fn memory_and_moves(took: impl Fn(f64)) {
     }
 }
 
-mod matter;
+pub(super) mod matter;

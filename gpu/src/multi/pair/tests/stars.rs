@@ -83,14 +83,14 @@ fn different_programs_of_a_run_are_refused() {
     if no_cards() {
         return;
     }
-    let (ft, z4c) = (cases::one_star_problem(), default_z4c_source());
-    let runs = [Evolves::Stars { problem: &ft, table: None }, Evolves::Boxes { z4c: &z4c, newrad: false, equations: Equations::default() }];
+    let ft = cases::one_star_problem();
+    let runs = [Evolves::Stars { problem: &ft, table: None }, Evolves::Boxes { matter: None, newrad: false, equations: Equations::default() }];
     for run in &runs {
         let here = assistant("127.0.0.1");
         let to = here.address().unwrap();
         let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));
         let link = greeted(TcpStream::connect(to).unwrap(), &super::cases::open(1).unwrap()[0]).unwrap();
-        let e = invite_as(&link, &[], Z4C_FIELDS, run, |w, nf, e, s| kernels_of(w, nf, e, s).map(|h| h ^ 1)).map(|_| ()).unwrap_err();
+        let e = invite_as(&link, &[], Z4C_FIELDS, run, |w, m, nf, e, s| kernels_of(w, m, nf, e, s).map(|h| h ^ 1)).map(|_| ()).unwrap_err();
         assert!(e.contains("would compile different kernels"), "{e}");
         assert!(second.join().unwrap().unwrap_err().contains("would compile different kernels"));
     }
@@ -102,7 +102,7 @@ fn the_programs_of_a_run_follow_its_options() {
     let (e, problem) = (Equations::default(), cases::one_star_problem());
     let other = Equations::new(&e.params.with_formulation(Formulation::Ccz4), e.eps_ko);
     for (which, nf, stars) in [(0, Z4C_FIELDS, None), (PERIODIC, COSMO_FIELDS, None), (STARS, Z4C_FIELDS, Some(&problem))] {
-        assert_ne!(kernels_of(which, nf, &e, stars).unwrap(), kernels_of(which, nf, &other, stars).unwrap());
+        assert_ne!(kernels_of(which, None, nf, &e, stars).unwrap(), kernels_of(which, None, nf, &other, stars).unwrap());
     }
     for (source, name, fields) in sources() {
         let [nvidia, amd] = crate::stages::programs_of_both(&source, name, &e.params, e.eps_ko, fields[1]);

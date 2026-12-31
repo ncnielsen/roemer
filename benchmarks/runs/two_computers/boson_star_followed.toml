@@ -1,0 +1,41 @@
+# A boson star that moves, its finest boxes with it. For README.md here.
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
+[grid]
+spacing = 0.5
+points = 65
+levels = 3
+[grid.chains]
+first_level = 3
+points = 33
+common_points = 65
+[complex_scalar]
+potential = "solitonic"
+sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [-2.0, 0.0, 0.0]
+velocity = [0.6, 0.0, 0.0]
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 6.0
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "noether"
+every = 1.0
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "fields"
+every = 3.0
+fields = ["alpha", "phi_re"]
+plane = "xy"
+[device]
+kind = "gpu"
+block_points = 17          # every box in blocks, so that both computers get some

@@ -80,7 +80,10 @@ All boxes of a refinement tree have one model with the same parameters. A box wi
 
 On a card there is nothing more to do: `GpuZ4c::for_grid`, `GpuRefinedTree::new` and the evolvers of `roemer_gpu` take the grid or the tree as it is.
 For a model with more than 10 fields (measured with 22, on 65³ and 129³ points) the first step takes about 13 s on an RTX 4090 and 29 s on an RX 9070 XT, as the kernels are compiled then, and every later step takes 9 to 14 % longer on the RTX 4090, and 12 to 13 % less time on the RX 9070 XT, than with functions written by hand for the card.
-Of matter in the form of a model, a run on two computers evolves Maxwell's field and the radiation of a cosmological run only.
+
+A run on several cards or on [two computers](gpu.md#several-cards-and-two-computers) takes the model too. The second computer does not need your program: `roemer assist` of the same version is enough. The first
+one sends it the model's name and the list of its operations with every parameter. Both make the text of the kernels from that list and compare it before the first step; if the two texts differ, or if the second cannot
+read the list, both stop with a message that names the model. From a program of your own the call is `BlockedTree::on_two_computers`. Two computers with such a model, and with boson and Proca stars, are tested in emulation only.
 
 ## Functions of your own: the `Matter` trait
 
