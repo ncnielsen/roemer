@@ -3,7 +3,7 @@
 *On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
 exporter-only library and against FUKA 2.4.5. The frontier reproduction's coarse
 run (`verification/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
-its five criteria (see the [known limitations](validation.md#known-limitations-of-release-010)).*
+its five criteria (see the [known limitations](known-limitations.md#magnetised-merger)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
@@ -43,57 +43,7 @@ The three steps:
 3. `roemer run run.toml` reads them, converts them, and sets up the Z4c variables and the fluid, exactly as for
    LORENE's data (boxes that follow the stars, the tracking and the mass checks are the same code).
 
-## The origin
-
-FUKA solves in its own (Kadath's) frame, with the two stars on the x axis; `com` and `comy` in `ID.info` place the
-binary's centre of mass at Kadath's (−com, comy). The exporter takes points in evolution coordinates and shifts them
-into Kadath's frame:
-
-| FUKA | evolution point (x, y, z) is Kadath's | evolution origin | star at Kadath's (x_s, 0, 0) is at |
-| --- | --- | --- | --- |
-| 3.0 | (x − com, y + comy, z) | the centre of mass | (x_s + com, −comy, 0) |
-| 2.4.5 | (x − com, y − comy, z) | Kadath's (−com, −comy) | (x_s + com, comy, 0) |
-
-FUKA 3.0 puts every binary exporter's origin at the centre of mass; its release notes ("Exporter origin") call the
-sign of 2.4.5's y shift wrong. The software takes the exporter's origin as its own: the run's points are evolution
-points, and `fuka-export` writes the stars' centres (in the values file and from `--centres`) by the same rule, so
-the points, the values and the run file's `[[initial_data.star_centre]]` agree with either version. FUKA's `comy` is
-non-zero after its eccentricity reduction (the `ECC_RED` stage), so the same model's stars lie 2 comy apart in y
-between a 3.0 and a 2.4.5 export: take the centres from the `fuka-export` that wrote the values. The values file
-states FUKA's version; the import checks that the stars' centres in its header lie on Kadath's x axis under that
-version's rule, and names the version and the origin when it describes the data set (`roemer check`). Values files
-of the first exporter (format `NRFVAL01`, without the version) are read as 2.4.5's.
-
-## The equation of state
-
-FUKA names its equation of state but doesn't send it along. The run file gives the evolution's, and the import
-checks that FUKA's data agree with it. The choices, matching FUKA's `eostype`:
-
-| FUKA's `eostype` | the run file |
-| --- | --- |
-| `Cold_PWPoly` (a piecewise polytrope) | `[fluid.eos] kind = "piecewise"` with `name` (a built-in fit) or `k0`, `gammas`, `densities`; and `gamma_th` |
-| `Cold_PWPoly` with one piece | `[fluid.eos] kind = "gamma_law"` with `gamma` |
-| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature_mev` = FUKA's `T_beta` |
-
-FUKA's `Cold_Table` (a cold, one-dimensional table in LORENE's format, e.g. `togashi.lorene`) has no counterpart
-here. Use the 3D table it was cut from instead, through GRHayL; FUKA's `eos/README.md` reports "excellent agreement"
-between `dd2.lorene` and `dd2.stellarcollapse` data.
-
-When the run starts (and in `roemer check`), the import compares the data with the evolution's equation of state
-at every point above 10⁻³ of the largest density: the pressure, ε, and Y_e where FUKA states it. It refuses a
-relative difference of the pressure above `eos_tolerance` (default 10⁻²), and (with a table) a cold slice that
-isn't at FUKA's `T_beta`. It reports the differences in the run's log and attributes, with a warning where ε or Y_e
-differs by more than `eos_tolerance` (absolute). The fluid then starts on the
-evolution's own cold pressure at FUKA's density: a piecewise polytrope's cold part (a Γ-law keeps FUKA's pressure);
-with a table, its cold, β-equilibrated slice, so each cell starts with Y_e of the β-equilibrium and T from that
-pressure (T_cold), as the TOV stars of a table do. Starting from FUKA's pressure instead would put the stars
-slightly off the evolution's equilibrium by the interpolation differences between FUKA and the software.
-
-In the run file `kind = "fuka"` is a piece of the extension registry (see [Extensions](extensions.md)): a built-in
-entry whose build function reads the keys and gives the stars' centres as the positions that chains of boxes are
-laid out about. The evolution's equation of state from `[fluid]` is kept with the data's keys, so it is part of the
-checkpoint's identity; the values file is too, with its size and SHA-256, so a run doesn't resume after the data
-set changed at the same path.
+<a id="a-single-black-hole"></a>FUKA also makes single black holes; how a run starts from one is in [Black holes and mesh refinement](black-holes.md#a-single-black-hole-from-fuka).
 
 ## Building FUKA
 
@@ -146,9 +96,6 @@ A normal 3.0 library works too. With FUKA 2.4.5 (<https://bitbucket.org/fukaws/f
 version from FUKA's headers and writes it into the values.
 
 `fuka-export` links FUKA (GPL); the software itself stays independent of it.
-
-**A single black hole** (FUKA 3.0's `codes/FUKA/BH`, files `BH_TOTAL_BC.*`): `fuka-export` recognises it and writes the lapse, the shift, the metric and the curvature at the points outside the excision sphere, and for each point
-inside it a flag and no value. The format is described in `tools/fuka-export/single_hole.cpp`; `check_single_hole.py` beside it checks an export against Einstein's equations. The section on [a single black hole](#a-single-black-hole) shows how a run starts from it.
 
 ## A run file
 
@@ -211,79 +158,57 @@ The log reports FUKA's baryon masses and the binary's ADM mass (`fuka-export` co
 the surface integral of ∂_rψ at infinity) next to those on your grid, and FUKA's isolated ADM masses (their sum is
 FUKA's "total mass" M_inf).
 
-## A single black hole
+## The equation of state
 
-`kind = "fuka_hole"` starts a run from one black hole of FUKA 3 (`BH_TOTAL_BC`): conformally flat, maximally sliced, spinning
-about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the processor and the GPU. It is tested with
-values made from known solutions, on the processor and on an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card: for 98 times
-the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
-([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). In runs four times as long the errors of the constraints rise again, on two grids; the reason is not known. Spacings near 0.006 are not tested.
-Read the horizon on a `level` whose box reaches at least [twice the horizon's radius](black-holes.md#apparent-horizons): the search starts from a sphere larger than the horizon and finds nothing if that does not fit. The horizon of this hole may reach a radius
-of about 0.8 (0.8 of its mass), so the file below reads it on level 7. The boxes of levels 8 and 9 do not reach twice as far, and `roemer check` warns if the horizon is read there.
+FUKA names its equation of state but doesn't send it along. The run file gives the evolution's, and the import
+checks that FUKA's data agree with it. The choices, matching FUKA's `eostype`:
 
-```toml
-format = 4
-defaults = "0.17"
-system = "vacuum"
-[grid]
-spacing = 6.144
-points = 65
-levels = 9                 # finest spacing 0.024; its box reaches to 0.768
-[initial_data]
-kind = "fuka_hole"
-file = "hole.values"       # what fuka-export writes
-horizon_radius = 0.541624  # the radius of FUKA's excision sphere (a wrong one is refused, and the right one named)
-mass = 1.0                 # optional: refuse a file with another Christodoulou mass ...
-dimensionless_spin = 0.84  # ... or another dimensionless spin (both to 1 part in 10⁴)
-# filling_order = 6        # see below
-[gauge]
-initial = "from_data"      # the default: FUKA's lapse and shift; "one" or "pre_collapsed": that lapse, zero shift
-eta = 1.0
-[evolution]
-t_end = 100.0
-courant = 0.25
-[evolution.damping]
-kappa1 = 0.02
-[[observe]]
-kind = "horizon"
-every = 1.0
-r0 = 0.45                  # the search starts at 1.3 times this
-level = 7                  # spacing 0.096; its box reaches to 3.072
-```
+| FUKA's `eostype` | the run file |
+| --- | --- |
+| `Cold_PWPoly` (a piecewise polytrope) | `[fluid.eos] kind = "piecewise"` with `name` (a built-in fit) or `k0`, `gammas`, `densities`; and `gamma_th` |
+| `Cold_PWPoly` with one piece | `[fluid.eos] kind = "gamma_law"` with `gamma` |
+| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature_mev` = FUKA's `T_beta` |
 
-```sh
-roemer fuka-points hole.toml                                                  # writes hole.points
-fuka-export -j 4 BH_TOTAL_BC.1.0.84.s0.r13.info hole.points hole.values       # its .dat beside it
-roemer check hole.toml                                                        # describes the hole and the filling
-roemer run hole.toml
-```
+FUKA's `Cold_Table` (a cold, one-dimensional table in LORENE's format, e.g. `togashi.lorene`) has no counterpart
+here. Use the 3D table it was cut from instead, through GRHayL; FUKA's `eos/README.md` reports "excellent agreement"
+between `dd2.lorene` and `dd2.stellarcollapse` data.
 
-One unit of length is one of FUKA's. FUKA solves outside a sphere, the apparent horizon, and has no data inside. Roemer cuts nothing out of its grid, so it
-fills the inside.
+When the run starts (and in `roemer check`), the import compares the data with the evolution's equation of state
+at every point above 10⁻³ of the largest density: the pressure, ε, and Y_e where FUKA states it. It refuses a
+relative difference of the pressure above `eos_tolerance` (default 10⁻²), and (with a table) a cold slice that
+isn't at FUKA's `T_beta`. It reports the differences in the run's log and attributes, with a warning where ε or Y_e
+differs by more than `eos_tolerance` (absolute). The fluid then starts on the
+evolution's own cold pressure at FUKA's density: a piecewise polytrope's cold part (a Γ-law keeps FUKA's pressure);
+with a table, its cold, β-equilibrated slice, so each cell starts with Y_e of the β-equilibrium and T from that
+pressure (T_cold), as the TOV stars of a table do. Starting from FUKA's pressure instead would put the stars
+slightly off the evolution's equilibrium by the interpolation differences between FUKA and the software.
 
-**The filling.** What is inside a horizon cannot reach the outside, so a smooth filling serves in place of the true inside
-([Brown et al. 2007](https://arxiv.org/abs/0707.3101), [Brown et al. 2009](https://arxiv.org/abs/0809.3533)). But FUKA's data end at the horizon itself,
-and the finite differences of points outside reach in by up to four cells, so there the filling must go on as the solution
-would. `fuka-points` therefore adds 8192 points on 16 spheres between 1.001 and 1.8 horizon radii. On these ln α, β^i, ln χ, K and Ã_ij are expanded in spherical harmonics (to l = 14)
-and fitted in r_h/r (degree 8). Inside, every coefficient continues as its Taylor polynomial in r² about the horizon. The filling is
-a polynomial in x, y and z: regular at the centre, with a positive lapse and χ, and the same for every grid. The values
-outside are the file's, unchanged.
+In the run file `kind = "fuka"` is a piece of the extension registry (see [Extensions](extensions.md)): a built-in
+entry whose build function reads the keys and gives the stars' centres as the positions that chains of boxes are
+laid out about. The evolution's equation of state from `[fluid]` is kept with the data's keys, so it is part of the
+checkpoint's identity; the values file is too, with its size and SHA-256, so a run doesn't resume after the data
+set changed at the same path.
 
-At the horizon the value and the first `filling_order` radial derivatives are the solution's, as far as the data give them. The
-error a distance d inside falls as d^(N+1) for order N, and what it does to second derivatives next to the horizon as h^(N−1): with the default N = 6
-at fifth order, one above the scheme's. On a hole whose inside is known, the filling changes the constraints next to the horizon by less than the scheme's own error there (2.3 · 10⁻⁵ of 4.9 · 10⁻⁵ at a
-spacing of 0.04, 7 · 10⁻⁷ of 3.4 · 10⁻⁶ at 0.02); with N = 3 by far more. `roemer check` says how far the fit is from the data just outside.
+## The origin
 
-**What may differ outside.** The horizon holds back what travels at the speed of light. The lapse of the 1+log slicing travels faster, so two
-fillings that differ deep inside can give a slightly different *slicing* outside, and that difference does not vanish with the spacing. On a synthetic hole evolved to t = 1 with orders 3 and 6 the lapse just outside differed by 4 · 10⁻⁴ at a spacing of 0.12 and at 0.06 alike, while
-the constraints farther than the stencils' reach from the horizon differed by 5 · 10⁻⁴ and 3 · 10⁻⁵. So compare what does not depend on the
-coordinates: the horizon's mass and spin, waves, and the constraints a few cells outside the horizon as it is then (its coordinate radius changes in the first M). To see the filling's effect, run twice, with two values of `filling_order`.
+FUKA solves in its own (Kadath's) frame, with the two stars on the x axis; `com` and `comy` in `ID.info` place the
+binary's centre of mass at Kadath's (−com, comy). The exporter takes points in evolution coordinates and shifts them
+into Kadath's frame:
 
-**What is refused:** values of a binary (and those of a hole with `kind = "fuka"`), another format or FUKA before 3; points of another grid or another `horizon_radius`;
-a hole that is not at the origin, whose excision surface is not a sphere or whose metric is not conformally flat; a mass or spin other than the run file's; data that the fit misses by
-more than 10⁻³, or whose filling leaves a sensible range; adaptive boxes, a periodic grid, and a finest box that does not hold the horizon with 4 cells to spare; and a resume after the values file changed.
+| FUKA | evolution point (x, y, z) is Kadath's | evolution origin | star at Kadath's (x_s, 0, 0) is at |
+| --- | --- | --- | --- |
+| 3.0 | (x − com, y + comy, z) | the centre of mass | (x_s + com, −comy, 0) |
+| 2.4.5 | (x − com, y − comy, z) | Kadath's (−com, −comy) | (x_s + com, comy, 0) |
 
-The spheres and every box's points are evaluated once, and the values take 160 bytes a point on disk and, while the run starts, in memory.
+FUKA 3.0 puts every binary exporter's origin at the centre of mass; its release notes ("Exporter origin") call the
+sign of 2.4.5's y shift wrong. The software takes the exporter's origin as its own: the run's points are evolution
+points, and `fuka-export` writes the stars' centres (in the values file and from `--centres`) by the same rule, so
+the points, the values and the run file's `[[initial_data.star_centre]]` agree with either version. FUKA's `comy` is
+non-zero after its eccentricity reduction (the `ECC_RED` stage), so the same model's stars lie 2 comy apart in y
+between a 3.0 and a 2.4.5 export: take the centres from the `fuka-export` that wrote the values. The values file
+states FUKA's version; the import checks that the stars' centres in its header lie on Kadath's x axis under that
+version's rule, and names the version and the origin when it describes the data set (`roemer check`). Values files
+of the first exporter (format `NRFVAL01`, without the version) are read as 2.4.5's.
 
 ## Units and conventions
 
@@ -317,7 +242,5 @@ larger constraints than LORENE's benchmark.
 
 ## What is not there yet
 
-- The data set of Wen et al. 2026 (model 0000) and its APRLDP table (SROEOS with the Timmes electrons): we make
-  both (the frontier reproduction's `data_recipe`).
 - FUKA's `Cold_Table` (one-dimensional tables in LORENE's format) and the hybrid `grhayl_eos_hybrid`.
 - Black-hole–neutron-star and binary-black-hole data from FUKA.

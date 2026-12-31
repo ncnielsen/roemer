@@ -118,8 +118,7 @@ from its last checkpoint when started again.
 - `omega0`, `dt`, `l_max`, `modes`: the fixed-frequency cut-off, the sample spacing and the modes;
 - `notes`: a list of sentences on what makes the numbers doubtful, empty when nothing does.
 
-The method is described in [Black holes and mesh refinement](black-holes.md) and the
-[output reference](outputs.md).
+The method, and which radii and samples it needs, is described in [Waveforms](waveforms.md).
 
 ## An example
 
