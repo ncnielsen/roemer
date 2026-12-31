@@ -51,6 +51,7 @@ All notable changes are recorded here. The format follows
 - Stars on cards of different speeds: a faster card gets a larger part of each box, where that leaves the busiest card at least 10 % less to do. The values stay the same.
 
 ### Breaking
+- **The oldest Rust is 1.89**, not 1.88: `hdf5-pure` 0.48, a library that reads and writes HDF5, needs it. Version 0.17.1 promises 1.88 but cannot be built with it. *What to do:* `rustup update`.
 - **`FluidOptions` has a new field, `coupling`.** *What to do:* nothing if you make it with `FluidOptions::new` and the `with_*` functions; a literal needs `coupling: Coupling::Mean`.
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
   - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.
@@ -59,6 +60,10 @@ All notable changes are recorded here. The format follows
   - `spacetime::cosmology::fields::{parse, Fields}` are in `spacetime::cosmology::run::fields`, and those of `spacetime::sgb::fields` in `spacetime::sgb::run::fields`.
 
 ### Fixed
+- **RTX 50 cards (Blackwell) computed some matter wrongly.** Stars with a magnetic field, with neutrinos or with the flux method HLLC got wrong values, and in 0.17.1 these stars are affected too. Black holes and waves without matter were not affected
+  in our tests, and neither was any older card. The versions 12.8, 12.9 and 13.0 of NVRTC, NVIDIA's run-time compiler, translate part of our code wrongly for these cards; the same code gives the right values on a processor and on every other card.
+  These cards now get the program of an RTX 40 card, which their driver translates, and 368 of 373 card tests pass on an RTX 5080. The other five are regression tests, and they differ there because their stored values were made with another version of
+  the system's mathematics library. *What to do:* repeat any run with matter that an earlier version made on an RTX 50 card. Other cards get the same program as before.
 - **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
   Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
 
