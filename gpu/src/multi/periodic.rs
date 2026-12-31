@@ -242,13 +242,13 @@ pub(super) struct Kernels {
 
 impl Kernels {
     /// `gpu` with the kernels of a universe in blocks.
-    fn on(gpu: Gpu, source: &str) -> Result<(Card, Self), String> {
+    pub fn on(gpu: Gpu, source: &str) -> Result<(Card, Self), String> {
         let (card, k) = Card::with(gpu, source, &["cosmo_block_prim"])?;
         Ok((card, Self { primitives: k.get("cosmo_block_prim")? }))
     }
 
     /// The primitives at the points `brick` of a block that stores `stored` of the state `x`.
-    fn primitives(&self, card: &Card, x: &CudaView<f64>, q: &mut CudaViewMut<f64>, stored: &Brick, brick: &Brick, floor: f64) -> Result<(), String> {
+    pub fn primitives(&self, card: &Card, x: &CudaView<f64>, q: &mut CudaViewMut<f64>, stored: &Brick, brick: &Brick, floor: f64) -> Result<(), String> {
         let (stored, points) = (place(stored), place(brick));
         let mut l = card.gpu.stream.launch_builder(&self.primitives);
         l.arg(x).arg(q);
@@ -261,22 +261,22 @@ impl Kernels {
 }
 
 /// A stage at the points `piece` of a block that stores `stored` of a box of `n` points per side.
-struct Launch<'a> {
-    numbers: &'a stage::Numbers,
-    stored: &'a Brick,
-    piece: &'a Brick,
-    n: usize,
-    nf: usize,
-    h: f64,
+pub(super) struct Launch<'a> {
+    pub numbers: &'a stage::Numbers,
+    pub stored: &'a Brick,
+    pub piece: &'a Brick,
+    pub n: usize,
+    pub nf: usize,
+    pub h: f64,
     /// The coefficients of the cosmological lapse, if the box has it.
-    lapse: Option<[f64; 3]>,
-    floor: f64,
+    pub lapse: Option<[f64; 3]>,
+    pub floor: f64,
 }
 
 impl Launch<'_> {
     /// From the stage state x, the step's start state y and the primitives q to `out`; `sums` holds the piece's points only.
     #[allow(clippy::too_many_arguments)]
-    fn run(&self, card: &Card, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, sums: &mut CudaViewMut<f64>, q: &CudaView<f64>) -> Result<(), String> {
+    pub fn run(&self, card: &Card, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, sums: &mut CudaViewMut<f64>, q: &CudaView<f64>) -> Result<(), String> {
         let (stored, points, n, nf) = (place(self.stored), place(self.piece), (self.n + 2 * GHOST) as i32, self.nf as i32);
         let stage::Equations { params, eps_ko } = &self.numbers.equations;
         let kn = kernel_numbers(params);

@@ -288,7 +288,7 @@ pub struct BlockedTree {
 }
 
 /// The number of fields and the kernel source of the run `r`, with its matter.
-fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
+pub(super) fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     let g0 = &r.levels[0][0].grid;
     let nf = g0.raw().len() / g0.n().pow(3);
     if g0.boundary() == Z4cBoundary::Periodic {
@@ -992,15 +992,32 @@ impl Drop for BlockedTree {
     }
 }
 
+/// Points interpolated from the parent, as [`FromParent`] holds them, of which `at` may be a part.
+pub(super) struct BandAt<'a> {
+    pub at: &'a CudaView<'a, i32>,
+    pub points: usize,
+    pub base: &'a CudaSlice<i32>,
+    pub weights: &'a CudaSlice<f64>,
+    pub patch: &'a Brick,
+    pub join: JoinOrder,
+}
+
 /// Fill the points `from.at` of a block (stored brick `stored` of a box of `n` points per side) at fraction `s` of the parent's
 /// step from its states `[old, new, older]` on the patch; `has`: `older` means something.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn launch_band(card: &Card, u: &mut CudaViewMut<f64>, [old, new, older]: [&CudaSlice<f64>; 3], from: &FromParent, has: bool, s: f64, nf: usize, n: usize, stored: &Brick) -> Result<(), String> {
+pub(super) fn launch_band(card: &Card, u: &mut CudaViewMut<f64>, states: [&CudaSlice<f64>; 3], from: &FromParent, has: bool, s: f64, nf: usize, n: usize, stored: &Brick) -> Result<(), String> {
+    let from = BandAt { at: &from.at.as_view(), points: from.points, base: &from.base, weights: &from.weights, patch: &from.patch, join: from.join };
+    launch_band_at(card, u, states, &from, has, s, nf, n, stored)
+}
+
+/// The same for a part of the points.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn launch_band_at(card: &Card, u: &mut CudaViewMut<f64>, [old, new, older]: [&CudaSlice<f64>; 3], from: &BandAt, has: bool, s: f64, nf: usize, n: usize, stored: &Brick) -> Result<(), String> {
     let (w_older, w_old, w_new) = band_weights(has, s);
     let (has, m, fields, n) = (has as i32, from.points as i32, nf as i32, n as i32);
-    let place = [place(stored), place(&from.patch)];
+    let place = [place(stored), place(from.patch)];
     let mut k = card.gpu.stream.launch_builder(card.fill_band.of(from.join));
-    k.arg(u).arg(old).arg(new).arg(older).arg(&from.at).arg(&from.base).arg(&from.weights);
+    k.arg(u).arg(old).arg(new).arg(older).arg(from.at).arg(from.base).arg(from.weights);
     k.arg(&has).arg(&w_older).arg(&w_old).arg(&w_new).arg(&m).arg(&fields).arg(&n);
     for v in place.iter().flatten() {
         k.arg(v);
