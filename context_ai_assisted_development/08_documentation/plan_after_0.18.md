@@ -36,4 +36,5 @@ N1, N2, N3 and N4 begin at once, each on its own branch; N5 and N6 follow as pla
 **N1, 31 December (`next/mesh-0.19`):** the exceptions are gone and the names stay valid. The regression tests and the emulated cards run in the full suite.
 The scalar wave in a tree **missed its first limit**: order above 3.0 in both halvings was asked, and boxes at rest gave 2.75 and 2.23. The limit did not fit the boxes, whose first step fills the band linearly in time (order 2), as their documentation says.
 New limits from those orders were set before the next run, with the numbers at rest partly known: above 3 when earlier states are given (3.66, 3.14), above 2 from the start alone (2.75, 2.20) and with moving, merging boxes (2.89, 2.08).
-The cost was measured on a busy computer only: at 61³ the fastest runs are 9 to 14 % slower than before. It is measured again on a quiet one before the branch joins.
+The cost: on the busy laptop the fastest runs at 61³ looked 9 to 14 % slower. Repeated on a rented computer with many free cores (four runs each in turn, 2 threads), nothing is slower:
+one grid 0.579 s a step after the change and 0.583 before, two levels 3.380 s and 3.385.
