@@ -347,8 +347,11 @@ fn in_legs(name: &str, steps: usize, tag: &str, legs: &[&str]) {
 
 const ONE: &str = "kind = \"gpu\"";
 
+/// What crossed the cable: from the first?, what for.
+type Messages = Vec<(bool, &'static str)>;
+
 /// A star of [`FIELD_STARS`] through these legs, each a device and the step at which it stops; the digest, the logs, and what crossed the cable.
-fn star_through(name: &str, tag: &str, second: &Second, legs: &[(&str, Option<usize>)]) -> (Digest, Vec<String>, Vec<(bool, &'static str)>) {
+fn star_through(name: &str, tag: &str, second: &Second, legs: &[(&str, Option<usize>)]) -> (Digest, Vec<String>, Messages) {
     let (dir, mut logs, mut seen, mut result) = (scratch(&format!("computers_star_{name}_{tag}")), Vec::new(), Vec::new(), String::new());
     for (k, (leg, stop)) in legs.iter().enumerate() {
         let relay = (*leg == "two").then(|| Relay::new(&second.address, None, Does::Nothing));
@@ -370,7 +373,7 @@ fn star_through(name: &str, tag: &str, second: &Second, legs: &[(&str, Option<us
 
 /// N2 of `plan_after_0.18.md`: the run file on two processes, whole and stopped at step `stop` on the way to and from two, gives the bits of one card
 /// and of the processor. The logs and the messages of the whole run.
-fn a_field_star(name: &str, stop: usize) -> Option<(Vec<String>, Vec<(bool, &'static str)>)> {
+fn a_field_star(name: &str, stop: usize) -> Option<(Vec<String>, Messages)> {
     if no_card() {
         return None;
     }
