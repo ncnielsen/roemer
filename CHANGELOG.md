@@ -14,10 +14,6 @@ All notable changes are recorded here. The format follows
   The gauge source is zero, the start satisfies the gauge constraint, and the exact solution is known at every time. The guide: [Generalized harmonic](docs/guide/src/generalized-harmonic.md), "A black hole in harmonic coordinates".
 - **The error against the exact solution over time: `[[observe]] kind = "metric_error"`**, for a black hole in a generalized harmonic run. It writes the root mean square of the metric's error, and of its time derivative's, over a shell `r_min` to `r_max` about the hole's exact centre.
 
-### Breaking
-- `GhData` has a new variant, `HarmonicSchwarzschild`. *What to do:* a `match` over all its variants needs it.
-- `GhRunFile` has a new field, `fit_start`. *What to do:* nothing for one that `parse` made; one written out field by field needs `fit_start: false`.
-
 ## [Unreleased] — 0.18
 
 ### Added

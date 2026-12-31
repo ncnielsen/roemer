@@ -77,6 +77,8 @@ key      main [[observe]] kind = "horizon" level: a whole number ≥ 0; default 
 key      main [[observe]] kind = "horizon" max_separation: a number, or inf; default 3 × their total mass; unit L; only with `body` = `"common"`
 key      main [[observe]] kind = "horizon" r0: a number; default required; unit L
 key      main [[observe]] kind = "horizon" retry_shrink: a number; default –; only with `body` = `"common"`
+key      main [[observe]] kind = "metric_error" r_max: a number > 0; default required; unit L
+key      main [[observe]] kind = "metric_error" r_min: a number ≥ 0; default required; unit L
 key      main [[observe]] kind = "neutrinos" n_theta: a whole number ≥ 0; default `16`; only with `[neutrinos] scheme` = `"m1"`
 key      main [[observe]] kind = "neutrinos" radii: a list of numbers; default 0.8 × the coarsest half-width; unit L; only with `[neutrinos] scheme` = `"m1"`
 key      main [[observe]] kind = "psi4" n_theta: a whole number ≥ 0; default 48
@@ -209,6 +211,7 @@ key      main [gauge] a_hat: a number ≥ 0; default `0.4`
 key      main [gauge] a_tilde: a number ≥ 0; default `0.2`
 key      main [gauge] eta: a number; default required; unit 1/L; only with `[gauge] shift` = `"gamma_driver"`; without `[evolution] cowling` = `true`; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
 key      main [gauge] exponent: a number; default `0.5`; only with `[gauge] mu_l` other than 0
+key      main [gauge] fit_start: true or false; default `false`; only with `[gauge] source` = `"harmonic"` or with `[gauge] mu_l` other than 0 or with `[gauge] mu_s` other than 0
 key      main [gauge] initial: "one", "pre_collapsed" or "from_data"; default `"from_data"` for data that have a lapse and shift, `"pre_collapsed"` for punctures, else `"one"`; only for initial data whose lapse and shift are not fixed
 key      main [gauge] lapse: "1+log", "harmonic" or "frozen"; default `"1+log"`; only without `[evolution] cowling` = `true`; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
 key      main [gauge] mu_l: a number ≥ 0; default `4.0`; only with `system` = `"cosmology"`
@@ -237,7 +240,7 @@ key      main [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit 
 key      main [grid] centre: three numbers [x, y, z]; default `[0, 0, 0]`; unit L; only with refined levels, for a star; with `system` = `"vacuum"` or `"fluid"` or `"complex_scalar"` or `"proca"`
 key      main [grid] chains: a table; default –
 key      main [grid] follow: a table; default –
-key      main [grid] follow: a table; default –; only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"`
+key      main [grid] follow: a table; default –; only with `[grid] levels` above 1; with `[initial_data] kind` = `"kerr_schild"` or `"harmonic_schwarzschild"`
 key      main [grid] levels: a whole number from 1 to 60; default `1`
 key      main [grid] levels: a whole number from 1 to 60; default `1`
 key      main [grid] levels: a whole number ≥ 1; default `1`
@@ -268,6 +271,9 @@ key      main [initial_data] kind = "fuka_hole" filling_order: a whole number fr
 key      main [initial_data] kind = "fuka_hole" horizon_radius: a number > 0; default required; unit L
 key      main [initial_data] kind = "fuka_hole" mass: a number > 0; default not checked; unit L
 key      main [initial_data] kind = "gauge_wave" amplitude: a number > -1 and < 1; default required
+key      main [initial_data] kind = "harmonic_schwarzschild" mass: a number > 0; default required; unit L
+key      main [initial_data] kind = "harmonic_schwarzschild" position: three numbers [x, y, z]; default required; unit L
+key      main [initial_data] kind = "harmonic_schwarzschild" velocity: three numbers [x, y, z]; default `[0, 0, 0]`; unit c
 key      main [initial_data] kind = "kerr_schild" kerr_a: a number; default `0.0`; unit L
 key      main [initial_data] kind = "kerr_schild" kerr_a: a number; default `0.0`; unit L
 key      main [initial_data] kind = "kerr_schild" mass: a number > 0; default required; unit L
@@ -332,6 +338,7 @@ piece    main [[observe]] kind = "horizon"
 piece    main [[observe]] kind = "horizon"
 piece    main [[observe]] kind = "horizon"
 piece    main [[observe]] kind = "magnetic"
+piece    main [[observe]] kind = "metric_error"
 piece    main [[observe]] kind = "neutrinos"
 piece    main [[observe]] kind = "noether"
 piece    main [[observe]] kind = "psi4"
@@ -370,6 +377,7 @@ piece    main [initial_data] kind = "flrw"
 piece    main [initial_data] kind = "fuka"
 piece    main [initial_data] kind = "fuka_hole"
 piece    main [initial_data] kind = "gauge_wave"
+piece    main [initial_data] kind = "harmonic_schwarzschild"
 piece    main [initial_data] kind = "kerr_schild"
 piece    main [initial_data] kind = "kerr_schild"
 piece    main [initial_data] kind = "linear_wave"
