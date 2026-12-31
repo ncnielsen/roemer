@@ -270,6 +270,7 @@ By hand:
 ## For every version
 
 - **The website (D156).** Before step 9: `./deploy.sh --dry-run` against the new version, the guide's run files and commands tried with it, the build's list of ageing sentences read. New and changed texts, also in the guide, are read against D158 (whole sentences, links on the words that name the thing). For a larger release also a review of the whole website and guide by a reader who did not write them; it starts when the
+- **Information out of place (D167).** Read every page of the site and every chapter of the guide: does each text stand where a reader looks for it, and only there? Give the Author the list, each place with a suggestion; move what is agreed, keep old links working.
   release's texts are ready, and its High findings are corrected before the release. After step 12: the live pages.
 
 **The Python package is imported and its tests run together with the processor suite,** on the same commit:
