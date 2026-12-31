@@ -69,3 +69,30 @@ What each means for us: *ours*: the place and time where the two part is looked 
 ## 9. Stopping rules
 Each run once. A crash is reported and repeated only if it came from outside; a run that was ended goes on from its restart file. A change of the central density above 30 % ends a run. No setting is tuned. Its own watch ends a run that is paused for more than 45 s: end and restart it, do not pause it.
 Judged once, when `m0375` and `m025` have ended; `o0375` and `o025` are judged by themselves.
+
+## 10. Results (31 December 2026): the other code misses the same two criteria with Roemer's settings, and meets all three with its own
+Judged once by `tools/judge.py`; [results/verdict.txt](results/verdict.txt). The largest change of the central density to t = 20 (5a) and to 4.9 ms (5b), and its mean from 3.5 to 4.9 ms (5c):
+
+| | Criterion | Roemer, second judgement | GR-Athena++, Roemer's settings | GR-Athena++, its own |
+|---|---|---|---|---|
+| 5a, at 0.25 | ≤ 0.41 % | 0.13 % | 0.172 % | 0.020 % |
+| 5b, at 0.375 | ≤ 3.0 % | **4.27 %** | **5.289 %** | 1.640 % |
+| 5c, at 0.375 | ≤ 0.77 % | **3.14 %** | **4.325 %** | 0.705 % |
+
+- **5b shared, 5c shared: shared.** With these settings the paper's numbers are reached in neither code at this spacing.
+- **Its own settings pass the check,** 5c by a small margin (0.705 of 0.77 %).
+- At 0.5, reported: Roemer's settings 13.5 % and 11.3 %, its own 1.92 % and 1.68 %.
+- *The predictions:* shared, and all met with its own settings, as expected; the numbers with Roemer's settings are larger than the ranges given (5b 2.5 to 4 %, 5c 2 to 3 %).
+- *Not concluded:* which of its own settings helps.
+
+## 11. Roemer with the other code's own settings: fixed before the runs (31 December 2026)
+**Question.** Does Roemer meet the three criteria with the settings with which the other code does?
+
+**Settings:** the other code's own, taken over as they are wherever Roemer has them; nothing is chosen by us and nothing is tuned: WENO-Z, dissipation 0.5, floor 10⁻¹³ with threshold 1, the plain Sommerfeld condition at the edge (`kind = "sommerfeld"`). It uses LLF, which Roemer does not have: HLLE stays. The other differences of section 4 stay. All are options of run files today; no code is changed.
+**Runs:** `roemer/r025.toml` (0.25, to t = 20) and `roemer/r0375.toml` (0.375, to 4.9 ms), once each, on one RTX 4090, by the code of 0.18.0 (15706b12). Same box and points as the second judgement.
+**Criteria:** 5a, 5b and 5c, unchanged; judged by the function `star` of `soft-checks/tools/judge_second.py`, unchanged. All three met: **passed with these options**, and the row says that the default settings fail and by how much. Any missed: the check stays failed, and the numbers are recorded.
+**Known when this is written:** all numbers of section 10; Roemer's own at 0.5 with the plain condition (E1: −11.8 % with MC); stars on two levels with WENO-Z. From `soft-checks/star_drift` (24 December): at 0.375, with another condition at the edge and the entropy held by a law that only a star without shocks obeys, the density was 0.49 % low about t = 900; and with WENO-Z at 0.5 the star does not swell but loses 1 % of its rest mass, and with an exact edge its density is 3.0 % low about t = 900. So the direction of the answer is known. No run of Roemer with all of these settings together on this problem.
+**Prediction:** all three met (40 %); 5c is the likeliest to be missed. Reported besides: the change of the rest mass.
+**Not concluded, whatever comes:** which setting does it, and whether it should become the default.
+**A second run in the generalized harmonic formulation:** not yet. The criteria are the paper's for the star, and Roemer evolves no fluid with that formulation.
+**Stopping rules:** a crash is reported and repeated only if it came from outside. A change above 30 % ends the question: failed.

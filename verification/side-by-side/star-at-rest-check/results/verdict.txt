@@ -1,0 +1,10 @@
+C1     h =   0.5: 5a 0.528 % (missed), 5b 13.538 % (missed), 5c 11.267 % (missed)
+o05    h =   0.5: 5a 0.098 % (met), 5b 1.917 % (met), 5c 1.676 % (missed)
+m0375  h = 0.375: 5a 0.331 % (met), 5b 5.289 % (missed), 5c 4.325 % (missed)
+o0375  h = 0.375: 5a 0.051 % (met), 5b 1.640 % (met), 5c 0.705 % (met)
+m025   h =  0.25: 5a 0.172 % (met)
+o025   h =  0.25: 5a 0.020 % (met)
+Judged: 5a at 0.25, 5b and 5c at 0.375; the other spacings are reported.
+THE CHECK, Roemer's settings: FAILED
+THE CHECK, its own settings: PASSED
+5b SHARED, 5c SHARED: SHARED
