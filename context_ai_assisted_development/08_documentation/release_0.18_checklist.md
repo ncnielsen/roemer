@@ -71,6 +71,7 @@ After `cost`, when the card has nothing else to do: `card0180.sh $SUITE sets` (a
 
 **What ran at which commit.** On 281681df, the final code: both processor suites, the address checker, `new`, `options`, `golden`, `runfiles`, `gpu`, `integration`, `published`; `timed` and `cost` after about 1 January, when the processor is quiet.
 The long tests of the processor ran at 797d55ef on two laptops; after it only three tests, messages, texts and the version changed. Two outdated tests are corrected and pass at 08827da3; one, `the_second_computer_keeps_no_universe`, misses its criterion as it has since it was written.
+The last of them, `tov_fmode_coupled_converges`, passed on 31 December at 13:32 after 101857 s: 1.2316, 1.4186 and 1.4318 kHz at h = 1, 0.5 and 0.25 against 1.442 kHz (−14.59 %, −1.62 %, −0.71 %; orders 3.17 and 1.19).
 
 ## 2. The logs
 
