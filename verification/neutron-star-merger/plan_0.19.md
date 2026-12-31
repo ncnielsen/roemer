@@ -153,3 +153,29 @@ All four runs reached t = 2808. The two on the fine grid took 2.9 h (today's way
 
 **What follows by section 3:** for the new way N = 96 on a rented card is proposed to the Author with a price; for today's way the Author chooses between that and step 2. One run at N = 96 answers for both, if both ways are run.
 **Cost of N = 96** (spacing 0.25, 45.9 GB, so a card with 48 GB or more): 5.1 times the work of S64, that is about 15 h for today's way and 23 h for the new one on a card as fast as the RTX 4090. An RTX 6000 Ada costs $0.74 an hour: about $28 for both, a limit of $45. Step 2 costs nothing but takes iconia's processor for about 9 days.
+
+## 12. S96 on a rented card: written 31 December 2026, before the runs
+The Author chose the finer grid for both ways on a rented card (31 December, 06:33): one RTX 6000 Ada at $0.74 an hour, stopped at the latest when $45 is spent.
+
+**The runs:** `runs/s96.toml` and `runs/s96_fourth.toml`. They differ from the S64 files only in the spacing (0.25), in the point counts that keep the boxes (133, 121 and 85; half-widths 1056, 30 and 10.5, exactly S64's), in the data file and in how often the short series are written (4, one coarse step). The program is that of step 1, commit 281681df. Today's way runs first. The compiler of the card's kernels is another version than on the RTX 4090, so the last digits may differ from what that card would give.
+
+**Read** as in section 3: r = 400 with the record cut at 2800, beside it r = 200, and the record's end at 2600 and 2700. e = our time less the reference.
+
+**Each way on the pair 0.375 and 0.25.** F = |e(0.375)| / |e(0.25)|. The ratio of the spacings is 1.5, so order 2 gives F = 2.25, order 1.5 gives 1.84 and order 0.5 gives 1.22.
+
+| Word | If, with all three references 7.78, 7.83 and 7.88 |
+|---|---|
+| **approaches** | F ≥ 1.84 and e has the same sign on both spacings; or \|e\| ≤ 0.10 ms on both |
+| **does not approach** | F ≤ 1.22 |
+| **not decided** | anything else; or r = 200 and r = 400 give another word; or the time at 0.25 moves by more than 0.05 ms between the three record ends |
+
+S64 moved by 0.021 and 0.017 ms between the ends, so S48's movement no longer enters.
+
+**A second reading that needs no reference:** the difference between the two ways is 0.67 ms at 0.5 and 0.29 ms at 0.375. Two ways of solving the same equations must agree in the limit. It **closes** if the difference at 0.25 is at most 0.16 ms (order 1.5 from 0.375), **does not close** if it is more than 0.24 ms (order 0.5), else not decided.
+
+**What follows:** a word of "approaches" for a way ends the question for it, and step 2 is not needed. "Does not approach" leads to step 2 (D121: no suspect before it). "Not decided" goes to the Author.
+**What cannot follow:** a pass of check 7, whose criteria need N = 128. The reference and the times at 0.5 and 0.375 were known when this was written; no setting is chosen from them.
+
+**Predictions:** today's way 7.90 ± 0.04 ms; the new way 7.78 ± 0.04 ms. Both "approaches" with 7.83, and at least one of them "not decided" when all three references must agree.
+
+**Stopping rules:** each run once; 30 hours for today's way and 40 for the new one at most, within the money. If the first ten steps show that both do not fit in the money, the new way runs alone, because the word asked for it (section 11). A saved state is written every hour and copied home, so that a failure of the rented computer does not end the run.
