@@ -179,3 +179,20 @@ S64 moved by 0.021 and 0.017 ms between the ends, so S48's movement no longer en
 **Predictions:** today's way 7.90 ± 0.04 ms; the new way 7.78 ± 0.04 ms. Both "approaches" with 7.83, and at least one of them "not decided" when all three references must agree.
 
 **Stopping rules:** each run once; 30 hours for today's way and 40 for the new one at most, within the money. If the first ten steps show that both do not fit in the money, the new way runs alone, because the word asked for it (section 11). A saved state is written every hour and copied home, so that a failure of the rented computer does not end the run.
+
+## 13. S96, today's way: judged 1 January 2027, 00:31
+The run reached t = 2808 in 17.9 h on the rented RTX 6000 Ada. Merger time in ms, for records that end at 2600, 2700 and 2800; the last one is judged.
+
+| | r = 400 | r = 200 |
+|---|---|---|
+| S96, today's way | 7.910, 7.905, **7.909** | 7.911, 7.900, 7.905 |
+
+| F = \|e(0.375)\| / \|e(0.25)\| for the reference | 7.78 | 7.83 | 7.88 | Time moves with the record's end by at most | Word |
+|---|---|---|---|---|---|
+| r = 400 | 1.73 | 2.19 | 4.2 | 0.005 ms | **not decided** |
+| r = 200 | 1.83 | 2.39 | 5.2 | 0.011 ms | not decided |
+
+- **It misses by the reference 7.78 alone:** F = 1.84 is asked for with all three. With 7.83 and 7.88 it approaches.
+- The error shrinks with every step: with 7.83 it is 0.36, 0.17 and 0.08 ms at the spacings 0.5, 0.375 and 0.25.
+- *The prediction* was 7.90 ± 0.04: met. So was the prediction that a way may stay undecided when all three references must agree.
+- The new way runs since 00:29; whether the two ways close is read when it has ended.
