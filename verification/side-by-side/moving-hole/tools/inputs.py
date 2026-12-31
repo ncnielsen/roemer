@@ -124,6 +124,11 @@ every = {step!r}
 [[observe]]
 kind = "horizon"          # it sets the excised sphere, so at every step
 every = {step!r}
+[[observe]]
+kind = "metric_error"
+every = {step!r}
+r_min = 1.5
+r_max = 2.4
 """
 
 

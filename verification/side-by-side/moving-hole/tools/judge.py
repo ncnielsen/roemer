@@ -9,7 +9,7 @@ import numpy as np
 
 # Roemer's output of the metric's error (group, column), to be filled in BEFORE the first run of either code. While it is None the metric's error
 # is judged in neither code, and the gauge constraint takes its place (../PLAN.md, section 8).
-ROEMER_METRIC_ERROR = None
+ROEMER_METRIC_ERROR = ("metric_error", "metric_error")
 
 SPEEDS, GRIDS = {"rest": 0.0, "v1": 0.1}, ("coarse", "fine")
 END, EARLY, LATE = 50.0, (15.0, 25.0), (40.0, 50.0)

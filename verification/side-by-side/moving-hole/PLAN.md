@@ -100,3 +100,10 @@ Both grids ran to 50M. The coarse one took 625 s and the fine one 1128 s, on 8 t
 
 Every criterion for the runs is met at rest. **The check (c) of the start was missed as it is written.** It asks that the gauge constraint at t = 0 falls fourfold between the grids, but it is 1.1·10⁻¹⁶ on both: the start has it at rounding, where nothing can fall. The check guards against a wrong start, and this start is right.
 **Changed after this was seen:** (c) also counts as met when both constraints are at most 10⁻¹², the limit it already sets for the metric. No criterion for the runs is changed. SpECTRE's moving hole does not begin before Roemer's hole at rest is judged.
+
+## 2. Before Roemer's first run, 31 December 2026
+- **The start** is `kind = "harmonic_schwarzschild"` of `next/harmonic-start-0.19` (bbf8086e). Its writer has seen neither SpECTRE's code, nor our change to it, nor this folder.
+- **The error of the metric** is written by the observer `metric_error`, with the definition of section 8. It was not ready before SpECTRE's hole at rest ran. By section 8 the constraint alone would then judge.
+  We take the stricter way: the error of the metric is judged in both codes. SpECTRE's hole at rest is known to meet it (1.4·10⁻⁵ on the coarse grid, 7.2·10⁻⁸ on the fine one); of Roemer nothing is known at these settings.
+- **What the writer's own tests told:** at rest, with three levels and 0.1M at the hole, the horizon's radius stays within 0.04 % to t = 4M. In motion at that spacing the horizon was lost at 4M. The criteria and settings here are not changed for it.
+- **The card** is a rented RTX 5080, with the repair of release 0.18.0 for these cards (branch `try/harmonic-start-card`).
