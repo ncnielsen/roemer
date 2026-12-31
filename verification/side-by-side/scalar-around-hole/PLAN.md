@@ -145,3 +145,7 @@ The other examples of GRFolres (`BinaryBH4dST` and two more) have κ₁ = 1 and 
 **`a05_coarse`, 31 December 2026, 04:16:** the run reached 160M in 3.3 hours on 16 processes, with the norm of the constraint flat at 2.5·10⁻⁴. All three conditions for it to count are met: the average changes by 0.12 % from 100M to 160M (0.15 allowed), the area stays within 0.16 % (1 allowed), and the least χ on the horizon is 0.188 (0.099 asked for).
 **At 100M the average is 1.7692, +0.15 % from the exact 1.7665: criterion 9a is met** (0.3 % allowed). Roemer misses it by −1.58 % at 0.1M. The word waits for the three other runs.
 The fine run of this spin began on a second rented computer at 04:36, with 27 processes; its time limit is 17 hours.
+
+**`a00_coarse`, 31 December 2026, 07:27: the run does not count.** The hole without spin reached 160M, and its average at 100M is +0.11 % from the exact value, inside the 0.3 % of criterion 9a. But the average falls by 0.24 % of the exact value from 100M to 160M, where section 8 allows 0.15 % for a run that has settled. The other two conditions are met: the area stays within 0.13 %, and the least χ on the horizon is 0.227.
+**So the word of this comparison can only be *not decided*,** whatever the fine runs give (section 8: "or a run does not count"). The limit is not changed now that the result is known, and no cause is named.
+The two fine runs go on: they show whether the late change shrinks with the spacing, and what the error at spin 0.5 is on a finer grid. A new judgement needs a new plan with criteria set before its runs.
