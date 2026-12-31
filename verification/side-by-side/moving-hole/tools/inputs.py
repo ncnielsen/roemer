@@ -77,7 +77,7 @@ def spectre(example, ringdown, speed, points, t_end):
     s = swap(s, "BlocksForHorizonFind: All", "BlocksForHorizonFind: [Shell0]")
     if speed:   # the search that measures keeps its centre in space, and the hole leaves it (PLAN.md, section 4); it starts only 0.3M or less from the hole (section 6); the one that steers moves with the hole
         block = part(s, "  ApparentHorizon: &Ah\n", "  ControlSystemSingleAh: *Ah\n")
-        here = swap(block, "          Center: *Center\n", f"          Center: [{speed * LOOK[0] + 0.25:g}, 0.0, 0.0]\n").replace(": &Ah\n", ":\n")
+        here = swap(block, "          Center: *Center\n", f"          Center: [{speed * LOOK[0] + (0.25 if speed else 0.0):g}, 0.0, 0.0]\n").replace(": &Ah\n", ":\n")
         steers = swap(block, "&LMax 8", "*LMax").replace("  ApparentHorizon: &Ah\n", "  ControlSystemSingleAh: &Ah\n")
         s = swap(swap(s, block, here), "  ControlSystemSingleAh: *Ah\n", steers)
     for name in ("Translation", "Shape", "Size"):

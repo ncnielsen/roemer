@@ -152,3 +152,4 @@ This was decided after the first try was seen, and before any moving hole ran in
 
 So the late start does no harm. The first call must be near the hole; our centre x = 4.5M was 0.5M away from it at 40M. Later calls go on from the last surface: in the first try the mass was still right to 1.1·10⁻⁴ when the hole was 0.75M from the centre, at 7.5M.
 **Proposed for a fourth try:** the centre at x = 4.25M and nothing else changed. The hole is then 0.25M from it at 40M and 0.75M at 50M. No criterion changes. Both grids run again, about 45 minutes; the runs of the third try are kept as `v1_coarse_third` and `v1_fine_third`. The Author decides first. Roemer's own runs do not depend on it.
+**Agreed by the Author,** 31 December, 09:57. The fourth try starts with the centre at x = 4.25M.
