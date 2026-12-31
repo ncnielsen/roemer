@@ -94,7 +94,7 @@ The three given ones are not changed: bytes within 2 % of what `roemer check` te
 | **X4** | Equal from run files, stopped with and resumed without RAM expansion and the other way round | emulated |
 | **X5** | Bytes to the card and back in a coarse step within 2 % of the numbers that `roemer check` uses, for trees, universes and stars of fluid, for every plan of X1 and of GR34 | the run's own count of its copies, emulated. The aim for the sweeps is equality to the byte |
 | **X6** | The bytes that the card gives out stay within the plan's memory | the emulated card's own count |
-| **X7** | Time at most twice that without RAM expansion, for each kind and plan that section 4 calls reached | **a real card only; open** |
+| **X7** | Time at most twice that without RAM expansion, for each kind and plan that section 4 calls reached | **a real card only; met, 31 December 2026** |
 | **X8** | The tests notice faults: a plane too few kept between slabs, a state saved before it has been read, the parent's states before and after its step taken for each other | each must change values or give an error |
 | **X9** | Without the key nothing changes: the text of every kernel program and every stored regression value stay as they are | no stored file is touched; the tests that compare them |
 | **X10** | What cannot use it is refused by name before the initial data | several cards or computers with the key; the generalized harmonic system; scalar–Gauss–Bonnet; stars on one level |
@@ -120,7 +120,7 @@ The three given ones are not changed: bytes within 2 % of what `roemer check` te
 | **X4** | Met: a hole on three levels whose box moves, two holes with chains of boxes (BSSN), an adaptive grid (CCZ4), a boson star and a universe of 40³, each with the least budget, with a larger one, stopped with the key and resumed without it on the card and on the processor, and the other way round: every row of the output and every value of the state equal the processor's |
 | **X5** | Met, to the byte: every step of X1 to X3, and stars of fluid in every step of GR34 after the first (three layouts, all plans; 175.8 MB to the card and 158.1 MB back, for example). In the first step of a run stars move less than is told, since there is no earlier state of the parents yet. **Not met for adaptive grids**: `roemer check` cannot know the boxes that the run will lay out, and says so; the log of the run has the right numbers. The old estimate of stars was too high: 642 GB against 424 GB for the frontier run with every box in main memory |
 | **X6** | Met: the arrays held are the planned ones to the byte, and the most that the card gave out stays within the plan for nine budgets |
-| **X7** | **Open.** Needs a real card (below) |
+| **X7** | **Met** on an RTX 4090: at most 1.62 times (below) |
 | **X8** | Met: each of the three faults changes values, in a tree and in a universe (there, instead of the parent's states, the planes loaded twice). A state saved too early shows only when the emulated streams run ahead of each other at random; the test does that |
 | **X9** | No kernel and no stored value was touched; the tests of blocks and periodic boxes that ran pass. The whole suite has not run |
 | **X10** | Met: several cards or computers, stars on one level, a periodic grid with matter and a budget too small are refused with the reason, before the initial data. The generalized harmonic and scalar–Gauss–Bonnet run files refuse it as an unknown key of their `[device]`: the message names the key, not the reason. The refusal of a periodic grid with matter has no test |
@@ -147,3 +147,16 @@ For stars of fluid with every box in main memory, which section 4 expects to mis
 echo 5 | cargo run --release -p roemer-gpu --example star_memory -- time transport
 echo 5 | cargo run --release -p roemer-gpu --example star_memory -- time streamed
 ```
+
+**Result of X7, 31 December 2026, 17:36 to 17:48.** RTX 4090, code 34f8161e, one run each, with other work on the processor. All are below twice the time.
+
+| What | Without, s | In main memory | Times as long |
+|---|---|---|---|
+| Five boxes of 161³ | 5.854 | none | 1.12 |
+| | | levels 1 to 3 | 1.22 |
+| | | levels 1 to 4 | 1.33 |
+| | | all five | 1.37 |
+| A universe of 256³ | 1.963 | the whole box, in 7 windows | 1.06 |
+| Stars of fluid, seconds per step | 0.779 | every box | 1.62 |
+
+With all five boxes in main memory the card holds 2.01 GB in place of 8.01 GB. The card is connected here by PCIe 3 with 16 lanes, the slower case that section 4 worried about.
