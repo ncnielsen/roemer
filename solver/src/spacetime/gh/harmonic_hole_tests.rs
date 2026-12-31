@@ -112,16 +112,18 @@ fn its_constraints_and_its_horizon_on_the_grid() {
     }
 }
 
-/// Criterion 15: it stays the exact solution on a cube whose edge has it, to t = 2M.
+/// Criterion 15: it stays the exact solution on a cube whose edge has it, to t = 2M. (`GH_COARSE`: another coarse spacing than 0.2M; the fine
+/// one is half of it.)
 fn stays(hole: HarmonicSchwarzschild, least: f64) {
-    let [a, b] = [0.2, 0.1].map(|h| run_black_hole_of(&hole, 1.0, |t| hole.velocity.map(|v| v * t), hole.velocity, 3.2, h, 0.75, 2.0, 1.0, true, 0.1, false, true));
+    let h: f64 = std::env::var("GH_COARSE").map_or(0.2, |v| v.parse().unwrap());
+    let [a, b] = [h, 0.5 * h].map(|h| run_black_hole_of(&hole, 1.0, |t| hole.velocity.map(|v| v * t), hole.velocity, 3.2, h, 0.75, 2.0, 1.0, true, 0.1, false, true));
     let (e, c) = (order(a.0, b.0), order(a.1, b.1));
     println!("velocity {:?}: error {:.3e} and {:.3e}, order {e:.2}; |C| {:.3e} and {:.3e}, order {c:.2}", hole.velocity, a.0, b.0, a.1, b.1);
     assert!(e >= least, "order {e}");
 }
 
 #[test]
-#[ignore = "minutes"]
+#[ignore = "minutes; misses criterion 15: order 2.69, not 3 (README.md there)"]
 fn it_stays_as_it_is_at_rest() {
     stays(AT_REST, 3.0);
 }
@@ -140,7 +142,7 @@ fn its_horizon_keeps_its_size_at_rest() {
 }
 
 #[test]
-#[ignore = "minutes"]
+#[ignore = "minutes; misses criterion 16: no horizon found at t = 4M (README.md there)"]
 fn its_horizon_keeps_its_size_when_it_moves() {
     keeps_its_size(0.1);
 }

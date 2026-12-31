@@ -73,6 +73,9 @@ The time derivatives of all ten components, those of the lapse and the shift inc
 **The horizon is at r = M**, half the radius that it has in Kerr–Schild coordinates, with the same area 16πM². The coordinates end at r = 0, where R = M. So the excised sphere is smaller too: `radius = 0.75` for a hole of mass 1. A radius that reaches the horizon is refused.
 The same spacing puts half as many points across the hole as in Kerr–Schild coordinates.
 
+At rest on three levels with 0.1M at the hole, the horizon's mean radius stays within 0.04 % of its first value to t = 4M. At speed 0.1 on the same grid the constraint grows from the start, and at t = 4M the horizon finder finds no horizon: the errors of
+[excision with a moving hole](#limits-of-excision) are there in these coordinates too ([all results](https://github.com/ncnielsen/roemer/tree/main/verification/harmonic-start-0.19)).
+
 ## Excision
 
 The points inside a sphere within the apparent horizon are not evolved. The evolved points next to it take
