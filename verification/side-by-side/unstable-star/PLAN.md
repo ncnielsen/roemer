@@ -61,3 +61,20 @@ NRPy ran on a laptop (Core i7-8650U; built for x86-64-v3; the only setting besid
 
 **Verdict by section 6: not resolved,** because of the first interval alone. The other six values are inside the marks of the papers, and their errors are at most a fifth of what is allowed.
 **One run more,** written down before it starts: 1600 points (0.025), the same program with its parameter `convergence_factor = 2`, about 19 hours. The verdict is then read by the same criteria from 400, 800 and 1600 points. If it is again "not resolved", it stays so and no further grid follows.
+
+## 9. The run with 1600 points, judged 31 December 2026, 20:35: resolved; the papers' numbers do not hold for the first interval
+The run took 16 hours and reached t = 1000. Read by section 6 from 400, 800 and 1600 points:
+
+| | 0.1 | 0.05 | 0.025 | Error | Font, Thierfelder | Mark | |
+|---|---|---|---|---|---|---|---|
+| interval 1, ms | 0.8361 | 0.8005 | 0.7972 | 0.0033 | 0.841, 0.838 | 0.8045 to 0.8745 | **outside, by 0.007** |
+| interval 2, ms | 0.7603 | 0.7620 | 0.7639 | 0.0019 | 0.765, 0.757 | 0.726 to 0.796 | inside |
+| interval 3, ms | 0.7364 | 0.7383 | 0.7375 | 0.0009 | 0.757, 0.739 | 0.713 to 0.783 | inside |
+| height 1 | 0.4236 | 0.4262 | 0.4348 | 0.0086 | 0.417, 0.425 | 0.391 to 0.451 | inside |
+| height 2 | 0.3066 | 0.3069 | 0.3068 | 0.0001 | 0.309, 0.316 | 0.2825 to 0.3425 | inside |
+| height 3 | 0.2546 | 0.2557 | 0.2557 | 0.0001 | 0.250, 0.262 | 0.226 to 0.286 | inside |
+| height 4 | 0.2282 | 0.2302 | 0.2300 | 0.0002 | 0.225, 0.240 | 0.2025 to 0.2625 | inside |
+
+**Verdict by section 6: they do not hold, for interval 1 alone.** The prediction (all seven hold, 80 %) was wrong there. By the same section one code is not proof of a wrong published number; the numbers differ, and the three-dimensional runs in GR-Athena++ (`../unstable-star-3d`) are read before anything is concluded about it.
+**What it says beside the failed check:** all four heights, which Roemer misses, are inside the marks in this code. The first interval, which this code misses, Roemer meets (0.828 ms on nested grids).
+**Not concluded:** why Roemer's heights are too low, and why the first interval is shorter here.
