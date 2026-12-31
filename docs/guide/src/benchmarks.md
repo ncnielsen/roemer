@@ -29,12 +29,23 @@ You can vary the setup with these options:
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
 - `--kappa1` sets the constraint damping κ₁; `--divide-by-lapse true` puts κ₁/α in its place
   ([constraint damping](run-files.md)). A damping too strong for the time step gives a warning, once.
-- `--impose-algebraic-constraints true` [imposes det γ̃ = 1 and tr Ã = 0](#with-the-algebraic-constraints-imposed) after every step;
+- `--impose-algebraic-constraints true` [imposes det γ̃ = 1 and tr Ã = 0](#the-algebraic-constraints) after every step;
   the output's name then has `_imposed`.
 - `--ricci-gamma from_metric` (Z4c only) takes the published form of one term of the Ricci tensor ([run files](run-files.md)); the output's name then has
   `_ricci-from-metric`.
 - `--dissipation-weight sqrt_chi`, with `--ko`, multiplies the dissipation by √χ at each point ([Run files](run-files.md));
   the output's name then has `_weighted`.
+
+## What a run writes
+
+Each run writes `<test>_<gauge>_rho<ρ>.csv` with columns
+`t, H_linf, H_l2, M_linf, M_l2, error, alpha_min, alpha_max`, and a `.provenance.txt` file with
+the settings. A run that becomes non-finite stops and reports the time: the paper's "or until
+the code crashes". The data vary along x only, so the channel is one point wide in y and z.
+That's a shortcut, but a safe one: it gives results computationally equivalent (identical to the last bit) to those of the specified 3 × 3 cross-section (a
+test in the repository proves it).
+
+To run them from the library instead, use `spacetime::testbeds::{Testbed, TestbedRun, run}`, an [internal module](library.md#what-you-can-rely-on).
 
 ## Settings that matter
 
@@ -54,38 +65,48 @@ the A = 0.1 gauge wave passes with damped CCZ4 (as in the paper) and, at ρ ≥ 
 
 ## What to expect, and what fails
 
-Judged against criteria taken from the published runs, not every test passes. Know these four before you read your own output:
+Not every test meets the criteria taken from the published runs; the numbers, criteria and comparisons are on
+[Spacetime benchmarks](https://numericalsolution.com/verification/spacetime-benchmarks.html). Know these four before you read your own output:
 
 - **Robust stability: the noise does grow.** No run crashes and the growth is not exponential, but without damping and
-  dissipation the error of γ_xx rises from 1.4·10⁻⁹ at t = 10 to 1.6·10⁻⁶ at t = 1000 (Z4c, ρ = 1), eleven-fold between
-  t = 500 and 1000 alone. The constraint norms stay small meanwhile, so look at the `error` column. The cause, shown at
-  ρ = 1, is [the algebraic constraints](#the-algebraic-constraints). The check fails without the option that imposes them and passes with it.
+  dissipation the error of γ_xx rises from 1.4·10⁻⁹ at t = 10 to 1.6·10⁻⁶ at t = 1000 (Z4c, ρ = 1). The constraint norms stay small meanwhile, so look at the `error` column.
+  The cause is [the algebraic constraints](#the-algebraic-constraints): with the option that imposes them the test meets its criteria.
 - **Expanding Gowdy ends early.** The runs stop being finite at t = 12 to 14 with the specified exact lapse (Gowdy time, which starts
-  at 1; the output counts from 0), and are useless a little before. They end at t = 14, 16 and 17 (ρ = 1, 2, 4)
-  with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
+  at 1; the output counts from 0), and are useless a little before. With `--every 10` the last line written is
   much earlier than the end; use `--every 1` to see it. The cause is the constraint damping: its rate is 2κ₁α, α grows as e^(t/2),
   and the run ends where rate × time step passes the limit of RK4, 2.785. `roemer testbed` stops there and says so. With
-  `--divide-by-lapse true` the rate no longer grows: with κ₁ = 1 at ρ = 1 the command's prescribed lapse takes the run past t = 14 instead of 11, and the algebraic slicing (`solver/examples/ten_checks_diagnosis.rs`) to t = 31 to 39. They are
-  not accurate that long: at ρ = 2 the relative error of Z4c is 2 % at t = 23 and 90 % at t = 37. The Z4c runs end where χ falls below 10⁻⁶, the smallest value the
-  evolution uses. The check fails with this option too (`verification/new-checks-0.15/README.md`).
-- **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. The results
-  differ, and we do not know why. An independent program (flat space, 1+log slicing only) agrees with ours: the wave in the lapse
-  survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
-  t = 105 to 110. After that no grid follows it, and in our runs the lapse falls to zero everywhere at t ≈ 130 to 140, at every
-  resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`. The check fails.
-  The Einstein Toolkit (ET_2026_05) does the same with the plain wave of A = 0.1: its lapse is below 0.5 everywhere first at t = 141.00, ours with BSSN at 142.50, on 200 points; [1.75 apart was allowed](https://github.com/ncnielsen/roemer/blob/73b3ee9b/verification/side-by-side/gauge-wave/PLAN_collapse.md).
-  So the collapse is no fault of Roemer alone. It does not show that the exact wave collapses, or that either code is right there.
-  On a finer grid (ρ = 8) the waves converge to the independent program's solution, but a wave of A = 0.03 is still 3.4 % (plain) and 3.7 % (shifted) of its size away after 666 crossing times; that check, which allows 2 %, fails too.
-- **Collapsing Gowdy** converges at fourth order to the exact solution, with Z4c and with CCZ4: this check passes, at resolutions that had not been computed before (ρ = 3, 6, 8;
-  `verification/blind-checks-0.15/results/README.md`). An earlier check against Daverio et al. failed: Z4c's errors are 2.0 to 2.6 times those that they print for
-  "Z4c", where 2 was allowed. But [their Z4c is another system](#which-z4c). CCZ4's errors are 1.3 to 1.4 times theirs.
+  `--divide-by-lapse true` the rate does not grow and the run goes on longer, but it is not accurate to its end.
+- **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, although Cao & Hilditch report that theirs does; we do not know why the results
+  differ. At A = 0.1 the lapse falls to zero everywhere at t ≈ 130 to 140, at every
+  resolution, and the run goes on to t = 1000 without an error message, so check `alpha_max`.
+  The Einstein Toolkit's lapse [collapses in the same way](https://github.com/ncnielsen/roemer/blob/73b3ee9b/verification/side-by-side/gauge-wave/PLAN_collapse.md).
+- **Collapsing Gowdy** converges at fourth order to the exact solution, with Z4c and with CCZ4. The errors of Z4c are larger than those Daverio et al. print for
+  "Z4c", but [their Z4c is another system](#which-z4c).
 
 A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the error of the gauge wave is then larger than the wave.
+
+<a id="with-the-algebraic-constraints-imposed"></a>
+## The algebraic constraints
+
+Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer does so only on request. With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
+error of the robust-stability test grows all the same.
+
+An option, off by default, imposes det γ̃ = 1 and tr Ã = 0 after every step (`--impose-algebraic-constraints true`; run files: `[evolution]
+impose_algebraic_constraints = true`, explained in [Run files](run-files.md); in code, `Z4cParams::with_impose_algebraic_constraints(true)`). It matters most for
+data that violate the two on purpose, as the robust-stability test's noise does:
+
+```sh
+roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true --out results
+```
+
+The short runs converge at fourth order with the option as they do without it, for all four formulations.
+In the long run the noise then grows only linearly or less: without damping and dissipation the error of γ_xx at t = 1000 is 2.7·10⁻⁸ instead of 1.6·10⁻⁶ (Z4c, ρ = 1). The option does not help the other tests: expanding
+Gowdy ends at the same times, and the gauge waves in the puncture gauge behave the same ([all the measured runs](https://github.com/ncnielsen/roemer/blob/main/benchmarks/results/testbeds/README.md)).
 
 ## Which Z4c
 
 Papers use the name Z4c for more than one system. This solver has the one of Cao & Hilditch (2012); their step that imposes
-the algebraic constraints is [an option](#with-the-algebraic-constraints-imposed). The "Z4c" of Daverio, Dirian & Mitsou (their equations with s = 1, c = 0) treats the constraints differently:
+the algebraic constraints is [an option](#the-algebraic-constraints). The "Z4c" of Daverio, Dirian & Mitsou (their equations with s = 1, c = 0) treats the constraints differently:
 
 | equation | this solver, as Cao & Hilditch | Daverio et al., s = 1, c = 0 |
 |---|---|---|
@@ -124,37 +145,6 @@ linearly with BSSN, at the same rate at every resolution, while Z4c's stays smal
 instability, and it comes from the test's noise, not from the evolution: the random noise breaks the algebraic
 constraints det γ̃ = 1 and Ã trace-free, and in BSSN such a violation doesn't propagate away (a constant trace of Ã
 makes det γ̃ drift linearly). Data that satisfy the two algebraic constraints at t = 0 show no growth.
-
-## The algebraic constraints
-
-Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer does so [only on
-request](#with-the-algebraic-constraints-imposed). With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
-error of the robust-stability test grows all the same. In a trial run at ρ = 1 that imposed both after every step, the error at
-t = 1000 was 2.7·10⁻⁸ instead of 1.6·10⁻⁶ and grew linearly. The test's noise breaks these constraints on purpose.
-
-Back to the testbeds: each run writes `<test>_<gauge>_rho<ρ>.csv` with columns
-`t, H_linf, H_l2, M_linf, M_l2, error, alpha_min, alpha_max`, and a `.provenance.txt` file with
-the settings. A run that becomes non-finite stops and reports the time: the paper's "or until
-the code crashes". The data vary along x only, so the channel is one point wide in y and z.
-That's a shortcut, but a safe one: it gives results computationally equivalent (identical to the last bit) to those of the specified 3 × 3 cross-section (a
-test in the repository proves it).
-
-To run them from the library instead, use `spacetime::testbeds::{Testbed, TestbedRun, run}`, an [internal module](library.md#what-you-can-rely-on).
-
-## With the algebraic constraints imposed
-
-An option, off by default, imposes det γ̃ = 1 and tr Ã = 0 after every step (`--impose-algebraic-constraints true`; run files: `[evolution]
-impose_algebraic_constraints = true`, explained in [Run files](run-files.md); in code, `Z4cParams::with_impose_algebraic_constraints(true)`). It matters most for
-data that violate the two on purpose, as the robust-stability test's noise does:
-
-```sh
-roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true --out results
-```
-
-The short runs converge at fourth order with the option as they do without it, for all four formulations (`solver/tests/convergence_algebraic.rs`).
-In the long run the noise then grows only linearly or less: without damping and dissipation the error of γ_xx at t = 1000 is 2.7·10⁻⁸ instead of 1.6·10⁻⁶ (Z4c, ρ = 1), and between
-t = 500 and 1000 it grows at most two-fold instead of eleven-fold, at ρ = 1, 2 and 4, with Z4c and CCZ4. In new runs with three samples of the noise the test meets all its criteria with the option, and misses eight without it (`verification/new-checks-0.15/README.md`). The other failures named above stay as they are with the option: expanding
-Gowdy ends at the same times, the gauge waves in the puncture gauge behave the same, and the errors of collapsing Gowdy change by 3 % at most (`verification/algebraic-constraints/README.md`).
 
 ## Results
 

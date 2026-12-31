@@ -1,12 +1,60 @@
 # Neutron stars: the perfect fluid
 
 *On the processor and the GPU, computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
-follow the stars. AMD cards: tested on one card ([known limitations](validation.md#amd-cards)).*
+follow the stars. AMD cards: tested on one card ([known limitations](known-limitations.md#amd-cards)).*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
-models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
-the equations and numerical methods behind it, shows how to set up a star in a run file, and gives the
-checks against published results, so you know how far to trust what you get.
+models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter shows how to set
+up a star in a run file, explains the equations, the numerical methods and their options, and says what to check in your own run.
+
+## A star in a run file
+
+In practice, you'll usually set up a star in a run file. This one evolves the standard test star to
+t = 1000 with the spacetime evolving alongside the fluid:
+
+```toml
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 0.5
+points = 49            # the box must hold 1.2 times the star's isotropic radius; farther out is better (below)
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 1.28e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1000.0
+cowling = false        # true: the spacetime stays fixed
+[evolution.damping]
+kappa1 = 0.02
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"         # t, rho_c, rho_max, rest_mass, alpha_c
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 10.0
+```
+
+`roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
+as for every run (a resumed star run is computationally equivalent to an uninterrupted one).
+
+**Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
+signal from there has reached it: with the edge at 2.6 times the star's radius the central density [changed by 0.4 to 2 %
+within t = 50](known-limitations.md#star-near-the-edge). Compare with a larger box, or put the star on
+[refined grids](#stars-on-refined-grids).
+
+The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
+transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,
+ρ_c = 1.28 × 10⁻³, units G = c = M_☉ = 1) it gives a gravitational mass 1.400, an areal radius 9.586 and a
+rest mass 1.506, as published.
 
 ## Equations and numerics
 
@@ -161,25 +209,19 @@ Where the table holds no Y_e in β-equilibrium at a density of the cold slice, t
   level, on the processor and the GPU, computationally equivalent. FUKA binaries start from a table too ([FUKA](fuka.md)). Not yet: LORENE data or the XCTS star with a
   table, Y_e and T in the `fields` output.
 
-**Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust, not yet from a run file). A hot clump is
-built at a constant specific entropy s and a uniform Y_e rather than at a constant temperature: s is fixed by the
-centre, s = s(ρ_c, T_c, Y_e), from the table's `entropy` (k_B per baryon), and along it T falls with ρ. The slice
-stops where T reaches the table's lowest temperature (SFHo: 0.1 MeV, between 2 × 10⁷ and 7 × 10⁸ g/cm³ for clumps
-with ρ_c = 10¹¹ g/cm³); a hot star has no zero-pressure surface inside a table, so its surface is a choice: that
-density or a higher one. The rest masses hardly depend on it (0.1 % between 6 × 10⁷ and 2 × 10⁸ g/cm³ at
-T_c = 2.6 MeV), the radii do (400 and 388 km). This reproduces the minimum bound masses of Cheong & Rosswog (2026):
-"bound" there means in hydrostatic equilibrium; a clump with the same ρ_c, T_c and Y_e but less mass cannot hold
-itself together. SFHo: `https://stellarcollapse.org/~evanoc/Hempel_SFHoEOS_rho222_temp180_ye60_version_1.1_20120817.h5.bz2`
-(321 MB compressed, SHA-256 of the `.h5` 82a4acd670189917800567f6b75bb2a3605f6ae7f9068215a1eec0acf924cb3d).
-
 Tables are large (LS220: 242 MB) and are not part of the repository; download one from stellarcollapse.org. For
 example LS220 (`https://stellarcollapse.org/EOS/LS220_234r_136t_50y_analmu_20091212_SVNr26.h5.bz2`, 169 MB
 compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed552c8141d1ddba34c19), the tables'
-licence is CC BY-NC-SA 3.0.
+licence is CC BY-NC-SA 3.0. SFHo, the table of the hot stars below, is `https://stellarcollapse.org/~evanoc/Hempel_SFHoEOS_rho222_temp180_ye60_version_1.1_20120817.h5.bz2`
+(321 MB compressed, SHA-256 of the `.h5` 82a4acd670189917800567f6b75bb2a3605f6ae7f9068215a1eec0acf924cb3d).
 
 The tables are checked on synthetic tables with exact answers, on LS220 and on SFHo's hot stars against Cheong & Rosswog
 2026 (in a clone of the repository, `NR_EOS_TABLE=LS220.h5 cargo test --release -p roemer-core --lib real_table -- --ignored`, and `NR_EOS_TABLE=SFHo.h5 cargo test --release -p roemer-core --lib sfho_hot_stars -- --ignored`, each with the table's own path;
 the website has [the results](https://numericalsolution.com/verification/neutron-stars.html)).
+
+**Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust only) are built at a constant specific entropy s and a uniform Y_e rather than at a constant temperature: the
+centre fixes s = s(ρ_c, T_c, Y_e), from the table's `entropy` (k_B per baryon), and T falls with ρ along it. A hot star has no zero-pressure surface inside a table, so its surface is a choice: the density where T reaches the table's lowest temperature,
+or a higher one. The rest masses hardly depend on it, the radii do ([the measured stars](https://github.com/ncnielsen/roemer/blob/main/benchmarks/results/fluid/README.md#hot-stars-at-constant-entropy)).
 
 ## Higher-order numerics
 
@@ -266,17 +308,13 @@ it. The merger codes use far lower floors: GR-Athena++ takes ρ_atm between 10�
 density (Cook et al. 2023, arXiv:2311.04989, sec. 3.5; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3); AthenaK ran
 this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Fields, Zhu et al. 2024, arXiv:2409.10384, sec. 6).
 
-**Why a lower floor needs fallbacks of its own.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
-unit or two, at 10⁻¹² and below in their first step. Every failure we found (about 43 000 of them, in runs of the imported binary on one level at h = 1 with floors
-from 10⁻¹⁰ to 10⁻¹⁶, with the default numerics and with WENO-Z, HLLC and the positivity limiter) was the same kind
-of cell: in the stars' surface layer, moving at v ≈ 0.12 to 0.14, with an energy τ smaller than its motion alone
-needs, τ < D(W − 1). Its internal energy would be negative, so no pressure fits. Truncation error does this at a
-cold star's surface, where the internal energy is a few ten-thousandths of the kinetic energy. These cells have the
-star's densities, D from 10⁻⁹ up to 10⁻⁵ (one per cent of the maximum on that coarse grid), not the floor's. The
-fallbacks were tied to the floor, at 10⁴ and 10⁶ `rho_atm`, so a lower floor shrank them below those densities, and
-the first such cell stopped the run. With the higher-order numerics there are far fewer of them (at
-`rho_atm = 1e-11`, 12 in ten time units, against 14 000 in the 2.25 the default numerics lasted), so those runs got
-down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
+**A lower floor needs fallbacks of its own.** At a cold star's surface the truncation error can leave a cell with an energy τ smaller than its motion alone
+needs, τ < D(W − 1), so that no pressure fits. Such cells have the star's densities, D from 10⁻⁹ up to 10⁻⁵, not the floor's. By default the
+fallbacks are tied to the floor, at 10⁴ and 10⁶ `rho_atm`: a lower floor shrinks them below those densities, and the first such cell stops the run. So
+**with `rho_atm` below 1e-10, set `reset_below = 1e-6` and `cold_below = 1e-4` too**, with the higher-order numerics as well: they make far fewer such cells, but not none.
+
+**Which floor to choose.** On a large grid a flat floor of 10⁻¹⁶, with these two fallbacks and `pressure_floor = 1e-22`, is the simple choice; the atmosphere then holds about a millionth of a solar mass. The `profile` below is for a
+higher floor near the stars and a negligible one far out. The stars themselves evolve the same way with either ([measured with several floors](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/atmosphere_and_resets.md)).
 
 **The options.** Under `[fluid.atmosphere]`, with the floor itself, `rho_atm`:
 
@@ -332,10 +370,10 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature_mev = 
   motion needs, and its rest mass stays on the grid. GR-Athena++'s PrimitiveSolver also raises τ to its cold floor
   and leaves the other variables untouched (Cook et al. 2023, app. A). The other way to keep D: set `reset_below`
   below the floor's threshold (100 `rho_atm`), and every such failure takes the cold recovery, which keeps D, S and
-  τ and changes only the primitives. The comparison is under [Interventions](#interventions).
+  τ and changes only the primitives. [The two ways are compared](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/atmosphere_and_resets.md#keeping-the-rest-mass-of-failed-surface-recoveries) in the record of the merger.
 
-  `"keep_density"` is the default because of the merger benchmark's coarse run: with it the rest mass lost to the
-  merger is 275 times smaller (`verification/neutron-star-merger/results/README.md`). With a magnetic field (`[fluid.magnetic]`) the default is
+  `"keep_density"` is the default because it keeps far more of the rest mass: in a neutron-star binary the loss to the merger is
+  [275 times smaller](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/README.md) with it. With a magnetic field (`[fluid.magnetic]`) the default is
   `"atmosphere"` and `"keep_density"` is refused: the magnetised recovery has no such correction yet.
 
   With a tabulated equation of state the correction is the same at the cell's own Y_e: ε and p of the
@@ -347,122 +385,6 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature_mev = 
   floor. So with a table this option seldom acts.
 
 The GPU applies the same rules in the same order (test GF15).
-
-**What it does on one level.** The imported binary (`kind = "lorene"`, 61³ points at h = 1, coupled to Z4c) to
-t = 10, with each floor, the default numerics (MC–HLLE) and WENO-Z with HLLC and the positivity limiter. "Fixed
-fallbacks" means `reset_below = 1e-6` and `cold_below = 1e-4`:
-
-| Floor, numerics | Outcome | Rest mass, change to t = 10 | Hamiltonian constraint at t = 10 |
-|---|---|---|---|
-| 10⁻¹⁰, MC–HLLE | runs | −2.0 × 10⁻³ | 7.37 × 10⁻⁵ |
-| 10⁻¹¹, MC–HLLE | stops at t = 2.25 (a surface cell at D = 1.1 × 10⁻⁵) | | |
-| 10⁻¹² … 10⁻¹⁶, MC–HLLE | stops in the first step | | |
-| 10⁻¹³ and 10⁻¹⁶, MC–HLLE, fixed fallbacks | runs | −2.0 and −1.7 × 10⁻³ | 7.37 and 7.36 × 10⁻⁵ |
-| 10⁻¹⁰, WENO-Z | runs | −9.0 × 10⁻⁵ | 7.31 × 10⁻⁵ |
-| 10⁻¹¹, 10⁻¹², 10⁻¹³, 10⁻¹⁴, WENO-Z | runs | −1.1 × 10⁻⁵, −1.2 × 10⁻⁶, −1.3 × 10⁻⁷, −2.0 × 10⁻⁸ | 7.30 × 10⁻⁵ |
-| 10⁻¹⁶, WENO-Z | stops in the first step | | |
-| 10⁻¹⁶, WENO-Z, fixed fallbacks | runs | −8.7 × 10⁻⁹ | 7.30 × 10⁻⁵ |
-
-The largest density at t = 10 is the same to five digits in every run of one scheme (9.4107 × 10⁻⁴ with MC, 9.5105 ×
-10⁻⁴ with WENO-Z). Two things stand out. With WENO-Z the rest mass the stars lose falls tenfold with every factor
-ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer layer below 100 ρ_atm, not a numerical
-loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
-
-**What it does on a large grid.** The coarse benchmark file of `verification/neutron-star-merger` (seven levels, finest
-spacing 0.375, outer boundary at 1056), on the processor to t = 12, at `rho_atm = 1e-10` and at two lower floors, all
-with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with η = 2 that
-file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
-files are checked for. The reproduction's README has the details and the choice η = 0.25.)
-
-| | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `pressure_floor = 1e-22` | 10⁻¹³ with `profile = { r0 = 60, power = 3 }` |
-|---|---|---|---|
-| atmosphere's rest mass at t = 0 | 0.95167 | about 10⁻⁶ | about 10⁻⁶ |
-| total rest mass at t = 0 (the stars hold 3.24801) | 4.19968 | 3.24801 | 3.24801 |
-| change of the total to t = 12 | −2.6 × 10⁻⁴ | −3.0 × 10⁻⁷ | −7.3 × 10⁻⁷ |
-| ρ_max at t = 12 | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ |
-| Hamiltonian constraint at t = 12 (rms, common region) | 7.75 × 10⁻⁵ | 7.74 × 10⁻⁵ | 7.74 × 10⁻⁵ |
-
-At `rho_atm = 1e-10` the atmosphere holds almost a third as much rest mass as the stars; at either lower one it holds
-a millionth of a solar mass, and the stars themselves evolve the same way (ρ_max equal to six digits, the
-constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files use; the
-profile is there for when you want a higher floor near the stars and a negligible one far out.
-
-## A star in a run file
-
-In practice, you'll usually set up a star in a run file. This one evolves the standard test star to
-t = 1000 with the spacetime evolving alongside the fluid:
-
-```toml
-format = 4
-defaults = "0.18"
-system = "fluid"
-[grid]
-spacing = 0.5
-points = 49            # the box must hold 1.2 times the star's isotropic radius; farther out is better (below)
-[initial_data]
-kind = "tov"
-k = 100.0
-rho_c = 1.28e-3
-[gauge]
-eta = 2.0
-[evolution]
-t_end = 1000.0
-cowling = false        # true: the spacetime stays fixed
-[evolution.damping]
-kappa1 = 0.02
-[fluid.atmosphere]
-rho_atm = 1e-10
-[fluid.eos]
-kind = "gamma_law"
-gamma = 2.0
-[[observe]]
-kind = "fluid"         # t, rho_c, rho_max, rest_mass, alpha_c
-every = 1.0
-[[observe]]
-kind = "constraints"
-every = 10.0
-```
-
-`roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
-as for every run (a resumed star run is computationally equivalent to an uninterrupted one).
-
-**Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
-signal from there has reached it: with the edge at 2.6 times the star's radius the central density [changed by 0.4 to 2 %
-within t = 50](validation.md#star-near-the-edge). Compare with a larger box, or put the star on
-[refined grids](#stars-on-refined-grids).
-
-The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
-transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,
-ρ_c = 1.28 × 10⁻³, units G = c = M_☉ = 1) it gives a gravitational mass 1.400, an areal radius 9.586 and a
-rest mass 1.506, as published.
-
-## Checks
-
-The fluid is compared with Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
-tested from a one-dimensional shock tube up to a star coupled to Z4c. Not every comparison passes. The shock tube and
-the collapse of an unstable star meet their criteria. Three comparisons fail: the central density of a star at rest
-coupled to Einstein's equations (Font et al.), the migration of an unstable star (Font et al.; Thierfelder et al. 2011)
-and a binary neutron-star merger (Cook et al.: merger time, frequency and convergence; the amplitude is inside its
-criterion). A published merger with magnetic fields and neutrinos fails too. All numbers and criteria:
-[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). What you can check in your own run:
-
-**Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
-truncation error excites its radial modes, and their frequencies are a standard test. The example
-`tov_oscillation` records the central density, and `benchmarks/tools/tov_frequency.py` takes the spectrum:
-
-```sh
-cargo run --release -p roemer-core --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
-python3 benchmarks/tools/tov_frequency.py cowling.txt 50
-```
-
-Reference values for this star with the spacetime fixed: F-mode 2.686 kHz and first overtone H1 4.549 kHz, from the linear equation of
-its radial modes (`benchmarks/tools/tov_cowling_modes.py` solves it; no simulation). Values in the literature differ from it by up to 0.7%:
-2.701 and 2.696 (Font et al. 2002, Table I, nonlinear codes), 2.684 (arXiv:1011.3010, a 3D code; it cites 2.706). Coupled to Einstein's equations: F-mode 1.458 kHz (arXiv:1011.3010).
-
-The frequencies rise towards the reference values as the grid is refined; at the finest grids of a production run
-the F-mode should be within about 1 %. Two things bias such a measurement: over a few periods the overtones pull a fit
-of one sinusoid low (0.55 % over two periods), and the reference must be this star's linear mode, so fit F and H1
-together over several periods.
 
 ## When the star collapses to a black hole
 
@@ -483,8 +405,7 @@ arXiv:2406.05126). The threshold
 0.2 is the one AthenaK uses for neutron-star mergers, also with Z4c (Fields et al. 2025,
 arXiv:2409.10384). Thierfelder, Bernuzzi, Hilditch, Brügmann & Rezzolla (2011, Phys. Rev. D 83, 064022, arXiv:1012.3703; not the binary paper of Thierfelder, Bernuzzi & Brügmann cited elsewhere) collapsed this very star with and without
 setting the matter to the atmosphere well inside the horizon and saw no difference. The horizon is needed as
-well as the lapse because, in a collapse, the lapse at the centre falls below 0.2 long before any horizon exists
-(at t ≈ 37 against 55 in the collapse run of the unstable-star reproduction, `collapse_vm001_h025_box12`), and the star must not be touched then.
+well as the lapse because, in a collapse, the lapse at the centre falls below 0.2 long before any horizon exists, and the star must not be touched then.
 
 The excision itself changes nothing outside the horizon. But the resets described below ("Just outside the
 horizon") also act outside it, and without any horizon: a run is computationally equivalent to one without them only where
@@ -492,8 +413,7 @@ neither the excision nor those resets act. The log and the output's attribute `f
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
 **Finding the horizon in time.** The excision can only act once the horizon has been found, and a fluid left alone
-near a young black hole fails within some ten M (the unstable-star reproduction: 7 to 13 M after the horizon formed, for a black hole of
-1.45; twice that for a merger's remnant). A `horizon` observer that searches every 24 M can find it that much too
+near a young black hole [fails within some ten M](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/atmosphere_and_resets.md#the-horizon-must-be-found-in-time). A `horizon` observer that searches every 24 M can find it that much too
 late. So on refined grids it searches more often once a collapse is under way: when the lapse at its centre has
 fallen below `fast_below_lapse` (default 0.3), the next search comes after `fast_every` (default a quarter of
 `every`, at least one coarse step) instead of `every`. The lapse at the centre falls below 0.3 well before a horizon
@@ -511,11 +431,7 @@ box reads from its parent in the stage the reset happens (its ghost cells' prolo
 stencil): in a test where the central covered cell is made NaN, every value of every box after the step equals that
 of the run without the NaN: computationally equivalent. The margin does not isolate a reset at the edge of the covered region,
 though: a child reads its parent again after the parent's three stages, and within those a reset spreads by up to
-two cells per stage (MC) or three (the other reconstructions). With a NaN in a covered cell right at the margin's
-edge we measured, after one step of the unstable star on two levels coupled to
-Z4c, changes in the child of up to 2.6 × 10⁻⁵ of D (MC) and 1.1 × 10⁻⁵ (WENO-Z, HLLC and the limiter), in the parent
-up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not computationally equivalent. A wider margin (about 7 cells with MC, 10 with the
-others) would isolate it; the margin is four. A failure that none of
+two cells per stage (MC) or three (the other reconstructions). A reset right at the margin's edge therefore changes the finer box a little, [by up to 2.6 × 10⁻⁵ of D in one step](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/atmosphere_and_resets.md#a-reset-at-the-edge-of-the-covered-region). A failure that none of
 the rules in this section covers still stops the run (every rule that acts is counted: "Interventions" below). The log says when this first happens ("a failed recovery in cells
 covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
 count as the attribute `covered_resets`. The Einstein Toolkit's GRHydro does the same: its check of failed recoveries
@@ -523,13 +439,8 @@ skips the points Carpet restricts from a finer level ("Even with mesh refinement
 a finer level, so this is really an error"; Mösta et al. 2014). GR-Athena++ and AthenaK evolve only the finest block
 at each place, so they have no such cells (Stone et al. 2020).
 
-This is what stopped the coarse merger benchmark at t = 4782, as the remnant collapsed: a NaN in box (1, 0), the
-level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 0.375 (see the reproduction's README).
-
 **Just outside the horizon.** The black hole grows as it swallows the remnant's matter, and the cells just outside
-its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. The medium
-merger benchmark stopped at t = 3960, 536 M after the horizon was found, with a failed recovery at r ≈ 1.98 from the
-centre (horizon radius 1.270), lapse 0.2018, √γ = 41. With the excision on, a failed recovery where √γ > 30 (several
+its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. With the excision on, a failed recovery where √γ > 30 (several
 times anything in a neutron star) or within 1.2 times the latest horizon's radius is reset to the atmosphere
 instead of stopping the run. This reset is the software's own choice, without a precedent we know of. IllinoisGRMHD
 has a similar test, but uses it differently: where ψ⁶ (√γ) exceeds its `Psi6threshold` "we assume we're inside the
@@ -547,8 +458,7 @@ keep the largest radius (the output's attribute `excision_radius`), so a resumed
 as one run straight through. A
 run without such a failure is computationally equivalent.
 
-**Following the hole.** A black hole formed from a merger's remnant need not stay where it formed: on the medium
-benchmark the lapse minimum moved 0.75 along y within 540 M of the horizon's appearance. The `horizon` observer
+**Following the hole.** A black hole formed from a merger's remnant need not stay where it formed. The `horizon` observer
 therefore searches about the centroid of the horizon it found last (its `centre`, default the grid centre, only
 for the first search), and the excised region is a sphere about that centroid, its radius the largest horizon
 radius found so far. The log says when the excised region grows or moves, and the output's attribute
@@ -556,10 +466,7 @@ radius found so far. The log says when the excised region grows or moves, and th
 stars (`follow`, `[grid.chains]`) follow the hole too once a horizon has been found: the tracked star nearest to its
 centroid is replaced by the centroid (with `follow`, the boxes go to the centroid), so that the finest boxes stay
 on the black hole instead of following the centre of rest mass of the matter left over (the log says
-"the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes. With both held at the
-grid centre the medium benchmark stopped with the spacetime NaN at a point 1.78 from the drifted hole's centre,
-inside its horizon (radius 1.86), but 2.33 from the grid centre: outside the excised sphere and outside the resets
-described above.
+"the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes.
 
 **Fluxes and recoveries next to the black hole.** Three more things keep a NaN from being made there, or from
 travelling unseen. A cell's state that is subluminal at its own centre can be faster than light in
@@ -568,10 +475,8 @@ cell to cell; the face's flux is then NaN. A face flux that is not finite is the
 fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
 2011, Phys. Rev. D 84, 044012, arXiv:1104.4751, sec. IV.D). This applies to every face, at any density and lapse, not
 only next to the hole: a degenerate state inside a star would also lose the pressure on that face. These
-faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery:
-if the cold fallback inside a collapse (lapse below 0.2) returned NaN primitives as a success, they would
-reach the spacetime as its source, and the run would stop only where the resets above do not
-apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
+faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery, so that no NaN reaches the
+spacetime as its source. And the cold fallback (surface layers below `cold_below`,
 or inside a collapse) caps its velocity at a Lorentz factor of 10, IllinoisGRMHD's `GAMMA_SPEED_LIMIT`: without the cap a
 state that fails with |S| near τ + D moves with W of several hundred, and its stress-energy, D h W, is hundreds of
 times the cell's energy. Where a cell's metric itself is not finite, the run stops there, whatever the excision
@@ -579,11 +484,12 @@ or the resets would do, and the physical metric the fluid sees takes χ no small
 right-hand side uses; Brügmann et al. 2008, sec. II.C: χ "consistently replaced … by max(χ, ε) … wherever divisions
 by χ occur"). A finite flux, a finite state and a recovery that converges are not touched.
 
+[Where the runs of a neutron-star merger stopped](https://github.com/ncnielsen/roemer/blob/main/verification/neutron-star-merger/results/atmosphere_and_resets.md#where-the-runs-of-the-merger-stopped) without these rules is in the record of that reproduction.
+
 ## Interventions
 
 Every rule above that changes the fluid is counted, with the rest mass it adds or removes, so
-that a run can say where its rest mass went. The need showed in the merger benchmark: a run lost about 10⁻³ of its rest
-mass by the merger, and its outputs could not tell which rule, or the outer boundary, took it.
+that a run can say where its rest mass went.
 
 The rest mass M = Σ D h³ over the composite grid (every box's cells that no finer box covers) changes only where
 something replaces the conserved variables. Each such thing is a term of its budget:
@@ -654,27 +560,6 @@ interval since the row before; see [Output reference](outputs.md)), a line in th
 output's attribute `fluid_interventions`. Checkpoints keep the counters (section
 `fluid.budget`), so a resumed run writes the rows of one run straight through.
 
-**Keeping the rest mass of failed surface recoveries.** A small CPU analogue of the merger
-benchmark (`verification/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
-benchmark's `[fluid]` settings, finest spacing 1, run to t = 300. Rest mass is given as a fraction of its initial
-value:
-
-| `[fluid.atmosphere]` | ΔM/M | interventions | outflow | of which `reset_below` | ρ_max at t = 300 | H (rms) at t = 300 |
-|---|---|---|---|---|---|---|
-| `reset_below = 1e-6`, `failed_recovery = "atmosphere"` | −3.06 × 10⁻⁴ | −2.60 × 10⁻⁴ | −4.6 × 10⁻⁵ | −2.59 × 10⁻⁴ (1.4 × 10⁵ resets) | 3.6615 × 10⁻⁴ | 9.008 × 10⁻⁶ |
-| `reset_below = 1e-15` (every failure takes the cold recovery) | −7.2 × 10⁻⁵ | −1.2 × 10⁻⁵ (τ ≤ 0) | −6.0 × 10⁻⁵ | none | 3.6628 × 10⁻⁴ | 8.976 × 10⁻⁶ |
-| `reset_below = 1e-6`, `failed_recovery = "keep_density"` | −6.1 × 10⁻⁵ | −4.3 × 10⁻⁷ | −6.0 × 10⁻⁵ | 0 (4.0 × 10⁵ corrections) | 3.6627 × 10⁻⁴ | 8.990 × 10⁻⁶ |
-
-The three runs agree on the stars: the maximum density matches to four digits at every time we checked (t = 40,
-60, 100, 200, 300), and the constraint norms match to 0.2 %. None became unstable. The two variants that keep D
-remove 20 to 600 times less rest mass through interventions. What they keep partly reaches the outer boundary
-later, so the outflow grows by about 30 %. The cold recovery changes only the primitives. Its cells keep their
-too-small τ, so some of them later meet the lowest τ allowed and are reset there. `keep_density` raises τ to the cold value,
-which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
-recovery of the corrected state is at its round-off. That is why there are more corrections than resets. `keep_density` is the default (above). The
-merger benchmark's coarse run with it lost 275 times less rest mass to the merger
-(`verification/neutron-star-merger/results/README.md`).
-
 ## Stars on refined grids
 
 *On the processor and the GPU.*
@@ -691,7 +576,7 @@ levels needs. A cell takes its metric as the mean of its eight corners; a point 
 the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges (four with the
 higher-order reconstructions).
 
-`[fluid] coupling = "fourth_order"` carries both to fourth order instead. The metric of a cell, with its derivatives, is the cubic
+<a id="coupling"></a>`[fluid] coupling = "fourth_order"` carries both to fourth order instead. The metric of a cell, with its derivatives, is the cubic
 through the 4 × 4 × 4 points about it, that of a face the cubic through the 4 × 4 points in its plane, and the stress-energy at a point
 the cubic through the 4 × 4 × 4 cells about it. The mean stays where a cubic is no use: where its lapse is not positive or its metric not
 positive definite; at a point with atmosphere among the 64 cells, as at a star's surface; at a point beside the edge of a box, and where the
@@ -845,7 +730,9 @@ that common region its own size, so the coarser boxes can stay small. And the `w
 it does for black holes: Ψ₄'s modes on spheres about the grid centre, each taken on the finest box that holds the
 sphere. The spheres should lie well outside the matter, where only the thin atmosphere is left.
 
-What isn't there yet: adaptive refinement with fluids, and XCTS stars on more than one level.
+**Keep η times the coarsest time step at or below 2** (`eta` under `[gauge]`), or the damping of the shift becomes unstable; run files are checked for it.
+
+What isn't there: adaptive refinement with fluids, and XCTS stars on more than one level.
 
 ### Refined stars on the GPU
 
@@ -898,28 +785,10 @@ of a box sends the whole state of the other computer's blocks to the first and b
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
   four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
-- On two computers, with an RTX 4090 in one and an RX 9070 XT in the other, two neutron stars ran to the same fields as on one card, to the last bit, and so did a magnetised star with a table and each of the two neutrino schemes. On two computers, stars' boxes that move and merge are tested in emulation only.
+- On two computers, two neutron stars and a magnetised star with a table and neutrinos ran to the same fields as on one card, to the last bit
+  ([the record](https://github.com/ncnielsen/roemer/blob/main/benchmarks/runs/several_cards/results/README.md)). Boxes of stars that move and merge on two computers are tested in emulation only.
 
-These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
-
-| Test | What it covers |
-|---|---|
-| GF6 | a static star on three levels, coupled to Z4c and with the spacetime fixed |
-| GF7 | a boosted star whose finest box follows it and moves |
-| GF8 | a blob crossing a box edge, with and without refluxing (the conserved totals too) |
-| GF9 | the excision acting on two levels |
-| GF10 | the refined collapse, past the horizon's formation (a long test) |
-| GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
-| GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
-| GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
-| GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
-| GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
-| GF18–GF20, GR24 | the magnetic field: see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
-| GR34–GR36 | RAM expansion (see [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, without RAM expansion and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
-
-On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
-reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
-card, `cargo test --release -p roemer-gpu --features emulate -- schemes_match` runs both.
+What the GPU's tests of these stars cover is listed under [Running the tests](validation.md#the-gpu-tests).
 
 ## Tracer particles
 
@@ -1010,11 +879,33 @@ The example `tov_oscillation_gpu` runs the oscillating star with the same argume
 cargo run --release -p roemer-gpu --example tov_oscillation_gpu -- z4c 49 0.5 1000 1 > z4c.txt
 ```
 
-On an RTX 4090 a step of the coupled star at n = 49 took 10.7 ms, about 40 times as fast as on the eight threads of a
-laptop's processor; with the spacetime fixed, it took 3.0 ms (measured in December 2026 with a development version of 0.4). Under the hood, the coupling uses the matter
+A card takes such steps many times faster than a laptop's processor ([measured speeds](https://numericalsolution.com/scalability/gpus.html)). Under the hood, the coupling uses the matter
 interface of the Z4c kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU
 state before every right-hand side.
 
 In a run file, you don't need any of this code: `[device] kind = "gpu"` does the same through
 `roemer`, and the output and the checkpoints are those of a processor run, computationally equivalent.
 
+## Checks
+
+**Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
+truncation error excites its radial modes, and their frequencies are a standard test. The example
+`tov_oscillation` records the central density, and `benchmarks/tools/tov_frequency.py` takes the spectrum:
+
+```sh
+cargo run --release -p roemer-core --example tov_oscillation -- cowling 49 0.5 1000 1 > cowling.txt
+python3 benchmarks/tools/tov_frequency.py cowling.txt 50
+```
+
+Reference values for this star with the spacetime fixed: F-mode 2.686 kHz and first overtone H1 4.549 kHz, from the linear equation of
+its radial modes (`benchmarks/tools/tov_cowling_modes.py` solves it; no simulation). Values in the literature differ from it by up to 0.7%:
+2.701 and 2.696 (Font et al. 2002, Table I, nonlinear codes), 2.684 (arXiv:1011.3010, a 3D code; it cites 2.706). Coupled to Einstein's equations: F-mode 1.458 kHz (arXiv:1011.3010).
+
+The frequencies rise towards the reference values as the grid is refined; at the finest grids of a production run
+the F-mode should be within about 1 %. Two things bias such a measurement: over a few periods the overtones pull a fit
+of one sinusoid low (0.55 % over two periods), and the reference must be this star's linear mode, so fit F and H1
+together over several periods.
+
+**Verification.** The fluid is compared with published results from a one-dimensional shock tube up to a star coupled to Z4c and a binary, and not every comparison passes. Those that fail are the central density of a star at rest
+coupled to Einstein's equations, the migration of an unstable star, a binary neutron-star merger (merger time, frequency and convergence) and a merger with magnetic fields and neutrinos;
+all numbers and criteria are on [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).

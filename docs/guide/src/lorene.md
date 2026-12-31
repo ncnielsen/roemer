@@ -234,14 +234,6 @@ Without centres in the run file, boxes that follow the stars and the `track` obs
 to `lorene-export --centres`. Adaptive refinement isn't available with imported data: its boxes come out of the data
 themselves, and LORENE would have had to evaluate points nobody knew about yet.
 
-We checked this with a synthetic binary: two TOV stars written in lorene-export's format (K = 100, Γ = 2, at
-x = ∓9, moving at ±0.3 along y, boosted and superposed), with one chain per star on two levels, coupled to Z4c, to
-t = 4. The run matches `kind = "stars"` with the same two stars (which sets up the same superposition, without the
-round trip through LORENE's units) to 2 × 10⁻¹³; the stars move 0.80 along y, and their chains move a cell with
-them; a run stopped and resumed is computationally equivalent, identical to the last bit (`lorene::tests::boxes_follow_imported_stars`). On the GPU
-the same binary, with tracers and Ψ₄'s modes, gives output computationally equivalent to the processor's, also when stopped and resumed
-(GR16, run without a card through the GPU crate's `emulate` feature).
-
 ## Units and conventions
 
 LORENE gives coordinates in km, the extrinsic curvature in c/km, the baryon density in kg/m³, the specific
@@ -265,7 +257,7 @@ For the Γ = 2 data sets κ = 0.0332 gives K = 123.6, the value the papers that 
 ## How well it works
 
 The import is checked on the benchmark binary at three spacings (masses, constraints, conversions, a short
-evolution); the website has [the results](https://numericalsolution.com/verification/neutron-stars.html). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
+evolution), and boxes that follow the stars on a synthetic binary of two known stars; the website has [the results](https://numericalsolution.com/verification/neutron-stars.html). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
 suite, as it needs the evaluated files) reproduces those numbers:
 `NR_LORENE_RUNS=bns_h1.0.toml,bns_h0.75.toml,… cargo test --release -p roemer-core lorene_benchmark -- --ignored --nocapture`.
 
@@ -278,8 +270,7 @@ What to check in your own run:
 - **Constraints.** Outside the stars the Hamiltonian constraint stays at the accuracy of the data set itself; inside it
   converges with the spacing; over the whole grid the stars' surfaces dominate and the convergence is about first order.
 - **Resolution.** About nine points across a star's radius are enough to see the stars orbit, not for a merger: the
-  rest mass falls at the stars' surfaces at such coarse spacing. A merger needs refined boxes that follow the stars
-  (above).
+  rest mass falls at the stars' surfaces at such coarse spacing. A merger needs refined [boxes that follow the stars](#boxes-that-follow-the-stars).
 
 **Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more: the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
@@ -288,14 +279,9 @@ D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as dens
 
 ## What is not there yet
 
-- Refined grids work with fixed boxes about `[grid] centre` and with boxes that follow the stars (see above): the
-  spacetime is taken at every box's points and the fluid at every box's cell centres, both evaluated by LORENE (so
-  evaluate again after changing the boxes; a values file made for one level lacks the cell centres, and the run
-  says so). Adaptive refinement isn't available with imported data. A synthetic data set (a TOV star in
-  lorene-export's format) runs on two fixed levels on the processor and, computationally equivalent, on the GPU (tests
-  `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
+- Adaptive refinement: the spacetime is taken at every box's points and the fluid at every box's cell centres, both evaluated by LORENE, so the boxes must be known beforehand.
+  Evaluate again after changing them; a values file made for one level lacks the cell centres, and the run says so.
 - Piecewise-polytropic and tabulated equations of state for LORENE's data. FUKA's data are imported with a
   piecewise polytrope, a Γ-law or a nuclear table: see [Importing FUKA data](fuka.md).
-- `[device] kind = "gpu"`: refined runs from imported data are checked for computational equivalence with the processor (GR15, run
-  without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
-  processor and haven't been tried on a card with imported data yet.
+- One-level runs from imported data haven't been tried on a card yet; they set up the same objects as on the processor. Refined runs are checked for
+  computational equivalence with the processor, without a card, through the GPU crate's `emulate` feature.
