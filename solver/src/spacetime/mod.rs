@@ -22,6 +22,7 @@ pub(crate) mod real;
 pub(crate) mod matter_rates;
 pub(crate) mod weyl;
 mod z4c_rates;
+pub(crate) mod z4c_boxes;
 pub mod hyperboloidal;
 pub mod matter;
 pub mod z4c;

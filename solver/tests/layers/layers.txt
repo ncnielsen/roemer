@@ -36,6 +36,9 @@ spacetime::boundary
 
 [systems] grids with fields, matter and fluids on them, initial data
 spacetime
+# (the boxes with a spacetime in them)
+mesh::refinement
+mesh::refinement_tree
 fields
 hydro
 initial_data

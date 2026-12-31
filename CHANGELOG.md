@@ -26,6 +26,11 @@ All notable changes are recorded here. The format follows
 - `Physics::setup_tree` needs the feature `internals` and carries no promise. *What to do:* set the state in `InitialData::at`.
 - `InitialDataSpec` has a new variant, `Fluid`, for an extension's stars. *What to do:* a `match` over all its variants needs it.
 - **`Matter::stress_energy` gets the derivatives of the fields and of the metric,** as `rhs` does: a source of gravity with ∂φ in it can now be written as a `Matter` too. *What to do:* add the argument `_: &MatterDerivs` to your function; a call of your own passes the derivatives that you give `rhs`. A `PointMatter` stays as it is.
+## [Unreleased] — 0.19
+
+### Added
+- **Refinement boxes for any kind of grid, in Rust.** The tree of boxes that move, merge and are rebuilt, and the fixed nested boxes, hold every grid that has the trait `mesh::grid::BoxGrid`, and step it with your own `mesh::grid::Equations`: `mesh::tree::RefinedTree` and `mesh::nested::Refined`.
+  A scalar wave in such boxes is a test and an example (`solver/tests/scalar_wave_tree.rs`). `mesh::refinement_tree::RefinedTree` and `mesh::refinement::Refined` are the same boxes with a spacetime inside. They keep their paths, functions and values: a program needs no change.
 
 ## [Unreleased] — 0.18
 

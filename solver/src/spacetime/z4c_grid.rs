@@ -7,8 +7,8 @@
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
 pub use crate::spacetime::boundary::OuterEdge;
-use crate::mesh::join::JoinOrder;
-use crate::mesh::step::{execute, Plan, Z4cBox, Z4cBoxes};
+use crate::mesh::step::step_one;
+use crate::spacetime::z4c_boxes::Z4cEquations;
 use crate::spacetime::boundary::{coord, d1_axis, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
     SYM6,
@@ -1371,8 +1371,7 @@ impl Z4cGrid {
 
     /// One RK4 step.
     pub fn step_rk4(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) {
-        let one = Z4cBox { grid: self, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
-        execute(Plan::one_box(), dt, &mut Z4cBoxes { levels: vec![vec![one]], join: JoinOrder::Four, params, eps_ko });
+        step_one(self, dt, &Z4cEquations { params, eps_ko });
     }
 }
 

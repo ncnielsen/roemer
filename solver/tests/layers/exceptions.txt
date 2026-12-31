@@ -1,7 +1,1 @@
 # Uses of an upper layer that are known: `module -> module`. The list may only shrink; the test says when a line can go.
-
-# The boxes hold a Z4cGrid with its matter. They have to be written for any grid.
-mesh::refinement -> spacetime::z4c_grid
-mesh::refinement_tree -> spacetime::matter
-mesh::refinement_tree -> spacetime::z4c_grid
-mesh::step::z4c -> spacetime::z4c_grid
