@@ -87,3 +87,5 @@ Ten steps of `m025` on 20 threads (EPYC 7663): 232 blocks were accepted. The who
 So both codes start from the same star. Roemer's evolves with a rest mass 0.36 % (0.21 % at 0.2) smaller on the grid, an error that falls with the square of the spacing. The gate's two criteria were asked of the wrong quantities and are left as they stand; whether this difference matters for the heights is not concluded.
 **Heights** are over each run's own first value, as section 8 says. That value is 3.1 % below the central density at 0.25 and 2.0 % at 0.2, in both codes.
 By section 6 the next run may start: `m020`, on the half grid, about 21 hours.
+
+**`m020` interrupted from outside, 31 December 2026.** The rented computer restarted at 16:53, at t = 393; the run itself had shown no error. By section 9 it went on at 17:46 from its last restart file, t = 350, with the same program, input and 20 threads. The history file and the log up to 393 are kept as `star.hst.to393` and `log.to393`.
