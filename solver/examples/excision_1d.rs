@@ -1,5 +1,5 @@
-//! The stability of excision with a shift faster than light, in one dimension: the numbers of the guide's chapter on the
-//! generalized harmonic formulation. `cargo run --release -p roemer-core --example excision_1d`
+//! The stability of excision with a shift faster than light, in one dimension: the numbers at the end of the
+//! guide's design chapter. `cargo run --release -p roemer-core --example excision_1d`
 //!
 //! The moving-excision research project's 1D model, psi_tt = -2w psi_xt + (1 - w^2) psi_xx, h = 1, RK4 at C = 0.25, both speeds w +- 1 < 0: outflow
 //! at the left end, zero data beyond the right end. Simple excision: the first `reach` points copy the time derivatives of

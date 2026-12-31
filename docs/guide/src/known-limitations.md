@@ -4,6 +4,11 @@ What you need to know before you run: what does not work, what is experimental, 
 The list is grouped by subject. How each area of physics fared against its papers is on the
 [Verification](https://numericalsolution.com/verification.html) pages.
 
+<a id="rtx-50"></a>**Do not compute neutron stars on an NVIDIA RTX 50 card with this version.** NVIDIA's compiler translates part of
+the code for matter wrongly for this newest generation of cards, so stars can come out wrong without a message. Compute
+them on another card or on the processor. The website tells
+[what was seen and what is repaired](https://numericalsolution.com/verification/open-problems.html#rtx-50).
+
 ## Black holes
 
 - <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself.** **Use at least 10 cells of the finest spacing per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
