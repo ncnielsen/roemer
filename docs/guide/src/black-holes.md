@@ -97,6 +97,83 @@ Holes at rest need no solver.
 same punctures, or for general free data and matter. It returns the lapse and shift of a quasi-equilibrium
 slice together with the constraint-satisfying data. See [Initial data](initial-data.md).
 
+### A single black hole from FUKA
+
+`kind = "fuka_hole"` starts a run from one black hole of FUKA 3 (`BH_TOTAL_BC`): conformally flat, maximally sliced, spinning
+about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the processor and the GPU. It is tested with
+values made from known solutions, on the processor and on an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card: for 98 times
+the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
+([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). In runs four times as long the errors of the constraints rise again, on two grids; the reason is not known. Spacings near 0.006 are not tested.
+Read the horizon on a `level` whose box reaches at least [twice the horizon's radius](#apparent-horizons): the search starts from a sphere larger than the horizon and finds nothing if that does not fit. The horizon of this hole may reach a radius
+of about 0.8 (0.8 of its mass), so the file below reads it on level 7. The boxes of levels 8 and 9 do not reach twice as far, and `roemer check` warns if the horizon is read there.
+
+```toml
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 6.144
+points = 65
+levels = 9                 # finest spacing 0.024; its box reaches to 0.768
+[initial_data]
+kind = "fuka_hole"
+file = "hole.values"       # what fuka-export writes
+horizon_radius = 0.541624  # the radius of FUKA's excision sphere (a wrong one is refused, and the right one named)
+mass = 1.0                 # optional: refuse a file with another Christodoulou mass ...
+dimensionless_spin = 0.84  # ... or another dimensionless spin (both to 1 part in 10⁴)
+# filling_order = 6        # see "The filling"
+[gauge]
+initial = "from_data"      # the default: FUKA's lapse and shift; "one" or "pre_collapsed": that lapse, zero shift
+eta = 1.0
+[evolution]
+t_end = 100.0
+courant = 0.25
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.45                  # the search starts at 1.3 times this
+level = 7                  # spacing 0.096; its box reaches to 3.072
+```
+
+```sh
+roemer fuka-points hole.toml                                                  # writes hole.points
+fuka-export -j 4 BH_TOTAL_BC.1.0.84.s0.r13.info hole.points hole.values       # its .dat beside it
+roemer check hole.toml                                                        # describes the hole and the filling
+roemer run hole.toml
+```
+
+**What the exporter writes.** The hole comes from FUKA 3.0's `codes/FUKA/BH`, files `BH_TOTAL_BC.*`; [Building FUKA](fuka.md#building-fuka) says how to build `fuka-export`. It recognises a hole and writes the lapse, the shift, the metric and the curvature at the points outside the excision sphere, and for each point
+inside it a flag and no value. The format is described in `tools/fuka-export/single_hole.cpp`; `check_single_hole.py` beside it checks an export against Einstein's equations.
+
+One unit of length is one of FUKA's. FUKA solves outside a sphere, the apparent horizon, and has no data inside. Roemer cuts nothing out of its grid, so it
+fills the inside.
+
+**The filling.** What is inside a horizon cannot reach the outside, so a smooth filling serves in place of the true inside
+([Brown et al. 2007](https://arxiv.org/abs/0707.3101), [Brown et al. 2009](https://arxiv.org/abs/0809.3533)). But FUKA's data end at the horizon itself,
+and the finite differences of points outside reach in by up to four cells, so there the filling must go on as the solution
+would. `fuka-points` therefore adds 8192 points on 16 spheres between 1.001 and 1.8 horizon radii. On these ln α, β^i, ln χ, K and Ã_ij are expanded in spherical harmonics (to l = 14)
+and fitted in r_h/r (degree 8). Inside, every coefficient continues as its Taylor polynomial in r² about the horizon. The filling is
+a polynomial in x, y and z: regular at the centre, with a positive lapse and χ, and the same for every grid. The values
+outside are the file's, unchanged.
+
+At the horizon the value and the first `filling_order` radial derivatives are the solution's, as far as the data give them. The
+error a distance d inside falls as d^(N+1) for order N, and what it does to second derivatives next to the horizon as h^(N−1): with the default N = 6
+at fifth order, one above the scheme's. On a hole whose inside is known, the filling changes the constraints next to the horizon by less than the scheme's own error there (2.3 · 10⁻⁵ of 4.9 · 10⁻⁵ at a
+spacing of 0.04, 7 · 10⁻⁷ of 3.4 · 10⁻⁶ at 0.02); with N = 3 by far more. `roemer check` says how far the fit is from the data just outside.
+
+**What may differ outside.** The horizon holds back what travels at the speed of light. The lapse of the 1+log slicing travels faster, so two
+fillings that differ deep inside can give a slightly different *slicing* outside, and that difference does not vanish with the spacing. On a synthetic hole evolved to t = 1 with orders 3 and 6 the lapse just outside differed by 4 · 10⁻⁴ at a spacing of 0.12 and at 0.06 alike, while
+the constraints farther than the stencils' reach from the horizon differed by 5 · 10⁻⁴ and 3 · 10⁻⁵. So compare what does not depend on the
+coordinates: the horizon's mass and spin, waves, and the constraints a few cells outside the horizon as it is then (its coordinate radius changes in the first M). To see the filling's effect, run twice, with two values of `filling_order`.
+
+**What is refused:** values of a binary (and those of a hole with `kind = "fuka"`), another format or FUKA before 3; points of another grid or another `horizon_radius`;
+a hole that is not at the origin, whose excision surface is not a sphere or whose metric is not conformally flat; a mass or spin other than the run file's; data that the fit misses by
+more than 10⁻³, or whose filling leaves a sensible range; adaptive boxes, a periodic grid, and a finest box that does not hold the horizon with 4 cells to spare; and a resume after the values file changed.
+
+The spheres and every box's points are evaluated once, and the values take 160 bytes a point on disk and, while the run starts, in memory.
+
 ## Evolution: the moving-puncture gauge
 
 You don't need to configure anything special to evolve black holes: the default `Z4cParams` are the

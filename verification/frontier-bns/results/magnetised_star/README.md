@@ -111,3 +111,34 @@ It clears the scheme's own loss (reconstruction, the diffusive terms of the edge
 ## Proposal
 
 Accepted by the Author (D68) and carried out: the new check above.
+
+## The outer boundary: all measurements in one place
+
+The guide's chapter on [magnetic fields](../../../../docs/guide/src/magnetic-fields.md) says what a user has to know; these are the numbers behind it.
+
+- **A star on one level, boundary 1.06 to 1.09 stellar radii from the centre.** With `"extrapolate"`, the default, the spurious field grew until the run stopped (t = 306). With `"fixed"` it reached 4 × 10⁻³ of the magnetic energy and did not keep growing.
+  With `"gradient"` the same run went on to its end (t = 560) without growth, with 5 × 10⁻⁸ of the magnetic energy outside the star (finest spacing 0.5). In a small test, a gas at rest without a field, `"gradient"` leaves only rounding errors.
+- **A star of 1.755 solar masses, boundary 1.17 stellar radii from the centre, spacing 0.25, the default.** It ran to t = 560 as if all were well. The field outside the star, nearly all of it in the outermost three cells of the grid, then held 1.5 % of the magnetic energy
+  (0.01 % is allowed by the blind check); it passed 10⁻⁶ at t = 444 and 10⁻⁴ at t = 528. At spacing 0.20 it is 0.006 % at the end and still grows. The star of 1.35 solar masses shows the same growth later, 6 × 10⁻⁷ at t = 560. The scheme's own loss of the star of 1.755 solar masses shrinks at order 3.17, where 1.5 is asked.
+- **The same star on a card** (one level, spacing 0.25, RTX 4090): at most 1.4 × 10⁻¹⁶ of its magnetic energy outside with `"gradient"`, and 0.59 at t = 560 with the default. This boundary is the cause.
+- **`"gradient"` in a neutron-star binary** with the edge at 128 solar masses, to t = 1600. Four criteria, set before the runs, asked that the two edges give the same values inside, and all four were missed:
+
+  | Quantity | Difference | Allowed |
+  |---|---|---|
+  | magnetic energy | 2.2 × 10⁻³ | 10⁻⁴ |
+  | largest field | 4.6 × 10⁻³ | 10⁻³ |
+  | rest mass | 9.3 × 10⁻⁶ | 10⁻⁶ |
+  | largest density | 1.8 × 10⁻⁴ | 10⁻⁴ |
+
+  A tiny change of the start also grows in this binary, but the largest field differs by 5.5 times what that makes. Which of the two edges is right is not known. Run files and results are in the folder `gradient` beside this file on the branch `verify/gradient-edge-0.16`.
+- **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes ([BINARY_EDGE.md](BINARY_EDGE.md)).
+
+## The star of 5 × 10¹⁶ G by 2.5 ms
+
+| Loss of magnetic energy | at 369 m | at 221 m |
+|---|---|---|
+| whole | 24.2 % | 21.5 % |
+| the scheme's own, measured with a field 100 times weaker | 11.3 % | 1.7 % |
+| the rest, which grows with the field's strength | 12.9 % | 19.8 % |
+
+The scheme's own loss shrinks on a finer grid, at order 3.7. The rest does not. Up to 1 ms, at 369 m, it was measured directly as work of the field on the matter; that all of it at 2.5 ms is such work is likely, and that measurement is open.

@@ -53,11 +53,22 @@ it was stopped. AMD's compiler alone checks all kernels without a card
 (`cargo test -p roemer-gpu --features hip kernel_programs`; `gpu/amd/README.md` says how to get it without installing it).
 
 Without a card, the feature `emulate` runs the GPU code on the processor, with the kernels compiled as C++ by the
-system's `g++` (see [Checking kernels without a card](gpu.md#checking-kernels-without-a-card)):
+system's `g++`:
 
 ```sh
 cargo test --release -p roemer-gpu --features emulate
 ```
+
+<a id="checking-kernels-without-a-card"></a>The feature is meant for developers of the GPU crate. The kernels are
+compiled with `-ffp-contract=off`, so that no multiply and add are fused into one
+rounding (what `fmad = false` does for NVRTC), and the rest of the crate is the code that runs on a card.
+
+That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, for computational equivalence.
+It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
+asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
+pool of RAM expansion are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
+that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
+the tests then fail at the first step.
 
 <a id="the-golden-runs"></a>
 
@@ -130,117 +141,6 @@ The quantities are computed with the code of the tools (`roemer_core::analysis::
 The results of all these suites for a release (counts, times, hardware, and this test's quantities) are in its test record,
 `benchmarks/release_records/<version>.json`.
 
-<a id="known-limitations-of-release-011"></a>
-
 ## Known limitations
 
-What you need to know before you run: what does not work, and what is experimental. How each area of physics
-fared against its papers is on the [Verification](https://numericalsolution.com/verification.html)
-pages.
-
-- **The gravitational-wave memory is compared with a published waveform on one binary only, and passes at one worldtube
-  (r = 30):** the series `memory`, the
-  balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
-  r = 50 it misses its criterion narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
-- **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
-  `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
-  slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
-  late in the run.
-- **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
-  4.9 ms, falling steadily, where 3 % is allowed by its criterion. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
-  Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
-  the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
-  At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
-  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
-  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
-- <a id="star-near-the-edge"></a>**A star at rest drifts when the outer edge is close.** With the edge at 2.6 times the star's radius the central density changed, on average over t = 25 to 50, by −1.95 % at a spacing of 0.75 and −0.85 % at 0.5 with the default
-  `[boundary] kind = "interior_rate"`, and by +0.41 and +0.63 % with `"sommerfeld"`. The change begins when a signal from the edge reaches the star; a farther edge delays it. No warning is given. Keep the edge well away from the star, and compare two sizes of the box
-  ([The outer edge](run-files.md)). The numbers were measured with a development version whose fluid is coupled to the spacetime more accurately; how large the effect is without that has not been measured by itself.
-- **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
-  still rise as the grid is refined. The collapse to a black hole meets its criteria.
-- <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with `rho_atm = 1e-10` (0.1 % with WENO-Z), and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. The chapter on fluids explains [how to see and avoid it](fluids.md#rest-mass-at-the-floor).
-- <a id="neutrino-blocking"></a>**Neutrino rates in very dense matter are partly too large.** Where protons and neutrons are degenerate, both slow the reactions with electrons and positrons (Ruffert et al. 1996, A13 and A14); by default the software counts one of the two. `[neutrinos] nucleon_blocking = "both"` counts [both](neutrinos.md#both-nucleons-in-degenerate-matter).
-  For Y_e < ½ the emission of electron neutrinos and the absorption of electron antineutrinos come out too large, for Y_e > ½ the reverse. Estimated with the SFHo table and two simplified remnants of a merger, for the leakage: the total energy lost is off by 2 to 4 %,
-  electron neutrinos by 1 to 7 %, electron antineutrinos by 1 to 8 % (too low), and the net loss of lepton number, which changes Y_e, by up to 28 %. No run has been compared, and the effect on a merger with M1, which uses the same rates, is not known. No warning is given.
-- <a id="leakage-spacing"></a>**The leakage's luminosities need cells far smaller than a star's grid usually has.** The light of a hot neutron star (1.5 M_sun, 10 MeV, LS220) comes from a layer about 0.15 M_sun thick: cells of 0.6 M_sun give 13 to 20 % of the limit for zero spacing, 0.15 give 59 to 64 %, and only 0.04 comes within 10 %. The optical depth follows the six directions of the grid, so even at that limit the star shines 11 to 18 % less than with depths along the radius. No warning is given ([the leakage](neutrinos.md), `verification/neutrino-leakage-convergence/`).
-- **Binary neutron stars: the merger time and frequency miss their criteria.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
-  resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
-- **Head-on collisions of black holes: do not read the energy near the hole.** From rest at a separation of 12.74M two equal holes radiate 1.009 of the published energy, and holes of mass ratio 1/2 0.994 (Sperhake et al. 2011; 3 % allowed), with a line through the spheres from r = 40 to 60M.
-  From r = 25 to 45M the same runs give 1.044 and 1.028. A parabola through all spheres gives 2.5 % less than the line.
-- **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity.
-  With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1` or the formula ([Waveforms](run-files.md)). The
-  published formula for one sphere, which it prints beside it, is within 0.5 % on a wave with a known answer that has an equal-mass binary's modes. With strong modes l = 3 and 4 at low frequency its error is up to
-  3 % at r = 30M and 0.6 % at 50M. On a coarse outer grid the grid's own damping of the waves remains.
-  For precise waveforms use the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
-- **Superradiance is compared with a paper at one configuration only** (spin 0.99M, Mμ = 0.4): passed, narrowly and at
-  one grid spacing. The
-  finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
-- **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the
-  processor, without a run file, not coupled to Einstein's equations ([Hyperboloidal slices](hyperboloidal.md)).
-- **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
-  `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised: use
-  punctures for them ([The generalized harmonic formulation](generalized-harmonic.md)).
-- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
-  1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
-  Higher spins and longer runs are untested.
-- **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
-  no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
-- **Cosmology has no refined grids, no dust and no branching from a checkpoint** (nor continuing a completed run). The FLRW exterior is
-  experimental, on the processor only, and not yet shown to isolate anything ([Cosmology](cosmology.md)).
-- **A fast, compact star crossing a box's edge can stop the run**, also with the last step of the `mc`
-  prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
-  the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
-  at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. These runs were made with version 0.16; a development version of 0.17 ran a binary's boxes, one large grid and a universe with radiation for four steps each on two and four RTX 4090 cards, with no value different. Light on several cards is tested in
-  emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes, last with version 0.17.0. A second computer takes part in runs with black holes and Maxwell fields only
-  ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.16: all 410 GPU tests passed, one of them
-  after a correction of the test itself. They compare every value with the processor's; 0 differ. With version 0.17.0, 258 of the 432 GPU tests have run there and all of them passed; the other 174 have not run yet with this version. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
-  the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
-- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
-  Use the program `roemer`; `nr.load` reads its output.
-- <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself.** `roemer check`, and the log of a run at its start, warn of fewer than 10 cells per mass and of a dissipation above 0.1. In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
-  spacing per mass parameter drifts by 0.0006 to t = 100; three with 10 cells by 0.009, 0.012 and 0.016, the last still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
-  each hole's own mass), and look at the track of a hole that should be at rest ([observer](run-files.md) `track`). Ten is not a border below which everything moves and above which nothing does; this rests on a few holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
-  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150; 10 cells with 0.5: 0.22 by t = 100), so stay at 0.1 with a black hole. The option `dissipation_weight = "sqrt_chi"` weakens what the dissipation does inside the hole; with 4 cells the hole still starts
-  ([Resolution of a black hole](black-holes.md#resolution-of-a-black-hole)). The cause is open. The head-on collisions run so far have 8 cells per mass (one 6.4)
-  and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above.
-- <a id="off-centre-hole"></a>**A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
-  without spin. The outer boundary causes it: with the boundary at 24 the same hole has moved 0.0005 instead of 0.019 at t = 30, and starts only when light has come back from there. A farther boundary delays it and does not remove it. The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
-- <a id="ccz4-spin"></a>**With `formulation = "ccz4"` a spinning black hole can shrink and disappear. Do not use CCZ4 for spinning holes until this is understood.** Seen in one run: a hole of spin 0.84 at rest, finest spacing 0.024M,
-  `kappa1 = 0.02`. Its irreducible mass, which should stay at 0.88 to 0.89, was 0.86 at t = 98, 0.58 at t = 200 and 0.29 at t = 258; then no horizon was found, and the run stopped at t = 366 with numbers that were not finite.
-  The same run with Z4c, the default, kept the mass to 0.2 %. The cause is open. The log warns once when `M_irr` of the observer `horizon` has fallen by more than 1 % ([the attribute `<series>_shrinks`](outputs.md)); without that observer nothing is said.
-- <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is not its value at infinity.** In every code whose tetrad belongs to the grid's observers it is larger by 1/(1 − 2M/R), with R the areal radius: 7 % at r = 30M,
-  4 % at 50M, 2 % at 100M; the near zone changes it further. `roemer waves` prints the values at infinity ([Waveforms](run-files.md)); [`roemer cce`](null-infinity.md) computes them.
-  **An output without the attribute `psi4_vectors` has a further error:** its angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the
-  square of that. `roemer waves` and `nr.waves` divide the factor out and say so. When you read the `waves` series yourself, divide it by (1 + M/2r)⁴, and the `psi4` observer's
-  E_rad by the square. A run resumed from a checkpoint of that kind has the attribute `orthonormal from t = …`: rows before that time need the division, rows from it on do not, and E_rad of the `psi4` observer contains both.
-  **The division is approximate:** (1 + M/2r)⁴ holds in isotropic coordinates. In an evolved equal-mass binary (M = 1.01) the angular metric at r = 30 was 1.055 to 1.066, where the formula has 1.069, and at r = 50 1.038 against 1.041. So a corrected Ψ₄ is too small by
-  0.3 to 1.3 % at r = 30 and 0.3 % at r = 50, and an energy made from it by twice as much. `roemer waves` also takes the areal radius from the formula for one hole at rest, r (1 + M/2r)², for old and new outputs: 0.1 to 0.7 % too large at r = 30, 0.15 % at r = 50. In its energies
-  from one sphere of an old output this takes back half of the error; a new output has only the areal radius's. A polynomial to infinity errs the other way and by more: from r = 30, 40 and 50 at order 1 the corrected old output of that binary gave 2.3 % more energy and 1.9 % more angular momentum than a new run.
-  **A new output has an error of about 1 % too:** in the same binary and from the same spheres the formula's areal radius makes the extrapolated energy 1.2 % and the angular momentum 1.0 % smaller than the measured one does.
-  For accurate waves run again, or use `roemer cce`.
-- <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault of `[fluid.magnetic] outer_boundary = "extrapolate"`, the default, and of `"fixed"`; `"gradient"` does not have it, but missed four of its criteria in a neutron-star binary, so [it is not the default](magnetic-fields.md#keep-the-outer-boundary-far-away). **The run gives no message about it.** Runs that go on long enough for light
-  to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
-  and its field well inside the box, and [look at the field at the edge](magnetic-fields.md#keep-the-outer-boundary-far-away). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one
-  with more matter at the boundary, has not been examined.
-- **A magnetised star at rest loses magnetic energy**, 24.2 % at 369 m and 21.5 % at 221 m in 2.5 ms, and fails its check, which asks for a loss that shrinks on a finer grid. The scheme's own part of the loss does
-  shrink; the rest is likely work that the field does on the star ([Magnetic fields](magnetic-fields.md#does-a-star-at-rest-keep-its-field)).
-- **A second magnetised star, of 1.755 solar masses, fails a blind check.** The scheme's own loss shrinks at order 3.17, where 1.5 is asked. But at spacing 0.25 a magnetic field grows in the outermost cells of the grid, 1.17 stellar radii from the centre,
-  to 1.5 % of the star's magnetic energy at t = 560; 0.01 % is allowed. At spacing 0.20 it is 0.006 % and still grows. This is [the fault of the outer boundary](#magnetic-outer-boundary): on a graphics card the same star at spacing 0.25 kept at most 1.4 × 10⁻¹⁶ of the magnetic energy outside with `"gradient"`, and 0.59 with the default. The star of 1.35 solar masses shows the same growth later, 6 × 10⁻⁷ at t = 560.
-- **Short waves are trapped in refined boxes.** A box carries waves that are too short for its coarser neighbour, and they cannot leave it. They show at high l in the extracted waves
-  ([Which modes to trust](null-infinity.md#which-modes-to-trust)). On flat space they can grow slowly by themselves; that they do so on a binary is likely, not shown.
-- <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a
-  magnetised merger.** The magnetic-field module passes its tests against exact solutions, but its comparison with
-  a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities. The late
-  merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is within its criterion, but the number of
-  orbits still misses, narrowly
-  ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
-- **Collisions of boson stars: the published test has not been made.** With `[grid.chains]` the boxes follow each boson star (its
-  centroid of |φ|²). A head-on collision at half the resolution of the published run merges, forms a horizon
-  and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
-  to 10 % below the published value, depending on the radius; the readings at r = 60 and 120 are too small, because their spheres lay 4 cells inside a box's face, where Ψ₄ is not complete (they need [6 cells](run-files.md)), and only the one at 90 (5 % below) is free of this. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
-  scalar field grows inside the horizon. Use 0.5 for a boson-star run that forms a black hole; it costs a star at rest 0.05 % of its boson number in
-  120 time units. Watch where the hole goes: with 0.5 a black hole at rest with 6.4 cells per mass drifted 14 length units by t = 150 ([too coarsely resolved holes drift](#cells-per-mass)).
-  The energies of the stored runs are read at finite radius [with the older angular vectors](#psi4-finite-radius). The published resolution needs
-  about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).
+<a id="known-limitations-of-release-011"></a><a id="known-limitations-of-release-010"></a><a id="star-near-the-edge"></a><a id="rest-mass-at-the-floor"></a><a id="neutrino-blocking"></a><a id="leakage-spacing"></a><a id="several-cards"></a><a id="amd-cards"></a><a id="cells-per-mass"></a><a id="off-centre-hole"></a><a id="ccz4-spin"></a><a id="psi4-finite-radius"></a><a id="magnetic-outer-boundary"></a>What does not work, what is experimental and what goes wrong without a message is in the chapter [Known limitations](known-limitations.md).

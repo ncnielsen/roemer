@@ -183,3 +183,10 @@ evolution's filter: with the record cut at l ≤ 12, G4 is 0.99 / 0.98; cut at t
 default of `roemer cce`. Removing the record's symmetry-violating modes changes nothing. With that default, G1, G2
 and G4 pass under option (B). The late |h22| level still fails (4.4 and 2.1 times the reference's): it is a frame
 offset (r = 30 and r = 50 differ by a nearly constant 0.065–0.09 in h22 while their news agree to 8.4e-5).
+
+## Beside SpECTRE
+
+SpECTRE (release v2026.11.17) and `roemer cce` read the same recorded spheres of this binary; the criterion was agreement within 10⁻³ in news and strain, from both spheres. **Failed, because both were asked for.** From r = 50 the two agree in the default
+settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions
+[differ by as much as the wave is high](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md).
+Both programs use the same method, so this says nothing about the method.

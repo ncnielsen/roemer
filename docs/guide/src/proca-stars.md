@@ -6,6 +6,35 @@ stars, on the processor and on the graphics card (computationally equivalent, id
 (the field and its charge) with `proca::star` (the stars). The run-file kind `proca_star` and the observer `noether`
 are entries of the run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
+<a id="superradiance-round-a-spinning-black-hole-compared-at-one-configuration"></a>The growth of a Proca field round a spinning black hole has [a chapter of its own](superradiance.md).
+
+## Run files
+
+With `system = "proca"` at the top of the [run file](run-files.md):
+
+```toml
+[initial_data]
+kind = "proca_star"
+dr = 0.001                   # radial step of the equilibrium solve
+[[initial_data.star]]
+frequency = 0.9              # or central_potential = |Φ_c| (physical units, e.g. 0.02)
+position = [0.0, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0]   # a Lorentz-boosted star; speed below 0.9
+phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
+[[observe]]
+kind = "noether"             # t, Q (the Noether charge over all boxes), max_abs_Phi (largest |Φ| on the finest level)
+every = 1.0
+[evolution.damping]
+kappa1 = 0.02
+gauss = 1.0                  # damping rate of the Gauss constraint (default 1)
+```
+
+Every box of the run carries the field, also boxes that move, merge or are regridded. A single star starts with its
+own lapse and shift (boosted for a moving star); several stars are superposed plainly, γ = Σ γ_A − (n − 1) δ, with
+the fields added, α = (det γ)^(−1/6) and β = 0 (an approximation: the constraints are violated where the stars
+overlap). **Boxes do not follow Proca stars:** with `[grid.chains]` each star gets a box of its own, but the box stays where it was at the start, and a star that moves leaves it; `roemer check` and the log warn of it. So make the boxes
+large enough for the star's whole path. The observer `track` gives no positions for these stars. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
+
 ## Conventions
 
 The action is that of Brito, Cardoso, Herdeiro & Radu, *Proca stars: gravitating Bose–Einstein condensates of
@@ -61,41 +90,6 @@ gives this code's values to 2·10⁻⁶ (tests `proca::tests`; the comparison: [
 **Every star is checked before it is returned.** The scalar potential must have one node and the vector potential none, and the virial relation of Brito et al. 2016, which the shooting does not use, must hold to
 10⁻⁴; otherwise the solver stops with an error. Tested are central potentials from 0.0001 to 60. `frequency` can be 0.814 (about the smallest of the branch) to 0.983; others are refused.
 
-## Run files
-
-With `system = "proca"` at the top of the [run file](run-files.md):
-
-```toml
-[initial_data]
-kind = "proca_star"
-dr = 0.001                   # radial step of the equilibrium solve
-[[initial_data.star]]
-frequency = 0.9              # or central_potential = |Φ_c| (physical units, e.g. 0.02)
-position = [0.0, 0.0, 0.0]
-velocity = [0.0, 0.0, 0.0]   # a Lorentz-boosted star; speed below 0.9
-phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
-[[observe]]
-kind = "noether"             # t, Q (the Noether charge over all boxes), max_abs_Phi (largest |Φ| on the finest level)
-every = 1.0
-[evolution.damping]
-kappa1 = 0.02
-gauss = 1.0                  # damping rate of the Gauss constraint (default 1)
-```
-
-Every box of the run carries the field, also boxes that move, merge or are regridded. A single star starts with its
-own lapse and shift (boosted for a moving star); several stars are superposed plainly, γ = Σ γ_A − (n − 1) δ, with
-the fields added, α = (det γ)^(−1/6) and β = 0 (an approximation: the constraints are violated where the stars
-overlap). **Boxes do not follow Proca stars:** with `[grid.chains]` each star gets a box of its own, but the box stays where it was at the start, and a star that moves leaves it; `roemer check` and the log warn of it. So make the boxes
-large enough for the star's whole path. The observer `track` gives no positions for these stars. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
-
-## Verification
-
-Compared with Sanchis-Gual et al. 2017: the masses of equilibrium Proca stars agree within 0.1 %, the charges within
-0.2 %. The criterion, half a unit of the last printed digit, is missed by one charge (ω = 0.95: 0.8622 against 0.864), so this
-comparison counts as failed. In 3D the stars are tested by convergence; results:
-[Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html). The longer test of a stable
-star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads).
-
 ## In code
 
 ```rust,no_run
@@ -120,19 +114,10 @@ On the GPU the field's kernels come with the grid (`roemer_gpu::GpuZ4c::for_grid
 Rotating Proca stars (Brito et al.'s m ≥ 1 families) need an axisymmetric elliptic solver; boxes that follow the
 stars and binaries with an adjusted superposition are not done yet.
 
-## Superradiance round a spinning black hole (compared at one configuration)
+## Verification
 
-`roemer_core::fields::superradiance`, an [internal module](library.md#what-you-can-rely-on), evolves the Proca field as a test field on a fixed Kerr background in
-Cartesian Kerr–Schild coordinates, on the boxes and the excision of the generalized harmonic module (a spheroid
-inside the horizon, its surface points copying time derivatives along the ingoing null direction). The program
-`gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the
-horizon against time; `SR_FILTER` makes cleaner start data by filtering an earlier run in time.
-
-It is **compared with a paper at one configuration only**: spin 0.99M, Mμ = 0.4, the m = 1 mode, finest spacing 0.05M. Compared with Dolan 2018
-(arXiv:1806.01604): passed, narrowly. The frequency agrees; the growth rate is 4.7 % low, where 5 % is allowed
-([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)). The difference is not explained,
-and no finer grid has confirmed it. For another spin, mass or spacing, compare with a known rate first.
-The programs refuse a layout whose finest box does not hold the ergoregion, √(4M² + a²) from the hole, and four points
-beyond it (`fields::superradiance_layout::check`; the message names the points per side that would; `SR_ANY_LAYOUT=1`
-runs such a layout anyway, for diagnostics): with the box's faces inside the ergoregion, a field grows by itself near
-the horizon. The data of the runs and their commands are in `benchmarks/superradiance/`.
+Compared with Sanchis-Gual et al. 2017: the masses of equilibrium Proca stars agree within 0.1 %, the charges within
+0.2 %. The criterion, half a unit of the last printed digit, is missed by one charge (ω = 0.95: 0.8622 against 0.864), so this
+comparison counts as failed. In 3D the stars are tested by convergence; results:
+[Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html). The longer test of a stable
+star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads).

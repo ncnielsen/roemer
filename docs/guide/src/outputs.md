@@ -24,7 +24,7 @@ never leaves you a truncated file.
 
 A run that completes removes its checkpoints. With `[checkpoint] keep_last = true` in the run file it keeps one,
 `checkpoints/<name>.ckpt`, of its last step (at `t_end`, or the whole step nearest to it), and its log names it; `roemer run --from` that file with a
-later `t_end` continues the run ([Run files](run-files.md), "Checkpoints").
+later `t_end` continues the run ([Checkpoints](checkpoints.md#continuing-a-completed-run)).
 
 ## The rest-mass budget: the `fluid_interventions` series
 
@@ -137,7 +137,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
   observer computes it (the same Weyl parts and the same tetrad, with angular vectors orthonormal in the grid's metric, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
-  just a curvature component. On a sphere it differs from its [value at infinity](validation.md#psi4-finite-radius);
+  just a curvature component. On a sphere it differs from its [value at infinity](known-limitations.md#psi4-finite-radius);
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
