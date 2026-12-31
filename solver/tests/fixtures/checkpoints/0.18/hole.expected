@@ -1,0 +1,5 @@
+no_bits = "with another mathematics library (tools/guards/other-mathematics-library.c) the state ends with other bits"
+
+[last]
+constraints = [1.0, 4.991689084573527, 0.07286606910920625]
+track = [1.25, 0.10020162057214421, 0.1002016205721442, 0.10020162057214421]

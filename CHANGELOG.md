@@ -14,6 +14,7 @@ All notable changes are recorded here. The format follows
 - **An observer measures in a `View`**: a value at a place, on a sphere, the largest on a level, and integrals over a level or over the whole grid with each place counted once. No value depends on the number of threads, cards or blocks.
 - `InitialData::inputs`: files that initial data read by themselves belong to the run, so a checkpoint goes on with the same content only.
 - `registry::vec3` and `ObserverArgs::number` read a key in a build function, as `number` does.
+- **Three guards of what must go on working:** a small checkpoint of every kind of run, which each later version continues in a test; an extension outside the workspace, which must go on compiling and running; and a build with the oldest Rust that `Cargo.toml` names. The guide: [Running the tests](docs/guide/src/validation.md#what-users-depend-on).
 - The guide's chapter [Extending the software](docs/guide/src/extensions.md) is written anew, with a second whole program: a ring of waves, a field with mass, an observer and a star (`roemer/examples/waves.rs`).
 
 ### Breaking

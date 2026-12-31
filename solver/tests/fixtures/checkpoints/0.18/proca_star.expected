@@ -1,0 +1,4 @@
+no_bits = "with another mathematics library (tools/guards/other-mathematics-library.c) the state ends with other bits"
+
+[last]
+noether = [2.0, 1.3436893912992598, 0.020836581617931862]

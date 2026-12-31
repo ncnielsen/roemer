@@ -1,0 +1,31 @@
+# stopped before step 3
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 1.0
+points = 13
+levels = 2
+[grid.chains]
+first_level = 2
+points = 9
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+bare_mass = 1.0
+position = [0.1, 0.1, 0.1]
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1.25
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "track"
+every = 0.25
+[[observe]]
+kind = "constraints"
+level = 1
+every = 0.5

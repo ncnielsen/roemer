@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
-exclude = ["tests/golden/", "tests/reference_points/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs", "tests/layers.rs", "tests/layers/"]
+exclude = ["tests/fixtures/checkpoints/", "tests/old_checkpoints.rs", "tests/common/old_checkpoints.rs", "tests/golden/", "tests/reference_points/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs", "tests/layers.rs", "tests/layers/"]
 
 [lib]
 name = "roemer_core"
@@ -26,6 +26,8 @@ toml = "0.8"
 rustfft = "6"
 
 [dev-dependencies]
+# the stored checkpoints of earlier versions (tests/old_checkpoints.rs)
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 mimalloc = "0.1"
 # the crate's own tests and examples use its internals
 roemer-core = { path = ".", features = ["internals"] }

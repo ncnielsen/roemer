@@ -1,0 +1,24 @@
+# stopped before step 2
+format = 4
+defaults = "0.17"
+system = "proca"
+[grid]
+spacing = 2.0
+points = 9
+[initial_data]
+kind = "proca_star"
+dr = 0.01
+[[initial_data.star]]
+frequency = 0.9
+position = [0.0, 0.0, 0.0]
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "noether"
+every = 0.5

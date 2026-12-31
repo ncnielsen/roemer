@@ -1,0 +1,35 @@
+# stopped before step 2
+format = 4
+defaults = "0.17"
+system = "complex_scalar"
+[grid]
+spacing = 1.5
+points = 15
+[initial_data]
+kind = "boson_star"
+dr = 0.01
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [0.0, 0.0, 0.0]
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "noether"
+every = 0.375
+[[observe]]
+kind = "psi4"
+every = 0.375
+radius = 1.5
+n_theta = 6
+[[observe]]
+kind = "waves"
+every = 0.375
+radii = [1.5]
+l_max = 2
+n_theta = 8

@@ -1,0 +1,27 @@
+# stopped before step 2
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 0.8
+points = 17
+levels = 2
+[grid.follow]
+body = 1
+[initial_data]
+kind = "kerr_schild"
+mass = 0.8
+position = [0.0, 0.0, 0.0]
+[evolution]
+formulation = "gh"
+t_end = 0.8
+courant = 0.25
+dissipation = 0.1
+[[excision]]
+body = 1
+radius = 0.7
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "constraints"
+every = 0.2

@@ -79,6 +79,22 @@ After an intended change of results, record new digests with `ROEMER_GOLDEN_RECO
 check them, and commit them with the change that explains them. The digests are described in
 `solver/tests/golden/mod.rs`.
 
+## What users depend on
+
+Three guards look after what must go on working in later versions, and a list, `tools/stable-interface`, is compared with the interface at every test:
+
+- **Checkpoints of earlier versions.** `solver/tests/fixtures/checkpoints` holds a small checkpoint of every kind of run, and a test continues each of them.
+  Where a run's steps use no function of the system's mathematics library, the state at the end must have the recorded bits. For the others the last rows are compared within 10⁻⁹,
+  because such a function may differ in the last bit on another computer.
+- **An extension outside the workspace.** `tools/guards/extension` uses everything that the chapter on [extensions](extensions.md) promises. It must compile and run.
+- **The oldest Rust.** Everything must compile with the version that `Cargo.toml` names.
+
+```sh
+cargo test --release -p roemer-core --test old_checkpoints
+tools/guards/extension.sh
+tools/guards/oldest-rust.sh       # installs that compiler with rustup if it is missing
+```
+
 ## The testbeds
 
 The community "Apples with Apples" testbeds run for 1000 crossing times, too long for the test suite. They have
