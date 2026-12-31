@@ -153,3 +153,6 @@ This was decided after the first try was seen, and before any moving hole ran in
 So the late start does no harm. The first call must be near the hole; our centre x = 4.5M was 0.5M away from it at 40M. Later calls go on from the last surface: in the first try the mass was still right to 1.1·10⁻⁴ when the hole was 0.75M from the centre, at 7.5M.
 **Proposed for a fourth try:** the centre at x = 4.25M and nothing else changed. The hole is then 0.25M from it at 40M and 0.75M at 50M. No criterion changes. Both grids run again, about 45 minutes; the runs of the third try are kept as `v1_coarse_third` and `v1_fine_third`. The Author decides first. Roemer's own runs do not depend on it.
 **Agreed by the Author,** 31 December, 09:57. The fourth try starts with the centre at x = 4.25M.
+
+## 7. SpECTRE's moving hole, fourth try: the mass is recorded. 31 December 2026, 10:37
+Both runs went to 50M, the coarse one in 894 s and the fine one in 1397 s. The horizon's mass from 40M to 50M is within 1.01·10⁻⁴ of 1 on the coarse grid and within 1.03·10⁻⁴ on the fine one. Up to 48M both are within 1.0·10⁻⁵; then the distance grows on both grids alike, as the hole goes away from the fixed centre of the search. Nothing is judged before Roemer's two runs.
