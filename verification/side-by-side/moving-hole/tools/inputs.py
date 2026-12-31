@@ -8,6 +8,7 @@ import os
 import re
 import sys
 
+LOOK = (40.0, 50.0)                                            # the moving hole's mass is judged here: section 8
 FACES, SLAB = (0.75, 1.5, 2.4, 4.8, 9.6, 19.2, 40.0, 89.6), 0.1        # the outer edge of both codes: 89.6; the metric is judged from 1.5 to 2.4
 POINTS = {"coarse": 7, "fine": 9}
 SPEEDS = {"rest": 0.0, "v1": 0.1}
@@ -66,12 +67,18 @@ def spectre(example, ringdown, speed, points, t_end):
     per = lambda t: round(t / SLAB)
     s = s[:a] + "EventsAndTriggersAtSlabs:\n" + every(per(0.5)) \
         + "      - ObserveTimeStep:\n          SubfileName: TimeSteps\n          PrintTimeToTerminal: True\n          ObservePerCore: False\n" \
-        + norms("Near", "[Shell1]") + norms("All", "All") + "      - ApparentHorizon\n" \
+        + norms("Near", "[Shell1]") + norms("All", "All") \
+        + every(per(0.5)).replace("Offset: 0", f"Offset: {per(LOOK[0]) if speed else 0}") + "      - ApparentHorizon\n" \
         + every(per(5)) + "      - ErrorIfDataTooBig:\n          Threshold: 1000\n          VariablesToCheck: [SpacetimeMetric]\n" \
         + f"  - Trigger:\n      Slabs:\n        Specified:\n          Values: [{per(t_end)}]\n    Events:\n      - Completion\n" \
         + "  - Trigger: Always\n    Events:\n      - CleanFunctionsOfTime\n\n" + s[s.index("EventsAndTriggersAtSteps:"):]
     s = swap(s, "          Radius: 2.2\n", "          Radius: 1.05\n")            # the horizon is at 1
     s = swap(s, "BlocksForHorizonFind: All", "BlocksForHorizonFind: [Shell0]")
+    if speed:   # the search that measures keeps its centre in space, and the hole leaves it (PLAN.md, section 4); the one that steers moves with the hole
+        block = part(s, "  ApparentHorizon: &Ah\n", "  ControlSystemSingleAh: *Ah\n")
+        here = swap(block, "          Center: *Center\n", f"          Center: [{speed * sum(LOOK) / 2:g}, 0.0, 0.0]\n").replace(": &Ah\n", ":\n")
+        steers = swap(block, "&LMax 8", "*LMax").replace("  ApparentHorizon: &Ah\n", "  ControlSystemSingleAh: &Ah\n")
+        s = swap(swap(s, block, here), "  ControlSystemSingleAh: *Ah\n", steers)
     for name in ("Translation", "Shape", "Size"):
         s = swap(s, f"  {name}: None\n" if f"  {name}: None\n" in s else f"  {name}: None", part(ringdown[ringdown.index("ControlSystems:"):] + "\n", f"  {name}:\n", {"Translation": "  Shape:\n", "Shape": "  Size:\n", "Size": "\nResourceInfo:"}[name]).rstrip("\n") + "\n")
     return re.sub(r'"GhKerrSchild(\w+)"', r'"\1"', s)

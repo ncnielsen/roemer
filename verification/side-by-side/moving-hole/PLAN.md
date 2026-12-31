@@ -119,3 +119,14 @@ Roemer's fine grid at rest ran to 50.4M in 6041 s on the RTX 4090, with other wo
 | fine | 1.2·10⁻⁶ | 5.9·10⁻⁹ M | 2.7·10⁻⁶, 2.8·10⁻⁶ | 3.4·10⁻⁶, 8.1·10⁻⁶ |
 
 The late error of the metric falls 18 times between the grids and the constraint 25 times. Every criterion is met, so by section 9 the moving hole may run in both codes. SpECTRE's coarse run began at 05:26. Roemer's two runs wait for the tests of release 0.18.0 on the same card.
+
+## 4. SpECTRE's moving hole, first try: both grids stopped at 10M, by a setting of ours. 31 December 2026, 05:51
+**What was seen.** The two runs ended at 10.0M with "Horizon find failed … Negative radius". The solution itself was sound then: on the coarse grid the gauge constraint in the whole domain was 2.3·10⁻⁷ and had stayed so, the error of the metric was 1.1·10⁻⁵ and falling, and the two searches that steer the cut-out still found the horizon at 10.03M.
+**What stopped them.** SpECTRE makes a separate search for the horizon's mass. We gave it the centre x = 0, and that centre stays fixed in space: the output has x = 0 at every time. A surface is described there by its distance from the centre in every direction. At speed 0.1 the hole has moved by 1M at 10M, which is the horizon's own radius, so the centre lies on the horizon and no such description exists. The mass had already come out worse as the centre neared the surface (1.0003 at 8.5M, 1.0006 at 9M).
+
+**What is changed, in the input files only:**
+- The search for the mass runs from 40M to 50M, where the criterion reads it, and its centre is x = 4.5M, the middle of the hole's way in that time. The hole is then never more than 0.5M away from it.
+- The two searches that steer the cut-out keep their settings. They move with the hole and run from the start to the end; if one of them fails, the run stops. They show that "the horizon is found to the end".
+- No criterion, grid, tolerance or gauge changes, and the hole at rest is untouched.
+
+This was decided after the first try was seen, and before any moving hole ran in Roemer. By section 8 SpECTRE's settings are ours to answer for, so the first try does not count as "fails". It is kept in the folders `v1_coarse_first` and `v1_fine_first`. If SpECTRE stops again, that counts, and the Author sees it before anything else is changed.
