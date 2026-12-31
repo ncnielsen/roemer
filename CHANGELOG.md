@@ -30,6 +30,7 @@ All notable changes are recorded here. The format follows
 - Stars on cards of different speeds: a faster card gets a larger part of each box, where that leaves the busiest card at least 10 % less to do. The values stay the same.
 
 ### Breaking
+- **The oldest Rust is 1.89**, not 1.88: `hdf5-pure` 0.48, a library that reads and writes HDF5, needs it. Version 0.17.1 promises 1.88 but cannot be built with it. *What to do:* `rustup update`.
 - **`FluidOptions` has a new field, `coupling`.** *What to do:* nothing if you make it with `FluidOptions::new` and the `with_*` functions; a literal needs `coupling: Coupling::Mean`.
 - **Paths of modules behind the feature `internals`**, which carries no promise. The code that reads a run file has moved into `run`; the types stay where they were.
   - `initial_data::fuka::KEYS` and `initial_data::fuka_hole::KEYS` are gone: `Registry::builtin()` has the keys in its entries `fuka` and `fuka_hole`.

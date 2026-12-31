@@ -11,7 +11,7 @@ cargo install roemer                   # for NVIDIA cards and for computers with
 cargo install roemer --features hip    # for AMD cards
 ```
 
-You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
+You'll need [Rust](https://rustup.rs) (stable, 1.89 or newer). `roemer` runs on the CPU anywhere; for the
 GPU, see below.
 
 ## The libraries
