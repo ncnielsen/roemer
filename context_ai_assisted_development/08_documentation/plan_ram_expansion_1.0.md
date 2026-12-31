@@ -110,4 +110,40 @@ The three given ones are not changed: bytes within 2 % of what `roemer check` te
 
 ## 7. Results
 
-(to be filled in)
+31 December 2026, on the emulated card (CUDA's kernels compiled for the processor). No real card was used.
+
+| | Result |
+|---|---|
+| **X1** | Met: 0 values differ. Z4c over 14 steps with 9 moves, 2 merged boxes and 4 regrids, all three plans; BSSN with the constraints imposed, CCZ4, joins of order 6, 5 steps each with moves and a merger; both outer edges; windows of 1, 2, 3, 5, 8, 13, 28 and 29 planes; four other orders of the three streams |
+| **X2** | Met: 0 values differ with light, a boson star's field and a Proca field, 5 steps with moves and a merger |
+| **X3** | Met: 0 values differ in any bit from the run without RAM expansion, for five universes (BSSN, Z4c; 12³ to 28³) and two periodic grids. Against the processor every value is equal, but a zero may have the other sign, as on every card before this step |
+| **X4** | Met: a hole on three levels whose box moves, two holes with chains of boxes (BSSN), an adaptive grid (CCZ4), a boson star and a universe of 40³, each with the least budget, with a larger one, stopped with the key and resumed without it on the card and on the processor, and the other way round: every row of the output and every value of the state equal the processor's |
+| **X5** | Met, to the byte: every step of X1 to X3, and stars of fluid in every step of GR34 after the first (three layouts, all plans; 175.8 MB to the card and 158.1 MB back, for example). In the first step of a run stars move less than is told, since there is no earlier state of the parents yet. **Not met for adaptive grids**: `roemer check` cannot know the boxes that the run will lay out, and says so; the log of the run has the right numbers. The old estimate of stars was too high: 642 GB against 424 GB for the frontier run with every box in main memory |
+| **X6** | Met: the arrays held are the planned ones to the byte, and the most that the card gave out stays within the plan for nine budgets |
+| **X7** | **Open.** Needs a real card (below) |
+| **X8** | Met: each of the three faults changes values, in a tree and in a universe (there, instead of the parent's states, the planes loaded twice). A state saved too early shows only when the emulated streams run ahead of each other at random; the test does that |
+| **X9** | No kernel and no stored value was touched; the tests of blocks and periodic boxes that ran pass. The whole suite has not run |
+| **X10** | Met: several cards or computers, stars on one level, a periodic grid with matter and a budget too small are refused with the reason, before the initial data. The generalized harmonic and scalar–Gauss–Bonnet run files refuse it as an unknown key of their `[device]`: the message names the key, not the reason. The refusal of a periodic grid with matter has no test |
+
+**Found on the way.** The windows of a periodic box first kept too few planes at its beginning, where the first stage and not the last one is furthest behind. The test of the windows and the emulated card both showed it.
+
+**Where RAM expansion does not help.** The windows need about 19 planes at least, so a small box takes less of the card whole: a universe of 16³ points needs 9.3 MB whole and 10.5 MB in windows. A budget too small for the windows is refused with the least that would do.
+An adaptive grid can outgrow its budget during the run; the run then stops with that message.
+
+**Left out.** A periodic grid with matter (refused by name). Sweeps for stars of fluid (section 4).
+
+**Main memory.** A run holds its tree on the processor, as every run on a card does, and beside it the waiting boxes, which count twice if they have children. Moves and regrids go through the processor's tree; they are not in the bytes per step.
+
+**X7 on a real card** with 24 GB, nothing else running on it:
+
+```
+cargo test --release -p roemer-gpu --lib ram_expansion_takes_at_most_twice_the_time -- --ignored --nocapture
+```
+
+On an AMD card with `--features hip`. It times a tree of five boxes of 161³ with 5, 2, 1 and 0 of them on the card, and a universe of 256³, against the runs without RAM expansion, and fails above twice the time. `NR_RAM_POINTS` and `NR_RAM_UNIVERSE` set other sizes, for a smaller card.
+For stars of fluid with every box in main memory, which section 4 expects to miss the factor on PCIe 3, compare the seconds of
+
+```
+echo 5 | cargo run --release -p roemer-gpu --example star_memory -- time transport
+echo 5 | cargo run --release -p roemer-gpu --example star_memory -- time streamed
+```

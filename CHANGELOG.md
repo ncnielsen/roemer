@@ -4,6 +4,20 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased] — 1.0
+
+### Added
+- **RAM expansion for every refined grid without a fluid, and for cosmology.** `[device] ram_expansion = true` was for stars on refined boxes only. Now black holes, boson stars, Proca stars and light take it too, on one grid or refined boxes that move and merge, and so do cosmological runs and vacuum on a periodic grid. The boxes that do not fit the card wait in main memory and go through the card in windows, once per step; the finest boxes stay on the card. The results are the same to the last bit. The time has not been measured on a card yet; estimated from measured speeds, a step takes 1.1 to 1.6 times as long.
+- **`roemer check` tells the plan of such a run**: which boxes stay on the card, how much of the card and of the main memory it takes, and the bytes that move in a step. The run moves exactly those bytes.
+- `multi::ram` of the GPU crate, with `SweptTree` and `SweptPeriodic`.
+
+### Changed
+- **The bytes that `roemer check` tells for stars with RAM expansion are counted, no longer estimated on the high side.** It also says when the finest level does not stay on the card, since a step may then take more than twice as long.
+- `ram_expansion` is refused by name for stars on one level, for a periodic grid with matter, and together with several cards.
+
+### Breaking
+- `multi::run::cosmo_stepper` of the GPU crate takes the run's memory settings too. *What to do:* pass `&rf.device.memory`, or `&GpuMemory::default()`.
+
 ## [Unreleased] — 0.20
 
 ### Added
