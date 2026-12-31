@@ -62,7 +62,7 @@ NRPy ran on a laptop (Core i7-8650U; built for x86-64-v3; the only setting besid
 **Verdict by section 6: not resolved,** because of the first interval alone. The other six values are inside the marks of the papers, and their errors are at most a fifth of what is allowed.
 **One run more,** written down before it starts: 1600 points (0.025), the same program with its parameter `convergence_factor = 2`, about 19 hours. The verdict is then read by the same criteria from 400, 800 and 1600 points. If it is again "not resolved", it stays so and no further grid follows.
 
-## 9. The run with 1600 points, judged 31 December 2026, 20:35: resolved; the papers' numbers do not hold for the first interval
+## 9. The run with 1600 points, judged 31 December 2026, 20:32: resolved; the papers' numbers do not hold for the first interval
 The run took 16 hours and reached t = 1000. Read by section 6 from 400, 800 and 1600 points:
 
 | | 0.1 | 0.05 | 0.025 | Error | Font, Thierfelder | Mark | |
