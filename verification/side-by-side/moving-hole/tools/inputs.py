@@ -65,10 +65,11 @@ def spectre(example, ringdown, speed, points, t_end):
     a = s.index("EventsAndTriggersAtSlabs:")
     every = lambda n: f"  - Trigger:\n      Slabs:\n        EvenlySpaced:\n          Interval: {n}\n          Offset: 0\n    Events:\n"
     per = lambda t: round(t / SLAB)
+    named = lambda steps: f"  - Trigger:\n      Slabs:\n        Specified:\n          Values: {list(steps)}\n    Events:\n"      # "Offset" does not keep the search from the start (PLAN.md, section 5)
     s = s[:a] + "EventsAndTriggersAtSlabs:\n" + every(per(0.5)) \
         + "      - ObserveTimeStep:\n          SubfileName: TimeSteps\n          PrintTimeToTerminal: True\n          ObservePerCore: False\n" \
         + norms("Near", "[Shell1]") + norms("All", "All") \
-        + every(per(0.5)).replace("Offset: 0", f"Offset: {per(LOOK[0]) if speed else 0}") + "      - ApparentHorizon\n" \
+        + (named(range(per(LOOK[0]), per(LOOK[1]) + 1, per(0.5))) if speed else every(per(0.5))) + "      - ApparentHorizon\n" \
         + every(per(5)) + "      - ErrorIfDataTooBig:\n          Threshold: 1000\n          VariablesToCheck: [SpacetimeMetric]\n" \
         + f"  - Trigger:\n      Slabs:\n        Specified:\n          Values: [{per(t_end)}]\n    Events:\n      - Completion\n" \
         + "  - Trigger: Always\n    Events:\n      - CleanFunctionsOfTime\n\n" + s[s.index("EventsAndTriggersAtSteps:"):]
