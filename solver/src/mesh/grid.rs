@@ -42,7 +42,7 @@ pub const BAND: usize = 3;
 /// }
 ///
 /// let of = |n, h| Heat { n, h, u: vec![1.0; 17 * 17 * 17] };
-/// let mut tree = RefinedTree::new(vec![vec![(of(17, 1.0), [0.0; 3])], vec![(of(17, 0.5), [1.0, 0.0, 0.0])]])?;
+/// let mut tree = RefinedTree::new(vec![vec![(of(17, 1.0), [0.0; 3])], vec![(of(17, 0.5), [0.0; 3])]])?;
 /// tree.step_with(0.01, &Diffusion);
 /// # Ok::<(), roemer_core::Error>(())
 /// ```
