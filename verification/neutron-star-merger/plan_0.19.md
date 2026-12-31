@@ -129,3 +129,27 @@ They use the processor while the merger has the card, and do not hold it up. Wha
 | Boson and Proca stars: the table of both kinds, thin-walled solitonic stars, ultra-compact Proca stars, two light Proca stars, the boson star that crosses the grid | 5 | A second solver, written by somebody who has not seen ours, for the four on numbers of stars; another code for the crossing star |
 
 For each: criteria committed before the new run, the old failure kept in the same row (D92). A test that fails in every code stays failed, with the reason beside it.
+
+## 11. Step 1, judged 31 December 2026, 03:45
+All four runs reached t = 2808. The two on the fine grid took 2.9 h (today's way) and 4.5 h (the new way) on the RTX 4090, beside a busy processor. Merger time in ms, for records that end at 2600, 2700 and 2800; the last one is judged.
+
+| | r = 400 | r = 200 |
+|---|---|---|
+| S48, today's way | 8.228, 8.163, **8.189** | 8.233, 8.192, 8.197 |
+| S64, today's way | 8.025, 8.013, **8.004** | 8.017, 8.008, 8.009 |
+| S48, new way | 7.544, 7.541, **7.523** | 7.546, 7.542, 7.537 |
+| S64, new way | 7.721, 7.708, **7.712** | 7.723, 7.713, 7.713 |
+
+| F = \|e(0.5)\| / \|e(0.375)\| for the reference | 7.78 | 7.83 | 7.88 | Time moves with the record's end by at most | Word |
+|---|---|---|---|---|---|
+| today's way | 1.8 | 2.1 | 2.5 | **0.065** ms (0.05 allowed) at r = 400; 0.041 at r = 200 | **not decided** |
+| new way | 3.8 | 2.6 | 2.1 | 0.021 ms | **approaches** |
+
+- **Today's way misses only the last condition,** and only on the coarse grid at r = 400. By the letter of section 3 it is not decided, and it is not counted as anything else.
+- **The new way** errs to the other side of the reference: 0.31 ms too early at 0.5 and 0.12 ms too early at 0.375, where today's way is 0.36 and 0.17 ms too late.
+- **Does the new way help?** With 7.83 its error at 0.375 is smaller by 0.056 ms (0.05 asked for), so it helps, narrowly. The plan did not say which reference counts here: with 7.78 it helps by 0.16 ms, with 7.88 it is worse by 0.04 ms, which is "no difference shown". It is not settled.
+- *Reported, not judged:* the two ways are 0.67 ms apart at 0.5 and 0.29 ms at 0.375. They approach each other, as two ways of solving the same equations must.
+- *The prediction* for S64 was 7.98 ± 0.05: met. That the new way would change it by less than 0.1 ms was wrong: it is 0.29.
+
+**What follows by section 3:** for the new way N = 96 on a rented card is proposed to the Author with a price; for today's way the Author chooses between that and step 2. One run at N = 96 answers for both, if both ways are run.
+**Cost of N = 96** (spacing 0.25, 45.9 GB, so a card with 48 GB or more): 5.1 times the work of S64, that is about 15 h for today's way and 23 h for the new one on a card as fast as the RTX 4090. An RTX 6000 Ada costs $0.74 an hour: about $28 for both, a limit of $45. Step 2 costs nothing but takes iconia's processor for about 9 days.
