@@ -1,9 +1,9 @@
 # Binary neutron stars: importing FUKA data
 
 *On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
-exporter-only library and against FUKA 2.4.5. The frontier reproduction's coarse
-run (`verification/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
-its five criteria (see the [known limitations](known-limitations.md#magnetised-merger)).*
+exporter-only library and against FUKA 2.4.5. A magnetised merger with a nuclear
+table (`verification/frontier-bns`) has been run from FUKA 3.0 data at resolution 11, through the merger and beyond; it met three of its
+five criteria (see the [known limitations](known-limitations.md#magnetised-merger)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
