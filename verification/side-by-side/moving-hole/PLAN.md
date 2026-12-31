@@ -107,3 +107,5 @@ Every criterion for the runs is met at rest. **The check (c) of the start was mi
   We take the stricter way: the error of the metric is judged in both codes. SpECTRE's hole at rest is known to meet it (1.4·10⁻⁵ on the coarse grid, 7.2·10⁻⁸ on the fine one); of Roemer nothing is known at these settings.
 - **What the writer's own tests told:** at rest, with three levels and 0.1M at the hole, the horizon's radius stays within 0.04 % to t = 4M. In motion at that spacing the horizon was lost at 4M. The criteria and settings here are not changed for it.
 - **The card** is a rented RTX 5080, with the repair of release 0.18.0 for these cards (branch `try/harmonic-start-card`).
+
+**Coarse grid at rest, 31 December, 02:39:** it ran to the end in 316 s and meets every criterion (mass off by 3.8·10⁻⁵, place by 1.1·10⁻⁵ M, constraint 6.3·10⁻⁵ then 7.2·10⁻⁵, metric 6.3·10⁻⁵ then 1.5·10⁻⁴). **The fine grid did not start:** it needs about 22.9 GB of card memory (fitted from three smaller grids), not the 12 GB of section 9, and the RTX 5080 has 16. It runs on our RTX 4090 instead. This is no result.
