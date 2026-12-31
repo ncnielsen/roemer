@@ -108,9 +108,6 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
-**Resolution.** Give each hole at least 10 cells of the finest spacing per mass, and more for long runs: a hole with fewer can start to move by itself
-([Resolution of a black hole](#resolution-of-a-black-hole), and [the measured drifts](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
-
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
 dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = 2.6666666666666665` (8/3) weights it by the
 shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for
@@ -120,12 +117,13 @@ that our upwinded advection already carries an equal amount of the same kind of 
 
 ### Resolution of a black hole
 
-Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass), and look at its `track`. A hole with fewer can start to move by itself: in our tests with the
-default dissipation, spinning holes at rest with 8 cells drifted by 0.18 in t = 100, and with 5.7 or fewer they ran away. More dissipation makes it worse: with 0.5 a hole with 10 cells drifted by 0.22.
-The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt_chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
-hole with 8 cells then moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006. It weakens the
-drive and does not remove the instability: with 4 cells the hole still starts (0.07 at t = 40). So the advice of at least 10 cells stays, with the key too. What the key does to the waves, to the noise at the edges of the boxes and
-to a binary is not measured yet, so it is off by default. `roemer check`, and the log of a run at its start, warn of a hole with fewer than 10 cells per mass, and of a dissipation above 0.1 without the key.
+Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass), more for long runs, and look at its `track`: a hole with fewer can start to move by itself
+([the measured drifts](validation.md#cells-per-mass)). More dissipation makes it worse. `roemer check`, and the log of a run at its start, warn of a hole with fewer than 10 cells per mass, and of a dissipation above 0.1 without the key below.
+Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
+
+The dissipation of χ and γ̃ᵢⱼ inside the hole drives the movement. `[evolution] dissipation_weight = "sqrt_chi"` takes most of it away there ([Run files](run-files.md)), and holes with few cells then [move far less](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md).
+It weakens the drive and does not remove the instability, so the advice of at least 10 cells holds with the key too. What the key does to the waves, to the noise at the edges of the boxes and
+to a binary is not measured, so it is off by default.
 
 ## BSSN
 
@@ -175,9 +173,8 @@ for _ in 0..400 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor. For two holes on
-four levels of 65³ points a coarse step took 0.58 s on an RTX 4090, 28.8 s on the eight threads of a laptop's processor and 24.0 s on 16 threads
-of the card's own computer (measured in December 2026 with a development version of 0.5).
+`roemer_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor. A card is
+[many times faster](https://numericalsolution.com/scalability/gpus.html) than a laptop's processor.
 
 For several black holes, you'll want boxes around each one, and that's what
 `roemer_core::mesh::refinement_tree::RefinedTree` does: it holds several boxes per level.
@@ -286,12 +283,10 @@ cargo run --release -p roemer-core --example head_on -- 65 0.5 4 2.0 60 1 10
   individual and common horizons (each on the finest level that holds it), and extracts Ψ₄ and the
   radiated energy.
 
-Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60 (8 cells per mass of each hole, fewer than the 10 we advise; the pair's centre stays within 3 × 10⁻⁵ to t = 20). The common horizon appears at
-t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the
-extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius in the stored output, whose Ψ₄ has flat angular vectors (about 6.2 × 10⁻⁴ M
-[with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
-(`benchmarks/results/black_holes/head_on_waves.md`), so 1 − E_rad = 0.9994 against the horizon's 0.9987. The
-published 5.56 × 10⁻⁴ M (Sperhake et al. 2011) is close, but the runs start differently (a close start carries
-spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. The run from the published separation of 12.74M gives 1.009 of the published energy, with [spheres far from the hole](validation.md#known-limitations). One thing to be aware of: after
-t ≈ 20 the horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the
-outer boundary is the suspected cause.
+Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60 (8 cells per mass of each hole, fewer than the 10 we advise). The common horizon appears at
+t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the extraction radius 10. Two things to be aware of:
+
+- Do not take the radiated energy from this run: R = 10 is too close to the holes, and Ψ₄ on a sphere at finite radius [is not its value at infinity](validation.md#psi4-finite-radius). Put spheres farther out and extrapolate.
+- After t ≈ 20 the horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the outer boundary is the suspected cause.
+
+The energy radiated in head-on collisions is compared with a paper on [Black holes, horizons and mesh refinement](https://numericalsolution.com/verification/black-holes.html).

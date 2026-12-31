@@ -31,3 +31,9 @@ M_irr differs by 3·10⁻⁶ at most (predicted: below 2·10⁻³). So a well re
 - Its effect on gravitational waves, on the short waves at the edges of refinement boxes, and on a binary. Nor on matter: stars, boson and Proca stars were run for a few steps only, for equality.
 - That it cures a coarse hole: at 4 cells per mass the hole still starts (the study's W40). At least 10 cells per mass stays the advice.
 - One spin, one position, one gauge. No real card; not compiled for AMD.
+
+## Holes with few cells, without and with the key
+
+Spinning holes at rest with the default dissipation and 8 cells of the finest spacing per mass drifted by 0.18 in t = 100, and with 5.7 or fewer they ran away. With dissipation 0.5 a hole with 10 cells drifted by 0.22.
+With the key the hole with 8 cells moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006.
+With 4 cells the hole still starts (0.07 at t = 40).

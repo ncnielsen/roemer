@@ -121,8 +121,8 @@ If you have a suitable graphics card, add a `[device]` table:
 kind = "gpu"
 ```
 
-The results are computationally equivalent. An RTX 4090 took the steps of such a star, with 49³ points, about 40 times as fast as the eight
-threads of a laptop's processor (measured in December 2026 with a development version of 0.4). The same key runs black holes with mesh refinement on the GPU (see
+The results are computationally equivalent. A card takes the steps many times faster than a laptop's processor
+([measured speeds](https://numericalsolution.com/scalability/gpus.html)). The same key runs black holes with mesh refinement on the GPU (see
 [Black holes and mesh refinement](black-holes.md)).
 
 From here, the [run-file reference](run-files.md) is where you'll find everything else a run file can say.

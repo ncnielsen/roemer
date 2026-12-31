@@ -3,11 +3,38 @@
 A complex scalar field is built-in matter, and boson stars, its self-gravitating
 equilibrium solutions, are a kind of initial data: single stars, boosted stars and binaries, on the processor
 and on the graphics card (computationally equivalent, identical to the last bit). The run-file kind `boson_star` and the observer `noether` are entries of the
-run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
+run-file registry, built in ([Design](design.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
-> **Known limitation.** Collisions of boson stars: the published test has not been made yet. Stars in
-> equilibrium are compared with published values: failed, two of ten numbers for boson and Proca stars miss their criterion,
-> by 0.05 % and 0.2 % ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+## Run files
+
+With `system = "complex_scalar"` at the top of the [run file](run-files.md):
+
+```toml
+[complex_scalar]
+potential = "mini"           # "mini", "self_interacting" (with lambda) or "solitonic" (with sigma0)
+# lambda = 40.0
+# sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
+superposition = "adjusted"   # two stars: "adjusted" (Helfer et al. 2021 eq. 45, the default) or "plain" (eq. 43)
+dr = 0.001                   # radial step of the equilibrium solve
+[[initial_data.star]]
+central_amplitude = 0.0124   # A(0) of φ = A(r) e^{i(ωt + phase)}
+position = [-20.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]   # a Lorentz-boosted star (Helfer et al. sec. 2.4)
+phase = 0.0
+[[initial_data.star]]
+central_amplitude = 0.0124
+position = [20.0, 0.0, 0.0]
+velocity = [-0.1, 0.0, 0.0]
+[[observe]]
+kind = "noether"             # t, N (the boson number over all boxes), max_abs_phi (largest |φ| on the finest level)
+every = 1.0
+```
+
+Every box of the run carries the field; boxes that move, merge or are regridded keep it. A single star starts with
+its own lapse and shift (the boosted ones for a moving star); several stars start with α = (det γ)^(−1/6) and β = 0,
+as in Helfer et al. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
 
 **Tracking.** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
 merging when the stars meet. The star's position is the centroid of |φ|² on the common region, the level below the
@@ -75,37 +102,6 @@ Where that is impossible, it stops with an error that says so: with the amplitud
 
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
-## Run files
-
-With `system = "complex_scalar"` at the top of the [run file](run-files.md):
-
-```toml
-[complex_scalar]
-potential = "mini"           # "mini", "self_interacting" (with lambda) or "solitonic" (with sigma0)
-# lambda = 40.0
-# sigma0 = 0.2
-[initial_data]
-kind = "boson_star"
-superposition = "adjusted"   # two stars: "adjusted" (Helfer et al. 2021 eq. 45, the default) or "plain" (eq. 43)
-dr = 0.001                   # radial step of the equilibrium solve
-[[initial_data.star]]
-central_amplitude = 0.0124   # A(0) of φ = A(r) e^{i(ωt + phase)}
-position = [-20.0, 0.0, 0.0]
-velocity = [0.1, 0.0, 0.0]   # a Lorentz-boosted star (Helfer et al. sec. 2.4)
-phase = 0.0
-[[initial_data.star]]
-central_amplitude = 0.0124
-position = [20.0, 0.0, 0.0]
-velocity = [-0.1, 0.0, 0.0]
-[[observe]]
-kind = "noether"             # t, N (the boson number over all boxes), max_abs_phi (largest |φ| on the finest level)
-every = 1.0
-```
-
-Every box of the run carries the field; boxes that move, merge or are regridded keep it. A single star starts with
-its own lapse and shift (the boosted ones for a moving star); several stars start with α = (det γ)^(−1/6) and β = 0,
-as in Helfer et al. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
-
 ## Binaries: the adjusted superposition
 
 Adding two stars' metrics as γ = γ_A + γ_B − δ ("plain", Helfer et al. eq. 43) changes each star's volume element
@@ -135,3 +131,8 @@ println!("N on the grid = {}", noether_charge(&g));
 On the GPU the field's kernels come with the grid (`roemer_gpu::GpuZ4c::for_grid`, or
 `complex_scalar::complex_scalar_cuda` for your own use); tests GF26, GF27 and GR28 compare every value with the
 processor's.
+
+## Verification
+
+Stars in equilibrium are compared with published values, and two of ten numbers for boson and Proca stars miss their criterion, by 0.05 % and 0.2 %; collisions of boson stars have not been compared with a published test
+([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
