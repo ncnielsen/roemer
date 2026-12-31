@@ -1,4 +1,4 @@
-The text below the line is that of the release page and, shortened, of the website's news. Before the release: every place that says TO FILL gets its number from the test record.
+The text below the line is that of the release page and, shortened, of the website's news. Released on 1 January 2027.
 
 ---
 
@@ -31,9 +31,10 @@ Run files and checkpoints of 0.17 still work, and no default changes.
 - What has run on two real computers: black holes, two neutron stars, a magnetised star with a table and neutrinos, and a universe. Boxes that move and merge were tested in emulation only.
 - On an AMD RX 9070 XT 476 tests of a version shortly before this one passed. Twenty-two more did not finish or did not run there, and none gave a wrong value.
 - With the gravity option, gas around a puncture misses its criterion at both spacings we tried.
-- Several comparisons with published neutron stars still fail: [what fails, and by how much](https://numericalsolution.com/verification/neutron-stars.html).
+- One speed test misses its criterion, as in 0.17: the time predicted for a step of a star with M1 neutrinos is 15.2 % too low, where 15 % is allowed. No run uses this number.
+- Several comparisons with published neutron stars still fail: [what fails, and by how much](https://numericalsolution.com/verification/papers-neutron-stars.html).
 - [All known limitations](https://numericalsolution.com/docs/known-limitations.html) are in the guide.
 
-**Tested on an NVIDIA RTX 4090:** TO FILL GPU tests, TO FILL regression tests, TO FILL whole run files on both devices, TO FILL tests of options and new parts, and the release integration test with TO FILL quantities within tolerance.
+**Tested on an NVIDIA RTX 4090:** 337 GPU tests, 23 regression tests, 7 whole run files on both devices, 56 tests of options and new parts, and the release integration test with 48 quantities within tolerance, all passed.
 
 Everything in detail: [changelog](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md).
