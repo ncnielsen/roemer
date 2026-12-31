@@ -140,3 +140,8 @@ The other examples of GRFolres (`BinaryBH4dST` and two more) have κ₁ = 1 and 
 - `a00_coarse` is not run with the old settings: its grid, time step and damping are the same, and the growth was seen on the coarsest level, far from the hole.
 
 **Cost, from the first run's speed** (48.3M an hour on 22 processes): a coarse run 3.3 hours or 73 core-hours. A fine run about 12.5 hours or 270 core-hours, reckoned from its 108 blocks a level against 32. A coarse level has 32 blocks, so 16 processes are as fast as 22, and 32 would be about twice as fast.
+
+## 12. Results with κ₁ = 0.625
+**`a05_coarse`, 31 December 2026, 04:16:** the run reached 160M in 3.3 hours on 16 processes, with the norm of the constraint flat at 2.5·10⁻⁴. All three conditions for it to count are met: the average changes by 0.12 % from 100M to 160M (0.15 allowed), the area stays within 0.16 % (1 allowed), and the least χ on the horizon is 0.188 (0.099 asked for).
+**At 100M the average is 1.7692, +0.15 % from the exact 1.7665: criterion 9a is met** (0.3 % allowed). Roemer misses it by −1.58 % at 0.1M. The word waits for the three other runs.
+The fine run of this spin began on a second rented computer at 04:36, with 27 processes; its time limit is 17 hours.
