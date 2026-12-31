@@ -304,7 +304,7 @@ The text below is a draft for 1.0. It is **not** in the guide: today it would be
 >
 > ### Rust
 >
-> The minimum version is written in `Cargo.toml` (1.88 today). It may rise in a new 1.x, never in a correction 1.x.y, and always to a version that is
+> The minimum version is written in `Cargo.toml` (1.89 today). It may rise in a new 1.x, never in a correction 1.x.y, and always to a version that is
 > at least six months old.
 >
 > ### The same numbers everywhere
@@ -313,8 +313,8 @@ The text below is a draft for 1.0. It is **not** in the guide: today it would be
 > graphics card, on one card or several, stopped and resumed or not. Two different versions need not agree to the last bit; the changelog says when they do not.
 
 **Before this may be printed:** format 4, items 1 to 20, and the tests of section 5 green for one release. "On one card or several" needs the test with real
-cards, and for one card it is shown only for the cards the guide lists as tested. The present minimum of 1.88 is only declared: `rust-toolchain.toml`
-and the automatic tests use the current stable compiler, so no test builds with 1.88 today.
+cards, and for one card it is shown only for the cards the guide lists as tested. The minimum was only declared when this was written:
+no test built with 1.88, and it could not (guard G6, [plan_guards_0.20.md](plan_guards_0.20.md)).
 
 ## 5. The tests that guard it
 

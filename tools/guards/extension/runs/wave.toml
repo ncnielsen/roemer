@@ -1,0 +1,26 @@
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 0.5
+points = 13
+[extension.guard.wave]
+mass = 0.5
+[initial_data]
+kind = "guard:bump"
+centre = [0.5, 0.0, -0.5]
+stretch = "stretch.txt"
+part = [{ size = 0.5 }]
+one = { size = 0.25 }
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 0.5
+[evolution.damping]
+kappa1 = 0.02
+[[observe]]
+kind = "guard:look"
+every = 0.125
+[[observe]]
+kind = "guard:wave_only"
+every = 0.25

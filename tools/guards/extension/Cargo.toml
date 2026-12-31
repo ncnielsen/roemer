@@ -1,0 +1,25 @@
+# An extension as somebody else would write it: a workspace of its own, which knows Roemer by its crate only. A user has `version = "…"` where this has a path.
+# Built by tools/guards/extension.sh. Do not edit it to make it compile: see src/lib.rs.
+[package]
+name = "guard-extension"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+roemer = { path = "../../../roemer", default-features = false }
+
+[features]
+default = ["program"]
+# the program; without it only the library is built, against what Roemer promises
+program = ["roemer/cli"]
+
+[[bin]]
+name = "guard-extension"
+path = "src/main.rs"
+required-features = ["program"]
+
+[profile.release]
+lto = "off"

@@ -1,0 +1,43 @@
+# stopped before step 11
+# written on 2 cards
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 2.5
+points = 13
+levels = 2
+[grid.chains]
+first_level = 2
+points = 9
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+pressure_factor = 1.1
+[fluid.eos]
+kind = "tabulated"
+table = "FOLDER/table.h5"
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.001
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.magnetic]
+b_max = 1e-4
+n_s = 1
+[neutrinos]
+scheme = "m1"
+initial = "equilibrium"
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 8.125
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "fluid"
+every = 0.625
+[[observe]]
+kind = "track"
+every = 0.625

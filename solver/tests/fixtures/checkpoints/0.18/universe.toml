@@ -1,0 +1,30 @@
+# stopped before step 3
+format = 4
+defaults = "0.17"
+system = "cosmology"
+[grid]
+points = 10
+spacing = 0.6283185307179586
+[boundary]
+kind = "periodic"
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-3
+sigma = 0.3
+k_star = 1.0
+h0 = 5.0
+seed = 4
+[evolution]
+t_end = 0.3
+dissipation = 0.02
+formulation = "z4c"
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "flrw"
+every = 0.05
+[[observe]]
+kind = "constraints"
+every = 0.1

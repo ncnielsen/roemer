@@ -18,6 +18,8 @@
 #   public Rust items, which need one fixed compiler. The other lists are also compared by a test of the core crate.
 # - Without `internals`: the core and the facade as a program that depends on them alone gets them. Every other job switches the
 #   feature `internals` on (the GPU crate, the program and the core's own tests need it), where every module is public.
+# - Extension: tools/guards/extension, a crate outside the workspace, compiles against this version and runs (tools/guards/extension.sh).
+# - Oldest Rust: everything compiles with the `rust-version` of Cargo.toml (tools/guards/oldest-rust.sh).
 # - Kernels: the kernels compiled as C++ and run on the processor (`--features emulate`, needs g++ with OpenMP), compared with
 #   the processor's results and with the reference points of tools/reference-points. No other job runs a kernel, as there is no card.
 #   In a pull request a fast set, one test or two per system, and only if gpu/, solver/ or the build files changed: about
@@ -230,6 +232,36 @@ jobs:
         run: cargo check -p roemer-core --no-default-features
       - name: Facade
         run: cargo check -p roemer --no-default-features
+
+  extension:
+    name: An extension outside the workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: extension
+      - name: Compile and run it
+        run: tools/guards/extension.sh
+
+  oldest-rust:
+    name: The oldest Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: oldest-rust
+      - name: Check everything with it
+        run: tools/guards/oldest-rust.sh
 
   guide:
     name: User guide (mdbook)

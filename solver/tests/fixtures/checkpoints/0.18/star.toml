@@ -1,0 +1,31 @@
+# stopped before step 2
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 2.0
+points = 13
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 4

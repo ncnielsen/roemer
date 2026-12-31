@@ -458,6 +458,7 @@ dependencies = [
 name = "roemer-core"
 version = "0.18.0"
 dependencies = [
+ "flate2",
  "hdf5-pure",
  "mimalloc",
  "rayon",
@@ -471,6 +472,7 @@ name = "roemer-gpu"
 version = "0.18.0"
 dependencies = [
  "cudarc",
+ "flate2",
  "hdf5-pure",
  "libloading 0.8.9",
  "rayon",
