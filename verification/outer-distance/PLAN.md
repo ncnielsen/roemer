@@ -117,3 +117,9 @@ Run on a rented RTX 3080 Ti; the waves on two processor threads. The rules are c
 **Rules from `long-spin`,** made after that and before the end of `long-pair`: the constraint with the default edge, 157 (m/L)^1.70, and with `sommerfeld`, 1180 (m/L)^2.11; the wave at r = 20 with `sommerfeld`, 292 (m/L)^3.35.
 **None** for the irreducible mass, for the wave at r = 10, for the wave at r = 20 with the other two edges, or for `fall_off = 3` at all. The wave at r = 40 has only two edges outside it, so D3 cannot be judged and it gets no rule.
 The blind case `long-pair` began at 03:25.
+
+**`long-pair`, 31 December, 04:27, against the rules of `long-spin`:** two criteria are missed. The constraint changes by 9.2 times (default edge) and 7.3 times (`sommerfeld`) what the rules say; 2 times is allowed. **Both rules for the constraint fall,** so no rule for the constraint is kept for holes.
+The rule for the wave at r = 20 with `sommerfeld`, 292 (m/L)^3.35, meets every criterion (0.53 of it, one edge only).
+
+**The end of these studies.** A rule passed on a second problem for the central density of a star at rest (all three edges, two spacings) and for the wave of a hole at r = 20 with `sommerfeld`. The second is not put into `roemer check`: it was tested with one edge and one radius, and it is not for the default edge.
+For all other quantities the measured numbers stand here, and `roemer check` gives no expected change.
