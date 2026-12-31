@@ -2565,7 +2565,15 @@ fn gpu_ram_expansion_frontier_physics_matches_cpu() {
         let target = chains_meet(step);
         cpu.follow_to(2, FollowTarget::Punctures(&target)).unwrap();
         for (k, (gpu, mirror)) in runs.iter_mut().enumerate() {
+            let before = gpu.tier_stats().map(|s| (s.to_device, s.to_host));
             gpu.step(0.175).unwrap();
+            // what `roemer check` tells of the bytes (X5 of `plan_ram_expansion_1.0.md`; the first step has no earlier state of the parents)
+            if let (Some(before), Some(now), true) = (before, gpu.tier_stats(), step > 0) {
+                let p = gpu.plan().unwrap();
+                let moved = (now.to_device - before.0, now.to_host - before.1);
+                println!("GR34 step {step}, run {k}: {moved:?} bytes moved, {:?} told", (p.to_card, p.to_host));
+                assert_eq!(moved, (p.to_card, p.to_host), "step {step}, run {k}: bytes moved and told");
+            }
             RefinedFluidStepper::follow(gpu, mirror, 2, FollowTarget::Punctures(&target)).unwrap();
             total = assert_equal_mhd(&format!("step {step}, run {k}"), &cpu, gpu, mirror);
         }

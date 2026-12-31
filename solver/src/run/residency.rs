@@ -27,6 +27,9 @@
 
 use crate::hydro::fluid_cells::Kept;
 
+mod streaming;
+pub use streaming::streamed;
+
 /// The bytes of one box, by how long they live (see the module notes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BoxBytes {
@@ -36,7 +39,7 @@ pub struct BoxBytes {
     pub fixed: u64,
     /// What the box takes on the card without RAM expansion: every buffer but the work arrays it is lent ([`lent`]).
     pub without_expansion: u64,
-    /// Its children (for the streaming estimate, [`Plan::to_card`]) and its parent's index, set by [`fluid_bytes`].
+    /// Its children (for [`Plan::to_card`]) and its parent's index, set by [`fluid_bytes`].
     pub children: u64,
     pub parent: usize,
     /// What it keeps of its parent's earlier state (part of `persistent`), and of what its parent's step leaves to it (part of `window`): there from
@@ -47,6 +50,8 @@ pub struct BoxBytes {
     pub sums: u64,
     /// With children, in the computer's memory and not on the card: its spacetime before the last step it takes in a coarse step.
     pub before: u64,
+    /// What waits in main memory if the box does, array by array (for [`streamed`]).
+    pub arrays: streaming::Arrays,
 }
 
 /// The points per side of the cube that a box of `n` points per side reads of its parent for its band: the points it covers, one before and two after
@@ -141,7 +146,7 @@ pub fn fluid_box(n: usize, refined: bool, has_kids: bool, ph: &FluidPhysics) -> 
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
-    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + depths * F64 + fixed, older: older * F64, from_parent: from_parent * F64, sums: sums * F64, before: has_kids as u64 * sp * FIELDS * p * F64, ..Default::default() }
+    BoxBytes { arrays: streaming::arrays(n, refined, ph), persistent, window, scratch, fixed, without_expansion: persistent + window + depths * F64 + fixed, older: older * F64, from_parent: from_parent * F64, sums: sums * F64, before: has_kids as u64 * sp * FIELDS * p * F64, ..Default::default() }
 }
 
 /// The work arrays a refined fluid run shares between its boxes, sized for the largest box (n points per side): the
@@ -215,7 +220,7 @@ pub struct Plan {
     pub bytes_without_expansion: u64,
     /// The budget the plan was made for.
     pub budget: u64,
-    /// An estimate of the bytes streamed per coarse step, to the card and back ([`streamed`]).
+    /// The bytes streamed per coarse step, to the card and back ([`streamed`]).
     pub to_card: u64,
     pub to_host: u64,
 }
@@ -254,9 +259,11 @@ impl Plan {
             parts.push(if e == l { format!("level {} {st}", l + 1) } else { format!("levels {}–{} {st}", l + 1, e + 1) });
             l = e + 1;
         }
+        // (`plan_ram_expansion_1.0.md`, section 4)
+        let slow = if self.resident.last().is_some_and(|l| l.contains(&false)) { "; the finest level is not on the card for all of its steps, and a step may take more than twice as long as with it there" } else { "" };
         let over = if self.device_bytes > self.budget { " (more than the budget: even with every box streamed the tree does not fit it)" } else { "" };
         format!(
-            "RAM expansion: {}; the card about {:.2} GB of a budget of {:.2} GB{over} (without RAM expansion {:.2} GB), pinned host memory {:.2} GB, streaming about {:.1} GB to the card and {:.1} GB back per coarse step",
+            "RAM expansion: {}; the card about {:.2} GB of a budget of {:.2} GB{over} (without RAM expansion {:.2} GB), pinned host memory {:.2} GB, streaming about {:.3} GB to the card and {:.3} GB back per coarse step{slow}",
             parts.join(", "),
             gb(self.device_bytes),
             gb(self.budget),
@@ -298,31 +305,6 @@ fn need(boxes: &[Vec<BoxBytes>], resident: &[Vec<bool>], shared: u64) -> u64 {
     };
     let away = (0..boxes.len()).flat_map(|l| (0..boxes[l].len()).map(move |i| (l, i))).filter(|&(l, i)| !resident[l][i]).map(|(l, i)| steps_or_gives(l, i)).max().unwrap_or(0);
     fixed + res + win + scr + away + PLACEHOLDERS * boxes.iter().map(Vec::len).sum::<usize>() as u64
-}
-
-/// An estimate (on the high side) of the bytes streamed per coarse step with the boxes of `resident` on the card,
-/// from what `GpuFluidTree` brings for each operation: a box in host memory at level l steps 2^l times per coarse
-/// step; each step brings its persistent buffers (P) and the sums of its fluxes (S) in and out, and what it keeps of its parent (F) in. With K
-/// children its other windows (W) go out once, and in for each child; each child's restriction brings P in and out; its primitives once more. As a
-/// child its state and S are read for the restriction, and once per parent step its time history and F are written. Per step:
-/// in (2 + K)·P + S + K·W + F (+ (P + S)/2 for a refined box), out (2 + K)·P + S, + W with children (+ the time history / 2 + F/2).
-/// [`BoxBytes::before`], once per coarse step, is not counted: it is copied without RAM expansion too.
-pub fn streamed(boxes: &[Vec<BoxBytes>], resident: &[Vec<bool>]) -> (u64, u64) {
-    let (mut inn, mut out) = (0u64, 0u64);
-    for (l, (lv, r)) in boxes.iter().zip(resident).enumerate() {
-        let steps = 1u64 << l;
-        for (b, &on) in lv.iter().zip(r) {
-            if on {
-                continue;
-            }
-            let (p, f, s, k) = (b.persistent, b.from_parent, b.sums, b.children);
-            let w = b.window - f - s;
-            let (child_in, child_out) = if l > 0 { ((p + s) / 2, b.older / 2) } else { (0, 0) };
-            inn += steps * ((2 + k) * p + s + k * w + f + child_in);
-            out += steps * ((2 + k) * p + s + k.min(1) * w + f / 2 + child_out);
-        }
-    }
-    (inn, out)
 }
 
 /// The smallest budget a plan for `boxes` fits: every box in host memory, streamed through the card.
