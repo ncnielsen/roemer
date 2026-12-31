@@ -6,8 +6,109 @@ box of the refinement tree. It is turned on in the run file with the table `[flu
 
 **Read this first:** in the one full comparison with a published magnetised merger (Wen et al. 2026), the growth and
 the size of the magnetic energy did **not** agree with the paper. Do not rely on the magnetic energy of a merger (see the
-[known limitations](validation.md#known-limitations-of-release-010)). And keep the matter and its field [far from the outer boundary](#keep-the-outer-boundary-far-away), which
+[known limitations](known-limitations.md#magnetised-merger)). And keep the matter and its field [far from the outer boundary](#keep-the-outer-boundary-far-away), which
 makes a spurious magnetic field.
+
+## In a run file
+
+```toml
+[fluid.magnetic]
+b_max = 1e-4        # the largest |B| = √(B_i B^i) on the grid (code units; 8.35e15 G here); or a_b = ... directly
+n_s = 2             # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s (Wen et al. 2026: 2; IllinoisGRMHD's TOV test: 1)
+p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen et al. 2026: 0.4; IGM's test 0.04)
+# xi = 6.0          # the gauge damping (1/length); default 1.5/Δt of the coarsest level (Etienne et al. 2015)
+# e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
+# w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
+# p_limits = true   #   and the ghosts of level 1 of A, Φ̃ extrapolated linearly ("fixed": held)
+# outer_boundary = "extrapolate"  # or "gradient", when the gauge's waves reach the outer boundary
+
+[[observe]]
+kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
+every = 1.0
+```
+
+The field is laid out about each star's centre (TOV stars: their positions; LORENE and FUKA data: the
+`[[initial_data.star_centre]]` entries, which are then required), the potential of the nearest star, P the pressure
+at the edge (the mean of its four cells) and P_cut a fraction of the pressure at the star's centre. Without `a_b`,
+`b_max` or `e_mag` the field is zero.
+
+`e_mag` sets the amplitude from the initial magnetic energy E_mag = ½∫ W b² √γ d³x over the composite grid (the
+`magnetic` observer's): B is linear in A_b, so E_mag ∝ A_b², and one build with A_b = 1 fixes it. The energy is in
+code units, M☉c² = 1.787 × 10⁵⁴ erg (`mhd::ENERGY_UNIT_ERG`); Wen et al. 2026's 2.5 × 10⁴⁹ erg is
+`e_mag = 1.399e-5`. On a coarse grid the energy is that of the grid's field, which converges to the continuum one
+as the star is resolved.
+
+The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
+∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer));
+asking for them without `[fluid.magnetic]` is refused. `[fluid.magnetic]` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
+remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `[fluid.magnetic]` runs on
+the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
+run without the field at truncation level.
+
+The `magnetic` observer writes the magnetic energy E_mag = ½∫ W b² √γ d³x (Wen et al. 2026, eq. 3: ½∫ u^t b² √−g
+d³x), the largest and the L2 norm of the discrete ∇·B̃ and the largest |B|, over the composite grid (every box's
+active cells not covered by a finer box).
+
+## Keep the outer boundary far away
+
+**The outer boundary makes a magnetic field that should not exist, and the run gives no message about it.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 1, they
+leave a spurious field there, with `outer_boundary = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
+**`outer_boundary = "gradient"` continues it as a gradient, so no field is made.**
+
+- **Who is affected:** every magnetised run that goes on long enough for light to travel from the star to the outer boundary, above all with matter near it.
+- **What happens:** with the default the field at the edge can grow until the run stops, or go on growing in a run that ends as if all were well. With `"fixed"` it stays small (4 × 10⁻³ of the magnetic energy in the run of a star that the default stopped).
+- **What to look for:** a field in the outermost cells of level 1, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (the coarsest) and a `plane` through the star shows it.
+  Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
+- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
+- **Why `"gradient"` is not the default:** for one star near the edge it is the right choice, but in a neutron-star binary with the edge at 128 solar masses the two edges gave different values inside, and all four criteria, set before the runs, were missed. Which of the two is right is not known.
+- **Open:** a longer run than the binary of this repository (boundary at 1024 solar masses, to t = 9800), or one with more matter at the boundary, has not been examined.
+
+The measurements behind this are in [the record of the magnetised star](https://github.com/ncnielsen/roemer/blob/main/verification/frontier-bns/results/magnetised_star/README.md).
+
+## Does a star at rest keep its field?
+
+Only if the field is in balance with the star. The field of `b_max` or `e_mag` is laid on a star computed without it, so its force moves the matter, and the field loses energy in the equations themselves, not only
+through the scheme. A star of 5 × 10¹⁶ G lost 24.2 % of its magnetic energy by 2.5 ms at a spacing of 369 m, and 21.5 % at 221 m; the scheme's own part was 11.3 and 1.7 %. The scheme's part shrinks on a finer grid, the rest does not.
+This clears the scheme for a star at rest, not for moving stars or a merger. The [verification page](https://numericalsolution.com/verification/neutron-stars.html) tells the whole comparison.
+
+To measure the scheme's loss in your own set-up, repeat the run with `e_mag` 10⁴ times smaller (a field 100 times weaker).
+
+## What to know for your own run
+
+- **With B = 0** a run with `[fluid.magnetic]` is computationally equivalent to the hydrodynamic run.
+- **The reconstruction matters for the field's energy.** HLLE diffuses the field with the fast speed, so a field
+  that is advected loses energy at a rate set by the reconstruction and the resolution: with MC several times more
+  than with PPM on the same grid. PPM, the reconstruction of IllinoisGRMHD, is the one to use. The ignored test
+  `mhd::tests::field_loop_energy_study` (`NR_FIELD_LOOP="nx reconstruction crossings"`) measures the loss for a grid
+  and reconstruction of your choice.
+- **A table star is not the Γ-law star to round-off.** With the ideal gas as a table, a table's face states carry
+  their own temperature and the table's c_s² comes from its own grid, so the evolution differs from the Γ-law's at the
+  level of the truncation error; the velocity difference is set by the table's resolution.
+
+## On the GPU
+
+With `[device] kind = "gpu"` the field runs on the card (`gpu/src/mhd.cu`, compiled after the fluid's kernels), every
+operation as on the processor (no fused multiply-add), so the output is computationally equivalent to a processor run's: the
+curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
+edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
+processor between a download and an upload, as for the hydrodynamics. The card also holds the magnetic
+state, its Runge–Kutta states, the states before and after a step and the points' metric; `roemer check` counts them
+([examples](gpu.md#how-much-memory-a-run-needs)).
+
+| Test | What it covers |
+|---|---|
+| GF18 | a twisted field on a blob crossing a refinement boundary (flat space, MC): every value after each of six coarse steps |
+| GF19 | a magnetised TOV star on two levels coupled to Z4c with PPM (the paper's reconstruction) |
+| GF20 | a SLy star with magnetic pressure up to the gas pressure, WENO-Z with the positivity limiter on two levels, MP5 on one |
+| GR24 | a magnetised run file on two levels, its box following the star, the `magnetic` observer: GPU and GPU stopped and resumed equal the processor |
+| GF21 | the field with a tabulated EOS: a magnetised star of a synthetic table on two levels coupled to Z4c with PPM, and a magnetised blob with its own Y_e crossing a refinement boundary (WENO-Z, positivity, refluxing): every value, D Y_e, Y_e, T, A_i and Φ̃ included |
+
+Without a card: `cargo test --release -p roemer-gpu --features emulate -- magnetised strongly`.
+The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
+those are checked as well.
+
+Several cards share a magnetised star as they share any other (`[device] gpus`; see [Fluids](fluids.md#refined-stars-on-the-gpu), "Several cards"), also on
+one level. The cards exchange A and Φ̃ in every stage; each computes B from them, so ∇·B stays zero to round-off across the cuts.
 
 ## Why these methods
 
@@ -136,127 +237,12 @@ first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `oute
 the component of A along the normal constant. `outer_boundary = "fixed"` holds them at their initial
 values instead. The fluid's ghost cells on level 1 are held at the atmosphere with all three. The default and `"fixed"` have [a fault](#keep-the-outer-boundary-far-away), which `"gradient"` does not have.
 
-## In a run file
-
-```toml
-[fluid.magnetic]
-b_max = 1e-4        # the largest |B| = √(B_i B^i) on the grid (code units; 8.35e15 G here); or a_b = ... directly
-n_s = 2             # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s (Wen et al. 2026: 2; IllinoisGRMHD's TOV test: 1)
-p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen et al. 2026: 0.4; IGM's test 0.04)
-# xi = 6.0          # the gauge damping (1/length); default 1.5/Δt of the coarsest level (Etienne et al. 2015)
-# e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
-# w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
-# p_limits = true   #   and the ghosts of level 1 of A, Φ̃ extrapolated linearly ("fixed": held)
-# outer_boundary = "extrapolate"  # or "gradient", when the gauge's waves reach the outer boundary (below)
-
-[[observe]]
-kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
-every = 1.0
-```
-
-The field is laid out about each star's centre (TOV stars: their positions; LORENE and FUKA data: the
-`[[initial_data.star_centre]]` entries, which are then required), the potential of the nearest star, P the pressure
-at the edge (the mean of its four cells) and P_cut a fraction of the pressure at the star's centre. Without `a_b`,
-`b_max` or `e_mag` the field is zero.
-
-`e_mag` sets the amplitude from the initial magnetic energy E_mag = ½∫ W b² √γ d³x over the composite grid (the
-`magnetic` observer's): B is linear in A_b, so E_mag ∝ A_b², and one build with A_b = 1 fixes it. The energy is in
-code units, M☉c² = 1.787 × 10⁵⁴ erg (`mhd::ENERGY_UNIT_ERG`); Wen et al. 2026's 2.5 × 10⁴⁹ erg is
-`e_mag = 1.399e-5`. On a coarse grid the energy is that of the grid's field, which converges to the continuum one
-as the star is resolved.
-
-The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
-∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer));
-asking for them without `[fluid.magnetic]` is refused. `[fluid.magnetic]` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
-remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `[fluid.magnetic]` runs on
-the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
-run without the field at truncation level.
-
-The `magnetic` observer writes the magnetic energy E_mag = ½∫ W b² √γ d³x (Wen et al. 2026, eq. 3: ½∫ u^t b² √−g
-d³x), the largest and the L2 norm of the discrete ∇·B̃ and the largest |B|, over the composite grid (every box's
-active cells not covered by a finer box).
-
-## Keep the outer boundary far away
-
-**The outer boundary makes a magnetic field that should not exist.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 1, they
-leave a spurious field there, with `outer_boundary = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
-**`outer_boundary = "gradient"` continues it as a gradient, so no field is made.**
-
-- **Who is affected:** every magnetised run that goes on long enough for light to travel from the star to the outer boundary, above all with matter near it.
-- **What happens (shown):** in runs of a star on one level, with the boundary 1.06 to 1.09 stellar radii from the centre, the spurious field with `"extrapolate"`, the default, grew until the run stopped (t = 306). With `"fixed"` it reached
-  4 × 10⁻³ of the magnetic energy and did not keep growing. With `"gradient"` the same run went on to its end (t = 560) without growth, with 5 × 10⁻⁸ of the magnetic energy outside the star
-  (finest spacing 0.5; `verification/frontier-bns/results/magnetised_star`). In a small test, a gas at rest without a field, `"gradient"` leaves only rounding errors.
-- **Without a message:** a star of 1.755 solar masses on one level, with the default and the boundary 1.17 stellar radii from the centre (spacing 0.25), ran to t = 560 as if all were well. The field outside the star, nearly all of it in the outermost three cells of the grid, then held
-  1.5 % of the magnetic energy; it passed 10⁻⁶ at t = 444 and 10⁻⁴ at t = 528. This boundary is the cause: the same star, on one level at the same spacing on an RTX 4090, had at most 1.4 × 10⁻¹⁶ of its magnetic energy outside with `"gradient"`, and 0.59 at t = 560 with the default.
-- **What to look for:** a field in the outermost cells of level 1, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (the coarsest) and a `plane` through the star shows it.
-  Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
-- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `outer_boundary = "gradient"`.
-- **Why `"gradient"` is not the default:** for one star near the edge it is the right choice, but it failed its test in a neutron-star binary with the edge at 128 solar masses, to t = 1600. Four criteria, set before the runs, asked that the two edges give the same values inside,
-  and all four were missed: the magnetic energy differs by 2.2 × 10⁻³ (10⁻⁴ allowed), the largest field by 4.6 × 10⁻³ (10⁻³), the rest mass by 9.3 × 10⁻⁶ (10⁻⁶) and the largest density by 1.8 × 10⁻⁴ (10⁻⁴).
-  A tiny change of the start also grows in this binary, but the largest field differs by 5.5 times what that makes. Which of the two edges is right is not known (`verification/frontier-bns/results/magnetised_star/gradient` on the branch `verify/gradient-edge-0.16`).
-- **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
-- **Open:** a longer run, or one with more matter at the boundary, has not been examined.
-
-## Does a star at rest keep its field?
-
-Only if the field is in balance with the star. The field of `b_max` or `e_mag` is laid on a star computed without it, so its force moves the matter, and the field loses energy in the equations themselves, not only
-through the scheme. For the star of 5 × 10¹⁶ G, by 2.5 ms:
-
-| loss of magnetic energy | at 369 m | at 221 m |
-|---|---|---|
-| whole | 24.2 % | 21.5 % |
-| the scheme's own, measured with a field 100 times weaker | 11.3 % | 1.7 % |
-| the rest, which grows with the field's strength | 12.9 % | 19.8 % |
-
-- **Shown:** the scheme's own loss shrinks on a finer grid, at order 3.7. The rest does not. Up to 1 ms, at 369 m, it was measured directly as work of the field on the matter.
-- **Likely:** all of the rest at 2.5 ms is such work.
-- **Open:** that measurement at 2.5 ms. And this clears the scheme for a star at rest, not for moving stars or a merger.
-
-To measure the scheme's loss in your own set-up, repeat the run with `e_mag` 10⁴ times smaller (a field 100 times weaker).
-
-## On the GPU
-
-With `[device] kind = "gpu"` the field runs on the card (`gpu/src/mhd.cu`, compiled after the fluid's kernels), every
-operation as on the processor (no fused multiply-add), so the output is computationally equivalent to a processor run's: the
-curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
-edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the
-processor between a download and an upload, as for the hydrodynamics. The card also holds the magnetic
-state, its Runge–Kutta states, the states before and after a step and the points' metric; `roemer check` counts them
-([examples](gpu.md#how-much-memory-a-run-needs)).
-
-| Test | What it covers |
-|---|---|
-| GF18 | a twisted field on a blob crossing a refinement boundary (flat space, MC): every value after each of six coarse steps |
-| GF19 | a magnetised TOV star on two levels coupled to Z4c with PPM (the paper's reconstruction) |
-| GF20 | a SLy star with magnetic pressure up to the gas pressure, WENO-Z with the positivity limiter on two levels, MP5 on one |
-| GR24 | a magnetised run file on two levels, its box following the star, the `magnetic` observer: GPU and GPU stopped and resumed equal the processor |
-| GF21 | the field with a tabulated EOS: a magnetised star of a synthetic table on two levels coupled to Z4c with PPM, and a magnetised blob with its own Y_e crossing a refinement boundary (WENO-Z, positivity, refluxing): every value, D Y_e, Y_e, T, A_i and Φ̃ included |
-
-Without a card: `cargo test --release -p roemer-gpu --features emulate -- magnetised strongly`.
-The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
-those are checked as well.
-
-Several cards share a magnetised star as they share any other (`[device] gpus`; see [Fluids](fluids.md#refined-stars-on-the-gpu), "Several cards"), also on
-one level. The cards exchange A and Φ̃ in every stage; each computes B from them, so ∇·B stays zero to round-off across the cuts.
-
 ## Checks
 
 The module passes its tests against exact solutions and published tests (Del Zanna et al. 2007's Alfvén wave, the
 Brio–Wu shock tube against Giacomazzo & Rezzolla 2006, the field loop, a magnetised TOV star; `mhd::tests` and
 `fluid_tree::mhd_tests`), but fails its comparison with the magnetised merger of Wen et al. 2026. Results:
 [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
-
-What to know for your own run:
-
-- **With B = 0** a run with `[fluid.magnetic]` is computationally equivalent to the hydrodynamic run.
-- **The reconstruction matters for the field's energy.** HLLE diffuses the field with the fast speed, so a field
-  that is advected loses energy at a rate set by the reconstruction and the resolution: with MC several times more
-  than with PPM on the same grid. PPM, the reconstruction of IllinoisGRMHD, is the one to use. The ignored test
-  `mhd::tests::field_loop_energy_study` (`NR_FIELD_LOOP="nx reconstruction crossings"`) measures the loss for a grid
-  and reconstruction of your choice.
-- **A table star is not the Γ-law star to round-off.** With the ideal gas as a table, a table's face states carry
-  their own temperature and the table's c_s² comes from its own grid, so the evolution differs from the Γ-law's at the
-  level of the truncation error; the velocity difference is set by the table's resolution.
 
 ## Not yet
 

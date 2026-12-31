@@ -303,3 +303,10 @@ the exported values of the N = 64 run do.
 
 The coarse file has 7.8 million points and cell centres to evaluate, about 8 minutes with six processes; the
 medium 7.2 million, the fine 17.2 million.
+
+## The import with boxes that follow the stars
+
+Checked with a synthetic binary: two TOV stars written in the format of `lorene-export` (K = 100, Γ = 2, at x = ∓9, moving at ±0.3 along y, boosted and superposed), with one chain of boxes per star on two levels, coupled to Z4c, to
+t = 4. The run matches `kind = "stars"` with the same two stars, which sets up the same superposition without the round trip through LORENE's units, to 2 × 10⁻¹³. The stars move 0.80 along y, and their chains move a cell with
+them. A run stopped and resumed is identical to the last bit (`lorene::tests::boxes_follow_imported_stars`). On the GPU the same binary, with tracers and the modes of Ψ₄, gives the processor's output to the last bit, also when stopped and resumed
+(test GR16, run without a card through the GPU crate's `emulate` feature); a refined run on two fixed levels likewise (`lorene::tests::a_refined_run_from_imported_data`, GR15).

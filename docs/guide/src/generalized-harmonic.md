@@ -1,9 +1,101 @@
 # The generalized harmonic formulation and excision
 
 *For black holes at rest (see the
-[known limitations](validation.md#known-limitations-of-release-011)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
+[known limitations](known-limitations.md#excision-at-rest)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
 equations in the generalized harmonic (GH) formulation, with black holes excised instead of punctured. It is the
 form [scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) builds on (modified harmonic gauge).
+
+## Run files
+
+```toml
+format = 4
+defaults = "0.17"
+system = "vacuum"
+[grid]
+spacing = 0.4
+points = 41
+levels = 3
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld"
+[initial_data]
+kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
+mass = 1.0
+kerr_a = 0.0             # a = J/M, a length
+velocity = [0.0, 0.0, 0.0] # excision is supported for holes at rest; a moving one gives a warning
+position = [0.0, 0.0, 0.0]
+[gauge]
+source = "initial"       # or "harmonic"
+mu_l = 0.0               # damped-wave gauge
+mu_s = 0.0
+[evolution]
+formulation = "gh"
+t_end = 50.0
+courant = 0.25
+dissipation = 0.1
+shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
+[evolution.damping]
+gamma0 = 1.0             # constraint damping (the default with a hole: 1/M)
+[[excision]]
+body = 1
+radius = 1.5
+from_horizon = true
+buffer = 0.75
+scheme = "copy"          # simple excision; or "one_sided"
+[device]
+kind = "cpu"             # or "gpu"
+[[observe]]
+kind = "constraints"     # RMS of |C_a|, Hamiltonian and momentum constraints outside the horizon
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+```
+
+**The outer boundary.** `"fixed"` keeps the outer band of level 1 at the initial values. For a black hole at rest these are exact, so this is the default there.
+`"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
+It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
+edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
+`"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
+
+`roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
+`<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
+measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
+
+Values that make no sense are refused when the file is read, with the key, its value and what is allowed. `courant` is above
+0 and at most 0.75 (0.25 is usual; a gauge wave ran 600 steps at 0.75 and stopped after 28 at 0.8), `dissipation` from 0 to
+0.93/`courant`, where the time step itself becomes unstable; the `amplitude` of a wave is below 1 in size.
+
+## Limits of excision
+
+<a id="moving-black-holes-are-open"></a>
+
+- **Moving black holes are open: holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies
+  time derivatives, which for a moving hole are wrong by O(h v ∂²g): a moving hole converges at first to second order
+  only, and on fine grids (0.2M and finer) the run becomes non-finite, with the shift term too. One-sided differences
+  converge at fourth order but grow on Kerr–Schild slices after about 10M.
+- **At h = 0.1M and finer keep the shift term on** (the default with `scheme = "copy"`): without it a Schwarzschild
+  hole becomes non-finite within the first 15M.
+- **The error of a spinning hole grows with time.** At a = 0.7M, tested to 300M, the constraint drifts upwards about
+  linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
+  mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
+  growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
+
+## Not yet
+
+Excision for [moving black holes](#limits-of-excision), merging boxes (binary black holes need it), constraint-preserving outer boundaries, adaptive
+refinement, initial data other than the built-in kinds, Ψ₄ extraction from GH runs, and the coalesced (structure of
+arrays) layout on the GPU.
+
+<a id="other-systems-on-these-grids"></a>How to evolve another system of equations on these grids is in [Design](design.md#other-systems-on-the-generalized-harmonic-grids).
+
+## GPU
+
+`[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
+the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results are
+computationally equivalent (identical to the last bit) to the processor's (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
+excision mask is made on the processor and uploaded.
 
 ## The equations
 
@@ -58,88 +150,9 @@ difference never larger than the square of the first; Calabrese's own cure (his 
 on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied.
 `shift_term = false` switches it off; in the library (`GhGrid`) it is off unless set.
 
-The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
-region at an outflow surface; `cargo run --release -p roemer-core --example excision_1d`), the growth per step
-with dissipation 0.1 on 256 points is
-
-| w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
-|---|---|---|---|
-| −1.05 | 1.10 | 1.02 | 1.0000 |
-| −1.5 | 1.43 | 1.19 | 1.0000 |
-| −2 | 1.73 | 1.35 | 1.0000 |
-
-Without dissipation the last column still grows slowly. In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
+The wider layer is part of the cure, as [a model in one dimension shows](design.md#excision-in-one-dimension). In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
 speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term:
 the two have not been tested together, and one-sided differences grow in the 3D runs without it (see [Limits of excision](#limits-of-excision)).
-
-## Run files
-
-```toml
-format = 4
-defaults = "0.17"
-system = "vacuum"
-[grid]
-spacing = 0.4
-points = 41
-levels = 3
-[grid.follow]
-body = 1
-[boundary]
-kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld" (below)
-[initial_data]
-kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
-mass = 1.0
-kerr_a = 0.0             # a = J/M, a length
-velocity = [0.0, 0.0, 0.0] # excision is supported for holes at rest; a moving one gives a warning (below)
-position = [0.0, 0.0, 0.0]
-[gauge]
-source = "initial"       # or "harmonic"
-mu_l = 0.0               # damped-wave gauge
-mu_s = 0.0
-[evolution]
-formulation = "gh"
-t_end = 50.0
-courant = 0.25
-dissipation = 0.1
-shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
-[evolution.damping]
-gamma0 = 1.0             # constraint damping (the default with a hole: 1/M)
-[[excision]]
-body = 1
-radius = 1.5
-from_horizon = true
-buffer = 0.75
-scheme = "copy"          # simple excision; or "one_sided"
-[device]
-kind = "cpu"             # or "gpu"
-[[observe]]
-kind = "constraints"     # RMS of |C_a|, Hamiltonian and momentum constraints outside the horizon
-every = 1.0
-[[observe]]
-kind = "horizon"
-every = 2.0
-```
-
-**The outer boundary.** `"fixed"` keeps the outer band of level 1 at the initial values. For a black hole at rest these are exact, so this is the default there.
-`"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
-It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
-edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
-`"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
-
-`roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
-`<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
-measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
-
-Values that make no sense are refused when the file is read, with the key, its value and what is allowed. `courant` is above
-0 and at most 0.75 (0.25 is usual; a gauge wave ran 600 steps at 0.75 and stopped after 28 at 0.8), `dissipation` from 0 to
-0.93/`courant`, where the time step itself becomes unstable; the `amplitude` of a wave is below 1 in size.
-
-## GPU
-
-`[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
-the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results are
-computationally equivalent (identical to the last bit) to the processor's (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
-excision mask is made on the processor and uploaded.
 
 ## Verification
 
@@ -147,31 +160,3 @@ The equations are compared with the constraint-damping rates of Gundlach et al. 
 exact solutions; excision passes for holes at rest and fails for moving holes. Results:
 [Generalized harmonic and excision](https://numericalsolution.com/verification/harmonic-excision.html). The tests are in
 `solver/src/spacetime/gh/tests.rs` (`cargo test --release -p roemer-core gh::`).
-
-## Limits of excision
-
-- **Holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies
-  time derivatives, which for a moving hole are wrong by O(h v ∂²g): a moving hole converges at first to second order
-  only, and on fine grids (0.2M and finer) the run becomes non-finite, with the shift term too. One-sided differences
-  converge at fourth order but grow on Kerr–Schild slices after about 10M. A treatment for moving holes is open.
-- **At h = 0.1M and finer keep the shift term on** (the default with `scheme = "copy"`): without it a Schwarzschild
-  hole becomes non-finite within the first 15M.
-- **The error of a spinning hole grows with time.** At a = 0.7M, tested to 300M, the constraint drifts upwards about
-  linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
-  mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
-  growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
-
-## Other systems on these grids
-
-`gh::grid::PointKernel` is the right-hand side at a point (field count, the leading fields with second derivatives,
-the dissipated fields); `GhGrid::with_fields`, `GhTree::nested_with`, `fill_with` and `step_kernel_with` evolve any
-such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss–Bonnet keeps the 24 GH fields first
-(so the constraint, ADM and horizon measurements apply) and adds its own; its kernel builds the GH terms from
-`GhKernel::derivs` and replaces the division by g^tt with its linear solve. On the GPU it has kernels of its own (`sgb.cu`), which use
-the stencils, boxes and copies of the GH system's (`gh.cu`).
-
-## Not yet
-
-Moving excision for moving black holes (above), merging boxes (binary black holes need it), constraint-preserving outer boundaries, adaptive
-refinement, initial data other than the built-in kinds, Ψ₄ extraction from GH runs, and the coalesced (structure of
-arrays) layout on the GPU.

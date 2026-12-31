@@ -5,7 +5,7 @@ dominant modes, but it assumes things about the gauge far out, and it loses the 
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
 *worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
 infinity, where the waveform is defined without ambiguity (up to the BMS freedom). It is also free of the
-[difference between a finite radius and infinity](validation.md#psi4-finite-radius) that Ψ₄ of the `waves` observer has. Roemer does this in two steps.
+[difference between a finite radius and infinity](known-limitations.md#psi4-finite-radius) that Ψ₄ of the `waves` observer has. Roemer does this in two steps.
 
 1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
 2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
@@ -69,26 +69,6 @@ existing output (with `--out`, it writes the output with the series `memory` add
 CCE is post-processing on the processor: each null hypersurface holds 1250 angular points at the default `--l-max` times a dozen
 radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
 
-## Conventions
-
-The modes are those of spin-weighted spherical harmonics of spin weight −2 (Goldberg et al., the convention of
-`waves`). The strain is h = h₊ − i h× times the Bondi radius at null infinity, the news is N = ∂_u h, and in the
-linear regime Ψ₄ = −∂²_u h. These are the conventions of the SpECTRE characteristic code and of the SXS catalogue's
-CCE waveforms, so the two compare directly. The test with the Teukolsky wave fixes them: for its outgoing ℓ = 2,
-m = 0 wave, h = ¾ sin²θ F⁽⁴⁾(u) and Ψ₄ = −¾ sin²θ F⁽⁶⁾(u).
-
-Against the `waves` observer: its Ψ₄ has the same sign as this Ψ₄ (in the test through the Z4c code, r Ψ₄ of
-`waves` at r = 4 and Ψ₄ of CCE correlate at +0.98 in the (2,0) mode), but `roemer waves` defines its strain as
-∬Ψ₄ dt dt, which is −h in the convention here.
-
-The memory is in the strain: CCE gives h itself (no integration of Ψ₄ twice in time), so the slowly growing m = 0
-modes, h₂₀ above all, keep the memory that fixed-frequency integration of Ψ₄ filters out.
-
-The time coordinate u of the output starts at the Cauchy time of the first hypersurface; the BMS frame is the one
-of the first hypersurface (the angular coordinates are those of the Cauchy evolution there). Comparing with
-another code's waveform therefore needs the usual time and phase alignment (and, for precise work, a BMS frame
-fixing).
-
 ## Which modes to trust
 
 **Sum over l = 2 to 4 unless you have checked the higher modes.** The extraction is exact for solutions of Einstein's equations, at l = 8 as at l = 2 (tests with
@@ -99,7 +79,7 @@ where a real binary of this kind has almost none; in the sum over l = 2 to 4 the
 
 These short waves are trapped in the refined boxes: a box carries waves that are too short for its coarser neighbour, and they cannot leave it. On flat space such trapped waves can grow slowly by
 themselves; on a binary that is likely, but not shown. On flat space more dissipation (`[evolution] dissipation`) lowers them. We do not recommend that for black holes:
-in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150, 0.31 with 0.1 ([too coarsely resolved holes drift](validation.md#cells-per-mass)). It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
+in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150, 0.31 with 0.1 ([too coarsely resolved holes drift](known-limitations.md#cells-per-mass)). It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
 
 `roemer cce` prints the radiated energy of each l (attributes `energy.l2`, `energy.l3`, …) and a note when l > 4 hold more than 2 % of the energy of l ≤ 4.
 Two checks tell noise from waves: noise goes on after the ringdown, and it changes with the worldtube's radius. If your binary radiates in high modes (unequal masses, eccentric or
@@ -109,6 +89,14 @@ Mode l also needs a record up to l + 2 (`l_max` of the observer), because the me
 least l + 3. The defaults (16 and 24) carry the output's l ≤ 8 with room to spare; otherwise the command prints a note.
 
 The repository has the numbers for [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob/main/verification/orbiting-binary/results/cce/high_modes.md).
+
+## Diagnostic options
+
+Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
+(the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N`
+(points per ring of the angular grid, default 2 l_max + 2: an even number keeps the parity of m exact for data with
+that symmetry; an odd number lets aliasing seed odd m from even-m data). Check the odd-m content where the
+configuration's symmetry says it vanishes.
 
 ## The memory and the balance law
 
@@ -145,6 +133,26 @@ the peak of |N₂₂| (each the mean over [+70, +80] M minus the mean over [−5
 If the output does not cover the window, the series is written and the report is left out. The memory's absolute
 value is not given: a run that starts late misses the memory built up before (and the strain's constant is set by the
 BMS frame of the first hypersurface); its growth across the window is what the report measures.
+
+## Conventions
+
+The modes are those of spin-weighted spherical harmonics of spin weight −2 (Goldberg et al., the convention of
+`waves`). The strain is h = h₊ − i h× times the Bondi radius at null infinity, the news is N = ∂_u h, and in the
+linear regime Ψ₄ = −∂²_u h. These are the conventions of the SpECTRE characteristic code and of the SXS catalogue's
+CCE waveforms, so the two compare directly. The test with the Teukolsky wave fixes them: for its outgoing ℓ = 2,
+m = 0 wave, h = ¾ sin²θ F⁽⁴⁾(u) and Ψ₄ = −¾ sin²θ F⁽⁶⁾(u).
+
+Against the `waves` observer: its Ψ₄ has the same sign as this Ψ₄ (in the test through the Z4c code, r Ψ₄ of
+`waves` at r = 4 and Ψ₄ of CCE correlate at +0.98 in the (2,0) mode), but `roemer waves` defines its strain as
+∬Ψ₄ dt dt, which is −h in the convention here.
+
+The memory is in the strain: CCE gives h itself (no integration of Ψ₄ twice in time), so the slowly growing m = 0
+modes, h₂₀ above all, keep the memory that fixed-frequency integration of Ψ₄ filters out.
+
+The time coordinate u of the output starts at the Cauchy time of the first hypersurface; the BMS frame is the one
+of the first hypersurface (the angular coordinates are those of the Cauchy evolution there). Comparing with
+another code's waveform therefore needs the usual time and phase alignment (and, for precise work, a BMS frame
+fixing).
 
 ## The method
 
@@ -191,17 +199,6 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): in progress. It meets
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
-with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
-From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions [differ by as much as the wave is high](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md).
-Both programs use the same method, so this says nothing about the method. Results and criteria:
+with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside another code of the same method, SpECTRE, on the same recorded spheres: failed, because the sphere at r = 30 misses (at r = 50 the two agree). Results and criteria:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p roemer-core cce::`).
-
-## Diagnostic options
-
-Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
-(the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N`
-(points per ring of the angular grid, default 2 l_max + 2: an even number keeps the parity of m exact for data with
-that symmetry; an odd number lets aliasing seed odd m from even-m data). Check the odd-m content where the
-configuration's symmetry says it vanishes.
-

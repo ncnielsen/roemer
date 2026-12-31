@@ -151,3 +151,26 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Research and reproductions never change the software:** changes to the software pass the full test suite and a
   regression check of computational equivalence.
 - **Openness:** dual-licensed MIT OR Apache-2.0, developed in the open.
+
+## Excision in one dimension
+
+The [excision of the generalized harmonic system](generalized-harmonic.md#excision) evolves a point only if three evolved points lie on every side of it, not two. This wider layer is part of what keeps it stable with the shift term. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
+region at an outflow surface; `cargo run --release -p roemer-core --example excision_1d`), the growth per step
+with dissipation 0.1 on 256 points is
+
+| w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
+|---|---|---|---|
+| −1.05 | 1.10 | 1.02 | 1.0000 |
+| −1.5 | 1.43 | 1.19 | 1.0000 |
+| −2 | 1.73 | 1.35 | 1.0000 |
+
+Without dissipation the last column still grows slowly.
+
+## Other systems on the generalized harmonic grids
+
+`gh::grid::PointKernel` is the right-hand side at a point (field count, the leading fields with second derivatives,
+the dissipated fields); `GhGrid::with_fields`, `GhTree::nested_with`, `fill_with` and `step_kernel_with` evolve any
+such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss–Bonnet keeps the 24 GH fields first
+(so the constraint, ADM and horizon measurements apply) and adds its own; its kernel builds the GH terms from
+`GhKernel::derivs` and replaces the division by g^tt with its linear solve. On the GPU it has kernels of its own (`sgb.cu`), which use
+the stencils, boxes and copies of the GH system's (`gh.cu`).

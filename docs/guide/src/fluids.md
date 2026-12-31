@@ -1,7 +1,7 @@
 # Neutron stars: the perfect fluid
 
 *On the processor and the GPU, computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
-follow the stars. AMD cards: tested on one card ([known limitations](validation.md#amd-cards)).*
+follow the stars. AMD cards: tested on one card ([known limitations](known-limitations.md#amd-cards)).*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter shows how to set
@@ -48,7 +48,7 @@ as for every run (a resumed star run is computationally equivalent to an uninter
 
 **Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
 signal from there has reached it: with the edge at 2.6 times the star's radius the central density [changed by 0.4 to 2 %
-within t = 50](validation.md#star-near-the-edge). Compare with a larger box, or put the star on
+within t = 50](known-limitations.md#star-near-the-edge). Compare with a larger box, or put the star on
 [refined grids](#stars-on-refined-grids).
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and

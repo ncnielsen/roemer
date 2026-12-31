@@ -29,6 +29,17 @@ building the tests at most 1.4 GB per compiler process (the linker not counted),
 run one at a time. A test for which there is not enough memory is not run, one that leaves the computer less than 0.7 GB is
 stopped, and the summary names both with the reason.
 
+## What has been tested
+
+One card, a Radeon RX 9070 XT (gfx1201, HIP 7.1.52801-9999), in December 2026:
+
+| Version | GPU tests on the card |
+|---|---|
+| 0.16 | all 410 passed, one of them after a correction of the test itself |
+| 0.17.0 | 258 of 432 have run and passed; the other 174 have not run with this version |
+
+The tests compare every value with the processor's; 0 differ. The release integration test has run on an RTX 4090 only.
+
 ## What to install
 
 Needed: the kernel's `amdgpu` driver, ROCm's HIP runtime with hipRTC, a C++ compiler and Rust. The rest of ROCm (its
