@@ -11,7 +11,7 @@ writes one HDF5 file with the results. Website, guide, research and verification
 
 ## What you need
 
-- **Rust**, stable, 1.88 or newer ([rustup.rs](https://rustup.rs)). Everything runs on the processor of any machine.
+- **Rust**, stable, 1.89 or newer ([rustup.rs](https://rustup.rs)). Everything runs on the processor of any machine.
 - **For an NVIDIA card:** the NVIDIA driver and the NVRTC library (part of the CUDA toolkit, or the `cuda-nvrtc`
   package). No CUDA toolkit is needed to build: the kernels are compiled at run time for the card found.
 - **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC).
