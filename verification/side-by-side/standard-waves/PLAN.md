@@ -53,3 +53,6 @@ No verdict on the website turns from failed to passed by this. *Alike* is told b
 
 ## 9. Stopping rules
 A run ends at its last time, or at 30 hours. No case is run again with other settings unless the gate fails.
+
+## 10. The gate, 31 December 2026, 20:15: missed for `shifted`, by a little
+At ρ = 2 and T = 10 the error of g_xx is 1.60·10⁻⁵ for `strong` (ours 1.53·10⁻⁵: inside) and 8.52·10⁻⁵ for `shifted` (ours 2.65·10⁻⁵: 3.2 times, where 3 is allowed). By section 6 the settings are looked at first, and nothing is judged. The runs `weak_punct` and `diagonal` at ρ = 2 go on to their end.
