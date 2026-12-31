@@ -153,6 +153,8 @@ For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-i
 
 **This helper therefore does not write for Roemer:** the extraction and extrapolation of waves, the characteristic extraction, the generalized-harmonic equations and gauges, excision and the following of a hole. The output `--stages` that [PLAN_r30.md](waves-at-infinity/PLAN_r30.md) asks for is for another writer. The small program `robinson-trautman/tools/rt.py` was written from the paper's equations by this helper, who had read SpECTRE's function for the scalar; it is a tool of the comparison and must not enter Roemer.
 
+**The laptop session, 31 December 2026,** read of other codes: names, settings and documentation of the Einstein Toolkit; a few lines of kuibit on reading waves; the first part of our own patch that adds a moving start to SpECTRE, SpECTRE's input files and its run logs; input files, logs and output of GR-Athena++. No equation or method of theirs was read there.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)

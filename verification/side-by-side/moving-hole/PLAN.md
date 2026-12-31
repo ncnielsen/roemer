@@ -156,3 +156,15 @@ So the late start does no harm. The first call must be near the hole; our centre
 
 ## 7. SpECTRE's moving hole, fourth try: the mass is recorded. 31 December 2026, 10:37
 Both runs went to 50M, the coarse one in 894 s and the fine one in 1397 s. The horizon's mass from 40M to 50M is within 1.01·10⁻⁴ of 1 on the coarse grid and within 1.03·10⁻⁴ on the fine one. Up to 48M both are within 1.0·10⁻⁵; then the distance grows on both grids alike, as the hole goes away from the fixed centre of the search. Nothing is judged before Roemer's two runs.
+
+## 8. Roemer's moving hole, and the word. 31 December 2026, 17:45
+Both runs were made on the RTX 4090 with the code of commit 5dc71d2ab1ac, once each, between 17:25 and 17:37. Both stopped with "the determinant of the spatial metric is negative", at points inside the horizon on the finest level.
+
+| Roemer, moving | Ends at | Metric off by, at 1M (coarse: 1.2M), at 2M, last | Gauge constraint, first and last | Horizon |
+|---|---|---|---|---|
+| coarse, 0.1M | 4.8M of 50.4M | 2.8·10⁻⁵, 8.9·10⁻⁵, 6.4·10⁻⁴ | 4.4·10⁻⁵, 2.1·10⁻² | not found from 4.4M on; mass 0.26 % low at 4.0M |
+| fine, 0.05M | 3.0M of 50.4M | 3.8·10⁻⁷, 1.9·10⁻⁶, 4.7·10⁻⁶ | 2.4·10⁻⁶, 2.3·10⁻³ | found to the end; mass 0.018 % low at 3.0M |
+
+`tools/judge.py` says: **SpECTRE stands, Roemer does not: the miss is ours.** Roemer misses "runs to the end", "mass" and "place" on both grids. The hole at rest met every criterion on the same grids, so the difference comes with the motion.
+What the numbers show and no more: the error of the metric at 2M is 47 times smaller on the fine grid, but the fine run ends earlier. The writer had said beforehand that this program does not yet support a cut-out that moves, and the guide says so too.
+By the plan's table of answers the next step is a plan of its own: where and when ours first departs from the exact solution. No cause is named here.
