@@ -15,7 +15,7 @@ Everything had passed once before on 281681df. After that commit RTX 50 cards go
 | Run files on both devices | RTX 4090 | 6 / 0 / 0, 182 s | 7 / 0 / 0, 361 s |
 | Options on the card | RTX 4090 | 51 / 0 / 0, 2133 s | 56 / 0 / 0, 3763 s |
 | Release integration test | RTX 4090 | the short one, 1132 s | 48 of 48 quantities, 17677 s |
-| Python packages | laptop | 21 / 0 / 0, 2 s | TO FILL |
+| Python packages | laptop | 21 / 0 / 0, 2 s | 21 / 0 / 0, 2 s |
 
 **The comparisons with papers that need a card** passed on 281681df on the RTX 4090: 12 of 12.
 

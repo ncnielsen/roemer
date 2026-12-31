@@ -559,6 +559,20 @@
    ]
   },
   {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "875d5a6473497628e7b91ac8d2e46cc508440db2",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 21,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 2.32,
+   "verdict": "passed"
+  },
+  {
    "name": "Run files on both devices",
    "command": "cargo test --release -p roemer-gpu --test run_files_on_both_devices -- --test-threads 1",
    "commit": "15706b1243cedb97e4b3cd3b471b1dbb71e27e59",
