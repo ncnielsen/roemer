@@ -4,7 +4,12 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [Unreleased] — 0.18
+## [Unreleased]
+
+## [0.18.0] — 20XX-XX-XX
+
+**Neutron stars and cosmology on two computers.** A run with stars or of an expanding universe can spread over the graphics cards of two computers, with the values of one card. RTX 50 cards compute stars correctly again.
+Three new options make spinning black holes with CCZ4, the outer edge and the gravity inside stars more accurate. Run files and checkpoints of 0.17 still work, and no default changes.
 
 ### Added
 - **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's: a universe of 192³ points ran on two real computers with NVIDIA and AMD cards, the rest is tested in emulation. `roemer check` prints the blocks and the memory
@@ -45,7 +50,6 @@ All notable changes are recorded here. The format follows
   the system's mathematics library. *What to do:* repeat any run with matter that an earlier version made on an RTX 50 card. Other cards get the same program as before.
 - **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
   Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
-
 - **Messages:** `roemer --help` gives each command a line of its own, `roemer check --help` and the like only the one asked for, and the message about a puncture on a grid point counts the levels from 1, as everything else does.
 
 ### Tests
@@ -55,6 +59,7 @@ All notable changes are recorded here. The format follows
   since the correction of the fluid's fluxes in 0.11 it is 4.4 %. Both are corrected and pass; no result of the program changes.
 - **Passed comparisons with papers that had no test have one:** the boson stars of Macedo et al. 2013 and Palenzuela et al. 2017; the magnetised infall of Mösta et al. 2014; the growth of a Proca field of Dolan
   2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
+- **What ran on a real card with this version:** TO FILL
 - The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
   about an hour longer.
 
