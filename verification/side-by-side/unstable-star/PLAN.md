@@ -45,3 +45,19 @@ Reported, not judged: our own runs of check 6 in the same table, the first minim
 
 ## 7. Stopping rules
 Each run once (and once with the push, if section 5 calls for it). A crash is reported. No setting is changed after the first run. Not before 0.15 is out. The newest version is looked up on the day.
+
+## 8. The three runs, judged 31 December 2026, 04:30: not resolved
+NRPy ran on a laptop (Core i7-8650U; built for x86-64-v3; the only setting beside section 2 is a saved state every 50). All three reached t = 1000.
+
+| | 0.2 | 0.1 | 0.05 | Error | Half a mark | Font, Thierfelder |
+|---|---|---|---|---|---|---|
+| interval 1, ms | 0.8331 | 0.8361 | 0.8005 | **0.0356** | 0.0175 | 0.841, 0.838 |
+| interval 2, ms | 0.7555 | 0.7603 | 0.7620 | 0.0017 | 0.0175 | 0.765, 0.757 |
+| interval 3, ms | 0.7363 | 0.7364 | 0.7383 | 0.0020 | 0.0175 | 0.757, 0.739 |
+| height 1 | 0.4168 | 0.4236 | 0.4262 | 0.0026 | 0.015 | 0.417, 0.425 |
+| height 2 | 0.2985 | 0.3066 | 0.3069 | 0.0003 | 0.015 | 0.309, 0.316 |
+| height 3 | 0.2476 | 0.2546 | 0.2557 | 0.0011 | 0.015 | 0.250, 0.262 |
+| height 4 | 0.2243 | 0.2282 | 0.2302 | 0.0019 | 0.015 | 0.225, 0.240 |
+
+**Verdict by section 6: not resolved,** because of the first interval alone. The other six values are inside the marks of the papers, and their errors are at most a fifth of what is allowed.
+**One run more,** written down before it starts: 1600 points (0.025), the same program with its parameter `convergence_factor = 2`, about 19 hours. The verdict is then read by the same criteria from 400, 800 and 1600 points. If it is again "not resolved", it stays so and no further grid follows.
