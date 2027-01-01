@@ -187,4 +187,20 @@ Alone on the card, processor load 1.4 (`star_memory.py`, acc67858 against 5d3479
 | one grid | 0.9952 | 0.9946 to 0.9961 | met |
 | RAM expansion | 0.6295 | 0.6292 to 0.6300 | met |
 
-**K7 is missed in one of seven cases, by 0.08 of a per cent of the step.** The driver's figure of the memory falls by 28 to 29 % for the first three. The change stays in 0.18 with the miss on record, and the limit stays 3 % (decided under D157). The RX 9070 XT is still to be measured.
+**K7 is missed in one of seven cases, by 0.08 of a per cent of the step.** The driver's figure of the memory falls by 28 to 29 % for the first three. The change stays in 0.18 with the miss on record, and the limit stays 3 % (decided under D157).
+
+## K7 on the RX 9070 XT, 1 January 2027, 05:52
+
+The same two commits and the same script, alone on the card. The computer's load over a minute was 1.7 at the start, just after the two builds. No value differs in any case.
+
+| Case | Time per step, new/old | 95 % interval | At most 1.03 | Driver's figure of the memory, old and new, MB |
+|---|---|---|---|---|
+| star | 0.9780 | 0.9775 to 0.9802 | met | 2681, 1702 |
+| magnetic field | 0.9724 | 0.9702 to 0.9730 | met | 3107, 2044 |
+| leakage | 0.9801 | 0.9794 to 0.9816 | met | 2954, 1912 |
+| M1 | 0.9843 | 0.9831 to 0.9852 | met | 4404, 2533 |
+| fixed spacetime | 0.9618 | 0.9609 to 0.9620 | met | 1355, 1065 |
+| one grid | 1.0007 | 1.0002 to 1.0010 | met | 3222, 3221 |
+| RAM expansion | 0.8947 | 0.8249 to 0.8985 | met | 1153, 1153 |
+
+**K7 is met in all seven cases on this card.** With the RTX 4090's results it is met in 13 of 14 cases; the one miss stays on record.
