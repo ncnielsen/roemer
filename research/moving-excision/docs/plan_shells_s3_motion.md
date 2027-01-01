@@ -145,3 +145,9 @@ F0 and two models added after it: `tools/shell_s3_1d_motion.py` and `tools/shell
 Added for it: **F2 and F5 get a run at speed 0 with W2**, M/12 and M/16, 100M, under E6's criterion "stable" (about 3.5 h on 32 threads), before anything moves.
 
 **Prediction, before the code [guess]:** the shell alone with W1 at v = 0.5 on M/12 blows up within 5M, starting behind the hole (90 %); at 0.1 W1 does not. With W2, F2 is stable at 0.5: 65 %, as before.
+
+## Note 2, 1 January 2027, with the code, before any trial
+
+- M/8 is too coarse for speed 0.5: the overlap, contracted by 1.155, is then thinner than the interpolation needs, and the program stops with a message. M/8 is not among the judged grids; trials at 0.5 use M/12.
+- The saved state is complete (test F1e); control c gives a released point the value it would have had if the shell stood where it was one step earlier.
+- The horizon on exact data (M/12): mass right to 2×10⁻⁵ or better and place to 10⁻⁶M, for both holes, also at 0.5. The finder adds no error that matters beside criteria 2 and 3 of F4.
