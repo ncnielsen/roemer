@@ -120,3 +120,5 @@ NRPy's own verdict is that the papers do not hold for interval 1 alone. Here bot
 **A second run in the generalized harmonic formulation (D166):** no. The fluid runs only with the Z4c family.
 
 **Stopping rules:** each run once, both in any case. A run that stops or has no four maxima by t = 900 is *not decided*. Roemer 0.18.0, on the graphics card of a rented computer that stands idle while its processor works for another comparison.
+
+**The start, 16:58 and 16:59.** On the first computer both runs ended at once with "no usable graphics card": its card could not be used by any program. No step was made. They were started again on another rented computer with an idle card (RTX 5080), with the same program version and the same files.
