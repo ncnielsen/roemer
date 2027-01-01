@@ -517,3 +517,5 @@ From FORMULAS.md's list, each with one change, read with `place_same.py`:
 **Prediction:** R11 carries or takes part 20 %; R12 25 %; T4 45 %.
 
 **R11 judged, 1 January 2027, 10:40:** Q = 5.96 with the same points (R4: 5.97): **does not**. Removing the trace of Ã, and setting det γ̃ = 1, after every whole step changes nothing outside the hole. The Toolkit removes the trace at every stage and again on the copied points, and leaves det γ̃ alone, so this tests its way only in part. (`results/same_R11.txt`)
+
+**R12 judged, 1 January 2027, 12:07:** Q = 7.54 with the same points (R4: 5.97): **does not**. Half the time step makes the excess larger, by 26 per cent, and not smaller. So it is no ordinary error in time, which would shrink 8 to 16 times. Seen after the judgement, and no more than a hint: something that acts once per step or per stage, and not once per unit of time, would act twice as often here. (`results/same_R12.txt`)
