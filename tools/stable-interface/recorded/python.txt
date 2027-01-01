@@ -35,7 +35,9 @@ field Check.name: str
 field Check.notes: List[str] (has a default)
 field Check.observers: List[str] (has a default)
 field Check.sections: List[str] (has a default)
+field Check.suggestions: List[str] (has a default)
 field Check.warnings: List[str] (has a default)
+field Check.without_advice: List[str] (has a default)
 field Grid.adaptive: bool
 field Grid.centre: Tuple[float, float, float]
 field Grid.chains_first_level: Optional[int]
