@@ -67,6 +67,8 @@ else:
     print(f'''Exact::exact_model = "{data}"
 ADMBase::initial_data = "exact"
 ADMBase::initial_lapse = "exact"''')
+if noise and ml == "ML_CCZ4":      # its default, 3, is one more than Carpet's clock holds (prolongation_order_time + 1 = 2), and the reader of files then stops
+    print("ML_CCZ4::timelevels = 2")
 if a is not None:    # its wave is 1 - a sin, ours 1 + a sin
     print(f'''Exact::Minkowski_gauge_wave__what_fn = "sin"
 Exact::Minkowski_gauge_wave__amplitude = {-a}

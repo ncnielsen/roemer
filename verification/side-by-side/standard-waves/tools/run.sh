@@ -7,7 +7,7 @@ start() {     # the two short inputs of a noise run, each checked
   rm -f $1.refused
   for part in start read; do
     rm -rf ${1}_$part; python3 "$here/inputs.py" "${1%_*}" "${1##*_}" $part > ${1}_$part.par
-    timeout 1h "$OTHER" ${1}_$part.par > ${1}_$part.log 2>&1 || { echo "REFUSED: the input $part ended with an error" > $1.refused; return 1; }
+    timeout 1h "$OTHER" ${1}_$part.par > ${1}_$part.log 2>&1 || { { echo "REFUSED: the input $part ended with an error"; grep -a -i -m 5 "assertion\|WARNING level 0\|WARNING\[L0" ${1}_$part.log; } > $1.refused; return 1; }
     python3 "$here/check_start.py" $part $1 "${1##*_}" > ${1}_$part.txt 2>&1 || { cp ${1}_$part.txt $1.refused; return 1; }
   done; touch $1.start_ok; }
 one() { [ -e $1.done ] && exit 0

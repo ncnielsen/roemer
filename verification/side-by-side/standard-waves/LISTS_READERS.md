@@ -17,7 +17,7 @@ For [LISTS.md](LISTS.md) (D177, steps 1 and 2). **This helper writes none of Roe
 | `MoL/src/RK4.c`, lines 60–200 | **read** |
 | `Exact` (a copy of unknown version): `Minkowski_gauge_wave.F` and `initialize.F`; search lines of `Bona_Masso_data.F` and `param.ccl` | **read** in part |
 
-| For the second round (PLAN.md, section 14), the same day: `ML_CCZ4/schedule.ccl` (start and constraints) and search lines of `interface.ccl`; `CarpetIOHDF5`: `schedule.ccl`, `param.ccl` and parts of `Input.cc` and `CarpetIOHDF5.cc` (reading a start from files); search lines of `CarpetIOScalar` and of Carpet's filling of edges | **read** in part: input and output, no equations |
+| For the second round (PLAN.md, section 14), the same day: `ML_CCZ4/schedule.ccl` (start and constraints) and search lines of `interface.ccl`; `CarpetIOHDF5`: `schedule.ccl`, `param.ccl` and parts of `Input.cc` and `CarpetIOHDF5.cc` (reading a start from files); `CarpetLib`: `th.hh`, `th.cc` and parts of `ggf.cc` (time levels); parts of Carpet's `SetupGH.cc`, `Storage.cc`, `Initialise.cc` and `CallFunction.cc`; `ML_CCZ4_Helper/src/SetGroupTags.c`; search lines of `CarpetIOScalar` and of Carpet's filling of edges | **read** in part: input and output, no equations |
 
 Also read: the input files and tools of `trumpet`, `moving-boson-star` and `fuka-hole` on the branch `verify/fields-other-code-0.19` (how a start is read from files); `fuka-hole/FORMULAS.md` and `CLEAN_ROOM.md` of the branch of the spinning hole.
 Not read: `Noise` (not on this computer), `PeriodicCarpet`, the rest of Carpet.

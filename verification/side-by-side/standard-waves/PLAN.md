@@ -130,6 +130,15 @@ The option changes none of the ratios by more than 0.02 here. So the strong grow
 A run that stops early counts as an infinite error.
 **Prediction:** the formulation, 75 %.
 
+**Result, 1 January 2027: the formulation.**
+
+| ρ | Roemer, CCZ4 | Toolkit, CCZ4 | Ratio | Roemer, Z4c | Ratio |
+|---|---|---|---|---|---|
+| 1 | 4.506·10⁻² | 3.942·10⁻² | 1.14 | 7.027·10⁻² | 1.78 |
+| 2 | 2.463·10⁻³ | 2.115·10⁻³ | 1.16 | 7.033·10⁻³ | 3.33 |
+
+With the same equations the two programs agree within the 25 % asked. (a) is closed, and **mixed** in section 11 is explained by the choice of equations. What is left, 14 and 16 %, is a little more than the 10 % along x and is not explained. With CCZ4 Roemer's own error is 1.6 and 2.9 times smaller than with Z4c. Check 3 was made with Z4c and stays failed; section 15 runs it with CCZ4.
+
 ### 14.2 The noise, the same problem in both programs
 **Question:** does Roemer do as the Toolkit does when both have noise in g_ij, K_ij and α on 50ρ × 5 × 5 points?
 **Runs:** the Toolkit, `noise_short` and `noise`, ρ = 1 and 2, one sample each. Roemer, the same with `ACROSS=5`, three samples each. CCZ4, no damping, no dissipation, the option for the algebraic constraints off. The long axis of Roemer's grid is z, which only renames the axes.
@@ -162,7 +171,31 @@ A refused start gives no verdict. Its cause is looked for, and nothing else is c
 **Not concluded:** that either program is right about the noise of the published test, which lies in every evolved field.
 **Prediction:** alike and within the limit for both lengths, 85 %; explained in both, 80 %. The Toolkit's long run at ρ = 2 is the likeliest exception, since rounding is largest there.
 
+**After the first start, 1 January 2027; no criterion is changed.** All 13 fields have noise, the largest half the number in the input, as section 4 supposed. So the module spreads it over ± half that number. The size tests divide by E(0) or by the mean of K_ij, so they hold as they stand. But the Toolkit's error grows from half as much as Roemer's. At ρ = 2 some 5·10⁻¹⁰ are expected at T = 1000, and 3.2·10⁻¹⁰ are allowed for rounding, so that test says little there.
+The second input stopped in all four cases while it read g_xx. `ML_CCZ4` keeps three time levels of the metric, the curvature and the lapse. Carpet's clock holds `prolongation_order_time` + 1 = 2. The reader of files exchanges the edges of every level and asks the clock for the third. Nothing was evolved and nothing judged. Now `ML_CCZ4::timelevels = 2`. Only the newest two levels are used in a run with one grid and RK4, so the equations and the step are the same. This is concluded from the source and not yet tried.
+
 ### 14.3 Order, cost, stopping
 Cheapest first: the diagonal wave, then the noise in the order of its length. From short timings on the laptop, in core hours: the diagonal wave 0.7 (ρ = 1) and 4 (ρ = 2); each sample of Roemer's noise 0.06 and 0.2 (short), 1.1 and 4 (long). The Toolkit at two threads took 4 and 13 minutes (short), 1.7 and 7 hours (long) in the first round. With 32 threads all noise runs go side by side, so the round lasts about as long as the Toolkit's longest run: 8 hours. A run that is stopped goes on from its saved state, except the diagonal wave, which begins again.
 A run ends at its last time, the Toolkit's at 30 hours at the latest. No run is made again with other settings, unless its start was refused.
 **A second run in the generalized harmonic formulation?** No, as in LISTS.md: the Toolkit has no such code.
+
+## 15. Check 3 with CCZ4: rules written 1 January 2027, before these runs
+**Question:** does a strong gauge wave along the diagonal meet the old check if Roemer uses CCZ4? It is the row `benchmarks-16` of the website, **failed** with Z4c, the default.
+
+**Criteria:** those of check 3 in `../../new-checks-0.16b/PLAN.md`, unchanged, judged by its `judge.py`, unchanged. For A = 0.01 **and** 0.1, with 50ρ points a side, at T = 100:
+- 3a: all six runs, ρ = 1, 2 and 3, reach T = 100;
+- 3b: the order from ρ = 2 to 3 of the errors of g_xx, g_xy and g_yy is 3.5 to 4.5;
+- 3c: these errors at ρ = 3 are at most 1 % of the wave, which is A/2. This tolerance is our own and has no source.
+
+**Runs:** `tools/diagonal_ccz4.sh`. As then, with two differences: CCZ4 in place of Z4c, and the wave in the plane of x and z (section 14.1). The same waves along x are run beside them and only reported.
+
+**Not blind.** Known are the strong wave at ρ = 1 and 2 (section 14.1): 90 and 4.9 % of the wave. Not known: the strong wave at ρ = 3, and the weak one with CCZ4 at any ρ. From 5.01 % in g_xy at ρ = 2, an order of at least 3.98 is needed to meet 1 %. From ρ = 1 to 2 it was 4.19; with Z4c it was 3.97 from 2 to 3. So it will be close.
+
+| Verdict | What the row says |
+|---|---|
+| all criteria met | **passed with CCZ4**, in the same row as the failure with the default equations and its 2.8 %. It says that the criteria are the old ones, that the 1 % is our own, and that the numbers at ρ = 1 and 2 were known |
+| any criterion missed | the row stays **failed**; the numbers with CCZ4 are told beside it, however close they are |
+
+**Prediction:** passed, 60 %. The weak wave passes; 3c for g_xy at A = 0.1 decides.
+**Stopping:** each run once; no finer grid and no other setting is tried to meet the 1 %. A run that is not finite is a miss of 3a.
+**Cost:** the two runs at ρ = 3 are most of it. Each costs 3.4 to 5 times the run at ρ = 2, which took 23 minutes in the second round. `new_checks_b` saves no state, so give it enough threads that a run stays below an hour.
