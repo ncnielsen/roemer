@@ -3864,6 +3864,10 @@ mod linear_tests {
 mod guide_examples {
     #[doc = include_str!("../../docs/guide/src/fluids.md")]
     mod fluids {}
+    #[doc = include_str!("../../docs/guide/src/neutron-star-matter.md")]
+    mod neutron_star_matter {}
+    #[doc = include_str!("../../docs/guide/src/neutron-star-collapse.md")]
+    mod neutron_star_collapse {}
     #[doc = include_str!("../../docs/guide/src/matter.md")]
     mod matter {}
 }

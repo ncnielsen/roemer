@@ -30,7 +30,7 @@ later `t_end` continues the run ([Checkpoints](checkpoints.md#continuing-a-compl
 
 A star run on refined levels with a `fluid` observer writes, at each of that observer's
 outputs, one row of the series `fluid_interventions` in its HDF5 file: what changed the rest mass in the interval
-since the row before (the first row: zeros). The terms are explained in [Neutron stars](fluids.md), "Interventions".
+since the row before (the first row: zeros). The terms are explained under [Interventions](neutron-star-matter.md#interventions).
 
 | Column | Meaning |
 |---|---|
@@ -217,7 +217,7 @@ of a longer earlier run beyond the new last output stay on disk but aren't liste
 
 ## Tracer histories: the `tracers` observer
 
-A `tracers` observer in a star run ([Neutron stars](fluids.md#tracer-particles) explains what tracers are and
+A `tracers` observer in a star run ([Neutron stars](neutron-star-collapse.md#tracer-particles) explains what tracers are and
 how they move) writes into the run's own `<name>.h5`, like the other observers: one series for the whole group
 and one per tracer, each a row per output.
 

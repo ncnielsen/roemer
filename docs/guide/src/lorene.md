@@ -164,7 +164,7 @@ of the metric is off by O(M/R) at the radii a small grid allows.
 ## Boxes that follow the stars
 
 A merger wants the finest boxes on the stars, moving with them, and a common region where they meet: one chain of
-boxes per star (`[grid.chains]`), as for `kind = "stars"` in [Neutron stars](fluids.md). There is one catch with
+boxes per star (`[grid.chains]`), as for `kind = "stars"` in [Stars on refined grids](neutron-star-collapse.md#stars-on-refined-grids). There is one catch with
 imported data. The boxes have to be laid out before LORENE evaluates the data at their points, so the software must
 know where the stars are before it has seen any values. You give it their centres in the run file, and
 `lorene-export` tells you what they are:
@@ -275,7 +275,7 @@ What to check in your own run:
 **Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more: the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
 D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`reset_below`,
-`cold_below` in `[fluid.atmosphere]`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.
+`cold_below` in `[fluid.atmosphere]`; see [Atmosphere](neutron-star-matter.md#atmosphere)), as the benchmark run files do.
 
 ## What is not there yet
 

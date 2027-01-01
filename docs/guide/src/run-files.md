@@ -136,7 +136,7 @@ it (`every`); the table says what each kind's own keys do, and the columns it wr
 | `psi4` | a sphere at most, and by default no more than, 6 cells from the coarsest box's face; `n_theta`: [rings](outputs.md#waves-short-waves) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad, all at [finite radius](known-limitations.md#psi4-finite-radius) |
 | `waves` | `n_theta`: [rings](outputs.md#waves-short-waves) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it with 6 cells to spare (nearer to a box's face there is no Ψ₄), at [finite radius](known-limitations.md#psi4-finite-radius) |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
-| `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
+| `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](neutron-star-collapse.md#tracer-particles) explains them |
 | `magnetic` | (star runs with a `[fluid.magnetic]` table) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid.magnetic]` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `plane` and `plane_at` (it must meet one of the levels) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
@@ -146,7 +146,7 @@ kind, so that adding one never renames another.
 
 **A neutron star** (`system = "fluid"`, `kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
 fluid, or a star of a piecewise-polytropic equation of state with a thermal part;
-[Neutron stars](fluids.md) covers it in depth. These are its keys:
+The chapters from [a first star](fluids.md) on cover it in depth. These are its keys:
 
 ```toml
 [initial_data]
@@ -198,7 +198,7 @@ and a run file that names the defaults explicitly counts as the same run, so its
 grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
 stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The keys of `[fluid.atmosphere]`
 set how the atmosphere is held: needed for floors below about
-10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
+10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](neutron-star-matter.md#atmosphere)
 explains them. With a magnetic field the default of `failed_recovery` is `"atmosphere"`, the only choice there.
 
 **A magnetic field** is turned on by a table `[fluid.magnetic]`:
@@ -226,7 +226,7 @@ initial field and the checks.
 **A tabulated nuclear equation of state** is one more kind of `[fluid.eos]`; `tov` and `stars` then have no
 `k`. The stars are then the table's cold slice in β-equilibrium, and the fluid also
 evolves the electron fraction; such runs use the cell-centred fluid, also on one level. [Neutron
-stars](fluids.md#tabulated-nuclear-equations-of-state) explains it.
+stars](neutron-star-matter.md#tabulated-nuclear-equations-of-state) explains it.
 
 ```toml
 [fluid.eos]
@@ -296,7 +296,7 @@ its memory, and refuses it without a table, and the `neutrinos` observer without
 **Stars on refined levels.** A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
 star; several are superposed). Both work with `[grid.follow]` (`body`: a star's number, or `"mean"`) and `[grid.chains]` (one chain
-of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](fluids.md#stars-on-refined-grids)
+of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](neutron-star-collapse.md#stars-on-refined-grids)
 explains how the fluid is kept conserved across the levels.
 
 ```toml
@@ -330,7 +330,7 @@ a `horizon` observer it never acts. On refined levels the `horizon` observer sea
 under way: with the lapse at its centre below `fast_below_lapse` (default 0.3; 0 turns this off) the next search
 comes after `fast_every` (default `every`/4, at least one coarse step). And a failed primitive recovery in a cell
 under a finer box (whose value the restriction replaces) is reset to the atmosphere and counted (the attribute
-`covered_resets`) instead of stopping the run. [Neutron stars](fluids.md) explains the choices.
+`covered_resets`) instead of stopping the run. [Collapse](neutron-star-collapse.md#when-the-star-collapses-to-a-black-hole) explains the choices.
 
 **Extended conformal thin-sandwich data** (`kind = "xcts"`): the constraints together with
 the lapse and shift of a quasi-equilibrium slice (maximal slicing), for black holes as punctures with Bowen–York

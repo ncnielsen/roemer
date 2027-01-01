@@ -1,8 +1,8 @@
 # The atmosphere, the resets and the young black hole: what was measured
 
 These measurements stood in the guide's chapter on neutron stars, which now has the rules and the advice only
-([Atmosphere](../../../docs/guide/src/fluids.md#atmosphere), [When the star collapses to a black hole](../../../docs/guide/src/fluids.md#when-the-star-collapses-to-a-black-hole),
-[Interventions](../../../docs/guide/src/fluids.md#interventions)). They are from December 2026.
+([Atmosphere](../../../docs/guide/src/neutron-star-matter.md#atmosphere), [When the star collapses to a black hole](../../../docs/guide/src/neutron-star-collapse.md#when-the-star-collapses-to-a-black-hole),
+[Interventions](../../../docs/guide/src/neutron-star-matter.md#interventions)). They are from December 2026.
 
 ## Low floors of the atmosphere: which cells fail
 

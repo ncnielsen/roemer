@@ -33,6 +33,18 @@ def chapters(guide):
     return out
 
 
+def parts(guide):
+    """The parts of src/SUMMARY.md ("# Title" lines after the first): {html file of a part's first chapter: title of the part}."""
+    out, title = {}, None
+    for line in open(os.path.join(guide, "src", "SUMMARY.md"), encoding="utf-8"):
+        m, c = re.match(r"# (.+)", line), re.search(r"\]\(([^)]+)\.md\)", line)
+        if m:
+            title = m.group(1).strip()
+        elif c and title and title != "Summary":
+            out[c.group(1) + ".html"], title = title, None
+    return out
+
+
 def up_one(fragment):
     """Make the template's site-relative links work from /docs/."""
     def fix(m):
@@ -77,7 +89,7 @@ def main():
                         '\n\t<link rel="icon" type="image/svg+xml" href="../img/roemer/roemer-mark.svg">'
                         '\n\t<link rel="apple-touch-icon" href="../img/roemer/roemer-mark-180.png">', 1)
 
-    chs = chapters(guide)
+    chs, starts = chapters(guide), parts(guide)
     out_dir = os.path.join(site, "docs")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir)
@@ -86,7 +98,8 @@ def main():
         sections = re.findall(r'<h2 id="([^"]+)"><a class="header" href="[^"]*">(.*?)</a></h2>', body, flags=re.S)
         plain = lambda t: re.sub(r"<[^>]+>", "", t)
         toc = "".join(
-            f'<li><a href="{n}"{" aria-current=\"page\"" if n == out_name else ""}>{t}</a></li>'
+            (f'<li class="part">{starts[n]}</li>' if n in starts else "")
+            + f'<li><a href="{n}"{" aria-current=\"page\"" if n == out_name else ""}>{t}</a></li>'
             for t, n, _ in chs
         )
         here = "".join(f'<li><a href="#{a}">{plain(t)}</a></li>' for a, t in sections)

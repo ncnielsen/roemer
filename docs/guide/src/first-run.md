@@ -117,7 +117,7 @@ cargo run --release -p roemer-core --example h5dump -- results/first.h5 fluid
 The rest mass is conserved to 10⁻⁴. The central density, on the other hand, drifts down by 13% over
 this run, and it's worth knowing why: the box ends at 10, close to the star, whose radius is about 8, and the outer
 boundary disturbs it from t ≈ 15 on. With `points = 81` at the same spacing, a box twice as wide (eight times the points),
-the density stays within 1.6% to t = 50. Halving the spacing in the small box helps little: the drift is then 11%. [Fluids](fluids.md) shows the converged
+the density stays within 1.6% to t = 50. Halving the spacing in the small box helps little: the drift is then 11%. The chapter on [a first star](fluids.md#checks) shows the converged
 oscillation frequencies against the published ones, and the [list of observers](run-files.md#observers)
 explains the columns. All commands of the program are listed under [Commands](commands.md).
 

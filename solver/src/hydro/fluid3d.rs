@@ -1372,7 +1372,7 @@ mod tests {
     /// The higher-order schemes (roadmap 5d) on the standard star, one level, Cowling (n = 41, h = 0.5, to t = 5):
     /// the largest |ρ_c(t)/ρ_c(0) − 1| and the rest mass, against the default MC–HLLE at the same resolution; with
     /// the positivity limiter D stays positive at every point and step (the star's surface and the atmosphere). The
-    /// numbers are in the guide (fluids.md). About four minutes in release.
+    /// numbers are in the guide (neutron-star-matter.md). About four minutes in release.
     #[test]
     #[ignore = "about four minutes; run with --ignored"]
     fn tov_star_with_the_higher_order_schemes() {
