@@ -365,7 +365,7 @@ fn a_star_at_rest() {
 fn the_lines() {
     let said = lines(&hole(1.0, 0.0, 1.0, 25, 4, 26.0, ""));
     assert_eq!(said[1], "  [boundary] fall_off = 3.0");
-    assert!(said[2].ends_with("Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md"), "{}", said[2]);
+    assert!(said[2].ends_with("Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md and https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/PLAN.md"), "{}", said[2]);
     assert!(said[3].starts_with("  not measured for a run like this one: [evolution] dissipation_weight, "), "{}", said[3]);
     assert_eq!(said.len(), 4);
     assert!(lines(&hole(1.0, 0.0, 1.0, 25, 4, 6.0, ""))[0].starts_with("no suggestions"));

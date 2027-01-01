@@ -40,7 +40,9 @@ impl Suggestion {
     /// The reason and where the measurements can be read.
     fn said(&self) -> String {
         let links: Vec<String> = self.sources.iter().map(|s| format!("https://github.com/ncnielsen/roemer/blob/main/{s}")).collect();
-        format!("{} Measured in {}", self.reason, links.join(" and "))
+        let (last, others) = links.split_last().expect("every suggestion has a source");
+        let others = if others.is_empty() { String::new() } else { format!("{} and ", others.join(", ")) };
+        format!("{} Measured in {others}{last}", self.reason)
     }
 }
 
@@ -85,14 +87,14 @@ const EDGE_LONG: Suggestion = Suggestion {
     reason: "It lets the rate of change that the outer edge takes from the interior fall off faster, and the edge disturbs a hole at rest less: with the edge at 48 masses the lapse at the \
              horizon, which should be 0.376, was off by 5.40e-5 with it and by 1.15e-2 with the default, on average over the times from 300 to 400 masses. At 26 and 51 masses, in shorter runs, \
              the horizon's mass gained almost nothing. The run with the edge at 48 began from a stationary trumpet and not from a puncture.",
-    sources: &["verification/outer-edge/README.md"],
+    sources: &["verification/outer-edge/README.md", "verification/outer-distance/PLAN.md"],
 };
 
 const EDGE_NEAR: Suggestion = Suggestion {
     reason: "It lets the rate of change that the outer edge takes from the interior fall off faster, and the edge disturbs a hole at rest less: with the edge at 12 masses the irreducible mass \
              changed by up to 0.0433 % with it and by up to 0.551 % with the default. It was measured on one grid only, with 8 cells per mass, up to a time of 2.2 times the distance of the edge. \
              With the edge at 26 masses and farther the horizon's mass gained almost nothing.",
-    sources: &["verification/outer-distance/README.md"],
+    sources: &["verification/outer-distance/README.md", "verification/outer-distance/PLAN.md"],
     ..EDGE_LONG
 };
 
