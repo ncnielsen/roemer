@@ -497,6 +497,9 @@ pub struct EvolutionSpec {
     /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
     /// runs without a fluid.
     pub join_order: crate::mesh::join::JoinOrder,
+    /// What a parent takes back from its boxes, and whether their edges are then filled again (`join_uncopied`, `join_refill`;
+    /// [`crate::mesh::join::Edges`]), in runs without a fluid.
+    pub join_edges: crate::mesh::join::Edges,
     /// Fluids only (`[fluid] excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -1197,6 +1200,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
         outer_edge: crate::spacetime::z4c_grid::OuterEdge::parse(boundary).unwrap_or_default(),
         outer_edge_fall_off: file.section("boundary").num("fall_off"),
         join_order: crate::mesh::join::JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?,
+        join_edges: crate::mesh::join::Edges { uncopied: ev.int("join_uncopied"), refill: ev.flag("join_refill") },
         fluid_excision_lapse: fl.opt_num("excision_lapse"),
         fluid_scheme,
         atmosphere,

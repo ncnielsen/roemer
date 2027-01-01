@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased] — 1.0
 
 ### Added
+- **Two choices about what a coarser box takes back from a finer one, off unless asked for.** `[evolution] join_uncopied` (1) is the number of the parent's layers inside a box that keep their own values, and `join_refill = true` fills the box's edge once more after the parent took its values. They are for runs without a fluid, on the processor or one card. Whether they help is not measured yet. In the library: `mesh::join::Edges`, `RefinedTree::set_edges`.
 - **RAM expansion for every refined grid without a fluid, and for cosmology.** `[device] ram_expansion = true` was for stars on refined boxes only. Now black holes, boson stars, Proca stars and light take it too, on one grid or refined boxes that move and merge, and so do cosmological runs and vacuum on a periodic grid. The boxes that do not fit the card wait in main memory and go through the card in windows, once per step; the finest boxes stay on the card. The results are the same to the last bit. The time has not been measured on a card yet; estimated from measured speeds, a step takes 1.1 to 1.6 times as long.
 - **`roemer check` tells the plan of such a run**: which boxes stay on the card, how much of the card and of the main memory it takes, and the bytes that move in a step. The run moves exactly those bytes.
 - `multi::ram` of the GPU crate, with `SweptTree` and `SweptPeriodic`.

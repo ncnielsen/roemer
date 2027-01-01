@@ -1,9 +1,10 @@
 //! How a finer box takes values from its parent between the parent's points (run-file key `[evolution] join_order`): its band at every
 //! stage, and the points it newly covers when it moves, merges or is made anew. Tensor-product Lagrange interpolation on 4 points per
 //! axis (cubic, exact to degree 3) or on 6 (exact to degree 5), centred on the cell the point lies in. The interpolation in time and the
-//! way back (the parent takes the child's values at common points) are the same for both.
+//! way back (the parent takes the child's values at common points) are the same for both. [`Edges`] has the choices about the way back.
 
 use crate::analysis::sphere::{axis_stencil, interpolate};
+use crate::mesh::grid::BAND;
 
 /// Points per axis of the interpolation from a parent box: the order of its error.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -115,6 +116,93 @@ impl JoinOrder {
             l - 1,
             if self == Self::Four { "" } else { ", or use join_order = 4, which needs 4 cells" }
         )
+    }
+}
+
+/// What a parent takes back from its boxes, and what their edges make of it (run-file keys `[evolution] join_uncopied` and `join_refill`).
+///
+/// ```
+/// use roemer_core::mesh::join::Edges;
+/// let mut edges = Edges::default();
+/// edges.uncopied = 0;
+/// assert_eq!((Edges::default().copied_from(), edges.copied_from()), (6, 4));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Edges {
+    /// Layers of the parent's points, counted from the box's edge inwards, that keep their own values (1).
+    pub uncopied: usize,
+    /// Fill the box's edge once more when its parent has taken the values of all its boxes (false).
+    pub refill: bool,
+}
+
+impl Default for Edges {
+    fn default() -> Self {
+        Self { uncopied: 1, refill: false }
+    }
+}
+
+impl Edges {
+    /// The most layers that may be left out.
+    pub const MOST_UNCOPIED: usize = 8;
+
+    /// Points at each face of a box that are filled from its parent.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn width(self) -> usize {
+        BAND
+    }
+
+    /// The first point of a box, counted from its face, that its parent takes (an even number: these lie on the parent's points).
+    pub fn copied_from(self) -> usize {
+        2 * self.width().div_ceil(2) + 2 * self.uncopied
+    }
+
+    /// Whether filling the edge again can change it: whether its interpolation of order `join` reads a point that the parent took from the
+    /// box. (A box beside it is too far away for that.)
+    pub fn refill_acts(self, join: JoinOrder) -> bool {
+        // (the innermost filled point that lies between two of the parent's has this many of the parent's points to its inner side)
+        self.uncopied + 1 < join.points() / 2
+    }
+
+    /// An error that names the first choice that is not the default, for `what`, which has the default only.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn only_default(self, what: &str) -> Result<(), String> {
+        let key = match self {
+            e if e.uncopied != Self::default().uncopied => format!("join_uncopied = {}", e.uncopied),
+            e if e.refill => "join_refill = true".to_string(),
+            _ => return Ok(()),
+        };
+        Err(format!("[evolution] {key} is not available {what}: leave it out"))
+    }
+
+    /// Whether the choices can be used with order `join`; the error says why not.
+    pub(crate) fn check(self, join: JoinOrder) -> Result<(), String> {
+        if self.uncopied > Self::MOST_UNCOPIED {
+            return Err(format!("[evolution] join_uncopied = {}: a whole number from 0 to {}", self.uncopied, Self::MOST_UNCOPIED));
+        }
+        if self.refill && !self.refill_acts(join) {
+            let most = join.points() / 2 - 2;
+            return Err(format!(
+                "[evolution] join_refill = true has no effect with join_order = {} and join_uncopied = {} (the edge of a box reads no value that its parent took from it): leave it out, or use join_uncopied {}{}",
+                join.points(),
+                self.uncopied,
+                if most == 0 { "= 0".to_string() } else { format!("≤ {most}") },
+                if join == JoinOrder::Four && self.uncopied == 1 { ", or join_order = 6" } else { "" }
+            ));
+        }
+        Ok(())
+    }
+
+    /// Why a box of `n` points of level `l` is refused, if its parent would take nothing from it. (With the default a small box is taken as it is.)
+    pub(crate) fn takes_something(self, l: usize, n: usize) -> Result<(), String> {
+        if self == Self::default() || n > 2 * self.copied_from() {
+            return Ok(());
+        }
+        Err(format!(
+            "[evolution] join_uncopied = {}: the box of level {l} has {n} points per side, and its parent would take none of them; it needs {} or more",
+            self.uncopied,
+            2 * self.copied_from() + 1
+        ))
     }
 }
 

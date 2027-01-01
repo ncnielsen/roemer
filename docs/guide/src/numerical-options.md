@@ -15,6 +15,7 @@ These keys of a run file change how the equations are solved, not what is solved
 | [`[boundary] kind`](#the-outer-edge-of-an-open-box) | what the outer edge of the grid follows |
 | [`[boundary] fall_off`](#the-outer-edge-of-an-open-box) | how fast the interior's rate falls off at the outer edge |
 | [`join_order`](#the-joins-between-refinement-boxes) | how a refined box takes its edge from its parent |
+| [`join_uncopied`, `join_refill`](#what-a-parent-takes-back) | what a parent takes back from its boxes, and whether their edges are then filled again |
 
 All of them are part of the numerics: a checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change it.
 
@@ -186,3 +187,22 @@ per axis, exact for cubic functions, with an error of fourth order in the spacin
   6, and one level refuses the key, because it has no join.
 - Filling the edges reads 216 points in the place of 64 for each value; the planner of a run on several cards counts that.
 - The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it if the boxes have the room.
+
+### What a parent takes back
+
+Keys: `[evolution] join_uncopied`, 1 by default, and `join_refill`, false by default.
+
+When a box has caught up with its parent, the parent takes the box's values at the points they share. The outermost layers inside the box are left out, because its edge was interpolated. Two keys choose how that is done:
+
+- **`join_uncopied`**, from 0 to 8, is the number of the parent's layers inside the box that keep their own values. With 0 the parent takes every shared point inside the box's filled edge.
+- **`join_refill = true`** fills the edge of each box once more, from the values its parent has after it took those of all its boxes. Otherwise the edge keeps what it was given before that, until the next stage.
+
+What to know:
+
+- **They are experiments.** Whether they improve a run is not known.
+- **`join_refill` acts only where the edge reads a point that the parent took:** with `join_uncopied = 0`, and with `join_order = 6` also with 1. Elsewhere it would change nothing and is refused.
+- A box must be so large that its parent takes something: 9 + 4 × `join_uncopied` points per side or more.
+- Black holes and boson and Proca stars take them, on the processor and on one card, and their boxes may move, merge and adapt. Several cards, blocks, two computers, RAM expansion, stars of fluid, `formulation = "gh"` and
+  `system = "scalar_gauss_bonnet"` refuse them, and so does a run with one level.
+- With `join_refill = true` a box's edge is filled nine times in a step of its parent, otherwise eight times.
+- The keys are part of the numerics: a checkpoint does not resume with other values, but a branch may change them.

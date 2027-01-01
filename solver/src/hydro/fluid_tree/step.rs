@@ -7,6 +7,7 @@ use crate::hydro::fluid_cells::{CellFluid, Faces, FacesYe, Prolongation};
 use crate::hydro::m1::{Rad, RadFaces};
 use crate::hydro::mhd::OuterPotential;
 use crate::mesh::join::JoinOrder;
+use crate::mesh::nested::RESTRICT_MARGIN;
 use crate::mesh::refinement::Refined;
 use crate::mesh::step::matter::{combine, flux_weight, mean, Matter, Neutrinos};
 use crate::mesh::step::{BoxId, Op, Plan};
@@ -203,11 +204,12 @@ impl FluidTree {
                 let p = plan.parent(b);
                 self.tree.set_older(l, i, Some(memory[p.level][p.index].before.z.clone()));
             }
+            Op::Refill { .. } => unreachable!("the check refuses it in a star's list"),
             Op::Inject { .. } => {
                 let offset = self.tree.cells_from_parent(l, i);
                 let (up, down) = self.tree.levels.split_at_mut(l);
                 let c = &down[0][i];
-                Refined::restrict(&mut up[l - 1][c.parent].grid, &c.grid, offset);
+                Refined::restrict(&mut up[l - 1][c.parent].grid, &c.grid, offset, RESTRICT_MARGIN);
             }
             Op::Average { .. } => self.restrict(l, i)?,
             Op::Correct { .. } => {

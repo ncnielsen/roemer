@@ -209,6 +209,9 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     if rf.evolution.join_order != r.join_order() {
         r.set_join_order(rf.evolution.join_order)?;
     }
+    if rf.evolution.join_edges != r.edges() {
+        r.set_edges(rf.evolution.join_edges)?;
+    }
     // (a periodic box is one level; the cosmological system lays out its own grid)
     match g.periodic {
         true => r.levels[0][0].grid.set_centred(),
@@ -927,6 +930,13 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if rf.evolution.join_order != Default::default() {
         s += &format!("; finer boxes filled from their parents with {} points per axis (join_order = {})", rf.evolution.join_order.points(), rf.evolution.join_order.points());
+    }
+    let edges = rf.evolution.join_edges;
+    if edges.uncopied != crate::mesh::join::Edges::default().uncopied {
+        s += &format!("; coarser points inside a finer box take its values from its point {} on (join_uncopied = {})", edges.copied_from(), edges.uncopied);
+    }
+    if edges.refill {
+        s += "; the edges of finer boxes filled again after that (join_refill = true)";
     }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));

@@ -34,6 +34,10 @@ pub(crate) trait CardBoxes {
     fn inject(&mut self, _b: BoxId, _parent: BoxId) -> Done {
         Err(ONE_GRID.into())
     }
+    /// Fill the band from the values the parent has now.
+    fn refill(&mut self, _b: BoxId, _parent: BoxId) -> Done {
+        Err(ONE_GRID.into())
+    }
     /// The children have caught up: what [`Self::keep`] kept is not needed any more.
     fn release(&mut self, _b: BoxId) -> Done {
         Ok(())
@@ -67,6 +71,7 @@ pub(crate) fn carry_out(op: &Op, plan: &Plan, dt: f64, boxes: &mut impl CardBoxe
         Op::Keep { b } => boxes.keep(b),
         Op::Hand { b } => boxes.hand(b, plan.parent(b)),
         Op::Inject { b } => boxes.inject(b, plan.parent(b)),
+        Op::Refill { b } => boxes.refill(b, plan.parent(b)),
         Op::Release { b } => boxes.release(b),
         _ => Err("this belongs to a star's step, which has an executor of its own".into()),
     };

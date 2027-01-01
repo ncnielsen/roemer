@@ -29,7 +29,7 @@ pub mod adaptive;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::mesh::grid::{BoxGrid, Equations};
-use crate::mesh::join::JoinOrder;
+use crate::mesh::join::{Edges, JoinOrder};
 use crate::mesh::place::{self, nearest, Cells};
 use crate::mesh::step::{execute, GridBox, GridBoxes, Plan};
 
@@ -114,6 +114,8 @@ pub struct RefinedTree<G> {
     pub t: f64,
     /// How the boxes take values from their parents ([`RefinedTree::set_join_order`]).
     join: JoinOrder,
+    /// What the parents take back ([`RefinedTree::set_edges`]).
+    edges: Edges,
     /// What the last step did, in order ([`RefinedTree::step_with`]).
     plan: Option<Plan>,
 }
@@ -205,7 +207,7 @@ impl<G: BoxGrid> RefinedTree<G> {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
-        let mut tree = Self { levels: Vec::new(), t: 0.0, join: JoinOrder::Four, plan: None };
+        let mut tree = Self { levels: Vec::new(), t: 0.0, join: JoinOrder::Four, edges: Edges::default(), plan: None };
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
@@ -252,7 +254,28 @@ impl<G: BoxGrid> RefinedTree<G> {
         self.set_join_order_s(join).map_err(|message| crate::Error::Config { message })
     }
 
+    /// What the parents take back from their boxes, and whether the edges are then filled again.
+    pub fn edges(&self) -> Edges {
+        self.edges
+    }
+
+    /// Use `edges` from now on, with the order of the joins as it is: [`RefinedTree::set_join_order`] comes first. An error, and nothing changed, if
+    /// a choice would have no effect, or a parent would take nothing from a box.
+    pub fn set_edges(&mut self, edges: Edges) -> crate::Result<()> {
+        self.set_edges_s(edges).map_err(|message| crate::Error::Config { message })
+    }
+
+    fn set_edges_s(&mut self, edges: Edges) -> Result<(), String> {
+        edges.check(self.join)?;
+        for (l, boxes) in self.levels.iter().enumerate().skip(1) {
+            boxes.iter().try_for_each(|b| edges.takes_something(l, b.grid.n()))?;
+        }
+        self.edges = edges;
+        Ok(())
+    }
+
     fn set_join_order_s(&mut self, join: JoinOrder) -> Result<(), String> {
+        self.edges.check(join)?;
         for l in 1..self.levels.len() {
             for (i, b) in self.levels[l].iter().enumerate() {
                 let p = &self.levels[l - 1][b.parent];
@@ -327,8 +350,8 @@ impl<G: BoxGrid> RefinedTree<G> {
     /// One step of the coarsest level by `dt` with `equations` (level l takes 2^l steps).
     pub fn step_with(&mut self, dt: f64, equations: &impl Equations<G>) {
         let levels = self.levels.iter_mut().map(|l| l.iter_mut().map(Node::for_step).collect()).collect();
-        let mut boxes = GridBoxes { levels, join: self.join, equations };
-        execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
+        let mut boxes = GridBoxes { levels, join: self.join, edges: self.edges, equations };
+        execute(Plan::kept_with(&mut self.plan, boxes.parents(), self.edges), dt, &mut boxes);
         self.t += dt;
     }
 
@@ -472,8 +495,11 @@ impl<G: BoxGrid> RefinedTree<G> {
             }
             self.levels[l] = nodes;
         }
-        // (order 4 has been checked where the checkpoint was written)
-        if self.join == JoinOrder::Four { Ok(()) } else { self.set_join_order_s(self.join) }
+        // (the defaults have been checked where the checkpoint was written)
+        if self.join != JoinOrder::Four {
+            self.set_join_order_s(self.join)?;
+        }
+        if self.edges == Edges::default() { Ok(()) } else { self.set_edges_s(self.edges) }
     }
 
     fn follow_with(&mut self, from: usize, target_of: impl Fn(&Node<G>) -> Option<[f64; 3]>) -> Result<bool, String> {

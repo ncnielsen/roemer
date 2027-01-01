@@ -1,6 +1,6 @@
 //! What each order reproduces exactly, how fast its error falls, and that a tree uses it wherever it takes values from a parent.
 
-use super::JoinOrder;
+use super::{Edges, JoinOrder};
 use crate::mesh::refinement::Refined;
 use crate::mesh::refinement_tree::{RefineCriterion, RefinedTree, RegridSettings};
 use crate::spacetime::z4c::Z_ALPHA;
@@ -171,4 +171,35 @@ fn a_regrid_keeps_the_wider_margin() {
         t.levels[1].iter().map(|b| ((6.4 - b.origin[0].abs() - b.half_width()) / 0.4).round() as usize).min().unwrap()
     });
     assert_eq!(gap, [4, 5]);
+}
+
+/// Where the parent's copies begin, and when filling the edge again can change it: counted from the stencils themselves. At every filled
+/// point of a box the innermost parent point with a weight is found; the edge feels the copies if that point is one of them.
+#[test]
+fn the_edge_is_filled_again_where_that_can_change_it() {
+    let (pn, h) = (41usize, 0.5);
+    for join in [JoinOrder::Four, JoinOrder::Six] {
+        for uncopied in 0..=Edges::MOST_UNCOPIED {
+            let edges = Edges { uncopied, ..Edges::default() };
+            assert_eq!(edges.copied_from(), 4 + 2 * uncopied);
+            let n = 45usize;
+            let deepest = (0..edges.width())
+                .flat_map(|i| {
+                    let (base, w) = join.stencil((i as f64 - (n - 1) as f64 / 2.0) * 0.5 * h, pn, h).unwrap();
+                    w.into_iter().enumerate().filter(|(_, w)| *w != 0.0).map(move |(k, _)| base + k).collect::<Vec<_>>()
+                })
+                .max()
+                .unwrap();
+            // the parent's point on which the box's point 0 lies
+            let first = (pn - 1) / 2 - (n - 1) / 4;
+            let reads = 2 * (deepest - first) >= edges.copied_from();
+            assert_eq!(edges.refill_acts(join), reads, "{join:?}, {uncopied}");
+            let refill = Edges { refill: true, ..edges };
+            assert_eq!(refill.check(join).is_ok(), reads);
+        }
+    }
+    let e = Edges { refill: true, ..Edges::default() }.check(JoinOrder::Four).unwrap_err();
+    assert!(e.contains("join_refill = true has no effect with join_order = 4 and join_uncopied = 1") && e.ends_with("use join_uncopied = 0, or join_order = 6"), "{e}");
+    let e = Edges { uncopied: 9, ..Edges::default() }.check(JoinOrder::Four).unwrap_err();
+    assert!(e.contains("join_uncopied = 9") && e.contains("0 to 8"), "{e}");
 }

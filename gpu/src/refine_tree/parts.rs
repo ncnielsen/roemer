@@ -7,12 +7,12 @@ use roemer_core::mesh::step::Op;
 
 /// `GpuRefinedTree::step`, each operation of its list timed; what joins two levels counts for the finer one.
 pub(crate) fn one_card_step(t: &mut GpuRefinedTree, clock: &mut Clock, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-    let plan = Plan::new(t.parents());
+    let plan = Plan::with_edges(t.parents(), t.edges);
     let (mut boxes, mut rates) = (TreeStep { tree: t, params: p, eps_ko }, None);
     for op in plan.ops() {
         let part = match op {
             Op::Combine { .. } => Some("stages"),
-            Op::Band { .. } => Some("band from the parent"),
+            Op::Band { .. } | Op::Refill { .. } => Some("band from the parent"),
             Op::Finish { .. } if p.impose_algebraic_constraints => Some("algebraic constraints"),
             Op::Keep { .. } | Op::Hand { .. } => Some("copies of whole states"),
             Op::Inject { .. } => Some("restriction"),
