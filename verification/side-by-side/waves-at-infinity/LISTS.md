@@ -200,3 +200,14 @@ Both fractions are below 0.001, where 1/3 was asked. The filter's own effect, ea
 **Read so:** the control within 10⁻³ of the largest strain in all runs, or the script is wrong. A program whose growth of h₂₀ and integral part by more than a third of the difference between the programs carries an error between news and strain. If both close, the difference is in the news itself, hence earlier: in the equations on the slices or in the start slice; the difference against time then tells a start (made in the first 50) from a source (grows with the waves).
 **Then,** by what it says, steps 2 and 3 of D177 for that part only.
 **Prediction:** both close (75 %); the difference grows early rather than with the waves (55 %).
+
+**Calculated, 1 January 2027, 22:47.** The control closes in every run (at most 5.5·10⁻⁴). **Both programs close:** the growth of h₂₀ and the integral of its news part by at most 3·10⁻⁶, and the programs differ by 4.8·10⁻⁴ (r = 30) and 1.6·10⁻⁴ (r = 50). So the difference is in the news itself.
+Against time (finer pair, h₂₀, Roemer less SpECTRE, in 10⁻⁵ from u = 20):
+
+| u | 50 | 90 | 130 | 170 | 210 | 250 | 290 | 310 |
+|---|---|---|---|---|---|---|---|---|
+| r = 30 | 1 | 3 | 5 | 7 | 1 | −11 | −32 | −45 |
+| r = 50 | 0 | 0 | 2 | 5 | 8 | 10 | 13 | 16 |
+
+It is not made at the start, against the prediction. At r = 50 it grows evenly, at r = 30 fastest after u = 230, when most of the wave is gone. In h₄₀ it grows likewise to 2·10⁻⁴ and 2.5·10⁻⁴. So something drifts slowly apart while little is radiated, and no resolution of either program changes it.
+**Next, steps 1 to 3 of D177 for this part:** everything in the two programs that acts on slow, low modes and does not depend on the resolution, above all what is carried from slice to slice (the angular coordinates, the boundary's radius and its rate, J), and one slice of both from the same data late in the run.
