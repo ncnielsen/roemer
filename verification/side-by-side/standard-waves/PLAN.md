@@ -199,3 +199,5 @@ A run ends at its last time, the Toolkit's at 30 hours at the latest. No run is 
 **Prediction:** passed, 60 %. The weak wave passes; 3c for g_xy at A = 0.1 decides.
 **Stopping:** each run once; no finer grid and no other setting is tried to meet the 1 %. A run that is not finite is a miss of 3a.
 **Cost:** the two runs at ρ = 3 are most of it. Each costs 3.4 to 5 times the run at ρ = 2, which took 23 minutes in the second round. `new_checks_b` saves no state, so give it enough threads that a run stays below an hour.
+
+**Film (D40): none.** The checks compare the size of an error between programs and orders, over 1000 crossings; the wave itself looks the same throughout. A graph of the error against time says more.
