@@ -211,3 +211,18 @@ Against time (finer pair, h₂₀, Roemer less SpECTRE, in 10⁻⁵ from u = 20)
 
 It is not made at the start, against the prediction. At r = 50 it grows evenly, at r = 30 fastest after u = 230, when most of the wave is gone. In h₄₀ it grows likewise to 2·10⁻⁴ and 2.5·10⁻⁴. So something drifts slowly apart while little is radiated, and no resolution of either program changes it.
 **Next, steps 1 to 3 of D177 for this part:** everything in the two programs that acts on slow, low modes and does not depend on the resolution, above all what is carried from slice to slice (the angular coordinates, the boundary's radius and its rate, J), and one slice of both from the same data late in the run.
+
+## 10. What acts on the slow part and does not go away with resolution. Plan written 1 January 2027, 22:50, before any of its calculations
+Steps 1 to 3 of D177 for the difference of section 9. Nobody has looked at either program's fields on a slice yet.
+
+**Start from a given state.** SpECTRE cannot be given J, the coordinates and the inertial time of another program: its input file offers only ways to *make* J on a first slice, with the coordinates at rest (`Initialize/`; `Gauge` 774–788). What it can do is start late (`StartTime`), and so can Roemer (`--t-start`), both with the inverse cubic J from the same record. That is a common state, but not one of the long runs' states, and it needs SpECTRE's program, which is not on this computer. So three things are done here and one is left for the workstation.
+
+1. **A model** of the extraction in numpy, with Roemer's formulas and, as switches, every choice of SpECTRE's that does not go away with resolution. It is a measuring tool of a registered reader and must not enter Roemer.
+   *It counts only if* with Roemer's choices its h₂₀ stays within 5·10⁻⁵ of the real program's at r = 30 from u = 20 to 310, on the same grid.
+2. **The whole run with one switch at a time,** both spheres. Compared with section 9's table (Roemer less SpECTRE: −11, −32, −45 ·10⁻⁵ at u = 250, 290, 310 for r = 30; +10, +13, +16 for r = 50).
+   *A switch is the difference* if it gives each of the six numbers within a third. *It is part of it* if it gives at least a fifth of the value at u = 310 at either sphere. *It is out* below that.
+3. **One slice from one state:** the model's own state at u = 250 and 300 (r = 30), one slice with either reading of the boundary, all else equal. Compared: R, ∂ᵤR, β, U, ∂ᵣU, W, J, ∂ᵣJ, ∂ᵤJ on the sphere, and β, Q, U, W, H and the news behind it, for l ≤ 4, each difference over the field's largest mode. *Equal* below 10⁻⁶, *different* above 10⁻⁵, open between.
+   *Blind control:* before the judge sees the slices, a script puts an error of 10⁻⁴ of its size into one of the nine boundary fields at one of the two times, or none, by a number nobody has seen; the judge has to name field and time, or say none. Four such cases; if one is named wrongly, nothing is concluded from the slices.
+
+**Prediction:** the reading of the record (its conversion, cut and interpolation in time) is the difference or part of it 55 %; something carried along 20 %; none of the switches, so that only SpECTRE's own slices can say it, 25 %.
+**A second run in the generalized harmonic formulation:** no, both read one record.
