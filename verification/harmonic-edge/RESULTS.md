@@ -119,3 +119,42 @@ Cases that are not in the table were not run or not finished, as one miss decide
 - **With γ₀ = 0 violations of the constraints hardly leave** in S-1 and S-0: modes at frequency 2.72 = (π/2)√3 and its like, which are C_a = 0 on all faces, with rates of 0 to −0.005. That is the reflection by C_a = 0 which section 2 of the specification warns of. Damping removes them (γ₀ = 1). V1, which is measured with γ₀ = 0, would probably fail.
 - **The penalty is stiff:** its fastest decay is 16 to 24 over the spacing, so the Courant factor may be at most about 0.17 without a shift and 0.12 with it, for the whole run where level 1 sets the step; N, W, V and H have 0.25.
 
+
+## F. The slow mode of S-1 with the full shift, 1 January 2027: the 1/r explanation is contradicted, work stopped
+
+The next step was to be S-1 with the term 1/r derived for a shifted background, on the explanation that 1/r, which holds for a wave without shift, feeds the slow mode. The mode was to be taken apart first, and the work to stop if that contradicts the explanation. It does. **No specification was written and no eigenvalue of the new form was computed.** `penalty_mode.py`, `leave.py`; output in `results/`.
+
+**What the mode is** (11 points, γ₀ = 1, rate 0.0269). It is smooth, without oscillation, and keeps the constraints (C_a inside is 0.001 of the first derivatives). It is largest on the three faces where the shift points outwards, in the trace, ψ_mm and ψ_mA, the components that C_a = 0 sets. Of the penalty, the condition on h_dA (+0.06) and C_m = 0, which sets ψ_mm (+0.06), feed it; the other five conditions damp it (−0.12 together). The rest of the matrix, inside and the faces' own share, gives +0.03.
+
+**What 1/r does to it.** Only a part of 1/r was taken, in all conditions alike:
+
+| Part of 1/r | 0 (S-0) | 0.2 | 0.5 | 0.9 | 1 (S-1) |
+|---|---|---|---|---|---|
+| Rate | 0.0015 | 0.158 | 0.131 | 0.050 | 0.027 |
+
+- Without 1/r the mode hardly grows, so the term is needed for it. But at its full strength the term **damps** the mode: a tenth less of it nearly doubles the rate. By condition, the derivative of the rate is −0.24 in all: h_dA +0.17, wave −0.22, h_dm −0.18, d^a d^b h −0.02.
+- For a wave from the cube's centre in coordinates with a constant shift, 1/r becomes 1/R, R the time that light takes, |x + βR| = R (checked against the shifted wave equation). Where the shift points outwards R is larger than r, so the term gets **weaker** exactly where the mode lives. The derivative of the rate in that direction is **+0.060**: to first order the mode would grow faster, not slower. To first order only; for the change from 1 to 0.9 the first order gives 0.0507 and the eigenvalue is 0.0503.
+- So the wrong spreading of the wave is not the cause. A term about a sixth stronger than 1/r would by the same slope bring the rate to zero, but that would be a fit, without a derivation.
+
+This derivative of the new form was seen before any prediction was committed. Whoever takes the form up later must count it as known.
+
+**The edge as it would be used** (S-1 as it is, a constant shift of 0.06, 11 points). The runs with a hole have γ₀ = 0.5, 1 and 2/M and the edge at 32M, so 16, 32 and 64 in 1/(half width):
+
+| γ₀ | 16 | 32 | 64 | 32, 17 points |
+|---|---|---|---|---|
+| Rate | −0.155 | −0.122 | −0.033 | RATE17 |
+
+A hole's shift points outwards on all six faces, which is where the mode lives; the constant shift does so on three. That case is not tested.
+
+**How fast a violation leaves** (a pulse in the middle, shift 0.06, rms of C_a in units of its first value, time in half widths):
+
+| Edge | γ₀ | Points | 2 | 4 | 10 | 20 | 40 |
+|---|---|---|---|---|---|---|---|
+| S-1 | 0 | 17 | 0.93 | 0.68 | 0.69 | 0.99 | |
+| S-1 | 0 | 11 | 0.93 | 0.57 | 0.58 | 0.87 | 0.51 |
+| S-1 | 32 | 11 | 0.11 | 0.07 | 0.02 | 0.004 | 0.0002 |
+| section 4 (the one in Rust) | 0 | 17 | 0.13 | 0.11 | 0.22 | | |
+
+The edge of section 4 lets a violation out within one crossing (its later rise is its growing mode of the grid). With γ₀ = 0 a violation does not leave at all in S-1: it is reflected, as C_a = 0 on every face says. Damping removes it, not the edge. V1 would be missed.
+
+**Where it stands.** The check stays failed, and the held edge stays.

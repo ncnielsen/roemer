@@ -1,0 +1,44 @@
+# S-1 with a part of 1/r, full shift, gamma0 = 1
+S-0.90 11 points, gamma0 1.0 shift 1.0 arnoldi nnz 2.1e+06, condition number of the face equations 13.0, built in 1 s
+   fastest decay 24.0 / spacing, steps of 0.100 spacings
+   () [ 0.05026+0.j      -0.10509+0.j      -0.18633+0.09741j -0.18633-0.09741j
+ -0.20775+0.02341j -0.20775-0.02341j] residuals up to 1e-13, 61 steps of 3 188 s
+   largest real part 0.05026 MISSED
+S-0.50 11 points, gamma0 1.0 shift 1.0 arnoldi nnz 2.1e+06, condition number of the face equations 13.0, built in 1 s
+   fastest decay 24.1 / spacing, steps of 0.100 spacings
+   () [ 0.13062+0.j      -0.00169+0.j      -0.07119+0.06803j -0.07119-0.06803j
+ -0.0858 +0.j      -0.12792+0.01201j] residuals up to 1e-12, 61 steps of 3 208 s
+   largest real part 0.13062 MISSED
+S-0.20 11 points, gamma0 1.0 shift 1.0 arnoldi nnz 2.1e+06, condition number of the face equations 13.0, built in 1 s
+   fastest decay 24.1 / spacing, steps of 0.100 spacings
+   () [ 0.15756+0.j       0.05912+0.j       0.00537+0.04224j  0.00537-0.04224j
+ -0.006  +0.j      -0.02371+0.j     ] residuals up to 7e-13, 61 steps of 3 192 s
+   largest real part 0.15756 MISSED
+
+# S-1 as it would be used: shift 0.06
+S-1 11 points, gamma0 32.0 shift 0.16 arnoldi nnz 2.1e+06, condition number of the face equations 7.1, built in 2 s
+   fastest decay 34.5 / spacing, steps of 0.070 spacings
+   () [-0.1222 -6.02264j -0.1222 +6.02264j -0.12733-6.0195j  -0.12733+6.0195j
+ -0.13583-6.01447j -0.13583+6.01447j] residuals up to 8e-14, 111 steps of 3 524 s
+   largest real part -0.12220 met
+S-1 11 points, gamma0 16.0 shift 0.16 arnoldi nnz 2.1e+06, condition number of the face equations 7.1, built in 1 s
+   fastest decay 26.7 / spacing, steps of 0.090 spacings
+   () [-0.15471+0.j      -0.25888-7.68154j -0.25888+7.68154j -0.25937+8.88346j
+ -0.25937-8.88346j -0.25945+0.j     ] residuals up to 2e-09, 113 steps of 3 386 s
+   largest real part -0.15471 met
+S-1 11 points, gamma0 64.0 shift 0.16 arnoldi nnz 2.1e+06, condition number of the face equations 7.1, built in 1 s
+   fastest decay 48.7 / spacing, steps of 0.049 spacings
+   () [-0.03281 +9.71861j -0.03281 -9.71861j -0.03441 +9.71364j
+ -0.03441 -9.71364j -0.03871+10.5361j  -0.03871-10.5361j ] residuals up to 6e-08, 221 steps of 3 1553 s
+   largest real part -0.03281 met
+S-1 11 points, gamma0 32.0 shift 0.0 arnoldi nnz 8.0e+05, condition number of the face equations 6.8, built in 1 s
+   fastest decay 33.5 / spacing, steps of 0.072 spacings
+   (0, 0, 0) [-0.11512+0.j      -0.15189-4.90625j -0.15189+4.90625j -0.15256-4.88233j
+ -0.15256+4.88233j -0.15256-4.88233j] residuals up to 1e-13, 109 steps of 3 28 s
+   (1, 0, 0) [-0.12137-6.03502j -0.12137+6.03502j -0.22678+0.j      -0.23521+0.j
+ -0.24245+8.75914j -0.24245-8.75914j] residuals up to 2e-10, 61 steps of 3 41 s
+   (1, 1, 0) [-0.25499 +6.58743j -0.25499 -6.58743j -0.2607  +6.5757j
+ -0.2607  -6.5757j  -0.31728-10.05529j -0.31728+10.05529j] residuals up to 6e-07, 111 steps of 3 51 s
+   (1, 1, 1) [-0.35361+7.11494j -0.35361-7.11494j -0.36348-7.10019j -0.36348+7.10019j
+ -0.36348-7.10019j -0.36348+7.10019j] residuals up to 4e-10, 161 steps of 3 66 s
+   largest real part -0.11512 met

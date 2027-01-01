@@ -1,5 +1,5 @@
 """Section 11 of the specification: summation by parts with a penalty, in the linear matrix of corner.py.
-python3 penalty.py operators | python3 penalty.py FORM POINTS GAMMA0 SHIFT [dense|arnoldi]; SHIFT times (0.3, 0.2, 0.1); FORM 1 (with 1/r) or 0."""
+python3 penalty.py operators | python3 penalty.py FORM POINTS GAMMA0 SHIFT [dense|arnoldi]; SHIFT times (0.3, 0.2, 0.1); FORM 1 (with 1/r) or 0; a number between them takes that part of 1/r."""
 import sys, time
 import numpy as np, scipy.sparse as sp, scipy.linalg as la
 import corner
@@ -74,8 +74,8 @@ def build(n, form, g0=0., beta=np.zeros(3), sig=.1):
 
 if __name__ == "__main__":
     if sys.argv[1] == 'operators': check_operators(); sys.exit()
-    form, n, g0, shifted = int(sys.argv[1]), int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]); how = sys.argv[5] if len(sys.argv) > 5 else 'arnoldi'; t0 = time.time()
-    A, X, h, worst = build(n, form, g0, SHIFT*shifted); print('S-%d' % form, n, 'points, gamma0', g0, 'shift', shifted, how, 'nnz %.1e, condition number of the face equations %.1f, built in %.0f s' % (A.nnz, worst, time.time()-t0), flush=True)
+    form, n, g0, shifted = float(sys.argv[1]), int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]); how = sys.argv[5] if len(sys.argv) > 5 else 'arnoldi'; t0 = time.time()
+    A, X, h, worst = build(n, form, g0, SHIFT*shifted); print('S-%g' % form, n, 'points, gamma0', g0, 'shift', shifted, how, 'nnz %.1e, condition number of the face equations %.1f, built in %.0f s' % (A.nnz, worst, time.time()-t0), flush=True)
     fast = abs(sp.linalg.eigs(A, k=1, which='LM', tol=1e-2, return_eigenvectors=False))[0]; courant = min(.25, 2.4/fast/h)   # (the penalty is stiff)
     print('   fastest decay %.1f / spacing, steps of %.3f spacings' % (fast*h, courant), flush=True); best = -9
     for par, S, R in ([((), None, None)] if shifted else classes(n)):

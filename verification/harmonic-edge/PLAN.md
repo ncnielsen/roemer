@@ -124,3 +124,5 @@ Written after N had missed (that miss stays) and before any eigenvalue of a new 
 **If all three miss:** summation by parts with a penalty (fallback 2) as a specification, tested in the same matrix by the same criterion, then a report before any Rust.
 
 **17:21, on 11 points:** E-b has missed (0.083), E-a has missed (0.051, a slow mode without oscillation), E-c has no solution at edges (the equations solved together are singular). So fallback 2 is next: section 11 of the specification, forms S-1 and S-0, `penalty.py`, the same criterion, in that order. Written before its first eigenvalue.
+
+**1 January 2027, evening: the last specification was not written.** S-1 with a term 1/r for a shifted background was to be derived and tested, on condition that the slow mode of S-1, taken apart first, does not contradict that explanation. It does (RESULTS.md, section F). The criterion of check E stands, nothing was loosened, and the eight cases were not run.
