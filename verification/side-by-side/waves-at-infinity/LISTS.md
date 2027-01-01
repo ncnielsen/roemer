@@ -188,3 +188,5 @@ Both fractions are below 0.001, where 1/3 was asked. The filter's own effect, ea
 **Prediction:** finer pair at r = 30 inside 75 %; both pairs at r = 50 inside 70 %.
 **Also asked:** whether Roemer's own filter should be off unless asked for. Without it an early run of ours ran away at 16 modes when the evolution started late (section 3), so this needs runs of its own and goes to the Author.
 **A second run in the generalized harmonic formulation:** no, as in section 7.
+
+**r = 30 read, 1 January 2027, 20:28.** Finer pair: news 4.0·10⁻⁴ and strain 9.3·10⁻⁴, both inside; **but the growth of h₂₀ is 0.01145 in Roemer and 0.01192 in SpECTRE, 3.9 % apart, where 1 % is asked: missed.** It is not a matter of resolution: each program's own two runs agree in it to 0.2 % or better. Default pair: news 1.8·10⁻³, strain 1.3·10⁻³, growth 4.0 %: missed. So the filters hid a second, much smaller difference, in the slow part of the (2,0) strain, and the prediction (75 % inside) was wrong. r = 50 follows.
