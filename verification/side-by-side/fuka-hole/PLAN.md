@@ -515,3 +515,5 @@ From FORMULAS.md's list, each with one change, read with `place_same.py`:
 **What follows:** R11 or R12 "carries it": the same change on the fine grid, with BSSN and with Z4c, as in section 20. T4 "carries it" or "takes part": buffer points for Roemer are planned, written by somebody who has read neither FORMULAS.md nor the Toolkit; they change no present run unless asked for. None of the three: χ against φ is left (the Toolkit with W, FORMULAS.md's test 5), and how the parent's points are overwritten.
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
 **Prediction:** R11 carries or takes part 20 %; R12 25 %; T4 45 %.
+
+**R11 judged, 1 January 2027, 10:40:** Q = 5.96 with the same points (R4: 5.97): **does not**. Removing the trace of Ã at every stage changes nothing outside the hole. (`results/same_R11.txt`)
