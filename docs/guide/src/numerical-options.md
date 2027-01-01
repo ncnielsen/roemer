@@ -18,6 +18,23 @@ These keys of a run file change how the equations are solved, not what is solved
 
 All of them are part of the numerics: a checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change it.
 
+## What `roemer check` suggests
+
+After its description and its warnings `roemer check` prints suggestions: options that your run file does not set, each with a value that one of our measurements found better for a run like yours. Each
+tells what it improved and by how much, what it costs or made worse, and where the measurement can be read. `roemer run` prints none of this, and nothing changes unless you write the line into your file.
+
+A value is suggested only when your run is like the measured one: the same kind of object, the same formulation and gauge, and a spacing, a distance of the edge and a time that lie within the measured range or at most twice beyond it. These are the runs for which there is one:
+
+| For | The suggestion | What was measured |
+|---|---|---|
+| one black hole without spin, at rest at the middle of the grid, with an edge up to 24 masses away in a short run, or 24 to 96 masses away in a run to 300 to 800 masses | [`[boundary] fall_off = 3.0`](#the-outer-edge-of-an-open-box) | [the hole's mass](https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md) and [the lapse at its horizon](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) |
+| one star at rest on refined boxes, a polytrope with Γ = 2, with the edge 8.6 to 69 star masses away | the same | [the central density](https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md) |
+| the same star, also magnetised, with a finest spacing of 0.375 to 1 for a mass of 1.4 | [`[fluid] coupling = "fourth_order"`](neutron-star-collapse.md#coupling) | [the central density](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/0.16/RESULTS.md), also [with a magnetic field](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md) |
+| one spinning black hole at rest with 6.4 to 10 cells per mass, or up to 20 with a dissipation above 0.1 | [`[evolution] dissipation_weight = "sqrt_chi"`](#less-dissipation-inside-a-black-hole) | [how far the hole moves by itself](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md) |
+
+For every other run the command says that it has no suggestion. Its last line names the numerical options that the run could use and that we have not measured in a problem like it: about these we know nothing, neither good nor bad.
+An option that was measured in such a problem and brought no clear gain is not named. In Rust the same is given by `RunFile::suggestions()` and `RunFile::options_not_measured()`, and in Python by [`nr.check`](python.md).
+
 ## Constraint damping and the time step
 
 The damping terms decay at the rate 2κ₁α (κ₁(2+κ₂)α for κ₂ > 0), α being the lapse. The time

@@ -26,3 +26,38 @@ What a warning already says is not repeated as a suggestion.
 | A5 | a fresh reader, who gets only the output for five run files and the sources, finds no suggestion that its source does not support |
 
 The guide: one section in "Numerical options", and the page of `roemer check`. Changelog: one entry under 0.20.
+
+## What became of the candidates
+Written 1 January 2027 with the code, after reading the tables of the sources themselves. Code: `solver/src/run/advice.rs`; what is said of each run file of the repository: `solver/src/run/advice/repository.txt`.
+
+**In**
+
+| Option | For | Range | Source |
+|---|---|---|---|
+| `[boundary] fall_off = 3.0` | one hole without spin, at rest at the middle | edge 24 to 96 M, finest spacing 0.023 to 0.094 M, t_end 300 to 800 M (measured: 48 M, 0.047 M, 300 to 400 M) | `verification/outer-edge` |
+| the same | the same | edge 3 to 24 M, spacing 0.0625 to 0.25 M, t_end up to 4.4 times the edge (measured: 6 and 12 M, 0.125 M, 2.2 times) | `verification/outer-distance` |
+| the same | one star at rest, Γ = 2, refined boxes, no magnetic field | edge 8.6 to 68.6 star masses as measured, t_end up to 4.4 times the edge (measured: 2.2). The missed criterion S4 is told in the text | `verification/outer-distance`, `verification/outer-edge` |
+| `[fluid] coupling = "fourth_order"` | one star at rest, Γ = 2, refined boxes, `mc` or `wenoz`; with a magnetic field `wenoz` only | finest spacing 0.375 to 1 (0.5 to 1 with a field) for a mass of 1.4, as measured, because the gain shrinks on finer grids; t_end twice the measured 50 and 100 | `verification/star-balance/fourth-order-metric` |
+| `[evolution] dissipation_weight = "sqrt_chi"` | one spinning hole at rest | 6.4 to 10 cells per mass, up to 20 with a dissipation above 0.1; t_end 20 to 200 M | `verification/dissipation-weight` |
+
+Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other option of these. So has every run for which something is suggested.
+
+**Out**
+
+| Candidate | Why |
+|---|---|
+| κ₁ against the time step | `kappa1` is always given by the file, and the warning about the limit says the rest |
+| κ₃ = 0.5 with CCZ4 and a hole | the warning says it already, with the value |
+| the algebraic constraints | measured to help with random noise on flat space, in `roemer testbed`; no run file is of that kind, since none can start with noise. Last line for the others |
+| `ricci_gamma` | the other value was worse for the gauge wave and made no difference for a pair, a star and noise; the tests (a) and (b) have not run. Last line for one hole |
+| the shift-weighted dissipation | the constraints near the horizon were 2 to 18 % higher with it. Last line for everything but a hole without spin |
+| `join_order` | measured once, for a hole at rest: 0.89 and 0.95 of the error, and ruled out there as the main cause; too little to suggest. Last line for the others |
+| `divide_by_lapse` (not in the list, looked at for the last line) | tested for a hole and a star to do no harm, not to be better; the Gowdy test, where it helps, is no run file |
+| `fall_off` with a spin or for a pair | a pair's waves and energy were the same with it, and for a spinning hole no rule came out |
+| `fall_off` for a hole with its edge at 24 to 96 M and a shorter run | with the edge at 26 to 103 M and t up to 224 the horizon's mass changed by a few 10⁻⁴ with every condition: no gain to name |
+| how far away a star's edge should be | `spacing`, `points` and `levels` are the user's own choice, and the command tells already how much the edge changes the star |
+| `[device] ram_expansion` | its time has not been measured on a card for runs without a fluid, and whether a run fits depends on the card and not on the run file; the lines about the card's memory are the place for it |
+| `fit_start` in harmonic runs | the gauge constraint begins 1200 times smaller, but after 4 M it is no better (1.1·10⁻² against 1.4·10⁻²) and the irreducible mass is worse (1.22 against 1.08, where 1 is right). Generalized harmonic and scalar–Gauss–Bonnet files have no rule at all yet |
+| `radii` of waves | the comparison on record, head-on collisions with spheres from 40 to 60 M (1.009 of the published energy) and from 25 to 45 M (1.044), is between two choices of the user and not with the default, one sphere; nearly every file gives the key |
+
+**Seen on the way:** the lapse errors of `verification/outer-edge` are differences and not fractions (`changes` in `verification/stationary-trumpet/judge.py`). The guide calls 1.15·10⁻² and 5.4·10⁻⁵ "1.2 %" and "0.005 %"; of the lapse there, 0.376, they are 3.1 % and 0.014 %. The suggestion gives the numbers as they were measured.
