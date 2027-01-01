@@ -248,6 +248,11 @@ class Check:
     warnings:
         Problems that do not stop the check: more memory than the machine has (then the boxes are not laid out),
         a GPU file on a machine without a GPU.
+    suggestions:
+        Options that the file does not set, each with a value that was measured to be better for this kind of run, what it
+        improved and what it costs. Nothing in the run changes unless you write the line into the file.
+    not_measured:
+        The numerical options that this run could use and that were not measured in a problem like it.
     notes:
         Which defaults and repaired faults are newer than the file's ``defaults``, and which of its files are not here.
     layout_checked, data_checked:
@@ -265,6 +270,8 @@ class Check:
     observers: List[str] = field(default_factory=list)
     sections: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    suggestions: List[str] = field(default_factory=list)
+    not_measured: List[str] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     layout_checked: bool = False
     data_checked: bool = False

@@ -641,11 +641,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                         println!("{name}: format {}: generalized harmonic run file{without_data}", roemer_core::run::runfile::FORMAT);
                         rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
                         rf.ends_beside().iter().for_each(|e| println!("{name}: the run ends at t = {e}"));
+                        println!("{name}: no suggestions: there are none yet for this kind of run file");
                         continue;
                     }
                     Own::Sgb(rf) => {
                         println!("{name}: format {}: scalar–Gauss–Bonnet run file{without_data}", roemer_core::run::runfile::FORMAT);
                         rf.ends_beside().iter().for_each(|e| println!("{name}: the run ends at t = {e}"));
+                        println!("{name}: no suggestions: there are none yet for this kind of run file");
                         continue;
                     }
                 };
@@ -686,7 +688,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                         eprintln!("{}", bad.last().unwrap());
                     }
                     // (what the run's log will say before its first step)
-                    Ok(_) => roemer_core::run::runner::notes_before(rf).iter().for_each(|w| println!("{name}: {w}")),
+                    Ok(_) => {
+                        roemer_core::run::runner::notes_before(rf).iter().for_each(|w| println!("{name}: {w}"));
+                        roemer_core::run::runfile::suggestion_lines(rf).iter().for_each(|l| println!("{name}: {l}"));
+                    }
                 }
             }
             for (f, text, p) in &specs {
