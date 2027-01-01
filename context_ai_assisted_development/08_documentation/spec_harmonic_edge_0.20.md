@@ -154,3 +154,37 @@ First derivatives only, and no point gets a formula for the second derivative. F
 **What it costs.** Second order at the edge instead of fourth: about third order for the whole, which is the least that W1 allows. C_a = 0 reflects violations of the constraints, where section 4 lets them out: V1 may fail.
 
 **Criterion:** that of check E. Order S-1, S-0.
+
+## 12. S-1 in curved space, as the limited option uses it (1 January 2027)
+
+Section 11 is written for flat space. For a metric g_ab with lapse α, shift βⁱ and spatial metric γ_ij, and the face x^a = constant (a fixed here, side = +1 for the upper face, −1 for the lower):
+
+```text
+κ = √γ^aa,   nⁱ = side γ^ai/κ,   x = side β^a/(κ α),   d = t + n,   m = t − n
+∂_c ψ changes by  δ_c^a Δ = κ (n_c + x t_c) δ      if the derivative along x^a changes by Δ = side δ
+D changes by κ(1 − x) δ
+```
+
+With L_ab = (D + 1/r)(ψ − η)_ab less its value for the given solution, and δ_dm = d^a m^b δ_ab and so on, A along the face, the ten conditions give δ in turn:
+
+```text
+δ_ab d^b          = −L_ab d^b / (κ(1 − x))                                  δ_dd, δ_dm, δ_dA
+δ_AB, no trace    = −L_AB, no trace / (κ(1 − x))
+C_a d^a = 0:   τ    = [2 C_d/κ + (1 + x) δ_dd] / (1 − x)                     the trace along the face
+C_a m^a = 0:   δ_mm = [2 C_m/κ + (1 + x) τ] / (1 − x)
+C_A     = 0:   δ_mA = [2 C_A/κ + (1 + x) δ_dA] / (1 − x)
+```
+
+They follow from C_a changing by ½κ[(1 + x) d^cδ_ca − (1 − x) m^cδ_ca − (n_a + x t_a)(τ − δ_dm)]. C_a is the full constraint H_a + Γ_a. Everything is linear in δ, so one step is exact. In flat space these are the equations that `penalty.py` solves as ten by ten numbers.
+
+The face adds to ∂_t Q_ab, with the weight H₀ = (17/48) h of the last point,
+
+```text
+side (α² γ^aa − β^a β^a) Δ_ab / H₀ = (α² γ^aa − β^a β^a) δ_ab / H₀
+```
+
+the coefficient being that of ∂_a∂_a ψ in the equation. The derivative of ψ through the face that enters the conditions is S ψ; those along the face are D₁.
+
+**The term of `shift_term`** (the sixth difference times β²) is left out at the four points next to the edge: there β² is small, and the term would be of first order.
+
+**Limits.** The matrix is the source of all three: the shift at the edge, γ₀h ≤ 3.2, and the Courant factor. They are in `solver/src/spacetime/gh/edge.rs`.

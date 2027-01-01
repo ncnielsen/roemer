@@ -102,7 +102,7 @@ impl Default for GhDerivs {
 pub use crate::spacetime::real::ln;
 
 /// The numbers of [`GhParams`] as the equations use them, and which parts of the gauge source are there.
-struct Numbers<T> {
+pub(super) struct Numbers<T> {
     gamma0: T,
     mu_l: T,
     mu_s: T,
@@ -113,7 +113,7 @@ struct Numbers<T> {
 
 /// The damped-wave part of the gauge source.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Gauge {
+pub(super) enum Gauge {
     None,
     /// μ_S alone.
     Shift,
@@ -132,7 +132,7 @@ impl GhParams {
         }
     }
 
-    fn numbers(&self) -> Numbers<f64> {
+    pub(super) fn numbers(&self) -> Numbers<f64> {
         Numbers { gamma0: self.gamma0, mu_l: self.mu_l, mu_s: self.mu_s, exponent: self.exponent, velocity: self.velocity, gauge: self.gauge() }
     }
 }
@@ -290,17 +290,17 @@ fn gauge_source<T: Real>(u: &[T], d: &GhDerivs<T>, p: &Numbers<T>, s: &Split<T>,
 }
 
 /// Everything the right-hand side and the constraint monitors share.
-struct Point<T> {
+pub(super) struct Point<T> {
     s: Split<T>,
     dg: [[[T; 4]; 4]; 4],
     gam: [[[T; 4]; 4]; 4],
     /// Γ_c = g^ab Γ_cab.
-    trace: [T; 4],
-    hh: [T; 4],
+    pub(super) trace: [T; 4],
+    pub(super) hh: [T; 4],
     dh: [[T; 4]; 4],
 }
 
-fn point<T: Real>(u: &[T], d: &GhDerivs<T>, p: &Numbers<T>) -> Point<T> {
+pub(super) fn point<T: Real>(u: &[T], d: &GhDerivs<T>, p: &Numbers<T>) -> Point<T> {
     let n = T::c;
     let s = split(&u[G..G + 10]);
     let dg = dg4(u, d);

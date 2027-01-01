@@ -8,7 +8,7 @@
 
 use super::equations::GhParams;
 use super::excision::Excision;
-use super::grid::GhGrid;
+use super::grid::{GhBoundary, GhGrid};
 use super::runfile::{ExcisionSpec, GhData, GhRunFile, Shell};
 use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
@@ -81,7 +81,20 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
         }
         tree.set_excision(Some(Excision::sphere(ks.centre(0.0), e.radius)))?;
     }
+    if rf.boundary == GhBoundary::ConstraintPreserving && rf.data.black_hole().is_some() {
+        tree.levels[0][0].grid.hold_edge();
+    }
+    refuse_edge(&tree)?;
     Ok(tree)
+}
+
+/// An error if the shift at a constraint-preserving edge is above its limit.
+pub(super) fn refuse_edge(tree: &GhTree) -> Result<(), String> {
+    let g = &tree.levels[0][0].grid;
+    if g.boundary() != GhBoundary::ConstraintPreserving {
+        return Ok(());
+    }
+    super::edge::refuse_shift(g.edge_shift()).map_or(Ok(()), Err)
 }
 
 impl GhSystem {
@@ -245,7 +258,7 @@ impl System for GhSystem {
             None => self.tree.step(self.dt, &self.params, self.eps_ko),
         }
         self.tree.t = env.t + self.dt;
-        Ok(())
+        refuse_edge(&self.tree).map_err(StepFailure::raw)
     }
 }
 

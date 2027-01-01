@@ -157,3 +157,9 @@ Decided by the Author after the miss of part A, which stays. **The limit was fou
 - **If met, measured without a criterion:** b = 0.12, 0.25 and 0.5 with γ₀h = 3.2 and 0.8 on 13 points. The option's limit on the shift is half of the largest b that is stable (at most 10⁻³) with both, every smaller b being stable too, and at least 0.06.
 - Then parts B, C and D follow. The option refuses γ₀h above 3.2 besides. The tests of part C have γ₀h of at most 3.2: C1 and C2 with γ₀ = 1/M take 21 points instead of 17.
 - The edge of section 4, which missed N1, leaves the branch in any case.
+
+**1 January 2027, 23:10: part A2 is met** (RESULTS.md, section H). How part C is measured, written before its first number (`solver/tests/harmonic_edge.rs`):
+- **C1, C2:** the cube [−1, 1]³ with 21 points, γ₀ = 32 (1/M), flat space with a constant shift of 0.06. C1: noise of ±10⁻¹⁰; no crossing from the 11th to the 40th has a larger error of the metric than the 10th (or 10⁻¹⁴, the rounding). C2: the root mean square of C_a at t = 10 over that at the start; the same with γ₀ = 0.01 is reported.
+- **C3:** the quadrupole wave of check W, edge at ±4 and far edge at ±6, spacings 1/3, 1/6 and 1/12, γ₀ = 1, 6 ≤ t ≤ 9, r ≤ 2.5. Compared is the difference D_h between the two runs, which is what the near edge does. It has a limit that is not zero, since these conditions reflect a little of a wave that arrives slantwise. Order = log₂(|D_h − D_h/2| / |D_h/2 − D_h/4|), at least 1.8. |D| is reported.
+- **C4:** noise with the strong constant shift (0.3, 0.2, 0.1), γ₀ = 1, 11 points, where the matrix has the rate 0.02685: the rate over the last 40 of 240 half widths.
+- Besides: the rates of a random disturbance against the matrix times it, number by number; and one test for each refusal.

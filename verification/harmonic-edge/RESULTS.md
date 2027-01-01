@@ -2,7 +2,7 @@
 
 By the criteria of [PLAN.md](PLAN.md). Times in M.
 
-The code of the edge of section 4 of the specification, which missed N1 (section N below), is no longer in the source. It is in the history at commit 76dcc76e, with its tests and its run-file value; the run files `new_*.toml` and `run.sh tests` belong to it.
+The first code, the edge of section 4 of the specification, which missed N1 (section N below), is no longer in the source. It is in the history at commit 76dcc76e, with its tests and its run-file value; the run files `new_*.toml` and `run.sh tests` belong to it.
 
 ## R. Radial model, 1 January 2027: R1 and R2 missed with 1/r, met with 1/r + γ₀/2
 
@@ -182,3 +182,15 @@ With a constant shift the matrix is that of `penalty.py` to 10⁻¹³, and the s
 So with b = 0.06 all cases up to γ₀h = 6.4 are stable and all from 8 on are not. The hole's run files of this folder have a spacing of 1.6M or less at the edge, so γ₀h is at most 3.2 there. That would suggest a limit on γ₀h, but it was found after the criterion had been missed, so it does not turn the miss into a pass.
 
 **Not done, as the plan says:** the limit for b was not measured (one case had been reached: b = 0.12, γ₀ = 16, 11 points, −0.070), and no Rust was written into this branch. The edge of section 4 is therefore still in it. The held edge stays and the check stays failed.
+
+## H. Part A2, a limit on the damping, 1 January 2027: met
+
+The limit γ₀h ≤ 3.2 was found after the miss of section G and fixed before these nine cases, on grids that had not been used. Shift 0.06 outwards on all six faces; largest real part per half width, at most 0.001 allowed (`results/penalty_limit.txt`):
+
+| γ₀h at the edge | 13 points | 15 points | 19 points |
+|---|---|---|---|
+| 3.2 | −0.114 | −0.111 | −0.107 |
+| 1.6 | −0.114 | −0.111 | −0.108 |
+| 0.8 | −0.114 | −0.111 | −0.108 |
+
+The slowest mode is the same in all nine: smooth, without oscillation, and independent of the damping.

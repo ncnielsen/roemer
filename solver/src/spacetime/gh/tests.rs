@@ -681,6 +681,50 @@ fn the_default_boundary_follows_the_data() {
     assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\n[boundary]\nkind = \"open\"")).unwrap_err().contains("\"open\""));
 }
 
+/// The constraint-preserving edge is read for a hole at rest and for flat space. It is refused, each time by name: without damping, with damping
+/// that the spacing does not resolve, with long steps, on a card, for a hole that moves, leaves its coordinates or is hardly damped, and with a
+/// strong shift at the edge, at the start and during the run.
+#[test]
+fn the_constraint_preserving_edge_of_a_run_file() {
+    use super::grid::GhBoundary;
+    let text = |spacing: f64, courant: f64, gamma0: f64, rest: &str| {
+        format!(
+            "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = 41\nlevels = 3\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n{rest}\
+             [evolution]\nformulation = \"gh\"\nt_end = 1.0\ncourant = {courant}\n[evolution.damping]\ngamma0 = {gamma0}\n[[excision]]\nbody = 1\nradius = 1.5\n"
+        )
+    };
+    let good = text(1.0, 0.08, 1.0, "");
+    let rf = super::runfile::parse(&good).unwrap();
+    assert_eq!(rf.boundary, GhBoundary::ConstraintPreserving);
+    let mut tree = super::run::build(&rf).unwrap();
+    assert!(tree.levels[1..].iter().flatten().all(|n| n.grid.boundary() == GhBoundary::Fixed));
+    let shift = tree.levels[0][0].grid.edge_shift();
+    assert!((shift - 0.1 / 1.1f64.sqrt()).abs() < 1e-3, "{shift}");
+    assert!(super::run::refuse_edge(&tree).is_ok());
+
+    let refused = |text: String, name: &str| {
+        let e = super::runfile::parse(&text).expect_err(name);
+        assert!(e.contains("constraint_preserving") && e.contains(name), "{name}: {e}");
+    };
+    refused(text(1.0, 0.08, 0.0, ""), "gamma0 above 0");
+    refused(text(1.0, 0.05, 3.3, ""), "a gamma0 of at most 3.2, or a spacing of at most 0.969");
+    refused(text(1.0, 0.25, 1.0, ""), "courant of at most");
+    refused(text(1.0, 0.08, 0.4, ""), "gamma0 = 0.4");
+    refused(text(1.0, 0.08, 1.0, "velocity = [0.1, 0.0, 0.0]\n"), "at rest");
+    refused(text(1.0, 0.08, 1.0, "[gauge]\nsource = \"harmonic\"\n"), "[gauge]");
+    refused(good.clone() + "[device]\nkind = \"gpu\"\n", "processor");
+
+    // a strong shift: an edge too near the hole, and one that grows while the run goes on
+    let near = super::run::build(&super::runfile::parse(&text(0.2, 0.08, 1.0, "").replace("levels = 3", "levels = 1")).unwrap());
+    let e = near.map(|_| ()).expect_err("an edge at 4M");
+    assert!(e.contains("shift at the outer edge"), "{e}");
+    tree.levels[0][0].grid.raw_mut()[super::equations::G + 1] = 0.9;
+    assert!(super::run::refuse_edge(&tree).unwrap_err().contains("shift at the outer edge"));
+
+    let flat = "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\ncourant = 0.08\n[evolution.damping]\ngamma0 = 1.0\n";
+    assert_eq!(super::runfile::parse(flat).unwrap().boundary, GhBoundary::ConstraintPreserving);
+}
+
 /// Keys that would change nothing in a GH run are refused by name.
 #[test]
 fn keys_without_effect_are_refused_by_name() {

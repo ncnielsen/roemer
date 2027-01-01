@@ -1,6 +1,6 @@
 """S-1 with a shift that points outwards on all six faces and falls like 1/r, as at the edge of a hole (part A of the limited option in PLAN.md).
-python3 penalty_hole.py same | python3 penalty_hole.py POINTS GAMMA0 B
-same: with a constant shift the matrix must be that of penalty.py. B: the shift on the middle of a face; GAMMA0 and rates in 1/(half width); GAMMA0 as h3.2 means gamma0 h = 3.2."""
+python3 penalty_hole.py same | python3 penalty_hole.py vector FILE | python3 penalty_hole.py POINTS GAMMA0 B
+vector: numbers for a test of the Rust code. same: with a constant shift the matrix must be that of penalty.py. B: the shift on the middle of a face; GAMMA0 and rates in 1/(half width); GAMMA0 as h3.2 means gamma0 h = 3.2."""
 import sys, time
 from penalty import *
 import penalty
@@ -61,6 +61,8 @@ if __name__ == "__main__":
             A, B = build(9, g0, lambda X: np.tile(b, (len(X), 1)))[0], penalty.build(9, 1, g0, b)[0]; print('constant shift, gamma0 %g: largest difference from penalty.py %.0e of %.0e' % (g0, abs(A-B).max(), abs(B).max()))
         n = 9; A = build(n, 1., outwards(.5))[0]   # the symmetries of the cube are kept: what classes() spreads stays in its class
         print('left over outside the symmetry classes: %.0e' % max(abs(A@S - S@(R@A@S)).max() for _, S, R in classes(n))); sys.exit()
+    if sys.argv[1] == 'vector':   # (for the_rates_are_those_of_the_matrix in solver/tests/harmonic_edge.rs)
+        A = penalty.build(11, 1, 1., SHIFT)[0]; z = np.random.default_rng(7).uniform(-1, 1, A.shape[0]); np.concatenate([z, A@z]).tofile(sys.argv[2]); sys.exit()
     n, b = int(sys.argv[1]), float(sys.argv[3]); g0 = float(sys.argv[2][1:])*(n-1)/2 if sys.argv[2][0] == 'h' else float(sys.argv[2]); t0 = time.time(); A, X, h, worst = build(n, g0, outwards(b))
     fast = abs(sp.linalg.eigs(A, k=1, which='LM', tol=1e-2, return_eigenvectors=False))[0]; courant = min(.25, 2.4/fast/h); best = -9
     print('S-1, shift outwards', b, n, 'points, gamma0', g0, 'fastest decay %.1f / spacing, steps of %.3f spacings, condition number %.1f' % (fast*h, courant, worst), flush=True)
