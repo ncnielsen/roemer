@@ -2,6 +2,11 @@
 
 1 January 2027, before any code for it; the order of the steps, the saved states and part C were settled the same day, before any run. An option, off unless it is asked for; no run without it changes.
 
+**1 January 2027, 14:25: `join_buffer` is dropped**, before any run of the experiment below. A measurement made elsewhere showed that buffer points at the joins would not explain the difference between two results for which they were wanted. `join_uncopied` and `join_refill` stay, with part A for these two. What follows about buffer points is the plan as it was; steps 2 to 7, parts B and C and the criteria C2 to C4 fall away with them.
+A quick test of the unfinished code had by then run on the two waves of part A, each on its coarsest grid. The largest errors at the join with `join_buffer = 12` alone were 0.94 and 0.83 times today's for the scalar wave at t = 3 (`join_order` 4 and 6), and 0.94 and 0.98 times for the quadrupole wave at t = 1. That is no measurement by the criteria, which ask for the finest grid. The same test also ran the two other keys, on the same coarsest grids, before their measurement: `join_uncopied = 0` alone gave 1.64 and 1.60 times today's for the scalar wave at t = 3, and 0.76 and 0.98 times for the quadrupole wave at t = 1; `join_refill` alone (`join_order = 6`) changed neither in the first four digits.
+
+**Part A for the two keys** (written before its runs on finer grids): today's join with `join_order` 4 and 6; `join_uncopied = 0` alone; `join_refill` alone with `join_order = 6`; both together. Both waves, their grids and times as in part A below, and criterion C1 for each key and for both, whose limit stays our own. No key becomes the default from part A alone.
+
 **Why.** Roemer fills the edge of a refined box after every stage of a Runge–Kutta step, with the parent's values at that stage's time. The stages themselves would give slightly other values. With second derivatives in space this can cost an order ([Schnetter, Hawley and Hawke 2004](https://arxiv.org/abs/gr-qc/0310042), Sec. II C, App. A), and at fourth order it can leave growing modes ([Lehner, Liebling and Reula 2005](https://arxiv.org/abs/gr-qc/0510111)). Their cure: fill a wider edge once, and let the stages use it up.
 
 **The rival.** The parent's four stages also give its solution between its steps, and from it stage values for the three edge points we have ([McCorquodale and Colella 2011](https://doi.org/10.2140/camcos.2011.6.1), Sec. 3.1; [Mongwane 2015](https://arxiv.org/abs/1504.07609)). The boxes need not grow. If buffer points help, this is tried before several cards get any work.
@@ -65,13 +70,14 @@ These are counts, the same for processor and cards; times are to be measured.
 ## The first experiment
 
 **A. Waves with known solutions, processor.** The scalar wave of `solver/tests/scalar_wave_tree.rs` at refinements 2, 4 and 6, and the quadrupole wave of `join_order_wave.rs` in Z4c at spacings 0.4, 0.2 and 0.133.
+Both waves start with the parents' states one step before the start, so that no step has a straight line in time. The scalar wave is judged at t = 3, the quadrupole wave at t = 3 and 5, by the larger error; the scalar wave by u, the quadrupole wave by the metric, over the largest |h_ij| there. The code is `solver/tests/join_edges_waves.rs`.
 **B. One hole at rest, one card.** Mass 1, 8 boxes, 65 and 97 points, to 50M, twice: a puncture with a collapsed lapse, whose gauge wave crosses the joins; and the slice of `verification/stationary-trumpet`. The slice hardly changes in time, so it can show harm but hardly a gain.
-**C. Our long spinning-hole problem, one card**, after the two waves: today's join, each key alone, and all three together, with `join_order` 4 and 6, in BSSN, on nine nested boxes of 65 points, with saved states. It is run and judged by criteria that are kept in another file and were fixed before the runs.
+**C. Our long spinning-hole problem, one card**, after the two waves: today's join, each key alone, and all three together, with `join_order` 4 and 6, in BSSN, on nine nested boxes of 65 points, with saved states. It is judged by criteria that are kept in another file.
 **Runs of A and B:** today's join with `join_order` 4 and 6; `join_buffer = 12` alone; `join_uncopied = 0` alone; `join_refill` alone (order 6); all three; and, except for the scalar wave, a **control**: today's join with boxes of 20 points more, the same memory spent on larger boxes.
 
 ## Criteria
 
-"At the join": the box's outer six own points and the parent's six outside it. Each run is compared with today's of the same `join_order`. Half of today's error, in C1 and C2, is our own limit: no paper gives one for these problems.
+"At the join": the outer six points that a box computes itself without buffer points (3 to 8 from the face of the box as written) and the parent's six outside it. Each run is compared with today's of the same `join_order`. Half of today's error, in C1 and C2, is our own limit: no paper gives one for these problems.
 
 | | Criterion | If missed |
 |---|---|---|

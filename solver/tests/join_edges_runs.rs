@@ -118,3 +118,42 @@ fn what_is_refused() {
     let sgb = roemer_core::spacetime::sgb::runfile::parse(&put(equality::SGB)).map(|_| ()).unwrap_err().to_string();
     assert!(gh.contains("join_uncopied") && sgb.contains("join_uncopied"), "{gh}\n{sgb}");
 }
+
+/// Nine nested boxes of 65 points in BSSN, as of a long run about a spinning hole, have the room for every choice with both orders.
+#[test]
+fn nine_boxes_of_65_points_take_every_choice() {
+    for (order, refills) in [(4, false), (6, true)] {
+        let mut keys = vec!["join_uncopied = 0\n", "join_uncopied = 0\njoin_refill = true\n"];
+        if refills {
+            keys.push("join_refill = true\n");
+        }
+        for keys in keys {
+            let text = nested(65, "bssn", order, keys).replace("levels = 3", "levels = 9").replace("spacing = 0.4", "spacing = 4.0");
+            check_layout(&parse(&text).unwrap()).unwrap_or_else(|e| panic!("{order}, {keys}: {e}"));
+        }
+    }
+}
+
+/// The time of a coarse step with each choice over that without, on nested boxes in BSSN: `JOIN_COST` = the points per side (65).
+#[test]
+#[ignore = "a measurement"]
+fn measure_the_cost_of_a_step() {
+    let points: usize = std::env::var("JOIN_COST").map_or(65, |n| n.parse().unwrap());
+    for order in [4, 6] {
+        let mut today = None;
+        for keys in ["", "join_uncopied = 0\n", "join_uncopied = 0\njoin_refill = true\n"].into_iter().chain((order == 6).then_some("join_refill = true\n")) {
+            let rf = parse(&nested(points, "bssn", order, keys).replace("levels = 3", "levels = 5").replace("spacing = 0.4", "spacing = 1.6")).unwrap();
+            let mut tree = roemer_core::run::runner::build(&rf).unwrap();
+            let mut times: Vec<f64> = (0..3)
+                .map(|_| {
+                    let t = std::time::Instant::now();
+                    tree.step(0.4, &rf.gauge.params, rf.evolution.dissipation);
+                    t.elapsed().as_secs_f64()
+                })
+                .collect();
+            times.sort_by(f64::total_cmp);
+            let today = *today.get_or_insert(times[0]);
+            println!("{points} points, join_order {order}, {:?}: {:.2} s a step at best, {:.2} in the middle; {:.2} times today's", keys.trim(), times[0], times[1], times[0] / today);
+        }
+    }
+}
