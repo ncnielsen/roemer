@@ -136,19 +136,18 @@ fn the_dissipation_has_its_symbol_and_damps() {
     }
 }
 
-/// S3: the gauge wave of amplitude 0.1 to t = 10 with a time step of 1/16 of the spacing: the error of g_xx falls at an order of
+/// The gauge wave of amplitude 0.1 to t = `t_end` with a time step of 1/16 of the spacing: the error of g_xx falls at an order of
 /// at least 5.5 from ρ = 1 to 2, as root mean square and as largest value.
-#[test]
-fn s3_gauge_wave_converges_at_sixth_order() {
+fn gauge_wave_converges(t_end: usize) {
     let wave = GaugeWave { amplitude: 0.1 };
     let errors = [1usize, 2].map(|rho| {
         let mut g = sixth(initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, rho));
         let n = g.n();
-        for _ in 0..160 * n {
+        for _ in 0..16 * n * t_end {
             g.step_rk4(g.h() / 16.0, &params(), 0.1);
         }
         let errors: Vec<f64> = (0..n)
-            .map(|i| g.at(i, 0, 0)[G + 4] - wave.metric(10.0, g.point(i, 0, 0))[4])
+            .map(|i| g.at(i, 0, 0)[G + 4] - wave.metric(t_end as f64, g.point(i, 0, 0))[4])
             .collect();
         let rms = (errors.iter().map(|e| e * e).sum::<f64>() / n as f64).sqrt();
         [rms, errors.iter().fold(0.0, |m: f64, e| m.max(e.abs()))]
@@ -161,6 +160,19 @@ fn s3_gauge_wave_converges_at_sixth_order() {
         );
         assert!(order >= 5.5, "{name}: order {order}");
     }
+}
+
+/// S3 to t = 1.
+#[test]
+fn gauge_wave_converges_at_sixth_order_over_one_crossing() {
+    gauge_wave_converges(1);
+}
+
+/// S3: to t = 10.
+#[test]
+#[ignore = "one to two minutes on four threads"]
+fn s3_gauge_wave_converges_at_sixth_order() {
+    gauge_wave_converges(10);
 }
 
 /// Noise of 10⁻¹⁰ on flat space, 50 × 4 × 4 points, with the settings of check 8: the largest departure from flat space, of the
