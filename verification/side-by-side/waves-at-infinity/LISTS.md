@@ -170,3 +170,21 @@ If steps 1 and 2 confirm (a), the repair belongs to someone who has not read SpE
 
 **What follows.** "The filter": T2's settings are gone through one by one from there, and both programs are compared with one and the same filter. "Not the filter": T2 differs from T1 in the radial points and the step as well, and those are run next, one at a time. In no case does the failed row change: its criteria are those of the first plan.
 **Prediction:** the filter 30 %, part 30 %, not 25 %, a breakdown 15 %. **A second run in the generalized harmonic formulation:** no, both read one record.
+
+**Read, 1 January 2027, 18:34: the filter.** All four runs reached the end. Strain at r = 30, over the largest (2,2):
+
+| Pair | With each program's filter | Without |
+|---|---|---|
+| SpECTRE against its own finer run | 1.01 | 5.0·10⁻⁴ |
+| Roemer against SpECTRE's finer run | 1.15 (Roemer's finer) | 9.5·10⁻⁴ |
+| Roemer against SpECTRE as shipped | 0.35 | 1.3·10⁻³ |
+
+Both fractions are below 0.001, where 1/3 was asked. The filter's own effect, each program against itself: 1.0·10⁻² in Roemer, 0.35 and 1.14 in SpECTRE. So at this close sphere nearly the whole difference between the programs is made by the filters, and none by the radial points or the step. Roemer's filter is the milder one, and it still costs ten times what the two programs differ by without it.
+
+## 8. The whole first plan again without an angular filter. Written 1 January 2027, 18:45, before the runs
+**Runs,** with nothing filtered in the angles in either program: at r = 30 the one that is missing, Roemer with the finer settings (`ours-fine-n`: 28 modes, filter 28, 16 radial points, step 0.1); at r = 50 all four (`ours-n`, `ours-fine-n`, `T1n`, `T2n`). Program of 0.18.0; two cores.
+**Judged** by the first plan's criteria, unchanged: news and strain within 10⁻³, the growth of h₂₀ within 1 %, in the default and the finer pair, at both spheres; "open" where the difference is smaller than the two programs' own errors together.
+**It does not count as a pass,** whatever comes out: three of its numbers at r = 30 are known above, and the setting was found on this very record. At r = 30 the default pair is over the limit already (news 1.8·10⁻³), so there the best it can be is "open". It says whether a check on a **new** binary, without the filters, is worth its run on the card. That one would have unequal masses, spheres at 30 and 50, and these criteria.
+**Prediction:** finer pair at r = 30 inside 75 %; both pairs at r = 50 inside 70 %.
+**Also asked:** whether Roemer's own filter should be off unless asked for. Without it an early run of ours ran away at 16 modes when the evolution started late (section 3), so this needs runs of its own and goes to the Author.
+**A second run in the generalized harmonic formulation:** no, as in section 7.

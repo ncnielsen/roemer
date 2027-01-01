@@ -1,6 +1,6 @@
 #!/bin/bash
 # Both codes on one recorded sphere of ours. run.sh RUN.h5 SERIES RADIUS FOLDER RUN...
-#   ours: ours (every default), ours-fine, ours-n (no angular filter)       theirs: T1 (as shipped, our first hypersurface), T2 (finer), T3 (as shipped, its own first hypersurface), T1n, T2n (T1, T2 with no angular filter)
+#   ours: ours (every default), ours-fine, ours-n, ours-fine-n (no angular filter)       theirs: T1 (as shipped, our first hypersurface), T2 (finer), T3 (as shipped, its own first hypersurface), T1n, T2n (T1, T2 with no angular filter)
 # ROEMER = our program, OTHER = the other code's folder CceExecutables, PY = a python with h5py
 # Nothing is ever deleted: a run whose folder is there already without a ".done" is refused.
 set -u
@@ -15,6 +15,7 @@ for r in "$@"; do
     ours)      nice -n 19 timeout 6h "$ROEMER" cce "$run" --series "$series" --out ours.h5 > ours.log 2>&1; code=$?;;
     ours-fine) nice -n 19 timeout 12h "$ROEMER" cce "$run" --series "$series" --l-max 28 --radial 16 --dt 0.1 --out ours-fine.h5 > ours-fine.log 2>&1; code=$?;;
     ours-n)    nice -n 19 timeout 6h "$ROEMER" cce "$run" --series "$series" --l-filter 24 --out ours-n.h5 > ours-n.log 2>&1; code=$?;;
+    ours-fine-n) nice -n 19 timeout 12h "$ROEMER" cce "$run" --series "$series" --l-max 28 --l-filter 28 --radial 16 --dt 0.1 --out ours-fine-n.h5 > ours-fine-n.log 2>&1; code=$?;;
     T*)
       if [ ! -e "bondiR$R.h5" ]; then
         "$PY" -B "$here/convert.py" "$run" "$series" "metricR$R.h5" &&
