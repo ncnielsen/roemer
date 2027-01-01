@@ -175,6 +175,25 @@ For [fuka-hole/FORMULAS.md](fuka-hole/FORMULAS.md): gauge, dissipation, conforma
 
 **This helper therefore does not write for Roemer:** the gauge, the dissipation, the mesh (boxes, joins, steps in time, copying to the parent), the BSSN and Z4c equations, the algebraic constraints. No line was copied. FORMULAS.md describes the other program in words and formulas; a writer may read it only after a third party has checked it.
 
+## Reader: the helper who planned the one-step comparison, 1 January 2027
+
+Reader for the one-step comparison; writes none of Roemer's BSSN, Z4c, gauge, dissipation, join or mesh code, nor its outer boundary. For [fuka-hole/ONE_STEP.md](fuka-hole/ONE_STEP.md). Entered the same day from the session's record of its commands.
+
+### Einstein Toolkit ET_2026_05
+
+| Part | How much |
+|---|---|
+| `McLachlan/ML_BSSN`: `schedule.ccl`, `param.ccl`, `interface.ccl`; search lines of `src/Boundaries.cc` | **read** in parts |
+| `McLachlan/m/McLachlan_BSSN.m`: lines 860–885, 1137–1150, 1236–1256, 1397–1435 and search lines | **read** in parts |
+| `McLachlan/ML_BSSN_Helper`: `schedule.ccl` and `param.ccl` whole; `src/NewRad.c` (the outer condition's fields, values and speeds), `src/ExtrapolateGammas.c`, search lines of `src/SetGroupTags.c` | **read** |
+| `McLachlan/ML_ADMConstraints`: `schedule.ccl`, search lines of `interface.ccl` | **read** in part |
+| `Carpet`: `Evolve.cc`, lines 390–730; `Initialise.cc`, lines 194–345 and search lines; `SetupGH.cc`, 1713–1760; beginning of `Cycle.cc`; search lines of `Poison.cc`, `Recompose.cc`, `CarpetRegrid2/src` | **read** in parts |
+| `CarpetIOHDF5`: `param.ccl`, `schedule.ccl`; search lines and some 60 lines of `Input.cc`, `Output.cc`, `CarpetIOHDF5.cc` | **read** in parts |
+
+**Roemer 0.18.0:** the step, the joins, the copying, the BSSN equations, the outer condition, the saved states, the output of fields, the run loop.
+
+No line was copied.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
