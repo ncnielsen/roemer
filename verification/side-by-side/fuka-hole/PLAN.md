@@ -355,3 +355,28 @@ H_rms in 1.5 < r < 2.4, geometric means, 10⁻⁴:
 - In that shell it is strongest near the axis: 9.8 within 30° of it and 2.1 within 30° of the equator on the fine grid, 4.5 and 1.8 on the coarse one (t = 350–400).
 
 **Next:** section 11's differences between the programs are weighed against these two facts, and a run that separates them gets criteria first. No cause is named here.
+
+## 16. Does the growth come with our form of the equations? Rules written 1 January 2027, before these runs
+Section 15 says that the growth is ours. It leaves the differences of section 11 open. The largest one can be taken away inside Roemer: it can evolve BSSN, the Toolkit's equations, on the same grid, from the same data, with the same boxes, edge and dissipation.
+
+**The runs,** all on the coarse grid (0.024) to t = 399.36, program 0.18.0, one RTX 4090, about 55 minutes each, files in `runs/late/`:
+
+| Run | Differs from R6 by |
+|---|---|
+| R4 | BSSN for Z4c (so also no damping of the constraints) |
+| R6 | nothing: R1's settings with today's program |
+| R5 | Z4c with κ₁ = 0; only if R4 shows no rise |
+
+**Read** as in section 6: g = ln(mean of H_rms from 350 to 400 / mean from 200 to 250), 1.5 < r < 2.4.
+**R6 must repeat R1:** g within 0.02 of 0.69. Otherwise nothing is judged, and the first question is what changed between 0.16.1 and 0.18.0.
+
+| R4's g | Word | What follows |
+|---|---|---|
+| below 0.22 | **no rise** | the growth comes with Z4c in Roemer. R5 tells whether with its damping. Whether the equations or our program of them is at fault needs Z4c in another code, GR-Athena++, on both spacings (D121) |
+| at least 0.35, half of R1's | **stays** | it does not come with the form of the equations. What is left is what both our runs share: boxes and their joins, edge, gauge, dissipation |
+| else, or the run breaks | **not decided** | |
+
+A word at one spacing is provisional. It is used only to choose the next run, and the fine grid (0.016, about 3.7 hours) has to repeat it before anything is told as a result.
+**Reported beside it:** where and when H grows (`tools/place.py`), M_irr and J.
+**A second run in the generalized harmonic formulation?** Not yet: that system does not read these data, and it needs the inside of the hole cut out.
+**Prediction:** R4 shows no rise, 60 %; R6 repeats R1 to every digit, 90 %.
