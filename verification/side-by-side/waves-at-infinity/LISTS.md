@@ -190,3 +190,13 @@ Both fractions are below 0.001, where 1/3 was asked. The filter's own effect, ea
 **A second run in the generalized harmonic formulation:** no, as in section 7.
 
 **r = 30 read, 1 January 2027, 20:28.** Finer pair: news 4.0·10⁻⁴ and strain 9.3·10⁻⁴, both inside; **but the growth of h₂₀ is 0.01145 in Roemer and 0.01192 in SpECTRE, 3.9 % apart, where 1 % is asked: missed.** It is not a matter of resolution: each program's own two runs agree in it to 0.2 % or better. Default pair: news 1.8·10⁻³, strain 1.3·10⁻³, growth 4.0 %: missed. So the filters hid a second, much smaller difference, in the slow part of the (2,0) strain, and the prediction (75 % inside) was wrong. r = 50 follows.
+
+**r = 50 read, 1 January 2027, 22:46.** Default pair: news 1.1·10⁻⁴, strain 6.4·10⁻⁴, growth of h₂₀ 0.37 %; finer pair: 1.2·10⁻⁴, 6.2·10⁻⁴, 0.37 %. All inside, as predicted. In both codes the finer settings change the news by less than 5·10⁻⁵ and the growth by 0.00 %. So at r = 50 the two codes agree to 6·10⁻⁴ without the filters, and what differs is the slow (2,0) part there too: it is the largest of the differences, or next to the (4,0).
+**Judged as a whole:** r = 50 inside, r = 30 missed by the growth of h₂₀ in the finer pair. As said before the runs, it does not count as a pass. A new binary would meet the same difference at r = 30, so it is not run before the difference is understood.
+
+## 9. Where the slow part differs. Written 1 January 2027, 22:55, before it is looked at
+**Question:** the growth of h₂₀ differs by 3.9 % at r = 30 and 0.37 % at r = 50, and no resolution changes it. In each program, is the growth of h₂₀ the integral of its own news? The news is the strain's rate of change, so the two must be equal whatever the sphere.
+**Calculation,** from the files at hand, nothing run again: `tools/slow_part.py`, for all four runs at each sphere: h₂₀(u₂) − h₂₀(u₁) beside the integral of N₂₀ over the same interval, u₁ = 20 to the end; the same for h₄₀, and for (2,2) as the control; and the difference of h₂₀ between the two programs as it grows in time.
+**Read so:** the control within 10⁻³ of the largest strain in all runs, or the script is wrong. A program whose growth of h₂₀ and integral part by more than a third of the difference between the programs carries an error between news and strain. If both close, the difference is in the news itself, hence earlier: in the equations on the slices or in the start slice; the difference against time then tells a start (made in the first 50) from a source (grows with the waves).
+**Then,** by what it says, steps 2 and 3 of D177 for that part only.
+**Prediction:** both close (75 %); the difference grows early rather than with the waves (55 %).
