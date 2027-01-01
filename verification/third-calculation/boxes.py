@@ -32,6 +32,7 @@ class Options:
     unit_det: bool = False           # determinant set to 1 after a whole step
     edges_too: bool = False          # the two above also at filled edge points
     divide: bool = True              # inverse metric divided by determinant
+    lapse_trace: str = "contracted"  # or "reduced", see equations.py
     points: int = 4                  # points an axis of the interpolation
     leave_out: int = 0               # parent layers at a child's edge not copied
     fill_again: bool = False         # edges filled again after the copying
@@ -47,6 +48,7 @@ class Options:
     def check(self):
         assert self.variable in ("chi", "phi") and self.points in (4, 6)
         assert self.trace in ("never", "stage", "step")
+        assert self.lapse_trace in ("contracted", "reduced")
 
 
 def middle(F, r):
@@ -178,7 +180,8 @@ def rates(F, h, opt, r):
     """The rates at the points |i| <= r."""
     c = F.shape[-1] // 2
     return fast.evaluate("rates", F, c - r, c + r + 1, h, opt.variable,
-                         opt.divide, opt.eps, opt.eta, opt.use_numba)
+                         opt.divide, opt.eps, opt.eta, opt.use_numba,
+                         lapse_trace=opt.lapse_trace)
 
 
 def rk4(F, h, dt, own, opt, filler=None, valid=None):

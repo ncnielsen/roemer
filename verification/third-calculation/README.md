@@ -55,6 +55,7 @@ The exact solutions are a Kerr-Schild hole with spin 0.7 that moves at 0.3 of th
 | 10 | A state written to a file and read again gives the same numbers, and the files have the agreed form | equal in every bit |
 | 11 | The filling of the edges by itself: polynomials of the highest exact degree in space and time, and the filled values against one large box | ≤ 10⁻¹²; order ≥ 2.7 between two steps of the parent, ≥ 3.7 at its end |
 | 12 | Parent and child, with every filled value replaced by that of one large box at the same stage: the child equals the large box | ≤ 10⁻¹⁵ |
+| 13 | The two forms of the second derivatives of the lapse differ only by what the determinant gives: with the undivided inverse, contracted minus reduced is −6χ(det γ̃ − 1)γ̃ᵏˡ∂ₖφ∂ₗα in K and +2χ(det γ̃ − 1)γ̃ᵢⱼγ̃ᵏˡ∂ₖφ∂ₗα in Ãᵢⱼ; the loop and the numpy code agree | ≤ 10⁻¹⁵; ≤ 10⁻¹³ |
 
 ### What was changed after the first run
 
@@ -87,6 +88,7 @@ python3 run.py steps STATE/common.h5 --own 32 --way b --variable phi --edge shri
 | determinant set to 1 after every whole step | `--unit-det` |
 | both also at filled edge points | `--edges-too` |
 | inverse metric not divided by the determinant | `--inverse undivided` |
+| second derivatives of the lapse with γ̃ⁱʲγ̃ᵢⱼ = 3 put in by hand (`rates` and `steps`) | `--lapse-trace reduced` |
 | interpolation with 6 points an axis | `--points 6` |
 | parent layers at the edge of a child that are not copied | `--leave-out N` |
 | edges filled again after the copying | `--fill-again` |
@@ -120,6 +122,7 @@ The time interpolation is quadratic where the file has earlier values for the pa
 | 10 | passed |
 | 11 | passed: orders 3.0 and 3.3 between two steps of the parent, 3.9 and 5.0 at its end |
 | 12 | passed: equal in every bit, for both ways |
+| 13 | passed: as derived to 1·10⁻¹⁷; the loop and the numpy code equal in every bit. With the default, the translated code is the same file as before the option was added |
 
 One step of one box of 65 points a side took 4.1 seconds with edges filled after every stage and 5.7 seconds with twelve edge points, on one thread of a busy laptop with numba. Nine boxes make 511 steps in one step of the largest, which is 35 to 50 minutes. Without numba the time is about four times longer.
 

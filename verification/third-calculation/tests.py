@@ -405,6 +405,68 @@ def test9():
                            edge, v, points, *E, o, *deep, order(*deep)), o >= low)
 
 
+def test13():
+    """The two forms of the second derivatives of the lapse."""
+    lapse = "lapse_second_derivatives"
+    for v in ("chi", "phi"):
+        J = exact.solution("hole", 0.2, *test_points(), v)
+        X = exact.coordinates(0.2, *test_points())
+        for e in (0.0, 0.01):
+            if e:       # det g = 1 + e at every point, slopes changed as well
+                s = (1.0 + e * (1.0 + 0.3 * X[1].sin())) ** (1.0 / 3.0)
+                J = [s * j if n in bx.MET else j for n, j in enumerate(J)]
+            g = [[J[n].v for n in row] for row in eq.METRIC]
+            det = np.linalg.det(np.moveaxis(np.array(g), -1, 0))
+            for divide in (True, False):
+                a, b = (eq.rates(exact.given(J), v, divide, lapse_trace=w)
+                        for w in ("contracted", "reduced"))
+                gu = eq.inverse(g, divide)
+                c = J[0]
+                em4 = c.v if v == "chi" else np.exp(-4 * c.v)
+                dp = [x / (-4 * c.v) if v == "chi" else x for x in c.d[1:]]
+                cross = sum(gu[k][l] * dp[k] * J[17].d[l + 1]
+                            for k in range(3) for l in range(3))
+                # contracted minus reduced. g^ij g_ij = 3 q, with q = det g for
+                # the undivided inverse and 1 for the divided one. The trace
+                # gains 6 (q - 1) cross and enters K with a minus sign; the
+                # trace-free part gains 2 g_ij (1 - q) cross, also with a minus.
+                q = 1.0 if divide else det
+                want = {n: 0.0 for n in range(eq.NF)}
+                want[13] = -6.0 * em4 * (q - 1.0) * cross
+                for i, j in eq.PAIRS:
+                    want[eq.CURV[i][j]] = 2.0 * em4 * (q - 1.0) * g[i][j] * cross
+                bad = max(abs(a[t][n] - b[t][n] - (want[n] if t == lapse else 0)).max()
+                          for t in eq.TERMS for n in a[t])
+                size = [abs(a[lapse][n] - b[lapse][n]).max() for n in (13, 7)]
+                report(13, "%s, det g - 1 up to %.1e, inverse %s: difference of the "
+                       "forms %.1e in K, %.1e in Axx, as derived to %.1e" % (
+                           v, abs(det - 1).max(), "divided" if divide else
+                           "undivided", *size, bad), bad <= 1e-15
+                       and (max(size) <= 1e-15 or (e > 0 and not divide))
+                       and (min(size) > 1e-6 or divide or not e))
+    F = block("hole", 0.2, (2.0, 1.0, 0.5), 0.05, 6, "chi").copy()
+    F[1:7] *= 1.01
+    for v in ("chi", "phi"):
+        if v == "phi":
+            F[0] = -0.25 * np.log(F[0])
+        for divide in (True, False):
+            ev = lambda what="rates", **k: fast.evaluate(what, F, 3, 10, 0.05, v,
+                                                         divide, **k)
+            T = ev("terms", lapse_trace="reduced")
+            p = ev(use_numba=False, lapse_trace="reduced")
+            s = np.zeros_like(p)
+            for (t, n), x in zip(fast.term_list(v), T):
+                s[n] += x
+            d = abs(s - p).max()
+            if fast.numba:
+                d = max(d, abs(p - ev(use_numba=True, lapse_trace="reduced")).max())
+            report(13, "%s, inverse %s, reduced: numba, numpy and the sum of the "
+                   "terms agree to %.1e; the default is the contracted form" % (
+                       v, "divided" if divide else "undivided", d),
+                   d <= 1e-13 and same(ev(), ev(lapse_trace="contracted"))
+                   and not same(ev(), p))
+
+
 def test12():
     """Parent and child, but every filled value is replaced by that of one
     large box at the same stage: the child must then equal the large box."""
@@ -618,7 +680,7 @@ def timing():
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [str(n) for n in range(1, 13)] + ["timing"]
+    wanted = sys.argv[1:] or [str(n) for n in range(1, 14)] + ["timing"]
     for n in wanted:
         timing() if n == "timing" else globals()["test" + n]()
     bad = sum(not g for _, g in RESULTS)

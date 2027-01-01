@@ -214,7 +214,7 @@ def source_numpy(rec, results):
 _ready = {}
 
 
-def program(what, variable, divide, use_numba=None):
+def program(what, variable, divide, use_numba=None, lapse_trace="contracted"):
     """A function run(F, out, lo, hi, h, eps, eta). `what`: "rates" (the sums),
     "terms" (every term, see `term_list`), or "hamiltonian" with its two forms."""
     if use_numba is None:
@@ -222,7 +222,7 @@ def program(what, variable, divide, use_numba=None):
         use_numba = numba is not None and what == "rates"
     if use_numba and numba is None:
         raise RuntimeError("numba is not installed")
-    key = (what, variable, divide, use_numba)
+    key = (what, variable, divide, use_numba, lapse_trace)
     if key in _ready:
         return _ready[key]
     rec = Recorder()
@@ -230,7 +230,7 @@ def program(what, variable, divide, use_numba=None):
         results = [eq.hamiltonian(rec, variable, divide, c)
                    for c in ("evolved", "metric")]
     else:
-        T = eq.rates(rec, variable, divide, rec.eta)
+        T = eq.rates(rec, variable, divide, rec.eta, lapse_trace)
         results = (eq.summed(T) if what == "rates"
                    else [T[t][n] for t, n in term_list(variable)])
     text = (source_numba if use_numba else source_numpy)(rec, results)
@@ -260,12 +260,12 @@ def term_list(variable):
 
 
 def evaluate(what, F, lo, hi, h, variable, divide=True, eps=0.1, eta=1.0,
-             use_numba=None, out=None):
+             use_numba=None, out=None, lapse_trace="contracted"):
     """Values at the points lo <= index < hi along every axis."""
     count = {"rates": eq.NF, "hamiltonian": 2}.get(what) or len(term_list(variable))
     if out is None:
         out = np.empty((count,) + (hi - lo,) * 3)
     with np.errstate(all="ignore"):
-        program(what, variable, divide, use_numba)(
+        program(what, variable, divide, use_numba, lapse_trace)(
             F, out, lo, hi, float(h), float(eps), float(eta))
     return out

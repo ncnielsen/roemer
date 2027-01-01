@@ -85,6 +85,10 @@ def rates(a, opt):
     terms = fast.term_list(opt.variable)
     with h5py.File(a.state, "r") as fh, \
             Writer(os.path.join(a.out, "rates_%s.h5" % opt.variable)) as w:
+        w.attrs["way"] = ("variable %s; inverse metric divided by the "
+                          "determinant: %s; trace of the second derivatives of "
+                          "the lapse: %s" % (opt.variable, opt.divide,
+                                             opt.lapse_trace))
         w.attrs["time"] = fh.attrs.get("time", 0.0)
         for k in box_names(fh, a.boxes):
             g = fh["box%d" % k]
@@ -93,7 +97,8 @@ def rates(a, opt):
             r = c - fast.RADIUS
             start = time.time()
             V = fast.evaluate("terms", F, fast.RADIUS, 2 * c + 1 - fast.RADIUS,
-                              h, opt.variable, opt.divide, opt.eps, opt.eta)
+                              h, opt.variable, opt.divide, opt.eps, opt.eta,
+                              lapse_trace=opt.lapse_trace)
             total = [None] * eq.NF
             for (t, n), v in zip(terms, V):
                 group = w.require_group("%s/box%d" % (t, k))
@@ -265,10 +270,11 @@ def describe_way(o, nest):
               else "twelve edge points filled after every whole step")
     text = ("variable %s; %s; interpolation with %d points an axis; trace "
             "removed: %s; determinant set to 1 after a step: %s; inverse metric "
-            "divided by the determinant: %s; parent layers left out of the "
+            "divided by the determinant: %s; trace of the second "
+            "derivatives of the lapse: %s; parent layers left out of the "
             "copying: %d; edges filled again after the copying: %s; trace and "
             "determinant also at the edges: %s" % (
-                o.variable, joined, o.points, o.trace, o.unit_det, o.divide,
+                o.variable, joined, o.points, o.trace, o.unit_det, o.divide, o.lapse_trace,
                 o.leave_out, o.fill_again, o.edges_too))
     if nest.linear:
         text += "; in the first step linear in time for want of earlier values"
@@ -285,6 +291,10 @@ def main(argv=None):
     p.add_argument("--variable", choices=["chi", "phi"], default="chi")
     p.add_argument("--inverse", choices=["divided", "undivided"],
                    default="divided")
+    p.add_argument("--lapse-trace", choices=["contracted", "reduced"],
+                   default="contracted", help="rates and steps: the trace of "
+                   "D_i D_j alpha contracted number by number, or with "
+                   "g^ij g_ij = 3 put in by hand")
     p.add_argument("--eps", type=float, default=0.1)
     p.add_argument("--eta", type=float, default=1.0)
     g = p.add_argument_group("steps")
@@ -315,7 +325,8 @@ def main(argv=None):
     a.out = a.out or os.path.join(os.path.dirname(a.state), "c")
     opt = bx.Options(variable=a.variable, edge=a.edge, trace=a.trace,
                      unit_det=a.unit_det, edges_too=a.edges_too,
-                     divide=a.inverse == "divided", points=a.points,
+                     divide=a.inverse == "divided",
+                     lapse_trace=a.lapse_trace, points=a.points,
                      leave_out=a.leave_out, fill_again=a.fill_again, eps=a.eps,
                      eta=a.eta, use_numba=False if a.numpy else None)
     if a.do == "steps" and not (a.way and a.own):

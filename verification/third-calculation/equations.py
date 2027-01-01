@@ -146,8 +146,9 @@ def ricci(D, G, dGamma):
     return sym(metric_part), sym(gamma_part), sym(factor_part)
 
 
-def rates(D, variable="chi", divide=True, eta=1.0):
-    """All terms of all rates: a dictionary term -> {field number: value}."""
+def rates(D, variable="chi", divide=True, eta=1.0, lapse_trace="contracted"):
+    """All terms of all rates: a dictionary term -> {field number: value}.
+    `lapse_trace`: the form of the second derivatives of the lapse, see there."""
     T = {t: {} for t in TERMS}
     G = geometry(D, variable, divide)
     g, gu, Gu, Gm, em4, dp = (G[x] for x in ("g", "gu", "Gu", "Gm", "em4", "dp"))
@@ -196,6 +197,22 @@ def rates(D, variable="chi", divide=True, eta=1.0):
               - 2.0 * (dp[i] * dal[j] + dp[j] * dal[i])
               + 2.0 * g[i][j] * cross)
 
+    if lapse_trace == "contracted":
+        # The whole tensor, contracted number by number.
+        DDa_free = DDa
+    else:
+        # "reduced": g^ij g_ij = 3 is put in by hand, which is right when
+        # det g = 1. The trace is then that of B09 (4),
+        #   g^ij (d_i d_j alpha + 2 d_i phi d_j alpha) - G^k d_k alpha,
+        # with G^k from the metric, and the part of D_i D_j alpha that is
+        # proportional to g_ij is left out of the trace-free part, as in B09 (9).
+        DDa_free = sym(lambda i, j: D.d2(ALPHA, i, j)
+                       - total(Gu[k][i][j] * dal[k] for k in R3)
+                       - 2.0 * (dp[i] * dal[j] + dp[j] * dal[i]))
+        lap_a = (total(gu[i][j] * (D.d2(ALPHA, i, j) + 2.0 * dp[i] * dal[j])
+                       for i in R3 for j in R3)
+                 - total(Gm[k] * dal[k] for k in R3))
+
     # Trace-free curvature. BS 11.53 = B09 (9) = C06 (3).
     dGamma = [[D.d1(GAMMA[k], j) for k in R3] for j in R3]
     parts = dict(zip(("ricci_conformal_metric", "ricci_gamma",
@@ -204,7 +221,7 @@ def rates(D, variable="chi", divide=True, eta=1.0):
         tf = trace_free(S)
         for i, j in PAIRS:
             T[name][CURV[i][j]] = em4 * al * tf[i][j]
-    tf = trace_free(DDa)
+    tf = trace_free(DDa_free)
     for i, j in PAIRS:
         n = CURV[i][j]
         T["lapse_second_derivatives"][n] = -em4 * tf[i][j]
@@ -216,7 +233,8 @@ def rates(D, variable="chi", divide=True, eta=1.0):
 
     # Trace of the curvature. BS 11.52 = B09 (4): the Hamiltonian constraint
     # has already removed the Ricci scalar.
-    T["lapse_second_derivatives"][TRK] = -em4 * trace(DDa)
+    T["lapse_second_derivatives"][TRK] = -em4 * (
+        trace(DDa) if lapse_trace == "contracted" else lap_a)
     T["curvature_squared"][TRK] = al * (
         total(Au[i][j] * A[i][j] for i in R3 for j in R3) + K * K / 3.0)
 
