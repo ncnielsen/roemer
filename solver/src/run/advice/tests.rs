@@ -26,6 +26,8 @@ const EDGE: &str = "verification/outer-edge/README.md";
 const HOLE: &str = "verification/outer-edge/results/hole.txt";
 const FAR: &str = "verification/outer-distance/README.md";
 const FAR_PLAN: &str = "verification/outer-distance/PLAN.md";
+const STAR_NEW: &str = "verification/outer-edge/results/star_fourth_order.txt";
+const STAR_OLD: &str = "verification/outer-edge/results/star.txt";
 const BALANCE: &str = "verification/star-balance/fourth-order-metric/0.16/RESULTS.md";
 const BALANCE_18: &str = "verification/star-balance/fourth-order-metric/PLAN_0.18.md";
 const WEIGHT: &str = "verification/dissipation-weight/README.md";
@@ -40,6 +42,8 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("1.15e-2", EDGE, "| lapse where R = 2M", "R = 2M | ", 1.0),
             ("300", "verification/stationary-trumpet/judge.py", "    \"\"\"|mean over", "mean over ", 1.0),
             ("400", EDGE, "**H1**", "to t = ", 1.0),
+            ("26", FAR_PLAN, "**`long-hole`, the same time:**", "with the edge at ", 1.0),
+            ("51", FAR_PLAN, "**`long-hole`, the same time:**", "from 25.6 to ", 1.0),
         ],
     ),
     (
@@ -49,6 +53,7 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("0.0433", FAR, "| 12 | irreducible mass", "| 0.655 % | ", 1.0),
             ("0.551", FAR, "| 12 | irreducible mass", "mass | ", 1.0),
             ("2.2", FAR_PLAN, "- **Error** E", "0 ≤ t ≤ ", 1.0),
+            ("26", FAR_PLAN, "**`long-hole`, the same time:**", "with the edge at ", 1.0),
             ("8", FAR, "Mass 1 and 8 cells", "Mass 1 and ", 1.0),
         ],
     ),
@@ -65,21 +70,28 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("43", BALANCE, "- **8.** The momentum constraint", "and 9 to ", 1.0),
             ("1.11", BALANCE_18, "| C8 | 1.11 times with MC", "| C8 | ", 1.0),
             ("1.38", BALANCE_18, "| C10 | RTX 4090", "RTX 4090: **", 1.0),
+            ("1.25", BALANCE_18, "| C10 | Time per step on a real card", "at most **", 1.0),
         ],
     ),
     (
         "COUPLING_WENOZ",
         &[
-            ("+0.83", BALANCE, "| WENO-Z | −1.8·10⁻² |", "| −1.8·10⁻² | ", 100.0),
-            ("-1.8", BALANCE, "| WENO-Z | −1.8·10⁻² |", "| WENO-Z | ", 100.0),
-            ("0.375", BALANCE, "## The finer run, spacing 0.375", "spacing ", 1.0),
+            ("-1.8", STAR_NEW, "S2, 0.75: mean change", "rate ", 1.0),
+            ("-10.6", STAR_OLD, "S2, 0.75: mean change", "rate ", 1.0),
+            ("-0.66", STAR_NEW, "S2, 0.5: mean change", "rate ", 1.0),
+            ("-4.9", STAR_OLD, "S2, 0.5: mean change", "rate ", 1.0),
+            ("25", "verification/outer-edge/judge.py", "  S2  \"mean change", "over t = ", 1.0),
+            ("48", "verification/outer-edge/judge.py", "  S2  \"mean change", "= 25 to ", 1.0),
             ("+0.40", BALANCE, "| two levels, evolving (A2) | WENO-Z | 0.75", "| −9.2·10⁻² (1.04) | ", 100.0),
-            ("-8.9", BALANCE, "| two levels, evolving (A2) | WENO-Z | 0.75", "| 0.75 | ", 100.0),
+            ("+0.63", BALANCE, "| two levels, evolving (A2) | WENO-Z | 0.5", "| not run | ", 100.0),
+            ("+0.83", BALANCE, "| WENO-Z | −1.8·10⁻² |", "| −1.8·10⁻² | ", 100.0),
             ("0.75", BALANCE, "| two levels, evolving (A2) | WENO-Z | 0.75", "| WENO-Z | ", 1.0),
-            ("50", BALANCE, "Two levels, spacetime evolving, to t", "to t = ", 1.0),
-            ("16", BALANCE, "- **8.** The momentum constraint", "worse by 1 to ", 1.0),
-            ("1.07", BALANCE_18, "| C8 | 1.11 times with MC", "with MC, ", 1.0),
+            ("0.5", BALANCE, "| two levels, evolving (A2) | WENO-Z | 0.5", "| WENO-Z | ", 1.0),
+            ("0.375", BALANCE, "## The finer run, spacing 0.375", "spacing ", 1.0),
+            ("5.95e-4", STAR_NEW, "S5 near 0.75 rate", "H_rms ", 1.0),
+            ("4.51e-4", STAR_OLD, "S5 near 0.75 rate", "H_rms ", 1.0),
             ("1.38", BALANCE_18, "| C10 | RTX 4090", "RTX 4090: **", 1.0),
+            ("1.25", BALANCE_18, "| C10 | Time per step on a real card", "at most **", 1.0),
         ],
     ),
     (
@@ -92,6 +104,7 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("1.67e-4", BALANCE_18, "**On the RTX 4090, 29 December.**", "again larger, ", 1e-4),
             ("0.96e-4", BALANCE_18, "**On the RTX 4090, 29 December.**", "1.67 against ", 1e-4),
             ("1.38", BALANCE_18, "| C10 | RTX 4090", "RTX 4090: **", 1.0),
+            ("1.25", BALANCE_18, "| C10 | Time per step on a real card", "at most **", 1.0),
         ],
     ),
     (
@@ -264,9 +277,14 @@ fn the_edge_of_a_hole_at_rest() {
     assert_eq!(names(&hole(1.0, 0.0, 1.5, 65, 6, 400.0, "")), ["EDGE_LONG"]);
     assert_eq!(names(&hole(2.0, 0.0, 3.0, 65, 6, 800.0, "")), ["EDGE_LONG"]);
     assert_eq!(names(&hole(1.0, 0.0, 1.0, 25, 4, 26.0, "")), ["EDGE_NEAR"]);
-    // too short for an edge at 48, too long for one at 12, too far, and over before the edge is felt
-    for rf in [hole(1.0, 0.0, 1.5, 65, 6, 100.0, ""), hole(1.0, 0.0, 1.0, 25, 4, 60.0, ""), hole(1.0, 0.0, 6.0, 65, 8, 400.0, ""), hole(1.0, 0.0, 1.0, 25, 4, 6.0, "")] {
+    // too long for an edge at 12, between 12 and 26, and over before the edge is felt
+    for rf in [hole(1.0, 0.0, 1.0, 25, 4, 60.0, ""), hole(1.0, 0.0, 1.5, 25, 4, 30.0, ""), hole(1.0, 0.0, 1.0, 25, 4, 6.0, "")] {
         assert!(names(&rf).is_empty() && open(&rf, "fall_off"));
+    }
+    // edge at 25.6, 51.2 and 102.4, and at 48 in a short run: measured, with almost no gain
+    for (spacing, levels, t_end) in [(0.8, 4, 54.4), (1.6, 5, 112.0), (3.2, 6, 224.0), (1.5, 6, 100.0)] {
+        let rf = hole(1.0, 0.0, spacing, 65, levels, t_end, "");
+        assert!(names(&rf).is_empty() && !open(&rf, "fall_off"), "{spacing}");
     }
     // a spin: looked at, without a clear gain
     let spins = hole(1.0, 0.5, 1.5, 65, 6, 400.0, "");
@@ -318,19 +336,25 @@ fn a_hole_with_few_cells() {
 #[test]
 fn a_star_at_rest() {
     // edge at 24 and 21, finest spacing 1 and 0.75
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "", "")), ["COUPLING_MC"]);
+    let sommerfeld = "[boundary]\nkind = \"sommerfeld\"\n";
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "", sommerfeld)), ["COUPLING_MC"]);
+    // with "mc" and the default edge the option was not run
+    let mc = star(2, 2.0, 25, 1.28e-3, 52.0, "", "");
+    assert!(names(&mc).is_empty() && open(&mc, "coupling"));
+    // shorter than the times that were averaged
+    assert!(names(&star(2, 1.5, 29, 1.28e-3, 20.0, "reconstruction = \"wenoz\"", "")).is_empty());
     assert_eq!(names(&star(2, 1.5, 29, 1.28e-3, 50.0, "reconstruction = \"wenoz\"", "")), ["COUPLING_WENOZ"]);
     let field = "[fluid.magnetic]\nb_max = 3e-5\n";
     assert_eq!(names(&star(2, 1.0, 49, 1.28e-3, 100.0, "reconstruction = \"wenoz\"", field)), ["COUPLING_FIELD"]);
     // a finer grid than the measured ones, a longer run, MC with a magnetic field, another reconstruction
-    assert_eq!(names(&star(2, 0.5, 97, 1.28e-3, 50.0, "", "")), Vec::<&str>::new());
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 104.0, "", "")), Vec::<&str>::new());
+    assert_eq!(names(&star(2, 0.5, 97, 1.28e-3, 50.0, "", sommerfeld)), Vec::<&str>::new());
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 104.0, "", sommerfeld)), Vec::<&str>::new());
     let mc = star(2, 1.0, 49, 1.28e-3, 100.0, "", field);
     assert!(names(&mc).is_empty() && open(&mc, "coupling") && !open(&mc, "fall_off"));
     assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "reconstruction = \"ppm\"", "")), Vec::<&str>::new());
     // a star near the heaviest, and the key set
-    assert!(names(&star(2, 2.0, 25, 3.0e-3, 52.0, "", "")).is_empty());
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "coupling = \"fourth_order\"", "")), Vec::<&str>::new());
+    assert!(names(&star(2, 2.0, 25, 3.0e-3, 52.0, "", sommerfeld)).is_empty());
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "coupling = \"fourth_order\"", sommerfeld)), Vec::<&str>::new());
     // on one level the fluid lies on the points, where the option is refused
     let one = star(1, 1.0, 33, 1.28e-3, 50.0, "", "");
     assert!(names(&one).is_empty() && !open(&one, "coupling"));

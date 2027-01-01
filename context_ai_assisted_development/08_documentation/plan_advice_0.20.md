@@ -34,9 +34,9 @@ Written 1 January 2027 with the code, after reading the tables of the sources th
 
 | Option | For | Range | Source |
 |---|---|---|---|
-| `[boundary] fall_off = 3.0` | one hole without spin, at rest at the middle | edge 24 to 96 M, finest spacing 0.023 to 0.094 M, t_end 300 to 800 M (measured: 48 M, 0.047 M, 300 to 400 M) | `verification/outer-edge` |
-| the same | the same | edge 3 to 24 M, spacing 0.0625 to 0.25 M, t_end up to 4.4 times the edge (measured: 6 and 12 M, 0.125 M, 2.2 times) | `verification/outer-distance` |
-| `[fluid] coupling = "fourth_order"` | one star at rest, Γ = 2, refined boxes, `mc` or `wenoz`; with a magnetic field `wenoz` only | finest spacing 0.375 to 1 (0.5 to 1 with a field) for a mass of 1.4, as measured, because the gain shrinks on finer grids; t_end twice the measured 50 and 100 | `verification/star-balance/fourth-order-metric` |
+| `[boundary] fall_off = 3.0` | one hole without spin, at rest at the middle | edge 40 to 60 M, finest spacing 0.023 to 0.094 M, t_end 300 to 800 M (measured: 48 M, 0.047 M, 300 to 400 M) | `verification/outer-edge` |
+| the same | the same | edge 3 to 12 M, spacing 0.0625 to 0.25 M, t_end up to 4.4 times the edge (measured: 6 and 12 M, 0.125 M, 2.2 times) | `verification/outer-distance` |
+| `[fluid] coupling = "fourth_order"` | one star at rest, Γ = 2, refined boxes, `wenoz`, also with a magnetic field; `mc` only with the edge `"sommerfeld"`, the only one it was run with | finest spacing 0.375 to 1 (0.5 to 1 with a field) for a mass of 1.4, as measured, because the gain shrinks on finer grids; t_end from 25, where the averages begin, to twice the measured 50 and 100 | `verification/outer-edge` (`wenoz`, default edge), `verification/star-balance/fourth-order-metric` |
 | `[evolution] dissipation_weight = "sqrt_chi"` | one spinning hole at rest | 6.4 to 10 cells per mass, up to 20 with a dissipation above 0.1; t_end 20 to 200 M | `verification/dissipation-weight` |
 
 Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other option of these. So has every run for which something is suggested.
@@ -54,10 +54,13 @@ Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other opt
 | `divide_by_lapse` (not in the list, looked at for the last line) | tested for a hole and a star to do no harm, not to be better; the Gowdy test, where it helps, is no run file |
 | `fall_off` for a star at rest | with the edge at 24 it changed the central density by 0.071 % in place of 1.19 %, but it missed criterion S4, and `verification/outer-edge` calls it "not shown to be an improvement for stars". It was in the first version of the code and was taken out. Since it was measured, the last line does not name it for one star; it does for two |
 | `fall_off` with a spin or for a pair | a pair's waves and energy were the same with it, and for a spinning hole no rule came out |
-| `fall_off` for a hole with its edge at 24 to 96 M and a shorter run | with the edge at 26 to 103 M and t up to 224 the horizon's mass changed by a few 10⁻⁴ with every condition: no gain to name |
+| `fall_off` for a hole with its edge at 26 to 205 M and a run of at most 4.4 times that | with the edge at 26 to 103 M and t up to 224 the horizon's mass changed by a few 10⁻⁴ with every condition: no gain to name. The last line does not name it there. Between 12 and 26 M nothing was measured |
 | how far away a star's edge should be | `spacing`, `points` and `levels` are the user's own choice, and the command tells already how much the edge changes the star |
 | `[device] ram_expansion` | its time has not been measured on a card for runs without a fluid, and whether a run fits depends on the card and not on the run file; the lines about the card's memory are the place for it |
 | `fit_start` in harmonic runs | the gauge constraint begins 1200 times smaller, but after 4 M it is no better (1.1·10⁻² against 1.4·10⁻²) and the irreducible mass is worse (1.22 against 1.08, where 1 is right). Generalized harmonic and scalar–Gauss–Bonnet files have no rule at all yet |
 | `radii` of waves | the comparison on record, head-on collisions with spheres from 40 to 60 M (1.009 of the published energy) and from 25 to 45 M (1.044), is between two choices of the user and not with the default, one sphere; nearly every file gives the key |
 
 **Seen on the way:** the lapse errors of `verification/outer-edge` are differences and not fractions (`changes` in `verification/stationary-trumpet/judge.py`). The guide had called 1.15·10⁻², 3.84·10⁻⁴ and 5.4·10⁻⁵ "1.2 %", "0.04 %" and "0.005 %"; of the lapse there, 0.376, they are 3.1, 0.10 and 0.014 %, and the guide says so now.
+
+**A5, first reading, 1 January 2027: not met.** Every number stood in its record, but the star's numbers belonged to the edge `"sommerfeld"` and not to the default one, which the text did not say;
+and the rule for a hole reached edges of 26 M and more, where the horizon's mass gained almost nothing, while `fall_off` was called not measured there. Both are changed; a second reading has not been made.
