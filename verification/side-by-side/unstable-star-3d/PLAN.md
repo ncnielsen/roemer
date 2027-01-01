@@ -122,3 +122,5 @@ NRPy's own verdict is that the papers do not hold for interval 1 alone. Here bot
 **Stopping rules:** each run once, both in any case. A run that stops or has no four maxima by t = 900 is *not decided*. Roemer 0.18.0, on the graphics card of a rented computer that stands idle while its processor works for another comparison.
 
 **The start, 16:58 and 16:59.** On the first computer both runs ended at once with "no usable graphics card": its card could not be used by any program. No step was made. They were started again on another rented computer with an idle card (RTX 5080), with the same program version and the same files.
+
+**Roemer's `h025` read, 1 January 2027, 18:27,** only to see that it has four maxima. It has: intervals 0.804, 0.738, 0.725 ms, heights 0.346, 0.229, 0.196, 0.180. With Roemer's usual settings the heights were 0.309, 0.189, 0.164, 0.153, and in `o025` 0.439, 0.326, 0.269, 0.243. So the settings close about a third of the gap to the other code at this spacing, and not all of it. Nothing is judged before `h020`.
