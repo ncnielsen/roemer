@@ -199,3 +199,12 @@ No line was copied.
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
 
 Two texts written before this register describe other codes in words: the table of differences in [star-at-rest/PLAN.md](star-at-rest/PLAN.md), section 4, and [gauge-wave/PLAN.md](gauge-wave/PLAN.md). A writer may read them after a third party has checked them.
+
+## Briefs to writers, kept from 1 January 2027 on (D177)
+
+**Extra points at the joins, `feat/buffer-points-0.20`.** Writer: a helper who has read neither the Toolkit, nor FORMULAS.md, nor anything in this folder. The brief was written by the coordinating session, which has read FORMULAS.md and the Toolkit's printed list of routines. What it passed on, in full:
+- the published method: Schnetter, Hawley and Hawke 2004 (gr-qc/0310042), with McCorquodale and Colella 2011 and Mongwane 2015 as alternatives;
+- what Roemer does today: three points, filled after every stage by interpolation in time;
+- three things that should each have a switch: the extra points, filling the edge again after the copying, and how many layers of the parent are copied over. The first is the published method. That the other two are worth a switch comes from the comparison; no number, formula or order of operations of the other program was given with them. The writer chose the values and the design.
+
+**Third calculation, `verify/third-calculation-0.20`.** Writer: a helper who has read neither program. The brief lists the equations and orders both programs have in common and the two ways of treating a join, with the numbers of points from FORMULAS.md, since it has to imitate both. This calculation is a measuring tool and never enters Roemer, and its writer does not write Roemer's joins or equations afterwards.
