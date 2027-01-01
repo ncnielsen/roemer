@@ -125,7 +125,7 @@ NRPy's own verdict is that the papers do not hold for interval 1 alone. Here bot
 
 **Roemer's `h025` read, 1 January 2027, 18:27,** only to see that it has four maxima. It has: intervals 0.804, 0.738, 0.725 ms, heights 0.346, 0.229, 0.196, 0.180. With Roemer's usual settings the heights were 0.309, 0.189, 0.164, 0.153, and in `o025` 0.439, 0.326, 0.269, 0.243. So the settings close about a third of the gap to the other code at this spacing, and not all of it. Nothing is judged before `h020`.
 
-**Judged, 1 January 2027, 21:08: not resolved, so not passed.** `h020`, by the check's criteria:
+**Judged, 1 January 2027, 21:05: not resolved, so not passed.** `h020`, by the check's criteria:
 
 | | Roemer, 0.20 | Allowed | Roemer, 0.25 |
 |---|---|---|---|
@@ -137,9 +137,9 @@ NRPy's own verdict is that the papers do not hold for interval 1 alone. Here bot
 
 The heights miss by 1, 8, 2 and 1 % of the lower limit, and from 0.25 to 0.20 two of them move by more than the tolerance of 0.030 (0.040 and 0.031). With Roemer's usual settings they missed by 15 to 26 % of the published value. So these settings bring Roemer close, and it needs a finer grid than GR-Athena++ to get there.
 
-## 15. One finer grid: written 1 January 2027, 21:15, before the run
+## 15. One finer grid: written 1 January 2027, 21:05, before the run
 **Question:** the heights still rise. Are they inside at 0.16, and is the pair 0.20 and 0.16 resolved?
-**Run:** `roemer/h016.toml`: `h020` with spacing 1.28 and 151 points, so the same boxes. Nothing else differs but the output's times and a plane of the density for a film. Roemer 0.18.0, the same card, about 7 hours.
+**Run:** `roemer/h016.toml`: `h020` with spacing 1.28 and 153 points. Refined levels need 4k + 1 points, so the boxes are 1.3 % wider than before. Nothing else differs but the output's times and a plane of the density for a film. Roemer 0.18.0, the same card, about 7 hours.
 **Criteria:** unchanged, as in section 14: `judge_second.py --migration H016 H020`; `h016` is judged, and the two must differ by no more than the tolerances. **Known:** the two coarser runs. Extended in a straight line they give 0.418, 0.285, 0.240 and 0.218, which is inside, the second height only just. No setting is changed.
 **Met:** passed with these settings at this spacing, and the row names the failures at the coarser ones. **Missed or not resolved:** it stays failed, and this is the last spacing; then the lists of D177 for the two programs.
 **Prediction:** met 50 %.

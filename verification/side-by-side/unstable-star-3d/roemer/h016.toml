@@ -4,7 +4,7 @@ defaults = "0.17"
 system = "fluid"
 [grid]
 spacing = 1.28
-points = 151
+points = 153
 levels = 4
 [boundary]
 kind = "sommerfeld"
