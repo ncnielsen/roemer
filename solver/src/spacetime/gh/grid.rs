@@ -85,7 +85,8 @@ impl PointKernel for GhKernel<'_> {
 }
 use super::excision::{self, Excision, Geometry, Refill};
 use super::stencils::{
-    self, ACTIVE, D1_C, D1_SIXTH, D2_C, D2_SIXTH, EIGHTH_DIFFERENCE, FULL, Stencil,
+    self, ACTIVE, CENTRED, D1_C, D1_SIXTH, D2_C, D2_SIXTH, EIGHTH_DIFFERENCE, FULL,
+    SHIFT_TERM_SIXTH, Stencil,
 };
 use super::tree::{GhBox, GhBoxes};
 use crate::mesh::step::{Plan, execute};
@@ -243,43 +244,159 @@ impl GhGrid {
     /// **Next to an excised region it needs [`Self::set_copy_reach`]`(3)`**, simple excision and some dissipation: with a reach of 2
     /// the first evolved points lack the term and stay unstable (the 1D model of `examples/excision_1d.rs`).
     ///
-    /// Panics on a grid with [`Self::set_sixth_order`].
+    /// On a grid with [`Self::set_sixth_order`] it is the eighth difference ([`stencils::SHIFT_TERM_SIXTH`]) and vanishes like h⁶.
     pub fn set_shift_term(&mut self, on: bool) {
-        assert!(
-            !(on && self.sixth_order),
-            "{SIXTH_ORDER} have no form with the shift term"
-        );
         self.shift_term = on;
     }
     pub fn shift_term(&self) -> bool {
         self.shift_term
     }
 
-    /// Differences of sixth order in space (off by default), for a periodic box without excision and without the shift term.
+    /// Differences of sixth order in space (off by default), for one box, periodic or with a fixed outer band.
     ///
     /// First and second derivatives take 7 points along an axis, mixed ones 36. The dissipation then takes the eighth
     /// difference, −σ h⁷ (D₊D₋)⁴/256, which is of seventh order. Like the one of fourth-order grids it damps the shortest wave at the
     /// rate σ/h along each axis.
     ///
-    /// An error, which names the reason, on any other grid. A refined tree and a graphics card refuse a grid with the option.
+    /// The outer band is four points wide, one more than at fourth order. Next to an excised sphere every point that would read an
+    /// excised one takes the time derivatives of a point farther out (simple excision): see [`Self::copied_radius`].
+    ///
+    /// An error, which names the reason, for a radiative edge, one-sided differences at the sphere and a spinning hole. A refined tree
+    /// and a graphics card refuse a grid with the option.
     pub fn set_sixth_order(&mut self, on: bool) -> Result<(), String> {
-        if on && self.excision.is_some() {
-            return Err(format!(
-                "{SIXTH_ORDER} have no form next to an excised region"
-            ));
+        if on && self.boundary == GhBoundary::Radiative {
+            return Err(format!("{SIXTH_ORDER} have no radiative edge"));
         }
-        if on && self.boundary != GhBoundary::Periodic {
-            return Err(format!(
-                "{SIXTH_ORDER} need a periodic box; this grid has an outer edge ({:?})",
-                self.boundary
-            ));
+        if on && self.boundary != GhBoundary::Periodic && self.dims.iter().any(|n| *n <= 12) {
+            return Err(format!("{SIXTH_ORDER} need more than 12 points per axis"));
         }
-        if on && self.shift_term {
-            return Err(format!("{SIXTH_ORDER} have no form with the shift term"));
+        if on && !self.copy_rhs {
+            return Err(format!("{SIXTH_ORDER} have no one-sided differences"));
         }
-        self.sixth_order = on;
+        let before = std::mem::replace(&mut self.sixth_order, on);
+        if let Some(e) = self.excision.filter(|_| on != before) {
+            self.set_excision(Some(e))
+                .inspect_err(|_| self.sixth_order = before)?;
+        }
         Ok(())
     }
+
+    /// Points of the outer band of this grid, the reach of the dissipation.
+    pub fn band(&self) -> usize {
+        if self.sixth_order { BAND + 1 } else { BAND }
+    }
+
+    /// The largest distance from the excised sphere's centre of a point with copied time derivatives; 0 if there is none. It must
+    /// lie inside the horizon: outside, the copies can reach the rest of the grid.
+    pub fn copied_radius(&self) -> f64 {
+        let Some(e) = self.excision else { return 0.0 };
+        let [_, ny, nz] = self.dims;
+        self.copies
+            .iter()
+            .map(|c| {
+                let x = self.point(c.point / (ny * nz), (c.point / nz) % ny, c.point % nz);
+                (0..3)
+                    .map(|a| (x[a] - e.centre[a]).powi(2))
+                    .sum::<f64>()
+                    .sqrt()
+            })
+            .fold(0.0, f64::max)
+    }
+
+    /// An error if a point with copied time derivatives lies at `horizon` or beyond.
+    pub fn check_copied_radius(&self, horizon: f64) -> Result<(), String> {
+        let radius = self.copied_radius();
+        if radius < horizon {
+            return Ok(());
+        }
+        Err(format!(
+            "the points with copied time derivatives reach radius {radius:.3}, the horizon is at {horizon:.3}: take a smaller spacing or a smaller excised sphere"
+        ))
+    }
+
+    /// Marks the points that read no excised one ([`CENTRED`]) and gives the others a source: the first marked point along the outward
+    /// diagonal.
+    fn sixth_order_copies(&self, e: &Excision, codes: &mut [u32]) -> Result<Vec<RhsCopy>, String> {
+        let [_, ny, nz] = self.dims;
+        let band = self.band() as i64;
+        // what a point reads: 4 points along the axes, 3 by 3 in the planes
+        let mut axes = Vec::new();
+        let mut corners = Vec::new();
+        for a in 0..3 {
+            for k in (-4i64..=4).filter(|k| *k != 0) {
+                let mut o = [0; 3];
+                o[a] = k;
+                axes.push(o);
+            }
+            for (k, l) in (-3i64..=3).flat_map(|k| (-3i64..=3).map(move |l| (k, l))) {
+                if k != 0 && l != 0 {
+                    let mut o = [0; 3];
+                    (o[a], o[(a + 1) % 3]) = (k, l);
+                    corners.push(o);
+                }
+            }
+        }
+        let place = |p: usize| [p / (ny * nz), (p / nz) % ny, p % nz].map(|i| i as i64);
+        let inside =
+            |j: [i64; 3]| (0..3).all(|a| j[a] >= band && j[a] + band < self.dims[a] as i64);
+        let index = |j: [i64; 3]| self.index(j[0] as usize, j[1] as usize, j[2] as usize);
+        let moved = |j: [i64; 3], o: [i64; 3], k: i64| std::array::from_fn(|a| j[a] + k * o[a]);
+        let near = e.radius + 5.0 * self.h;
+        let missing = |j: [i64; 3], offsets: &[[i64; 3]]| -> [i64; 3] {
+            let mut outward = [0; 3];
+            for o in offsets {
+                if codes[index(moved(j, *o, 1))] & ACTIVE == 0 {
+                    (0..3).for_each(|a| outward[a] -= o[a].signum());
+                }
+            }
+            outward.map(i64::signum)
+        };
+        let (mut centred, mut left) = (vec![false; codes.len()], Vec::new());
+        for p in (0..codes.len()).filter(|p| codes[*p] & ACTIVE != 0) {
+            let j = place(p);
+            if !inside(j) {
+                continue;
+            }
+            let x = self.point(j[0] as usize, j[1] as usize, j[2] as usize);
+            let far = (0..3).map(|a| (x[a] - e.centre[a]).powi(2)).sum::<f64>() > near * near;
+            let reads_excised = |offsets: &[[i64; 3]]| {
+                offsets
+                    .iter()
+                    .any(|o| codes[index(moved(j, *o, 1))] & ACTIVE == 0)
+            };
+            if far || !(reads_excised(&axes) || reads_excised(&corners)) {
+                centred[p] = true;
+            } else {
+                left.push((p, j, x));
+            }
+        }
+        let mut copies = Vec::with_capacity(left.len());
+        for (p, j, x) in left {
+            // away from what is missing along the axes, or in the planes if nothing is along them
+            let along = Some(missing(j, &axes)).filter(|s| *s != [0; 3]);
+            let s = along.unwrap_or_else(|| missing(j, &corners));
+            let source = (1..=8)
+                .map(|k| moved(j, s, k))
+                .take_while(|q| inside(*q))
+                .map(index)
+                .find(|q| centred[*q])
+                .ok_or_else(|| {
+                    format!("excision: no point with its own time derivatives outward of {x:?}")
+                })?;
+            copies.push(RhsCopy {
+                point: p,
+                src: [source; 2],
+                w: [1.0, 0.0],
+            });
+        }
+        codes
+            .iter_mut()
+            .zip(centred)
+            .filter(|(_, c)| *c)
+            .for_each(|(code, _)| *code |= CENTRED);
+        Ok(copies)
+    }
+
     pub fn sixth_order(&self) -> bool {
         self.sixth_order
     }
@@ -302,6 +419,10 @@ impl GhGrid {
         self.boundary
     }
     pub fn set_boundary(&mut self, b: GhBoundary) {
+        assert!(
+            !(self.sixth_order && b == GhBoundary::Radiative),
+            "{SIXTH_ORDER} have no radiative edge"
+        );
         assert!(
             b != GhBoundary::Periodic && self.boundary != GhBoundary::Periodic,
             "a grid's periodicity is fixed"
@@ -381,9 +502,9 @@ impl GhGrid {
 
     /// Excise the sphere (or stop excising with None); refills the excised shell from the evolved points.
     pub fn set_excision(&mut self, ex: Option<Excision>) -> Result<(), String> {
-        if ex.is_some() && self.sixth_order {
+        if self.sixth_order && ex.is_some_and(|e| e.spin != 0.0) {
             return Err(format!(
-                "{SIXTH_ORDER} have no form next to an excised region"
+                "{SIXTH_ORDER} are not available for a spinning hole"
             ));
         }
         assert!(
@@ -399,7 +520,11 @@ impl GhGrid {
             }
             Some(e) => {
                 let geo = self.geometry();
-                let codes = excision::mask(&geo, &e, BAND)?;
+                let mut codes = excision::mask(&geo, &e, self.band())?;
+                let sixth = self
+                    .sixth_order
+                    .then(|| self.sixth_order_copies(&e, &mut codes))
+                    .transpose()?;
                 self.refills = excision::refills(&geo, &e, &codes);
                 // the deep excised points (never read) hold flat space, so that no singular value stays on the grid
                 let mut refilled = vec![false; self.npts()];
@@ -414,7 +539,9 @@ impl GhGrid {
                     }
                 }
                 self.copies.clear();
-                if self.copy_rhs {
+                if let Some(copies) = sixth {
+                    self.copies = copies;
+                } else if self.copy_rhs {
                     let [_, ny, nz] = self.dims;
                     let reach = self.copy_reach;
                     let full = |c: u32| {
@@ -478,6 +605,9 @@ impl GhGrid {
 
     /// Choose simple excision (copied time derivatives at the surface's points) or one-sided differences.
     pub fn set_copy_rhs(&mut self, on: bool) -> Result<(), String> {
+        if self.sixth_order && !on {
+            return Err(format!("{SIXTH_ORDER} have no one-sided differences"));
+        }
         self.copy_rhs = on;
         let e = self.excision;
         if e.is_some() {
@@ -512,6 +642,12 @@ impl GhGrid {
         let r = std::mem::take(&mut self.refills);
         excision::apply_refills(&mut self.data, self.nf, &r);
         self.refills = r;
+    }
+
+    /// Whether the equations give point p its time derivatives: an evolved point, on a sixth-order grid only if it reads no excised one.
+    fn has_rates(&self, p: usize) -> bool {
+        let wanted = if self.sixth_order { CENTRED } else { ACTIVE };
+        self.codes.as_ref().is_none_or(|c| c[p] & wanted != 0)
     }
 
     /// Whether point p is evolved (not excised).
@@ -659,7 +795,7 @@ impl GhGrid {
         }
     }
 
-    /// How far away the points at −k and k along each axis are, for k = 1 to `K`, on a periodic box.
+    /// How far away the points at −k and k along each axis are, for k = 1 to `K`.
     #[inline]
     fn pairs<const K: usize>(&self, idx: [usize; 3]) -> [[[isize; 2]; K]; 3] {
         let p = self.index(idx[0], idx[1], idx[2]) as isize;
@@ -749,27 +885,61 @@ impl GhGrid {
         d
     }
 
-    /// The dissipation of [`Self::set_sixth_order`], −σ h⁷ (D₊D₋)⁴/256 of the first fields, added to the rates `row` of a point.
-    fn add_eighth_differences(&self, idx: [usize; 3], row: &mut [f64], eps_ko: f64) {
-        let (nf, count) = (self.nf, row.len());
+    /// The shift term and the dissipation of [`Self::set_sixth_order`], −σ h⁷ (D₊D₋)⁴/256, added to the rates `row` of a point.
+    fn add_eighth_differences(
+        &self,
+        idx: [usize; 3],
+        row: &mut [f64],
+        second: usize,
+        dissipated: usize,
+        eps_ko: f64,
+    ) {
+        if self.shift_term {
+            let p = self.index(idx[0], idx[1], idx[2]);
+            let b = shift(&self.data[p * self.nf..p * self.nf + 10]);
+            let sum = self.eighth_differences(idx, second, b.map(|b| b * b));
+            let scale = SHIFT_TERM_SIXTH / (self.h * self.h);
+            row[second..]
+                .iter_mut()
+                .zip(&sum[..second])
+                .for_each(|(r, s)| *r -= scale * s);
+        }
+        if eps_ko != 0.0 {
+            let sum = self.eighth_differences(idx, dissipated, [1.0; 3]);
+            let scale = eps_ko / (256.0 * self.h);
+            row[..dissipated]
+                .iter_mut()
+                .zip(&sum)
+                .for_each(|(r, s)| *r -= scale * s);
+        }
+    }
+
+    /// The sum over the axes of `factor` times the eighth difference of the first `count` fields.
+    fn eighth_differences(
+        &self,
+        idx: [usize; 3],
+        count: usize,
+        factor: [f64; 3],
+    ) -> [f64; MAX_FIELDS] {
+        let nf = self.nf;
         let p = self.index(idx[0], idx[1], idx[2]);
         let here = &self.data[p * nf..][..count];
         let mut sum = [0.0; MAX_FIELDS];
-        for along in self.pairs::<4>(idx) {
+        for (along, factor) in self.pairs::<4>(idx).into_iter().zip(factor) {
             let [[m1, p1], [m2, p2], [m3, p3], [m4, p4]] = along
                 .map(|pair| pair.map(|o| &self.data[p.wrapping_add_signed(o) * nf..][..count]));
             let [w1, w2, w3, w4] = EIGHTH_DIFFERENCE;
             for (f, s) in sum[..count].iter_mut().enumerate() {
                 let u = here[f];
                 let twice = |m: f64, p: f64| (p - u) + (m - u);
-                *s += w1 * twice(m1[f], p1[f])
-                    + w2 * twice(m2[f], p2[f])
-                    + w3 * twice(m3[f], p3[f])
-                    + w4 * twice(m4[f], p4[f]);
+                *s += factor
+                    * (w1 * twice(m1[f], p1[f])
+                        + w2 * twice(m2[f], p2[f])
+                        + w3 * twice(m3[f], p3[f])
+                        + w4 * twice(m4[f], p4[f]));
             }
         }
-        let scale = eps_ko / (256.0 * self.h);
-        row.iter_mut().zip(&sum).for_each(|(r, s)| *r -= scale * s);
+        sum
     }
 
     /// How far away the points at −2, −1, 1, 2 along each axis are, if all differences at the point are centred ones.
@@ -804,7 +974,7 @@ impl GhGrid {
             return;
         }
         if self.sixth_order {
-            return self.add_eighth_differences(idx, &mut row[..dissipated], eps_ko);
+            return self.add_eighth_differences(idx, row, second, dissipated, eps_ko);
         }
         let nf = self.nf;
         let p = self.index(idx[0], idx[1], idx[2]);
@@ -853,7 +1023,7 @@ impl GhGrid {
     fn interior_axis(&self, a: usize) -> std::ops::Range<usize> {
         match self.boundary {
             GhBoundary::Periodic => 0..self.dims[a],
-            _ => BAND..self.dims[a] - BAND,
+            _ => self.band()..self.dims[a] - self.band(),
         }
     }
 
@@ -888,7 +1058,7 @@ impl GhGrid {
                 let evolved = ranges[1]
                     .clone()
                     .flat_map(|iy| ranges[2].clone().map(move |iz| [ix, iy, iz]))
-                    .filter(|&[_, iy, iz]| self.active(self.index(ix, iy, iz)));
+                    .filter(|&[_, iy, iz]| self.has_rates(self.index(ix, iy, iz)));
                 let place = |[_, iy, iz]: [usize; 3]| (iy * nz + iz) * nf..(iy * nz + iz + 1) * nf;
                 if let (Some(list), Some((work, given))) = (&listed, working) {
                     let points: Vec<[usize; 3]> = evolved.collect();
@@ -1050,7 +1220,7 @@ impl GhGrid {
                 for iy in ranges[1].clone() {
                     for iz in ranges[2].clone() {
                         let p = self.index(ix, iy, iz);
-                        if !self.active(p) {
+                        if !self.has_rates(p) {
                             continue;
                         }
                         let d = self.derivs(ix, iy, iz);

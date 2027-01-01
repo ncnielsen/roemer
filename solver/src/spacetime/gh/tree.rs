@@ -161,7 +161,7 @@ impl GhTree {
             for mut g in boxes {
                 if g.sixth_order() {
                     return Err(format!(
-                        "{SIXTH_ORDER} are for one periodic box, not for a refined tree"
+                        "{SIXTH_ORDER} are for one box, not for a refined tree"
                     ));
                 }
                 if g.boundary() == GhBoundary::Periodic || g.dims() != [g.n(); 3] {
