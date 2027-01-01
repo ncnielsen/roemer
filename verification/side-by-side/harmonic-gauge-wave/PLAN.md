@@ -104,3 +104,18 @@ If "all three" gives 0.75 to 1.33, the differences in space feed it.
 **What follows.** The paper's own cure is another way of writing the differences (flux-conservative), which would change every value of every generalized-harmonic run; a higher order of the differences is another. Either goes to the Author with its cost and is not begun here. A cause in one of the three settings is a matter for the guide and for new criteria.
 **A second run in another formulation (D166): no.** The false solution belongs to the harmonic equations; our runs of this wave with Z4c are in the [standard tests](../../README.md).
 **Time:** under a minute a run at ρ = 1 and about three at ρ = 2, on one core each. **Prediction:** the differences in space 75 %, the time step 15 %, several 10 %.
+
+## The answer, 1 January 2027, 06:18
+All ten runs reached t = 100 (tables in `results/parts`, program of `next/0.19`). "As check 8" gives check 8's digits at t = 100 on both grids, and the shape is a pure factor within 0.01 % in every run.
+
+| Run | a, ρ = 1 | a, ρ = 2 | Over "as check 8" |
+|---|---|---|---|
+| as check 8 | 1.375·10⁻⁶ | 8.606·10⁻⁸ | |
+| half the time step | 1.375·10⁻⁶ | 8.606·10⁻⁸ | 1.00, 1.00 |
+| no dissipation | 1.375·10⁻⁶ | 8.607·10⁻⁸ | 1.00, 1.00 |
+| no damping | 1.375·10⁻⁶ | 8.606·10⁻⁸ | 1.00, 1.00 |
+| all three | 1.375·10⁻⁶ | 8.607·10⁻⁸ | 1.00, 1.00 |
+
+**The differences in space feed the false solution.** The time step, the dissipation and the constraint damping do not. This is the outcome predicted at 75 %.
+**What it means for the row.** It stays failed: on the coarsest grid the strong wave grows more than the paper's. The error is of fourth order in the spacing, as the scheme's order says, so this is a limit of our form of the differences on a coarse grid and not a wrong equation: a wrong equation would not go away with the spacing.
+**What could be done** (for the Author; nothing is begun): write the differences in the paper's flux-conservative form, or use differences of sixth order for these equations. Both change every value of every generalized-harmonic run.
