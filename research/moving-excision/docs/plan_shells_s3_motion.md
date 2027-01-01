@@ -151,3 +151,11 @@ Added for it: **F2 and F5 get a run at speed 0 with W2**, M/12 and M/16, 100M, u
 - M/8 is too coarse for speed 0.5: the overlap, contracted by 1.155, is then thinner than the interpolation needs, and the program stops with a message. M/8 is not among the judged grids; trials at 0.5 use M/12.
 - The saved state is complete (test F1e); control c gives a released point the value it would have had if the shell stood where it was one step earlier.
 - The horizon on exact data (M/12): mass right to 2×10⁻⁵ or better and place to 10⁻⁶M, for both holes, also at 0.5. The finder adds no error that matters beside criteria 2 and 3 of F4.
+
+## Decision of the Author, 1 January 2027, 09:06, before any judged run
+
+1. **W2, the variable P = Q − βⁱ∂ᵢg, is used at every speed,** on the shell and in the box.
+2. **The box that follows the hole counts as "crossing the grid" in C1 if F6, the run in a long fixed box, agrees** by F6's criterion. Without F6, or if it misses, C1's wording is not met by these runs, whatever their errors.
+3. The runs may use a rented computer for at most about 31 dollars. The program uses its processor only.
+
+The runs start with the hole at rest, by note 1.
