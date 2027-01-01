@@ -193,3 +193,23 @@ By the plan's table of answers the next step is a plan of its own: where and whe
 **Not concluded:** which formula is at fault; anything about other speeds.
 **A second run in another formulation (D166): no.** These runs are in the generalized harmonic formulation already, and a cut-out hole exists only there in Roemer.
 **Time:** about 15 minutes of the RTX 4090, when it is free. No saved states are needed. **Prediction:** "from the cut-out" 75 %, "not decided" 20 %, "from elsewhere" 5 %.
+
+## 10. Judged, 1 January 2027, 06:37: "from the cut-out"
+All four runs reached their ends. Shell d repeats the earlier runs digit for digit, at rest and in motion, on both grids. `tools/where.py` says **from the cut-out**.
+
+Error of the metric in motion over the error at rest, fine grid (0.05M):
+
+| Shell | Departs at, coarse | Departs at, fine | Ratio at 0.2M | at 1M | at 2M | at 2.8M |
+|---|---|---|---|---|---|---|
+| a, 0.7M to 0.9M, next to the cut-out | 0.4M | 0.2M | 344 | 419 | 902 | 2040 |
+| b, 0.9M to 1.1M, the horizon | 0.4M | 0.2M | 5.7 | 48 | 116 | 283 |
+| c, 1.1M to 1.5M | 0.4M | 0.6M | 1.0 | 8.9 | 30 | 47 |
+| d, 1.5M to 2.4M | 1.6M | 2.8M | 1.0 | 1.1 | 2.2 | 3.1 |
+| e, 2.0M to 2.7M, edge of the finest cube | never | never | 1.0 | 1.0 | 1.0 | 1.0 |
+| f, 3.0M to 5.0M, next cube | never | never | 1.0 | 1.0 | 1.0 | 1.0 |
+
+- **It begins at the first output,** next to the cut-out, and moves outwards shell by shell. Near the edge of the finest cube and beyond, a moving hole is followed as well as one at rest.
+- In shell a the error is large from the start, 0.0074 at 0.2M, and it is ten times larger on the coarse grid at 0.4M.
+- From shell d outwards nothing is wrong with the equations, the gauge, the boxes or the outer edge in these runs.
+
+**What follows** (section 9): copying time derivatives at a moving cut-out is not repaired. The repair is grid shells that move with the hole, the route of the [research on moving cut-outs](../../../research/moving-excision/README.md), and this problem is its test, with the criteria of section 8 unchanged.
