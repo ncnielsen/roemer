@@ -3,13 +3,15 @@ use crate::run::registry::Registry;
 use crate::run::runfile::{is_gh, is_run_file, is_sgb, parse, parse_in};
 use std::path::{Path, PathBuf};
 
-const ALL: [(&str, &Suggestion); 6] = [
+const ALL: [(&str, &Measured); 8] = [
     ("EDGE_LONG", &EDGE_LONG),
     ("EDGE_NEAR", &EDGE_NEAR),
     ("COUPLING_MC", &COUPLING_MC),
     ("COUPLING_WENOZ", &COUPLING_WENOZ),
     ("COUPLING_FIELD", &COUPLING_FIELD),
     ("WEAK_INSIDE", &WEAK_INSIDE),
+    ("SMOOTH_STAR", &SMOOTH_STAR),
+    ("NOISE", &NOISE),
 ];
 
 /// The repository's folder; the published crate comes without it.
@@ -31,6 +33,7 @@ const STAR_OLD: &str = "verification/outer-edge/results/star.txt";
 const BALANCE: &str = "verification/star-balance/fourth-order-metric/0.16/RESULTS.md";
 const BALANCE_18: &str = "verification/star-balance/fourth-order-metric/PLAN_0.18.md";
 const MAGNETISED: &str = "verification/star-balance/fourth-order-metric/runs_0.18/magnetised_mean.toml";
+const CHECKS_15: &str = "verification/new-checks-0.15/README.md";
 const WEIGHT: &str = "verification/dissipation-weight/README.md";
 
 const QUOTES: &[(&str, &[Quote])] = &[
@@ -129,6 +132,19 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("3.6", WEIGHT, "| H_rms, 1.3 ≤ r ≤ 1.9", "3.326·10⁻⁵ | ", 1.0),
         ],
     ),
+    // (measured beside another code: that folder is not read here)
+    ("SMOOTH_STAR", &[]),
+    (
+        "NOISE",
+        &[
+            ("10.6", CHECKS_15, "| 1′ the same without", "23 December: ", 1.0),
+            ("11.9", CHECKS_15, "| 1′ the same without", "10.6 to ", 1.0),
+            ("500", CHECKS_15, "| 1 noise, constraints imposed", "E(1000)/E(", 1.0),
+            ("1000", CHECKS_15, "| 1 noise, constraints imposed", "E(", 1.0),
+            ("2.39", CHECKS_15, "| 1 noise, constraints imposed", "from 0.77 to ", 1.0),
+            ("3", CHECKS_15, "| 1 noise, constraints imposed", "2.39 (mark ", 1.0),
+        ],
+    ),
 ];
 
 /// The number at the beginning of `s`, as the files write them: 0.18, −9.4·10⁻², 1.15e-2.
@@ -162,6 +178,9 @@ fn every_number_stands_in_its_source() {
     let Some(root) = repository() else { return };
     assert_eq!(ALL.map(|a| a.0).to_vec(), QUOTES.iter().map(|q| q.0).collect::<Vec<_>>());
     for ((name, s), (_, quotes)) in ALL.iter().zip(QUOTES) {
+        if s.sources.iter().any(|f| f.contains("/side-by-side/")) {
+            continue;
+        }
         assert!(s.sources.iter().all(|f| root.join(f).is_file()), "{name}");
         for n in numbers(s.reason) {
             assert!(quotes.iter().any(|q| q.0 == n), "{name}: {n} has no source");
@@ -231,15 +250,19 @@ fn the_repositorys_run_files() {
         };
         let table: toml::Table = text.parse().unwrap();
         for s in rf.suggestions() {
-            let after = read(&with(&table, s.table, s.key, s.value)).unwrap_or_else(|e| panic!("{name}: {}: {e}", s.setting()));
-            assert!(after.suggestions().iter().all(|n| (n.table, n.key) != (s.table, s.key)), "{name}: {}", s.setting());
+            let mut changed = table.clone();
+            for o in &s.settings {
+                changed = with(&changed, o.table, o.key, &o.value).parse().unwrap();
+            }
+            let after = read(&toml::to_string(&changed).unwrap()).unwrap_or_else(|e| panic!("{name}: {}: {e}", s.setting()));
+            assert!(after.suggestions().iter().all(|n| n.settings[0].key != s.settings[0].key), "{name}: {}", s.setting());
         }
         for (r, f) in findings(&rf) {
             if f.is_none() {
                 read(&with(&table, r.table, r.key, r.trial)).unwrap_or_else(|e| panic!("{name}: [{}] {} = {}: {e}", r.table, r.key, r.trial));
             }
         }
-        let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| a.1 == s).unwrap().0)).collect();
+        let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| a.1.reason == s.reason).unwrap().0)).collect();
         all += &format!("{name}: {}; no advice on: {}\n", if said.is_empty() { "no suggestion".into() } else { said.join(", ") }, rf.options_without_advice().join(", "));
     }
     let stored = root.join("solver/src/run/advice/repository.txt");
@@ -269,7 +292,7 @@ fn star(levels: usize, spacing: f64, points: usize, rho_c: f64, t_end: f64, flui
 
 /// The suggestions of `rf` by the names of [`ALL`].
 fn names(rf: &RunFile) -> Vec<&'static str> {
-    rf.suggestions().iter().map(|s| ALL.iter().find(|a| a.1 == s).unwrap().0).collect()
+    rf.suggestions().iter().map(|s| ALL.iter().find(|a| a.1.reason == s.reason).unwrap().0).collect()
 }
 
 fn open(rf: &RunFile, key: &str) -> bool {
@@ -382,9 +405,94 @@ fn the_lines() {
     assert!(said[3].starts_with("  roemer check has no advice on [evolution] dissipation_weight, "), "{}", said[3]);
     assert_eq!(said.len(), 4);
     assert!(lines(&hole(1.0, 0.0, 1.0, 25, 4, 6.0, ""))[0].starts_with("no suggestions for this run"));
-    for (_, s) in ALL {
+    for s in ALL.map(|(_, m)| m.suggestion()) {
         assert!(!s.said().contains("t = ") && !s.said().contains('\n') && !s.reason.contains("  "), "{s}");
         // (short: the gain, its price, and the limit of the measurement)
         assert!(s.reason.ends_with('.') && s.reason.matches(". ").count() <= 2, "{s}");
     }
+}
+
+/// The reconstruction and the atmosphere, suggested as one.
+#[test]
+fn a_star_at_rest_for_a_long_time() {
+    let of = |spacing: f64, points: usize, rho_c: f64, t_end: f64, fluid: &str, more: &str| star(3, spacing, points, rho_c, t_end, fluid, more);
+    let usual = of(1.5, 33, 1.28e-3, 1000.0, "", "");
+    assert_eq!(names(&usual), ["SMOOTH_STAR"]);
+    let setting = usual.suggestions()[0].setting();
+    assert_eq!(setting, "[fluid] reconstruction = \"wenoz\" and [fluid.atmosphere] rho_atm = 1e-13 and [fluid.atmosphere] threshold = 1.0");
+    assert_eq!(lines(&usual)[1], format!("  {setting}, together"));
+    assert!(!open(&usual, "reconstruction"));
+    // another central density within the range takes another atmosphere
+    let denser = of(1.5, 41, 2.0e-3, 1000.0, "", "");
+    assert_eq!(names(&denser), ["SMOOTH_STAR"]);
+    assert_eq!(denser.suggestions()[0].settings[1].value, "1.6e-13");
+    for (why, rf) in [
+        ("a short run", of(1.5, 33, 1.28e-3, 300.0, "", "")),
+        ("longer than twice the measured time", of(1.5, 33, 1.28e-3, 2100.0, "", "")),
+        ("coarse", of(4.0, 33, 1.28e-3, 1000.0, "", "")),
+        ("fine", of(0.7, 129, 1.28e-3, 1000.0, "", "")),
+        ("a near edge", of(1.5, 29, 1.28e-3, 1000.0, "", "")),
+        ("near the heaviest star", of(1.5, 33, 3.0e-3, 1000.0, "", "")),
+        ("on one level", star(1, 0.5, 97, 1.28e-3, 1000.0, "", "")),
+        ("another coupling", of(1.5, 33, 1.28e-3, 1000.0, "coupling = \"fourth_order\"", "")),
+        ("another prolongation", of(1.5, 33, 1.28e-3, 1000.0, "prolongation = \"minmod\"", "")),
+        ("another Riemann solver", of(1.5, 33, 1.28e-3, 1000.0, "riemann = \"hllc\"", "")),
+        ("the limiter", of(1.5, 33, 1.28e-3, 1000.0, "positivity = true", "")),
+        ("its own reconstruction", of(1.5, 33, 1.28e-3, 1000.0, "reconstruction = \"mc\"", "")),
+        ("WENO-Z already, which has a warning", of(1.5, 33, 1.28e-3, 1000.0, "reconstruction = \"wenoz\"", "")),
+        ("its own threshold", of(1.5, 33, 1.28e-3, 1000.0, "", "threshold = 10.0\n")),
+        ("a profile", of(1.5, 33, 1.28e-3, 1000.0, "", "profile = { r0 = 20.0, power = 3 }\n")),
+        ("a magnetic field", of(1.5, 33, 1.28e-3, 1000.0, "", "[fluid.magnetic]\nb_max = 3e-5\n")),
+    ] {
+        assert!(!names(&rf).contains(&"SMOOTH_STAR"), "{why}");
+    }
+    let changes: [fn(&mut RunFile); 3] = [
+        |rf| rf.evolution.cowling = true,
+        |rf| rf.gauge.params.formulation = Formulation::Ccz4,
+        |rf| {
+            let InitialDataSpec::Tov { pressure_factor, .. } = &mut rf.initial_data else { unreachable!() };
+            *pressure_factor = 0.9;
+        },
+    ];
+    for change in changes {
+        let mut rf = usual.clone();
+        change(&mut rf);
+        assert!(names(&rf).is_empty());
+    }
+    // the thin atmosphere alone is completed by the reconstruction
+    let mut thin = of(1.5, 33, 1.28e-3, 1000.0, "", "threshold = 1.0\n");
+    let InitialDataSpec::Tov { rho_atm, .. } = &mut thin.initial_data else { unreachable!() };
+    *rho_atm = 1e-13;
+    assert_eq!(names(&thin), ["SMOOTH_STAR"]);
+}
+
+/// A long periodic run in harmonic slicing without damping, as the noise test is.
+#[test]
+fn a_long_run_without_damping() {
+    let of = |gauge: &str, evolution: &str, kappa1: &str, kind: &str| {
+        let text = format!(
+            "format = 4\ndefaults = \"0.17\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.02\npoints = 50\n[boundary]\nkind = {kind:?}\n[initial_data]\nkind = \"flat\"\n[gauge]\n{gauge}\n[evolution]\n{evolution}\n[evolution.damping]\nkappa1 = {kappa1}\n"
+        );
+        parse(&text).unwrap_or_else(|e| panic!("{e}\n{text}"))
+    };
+    let (gauge, evolution) = ("lapse = \"harmonic\"\nshift = \"frozen\"", "t_end = 1000.0\ndissipation = 0.0");
+    for formulation in ["", "\nformulation = \"ccz4\""] {
+        let rf = of(gauge, &format!("{evolution}{formulation}"), "0.0", "periodic");
+        assert_eq!(names(&rf), ["NOISE"]);
+        assert!(!open(&rf, "impose_algebraic_constraints"));
+    }
+    for rf in [
+        of(gauge, evolution, "0.02", "periodic"),
+        of(gauge, evolution, "0.0", "interior_rate"),
+        of(gauge, "t_end = 100.0\ndissipation = 0.0", "0.0", "periodic"),
+        of(gauge, "t_end = 1000.0\ndissipation = 0.1", "0.0", "periodic"),
+        of("lapse = \"harmonic\"\nshift = \"harmonic\"", evolution, "0.0", "periodic"),
+        of("lapse = \"1+log\"\nshift = \"frozen\"", evolution, "0.0", "periodic"),
+    ] {
+        assert!(names(&rf).is_empty() && open(&rf, "impose_algebraic_constraints"));
+    }
+    let set = of(gauge, &format!("{evolution}\nimpose_algebraic_constraints = false"), "0.0", "periodic");
+    assert!(names(&set).is_empty() && !open(&set, "impose_algebraic_constraints"));
+    // a spinning hole with damping
+    assert!(!names(&hole(1.0, 0.9, 1.5, 65, 6, 400.0, "")).contains(&"NOISE"));
 }

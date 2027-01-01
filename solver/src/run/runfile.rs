@@ -41,7 +41,7 @@ use crate::run::registry::{table as rows, Registry, Start};
 pub use crate::hydro::eos::spec::{EosSpec, TableSpec};
 #[doc(hidden)]
 pub use crate::run::advice::lines as suggestion_lines;
-pub use crate::run::advice::Suggestion;
+pub use crate::run::advice::{Setting, Suggestion};
 pub use crate::initial_data::{fuka::FukaSpec, lorene::LoreneSpec};
 use std::collections::BTreeMap;
 use std::path::Path;
