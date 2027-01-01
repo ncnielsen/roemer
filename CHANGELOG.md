@@ -31,6 +31,9 @@ All notable changes are recorded here. The format follows
 - **An observer measures in a `View`**: a value at a place, on a sphere, the largest on a level, and integrals over a level or over the whole grid with each place counted once. No value depends on the number of threads, cards or blocks.
 - `InitialData::inputs`: files that initial data read by themselves belong to the run, so a checkpoint goes on with the same content only.
 - `registry::vec3` and `ObserverArgs::number` read a key in a build function, as `number` does.
+- **An outer edge that holds the constraints at zero, for generalized harmonic runs: `[boundary] kind = "constraint_preserving"`.** It is a limited option for runs with constraint damping and a small shift at the edge, on the processor, and off unless a run file asks for it. Other runs keep their values to the last bit.
+  It refuses runs for which it is not stable: without damping, with `gamma0` × `spacing` above 3.2, with a shift at the edge above 0.06 of the speed of light, and with long steps. It has been tested on flat space only, not on a black hole yet.
+  The guide: [Generalized harmonic](docs/guide/src/generalized-harmonic.md), "An edge that holds the constraints at zero"; the [results](verification/harmonic-edge/RESULTS.md), with the forms of such an edge that failed.
 - **Three guards of what must go on working:** a small checkpoint of every kind of run, which each later version continues in a test; an extension outside the workspace, which must go on compiling and running; and a build with the oldest Rust that `Cargo.toml` names. The guide: [Running the tests](docs/guide/src/validation.md#what-users-depend-on).
 - The guide's chapter [Extending the software](docs/guide/src/extensions.md) is written anew, with a second whole program: a ring of waves, a field with mass, an observer and a star (`roemer/examples/waves.rs`).
 

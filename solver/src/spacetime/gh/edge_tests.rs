@@ -130,8 +130,8 @@ fn a_given_solution_is_met_at_the_start() {
         let mut g = GhGrid::new(n, 8.0 / (n - 1) as f64, GhBoundary::ConstraintPreserving, [20.0, 0.0, 0.0]);
         g.fill(|x| data::fields(&hole, 0.0, x));
         g.hold_edge();
-        // β^r/α = 2M/r (1 + 2M/r)^(−1/2) of a hole without spin, nearest at r = 16M; with this spin hardly different
-        assert!((g.edge_shift() - 0.125 / 1.125f64.sqrt()).abs() < 1e-3, "{}", g.edge_shift());
+        // (2M/r of a hole without spin, nearest at r = 16M; with this spin hardly different)
+        assert!((g.edge_shift() - 0.125).abs() < 1e-3, "{}", g.edge_shift());
         largest(&g.rhs(&p, 0.0))
     };
     let (coarse, fine) = (error(17), error(33));

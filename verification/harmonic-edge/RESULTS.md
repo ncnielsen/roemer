@@ -193,4 +193,31 @@ The limit γ₀h ≤ 3.2 was found after the miss of section G and fixed before 
 | 1.6 | −0.114 | −0.111 | −0.108 |
 | 0.8 | −0.114 | −0.111 | −0.108 |
 
-The slowest mode is the same in all nine: smooth, without oscillation, and independent of the damping.
+**The shift, measured on 13 points** (no criterion; `results/penalty_shift.txt`):
+
+| b | γ₀h = 3.2 | γ₀h = 0.8 | |
+|---|---|---|---|
+| 0.12 | −0.069 | −0.067 | stable |
+| 0.25 | **0.130** | **0.049** | not stable |
+| 0.5 | **2.10** | **0.513** | not stable |
+
+So **the limit of the option is a shift of 0.06 of the speed of light**, half of 0.12. At a distance r from a hole without spin in Kerr–Schild coordinates this ratio is 2M/r, so the edge has to be at 33.4M or farther: the edge at 32M of check H (0.0625) is refused.
+
+**The step:** the fastest decay times the spacing was 19.7, 22.1 and 26.4 for γ₀h = 0.8, 1.6 and 3.2 at b = 0.06, the same on all three grids. The option asks for a Courant factor of at most 2.5/(18.5 + 2.8 γ₀h), which keeps the decay per step below 2.5, where RK4 is stable up to 2.78: 0.108 for γ₀h = 1.6.
+
+The slowest mode of the nine cases does not oscillate, and its rate hardly depends on the grid or on the damping.
+
+## I. The option in Roemer, 2 January 2027: part C
+
+`solver/tests/harmonic_edge.rs`; output in `results/option.txt`. Criteria in [PLAN.md](PLAN.md), part C. Flat space only, no black hole.
+
+| Check | Criterion | Found | |
+|---|---|---|---|
+| C1 noise, γ₀ = 1/M, shift 0.06, 21 points | no growth from 10 to 40 crossings | not run yet | open |
+| C2 a violation of the constraints inside, γ₀ = 1/M, 21 points | at most 5 % left after 10 half widths | 2.3 % | met |
+| C3 a wave through the edge | order at least 1.8 | not run yet | open |
+| C4 the growing case of the matrix (shift 0.37, γ₀ = 1, 11 points) | rate within 10 % of 0.02685 | 0.026855 | met |
+
+- **C2: it is the damping that removes the violation.** With γ₀ = 0.01 per half width 48 % is left at the same time.
+- **The Rust code is the matrix.** For a random disturbance of ψ and Q at every point the rates agree, number by number, within 8·10⁻⁸ where the largest is 8·10².
+- Every refusal has its case in `the_constraint_preserving_edge_of_a_run_file` (`solver/src/spacetime/gh/tests.rs`).

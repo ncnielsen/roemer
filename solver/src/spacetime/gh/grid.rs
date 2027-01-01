@@ -631,9 +631,23 @@ impl GhGrid {
             && (0..3).any(|a| idx[a] < rows || idx[a] + rows >= self.dims[a])
     }
 
+    /// Adds `scale` Σ w u along axis a with the stencil `s` at point `p` to `out`, for the leading fields that `out` has.
+    #[inline]
+    fn add_stencil(&self, s: &Stencil, p: usize, a: usize, scale: f64, out: &mut [f64]) {
+        let stride = [self.dims[1] * self.dims[2], self.dims[2], 1][a] as isize;
+        for k in 0..s.len {
+            let w = scale * s.w[k];
+            let from = p.wrapping_add_signed(s.off[k] as isize * stride) * self.nf;
+            out.iter_mut()
+                .zip(&self.data[from..])
+                .for_each(|(v, u)| *v += w * u);
+        }
+    }
+
     /// [`Self::point_derivs`] next to a constraint-preserving edge. (No excised point is near: [`Self::set_excision`].)
     fn point_derivs_at_edge(&self, idx: [usize; 3], second: usize) -> PointDerivs {
         let (i12h, i12h2) = (1.0 / (12.0 * self.h), 1.0 / (12.0 * self.h * self.h));
+        let p = self.index(idx[0], idx[1], idx[2]);
         let mut d = PointDerivs {
             d1: [[0.0; MAX_FIELDS]; 3],
             d2: [[0.0; MAX_SECOND]; 6],
@@ -641,23 +655,21 @@ impl GhGrid {
         let along: [(Stencil, Stencil); 3] =
             std::array::from_fn(|a| stencils::at_edge(idx[a], self.dims[a]));
         for a in 0..3 {
-            for c in 0..self.nf {
-                d.d1[a][c] = self.apply(&along[a].0, idx, a, c) * i12h;
-            }
-            for c in 0..second {
-                d.d2[super::equations::SYM3[a][a]][c] = self.apply(&along[a].1, idx, a, c) * i12h2;
-            }
+            self.add_stencil(&along[a].0, p, a, i12h, &mut d.d1[a][..self.nf]);
+            let own = &mut d.d2[super::equations::SYM3[a][a]][..second];
+            self.add_stencil(&along[a].1, p, a, i12h2, own);
+        }
+        if second == 0 {
+            return d;
         }
         for (a, b) in [(0usize, 1usize), (0, 2), (1, 2)] {
             let (along_a, along_b) = (&along[a].0, &along[b].0);
-            for c in 0..second {
-                let mut v = 0.0;
-                for k in 0..along_a.len {
-                    let mut q = idx;
-                    q[a] = (q[a] as i32 + along_a.off[k]) as usize;
-                    v += along_a.w[k] * (self.apply(along_b, q, b, c) * i12h);
-                }
-                d.d2[super::equations::SYM3[a][b]][c] = v * i12h;
+            let out = &mut d.d2[super::equations::SYM3[a][b]][..second];
+            for k in 0..along_a.len {
+                let mut q = idx;
+                q[a] = (q[a] as i32 + along_a.off[k]) as usize;
+                let q = self.index(q[0], q[1], q[2]);
+                self.add_stencil(along_b, q, b, along_a.w[k] * i12h * i12h, out);
             }
         }
         d
@@ -962,11 +974,11 @@ impl GhGrid {
 
     fn face_point(&self, p: usize, face: Face) -> FacePoint<'_> {
         let idx = self.place(p);
-        let mut d = self.derivs(idx[0], idx[1], idx[2]);
+        // (the conditions need first derivatives only)
+        let mut d = GhKernel::derivs(&self.point_derivs_at_edge(idx, 0));
         let through = stencils::through_edge(face.upper);
-        for c in 0..10 {
-            d.dg[face.axis][c] = self.apply(&through, idx, face.axis, G + c) / (12.0 * self.h);
-        }
+        d.dg[face.axis] = [0.0; 10];
+        self.add_stencil(&through, p, face.axis, 1.0 / (12.0 * self.h), &mut d.dg[face.axis]);
         let from_centre =
             (0..3).map(|a| (idx[a] as f64 - 0.5 * (self.dims[a] as f64 - 1.0)) * self.h);
         FacePoint {

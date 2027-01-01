@@ -689,17 +689,18 @@ fn the_constraint_preserving_edge_of_a_run_file() {
     use super::grid::GhBoundary;
     let text = |spacing: f64, courant: f64, gamma0: f64, rest: &str| {
         format!(
-            "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = 41\nlevels = 3\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n{rest}\
+            "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = 41\nlevels = 4\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nposition = [0.0, 0.0, 0.0]\n{rest}\
              [evolution]\nformulation = \"gh\"\nt_end = 1.0\ncourant = {courant}\n[evolution.damping]\ngamma0 = {gamma0}\n[[excision]]\nbody = 1\nradius = 1.5\n"
         )
     };
-    let good = text(1.0, 0.08, 1.0, "");
+    let good = text(1.7, 0.08, 1.0, "");
     let rf = super::runfile::parse(&good).unwrap();
     assert_eq!(rf.boundary, GhBoundary::ConstraintPreserving);
     let mut tree = super::run::build(&rf).unwrap();
     assert!(tree.levels[1..].iter().flatten().all(|n| n.grid.boundary() == GhBoundary::Fixed));
     let shift = tree.levels[0][0].grid.edge_shift();
-    assert!((shift - 0.1 / 1.1f64.sqrt()).abs() < 1e-3, "{shift}");
+    // (2M/r of a hole without spin, nearest in the middle of a face, at 34M)
+    assert!((shift - 1.0 / 17.0).abs() < 1e-12, "{shift}");
     assert!(super::run::refuse_edge(&tree).is_ok());
 
     let refused = |text: String, name: &str| {
@@ -707,7 +708,7 @@ fn the_constraint_preserving_edge_of_a_run_file() {
         assert!(e.contains("constraint_preserving") && e.contains(name), "{name}: {e}");
     };
     refused(text(1.0, 0.08, 0.0, ""), "gamma0 above 0");
-    refused(text(1.0, 0.05, 3.3, ""), "a gamma0 of at most 3.2, or a spacing of at most 0.969");
+    refused(text(1.0, 0.05, 3.3, ""), "a gamma0 of at most 3.200, or a spacing of at most 0.969");
     refused(text(1.0, 0.25, 1.0, ""), "courant of at most");
     refused(text(1.0, 0.08, 0.4, ""), "gamma0 = 0.4");
     refused(text(1.0, 0.08, 1.0, "velocity = [0.1, 0.0, 0.0]\n"), "at rest");
@@ -715,14 +716,25 @@ fn the_constraint_preserving_edge_of_a_run_file() {
     refused(good.clone() + "[device]\nkind = \"gpu\"\n", "processor");
 
     // a strong shift: an edge too near the hole, and one that grows while the run goes on
-    let near = super::run::build(&super::runfile::parse(&text(0.2, 0.08, 1.0, "").replace("levels = 3", "levels = 1")).unwrap());
-    let e = near.map(|_| ()).expect_err("an edge at 4M");
+    let near = super::run::build(&super::runfile::parse(&text(1.6, 0.08, 1.0, "")).unwrap());
+    let e = near.map(|_| ()).expect_err("an edge at 32M");
     assert!(e.contains("shift at the outer edge"), "{e}");
     tree.levels[0][0].grid.raw_mut()[super::equations::G + 1] = 0.9;
     assert!(super::run::refuse_edge(&tree).unwrap_err().contains("shift at the outer edge"));
 
     let flat = "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\ncourant = 0.08\n[evolution.damping]\ngamma0 = 1.0\n";
     assert_eq!(super::runfile::parse(flat).unwrap().boundary, GhBoundary::ConstraintPreserving);
+
+    // no other system has it
+    let refused = |text: &str, old: &str, read: &dyn Fn(&str) -> Option<String>| {
+        assert!(text.contains(old) && read(text).is_none(), "{old}");
+        let e = read(&text.replace(old, "[boundary]\nkind = \"constraint_preserving\"")).expect("another system takes this edge");
+        assert!(e.contains("constraint_preserving"), "{e}");
+    };
+    let of_z4c = include_str!("../../run/runfile/every_key/flat.toml").replace("[initial_data]", "[boundary]\nkind = \"sommerfeld\"\n[initial_data]");
+    refused(&of_z4c, "[boundary]\nkind = \"sommerfeld\"", &|t| crate::run::runfile::parse(t).err().map(|e| e.to_string()));
+    let of_sgb = include_str!("../../run/runfile/every_key/sgb_hole.toml");
+    refused(of_sgb, "[boundary]\nkind = \"sommerfeld\"", &|t| crate::spacetime::sgb::runfile::parse(t).err().map(|e| e.to_string()));
 }
 
 /// Keys that would change nothing in a GH run are refused by name.

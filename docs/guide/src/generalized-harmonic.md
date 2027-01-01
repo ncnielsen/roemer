@@ -19,7 +19,7 @@ levels = 3
 [grid.follow]
 body = 1
 [boundary]
-kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld"
+kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld" or "constraint_preserving"
 [initial_data]
 kind = "kerr_schild"     # also "harmonic_schwarzschild" (below), "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
@@ -75,6 +75,18 @@ The exact solution is known in the coordinates of the data. The observer is ther
 It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
 edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
 `"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
+
+**An edge that holds the constraints at zero.** `"constraint_preserving"` is for runs with constraint damping and a small shift at the edge, on the processor: flat space, waves, and a hole at rest far from the edge. It evolves every point up to the faces. There it asks for C_a = 0,
+and lets the coordinates' part and the gravitational wave go out (conditions of [Seiler et al. 2008](https://arxiv.org/abs/0802.3341)); for a hole at rest what comes in is held as it is at the start. **It has not been tested on a black hole yet**, only on flat space.
+
+- **The damping removes violations of the constraints, not the edge.** C_a = 0 at the edge throws a violation back into the grid. In our test on flat space 2.3 % of a violation was left after 10 half widths of the grid with `gamma0` × half width = 32, and 48 % with almost no damping.
+- It refuses what it is not stable for, and says what would do:
+  - `gamma0 = 0`, and for a hole `gamma0` below 0.5/M;
+  - `gamma0` × `spacing` above 3.2, with the spacing of level 1;
+  - a shift at the edge above 0.06 of the speed of light, looked at when the run begins and after every step (`roemer check` does not see it); for a hole of mass M in Kerr–Schild coordinates the edge must be at 34M or farther;
+  - a `courant` above 2.5/(18.5 + 2.8 `gamma0` × `spacing`), for instance 0.10 for `gamma0` × `spacing` = 2;
+  - a moving hole, a `[gauge]` that leaves the coordinates of the hole's data, and `[device] kind = "gpu"`.
+- Its differences are of second order next to the edge, and of fourth order inside. The [tests and the limits](https://github.com/ncnielsen/roemer/blob/main/verification/harmonic-edge/RESULTS.md) come from a linear model and from flat space.
 
 `roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are

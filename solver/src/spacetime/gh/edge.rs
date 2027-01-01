@@ -169,8 +169,8 @@ pub(super) const SHIFT_LIMIT: f64 = 0.06;
 pub(super) fn refuse_shift(shift: f64) -> Option<String> {
     (shift > SHIFT_LIMIT).then(|| {
         format!(
-            "{NAME}: the shift at the outer edge is {shift:.3} of the speed of light, above the limit {SHIFT_LIMIT}: with a strong shift errors grow at this edge. A black hole needs an edge farther \
-             away; or use kind = \"fixed\""
+            "{NAME}: the shift at the outer edge is {shift:.3} of the speed of light, above the limit {SHIFT_LIMIT}: with a strong shift errors grow at this edge. Move the edge farther from a \
+             black hole, to 34 of its masses or more; or use kind = \"fixed\""
         )
     })
 }
