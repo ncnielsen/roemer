@@ -6,7 +6,7 @@
 # Exit 0: all runs that the rules allow are done; the judge's answers are in the last lines. 3: a control does not fail (rule G4). 4: stopped by G3. 1 or 2: something broke.
 set -euo pipefail
 ROOT=$(cd "${1:?the repository}" && pwd); TH=${2:-$(nproc)}; MIN=${3:-30}
-CODE=@CODE@
+CODE=06960da0
 export CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES=
 E=$ROOT/research/moving-excision; R=$E/results/shells_s3_motion/runs; W=$ROOT-s3m-$CODE; J=$E/tools/shell_s3_motion_judge.py
 [ -f "$J" ] || { echo "no $J: is the branch checked out?"; exit 1; }

@@ -4,6 +4,9 @@ A numerical-methods research project (roadmap item 2n-b): develop and test a way
 grids that stays stable and accurate through a binary's merger, in generalized harmonic form (plain general relativity first,
 scalar–Gauss–Bonnet afterwards).
 
+**State, 1 Jan 2027: stage S3 in motion is ready, and its judged runs wait for a decision.** With the hole at rest, shell and box together met every criterion on four grids. For a hole at speeds 0.1, 0.3 and 0.5 the plan, the code, the tests and a start
+script are done; only short trials have run. A model in one dimension showed beforehand that the variant used at rest (the shift term) blows up at speed 0.5, and a trial confirmed it; the other variant named in the plan, a change of variable, does not. Plan: [`docs/plan_shells_s3_motion.md`](docs/plan_shells_s3_motion.md); tests and trials: [`results/shells_s3_motion/README.md`](results/shells_s3_motion/README.md).
+
 **State, 24 Dec 2026: comoving spherical shells, stage S2 finished; the Author accepts it with the miss on record (D75).** A shell of six patches moves with the hole and
 overlaps the Cartesian grid. On the model problem (scalar field, spin 0.7) the design as first planned is unstable, slowly, even at rest. With three times the
 dissipation, a variant fixed beforehand, it is stable on M/8, 12, 16 and 24 to 200M, and moving at up to 0.3 it converges at order 3.5 (energy error, M/12–24) and

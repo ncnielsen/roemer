@@ -16,3 +16,42 @@ warning about W1 is right. Nothing is judged by them, no number of the plan is c
 | F4, the harmonic hole | W2, 0.1, M/8, 6M |
 | F5, shell and box | W2, 0.5, M/12, 1M; W2, 0.3, M/8, 5M |
 | controls and the long box | F3b at 0.5, M/12, 5M; F3a at 0.5, M/12, 10M; F3c at 0.3, M/8, 5M; F6 at 0.3, M/8, 2M |
+
+## Tests F0 and F1 (1 January 2027)
+
+| Test | Result |
+|---|---|
+| F0, one dimension | **W1, the shift term, is missed**: at speed 0.5 growth of up to 1.06 per step behind the hole. W2, the variable P, has none (at most 0.99997). Note 1 of the plan |
+| F1a, formulas | agree with the solver's data to 10⁻⁹; Γ_a = 0 for the harmonic hole |
+| F1b, speed 0 | every bit equal: with the work of the motion and without it (M/8, 6 steps, both variants); the new program against the one that ran E6 (M/8, shell and box, W1 to 3M and W2 to 1M; M/12, shell alone with a kick, to 2M), every printed digit |
+| F1c, right-hand side on the exact moving solution, M/12, 16, 20 | criteria met (table) |
+| F1d, released points | equal to the shell's value at the new time, bit for bit (723 points, both holes) |
+| F1e, resume | every bit equal; also a run killed from outside and started again with the same command gives the same file |
+
+Order of the root mean square, M/12 to M/20 (criterion 3.5; beside ghosts 3.0):
+
+| W2 | shell | box | box, within three cells of a ghost |
+|---|---|---|---|
+| Kerr–Schild, spin 0.7, v = 0.5 | 3.96 | 3.99 | 3.72 |
+| Kerr–Schild, spin 0.7, v = 0.1 | 3.95 | 3.99 | 3.74 |
+| harmonic, v = 0.1 | 3.98 | 4.07 | 3.70 |
+| harmonic, v = 0.5 | 4.00 | 4.04 | 3.69 |
+
+## What the trials showed. Nothing is judged by them
+
+| Trial | End | Seen |
+|---|---|---|
+| F2, W1, 0.5, M/12 | **broke off at 4.7M** | as the model in one dimension predicted (within 5M); the error grows from the inner edge, the constraint by 1.04 per step |
+| F2, W2, 0.5, M/12 | 15.1M | smooth; metric error 1.56×10⁻⁴ and falling slowly, constraint 2.18×10⁻⁴ and level since 10M |
+| F2, W1, 0.1, M/12 | 10.4M | smooth; 1.2×10⁻⁴ |
+| F4, harmonic, W2, 0.1, M/8 | 6.4M | runs; 928 points released; place within 8×10⁻⁵M; mass 0.47 % too large and still rising slowly; ring's metric error 3.1×10⁻⁴, rising |
+| F5, W2, 0.5, M/12 | 1.0M | runs; 4.2×10⁻⁶ |
+| F5, W2, 0.3, M/8 | 5.3M | runs; 7.1×10⁻⁵, rising; mass right to 0.011 % |
+| F6, the long box, 0.3, M/8 | 2.1M | same errors as with the moving window to five digits |
+| F3a, advection 1 % slow, 0.5, M/12 | 10.4M | metric error 1.7×10⁻², 100 times that without the fault |
+| F3b, signals enter, 0.5, M/12 | 5.2M | error and kick grow |
+| F3c, late release, 0.3, M/8 | 5.3M | constraint 3.3×10⁻³, 19 times that without the fault |
+
+**Time.** On the laptop (M/8, two threads, one after the other) a moving hole with W2 takes about 15 % longer per M than E6 did with W1. So the plan's estimate stands: about 65 to 70 hours on 32 threads, and 3.5 for W2 at rest.
+
+**What may go wrong.** The trials are much too short to show slow growth. On M/8 the harmonic hole's mass and error were still rising at 6M; point 4 of its criteria (at most 3 times the error of 15–25M) is the likeliest to be missed. W2 has never run for 100M, not even at rest: that run comes first.
