@@ -93,3 +93,14 @@ Section 11 leaves the noise as the case where Roemer stands alone. Two differenc
 
 **A second run in the generalized harmonic formulation?** No: it has neither of the two conditions.
 **Prediction:** the start, 75 %.
+
+## 13. The noise from a common start: judged, 1 January 2027, 03:11
+All 24 runs ended (`results/noise_start.txt`). **The start**, for both lengths: with the noise placed as the Toolkit places it, and the option off, Roemer's growth is within the limits at both spacings.
+
+| Median of three samples | Allowed | Roemer, ρ = 1 and 2 | Einstein Toolkit |
+|---|---|---|---|
+| E(1000)/E(500) | 3 | 1.99 and 1.99 | 1.93 and 3.68 |
+| E(10)/E(1) | 1.5 | 1.11 and 1.20 | 0.91 and 1.11 |
+
+The option changes none of the ratios by more than 0.02 here. So the strong growth of the failed check needs noise that breaks det γ̃ = 1 and tr Ã = 0 from the start; "only Roemer" of section 11 is taken back for `noise_short`. The check, which asks for noise in every evolved field, stays failed without the option.
+**Not explained:** the error itself is larger in Roemer. At T = 1000 it is 2.1 to 3.6·10⁻⁸ and 4.3 to 5.9·10⁻⁹, in the Toolkit 1.8·10⁻¹⁰ and 3.2·10⁻¹⁰. It grows in step with time, as the theory allows. No rule was written for the size. One difference is known: the Toolkit's grid has five points across the line in both directions, so 25 times as many random numbers.

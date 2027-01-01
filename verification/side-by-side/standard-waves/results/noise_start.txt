@@ -1,0 +1,10 @@
+long  rho 1 option off  E(1000)/E(500) = 1.98 2.00 1.99  median 1.99 (allowed 3.0; Toolkit 1.93)  E(1000) = 2.95e-08 3.57e-08 2.08e-08
+long  rho 1 option on   E(1000)/E(500) = 1.97 2.00 1.99  median 1.99 (allowed 3.0; Toolkit 1.93)  E(1000) = 2.94e-08 3.57e-08 2.08e-08
+long  rho 2 option off  E(1000)/E(500) = 1.99 1.99 2.00  median 1.99 (allowed 3.0; Toolkit 3.68)  E(1000) = 5.85e-09 5.24e-09 4.29e-09
+long  rho 2 option on   E(1000)/E(500) = 1.99 1.99 1.98  median 1.99 (allowed 3.0; Toolkit 3.68)  E(1000) = 5.85e-09 5.24e-09 4.20e-09
+short rho 1 option off  E(10)/E(1) = 1.12 0.75 1.11  median 1.11 (allowed 1.5; Toolkit 0.91)  E(10) = 7.86e-10 7.47e-10 8.57e-10
+short rho 1 option on   E(10)/E(1) = 1.12 0.75 1.11  median 1.11 (allowed 1.5; Toolkit 0.91)  E(10) = 7.86e-10 7.47e-10 8.57e-10
+short rho 2 option off  E(10)/E(1) = 1.31 1.20 1.09  median 1.20 (allowed 1.5; Toolkit 1.11)  E(10) = 2.39e-10 2.30e-10 1.98e-10
+short rho 2 option on   E(10)/E(1) = 1.31 1.21 1.09  median 1.21 (allowed 1.5; Toolkit 1.11)  E(10) = 2.39e-10 2.30e-10 1.98e-10
+long -> the start
+short -> the start
