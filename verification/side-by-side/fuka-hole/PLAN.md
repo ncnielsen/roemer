@@ -524,7 +524,7 @@ From FORMULAS.md's list, each with one change, read with `place_same.py`:
 
 None of R8 to R12 and T4 carries the difference. By section 22 two things are left of the known ones: χ against φ, and how the parent's points are overwritten. The comparison of one step from the same state (ONE_STEP.md) is running and looks at every term without a guess. The extra points for Roemer's joins (`join_buffer`) lose their reason and are not written.
 
-## 23. The choices that are left, one at a time. Rules written 1 January 2027, 17:50, before these runs
+## 23. The choices that are left, one at a time. Rules written 1 January 2027, 17:45, before these runs
 ONE_STEP.md has shown that the two programs differ in nothing that is not on the list. Of the list, these have not been tried:
 
 | Run | Change | Difference it tests | Cost |

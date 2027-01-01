@@ -1,0 +1,60 @@
+# ../../PLAN.md, section 23: R4 with our parent taking every shared point
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 6.144
+points = 65
+levels = 9
+[initial_data]
+kind = "fuka_hole"
+file = "../data/n17_65.values"
+horizon_radius = 0.541624
+mass = 1.0
+dimensionless_spin = 0.84
+filling_order = 6
+[gauge]
+initial = "from_data"
+eta = 1.0
+[evolution]
+t_end = 399.36
+courant = 0.25
+join_uncopied = 0
+formulation = "bssn"
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+name = "horizon_1"
+every = 3.072
+r0 = 0.45
+level = 7
+[[observe]]
+kind = "waves"
+every = 3.072
+radii = [20.0, 30.0]
+l_max = 2
+[[observe]]
+kind = "constraints"
+every = 3.072
+level = 6
+r_in = 1.5
+r_out = 2.4
+[[observe]]
+kind = "horizon"
+name = "horizon_4"
+every = 3.072
+r0 = 0.45
+level = 8
+[[observe]]
+kind = "horizon"
+name = "horizon_5"
+every = 3.072
+r0 = 0.45
+level = 6
+[[observe]]
+kind = "fields"
+every = 3.072
+plane = "xz"
+levels = "all"
+fields = ["alpha", "chi", "H"]
