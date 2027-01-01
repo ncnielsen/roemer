@@ -23,3 +23,18 @@ S4 was missed without the option (22.7 times the published error). Nothing with 
 **Next step, only if S1 to S7 are met:** a plan for refined boxes and cards, with a test that tells whether a black hole gains anything: the cut-out and the joins between boxes are of fourth order or lower.
 **Prediction:** S2, S3, S5 and S6 met 90 %; S4 met 85 %; S7 between 1.3 and 2.0.
 **Time:** S4 takes about as long as check 8 did, somewhat over two hours on six cores.
+
+## Results so far, 1 January 2027, 08:24
+
+Program: 5894594e. The criteria above are unchanged.
+
+| | Result | |
+|---|---|---|
+| S1 | the tests that touch this code give the same bits as before, and three gauge waves the same output; the whole suite has not run yet | met so far |
+| S2 | first derivatives 5.992, second 5.994, mixed 5.992, on every axis | met |
+| S3 | order 5.996 (root mean square) and 5.995 (largest error) | met |
+| S6 | the largest value of noise in the whole run is 1.13 times that of the first crossing | met |
+| S7 | 64³ points, 12 pairs, four threads of a laptop that did nothing else: **1.29 times** as long, from 1.14 to 1.36 | met |
+| S4, S5 | four of six runs have ended; judged when all six have | |
+
+S3 and S6 leave some settings open; check 8's were taken before they ran (dissipation 0.1, γ₀ = 1, for S6 a time step of a quarter of the spacing). The prediction for S7 was 1.3 to 2.0.
