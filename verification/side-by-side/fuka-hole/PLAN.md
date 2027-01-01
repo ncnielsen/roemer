@@ -449,3 +449,24 @@ Q was known for R4, R7, R1 and R2 when this was written, and for nothing with th
 **Beside it:** g, M_irr, J, and the ratios of all shells.
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
 **Prediction:** the edge carries it or takes part 50 %, the joins 30 %, neither 30 % (both may).
+
+### Result of R8 and R9, 1 January 2027, 08:36: neither carries it
+
+| Run | Changed | Q | Word | g in the shell 1.5–2.4 |
+|---|---|---|---|---|
+| R4 | nothing | 6.03 | | |
+| R8 | outer edge as in the Toolkit | 6.03 | **does not** | 0.06 |
+| R9 | finer boxes' edges with 6 points an axis | 5.25 | **does not** | 0.02 |
+
+All shells at t = 350–400, ours over the Toolkit's:
+
+| r | 0.9–1.5 | 1.5–2.4 | 2.4–4 | 4–6 | 6–12 | 12–24 | 24–48 | 48–96 | 96–190 |
+|---|---|---|---|---|---|---|---|---|---|
+| R4 | 1.82 | 1.89 | 1.75 | 3.02 | 5.51 | 6.59 | 4.83 | 3.83 | 3.45 |
+| R8 | 1.82 | 1.89 | 1.75 | 3.02 | 5.51 | 6.59 | 4.83 | 3.85 | 3.46 |
+| R9 | 1.48 | 1.85 | 1.95 | 2.77 | 4.82 | 5.71 | 4.46 | 3.66 | 3.37 |
+
+- The outer edge plays no part, not even in the shell beside it. The joins' order takes 13 % off Q, far from the 2 that was asked.
+- By the rule the run with both, **R10**, follows (started 08:34). Beside it the formulas of the gauge, the dissipation, the limits of lapse and W, the time interpolation at the joins and the evolved part of a box are set beside each other.
+- The prediction gave "neither" 30 %.
+
