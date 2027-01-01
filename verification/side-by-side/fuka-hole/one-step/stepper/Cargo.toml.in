@@ -1,0 +1,15 @@
+# run_one_step.sh writes Cargo.toml from this, with @SRC@ the source of roemer 0.18.0
+[package]
+name = "one-step"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+roemer-core = { path = "@SRC@/solver", features = ["internals"] }
+rayon = "1"
+
+[profile.release]
+debug-assertions = false
+
+[workspace]
