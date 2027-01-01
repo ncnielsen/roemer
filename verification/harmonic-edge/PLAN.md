@@ -126,3 +126,20 @@ Written after N had missed (that miss stays) and before any eigenvalue of a new 
 **17:21, on 11 points:** E-b has missed (0.083), E-a has missed (0.051, a slow mode without oscillation), E-c has no solution at edges (the equations solved together are singular). So fallback 2 is next: section 11 of the specification, forms S-1 and S-0, `penalty.py`, the same criterion, in that order. Written before its first eigenvalue.
 
 **1 January 2027, evening: the last specification was not written.** S-1 with a term 1/r for a shifted background was to be derived and tested, on condition that the slow mode of S-1, taken apart first, does not contradict that explanation. It does (RESULTS.md, section F). The criterion of check E stands, nothing was loosened, and the eight cases were not run.
+
+## Amendment of 1 January 2027, 20:46: S-1 as a limited option
+
+Decided by the Author: form S-1 (section 11 of the specification) goes on as an option with limits, for runs with constraint damping and a small shift at the edge. What follows holds for this option only. **N, V and check E stay on record as missed**: without damping S-1 throws violations back, and with a strong constant shift it has a slow growing mode. Known before this: RESULTS.md, sections E and F, the slope towards 1/R among it. S-1 stays as it is: no 1/R and no fitted factor.
+
+**Part A, the matrix, no Rust** (`penalty_hole.py`). Written before its first eigenvalue.
+- The shift points outwards on all six faces, βⁱ = b xⁱ/r² in half widths for r ≥ 1, which is every point of the edge: b on the middle of a face, falling like 1/r. Inside r = 1 it is b xⁱ (2 − r²), so that it is smooth enough and zero in the middle.
+- Every point has the coefficients of flat space with its own shift. Derivatives of the shift are left out (they are terms of the size b without derivatives of the highest order). So this is the matrix of the edge, not of a hole; the hole itself is tested later, in Roemer.
+- Cases: b = 0.06, γ₀ = 0.5, 1 and 2/M with the edge at 32M (16, 32 and 64 per half width), 11 and 17 points, dissipation 0.1, all symmetries.
+- **Criterion A: no real part above 10⁻³ per half width in any of the six cases.** A miss ends the work.
+- **Measured, no criterion:** b = 0.12, 0.25, 0.5, 1 on 11 points with the three γ₀; stable means at most 10⁻³. The largest b that is stable with all three, with every smaller one stable too, is repeated on 17 points; if it is not stable there, the next smaller one counts. **The limit of the option is half of it.**
+
+**Part C, Roemer, after the Rust code** (17 points unless said otherwise).
+- **C1** Noise as in N1 with γ₀ = 1/M and b = 0.06, edge at 32M: the largest value does not grow from 10 to 40 crossings.
+- **C2** A violation of the constraints inside: at most 5 % of it left after 10 half widths, γ₀ = 1/M.
+- **C3** A smooth wave (coordinates or linear) through the edge, against a run with a far edge: order at least 1.8.
+- **C4** One growing case: the rates of the matrix and of Roemer agree within 10 %.
