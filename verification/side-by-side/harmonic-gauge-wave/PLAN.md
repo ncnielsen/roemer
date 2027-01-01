@@ -67,3 +67,40 @@ All twelve runs reached 1000 crossings (`tools/judge.py`). For the strong wave o
 - **The word by section 8 is "no conclusion":** the set with 4 points gives "same kind of growth, smaller" and the set with 6 points "ours alone". The two differ on how the error grows, not on whether the paper's limit is met.
 
 The row "A gauge wave over 1000 crossings" stays failed. No cause is named. Section 1 asks for a next plan on where the two part; it is written before anything runs, with its criteria.
+
+## Reading the same outputs further, 1 January 2027. No new run
+The tables hold the largest and the rms error of g_xx. Both together tell the shape of the error (`tools/growth.py`).
+
+**Ours is one common factor.** If g_xx is the exact wave times a factor s(t), then the ratio of rms to largest error is √(1 + A²/2)/(1 + A), which is 0.9114 for A = 0.1. Ours is 0.9113 to 0.9115 on all three grids from t = 100 to 1000. The factor follows one formula:
+
+ln s = a t², with
+
+| A | ρ | a, at t = 100 | at 500 | at 1000 |
+|---|---|---|---|---|
+| 0.1 | 1 | 1.37·10⁻⁶ | 1.37·10⁻⁶ | 1.37·10⁻⁶ |
+| 0.1 | 2 | 8.61·10⁻⁸ | 8.61·10⁻⁸ | 8.61·10⁻⁸ |
+| 0.1 | 4 | 5.38·10⁻⁹ | 5.38·10⁻⁹ | 5.38·10⁻⁹ |
+| 0.01 | 1 | 1.44·10⁻⁸ | 1.37·10⁻⁸ | 1.37·10⁻⁸ |
+
+- a falls 15.9 and 16.0 times from grid to grid: it is an error of fourth order in the spacing, and it goes away as the grid is refined.
+- a is 100 times smaller for a tenth of the amplitude: it goes as A². So the weak wave has the same growth. Check 8's page says that nothing of the kind is seen there; that is corrected.
+- "No order to be read" at A = 0.1 came from the exponential, not from a lack of convergence: read from a, the order is 4.0.
+
+**What it is.** A wave with a common factor e^{λt} in front solves the harmonic equations exactly too, for any constant λ. This is the false solution that [the paper](https://arxiv.org/abs/0709.3559) describes, and check 8 said before its runs that "a smooth, growing offset" would mean it. Here λ itself grows evenly with time, so something of order h⁴A² feeds it at every step.
+**In SpECTRE** the error at A = 0.1, ρ = 1 with 4 points an element also becomes an offset: at t = 1000 between 0.0027 and 0.0032 over the whole box, in the ratio 1.20 where a pure factor gives 1.22. The same false solution is there, a thousand times weaker. With 6 points it is not pure at t = 1000 (4.7·10⁻⁶ to 1.5·10⁻⁵).
+The word "no conclusion" of section 8 stays: these are readings, made after the results were known.
+
+## Next plan: which part of our scheme feeds it. 1 January 2027, before any of these runs
+**Question.** Our scheme has four parts that leave an error at each step: the time step (Runge–Kutta 4), the dissipation (0.1), the constraint damping (γ₀ = 1) and the differences in space. Which of them makes a? SpECTRE has run this problem on three grids, so the question is ours.
+**Runs.** A = 0.1, ρ = 1 and 2, to t = 100, by `new_checks gauge A ρ 100 10 STEP DISSIPATION GAMMA0` (the last three are new on `next/0.19`; without them nothing changes): *as check 8* (1 0.1 1); *half the time step* (2 0.1 1); *no dissipation* (1 0 1); *no damping* (1 0.1 0); *all three* (2 0 0).
+**Check first:** "as check 8" gives check 8's digits at t = 100. The shape is within 1 % of a pure factor in every run that is read, otherwise that run tells nothing.
+**The word,** for each part, if both grids agree, from a at t = 100 over that of "as check 8":
+- at most 0.25: this part feeds it. (Half the time step would give 1/16 if the step alone did.)
+- 0.75 to 1.33: this part does not.
+- anything else: it takes part.
+
+If "all three" gives 0.75 to 1.33, the differences in space feed it.
+
+**What follows.** The paper's own cure is another way of writing the differences (flux-conservative), which would change every value of every generalized-harmonic run; a higher order of the differences is another. Either goes to the Author with its cost and is not begun here. A cause in one of the three settings is a matter for the guide and for new criteria.
+**A second run in another formulation (D166): no.** The false solution belongs to the harmonic equations; our runs of this wave with Z4c are in the [standard tests](../../README.md).
+**Time:** under a minute a run at ρ = 1 and about three at ρ = 2, on one core each. **Prediction:** the differences in space 75 %, the time step 15 %, several 10 %.
