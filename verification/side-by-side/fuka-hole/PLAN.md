@@ -499,6 +499,8 @@ Every level counts the same number of points in both programs on the coarse grid
 
 Full tables: `results/same_*.txt`. The excess between r = 6 and 24 is 2 from t = 50 to 250 and grows to 6 by t = 400 on both grids: the Toolkit's H falls with time, ours does not.
 
+**R10, both changes together, 1 January 2027, 09:49:** Q = 5.19 with the same points (5.24 by the old reading), the same as R9 alone: **does not**. Edge and joins' order are settled. (`results/same_R10.txt`)
+
 ## 22. Two more settings of Roemer, and one of the Toolkit. Rules written 1 January 2027, 08:46, before these runs
 From FORMULAS.md's list, each with one change, read with `place_same.py`:
 
