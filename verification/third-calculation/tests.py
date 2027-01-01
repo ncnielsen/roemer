@@ -119,7 +119,7 @@ def errors_on_grid(which, variable, h, what):
     P = test_points()
     got = []
     for c in P.T:
-        F = block(which, 0.2, c, h, 3, variable)
+        F = block(which, 0.2, tuple(c), h, 3, variable)
         got.append(fast.evaluate(what, F, 3, 4, h, variable)[:, 0, 0, 0])
     return np.array(got).T
 
@@ -206,10 +206,11 @@ def test6():
 
 
 CENTRE = (2.5, 1.0, 0.7)
+AWAY = (5.0, 2.0, 1.5)      # for boxes whose edges would reach into the hole
 
 
-def one_box(h, half, opt, steps, dt=None, which="hole", F=None):
-    F = block(which, 0.0, CENTRE, h, half, opt.variable) if F is None else F
+def one_box(h, half, opt, steps, dt=None, which="hole", F=None, centre=CENTRE):
+    F = block(which, 0.0, centre, h, half, opt.variable) if F is None else F
     valid = F.shape[-1] // 2
     for _ in range(steps):
         F, valid = bx.rk4(F, h, opt.courant * h if dt is None else dt, 0, opt,
@@ -217,18 +218,19 @@ def one_box(h, half, opt, steps, dt=None, which="hole", F=None):
     return bx.middle(F, valid)
 
 
-def nest(opt, h=0.1, own=(20, 12), levels=2, earlier=True, callbacks=()):
-    """Parent and children about CENTRE, from the exact solution at the start
+def nest(opt, h=0.1, own=(20, 12), levels=2, earlier=True, callbacks=(),
+         centre=CENTRE):
+    """Parent and children about `centre`, from the exact solution at the start
     and with earlier values from a step backwards in the same gauge."""
     out = []
     for k in range(levels):
         s = h / 2 ** k
         full = own[k] + (12 if k == 0 else opt.width)
-        big = block("hole", 0.0, CENTRE, s, full + (12 if k == 0 else 0), opt.variable)
+        big = block("hole", 0.0, centre, s, full + (12 if k == 0 else 0), opt.variable)
         E = None
         if earlier and k < levels - 1:
             back = bx.Options(variable=opt.variable, eps=-opt.eps)
-            B = big if k == 0 else block("hole", 0.0, CENTRE, s, full + 12,
+            B = big if k == 0 else block("hole", 0.0, centre, s, full + 12,
                                          opt.variable)
             E, v = bx.rk4(B, s, -opt.courant * s, 0, back)
             E = bx.middle(E, v)
@@ -376,18 +378,20 @@ def test9():
     for v in ("chi", "phi"):
         for m in range(2):
             n = 2 ** m
-            big = one_box(0.05 / n, 12 * n + 24 * n, bx.Options(variable=v), 2 * n)
+            big = one_box(0.05 / n, 12 * n + 24 * n, bx.Options(variable=v), 2 * n,
+                          centre=AWAY)
             alone[v, m] = bx.middle(big, 12 * n)
-    for edge, low in (("shrink", 1.5), ("stages", 1.5)):
+    for edge, low in (("shrink", 2.7), ("stages", 1.5)):
         for v in ("chi", "phi"):
             for points in (4, 6):
                 E, deep = [], []
                 for m in range(2):
                     n = 2 ** m
                     opt = bx.Options(variable=v, edge=edge, points=points)
-                    N = nest(opt, 0.1 / n, (18 * n if m else 20, 12 * n))
+                    N = nest(opt, 0.1 / n, (18 * n if m else 20, 12 * n),
+                             centre=AWAY)
                     # The parent's region shrinks by 12 points a step.
-                    N.b[0].F = block("hole", 0.0, CENTRE, 0.1 / n,
+                    N.b[0].F = block("hole", 0.0, AWAY, 0.1 / n,
                                      18 * n + 12 * n, v).copy()
                     N.b[0].valid = N.b[0].F.shape[-1] // 2
                     for _ in range(n):
@@ -399,6 +403,60 @@ def test9():
                 report(9, "%s, %s, %d points: largest difference %.1e %.1e, order "
                        "%.2f; well inside %.1e %.1e, order %.2f" % (
                            edge, v, points, *E, o, *deep, order(*deep)), o >= low)
+
+
+def test13():
+    """Parent and child, but every filled value is replaced by that of one
+    large box at the same stage: the child must then equal the large box."""
+    plain = bx.fill_edges
+    for edge in ("shrink", "stages"):
+        opt = bx.Options(edge=edge)
+        big = block("hole", 0.0, AWAY, 0.05, 12 + 12 + 24, "chi")
+        kept = []
+        for _ in range(2):
+            # Wrong values creep in from the outside by 12 points a step.
+            big, _ = bx.rk4(big, 0.05, 0.0125, big.shape[-1] // 2 - 3, opt,
+                            filler=lambda F, part, last: kept.append((last, F)))
+        if edge == "shrink":
+            kept = [x for x in kept if x[0]]
+        calls = []
+
+        def fill(F, parent, own, points, full=None):
+            full = F.shape[-1] // 2
+            true = bx.middle(kept[len(calls)][1], full)
+            inner = bx.middle(F, own).copy()
+            F[...] = true
+            bx.middle(F, own)[...] = inner
+            calls.append(1)
+        N = nest(opt, 0.1, (20, 12), centre=AWAY)
+        bx.fill_edges = fill
+        try:
+            N.advance()
+        finally:
+            bx.fill_edges = plain
+        d = abs(bx.middle(N.b[1].F, 12) - bx.middle(big, 12)).max()
+        report(13, "%s: %d fillings replaced, largest difference %.1e"
+               % (edge, len(calls), d), d <= 1e-15
+               and len(calls) == {"shrink": 2, "stages": 8}[edge])
+
+
+def test12():
+    """Test 9 at three refinements, without a criterion: the differences from
+    the large box of test 9 at the points that all have. Slow."""
+    big = bx.middle(one_box(0.025, 72, bx.Options(), 4, centre=AWAY), 24)[:, ::2, ::2, ::2]
+    for edge in ("shrink", "stages"):
+        for points in (4, 6):
+            E = []
+            for n in (1, 2, 4):
+                N = nest(bx.Options(edge=edge, points=points), 0.1 / n,
+                         (6 * n + 12 + 12 * (n - 1), 12 * n), centre=AWAY)
+                for _ in range(n):
+                    N.advance()
+                d = bx.middle(N.b[1].F, 12 * n)[:, ::n, ::n, ::n] - big
+                E.append(abs(d).max())
+            print("     test 12  %s, %d points: %.1e %.1e %.1e, orders %.2f %.2f"
+                  % (edge, points, *E, order(E[0], E[1]), order(E[1], E[2])),
+                  flush=True)
 
 
 def test11():
@@ -432,14 +490,16 @@ def test11():
         for n in (1, 2):
             opt = bx.Options(edge="shrink", points=points)
             first = []
-            N = nest(opt, 0.1 / n, (20 * n, 12 * n), callbacks=(
-                None, lambda j, b: first.append(b.F.copy())))
+            N = nest(opt, 0.1 / n, (8 * n + 12, 12 * n), callbacks=(
+                None, lambda j, b: first.append(b.F.copy())), centre=AWAY)
             N.advance()
             row = []
             for steps in (1, 2):
                 full = 12 * n + 12
-                true = one_box(0.05 / n, full + 12 * steps, opt, steps)
+                true = one_box(0.05 / n, full + 12 * steps, opt, steps,
+                               centre=AWAY)
                 d = abs(first[steps] - bx.middle(true, full))
+                d = bx.middle(d, 18 * n)        # the same region for both n
                 bx.middle(d, 12 * n)[...] = 0.0
                 row.append(d.max())
             E.append(row)
@@ -577,7 +637,7 @@ def timing():
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [str(n) for n in range(1, 12)] + ["timing"]
+    wanted = sys.argv[1:] or [str(n) for n in (*range(1, 12), 13)] + ["timing"]
     for n in wanted:
         timing() if n == "timing" else globals()["test" + n]()
     bad = sum(not g for _, g in RESULTS)
