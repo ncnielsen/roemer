@@ -67,6 +67,45 @@ impl CceParams {
     }
 }
 
+/// How a step filters a part of the evolved state ([`CceParams::filter_state`]).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StateFilter {
+    /// The field is replaced by its modes up to `l_filter`, through a forward and an inverse transform of all of them.
+    #[default]
+    Replace,
+    /// The modes above `l_filter` are subtracted ([`Grid::part_above`]).
+    Remove,
+    /// Not filtered (to find out what the filter does).
+    Off,
+}
+
+/// What a step does to the state beside the equations, and its rounding (`verification/cce-rounding-0.20/PLAN.md`).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StateUpdate {
+    pub j: StateFilter,
+    pub x: StateFilter,
+    /// The digits that the sums lose are carried to the next step (compensated summation).
+    pub compensated: bool,
+}
+
+/// The digits lost so far in the sums of the state.
+struct Lost {
+    j: Vec<C64>,
+    x: Vec<[f64; 3]>,
+    u_in: Vec<f64>,
+}
+
+/// Adds `b` to `a`; `lost` is what earlier sums added too much.
+#[inline]
+fn add_compensated(a: &mut f64, b: f64, lost: &mut f64) {
+    let b = b - *lost;
+    let sum = *a + b;
+    *lost = (sum - *a) - b;
+    *a = sum;
+}
+
 /// The values at null infinity on one hypersurface, at the evolution grid's points.
 #[derive(Clone, Debug)]
 pub struct ScriSample {
@@ -107,6 +146,10 @@ pub struct Cce<'a> {
     source: &'a dyn WorldtubeSource,
     pub(crate) state: State,
     t: f64,
+    /// How a step updates the state.
+    #[doc(hidden)]
+    pub update: StateUpdate,
+    lost: Option<Lost>,
 }
 
 /// ð̂-type derivatives of a volume quantity, shell by shell.
@@ -267,7 +310,7 @@ impl<'a> Cce<'a> {
         let x = grid.unit_vectors();
         let u_in = vec![params.t_start; n];
         let t = params.t_start;
-        Ok(Self { params, grid, radial, source, state: State { j, x, u_in }, t })
+        Ok(Self { params, grid, radial, source, state: State { j, x, u_in }, t, update: StateUpdate::default(), lost: None })
     }
 
     /// Replace J on the first hypersurface by `f(r, θ, φ)` of the Bondi-like radius r = 2R/(1 − y) (∞ at null
@@ -581,8 +624,24 @@ impl<'a> Cce<'a> {
         let (k3, _) = self.rhs(self.t + 0.5 * dt, &add(&s0, &k2, 0.5 * dt), false)?;
         let (k4, _) = self.rhs(self.t + dt, &add(&s0, &k3, dt), false)?;
         let comb = |a: &[C64], b: &[C64], c: &[C64], d: &[C64]| -> Vec<C64> { (0..a.len()).map(|i| (a[i] + (b[i] + c[i]) * 2.0 + d[i]) * (dt / 6.0)).collect() };
-        self.state.j = self.state.j.iter().zip(comb(&k1.j, &k2.j, &k3.j, &k4.j)).map(|(a, b)| *a + b).collect();
-        for p in 0..self.state.x.len() {
+        let compensated = self.update.compensated;
+        if compensated {
+            let lost = self.lost.get_or_insert_with(|| Lost { j: vec![C64::ZERO; s0.j.len()], x: vec![[0.0; 3]; s0.x.len()], u_in: vec![0.0; s0.x.len()] });
+            for ((a, b), l) in self.state.j.iter_mut().zip(comb(&k1.j, &k2.j, &k3.j, &k4.j)).zip(&mut lost.j) {
+                add_compensated(&mut a.re, b.re, &mut l.re);
+                add_compensated(&mut a.im, b.im, &mut l.im);
+            }
+            let sixth = |a: f64, b: f64, c: f64, d: f64| (a + 2.0 * (b + c) + d) * dt / 6.0;
+            for p in 0..self.state.x.len() {
+                for i in 0..3 {
+                    add_compensated(&mut self.state.x[p][i], sixth(k1.x[p][i], k2.x[p][i], k3.x[p][i], k4.x[p][i]), &mut lost.x[p][i]);
+                }
+                add_compensated(&mut self.state.u_in[p], sixth(k1.u_in[p], k2.u_in[p], k3.u_in[p], k4.u_in[p]), &mut lost.u_in[p]);
+            }
+        } else {
+            self.state.j = self.state.j.iter().zip(comb(&k1.j, &k2.j, &k3.j, &k4.j)).map(|(a, b)| *a + b).collect();
+        }
+        for p in 0..if compensated { 0 } else { self.state.x.len() } {
             for i in 0..3 {
                 self.state.x[p][i] += (k1.x[p][i] + 2.0 * (k2.x[p][i] + k3.x[p][i]) + k4.x[p][i]) * dt / 6.0;
             }
@@ -593,9 +652,21 @@ impl<'a> Cce<'a> {
         // unfiltered (plan_memory.md step 1)
         if self.params.filter_state && self.params.l_filter < self.grid.l_max {
             let (grid, lf, na) = (&self.grid, self.params.l_filter, self.grid.size());
-            self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf));
-            for i in 0..3 {
+            match self.update.j {
+                StateFilter::Replace => self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf)),
+                StateFilter::Remove => self.state.j.par_chunks_mut(na).for_each(|sh| {
+                    let above = grid.part_above(2, sh, lf);
+                    sh.iter_mut().zip(&above).for_each(|(v, w)| *v -= *w);
+                }),
+                StateFilter::Off => {}
+            }
+            for i in 0..if self.update.x == StateFilter::Off { 0 } else { 3 } {
                 let mut f: Vec<C64> = self.state.x.iter().map(|v| C64::real(v[i])).collect();
+                if self.update.x == StateFilter::Remove {
+                    let above = grid.part_above(0, &f, lf);
+                    self.state.x.iter_mut().zip(&above).for_each(|(v, w)| v[i] -= w.re);
+                    continue;
+                }
                 grid.filter(0, &mut f, lf);
                 for (v, w) in self.state.x.iter_mut().zip(&f) {
                     v[i] = w.re;

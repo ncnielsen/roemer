@@ -194,6 +194,11 @@ impl Grid {
 
     /// The coefficients a_lm = ∮ f conj(ₛY_lm) dΩ of a spin-s function given at the points.
     pub fn forward(&self, s: i64, f: &[C64]) -> Vec<C64> {
+        self.forward_from(s, f, 0)
+    }
+
+    /// [`Self::forward`] with the modes from `l_from` on alone.
+    fn forward_from(&self, s: i64, f: &[C64], l_from: usize) -> Vec<C64> {
         debug_assert_eq!(f.len(), self.size());
         let (l_max, nm, np) = (self.l_max as i64, self.n_modes(), self.n_phi);
         let nmm = 2 * self.l_max + 1;
@@ -211,7 +216,7 @@ impl Grid {
             }
             let w = self.weights[i * np];
             let t = &table[i * nm..(i + 1) * nm];
-            for l in (s.unsigned_abs() as usize)..=self.l_max {
+            for l in (s.unsigned_abs() as usize).max(l_from)..=self.l_max {
                 for m in -(l as i64)..=(l as i64) {
                     let idx = mode_index(l, m);
                     a[idx] += ring[(m + l_max) as usize] * (w * t[idx]);
@@ -223,6 +228,11 @@ impl Grid {
 
     /// The values at the points of the spin-s function with coefficients `a`.
     pub fn inverse(&self, s: i64, a: &[C64]) -> Vec<C64> {
+        self.inverse_from(s, a, 0)
+    }
+
+    /// [`Self::inverse`] with the modes from `l_from` on alone.
+    fn inverse_from(&self, s: i64, a: &[C64], l_from: usize) -> Vec<C64> {
         let (l_max, nm, np) = (self.l_max as i64, self.n_modes(), self.n_phi);
         let nmm = 2 * self.l_max + 1;
         let table = self.table(s);
@@ -231,7 +241,7 @@ impl Grid {
         for i in 0..self.n_theta {
             ring.iter_mut().for_each(|v| *v = C64::ZERO);
             let t = &table[i * nm..(i + 1) * nm];
-            for l in (s.unsigned_abs() as usize)..=self.l_max {
+            for l in (s.unsigned_abs() as usize).max(l_from)..=self.l_max {
                 for m in -(l as i64)..=(l as i64) {
                     let idx = mode_index(l, m);
                     ring[(m + l_max) as usize] += a[idx] * t[idx];
@@ -278,6 +288,12 @@ impl Grid {
             }
         }
         self.inverse(spin, &a)
+    }
+
+    /// The part of the spin-s field `f` in the modes above `l_filter`. Subtracted from `f` it gives what [`Self::filter`] gives, except
+    /// for rounding: the modes that stay do not go through the two transforms, so that repeating it adds no rounding to them.
+    pub fn part_above(&self, s: i64, f: &[C64], l_filter: usize) -> Vec<C64> {
+        self.inverse_from(s, &self.forward_from(s, f, l_filter + 1), l_filter + 1)
     }
 
     /// Zero the modes with l > `l_filter` (pseudo-spectral aliasing control, as the SpECTRE angular filter).

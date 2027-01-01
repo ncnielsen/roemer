@@ -1,6 +1,6 @@
 # Rounding that adds up in the extraction of waves to infinity
 
-1 January 2027, 12:20, before any run and any code for it.
+1 January 2027, 12:16, before any run and any code for it.
 
 **What is wrong.** On Robinson–Trautman waves of size A = 0.01 at l_max = 16 the error of the news at t = 2.5M is 1.04·10⁻¹⁰, 2.05·10⁻¹⁰ and 4.07·10⁻¹⁰ for time steps of 0.02, 0.01 and 0.005M (version 0.18, `new_checks_b robinson 0.01 16 STEP 2.5`). Half the step doubles it, so it grows with the number of steps. That is about 8·10⁻¹³ a step: small in every run so far, but it sets a floor that a finer step raises.
 
@@ -15,9 +15,11 @@
 
 What is filtered inside the right-hand side (H = ∂_u J, the velocity of x^i) is multiplied by dt and cannot give an error that grows as 1/dt.
 
-**Why the filters must stay.** Until 21 December 2026 only H was filtered. J kept its first modes above the filter for ever, and the strain of a binary ran away. The published method filters the time derivatives and volume quantities as part of a stable scheme; the cure here was to filter the evolved state as well.
+**Why the filters must stay.** Until 21 December 2026 only H was filtered. J kept its first modes above the filter for ever, and the strain of a binary ran away. The cure was to filter the evolved state as well.
 
-**The repair to be tried.** The filter F leaves out the modes above l_f: F = 1 − P, P the projection on the modes above l_f. Today the state becomes F(state), computed by a full round trip of all modes. The same in exact arithmetic is state − P(state): only the high modes go through the inverse transform, and they are subtracted. The low modes are then never rewritten, so that they collect no error, while the high ones are removed at every step as before. What is left of the rounding in P sits in the high modes and is removed at the next step. If rounding from c remains, the sums can carry their lost digits along (compensated summation).
+**The repair to be tried.** The filter F leaves out the modes above l_f: F = 1 − P, P the projection on the modes above l_f. Today the state becomes F(state), computed by a full round trip of all modes. The same in exact arithmetic, for a field made of the grid's modes, is state − P(state): only the high modes go through the inverse transform, and they are subtracted. The low modes are then never rewritten, so that they collect no error, while the high ones are removed at every step as before. What is left of the rounding in P sits in the high modes and is removed at the next step. If rounding from c remains, the sums can carry their lost digits along (compensated summation).
+
+*One difference, seen while writing the code and before any run.* The grid has more points than modes. Today's filter also removes what is no mode of the grid at all; removal leaves it. Nothing but rounding can put such a part into the state, since every increment has been filtered in today's way. It is not removed either, so R6 to R8 must show that it stays small.
 
 ## Switches, one at a time
 
