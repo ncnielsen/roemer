@@ -1,0 +1,22 @@
+diagonal 0.1 1 taken from /home/ncn/runs/waves_second/r 2027-01-01 16:39:27
+axis 0.1 1 start 2027-01-01 16:39:27
+axis 0.1 1 exit 0 2027-01-01 16:40:33
+diagonal 0.01 1 start 2027-01-01 16:40:33
+diagonal 0.01 1 exit 0 2027-01-01 16:42:18
+axis 0.01 1 start 2027-01-01 16:42:18
+axis 0.01 1 exit 0 2027-01-01 16:43:22
+diagonal 0.1 2 taken from /home/ncn/runs/waves_second/r 2027-01-01 16:43:22
+axis 0.1 2 start 2027-01-01 16:43:22
+axis 0.1 2 exit 0 2027-01-01 16:47:44
+diagonal 0.01 2 start 2027-01-01 16:47:44
+diagonal 0.01 2 exit 0 2027-01-01 17:15:58
+axis 0.01 2 start 2027-01-01 17:15:58
+axis 0.01 2 exit 0 2027-01-01 17:19:59
+diagonal 0.1 3 start 2027-01-01 17:19:59
+diagonal 0.1 3 exit 0 2027-01-01 18:29:19
+axis 0.1 3 start 2027-01-01 18:29:19
+axis 0.1 3 exit 0 2027-01-01 18:38:13
+diagonal 0.01 3 start 2027-01-01 18:38:13
+diagonal 0.01 3 exit 0 2027-01-01 19:51:27
+axis 0.01 3 start 2027-01-01 19:51:27
+axis 0.01 3 exit 0 2027-01-01 20:00:26
