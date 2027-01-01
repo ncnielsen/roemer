@@ -89,3 +89,21 @@ So both codes start from the same star. Roemer's evolves with a rest mass 0.36 %
 By section 6 the next run may start: `m020`, on the half grid, about 21 hours.
 
 **`m020` interrupted from outside, 31 December 2026.** The rented computer restarted at 16:53, at t = 393; the run itself had shown no error. By section 9 it went on at 17:46 from its last restart file, t = 350, with the same program, input and 20 threads. The history file and the log up to 393 are kept as `star.hst.to393` and `log.to393`.
+
+## 13. The pair with Roemer's settings, judged 1 January 2027, 04:00: shared
+`m020` ended at t = 900 (02:57 UTC). Output of `tools/judge.py`: `results/judged_m.txt`.
+
+| | GR-Athena++ 0.25 | GR-Athena++ 0.2 | Asked | Roemer 0.2 | NRPy, finest | |
+|---|---|---|---|---|---|---|
+| interval 1, ms | 0.868 | 0.857 | 0.8395 ± 0.035 | 0.828 | 0.797 | met |
+| interval 2, ms | 0.759 | 0.773 | 0.7610 ± 0.035 | 0.746 | 0.764 | met |
+| interval 3, ms | 0.743 | 0.748 | 0.7480 ± 0.035 | 0.732 | 0.738 | met |
+| height 1 | 0.361 | 0.388 | 0.421 ± 0.030 | 0.358 | 0.435 | **missed** |
+| height 2 | 0.217 | 0.247 | 0.3125 ± 0.030 | 0.232 | 0.307 | **missed** |
+| height 3 | 0.184 | 0.211 | 0.256 ± 0.030 | 0.202 | 0.256 | **missed** |
+| height 4 | 0.165 | 0.187 | 0.2325 ± 0.030 | 0.184 | 0.230 | **missed** |
+
+**The check in GR-Athena++ on our grid: failed. The heights: shared.** It misses all four, each within 0.030 of Roemer's. (Predicted: in part, 50 %; shared, 35 %.) Height 1 at 0.2 lies 0.0297 above ours, just inside that limit.
+**Read with NRPy by section 8:** all four heights of the papers hold in a code far finer. So these settings are not enough at a spacing of 0.2, in either code. Nothing points to a fault of Roemer's alone. In both codes every height rises towards the papers from 0.25 to 0.2.
+NRPy's own verdict is that the papers do not hold for interval 1 alone. Here both three-dimensional codes meet that interval, so nothing is concluded about it.
+**Next, as section 7 says:** `o025` and `o020`, GR-Athena++'s own settings, because the heights are shared. Started at 04:02, at the same time and not one after the other: `o025` on 16 threads of a Ryzen 9 7950X3D (the same version of the code, built there), `o020` on the computer of `m020`, which would otherwise stand still. If `o025` has no four maxima, `o020` is stopped.
