@@ -357,10 +357,10 @@ fn a_machine_is_measured() {
     let mut out = a_tree();
     let mut b = BlockedTree::on(&out, open(2).unwrap(), Options::default(), None, None).unwrap();
     println!("{}", b.describe());
-    // (a launch may seem to cost nothing beside other programs)
+    // (beside other programs a launch and a boundary may seem to cost nothing: `numbers_from_timings`)
     let cards = &b.machine.as_ref().unwrap().cards;
     assert!(cards.iter().flat_map(|c| &c.values).all(|v| ["measured", "smallest of scattered timings"].contains(&&*v.source)));
-    assert!(cards.iter().all(|c| c.values.iter().enumerate().all(|(k, v)| v.value > 0.0 || k == 1 && v.value == 0.0)));
+    assert!(cards.iter().all(|c| c.values.iter().enumerate().all(|(k, v)| v.value > 0.0 || (k == 1 || k == 5) && v.value == 0.0)));
     let mut good = a_tree();
     good.step(0.2, &Z4cParams::default(), 0.1);
     b.left_out = LeftOut::Nothing;
