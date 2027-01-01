@@ -179,3 +179,19 @@ The key was drawn at random by a program and read by nobody before the verdicts.
 **Second control:** four new cases with a new key, drawn and kept in the same way. It has to be right in all four.
 
 **How the third calculation was run:** way a (Roemer's) with `--own 29 --variable chi --edge stages --points 4 --leave-out 1`; way b (the Toolkit's) with `--own 29 --variable phi --edge shrink --points 6 --trace stage --edges-too --inverse undivided --fill-again`. The choices follow the tables of FORMULAS.md, parts 3 to 5; the writer of the calculation does not know them.
+
+## 12. Second control: passed. S0 judged, 1 January 2027, 15:58
+**The control was right in all four cases** (`results/one_step/second_control.txt`): a point in box 6, the join, the dissipation, nothing.
+
+**S0,** the start data (`results/one_step/S0.txt`):
+
+| | Word |
+|---|---|
+| (a) rates, each program against the third calculation in its own variable | **the same** in both, in every box, field and region |
+| (b) one own step, *inside* | **the same**, 168 of 168 |
+| (b) two own steps | inside, near the join and overwritten: **the same**. *Filled* points (30 to 32): **a difference found** in 114 of 630, in boxes 1 to 8 |
+| (b) one whole coarse step, where the finest box has made 256 steps | **the same**, 693 of 693, the filled points too |
+
+**Whose is the difference at the filled points?** Roemer agrees with the third calculation there to 10⁻¹⁶. The Toolkit does not, by 10⁻⁸ to 10⁻⁶. It is gone after the coarse step, and no other point shows it. It therefore looks like the moment of writing: the Toolkit writes a level before its outer points have been filled for the last time. That is a reading, not tested. It can carry nothing, since whatever those points did is contained in the coarse step.
+
+**So from the start data there is no unknown difference.** What the two programs do differently in one coarse step is what FORMULAS.md lists, and the third calculation reproduces it. S1, t = 138.24, is next: there the trace of Ã and the determinant are no longer zero.

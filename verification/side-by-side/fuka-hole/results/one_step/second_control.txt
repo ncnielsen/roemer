@@ -1,0 +1,5 @@
+case A: put in: kpoint 6 27 15 13; said: {"word": "state", "box": 6, "field": "trK", "at": [27, 15, 13]}: right
+case B: put in: order ; said: {"word": "join"}: right
+case C: put in: epsdiss ; said: {"word": "term", "term": "dissipation"}: right
+case D: put in: none ; said: {"word": "the same"}: right
+CONTROL PASSED
