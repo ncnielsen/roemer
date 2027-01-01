@@ -155,6 +155,26 @@ For [robinson-trautman](robinson-trautman/PLAN.md), [waves at r = 30](waves-at-i
 
 **The laptop session, 31 December 2026,** read of other codes: names, settings and documentation of the Einstein Toolkit; a few lines of kuibit on reading waves; the first part of our own patch that adds a moving start to SpECTRE, SpECTRE's input files and its run logs; input files, logs and output of GR-Athena++. No equation or method of theirs was read there.
 
+## Reader: the helper who compared the formulas for the spinning hole, 1 January 2027
+
+For [fuka-hole/FORMULAS.md](fuka-hole/FORMULAS.md): gauge, dissipation, conformal factor, algebraic constraints, boxes in time and the output of H, in the Toolkit and in Roemer. Entered the same day from the session's record of its commands.
+
+### Einstein Toolkit ET_2026_05
+
+| Part | How much |
+|---|---|
+| `McLachlan/m/McLachlan_BSSN.m`: the source of the BSSN equations, with gauge, dissipation, upwinding, the algebraic constraints and the schedule | **read**, most of it |
+| `McLachlan/ML_BSSN`: `param.ccl`, `schedule.ccl`; `src/Differencing.h` (the stencils of order 4), `ML_BSSN_EnforceEverywhere.cc`, search lines of `ML_BSSN_EvolutionInterior.cc` | **read** in parts |
+| `McLachlan/m/McLachlan_ADMConstraints.m`; `ML_ADMConstraints`: schedule, settings, search lines of the evaluation | **read** |
+| `MoL`: `RK4.c`, `Counter.c`, `SetTime.c`, `schedule.ccl`, `param.ccl` | **read** in parts |
+| `Carpet`: `Evolve.cc`, `Comm.cc`, `SetupGH.cc`, `Restrict.cc`, `param.ccl`; `CarpetLib`: `dh.cc`, `ggf.cc`, the interpolation in space and time and the restriction; `CarpetRegrid2`: `regrid.cc`, `property.cc`, `param.ccl` | **read** in parts |
+| `CarpetIOHDF5`: `param.ccl`, `src/Output.cc`, about lines 60–440 | **read** in part |
+| `Dissipation`: `param.ccl`; `NewRad`: names | settings, names |
+
+**Roemer 0.18.0,** the same parts: the equations, the step, the joins, the algebraic constraints, the output of H and their kernels.
+
+**This helper therefore does not write for Roemer:** the gauge, the dissipation, the mesh (boxes, joins, steps in time, copying to the parent), the BSSN and Z4c equations, the algebraic constraints. No line was copied. FORMULAS.md describes the other program in words and formulas; a writer may read it only after a third party has checked it.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
