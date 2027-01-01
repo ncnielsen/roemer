@@ -66,3 +66,30 @@ R2 to R7 are judged for the repair of W5. If W5 misses R2 or R3 and W7 meets the
 **Time.** The switches: to be measured with the first run; what takes over ten minutes goes to the workstation as a script. R5 took about half an hour there by its plan's estimate. Coding: under an hour, most of it building and tests.
 
 **Sources.** Bishop, Gómez, Lehner, Maharaj & Winicour 1997, gr-qc/9708065 (the characteristic equations); Moxon, Scheel & Teukolsky 2020, arXiv:2007.01339, and Moxon et al. 2021, arXiv:2110.08635 (the scheme), as they are cited in Roemer's own code; Roemer's plans `plan_cce_gate.md` (steps 1b to 1d) and `plan_memory.md`. The repair is derived here. No other program's source was read for this, nor notes on one. Comments in `evolve.rs` that name another program were there before.
+
+## First runs, 1 January 2027, 13:10
+
+One thread on the laptop. The criteria above are unchanged. Error of the news at t = 2.5M:
+
+| | 0.02M | 0.01M | Ratio |
+|---|---|---|---|
+| W0, as today | 1.04·10⁻¹⁰ | 2.05·10⁻¹⁰ | 1.97 |
+| W1, J not filtered | 1.04·10⁻¹⁰ | not run | |
+| W2, x^i not filtered | 4.42·10⁻¹² | 4.49·10⁻¹² | 1.02 |
+| W5, both filtered by removal | 4.31·10⁻¹² | 4.18·10⁻¹² | 0.97 |
+
+The error of W5 at the first hypersurface is already 3.9·10⁻¹².
+
+Round trip, change after 1000 times over the change after 125 times, spin 0 and spin 2:
+
+| l_max | Replaced, as today | By removal |
+|---|---|---|
+| 16 | 8.00 and 8.01 | 1.39 and 1.64 |
+| 24 | 8.03 and 8.02 | 1.21 and 1.19 |
+
+- **R4: met** at both resolutions.
+- **R1:** two of its three errors agree; 0.005M is not run.
+- **R2:** its first half is met; 0.01 → 0.005M is not run.
+- **R3:** not judged, since it is about 0.005M. The rule for saying that an operation adds the rounding is about 0.005M too. At 0.01M the error without the filter of x^i is 46 times smaller than today's.
+- **Not run:** W3, W4, W6 and W7, and R5 to R10.
+- J is zero in this solution, so W1 says nothing about J's filter. The round trip shows that it adds rounding in the same way.
