@@ -42,3 +42,8 @@ S-1 11 points, gamma0 32.0 shift 0.0 arnoldi nnz 8.0e+05, condition number of th
    (1, 1, 1) [-0.35361+7.11494j -0.35361-7.11494j -0.36348-7.10019j -0.36348+7.10019j
  -0.36348-7.10019j -0.36348+7.10019j] residuals up to 4e-10, 161 steps of 3 66 s
    largest real part -0.11512 met
+S-1 17 points, gamma0 32.0 shift 0.16 arnoldi nnz 8.2e+06, condition number of the face equations 7.1, built in 5 s
+   fastest decay 28.8 / spacing, steps of 0.083 spacings
+   () [-0.14363 +0.j      -0.17177 +0.j      -0.19669+10.70321j
+ -0.19669-10.70321j -0.1973 +10.69703j -0.1973 -10.69703j] residuals up to 1e-08, 113 steps of 3 2798 s
+   largest real part -0.14363 met

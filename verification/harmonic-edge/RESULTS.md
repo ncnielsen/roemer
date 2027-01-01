@@ -142,7 +142,7 @@ This derivative of the new form was seen before any prediction was committed. Wh
 
 | γ₀ | 16 | 32 | 64 | 32, 17 points |
 |---|---|---|---|---|
-| Rate | −0.155 | −0.122 | −0.033 | RATE17 |
+| Rate | −0.155 | −0.122 | −0.033 | −0.144 |
 
 A hole's shift points outwards on all six faces, which is where the mode lives; the constant shift does so on three. That case is not tested.
 
