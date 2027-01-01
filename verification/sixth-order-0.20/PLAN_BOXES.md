@@ -132,3 +132,14 @@ Clean room as in the trial: equations, papers and Roemer's own source only.
 | | 0.05M | 6.55·10⁻⁸ | 3.17·10⁻¹⁰ | |
 
 Orders: 3.99 to 4.00 and 6.00 to 6.01. The gain is above the predicted 4 to 20. The check on a sine that the program prints first left out a division by the number of points in that version and showed orders one too low (2.995 and 4.992); with the division they are 3.995 and 5.992, as in S2. The numbers of the hole do not use it.
+
+**Gate A, first part, 1 January 2027, 13:21: A1 and A2 met.** `gate_a.sh a1`, evolved to t = 10M with the cut-out, the shift term and everything that gathers; the criteria above are unchanged (`results/gate_a1_a2.txt`).
+
+| Shell | Spacing | fourth order | sixth order | gain at 0.1M at equal computing time (at least 3) | order of sixth (at least 5) |
+|---|---|---|---|---|---|
+| 2M to 2.5M | 0.1M | 2.70·10⁻⁶ | 6.48·10⁻⁸ | **34.2** | **6.22** |
+| | M/15 | 5.49·10⁻⁷ | 5.21·10⁻⁹ | | |
+| 2.5M to 3M | 0.1M | 9.05·10⁻⁷ | 1.47·10⁻⁸ | **50.9** | **6.06** |
+| | M/15 | 1.82·10⁻⁷ | 1.25·10⁻⁹ | | |
+
+Fourth order shows 3.93 and 3.96. The long run of A3 began at 13:21, and A4 follows if it is met.

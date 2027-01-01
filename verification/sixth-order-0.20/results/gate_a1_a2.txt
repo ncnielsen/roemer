@@ -1,0 +1,10 @@
+shell 2 to 2.5 M
+  h = M/10: fourth 2.7015e-6, sixth 6.4786e-8
+  h = M/15: fourth 5.4878e-7, sixth 5.2053e-9
+  orders: fourth 3.93, sixth 6.22; gain at M/10: 34.21
+shell 2.5 to 3 M
+  h = M/10: fourth 9.0491e-7, sixth 1.4672e-8
+  h = M/15: fourth 1.8156e-7, sixth 1.2547e-9
+  orders: fourth 3.96, sixth 6.06; gain at M/10: 50.85
+A1 (at least 3 in both shells): met
+A2 (at least 5 in both shells): met
