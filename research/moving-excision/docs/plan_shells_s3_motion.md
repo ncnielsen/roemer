@@ -159,3 +159,13 @@ Added for it: **F2 and F5 get a run at speed 0 with W2**, M/12 and M/16, 100M, u
 3. The runs may use a rented computer for at most about 31 dollars. The program uses its processor only.
 
 The runs start with the hole at rest, by note 1.
+
+## Note 3, 1 January 2027: a film of the moving hole, an illustration, not judged
+
+- The run is F5's: Kerr–Schild, spin 0.7, speed 0.5, M/12, W2, shell and box, 100M. It is made by a program of its own, `examples/shells_gh_film.rs`, from the unchanged `src/`; the judged runs and their commit 06960da0 are not touched.
+- Every 0.5M it writes one slice through the plane of motion, z = 0 (201 frames). Box points lie in that plane. The shell has none there, so its values are interpolated to it from the six nearest along the angle.
+- The viewer sees on the left the lapse, with the shell's grid lines, the region cut out of the shell as a grey disc, the horizon as a dashed line and the edge of the box. All of them are narrower along the motion, by 1.155.
+- On the right the viewer sees the error of the metric, the root of the summed squares of the ten components g_ab against the exact solution, in powers of ten.
+- The hole travels 50M, the box is 10M wide: in a picture of the whole path the shell would be too small to see. The picture therefore moves with the hole, lines at rest pass behind it, and a strip below shows the hole's place on the whole path.
+- Nothing is judged by the film: no criterion refers to it, and it is not evidence of convergence, since it shows one grid only. If the run breaks off, the film shows that and the caption must say it.
+- Trials beforehand on M/8, speed 0.3, a few M, on the laptop.

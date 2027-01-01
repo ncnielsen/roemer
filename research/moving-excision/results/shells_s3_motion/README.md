@@ -55,3 +55,13 @@ Order of the root mean square, M/12 to M/20 (criterion 3.5; beside ghosts 3.0):
 **Time.** On the laptop (M/8, two threads, one after the other) a moving hole with W2 takes about 15 % longer per M than E6 did with W1. So the plan's estimate stands: about 65 to 70 hours on 32 threads, and 3.5 for W2 at rest.
 
 **What may go wrong.** The trials are much too short to show slow growth. On M/8 the harmonic hole's mass and error were still rising at 6M; point 4 of its criteria (at most 3 times the error of 15–25M) is the likeliest to be missed. W2 has never run for 100M, not even at rest: that run comes first.
+
+## The film (an illustration, not judged; note 3 of the plan)
+
+`examples/shells_gh_film.rs` makes F5's run at speed 0.5 on M/12 once more and writes 201 slices, 28 MB in one file; the same command goes on after an interruption. `tools/film_shells_s3_motion.py` draws them.
+Tried on M/8 at 0.3 to 2.3M, killed and resumed twice. From the repository's root:
+
+```
+RAYON_NUM_THREADS=16 CUDA_VISIBLE_DEVICES= nice -n 19 cargo run --release -p moving-excision --example shells_gh_film -- 0.5 12 100 film
+python3 research/moving-excision/tools/film_shells_s3_motion.py film/film_v0.5_n12.f32 film/moving_hole
+```
