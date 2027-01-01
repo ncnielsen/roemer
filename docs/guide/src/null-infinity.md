@@ -72,7 +72,7 @@ radial ones, so a binary's worth of data takes minutes. No GPU is needed or used
 
 ## Rounding over many steps
 
-After each step the extraction takes the highest angular modes out of the evolved fields, because without that the strain of a binary grows without bound.
+After each step the extraction takes the highest angular modes out of the evolved fields, because otherwise the strain of a binary can grow without bound.
 By default it writes each field anew from the modes that stay. That leaves a small rounding error, nearly the same at every step, so half the time step gives twice the error.
 With `--filter remove` it computes the highest modes alone and subtracts them. The other modes are not touched, and the error does not add up.
 
@@ -80,7 +80,7 @@ On an exact wave of Robinson and Trautman (news up to 0.03, `--l-max` 16) the er
 ([the numbers](https://github.com/ncnielsen/roemer/tree/main/verification/cce-rounding-0.20)).
 
 Use it when rounding is what limits you: for a comparison with an exact solution, or a test of convergence with very small time steps. For the waves of a binary the default is enough,
-since the errors of the recorded sphere are far larger than this. The option changes results only by rounding, and the output's attribute `cce` names it.
+since the errors of the recorded sphere are far larger than this. The option changes results only by rounding, and the output's attribute `cce` says so when `remove` was used.
 
 ## Which modes to trust
 
@@ -185,7 +185,7 @@ arXiv:2110.08635):
 - **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 2
   points), angular derivatives spectrally (ð, ð̄ as multipliers on the modes), the compactified radius
   y = 1 − 2R/r on Legendre–Gauss–Lobatto points, the radial equations by collocation, the classical Runge–Kutta
-  scheme in time, and SpECTRE's filters (modes above l_max − 2 taken out of H and J, an exponential filter on the
+  scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H and from J, an exponential filter on the
   top radial mode).
 - **Values at null infinity**: h = J̄⁽¹⁾ + ð̄ð̄ů with the inertial time ů integrated from ∂_û ů = e^{2β}, and
   N = e^{−2β}(∂_û J̄⁽¹⁾ + ð̄ð̄ e^{2β}) from the same point values of e^{2β}, so that N = ∂_ů h holds on
