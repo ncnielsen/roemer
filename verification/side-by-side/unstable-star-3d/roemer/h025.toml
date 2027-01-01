@@ -1,0 +1,40 @@
+# The unstable star with GR-Athena++'s own settings, as far as Roemer has them (../PLAN.md, section 14)
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 2.0
+points = 97
+levels = 4
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 7.993e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 900.0
+dissipation = 0.5
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 1e-13
+threshold = 1.0
+reset_below = 1e-6
+cold_below = 1e-4
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"
+every = 2.0
+[[observe]]
+kind = "constraints"
+every = 16.0
+r_out = 10.0

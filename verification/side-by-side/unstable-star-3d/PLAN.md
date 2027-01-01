@@ -109,3 +109,14 @@ NRPy's own verdict is that the papers do not hold for interval 1 alone. Here bot
 **Next, as section 7 says:** `o025` and `o020`, GR-Athena++'s own settings, because the heights are shared. Started at 04:02, at the same time and not one after the other: `o025` on 16 threads of a Ryzen 9 7950X3D (the same version of the code, built there), `o020` on the computer of `m020`, which would otherwise stand still. If `o025` has no four maxima, `o020` is stopped.
 
 **`o020` stopped by a full disk, 1 January 2027, 09:50.** At t = 304 the rented computer had no space left for an output file; the run itself had shown no error. Two finished runs, already copied home, had filled the disk. They were removed, and by section 9 the run went on at 10:57 from its last whole restart file, t = 250, with the same program, input and 20 threads. The history file and the log up to 304 are kept as `star.hst.to304` and `log.to304`. It now ends at about 23:30.
+
+## 14. `o025` read, and Roemer with the same settings: written 1 January 2027, before its runs
+**`o025`** ended at t = 900 with its four maxima: intervals 0.845, 0.756, 0.739 ms, heights 0.439, 0.326, 0.269, 0.243. At this spacing all seven lie inside the check's tolerances. Nothing is judged before `o020`, which goes on.
+
+**Question:** does Roemer reach the four heights with these settings, as far as it has them? `roemer/h025.toml`, `roemer/h020.toml`: the grids of the failed check, with WENO-Z, a floor of 10⁻¹³, dissipation 0.5, κ₁ = 0.02, η = 2 and a Sommerfeld edge. Two keys, `reset_below` and `cold_below`, are what the guide asks for with a floor below 10⁻¹⁰. The differences of section 4 remain.
+
+**Criteria:** the check's own, unchanged (section 8), read by `soft-checks/tools/judge_second.py --migration`: the run at 0.2 is judged, and the check is *not resolved* if the two spacings differ by more than a tolerance. The papers' numbers were known, and `o025` too. The settings come from the other program and none is tuned, so the result counts. Met: "passed with these settings", with the earlier failure in the same row. Missed: it stays failed, and the list of section 4 is next.
+
+**A second run in the generalized harmonic formulation (D166):** no. The fluid runs only with the Z4c family.
+
+**Stopping rules:** each run once, both in any case. A run that stops or has no four maxima by t = 900 is *not decided*. Roemer 0.18.0, on the graphics card of a rented computer that stands idle while its processor works for another comparison.

@@ -110,7 +110,7 @@ Reported besides: the rest mass changes by 1.1·10⁻⁷ of itself in 4.9 ms, th
 **Why it counts:** the limits come from the published paper and were set on 23 December; the settings were taken over from the other code and fixed in section 11 before the runs; nothing was tuned. The direction of the answer was known (section 11), and the default settings failed twice.
 **The default settings still fail.** Which setting does it is not concluded, nor whether any should become the default.
 
-## 13. Which setting does it: one turned back at a time. Written 1 January 2027, 14:58, before the runs
+## 13. Which setting does it: one turned back at a time. Written 1 January 2027, 14:57, before the runs
 **Question.** Section 12 passed with four settings changed together. Which of them matters?
 **Runs,** all at 0.375 to 4.9 ms as `r0375`, by the code of 0.18.0, on one RTX 4090, 1.7 hours each: `default` (all four as in the failed check; the control, which has to fail 5b and 5c again), then `limiter` (MC in place of WENO-Z), `edge` (the default outer edge in place of the plain Sommerfeld condition), `dissipation` (0.1 in place of 0.5), `floor` (10⁻¹⁰ with threshold 100 in place of 10⁻¹³ with 1). Each of the last four changes only its one setting against `r0375`.
 **Word** (`tools/judge_one.py`), from the mean change of the central density between 3.5 and 4.9 ms, as the fraction of the way from `r0375` back to `default`: at least 0.6, the setting **carries it**; at most 0.2, it **does not**; between, it **takes part**. If no fraction reaches 0.2 the settings act only together, and that is the answer.
