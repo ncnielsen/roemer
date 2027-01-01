@@ -1,8 +1,8 @@
-"""Tests on invented data: python3 test_judge_spin07.py     (needs numpy and Python 3.11)"""
+"""Tests on invented data: python3 test_judge_spin06.py     (needs numpy and Python 3.11)"""
 import contextlib, io, os, tempfile, tomllib, unittest
 import numpy as np
-import judge_spin07 as J
-import make_runs_spin07 as M
+import judge_spin06 as J
+import make_runs_spin06 as M
 
 RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../runs")
 
@@ -22,10 +22,10 @@ class Judge(unittest.TestCase):
     def tearDown(self): self.dir.cleanup()
     def fill(self, coarse=None, fine=None, finest=None, h010=None, h0067=None):
         for n in os.listdir(self.t): os.remove(f"{self.t}/{n}")
-        for n, q in (("a07_coarse", coarse), ("a07_fine", fine), ("a07_finest", finest)):
+        for n, q in (("a06_coarse", coarse), ("a06_fine", fine), ("a06_finest", finest)):
             if q is not None: other(f"{self.t}/{n}.csv", **q)
         for n, q in (("h010", h010), ("h0067", h0067)):
-            if q is not None: ours(f"{self.t}/roemer_a07_{n}.csv", **q)
+            if q is not None: ours(f"{self.t}/roemer_a06_{n}.csv", **q)
     def say(self, what):
         o = io.StringIO()
         with contextlib.redirect_stdout(o): code = J.main([what, self.t])
@@ -47,14 +47,14 @@ class Judge(unittest.TestCase):
     def test_the_limits(self):
         for x, met in ((0.00299, True), (0.00301, False)): self.assertEqual(J.decide([0, 0], [0, x]) == "neither differs", met)
         for d, settled in ((0.00149, True), (0.00151, False), (-0.00149, True), (-0.00151, False)):
-            self.fill(coarse=dict(drift=d)); self.assertEqual(J.conditions(self.t, "a07_coarse")["settled"], settled)
+            self.fill(coarse=dict(drift=d)); self.assertEqual(J.conditions(self.t, "a06_coarse")["settled"], settled)
 
     def test_order_of_runs(self):
         loose = dict(drift=-0.0024); ok = {}
-        self.fill(); self.assertIn("run a07_coarse", self.say("next")[1])
-        for c in (ok, loose): self.fill(coarse=c); self.assertIn("run a07_fine:", self.say("next")[1])
+        self.fill(); self.assertIn("run a06_coarse", self.say("next")[1])
+        for c in (ok, loose): self.fill(coarse=c); self.assertIn("run a06_fine:", self.say("next")[1])
         self.fill(coarse=ok, fine=ok); self.assertEqual(self.say("next"), (0, "judge\n"))
-        self.fill(coarse=loose, fine=ok); self.assertIn("run a07_finest", self.say("next")[1])
+        self.fill(coarse=loose, fine=ok); self.assertIn("run a06_finest", self.say("next")[1])
         self.fill(coarse=loose, fine=ok, finest=ok); self.assertEqual(self.say("next"), (0, "judge\n"))
         for c in (ok, loose): self.fill(coarse=c, fine=loose); self.assertEqual(self.say("next")[0], 1)
         for c in (dict(chi=0.09), dict(area=-0.011)): self.fill(coarse=c); self.assertEqual(self.say("next")[0], 1)
@@ -80,7 +80,7 @@ class Judge(unittest.TestCase):
 
     def test_bad_tables(self):
         self.fill(coarse=dict(end=120.0)); self.assertEqual(self.say("next")[0], 2)
-        self.fill(coarse={}); p = f"{self.t}/a07_coarse.csv"
+        self.fill(coarse={}); p = f"{self.t}/a06_coarse.csv"
         with open(p) as f: s = f.read().splitlines()
         with open(p, "w") as f: f.write("\n".join(s + s[-3:]) + "\n")
         self.assertIn("do not rise", self.say("next")[1])
@@ -88,7 +88,7 @@ class Judge(unittest.TestCase):
         self.assertIn("not finite", self.say("next")[1])
 
     def test_gate(self):
-        p = self.t + "/a07_gate.csv"
+        p = self.t + "/a06_gate.csv"
         for q, code in ((dict(), 0), (dict(chi=0.09), 1), (dict(area=0.003), 1), (dict(end=12.0), 2)): other(p, **{"end": 24.0, **q}); self.assertEqual(self.say("gate")[0], code, q)
 
     def test_version(self):
@@ -105,21 +105,21 @@ class Settings(unittest.TestCase):
         for n in M.RUNS:
             with open(f"{RUNS}/{n}.txt") as f: self.assertEqual(f.read(), M.text(n))
     def test_only_what_the_plan_names(self):
-        self.assertEqual(self.differs("a05_coarse", "a07_coarse"), {"kerr_spin"}); self.assertEqual(self.differs("a05_fine", "a07_fine"), {"kerr_spin", "checkpoint_interval"})
-        self.assertEqual(self.differs("a07_fine", "a07_finest"), {"N_full"}); self.assertEqual(self.differs("a07_coarse", "a07_gate"), {"stop_time"})
+        self.assertEqual(self.differs("a05_coarse", "a06_coarse"), {"kerr_spin"}); self.assertEqual(self.differs("a05_fine", "a06_fine"), {"kerr_spin", "checkpoint_interval"})
+        self.assertEqual(self.differs("a06_fine", "a06_finest"), {"N_full"}); self.assertEqual(self.differs("a06_coarse", "a06_gate"), {"stop_time"})
     def test_roemer(self):
         def flat(d, at=""):
             for k, v in (d.items() if isinstance(d, dict) else enumerate(d)):
                 if isinstance(v, dict) or (isinstance(v, list) and v and isinstance(v[0], dict)): yield from flat(v, f"{at}{k}.")
                 else: yield at + str(k), v
         r = {}
-        for n in ("roemer_a05_h010", "roemer_a07_h010", "roemer_a07_h0067"):
+        for n in ("roemer_a05_h010", "roemer_a06_h010", "roemer_a06_h0067"):
             with open(f"{RUNS}/{n}.toml", "rb") as f: r[n] = dict(flat(tomllib.load(f)))
         diff = lambda a, b: {k for k in r[a].keys() | r[b].keys() if r[a].get(k) != r[b].get(k)}
-        self.assertEqual(diff("roemer_a05_h010", "roemer_a07_h010"), {"initial_data.kerr_a", "scalar_gauss_bonnet.switch_off", "excision.0.radius", "evolution.t_end"})
-        self.assertEqual(diff("roemer_a07_h010", "roemer_a07_h0067"), {"grid.spacing", "grid.points"})
-        inner, outer = r["roemer_a07_h010"]["scalar_gauss_bonnet.switch_off"]; horizon = 1 + 0.51**0.5
-        self.assertAlmostEqual(horizon - outer, 1 + 0.75**0.5 - 1.7, 2); self.assertGreater(inner, r["roemer_a07_h010"]["excision.0.radius"])
+        self.assertEqual(diff("roemer_a05_h010", "roemer_a06_h010"), {"initial_data.kerr_a", "evolution.t_end"})
+        self.assertEqual(diff("roemer_a06_h010", "roemer_a06_h0067"), {"grid.spacing", "grid.points"})
+        inner, outer = r["roemer_a06_h010"]["scalar_gauss_bonnet.switch_off"]
+        self.assertLess(outer, 1.8 - 0.099); self.assertGreater(inner, r["roemer_a06_h010"]["excision.0.radius"])
 
 
 if __name__ == "__main__": unittest.main()

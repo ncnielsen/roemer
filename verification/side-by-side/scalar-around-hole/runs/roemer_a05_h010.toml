@@ -1,4 +1,4 @@
-# Roemer repeats check 9 at spin 0.5M, finest spacing 0.1M: verification/new-checks-0.16/runs/sgb_weak_a05_h010.toml, no value changed (../PLAN_SPIN07.md, section 6).
+# Roemer repeats check 9 at spin 0.5M, finest spacing 0.1M: verification/new-checks-0.16/runs/sgb_weak_a05_h010.toml, no value changed (../PLAN_SPIN06.md, section 6).
 format = 4
 defaults = "0.16"
 system = "scalar_gauss_bonnet"

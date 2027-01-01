@@ -140,9 +140,9 @@ Entered 30 December 2026, 22:55, from its own record. It read to find out whethe
 
 **This helper therefore does not write** Roemer's boson stars (start data, boost, evolution), its scalar field with Gauss–Bonnet coupling, or its horizon finder. `moving-boson-star/tools/star.py` is a tool of the comparison, written from the published equations after this reading; it is not to be taken over into Roemer.
 
-## Reader: the helper who prepared the scalar field at spin 0.7
+## Reader: the helper who prepared the scalar field at spin 0.6
 
-Entered 1 January 2027, from its own record. It wrote [PLAN_SPIN07.md](scalar-around-hole/PLAN_SPIN07.md) with its settings, judge and start script, and ran neither code.
+Entered 1 January 2027, from its own record. It wrote [PLAN_SPIN06.md](scalar-around-hole/PLAN_SPIN06.md) with its settings, judge and start script, and ran neither code.
 
 | Code | Part | How much |
 |---|---|---|

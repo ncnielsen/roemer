@@ -6,13 +6,13 @@ hdf5_subpath = "hdf5"
 pout_subpath = "pout"
 data_subpath = "data"
 print_progress_only_to_rank_0 = 1
-checkpoint_interval = 13
+checkpoint_interval = 25
 plot_interval = 0
 
 # the plan's problem
 G_Newton = 1.0
 kerr_mass = 1.0
-kerr_spin = 0.7
+kerr_spin = 0.6
 scalar_amplitude = 1.0
 scalar_width = 1e8
 scalar_r0 = 0.0
@@ -22,7 +22,7 @@ quadratic_factor = 0.0
 quartic_factor = 0.0
 cutoff_GB = 0.03
 factor_GB = 100.0
-N_full = 128
+N_full = 64
 L_full = 204.8
 max_level = 6
 stop_time = 160.0
