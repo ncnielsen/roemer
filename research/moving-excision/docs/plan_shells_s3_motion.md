@@ -123,3 +123,25 @@ About **65 to 70 hours** if nothing stops early. Each run saves its state about 
 ## What a pass would not show
 
 A hole that changes its speed; steering; a disturbed horizon; two holes; waves leaving the grid; an evolved gauge condition; a refinement boundary. The sponge and the exact boundary values help, and a real problem has neither.
+
+## Note 1, 1 January 2027, before any code in three dimensions: F0 is missed by W1; the design changes to W2
+
+F0 and two models added after it: `tools/shell_s3_1d_motion.py` and `tools/shell_s3_1d_joined.py`.
+
+- **F0 is missed.** With uniform speeds one of 24 cases exceeds 1.0001: shift 1.75, grid speed −0.5, growth 1.0083 per step. So the plan's sentence that advection "only adds an imaginary part" is right for waves without an edge and wrong at an edge.
+- **With the true speeds of the moving hole (F0b) it is much worse, and only behind the hole.** There the grid moves against the shift, and the boosted hole's shift is 2 to 4 times the light speed along the radius, all the way to the outer edge; at rest it is at most 1.5 times. Largest growth per step on the shell, W1:
+
+| | v = 0 | 0.1 | 0.3 | 0.5 |
+|---|---|---|---|---|
+| K, spin 0.7 | 1.000000 | 1.000001 | 1.0007 | **1.054** |
+| H | 1.000000 | 1.000000 | **1.011** | **1.060** |
+
+  The growing waves sit at the outer and the inner edge. Their rate is a number per step, not per M, so finer grids are no help. Half the time step, no dissipation or three times as much do not remove them either.
+- **W2 has no such growth** (at most 0.99997 per step for every hole, speed, direction and grid above). The reason: in P = Q − β^i∂_i g the equations along the shell contain only the sum of shift and grid speed, and that is about the same as for a hole at rest.
+- **Shell and box joined (F0c)**, along the line of motion: W1 behind the hole at 0.5 again grows by 1.054 per step. W2 never shows more than the 1.002 or less that both variants show for the hole at rest, too. That remainder falls with the step (it is about 0.1 to 0.16 per M on every grid), so it belongs to the model, which leaves out the lower-order terms; the program at rest had no such growth over 100M.
+
+**Consequence.** By rule G1 no run with W1 is judged. W2 is the "one change of variable" of `plan_shells.md`, Section 7, fixed on 23 December 2026 for just this case. It has been tested at rest only for its right-hand side (E1), never in a long run. The design is now **W2 at every speed, on both grids**. Radii, dissipation, criteria, controls and the other rules stay. By G7 this is **the Author's decision: the judged runs wait for it**; code, tests and trials go on.
+
+Added for it: **F2 and F5 get a run at speed 0 with W2**, M/12 and M/16, 100M, under E6's criterion "stable" (about 3.5 h on 32 threads), before anything moves.
+
+**Prediction, before the code [guess]:** the shell alone with W1 at v = 0.5 on M/12 blows up within 5M, starting behind the hole (90 %); at 0.1 W1 does not. With W2, F2 is stable at 0.5: 65 %, as before.
