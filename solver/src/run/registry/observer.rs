@@ -2,7 +2,7 @@
 //! computer, whole, wherever they are computed; so no value depends on how a run is spread over cards and computers.
 
 use crate::analysis::sampler::{Fluid, Place, Sampler};
-use crate::analysis::sphere::{axis_stencil, SphereQuadrature};
+use crate::analysis::sphere::{axis_stencil, SphereNode, SphereQuadrature};
 use crate::hydro::fluid3d::Prim5;
 use crate::run::{Need, ObserveCx, Restore, StepObserver};
 use crate::spacetime::z4c_grid::Z4cBoundary;
@@ -115,25 +115,31 @@ impl<'a> View<'a> {
     /// `f` at the place `x`, interpolated with cubics from the points round it, on the finest box that has them. On a point of the grid it is the
     /// value there. An error if `x` lies outside the grid or next to its edge.
     pub fn sample(&self, x: [f64; 3], f: impl Fn(&Point) -> f64) -> crate::Result<f64> {
-        for b in (0..self.levels()).rev().flat_map(|l| self.boxes.level(l)) {
-            let (at, n, h) = (b.local(x), b.grid.n(), b.grid.h());
-            let [Some((bx, wx)), Some((by, wy)), Some((bz, wz))] = at.map(|c| axis_stencil(c, n, h)) else { continue };
-            let points = self.points_of(b);
-            let mut sum = 0.0;
-            for (i, wx) in wx.iter().enumerate() {
-                for (j, wy) in wy.iter().enumerate() {
-                    for (k, wz) in wz.iter().enumerate() {
-                        let w = wx * wy * wz;
-                        // (a point without weight need not be finite)
-                        if w != 0.0 {
-                            sum += w * f(&points.at(bx + i, by + j, bz + k));
-                        }
+        let (b, [(bx, wx), (by, wy), (bz, wz)]) = self.place_of(x).ok_or_else(|| format!("{x:?} lies outside the grid, or within two points of its edge"))?;
+        let points = self.points_of(b);
+        let mut sum = 0.0;
+        for (i, wx) in wx.iter().enumerate() {
+            for (j, wy) in wy.iter().enumerate() {
+                for (k, wz) in wz.iter().enumerate() {
+                    let w = wx * wy * wz;
+                    // (a point without weight need not be finite)
+                    if w != 0.0 {
+                        sum += w * f(&points.at(bx + i, by + j, bz + k));
                     }
                 }
             }
-            return Ok(sum);
         }
-        Err(format!("{x:?} lies outside the grid, or within two points of its edge").into())
+        Ok(sum)
+    }
+
+    /// The box from which the place `x` is interpolated, the finest that has the points round it, with the first point and the weights along each
+    /// axis.
+    fn place_of(&self, x: [f64; 3]) -> Option<(&Place<'a>, [(usize, [f64; 4]); 3])> {
+        (0..self.levels()).rev().flat_map(|l| self.boxes.level(l)).find_map(|b| {
+            let (at, n, h) = (b.local(x), b.grid.n(), b.grid.h());
+            let [Some(x), Some(y), Some(z)] = at.map(|c| axis_stencil(c, n, h)) else { return None };
+            Some((b, [x, y, z]))
+        })
     }
 
     /// `f` on the sphere of coordinate radius `radius` about [`Self::centre`], as [`Self::sample`] finds it at `n_theta` × 2 `n_theta` places:
@@ -144,7 +150,12 @@ impl<'a> View<'a> {
             return Err(format!("a sphere of radius {radius} with {n_theta} rings").into());
         }
         let sphere = SphereQuadrature::new(radius, n_theta);
-        let values: Vec<crate::Result<f64>> = sphere.nodes.par_iter().map(|q| self.sample(std::array::from_fn(|a| q.x[a] + self.centre()[a]), &f)).collect();
+        let place = |q: &SphereNode| std::array::from_fn(|a| q.x[a] + self.centre()[a]);
+        // the fluid of the boxes that the sphere meets, once, before the threads ask for it
+        for (b, _) in sphere.nodes.iter().filter_map(|q| self.place_of(place(q))) {
+            self.points_of(b);
+        }
+        let values: Vec<crate::Result<f64>> = sphere.nodes.par_iter().map(|q| self.sample(place(q), &f)).collect();
         let values = values.into_iter().collect::<crate::Result<_>>()?;
         Ok((sphere, values))
     }
@@ -217,7 +228,15 @@ impl<'a> View<'a> {
     }
 
     fn points_of<'s>(&'s self, b: &'s Place<'a>) -> Points<'s> {
-        let fluid = b.fluid.map(|f: Fluid<'a>| &self.fluid[b.level][b.index].get_or_init(|| f.primitives())[..]);
+        // found outside the lock: it is parallel work, and a thread that waits for it may take up another place of the same box, whose lock it
+        // would then hold itself. Two threads that ask at once both find it, with the same bits
+        let fluid = b.fluid.map(|f: Fluid<'a>| {
+            let kept = &self.fluid[b.level][b.index];
+            if kept.get().is_none() {
+                let _ = kept.set(f.primitives());
+            }
+            &kept.get().expect("set above")[..]
+        });
         let raw = b.grid.raw();
         Points { place: b, raw, stride: raw.len() / b.grid.dims().iter().product::<usize>(), fluid }
     }
