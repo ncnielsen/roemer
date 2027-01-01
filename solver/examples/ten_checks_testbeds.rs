@@ -9,8 +9,10 @@
 //! `RICCI=1` takes the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`, `verification/published-ricci/PLAN.md`).
 //! `NOISE=0.1` scales the noise of robust-stability by this factor.
 //! `NOISE_SEED=1` draws another sample of that noise, of the same size and in the same fields (`verification/new-checks-0.15/PLAN.md`).
-//! `NOISE_ADM=1` draws a sample (1, 2, …) that lies in the metric, the extrinsic curvature and the lapse only, as the Einstein Toolkit puts it; the evolved fields
+//! `NOISE_ADM=1` draws a sample (1, 2, …) that lies in the metric, the extrinsic curvature and the lapse only, as the Einstein Toolkit can put it; the evolved fields
 //! follow from them, and linf_g is then the largest error of all six components of the metric (`verification/side-by-side/standard-waves/PLAN.md`, section 12).
+//! `ACROSS=5` with `NOISE_ADM`: 5 × 5 points across the line, each with noise of its own, every derivative taken, and linf_g over all points (section 14
+//! there). Prints only T and linf_g, after the largest mean of K_ij. `STATE=FILE` saves the fields there at every output and goes on from them.
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
@@ -157,6 +159,56 @@ fn adm_noise(g: &mut Z4cGrid, rho: usize, seed: u64) {
     });
 }
 
+/// The noise of [`adm_noise`] with `m` × `m` points across the line, stepped with the solver's own step. The line lies along z, where the solver
+/// takes many points at once; for m = 1 it is the problem of [`adm_noise`] with the axes x, y, z named z, x, y.
+#[allow(clippy::too_many_arguments)]
+fn noise_across(m: usize, rho: usize, seed: u64, params: &Z4cParams, ko: f64, courant: f64, t_end: f64, every: f64) {
+    const FLAT: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+    let n = 50 * rho;
+    let mut g = Z4cGrid::new_box([m, m, n], 1.0 / n as f64);
+    let amp = 1e-10 / (rho * rho) as f64;
+    let mut state = seed << 8 | rho as u64;
+    let noise: Vec<[f64; 13]> = (0..n * m * m).map(|_| std::array::from_fn(|_| amp * splitmix(&mut state))).collect();
+    // where the components xx, xy, xz, yy, yz, zz of the line along x stand when it lies along z
+    const TURNED: [usize; 6] = [5, 2, 4, 0, 1, 3];
+    g.fill_from_adm(|x| {
+        let [ix, iy, iz] = x.map(|v| (v * n as f64).round() as usize);
+        let q = &noise[(iz * m + ix) * m + iy];
+        let (mut metric, mut curvature) = (FLAT, [0.0; 6]);
+        for (c, &to) in TURNED.iter().enumerate() {
+            metric[to] += q[c];
+            curvature[to] = q[6 + c];
+        }
+        (metric, curvature, 1.0 + q[12], [0.0; 3])
+    });
+    // K_ij = (Ã_ij + γ̃_ij K/3)/χ, with Θ = 0 at the start
+    let mean = |c: usize| g.raw().chunks(F).map(|u| (u[Z_AT + c] + u[Z_GT + c] * u[Z_KHAT] / 3.0) / u[Z_CHI]).sum::<f64>() / (n * m * m) as f64;
+    println!("# mean_K {:e}", (0..6).fold(0.0f64, |w, c| w.max(mean(c).abs())));
+    println!("T,linf_g");
+    let file = std::env::var("STATE").ok();
+    let mut done = 0;
+    if let Some(bytes) = file.as_ref().and_then(|f| std::fs::read(f).ok()) {
+        let numbers: Vec<f64> = bytes.chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
+        assert_eq!(numbers.len(), g.raw().len() + 1, "the saved fields are those of another run");
+        done = numbers[0] as usize;
+        g.raw_mut().copy_from_slice(&numbers[1..]);
+    }
+    let dt = courant / n as f64;
+    let per_out = (every / dt).round() as usize;
+    for out in done..=(t_end / every).round() as usize {
+        if out > done {
+            (0..per_out).for_each(|_| g.step_rk4(dt, params, ko));
+        }
+        let linf = g.raw().chunks(F).flat_map(|u| (0..6).map(move |c| (u[Z_GT + c] / u[Z_CHI] - FLAT[c]).abs())).fold(0.0f64, |w, e| if e.is_nan() { e } else { w.max(e) });
+        println!("{},{linf:e}", (out * per_out) as f64 * dt);
+        if let Some(f) = &file {
+            let bytes: Vec<u8> = std::iter::once(&(out as f64)).chain(g.raw()).flat_map(|v| v.to_le_bytes()).collect();
+            let part = format!("{f}.part");
+            std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, f)).expect("STATE");
+        }
+    }
+}
+
 /// The next number in (−1, 1) of the splitmix64 sequence: neighbouring seeds give unrelated numbers.
 fn splitmix(state: &mut u64) -> f64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -201,6 +253,12 @@ fn main() {
         }
     };
     let params = test.params(kappa, gauge).with_formulation(scheme).with_impose_algebraic_constraints(std::env::var("IMPOSE").is_ok()).with_ricci_gamma(if std::env::var("RICCI").is_ok() { RicciGamma::FromMetric } else { RicciGamma::Evolved });
+    if let Ok(m) = std::env::var("ACROSS") {
+        assert_eq!(test, Testbed::RobustStability, "ACROSS is for robust-stability");
+        let seed = std::env::var("NOISE_ADM").ok().and_then(|s| s.parse().ok()).expect("ACROSS needs NOISE_ADM");
+        noise_across(m.parse().expect("ACROSS"), rho, seed, &params, ko, courant, t_end, every);
+        return;
+    }
     let mut g = initial_grid(test, rho);
     if let Ok(s) = std::env::var("NOISE_SEED") {
         assert_eq!(test, Testbed::RobustStability, "NOISE_SEED is for robust-stability");

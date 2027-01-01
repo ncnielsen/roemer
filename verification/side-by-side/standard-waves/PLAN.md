@@ -27,6 +27,7 @@ Einstein Toolkit ET_2026_05, used as released: `ML_CCZ4` and `ML_BSSN` (McLachla
 - Five points across the line; ours has one. For the noise this gives waves across the line too.
 - Our failed runs of `weak_punct`, `shift_punct` and `diagonal` are Z4c. The Toolkit has none: BSSN for the first two, CCZ4 for the third.
 - The noise is in the metric, the extrinsic curvature and the lapse, not in every evolved field, and its random numbers differ. Its first size is the same.
+  **Correction, 1 January 2027:** this was not so. The noise lay in the lapse only. The module refused the names `ADMBase::g..` and `ADMBase::k..`, warned, and went on; all four logs say "to alp" and nothing else (LISTS.md, section 0). Its size was probably half of ours.
 - W in place of χ; the Toolkit takes the trace out of Ã. Θ's damping may differ in form.
 
 ## 5. Seen already
@@ -68,17 +69,21 @@ Output of `tools/judge.py`: `results/judged.txt`.
 | `strong` | error of g_xx below 1 to T = 1000 | passes 1 at T = **767**; stays below | 677; stays below | **alike** |
 | `weak_punct` | lapse wave at most 0.1 of its first size at T = 1000 | **1.31** and **1.30** | 1.34 and 1.17 | **alike** |
 | `shift_punct` | the lapse does not fall to zero | falls, T = **116.75** and **135.25** | 126 and 131 | **alike** |
-| `noise` | growth from T = 500 to 1000 at most 3 times | 1.93; **3.68** | 10.9 and 11.9 | **mixed** |
-| `noise_short` | growth from T = 1 to 10 at most 1.5 times | 0.91; 1.11 | 1.6 at ρ = 1 | **only Roemer** |
+| `noise` | growth from T = 500 to 1000 at most 3 times | 1.93; **3.68** | 10.9 and 11.9 | **mixed** – withdrawn, see below |
+| `noise_short` | growth from T = 1 to 10 at most 1.5 times | 0.91; 1.11 | 1.6 at ρ = 1 | **only Roemer** – withdrawn, see below |
 | `diagonal` | error at T = 100, ρ = 2, beside ours | 2.12·10⁻³, 0.30 of ours | 7.03·10⁻³ | **mixed** |
 | `shifted` | error of g_xx below 1 to T = 1000 | passes 1 at T = 360; stays below | 463; stays below | none (section 10) |
 
 - **Three waves fail in both programs.** They stay failed on the website; the Toolkit's numbers are told beside them.
+**Correction, 1 January 2027:** the words for `noise` and `noise_short` are withdrawn. The Toolkit's noise lay in the lapse only, so the two programs were given different problems. Its numbers in these two rows say nothing about Roemer's check. They are judged anew in section 14. The next point falls with them.
 - **The noise is where ours stands alone:** over the short time only Roemer misses, and over the long time it grows three to six times as much. The noise is not put on the same fields in both programs (section 4), so the first step is a common start. That gets its own plan.
 - **The diagonal wave:** the Toolkit's error is smaller, 0.56 and 0.30 of ours at ρ = 1 and 2. It misses 1 % too, but ρ = 3 was not run.
+  **Added, 1 January 2027:** the two programs ran different formulations here, CCZ4 and Z4c (section 4). Section 14 runs Roemer in CCZ4.
 
 ## 12. The noise from a common start: rules written 1 January 2027, before these runs
 Section 11 leaves the noise as the case where Roemer stands alone. Two differences are known from section 4: the Toolkit's noise lies in g_ij, K_ij and α only, so its evolved fields begin with det γ̃ = 1 and tr Ã = 0, while ours lies in every evolved field and breaks both; and the Toolkit takes the trace out of Ã at every step, which Roemer does only with `impose_algebraic_constraints`. Which of the two makes the difference?
+
+**Correction, 1 January 2027:** the first of the two differences is described wrongly. The Toolkit's noise lay in α only. `NOISE_ADM` puts it where the Toolkit was *meant* to have it, not where it had it.
 
 **Runs:** Roemer, CCZ4 without damping and dissipation, noise placed as the Toolkit places it (`NOISE_ADM`), three samples, ρ = 1 and 2, the option off and on, both lengths: 24 runs of some minutes on a processor (`tools/noise_ours.sh`). E is the Toolkit's measure, the largest error of the six components of g_ij.
 **Seen before:** nothing of these runs. Known: with noise in every field the option makes the check pass (`../../algebraic-constraints/README.md`).
@@ -97,6 +102,8 @@ Section 11 leaves the noise as the case where Roemer stands alone. Two differenc
 ## 13. The noise from a common start: judged, 1 January 2027, 03:11
 All 24 runs ended (`results/noise_start.txt`). **The start**, for both lengths: with the noise placed as the Toolkit places it, and the option off, Roemer's growth is within the limits at both spacings.
 
+**Correction, 1 January 2027:** what this section says of Roemer alone stands: with noise in g_ij, K_ij and α, and the option off, its growth is within the limits at both spacings. Every comparison with the Toolkit falls: the words "as the Toolkit places it", the last column of the table, and "Not explained" below. The Toolkit had no noise in K_ij, and it is the mean of K_ij that makes the metric grow in step with time (LISTS.md, section 4). That "only Roemer" is taken back stays right, for another reason than the one given here.
+
 | Median of three samples | Allowed | Roemer, ρ = 1 and 2 | Einstein Toolkit |
 |---|---|---|---|
 | E(1000)/E(500) | 3 | 1.99 and 1.99 | 1.93 and 3.68 |
@@ -104,3 +111,58 @@ All 24 runs ended (`results/noise_start.txt`). **The start**, for both lengths: 
 
 The option changes none of the ratios by more than 0.02 here. So the strong growth of the failed check needs noise that breaks det γ̃ = 1 and tr Ã = 0 from the start; "only Roemer" of section 11 is taken back for `noise_short`. The check, which asks for noise in every evolved field, stays failed without the option.
 **Not explained:** the error itself is larger in Roemer. At T = 1000 it is 2.1 to 3.6·10⁻⁸ and 4.3 to 5.9·10⁻⁹, in the Toolkit 1.8·10⁻¹⁰ and 3.2·10⁻¹⁰. It grows in step with time, as the theory allows. No rule was written for the size. One difference is known: the Toolkit's grid has five points across the line in both directions, so 25 times as many random numbers.
+
+## 14. Second round: rules written 1 January 2027, before these runs
+[LISTS.md](LISTS.md) leaves two questions. Everything is run by `tools/second_round.sh` and judged by `tools/second_judge.py`.
+
+**Seen before:** nothing of these runs. Known: all numbers above; Roemer's CCZ4 wave along x; a calculation to first order of the noise (LISTS.md, section 4, and 60 samples more for the limits below). To see that the programs run, and how fast, Roemer's 5 × 5 points were tried for at most 0.2 crossing times and the diagonal wave in CCZ4 for at most 0.1. The Toolkit's new inputs have not been tried with the Toolkit, only with a stand-in that writes files of the same form.
+
+### 14.1 The diagonal wave in CCZ4
+**Question:** is the Toolkit's smaller error that of its formulation?
+**Runs:** Roemer, CCZ4, A = 0.1, ρ = 1 and 2, to T = 100, all else as in check 3. The wave lies in the plane of x and z (`diagonal-xz`) instead of x and y, because the solver is faster along z; after 0.05 crossing times at ρ = 1 all printed numbers were the same. The root mean square of the error of g_xx is divided by the Toolkit's, 3.94·10⁻² and 2.12·10⁻³. With Z4c that ratio is 1.78 and 3.33.
+
+| Word | If | What follows |
+|---|---|---|
+| **the formulation** | the ratio is between 0.8 and 1.25 at both ρ. Along x the two CCZ4 programs are within about 10 % | the two programs agree, and (a) is closed. The failed check is one of Z4c and stays failed. CCZ4's number is told beside it. Whether the guide should say something about waves at an angle goes to the Author |
+| **the programs** | the ratio is at least 1.5 at both ρ | the same equations give different errors: one step from the same state (D177, step 3), and a run with the algebraic constraints imposed |
+| **not decided** | else | the numbers are told. The next step is the same as for "the programs" |
+
+A run that stops early counts as an infinite error.
+**Prediction:** the formulation, 75 %.
+
+### 14.2 The noise, the same problem in both programs
+**Question:** does Roemer do as the Toolkit does when both have noise in g_ij, K_ij and α on 50ρ × 5 × 5 points?
+**Runs:** the Toolkit, `noise_short` and `noise`, ρ = 1 and 2, one sample each. Roemer, the same with `ACROSS=5`, three samples each. CCZ4, no damping, no dissipation, the option for the algebraic constraints off. The long axis of Roemer's grid is z, which only renames the axes.
+
+**The Toolkit's start** is made by settings, in three inputs. The first adds the noise and takes no step; the Toolkit then fills its periodic edge and writes the 13 fields. The second reads them, computes Γ̂ and takes no step. The third is the run, with the same reading. So Γ̂ is computed from fields whose edge is filled already. `tools/check_start.py` refuses the start, and the run is not made, unless
+- the log says for each of the 13 fields that noise was added, and has no warning of the noise module;
+- the largest noise of every field is between 0.35 and 1.01 of the number in the input, and the 13 differ by less than a factor 1.3;
+- after the reading the fields are the same, and the evolved Γ̂ differs from that of the metric by at most 10⁻¹². With an edge that is not filled it would be some 10⁻⁹.
+
+A refused start gives no verdict. Its cause is looked for, and nothing else is changed.
+
+**Growth,** by the check's own limits: E(10)/E(1) at most 1.5, E(1000)/E(500) at most 3. For Roemer the median of the three samples counts.
+
+| Word, for each length | If | What follows |
+|---|---|---|
+| **alike, both within the limit** | at both ρ in both programs | Roemer does on this start what the Toolkit does. The check, with noise in every field, stays failed without the option, and the Toolkit says nothing about it |
+| **alike, both outside the limit** | each program is outside at one ρ or both | the limit is not kept by either on this grid; told beside the check |
+| **only Roemer outside** | the Toolkit is within at both ρ | the fault is looked for in Roemer, first by one step from the same state |
+| **only the Toolkit outside** | Roemer is within at both ρ | told; no work on Roemer |
+
+**Size,** so that different samples and amplitudes can be compared. Every sample of both programs has to fit:
+- *short:* E(10) is between 5 and 10 times E(0). In the calculation, 60 samples lie between 5.8 and 8.4;
+- *long:* E(1000) is 2000 times the largest mean of K_ij at the start, within 15 %, with 1.8·10⁻¹⁰ (ρ = 1) and 3.2·10⁻¹⁰ (ρ = 2) more allowed for rounding. Those are the Toolkit's errors with noise in the lapse alone. In the calculation the ratio is 1.01 to 1.06.
+
+| Word | If | What follows |
+|---|---|---|
+| **explained in both** | every sample fits | "Not explained" of section 13 is closed: the size of the error is that of the mean of K_ij, and the number of points across sets that mean |
+| **not explained in …** | a sample of that program does not fit | the first-order equations do not describe that program's run; one step from the same state |
+
+**Not concluded:** that either program is right about the noise of the published test, which lies in every evolved field.
+**Prediction:** alike and within the limit for both lengths, 85 %; explained in both, 80 %. The Toolkit's long run at ρ = 2 is the likeliest exception, since rounding is largest there.
+
+### 14.3 Order, cost, stopping
+Cheapest first: the diagonal wave, then the noise in the order of its length. From short timings on the laptop, in core hours: the diagonal wave 0.7 (ρ = 1) and 4 (ρ = 2); each sample of Roemer's noise 0.06 and 0.2 (short), 1.1 and 4 (long). The Toolkit at two threads took 4 and 13 minutes (short), 1.7 and 7 hours (long) in the first round. With 32 threads all noise runs go side by side, so the round lasts about as long as the Toolkit's longest run: 8 hours. A run that is stopped goes on from its saved state, except the diagonal wave, which begins again.
+A run ends at its last time, the Toolkit's at 30 hours at the latest. No run is made again with other settings, unless its start was refused.
+**A second run in the generalized harmonic formulation?** No, as in LISTS.md: the Toolkit has no such code.

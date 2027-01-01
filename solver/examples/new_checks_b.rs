@@ -1,6 +1,8 @@
 //! The programs of `verification/new-checks-0.16b` that need no graphics card: they print numbers and judge nothing (that is `judge.py`).
 //!
 //!     new_checks_b diagonal FORMULATION AMPLITUDE RHO T_END EVERY   # gauge wave along the grid's diagonal (check 3)
+//!     new_checks_b diagonal-xz FORMULATION AMPLITUDE RHO T_END EVERY  # the same wave in the plane of x and z: the same numbers (rms_xy is then g_xz,
+//!                                                                     # rms_yy g_zz) in much less time, since the solver takes many points along z at once
 //!     new_checks_b axis FORMULATION AMPLITUDE RHO T_END EVERY       # the same wave length along x, for comparison (check 3)
 //!     new_checks_b trumpet FOLDER NAME                              # points of the finest box from a run's `fields` and `track` output (check 7)
 //!     new_checks_b robinson A L_MAX DT T_END                        # Robinson-Trautman waves at null infinity (check 10)
@@ -55,7 +57,14 @@ fn wave(diagonal: bool, a: f64, x: [f64; 3], t: f64) -> Adm {
     )
 }
 
-fn gauge_wave(diagonal: bool, a: &[String]) {
+/// The same with the axes y and z exchanged.
+fn exchanged((g, k, alpha, beta): Adm) -> Adm {
+    let swap = |v: [f64; 6]| [v[0], v[2], v[1], v[5], v[4], v[3]];
+    (swap(g), swap(k), alpha, beta)
+}
+
+/// `along_z`: the diagonal lies in the plane of x and z.
+fn gauge_wave(diagonal: bool, along_z: bool, a: &[String]) {
     let formulation = match a[0].as_str() {
         "z4c" => Formulation::Z4c,
         "ccz4" => Formulation::Ccz4,
@@ -64,8 +73,10 @@ fn gauge_wave(diagonal: bool, a: &[String]) {
     let number = |i: usize| a[i].parse::<f64>().unwrap();
     let (amplitude, rho, t_end, every) = (number(1), number(2) as usize, number(3), number(4));
     let n = 50 * rho;
-    let mut g = Z4cGrid::new_box([n, if diagonal { n } else { 1 }, 1], 1.0 / n as f64);
-    g.fill_from_adm(|x| wave(diagonal, amplitude, x, 0.0));
+    let across = if diagonal { n } else { 1 };
+    let mut g = Z4cGrid::new_box(if along_z { [n, 1, across] } else { [n, across, 1] }, 1.0 / n as f64);
+    let at = |x: [f64; 3], t: f64| if along_z { exchanged(wave(diagonal, amplitude, [x[0], x[2], x[1]], t)) } else { wave(diagonal, amplitude, x, t) };
+    g.fill_from_adm(|x| at(x, 0.0));
     let params = Testbed::GaugeWave { amplitude }
         .params(1.0, TestbedGauge::Specified)
         .with_formulation(formulation);
@@ -73,16 +84,17 @@ fn gauge_wave(diagonal: bool, a: &[String]) {
     let per_row = (every / dt).round() as usize;
     println!("t,rms_xx,max_xx,rms_xy,rms_yy,hamiltonian");
     let row = |g: &Z4cGrid, t: f64| {
-        let [nx, ny, _] = g.dims();
+        let (nx, ny) = (g.dims()[0], across);
         let (mut s, mut largest) = ([0.0f64; 3], 0.0f64);
         for ix in 0..nx {
-            for iy in 0..ny {
+            for i in 0..ny {
+                let (iy, iz) = if along_z { (0, i) } else { (i, 0) };
                 let (exact, chi) = (
-                    wave(diagonal, amplitude, g.point(ix, iy, 0), t).0,
-                    g.get(ix, iy, 0, Z_CHI),
+                    at(g.point(ix, iy, iz), t).0,
+                    g.get(ix, iy, iz, Z_CHI),
                 );
-                for (q, c) in [0usize, 1, 3].into_iter().enumerate() {
-                    let e = g.get(ix, iy, 0, Z_GT + c) / chi - exact[c];
+                for (q, c) in (if along_z { [0usize, 2, 5] } else { [0, 1, 3] }).into_iter().enumerate() {
+                    let e = g.get(ix, iy, iz, Z_GT + c) / chi - exact[c];
                     s[q] += e * e;
                     if c == 0 {
                         largest = largest.max(e.abs());
@@ -520,8 +532,9 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let number = |i: usize| a[i].parse::<f64>().unwrap();
     match (a.first().map(|s| s.as_str()), a.len()) {
-        (Some("diagonal"), 6) => gauge_wave(true, &a[1..]),
-        (Some("axis"), 6) => gauge_wave(false, &a[1..]),
+        (Some("diagonal"), 6) => gauge_wave(true, false, &a[1..]),
+        (Some("diagonal-xz"), 6) => gauge_wave(true, true, &a[1..]),
+        (Some("axis"), 6) => gauge_wave(false, false, &a[1..]),
         (Some("trumpet"), 3) => trumpet(&a[1], &a[2]),
         (Some("robinson"), 5) => robinson(number(1), number(2) as usize, number(3), number(4)),
         (Some("robinson-start"), 3) => robinson_start(number(1), number(2) as usize),
