@@ -12,7 +12,8 @@
 //! body = 1                 # the boxes from level 2 on follow the black hole
 //! [boundary]
 //! kind = "fixed"           # the edge keeps its first values (the default for a black hole at rest); "sommerfeld" (the default
-//!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
+//!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest; "constraint_preserving":
+//!                          # no violation of the constraints comes in
 //! [initial_data]
 //! kind = "kerr_schild"     # or "harmonic_schwarzschild", "flat", "gauge_wave", "linear_wave"
 //! mass = 1.0
@@ -235,6 +236,31 @@ pub(crate) fn excision<'a>(file: &File<'a>) -> Result<Option<Keys<'a>>, String> 
     Ok(all.pop())
 }
 
+/// The least γ₀ M of a black hole with the constraint-preserving edge.
+const LEAST_DAMPING: f64 = 0.5;
+
+/// Whether the constraint-preserving edge can hold these data: a black hole's own values at the edge must be a solution at rest, in the
+/// coordinates that the run keeps.
+fn preserving_edge(data: &GhData, p: &GhParams, gauge_source: &str) -> Result<(), String> {
+    const EDGE: &str = "[boundary] kind = \"constraint_preserving\"";
+    let Some(hole) = data.black_hole() else { return Ok(()) };
+    if hole.velocity != [0.0; 3] {
+        return Err(format!("{EDGE} needs a black hole at rest (velocity = {:?}): the edge keeps what comes in as it was at the start", hole.velocity));
+    }
+    if (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || p.mu_l != 0.0 || p.mu_s != 0.0 {
+        return Err(format!("{EDGE} with a black hole: with this [gauge] the run leaves the coordinates of its data, whose values at the edge are the given solution"));
+    }
+    if p.gamma0 * hole.mass < LEAST_DAMPING {
+        return Err(format!(
+            "{EDGE} with a black hole: gamma0 = {} is below {LEAST_DAMPING}/mass = {}. In a radial model of the edge the error grows when the constraints are damped more weakly than about 0.41/mass; \
+             why is not known",
+            p.gamma0,
+            LEAST_DAMPING / hole.mass
+        ));
+    }
+    Ok(())
+}
+
 /// Read a GH run file.
 pub fn parse(text: &str) -> Result<GhRunFile, String> {
     let root = root(text)?;
@@ -256,7 +282,12 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     // a black hole at rest is stationary: its values at the edge are exact. The outgoing-wave rule moves the stored gauge source, which falls
     // like 1/r², and with spin the metric too, and spoils the hole within some tens of M
     let at_rest = data.black_hole().is_some_and(|k| k.velocity == [0.0; 3]);
-    let fixed = file.section("boundary").opt_word("kind").map_or(at_rest, |b| b == "fixed");
+    let boundary = match file.section("boundary").opt_word("kind") {
+        Some("constraint_preserving") => GhBoundary::ConstraintPreserving,
+        Some("fixed") => GhBoundary::Fixed,
+        None if at_rest => GhBoundary::Fixed,
+        _ => GhBoundary::Radiative,
+    };
     let mut params = GhParams { gamma0: ev.sub_or_empty("damping").num_or("gamma0", || data.black_hole().map_or(0.0, |k| 1.0 / k.mass)), mu_l: ga.num("mu_l"), mu_s: ga.num("mu_s"), exponent: ga.num("exponent"), ..GhParams::default() };
     let gauge_source = ga.word("source").to_string();
     if gauge_source == "initial"
@@ -283,6 +314,13 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     let observe = observers(&file);
+    let device = device(&file.section("device"), "generalized harmonic runs")?;
+    if boundary == GhBoundary::ConstraintPreserving {
+        preserving_edge(&data, &params, &gauge_source)?;
+        if device == "gpu" {
+            return Err("[boundary] kind = \"constraint_preserving\" runs on the processor only: [device] kind = \"cpu\"".into());
+        }
+    }
     if let Some(o) = observe.iter().find(|o| o.kind == "metric_error") {
         let shell = Shell::of(o);
         shell.check(&grid, &data, t_end)?;
@@ -295,7 +333,7 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         points: grid.int("points"),
         levels: grid.int("levels"),
         centre: grid.vec3("centre"),
-        boundary: if fixed { GhBoundary::Fixed } else { GhBoundary::Radiative },
+        boundary,
         follow: grid.sub("follow").is_some(),
         data,
         t_end,
@@ -306,7 +344,7 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         fit_start: ga.flag("fit_start"),
         shift_term: shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy)),
         excision,
-        device: device(&file.section("device"), "generalized harmonic runs")?,
+        device,
         observe,
         checkpoint: Checkpoints::of(&file),
         identity: file.identity(),

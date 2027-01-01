@@ -730,7 +730,7 @@ The outer edge.
 
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
-| `kind` | "sommerfeld" or "fixed" | `"fixed"` for a black hole at rest, else `"sommerfeld"` |  | the outer edge: outgoing waves, or its first values kept |
+| `kind` | "sommerfeld", "fixed" or "constraint_preserving" | `"fixed"` for a black hole at rest, else `"sommerfeld"` |  | the outer edge: outgoing waves, its first values kept, or a condition that lets no violation of the constraints in |
 
 ### `[gauge]`
 

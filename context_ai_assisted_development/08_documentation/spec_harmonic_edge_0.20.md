@@ -71,7 +71,7 @@ For one wave in one dimension this gives ∂_t Q = −∂_x Q.
 ## 5. The given solution
 
 A hole's field is not flat at the edge, and a flat rule moves it there; that is why `"sommerfeld"` must not be used for a hole at rest. So the exact solution says what comes in: G_given and U_given are G and U of the exact solution.
-- **Hole at rest:** computed once from the start data, by the same function on the same grid. Then G − G_given and U − U_given are zero to the last bit at the start. Ten numbers per point of the edge: the gauge and wave parts of Δ.
+- **Hole at rest:** computed once from the start data, by the same function on the same grid. Then G − G_given and U − U_given are zero to the last bit at the start. Ten numbers per point of the edge, as one tensor W = G − TT(G) + 2 TT(U): d^b W_ab = d^b G_ab and TT(W) = 2 TT(U), so it holds all that step 3 needs of both (for the other choice W = G).
 - **Flat space and waves:** zero in place of G_given and U_given, with ψ less the flat metric in G.
 - **A moving hole:** the same formula with the exact solution at the time of each stage, its ∂_t included. Not in the first version, as excision of moving holes is not solved either: **refused**.
 - K_a gets nothing subtracted: it is zero for every exact solution.

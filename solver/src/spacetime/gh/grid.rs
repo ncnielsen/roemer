@@ -39,6 +39,11 @@ pub trait PointKernel: Sync {
     fn listed(&self) -> Option<ListedRates> {
         None
     }
+    /// The parameters of the GH system, if this is that system: for [`GhBoundary::ConstraintPreserving`], which no other has.
+    #[doc(hidden)]
+    fn harmonic(&self) -> Option<&GhParams> {
+        None
+    }
 }
 
 /// The GH system as a [`PointKernel`]: 24 fields, second derivatives of the 10 metric components, dissipation on ψ and Q.
@@ -82,10 +87,17 @@ impl PointKernel for GhKernel<'_> {
     fn listed(&self) -> Option<ListedRates> {
         Some(ListedRates::harmonic(self.0))
     }
+    fn harmonic(&self) -> Option<&GhParams> {
+        Some(self.0)
+    }
 }
+use super::edge::EdgePoint;
+#[doc(hidden)]
+pub use super::edge::EdgeWave;
 use super::excision::{self, Excision, Geometry, Refill};
 use super::stencils::{
-    self, ACTIVE, D1_C, D1_SIXTH, D2_C, D2_SIXTH, EIGHTH_DIFFERENCE, FULL, Stencil,
+    self, ACTIVE, D1_C, D1_SIXTH, D2_C, D2_SIXTH, EDGE_DISSIPATION, EIGHTH_DIFFERENCE, FULL,
+    Stencil,
 };
 use super::tree::{GhBox, GhBoxes};
 use crate::mesh::step::{Plan, execute};
@@ -108,6 +120,10 @@ pub enum GhBoundary {
     Radiative,
     /// The band is not evolved (its values set from outside: a refined box's parent, or an exact solution).
     Fixed,
+    /// Every point is evolved, the three outer layers with one-sided differences. In the outermost one a condition lets violations of the
+    /// constraints out and none in, and what comes in of the coordinates and of gravitational waves is that of a given solution: flat space,
+    /// or the state at [`GhGrid::hold_edge`]. Only for the GH system itself.
+    ConstraintPreserving,
 }
 
 /// One copied time derivative of simple excision: rhs(point) = w[0]·rhs(src[0]) + w[1]·rhs(src[1]).
@@ -161,6 +177,9 @@ pub struct GhGrid {
     shift_term: bool,
     /// [`Self::set_sixth_order`].
     sixth_order: bool,
+    /// The given solution at [`Self::edge_points`] ([`Self::hold_edge`]); empty: flat space.
+    edge_given: Vec<[f64; 10]>,
+    edge_wave: EdgeWave,
     /// The copies.
     copies: Vec<RhsCopy>,
     /// Availability codes (with an excision), see [`stencils`].
@@ -189,6 +208,8 @@ impl GhGrid {
             copy_reach: 2,
             shift_term: false,
             sixth_order: false,
+            edge_given: Vec::new(),
+            edge_wave: EdgeWave::Weyl,
             copies: Vec::new(),
             codes: None,
             refills: Vec::new(),
@@ -210,6 +231,8 @@ impl GhGrid {
             copy_reach: 2,
             shift_term: false,
             sixth_order: false,
+            edge_given: Vec::new(),
+            edge_wave: EdgeWave::Weyl,
             copies: Vec::new(),
             codes: None,
             refills: Vec::new(),
@@ -544,7 +567,26 @@ impl GhGrid {
 
     #[inline]
     fn code(&self, p: usize) -> u32 {
-        self.codes.as_ref().map_or(FULL, |c| c[p])
+        let code = self.codes.as_ref().map_or(FULL, |c| c[p]);
+        if self.boundary != GhBoundary::ConstraintPreserving || code & ACTIVE == 0 {
+            return code;
+        }
+        let [_, ny, nz] = self.dims;
+        // (an excised region never comes near the edge)
+        [p / (ny * nz), (p / nz) % ny, p % nz]
+            .iter()
+            .enumerate()
+            .filter(|&(a, &i)| i < BAND || i + BAND >= self.dims[a])
+            .fold(code, |code, (a, &i)| {
+                let (l, r) = (i.min(3) as u32, (self.dims[a] - 1 - i).min(3) as u32);
+                code & !(0xf << (4 * a)) | l << (4 * a) | r << (4 * a + 2)
+            })
+    }
+
+    /// Whether every stencil on the grid is centred.
+    #[inline]
+    fn all_centred(&self) -> bool {
+        self.codes.is_none() && self.boundary != GhBoundary::ConstraintPreserving
     }
 
     /// The derivatives at an evolved point: first derivatives of every field, second derivatives of the leading
@@ -775,14 +817,19 @@ impl GhGrid {
     /// How far away the points at −2, −1, 1, 2 along each axis are, if all differences at the point are centred ones.
     fn centred(&self, idx: [usize; 3]) -> Option<[[isize; 4]; 3]> {
         let p = self.index(idx[0], idx[1], idx[2]);
+        if self.boundary == GhBoundary::ConstraintPreserving
+            && (0..3).any(|a| idx[a] < 2 || idx[a] + 2 >= self.dims[a])
+        {
+            return None;
+        }
         let near: [[isize; 4]; 3] = std::array::from_fn(|a| {
             [-2, -1, 1, 2].map(|k| self.nb(idx, a, k) as isize - p as isize)
         });
         let wide = |q: usize, a: usize| {
-            self.codes.is_none()
+            self.all_centred()
                 || (stencils::left(self.code(q), a) >= 2 && stencils::right(self.code(q), a) >= 2)
         };
-        let all = self.codes.is_none()
+        let all = self.all_centred()
             || ((0..3).all(|a| wide(p, a))
                 && [(0, 1), (0, 2), (1, 2)]
                     .iter()
@@ -827,6 +874,26 @@ impl GhGrid {
             }
             s
         };
+        // −ΔᵀΔ of the third differences Δ that fit on the grid, along the axes whose edge is near: it only takes energy away
+        let at_the_edge = |s: &mut [f64]| {
+            for a in 0..3 {
+                let (left, right) = (idx[a], self.dims[a] - 1 - idx[a]);
+                let (row, side) = match (left < BAND, right < BAND) {
+                    (true, _) => (left, 1),
+                    (_, true) => (right, -1),
+                    _ => continue,
+                };
+                let u: [&[f64]; 6] = std::array::from_fn(|k| {
+                    &self.data[self.nb(idx, a, side * (k as i32 - row as i32)) * nf..][..dissipated]
+                });
+                let w = &EDGE_DISSIPATION[row];
+                for (f, s) in s.iter_mut().enumerate() {
+                    *s += w[0] * u[0][f] + w[1] * u[1][f] + w[2] * u[2][f] + w[3] * u[3][f]
+                        + w[4] * u[4][f]
+                        + w[5] * u[5][f];
+                }
+            }
+        };
         if self.shift_term {
             let b = shift(&self.data[p * nf..p * nf + 10]);
             let i12h2 = 1.0 / (12.0 * self.h * self.h);
@@ -838,8 +905,12 @@ impl GhGrid {
         }
         if eps_ko != 0.0 {
             let scale = eps_ko / (64.0 * self.h);
+            let mut all = sum(dissipated, None);
+            if self.boundary == GhBoundary::ConstraintPreserving {
+                at_the_edge(&mut all[..dissipated]);
+            }
             row.iter_mut()
-                .zip(&sum(dissipated, None)[..dissipated])
+                .zip(&all[..dissipated])
                 .for_each(|(r, s)| *r += scale * s);
         }
     }
@@ -850,6 +921,96 @@ impl GhGrid {
     }
 
     /// Evolved index range along an axis.
+    fn evolved_axis(&self, a: usize) -> std::ops::Range<usize> {
+        match self.boundary {
+            GhBoundary::ConstraintPreserving => 0..self.dims[a],
+            _ => self.interior_axis(a),
+        }
+    }
+
+    /// The points of the outermost layer, where [`GhBoundary::ConstraintPreserving`] sets its condition, in the order of the data.
+    pub fn edge_points(&self) -> Vec<usize> {
+        let [_, ny, nz] = self.dims;
+        (0..self.npts())
+            .filter(|p| self.outermost([p / (ny * nz), (p / nz) % ny, p % nz]))
+            .collect()
+    }
+
+    fn outermost(&self, idx: [usize; 3]) -> bool {
+        (0..3).any(|a| idx[a] == 0 || idx[a] + 1 == self.dims[a])
+    }
+
+    /// The present state is the given solution of [`GhBoundary::ConstraintPreserving`]: what comes in of the coordinates and of
+    /// gravitational waves stays as it is now. For a solution that does not depend on time, such as a black hole at rest.
+    pub fn hold_edge(&mut self, params: &GhParams) {
+        assert_eq!(self.boundary, GhBoundary::ConstraintPreserving);
+        let wave = self.edge_wave;
+        let given = self
+            .edge_points()
+            .par_iter()
+            .map(|&p| {
+                let mut at = self.edge_point(p);
+                let all = rhs_point(at.u, &at.d, params);
+                at.rate.copy_from_slice(&all[Q..Q + 10]);
+                at.given(params, wave)
+            })
+            .collect();
+        self.edge_given = given;
+    }
+
+    /// W_ab of the given solution at [`Self::edge_points`]; empty for flat space.
+    #[doc(hidden)]
+    pub fn edge_given(&self) -> &[[f64; 10]] {
+        &self.edge_given
+    }
+
+    /// What the edge gives for the part of the gravitational wave; before [`Self::hold_edge`].
+    #[doc(hidden)]
+    pub fn set_edge_wave(&mut self, wave: EdgeWave) {
+        self.edge_wave = wave;
+        self.edge_given.clear();
+    }
+
+    /// A point of the edge, without its rates.
+    fn edge_point(&self, p: usize) -> EdgePoint<'_> {
+        let [_, ny, nz] = self.dims;
+        let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
+        EdgePoint {
+            u: &self.data[p * self.nf..][..self.nf],
+            d: self.derivs(idx[0], idx[1], idx[2]),
+            rate: [0.0; 10],
+            x: std::array::from_fn(|a| {
+                (idx[a] as f64 - 0.5 * (self.dims[a] as f64 - 1.0)) * self.h
+            }),
+        }
+    }
+
+    /// The condition at the outermost points, whose rates in `rhs` are those of the equations alone; then their dissipation.
+    fn constraint_preserving_rhs(&self, rhs: &mut [f64], params: &GhParams, eps_ko: f64) {
+        let [_, ny, nz] = self.dims;
+        let points = self.edge_points();
+        let changes: Vec<[f64; 10]> = points
+            .par_iter()
+            .enumerate()
+            .map(|(k, &p)| {
+                let mut at = self.edge_point(p);
+                at.rate.copy_from_slice(&rhs[p * self.nf + Q..][..10]);
+                let given = self.edge_given.get(k).unwrap_or(&[0.0; 10]);
+                at.change(params, self.edge_wave, given)
+            })
+            .collect();
+        for (p, change) in points.into_iter().zip(changes) {
+            let row = &mut rhs[p * self.nf..][..self.nf];
+            row[Q..]
+                .iter_mut()
+                .zip(change)
+                .for_each(|(r, c)| *r += c);
+            let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
+            self.add_sixth_differences(idx, row, 10, H, eps_ko);
+        }
+    }
+
+    /// The indices along an axis of the points with centred stencils about them.
     fn interior_axis(&self, a: usize) -> std::ops::Range<usize> {
         match self.boundary {
             GhBoundary::Periodic => 0..self.dims[a],
@@ -873,12 +1034,19 @@ impl GhGrid {
         let (second, dissipated) = (kernel.second_order(), kernel.dissipated());
         let [_, ny, nz] = self.dims;
         let ranges = [
-            self.interior_axis(0),
-            self.interior_axis(1),
-            self.interior_axis(2),
+            self.evolved_axis(0),
+            self.evolved_axis(1),
+            self.evolved_axis(2),
         ];
         let mut rhs = vec![0.0; self.data.len()];
         let listed = kernel.listed();
+        let preserving = (self.boundary == GhBoundary::ConstraintPreserving).then(|| {
+            kernel
+                .harmonic()
+                .expect("the constraint-preserving edge is for the GH system")
+        });
+        // (at the outermost points the dissipation comes after the condition)
+        let dissipate_here = |idx| preserving.is_none() || !self.outermost(idx);
         rhs.par_chunks_mut(ny * nz * nf).enumerate().for_each_init(
             || listed.as_ref().map(ListedRates::prepare),
             |working, (ix, slab)| {
@@ -913,7 +1081,7 @@ impl GhGrid {
                                 slab[place(idx).start + f] = *r;
                             }
                         }
-                        group.iter().for_each(|&idx| {
+                        group.iter().filter(|&&idx| dissipate_here(idx)).for_each(|&idx| {
                             self.add_sixth_differences(
                                 idx,
                                 &mut slab[place(idx)],
@@ -931,7 +1099,9 @@ impl GhGrid {
                             &self.point_derivs(ix, iy, iz, second),
                             row,
                         );
-                        self.add_sixth_differences(idx, row, second, dissipated, eps_ko);
+                        if dissipate_here(idx) {
+                            self.add_sixth_differences(idx, row, second, dissipated, eps_ko);
+                        }
                     }
                 }
             },
@@ -941,6 +1111,9 @@ impl GhGrid {
                 rhs[c.point * nf + f] =
                     c.w[0] * rhs[c.src[0] * nf + f] + c.w[1] * rhs[c.src[1] * nf + f];
             }
+        }
+        if let Some(params) = preserving {
+            self.constraint_preserving_rhs(&mut rhs, params, eps_ko);
         }
         if self.boundary == GhBoundary::Radiative {
             self.radiative_rhs(&mut rhs);
@@ -1031,7 +1204,7 @@ impl GhGrid {
         self.step_rk4_with(dt, params, eps_ko, |_, _| {});
     }
 
-    /// The constraint C_a = H_a + Γ_a at every evolved interior point (NaN elsewhere): 4 values per point. (On a
+    /// The constraint C_a = H_a + Γ_a at every evolved point three or more from the edge (NaN elsewhere): 4 values per point. (On a
     /// grid of another kernel the first 24 fields must be the GH ones, as for [`Self::adm_all`] and [`Self::to_z4c`].)
     pub fn constraint_field(&self, params: &GhParams) -> Vec<f64> {
         let [_, ny, nz] = self.dims;

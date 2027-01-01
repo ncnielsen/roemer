@@ -1,9 +1,10 @@
 //! Checks N, W and V of `verification/harmonic-edge/PLAN.md`: noise, a gravitational wave and a constraint violation at the outer edge of
-//! a generalized harmonic grid. The long ones are `ignored`; their commands are in `run.sh` there. Each prints its numbers, and judges the
-//! constraint-preserving edge when [`EDGES`] has it; until then the two present edges are measured.
+//! a generalized harmonic grid. The long ones are `ignored`; their commands are in `run.sh` there. Each prints the numbers of every edge in
+//! [`EDGES`] and judges the constraint-preserving one.
 
 use roemer_core::spacetime::gh::data::add_noise;
 use roemer_core::spacetime::gh::equations::{G, H, Q};
+use roemer_core::spacetime::gh::grid::EdgeWave;
 use roemer_core::spacetime::gh::{GhBoundary, GhGrid, GhParams, NF};
 
 #[path = "common/teukolsky.rs"]
@@ -13,8 +14,22 @@ use teukolsky::teukolsky_h;
 const AMPLITUDE: f64 = 1e-6;
 const COURANT: f64 = 0.25;
 const DISSIPATION: f64 = 0.1;
-/// The edges that are compared. The constraint-preserving one comes in as "new".
-const EDGES: [(&str, GhBoundary); 2] = [("held", GhBoundary::Fixed), ("plain", GhBoundary::Radiative)];
+/// The edges that are compared. "new" is the constraint-preserving one with Ψ₀ for the wave's part, "metric" the same with the condition on
+/// the metric, the other choice of check W.
+const EDGES: [(&str, GhBoundary); 4] = [
+    ("held", GhBoundary::Fixed),
+    ("plain", GhBoundary::Radiative),
+    ("new", GhBoundary::ConstraintPreserving),
+    ("metric", GhBoundary::ConstraintPreserving),
+];
+
+fn grid(name: &str, edge: GhBoundary, n: usize, h: f64) -> GhGrid {
+    let mut g = GhGrid::new(n, h, edge, [0.0; 3]);
+    if name == "metric" {
+        g.set_edge_wave(EdgeWave::Metric);
+    }
+    g
+}
 
 /// Flat space in coordinates that move with the shift β.
 fn flat(beta: [f64; 3]) -> [f64; NF] {
@@ -64,14 +79,20 @@ fn run(g: &mut GhGrid, gamma0: f64, t_end: f64, every: f64, mut look: impl FnMut
 }
 
 /// Noise of ±10⁻¹⁰ on flat space in [−1, 1]³: the largest error in each of the `crossings` crossings.
-fn noise(n: usize, edge: GhBoundary, beta: [f64; 3], gamma0: f64, crossings: usize) -> Vec<f64> {
-    let mut g = GhGrid::new(n, 2.0 / (n - 1) as f64, edge, [0.0; 3]);
+fn noise(n: usize, (name, edge): (&str, GhBoundary), beta: [f64; 3], gamma0: f64, crossings: usize) -> Vec<f64> {
+    let mut g = grid(name, edge, n, 2.0 / (n - 1) as f64);
     g.fill(|_| flat(beta));
+    if edge == GhBoundary::ConstraintPreserving {
+        g.hold_edge(&GhParams { gamma0, ..GhParams::default() });
+    }
     add_noise(g.raw_mut(), 1);
     let mut worst = vec![0.0f64; crossings];
     run(&mut g, gamma0, 2.0 * crossings as f64, 0.1, |t, g| {
         let k = ((t / 2.0 - 1e-9).max(0.0) as usize).min(crossings - 1);
         worst[k] = worst[k].max(error(g, |_| true, |_| flat(beta)));
+        if k % 10 == 9 && t >= 2.0 * (k + 1) as f64 - 1e-9 {
+            println!("  {name}, {beta:?}, {gamma0}, {n}: {} crossings, {:.2e}", k + 1, worst[k]);
+        }
     });
     worst
 }
@@ -81,6 +102,31 @@ fn growth(worst: &[f64]) -> (f64, f64) {
     let n = worst.len();
     let largest = |r: std::ops::Range<usize>| worst[r].iter().fold(0.0f64, |a, b| a.max(*b));
     (worst[n - 1] / worst[9], largest(3 * n / 4..n) / largest(n / 2..3 * n / 4))
+}
+
+/// One case of check N, printed; whether N1 and N2 are met.
+fn judged_noise(n: usize, edge: (&str, GhBoundary), beta: [f64; 3], gamma0: f64) -> bool {
+    let worst = noise(n, edge, beta, gamma0, 100);
+    let (end, last) = growth(&worst);
+    let good = end <= 10.0 && last <= 1.2;
+    println!(
+        "N {}, shift {beta:?}, gamma0 = {gamma0}, n = {n}: at 1, 10, 50, 100 crossings {:.2e}, {:.2e}, {:.2e}, {:.2e}; end/10 {end:.3} (at most 10), last/third quarter {last:.3} (at most 1.2)  {}",
+        edge.0, worst[0], worst[9], worst[49], worst[99], if good { "met" } else { "MISSED" }
+    );
+    good
+}
+
+/// The four cases of check N on 17 points for the new edge alone.
+#[test]
+#[ignore = "long on one thread"]
+fn noise_at_the_smallest_size() {
+    let missed: Vec<String> = [[0.0; 3], [0.3, 0.2, 0.1]]
+        .iter()
+        .flat_map(|&beta| [0.0, 1.0].map(|gamma0| (beta, gamma0)))
+        .filter(|&(beta, gamma0)| !judged_noise(17, ("new", GhBoundary::ConstraintPreserving), beta, gamma0))
+        .map(|case| format!("{case:?}"))
+        .collect();
+    assert!(missed.is_empty(), "missed: {missed:?}");
 }
 
 #[test]
@@ -94,13 +140,7 @@ fn noise_at_the_harmonic_edge() {
             }
             for gamma0 in [0.0, 1.0] {
                 for n in [17, 25] {
-                    let worst = noise(n, edge, beta, gamma0, 100);
-                    let (end, last) = growth(&worst);
-                    let good = end <= 10.0 && last <= 1.2;
-                    println!(
-                        "N {name}, shift {beta:?}, gamma0 = {gamma0}, n = {n}: at 10, 50, 100 crossings {:.2e}, {:.2e}, {:.2e}; end/10 {end:.3} (at most 10), last/third quarter {last:.3} (at most 1.2)  {}",
-                        worst[9], worst[49], worst[99], if good { "met" } else { "MISSED" }
-                    );
+                    let good = judged_noise(n, (name, edge), beta, gamma0);
                     if name == "new" && !good {
                         missed.push(format!("{beta:?} {gamma0} {n}"));
                     }
@@ -128,8 +168,8 @@ fn wave(t: f64, x: [f64; 3]) -> [f64; NF] {
 }
 
 /// (E, C) over the amplitude: the largest for `from` ≤ t ≤ `to`.
-fn wave_leaves(n: usize, edge: GhBoundary, from: f64, to: f64) -> (f64, f64) {
-    let mut g = GhGrid::new(n, 8.0 / (n - 1) as f64, edge, [0.0; 3]);
+fn wave_leaves(n: usize, (name, edge): (&str, GhBoundary), from: f64, to: f64) -> (f64, f64) {
+    let mut g = grid(name, edge, n, 8.0 / (n - 1) as f64);
     g.fill(|x| wave(0.0, x));
     let params = GhParams::default();
     let (mut e, mut c) = (0.0f64, 0.0f64);
@@ -152,7 +192,7 @@ fn a_wave_leaves_the_harmonic_edge() {
             let all: Vec<(f64, f64)> = sizes
                 .iter()
                 .map(|&n| {
-                    let (e, c) = wave_leaves(n, edge, 7.0, 12.0);
+                    let (e, c) = wave_leaves(n, (name, edge), 7.0, 12.0);
                     println!("W {name}, n = {n}: E {e:.4e}, C {c:.4e}");
                     (e, c)
                 })
@@ -165,6 +205,8 @@ fn a_wave_leaves_the_harmonic_edge() {
     let Some(new) = of("new") else { return };
     let (held, plain) = (of("held").unwrap(), of("plain").unwrap());
     let order = (new[1].1 / new[2].1).ln() / (64.0f64 / 48.0).ln();
+    let metric = of("metric").unwrap();
+    println!("the choice for the wave's part: {}", if new[2].0 < metric[2].0 / 1.1 { "Weyl scalar" } else { "metric" });
     let marks = [
         ("W1", order >= 3.0),
         ("W2", new[2].1 <= 0.2 * plain[2].1 && new[2].1 <= 0.2 * held[2].1),
@@ -175,9 +217,9 @@ fn a_wave_leaves_the_harmonic_edge() {
 }
 
 /// A violation of the constraints: the largest C_a for `from` ≤ t ≤ `to` over its first value, over the points that every edge evolves.
-fn violation(n: usize, edge: GhBoundary, from: f64, to: f64) -> f64 {
+fn violation(n: usize, (name, edge): (&str, GhBoundary), from: f64, to: f64) -> f64 {
     let h = 8.0 / (n - 1) as f64;
-    let mut g = GhGrid::new(n, h, edge, [0.0; 3]);
+    let mut g = grid(name, edge, n, h);
     g.fill(|x| {
         let mut u = flat([0.0; 3]);
         let v = AMPLITUDE * (-square([x[0] - 0.5, x[1] - 0.3, x[2]]) / (0.7 * 0.7)).exp();
@@ -204,7 +246,7 @@ fn a_violation_meets_the_harmonic_edge() {
     let mut last = Vec::new();
     for (name, edge) in EDGES {
         for n in [33, 49] {
-            let left = violation(n, edge, 10.0, 16.0);
+            let left = violation(n, (name, edge), 10.0, 16.0);
             println!("V {name}, n = {n}: C_a left {left:.4e} of its start");
             if n == 49 {
                 last.push((name, left));
@@ -246,6 +288,11 @@ fn the_measures_of_the_harmonic_edge() {
     println!("C of the exact wave at t = 0.3, 33 and 65 points: {coarse:.3e}, {fine:.3e}, order {:.2}", (coarse / fine).log2());
     assert!((coarse / fine).log2() > 3.5);
 
-    let worst = noise(13, GhBoundary::Fixed, [0.0; 3], 1.0, 2);
+    let worst = noise(13, ("held", GhBoundary::Fixed), [0.0; 3], 1.0, 2);
     assert!(worst[0] > 1e-11 && worst[1] < 1e-8, "{worst:?}");
+    for name in ["new", "metric"] {
+        let worst = noise(13, (name, GhBoundary::ConstraintPreserving), [0.3, 0.2, 0.1], 1.0, 2);
+        println!("{name}: {worst:?}");
+        assert!(worst[1] < 1e-8, "{name}: {worst:?}");
+    }
 }

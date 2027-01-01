@@ -681,6 +681,31 @@ fn the_default_boundary_follows_the_data() {
     assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\n[boundary]\nkind = \"open\"")).unwrap_err().contains("\"open\""));
 }
 
+/// The constraint-preserving edge is read for a hole at rest and for flat space, and refused where its given solution would not hold, for weak
+/// damping with a hole, and on a card.
+#[test]
+fn the_constraint_preserving_edge_of_a_run_file() {
+    use super::grid::GhBoundary;
+    let hole = GH_RUN_FILE.replace("\"fixed\"", "\"constraint_preserving\"");
+    let rf = super::runfile::parse(&hole).unwrap();
+    assert_eq!(rf.boundary, GhBoundary::ConstraintPreserving);
+    let tree = super::run::build(&rf).unwrap();
+    let edge = &tree.levels[0][0].grid;
+    assert!(edge.edge_given().len() == edge.edge_points().len() && tree.levels[1..].iter().flatten().all(|n| n.grid.boundary() == GhBoundary::Fixed));
+    let refused = |text: String, name: &str| {
+        assert!(text != hole, "{name}");
+        let e = super::runfile::parse(&text).expect_err(name);
+        assert!(e.contains("constraint_preserving") && e.contains(name), "{name}: {e}");
+    };
+    refused(hole.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]"), "at rest");
+    let damping = hole.split("[evolution]").next().unwrap().to_string() + "[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[evolution.damping]\ngamma0 = 0.4\n[[excision]]\nbody = 1\nradius = 1.5\n";
+    refused(damping.clone(), "gamma0 = 0.4");
+    assert!(super::runfile::parse(&damping.replace("0.4\n[[", "0.5\n[[")).is_ok());
+    refused(damping.replace("gamma0 = 0.4", "gamma0 = 1.0") + "[device]\nkind = \"gpu\"\n", "processor");
+    let flat = "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\n[boundary]\nkind = \"constraint_preserving\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[evolution.damping]\ngamma0 = 0.0\n";
+    assert_eq!(super::runfile::parse(flat).unwrap().boundary, GhBoundary::ConstraintPreserving);
+}
+
 /// Keys that would change nothing in a GH run are refused by name.
 #[test]
 fn keys_without_effect_are_refused_by_name() {

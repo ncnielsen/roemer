@@ -46,6 +46,8 @@ Growth rates in 10⁻³/M. The three calculations are the spectral grids with 64
 
 **S4 missed:** growth begins at γ₀ = 0.407/M (32M) and 0.411/M (48M), outside 0.32 to 0.39. We cannot explain why weak damping grows. It decides nothing about the edge.
 
+**Why the code is written all the same** (decided after these results; both misses stay misses). The radial checks choose a form of the condition and prove nothing about Roemer. The spectral grids put the mode of S2 at 10⁻⁹ or less, and with finite differences its sign changes with the number of points. What Roemer itself does is tested by the criteria in three dimensions, N, W, V and H1 to H5 of the plan, which stay exactly as they were committed. Below γ₀ = 0.5/M a run with a hole is refused.
+
 **Reported:** with the damping that falls outwards the edge is stable at 24, 32, 48 and 64M. Every case has one mode of rate zero.
 
 **Files:** `radial_amended.py`, `radial_zero_mode.py`, `ray.py` (the outgoing constraint wave in flat space).
