@@ -39,6 +39,9 @@ use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{one_message, File, Keys, Version};
 use crate::run::registry::{table as rows, Registry, Start};
 pub use crate::hydro::eos::spec::{EosSpec, TableSpec};
+#[doc(hidden)]
+pub use crate::run::advice::lines as suggestion_lines;
+pub use crate::run::advice::Suggestion;
 pub use crate::initial_data::{fuka::FukaSpec, lorene::LoreneSpec};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -416,6 +419,17 @@ impl RunFile {
         };
         load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::known_limits::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
     }
+
+    /// Options that the file does not set and for which the repository holds a measurement that another value is better for this kind of run
+    /// ([`Suggestion`]). `roemer check` prints them; a run never does, and nothing in it changes.
+    pub fn suggestions(&self) -> Vec<Suggestion> {
+        crate::run::advice::suggestions(self)
+    }
+
+    /// The numerical options, as `[table] key`, that this run could use and the file does not set, for which nothing was measured in a problem like it.
+    pub fn options_not_measured(&self) -> Vec<String> {
+        crate::run::advice::not_measured(self)
+    }
 }
 
 /// Where a run is computed.
@@ -549,7 +563,7 @@ pub struct Input {
 }
 
 /// The settings of a run, read from a run file.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub struct RunFile {
     pub grid: GridSpec,
@@ -569,6 +583,28 @@ pub struct RunFile {
     pub identity: Identity,
     /// The file with every default written out, for its output.
     pub full_text: String,
+    /// Which keys the file gives, for [`Self::suggestions`].
+    pub(crate) given: crate::run::advice::Given,
+}
+
+/// Every setting. (Not which keys were given: that is no setting, and two files of the same run read the same.)
+impl std::fmt::Debug for RunFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { grid, initial_data, gauge, evolution, device, observe, sections, cosmology, inputs, identity, full_text, given: _ } = self;
+        f.debug_struct("RunFile")
+            .field("grid", grid)
+            .field("initial_data", initial_data)
+            .field("gauge", gauge)
+            .field("evolution", evolution)
+            .field("device", device)
+            .field("observe", observe)
+            .field("sections", sections)
+            .field("cosmology", cosmology)
+            .field("inputs", inputs)
+            .field("identity", identity)
+            .field("full_text", full_text)
+            .finish()
+    }
 }
 
 /// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
@@ -1213,7 +1249,7 @@ fn parse_table(root: &toml::Table, folder: &Path, reg: &Registry) -> crate::Resu
     }
     let mut inputs: Vec<Input> = file.inputs().into_iter().map(|(key, path)| Input { key, path }).collect();
     inputs.extend(read_by_data.iter().enumerate().map(|(i, p)| Input { key: format!("[initial_data] {kind}, file {}", i + 1), path: p.display().to_string() }));
-    let rf = RunFile { grid, initial_data, gauge, evolution, device, observe: observers(&file), sections, cosmology, inputs, identity: file.identity(), full_text: file.full_text() };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device, observe: observers(&file), sections, cosmology, inputs, identity: file.identity(), full_text: file.full_text(), given: crate::run::advice::Given::of(root) };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());
     }

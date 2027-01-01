@@ -28,6 +28,7 @@ pub mod runfile;
 pub mod runner;
 pub mod simulation;
 internals! {
+    mod advice;
     mod begin;
     mod cards;
     mod checkpoint;
