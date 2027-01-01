@@ -1,9 +1,9 @@
 # Review of the science, 24 December 2026: the road to par with established codes, and the original research
 
-Written by Claude Fable 5.2 for the Author, and for the AI that will work from it (Opus 5.6).
+Written by an AI for the Author, and for the AI that will work from it.
 Companion files of the same day: `REVIEW_2026-12-24_code.md` and `REVIEW_2026-12-24_website.md`. Yesterday's `REVIEW_2026-12-23.md` (its §1, IDs VER-n) stays valid and is not repeated.
 
-## 0. To Opus 5.6: read this first
+## 0. To the implementing AI: read this first
 
 1. **Nothing in this file is approved. Do not act on any recommendation without asking the Author first**: no run, no rental, no change of a default, no new mark, no change of a document or of the website. Ask per ID (S-1, S-2, …). An ID the Author has not accepted by name is rejected. Silence is a rejection.
 2. The review was made read-only; the only file it created is this one. No program was run. Every number here is quoted from a document of the repository, with its place, or is marked as an assessment.

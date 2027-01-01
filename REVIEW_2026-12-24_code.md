@@ -1,10 +1,10 @@
 # Review of the code, 24 December 2026: architecture, design and module structure of the future main
 
-Written by Claude Fable 5.2 for the Author, and for the AI that will work from it (Opus 5.6).
+Written by an AI for the Author, and for the AI that will work from it.
 Two companion files of the same day: `REVIEW_2026-12-24_website.md` and `REVIEW_2026-12-24_science.md`.
 Yesterday's review, `REVIEW_2026-12-23.md`, stays valid. This file refers to its IDs (CODE-n, BUG-n) and does not repeat them.
 
-## 0. To Opus 5.6: read this first
+## 0. To the implementing AI: read this first
 
 1. **Nothing in this file is approved. Do not implement any recommendation without asking the Author first.** Ask per ID (C-1, C-2, …). An ID the Author has not accepted by name is rejected. Silence is a rejection. An accepted ID covers that ID only, not its neighbours.
 2. The review was made read-only. The only file it created is this one. No program was built, no test was run, no run was made. Every statement about behaviour comes from reading the source.

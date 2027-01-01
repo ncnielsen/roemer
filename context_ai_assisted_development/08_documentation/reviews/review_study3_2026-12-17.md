@@ -1,4 +1,4 @@
-# Review of Study 3's open question: the merger time of R1 (Claude Fable 5.2, 17 Dec 2026)
+# Review of Study 3's open question: the merger time of R1 (an independent AI review, 17 Dec 2026)
 
 Read-only; this is the only file written in the repository. No simulation was run. Marks: **[measured]** read from the vector figures in the papers'
 own arXiv sources, or from our output files; **[read]** from a paper's text; **[inferred]** my explanation.

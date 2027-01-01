@@ -1,9 +1,9 @@
 # Review of the website, 24 December 2026: structure and content, judged by simplicity
 
-Written by Claude Fable 5.2 for the Author, and for the AI that will work from it (Opus 5.6).
+Written by an AI for the Author, and for the AI that will work from it.
 Companion files of the same day: `REVIEW_2026-12-24_code.md` and `REVIEW_2026-12-24_science.md`. Yesterday's `REVIEW_2026-12-23.md` (IDs WEB-n and VER-n) stays valid; §9 says what became of each.
 
-## 0. To Opus 5.6: read this first
+## 0. To the implementing AI: read this first
 
 1. **Nothing in this file is approved. Do not change the website, its data files, its build script or the guide without asking the Author first.** Ask per ID (W-1, W-2, …). An ID the Author has not accepted by name is rejected. Silence is a rejection.
 2. The review was made read-only; the only file it created is this one. Nothing was built and nothing was deployed. Deploying is the Author's, always.
