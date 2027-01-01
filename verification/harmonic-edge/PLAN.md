@@ -94,3 +94,31 @@ A miss of S1, S2 or S3: no code.
 
 **Added to H before any 3D run with the new edge** (1 January 2027, 14:55). Known by then, from runs of Roemer that were not made here: with the held edge the error stops growing at γ₀ = 0.5/M and grows 2.8 times faster at 2/M than at 1/M, about tenfold in 400M.
 - **H5** γ₀ = 2/M, 41 points, `held_41_double` and `new_41_double`, measured as H1. It speaks only if the held edge grows at least 3 times from 100–200M to the last 100M. Then the new edge: at most 1.1 times.
+
+## Amendment of 1 January 2027, 17:10: check E, a condition for edges and corners, in the linear matrix only
+
+Written after N had missed (that miss stays) and before any eigenvalue of a new condition. No Rust.
+
+**What is known before it.** The growing mode of the present edge on 11 points (`corner_mode.py`): eigenvalue 0.124 ± 7.41i, mostly the component ψ_mm at the corners, and with a large violation of the constraints everywhere (|C| is 0.6 of the first derivatives inside). In the continuum C_a obeys the wave equation, component by component, with D C_a + C_a/r = 0 at the edge, which is a problem for one scalar field that only decays. So a growing mode of the continuum must have C_a = 0. This one has not: it belongs to the grid.
+
+**The idea to be tested.** With n fixed, the conditions are a chain: the coordinates' components first, then the trace, then ψ_mA, then ψ_mm, each driven only by those before it. Such a chain has the spectrum of one scalar field. It closes to a loop only because n, and with it the meaning of the components, changes from point to point.
+- **E1** The rays start from a centre moved by s (−1, −1, −1), so that n varies less over the three faces at the corner (1, 1, 1); the other three faces get the scalar condition for every component. s = 0, 1, 4, on 11 points. If the idea is right, the growth falls with s and is gone at s = 4. If it is not, the idea is wrong.
+- **E2** Frequency × spacing of the fastest mode on 11, 13, 15 and 17 points: constant for a mode of the grid, falling like the spacing for one of the continuum.
+
+**The three conditions.** "Together" means: on an edge or corner the second derivative normal to *each* face that meets there is unknown, ten numbers per face. The conditions of all those faces and the evolution equation are solved for them at the same time. For one scalar field and ∂_t + ∂_x = 0 squared on each face this gives 3∂_t Q = −2(∂_x + ∂_y)Q on an edge and 2∂_t Q = −(∂_x + ∂_y + ∂_z)Q at a corner. That second-order conditions need a condition of their own at a corner is Bamberger, Joly & Roberts 1990 (SIAM J. Numer. Anal. 27, 323; we have only its abstract).
+
+| | Normal | Coordinates' part | Wave's part | From |
+|---|---|---|---|---|
+| E-a | that of each face, together | (D + 3/r)(D + 1/r) as now | the same condition on the metric | the conditions of Kreiss & Winicour 2006 and Seiler et al. 2008 for a face, raised by one order; together is our derivation |
+| E-b | radial, as now | **L_a = d^b d^c Γ_abc: (D + 3/r) L_a = 0** | Ψ₀ | our derivation, below |
+| E-c | that of each face, together | as E-b | Ψ₀ | both |
+
+**E-b.** L_a is the acceleration of the outgoing light rays in these coordinates. For a change of coordinates, ψ_ab = ∂_a ξ_b + ∂_b ξ_a, one finds L_a = d^b d^c ∂_b ∂_c ξ_a: one equation for each ξ_a by itself, whatever n does. Ψ₀ does not see ξ at all, nor does C_a. So the loop is cut in the continuum: constraints, wave, coordinates, one after the other at every point of the edge. The present condition d^b (D + 3/r)(D + 1/r) ψ_ab contains ∂_a D D (d·ξ) besides and mixes them. The number 3/r makes an outgoing ξ_a = F(t − r)/r pass. In section 4 of the specification, with b_a = −(D + 3/r) L_a, this is g_a = b_a − ½ m_a (d·b).
+
+**Criterion.** No eigenvalue of the matrix with a real part above 10⁻³ (time in half widths of the cube), on 11 and on 17 points, for γ₀ = 0 and 1, without shift and with the shift (0.3, 0.2, 0.1); dissipation 0.1 as in N. All eight cases. The order is E-b, E-a, E-c; one case above 10⁻³ and the condition has missed. Modes of rate zero are allowed and counted.
+
+**Two corrections to `cube.py` come first.** It had γ₀ at the edge only, not in the equations inside, so the number 0.128 for γ₀ = 1 in RESULTS.md is not that of Roemer's equations; and it had no shift. Both are added, and the matrix must give Roemer's growth on 17 points (0.266 by N) within 5 %.
+
+**The solver.** Dense eigenvalues on 11 points, by symmetry where there is no shift. On 17 points the Arnoldi method on e^(TA) in Runge–Kutta steps; before that it must give the dense solver's largest real part on 11 points within 10⁻⁴, for a growing and for a decaying case.
+
+**If all three miss:** summation by parts with a penalty (fallback 2) as a specification, tested in the same matrix by the same criterion, then a report before any Rust.
