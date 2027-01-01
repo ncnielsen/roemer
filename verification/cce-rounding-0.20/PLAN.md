@@ -154,3 +154,6 @@ One thread on the laptop, at commit e81e949d.
 - **R6, R7 and R10: met.** The prediction for R6 and R7 held. R10 was measured while other work ran on the laptop. The repair was expected to take less time than today's filter and takes no less.
 - Without any filter of the state the case of R6 is no longer finite at u = 65.5, as the old test demands.
 - **R9:** the test in the repository is passed: over six steps the default gives the bits of the old operation done by hand. The comparison with the branch's start over all tests of the extraction (`same_bits.sh`) is still to be run.
+
+## R8, judged 1 January 2027, 14:32, on the 32-thread machine
+**Met** for l_max 16, 20 and 24: every run is finite, and at u = 200 the inertial time and the strain's (2,2) mode differ from today's filter by at most 3.5·10⁻⁹ and 4.3·10⁻¹¹ of their size (1 % was allowed). R9 is started there when its processor is free.
