@@ -59,3 +59,20 @@ At ρ = 2 and T = 10 the error of g_xx is 1.60·10⁻⁵ for `strong` (ours 1.53
 
 **The settings, looked at on 31 December, 20:45.** Start data exact for metric, lapse, shift and their rates; harmonic slicing and harmonic shift, both carried along the shift; dissipation 1, κ₁ = 1, as in our run. At T = 10 the error falls from 1.292·10⁻³ (ρ = 1) to 8.52·10⁻⁵ (ρ = 2): order 3.9. A wrong gauge or wrong start data would leave an error that does not shrink like this. So no setting is found wrong and none is changed; the error here is simply 3.2 times ours at this spacing.
 **How the case is read:** its numbers are told with this remark, and it gets no word by section 8, because its gate was missed. The other cases are judged when all runs have ended.
+
+## 11. All runs have ended, 1 January 2027, 00:59: judged by section 8
+Output of `tools/judge.py`: `results/judged.txt`.
+
+| Case | Criterion | Einstein Toolkit, ρ = 1 and 2 | Roemer, ρ = 1 and 2 | Word |
+|---|---|---|---|---|
+| `strong` | error of g_xx below 1 to T = 1000 | passes 1 at T = **767**; stays below | 677; stays below | **alike** |
+| `weak_punct` | lapse wave at most 0.1 of its first size at T = 1000 | **1.31** and **1.30** | 1.34 and 1.17 | **alike** |
+| `shift_punct` | the lapse does not fall to zero | falls, T = **116.75** and **135.25** | 126 and 131 | **alike** |
+| `noise` | growth from T = 500 to 1000 at most 3 times | 1.93; **3.68** | 10.9 and 11.9 | **mixed** |
+| `noise_short` | growth from T = 1 to 10 at most 1.5 times | 0.91; 1.11 | 1.6 at ρ = 1 | **only Roemer** |
+| `diagonal` | error at T = 100, ρ = 2, beside ours | 2.12·10⁻³, 0.30 of ours | 7.03·10⁻³ | **mixed** |
+| `shifted` | error of g_xx below 1 to T = 1000 | passes 1 at T = 360; stays below | 463; stays below | none (section 10) |
+
+- **Three waves fail in both programs.** They stay failed on the website; the Toolkit's numbers are told beside them.
+- **The noise is where ours stands alone:** over the short time only Roemer misses, and over the long time it grows three to six times as much. The noise is not put on the same fields in both programs (section 4), so the first step is a common start. That gets its own plan.
+- **The diagonal wave:** the Toolkit's error is smaller, 0.56 and 0.30 of ours at ρ = 1 and 2. It misses 1 % too, but ρ = 3 was not run.

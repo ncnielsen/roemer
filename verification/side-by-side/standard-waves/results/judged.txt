@@ -1,0 +1,14 @@
+strong | rho 1 | error passes 1 at T = 767.0 (Roemer 677), last T = 1000 | T 10: 0.0002539 | T 100: 0.1224 | T 300: 0.2686 | T 463: 0.4059 | T 677: 0.7758 | T 1000: 1.502
+strong | rho 2 | error passes 1 at T = None (Roemer None), last T = 1000 | T 10: 1.597e-05 | T 100: 0.008047 | T 300: 0.173 | T 463: 0.09429 | T 677: 0.24 | T 1000: 0.1266
+shifted | rho 1 | error passes 1 at T = 360.0 (Roemer 463), last T = 1000 | T 10: 0.001292 | T 100: 0.07031 | T 300: 0.584 | T 463: 1.844 | T 677: 6.188 | T 1000: 34.26
+shifted | rho 2 | error passes 1 at T = None (Roemer None), last T = 1000 | T 10: 8.52e-05 | T 100: 0.003221 | T 300: 0.04806 | T 463: 0.1594 | T 677: 0.261 | T 1000: 0.4325
+noise | rho 1 | E(1000) = 1.771e-10 | E(1000)/E(500) = 1.93 | within the criterion | allowed 3.0
+noise | rho 2 | E(1000) = 3.167e-10 | E(1000)/E(500) = 3.68 | outside the criterion | allowed 3.0
+noise_short | rho 1 | E(10) = 3.310e-10 | E(10)/E(1) = 0.91 | within the criterion | allowed 1.5
+noise_short | rho 2 | E(10) = 8.445e-11 | E(10)/E(1) = 1.11 | within the criterion | allowed 1.5
+weak_punct | rho 1 | range of the lapse at T = 1000: 1.311 times the first | largest lapse below 0.5 at T = None
+weak_punct | rho 2 | range of the lapse at T = 1000: 1.304 times the first | largest lapse below 0.5 at T = None
+shift_punct | rho 1 | range of the lapse at T = 200: 9.443e-09 times the first | largest lapse below 0.5 at T = 116.75
+shift_punct | rho 2 | range of the lapse at T = 200: 7.84e-12 times the first | largest lapse below 0.5 at T = 135.25
+diagonal | rho 1 | T = 100: rms error 0.03942 = 78.8 % of the wave (start data off by 4.9e-15)
+diagonal | rho 2 | T = 100: rms error 0.002115 = 4.23 % of the wave (start data off by 4.9e-15)
