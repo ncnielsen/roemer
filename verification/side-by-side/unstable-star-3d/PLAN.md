@@ -144,3 +144,17 @@ The heights miss by 1, 8, 2 and 1 % of the lower limit, and from 0.25 to 0.20 tw
 **Met:** passed with these settings at this spacing, and the row names the failures at the coarser ones. **Missed or not resolved:** it stays failed, and this is the last spacing; then the lists of D177 for the two programs.
 **Prediction:** met 50 %.
 **Meanwhile, in any case:** at equal spacing the two programs differ (first height 0.346 and 0.439 at 0.25). Why is a question of its own, for the same lists.
+
+## 16. GR-Athena++ with its own settings passes, 1 January 2027, 23:40
+`o020` ended at t = 900 at 23:35 and is judged with `o025` by section 8 (`tools/judge.py`, criteria of the failed check, unchanged):
+
+| | 0.25 | 0.20 | Allowed | |
+|---|---|---|---|---|
+| intervals (ms) | 0.845, 0.756, 0.739 | 0.843, 0.758, 0.737 | 0.840, 0.761, 0.748 ± 0.035 | met |
+| height 1 | 0.439 | 0.429 | 0.421 ± 0.030 | met |
+| height 2 | 0.326 | 0.318 | 0.3125 ± 0.030 | met |
+| height 3 | 0.269 | 0.264 | 0.256 ± 0.030 | met |
+| height 4 | 0.243 | 0.238 | 0.2325 ± 0.030 | met |
+
+**Passed, all seven, and the two spacings agree within the tolerances.** So the published heights can be reached at these spacings, and the fault is in Roemer. **With the same settings, as far as Roemer has them, the two programs approach from opposite sides:** the other one from above (0.439 to 0.429), Roemer from below (0.346 to 0.386). With Roemer's usual settings both were too low alike ("shared").
+**What follows.** The lists and formulas of D177 begin now, and do not wait for `h016`: the settings that Roemer does not have (section 14) and everything else that acts on the gas and its gravity. `h016` still decides whether Roemer passes on a finer grid.
