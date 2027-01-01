@@ -241,7 +241,7 @@ The control repeats the stored table in every digit. `results/damping_*.csv`.
 |---|---|---|---|
 | 0.5/M | +0.03·10⁻³ | | 0.015, steady since 480M |
 | 1/M (today) | +1.90·10⁻³ | −0.80·10⁻³ | 0.019, swinging |
-| 2/M | +6.0·10⁻³ | +5.3·10⁻³ | 1.25 |
+| 2/M | +5.9·10⁻³ | +5.3·10⁻³ | 1.25 |
 
 Both parts of the rule are met: at 0.5 the rate is a sixtieth of today's (a quarter was allowed), at 2 it is 2.8 times today's (twice was asked for). The calculation in the radius had said "none" and "about three times faster" before the runs. The constraint error behaves alike: level at 0.5, a hundred times larger than at the start at 2.
-**What this does not say:** 0.5 is not a cure. Its error is larger than today's until about 540M, and it stays at 0.015, where it does not fall. Only the coarse grid was run. Check 5 stays failed (D150); the constraint-preserving edge is written next, and check 5 is then run with it by its old criteria.
+**What this does not say:** 0.5 is not a cure. Its error is larger than today’s for most of the first 700M, and stays at 0.015 to the end. Only the coarse grid was run. Check 5 stays failed (D150); the constraint-preserving edge is written next, and check 5 is then run with it by its old criteria.
