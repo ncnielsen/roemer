@@ -38,8 +38,10 @@ Written 1 January 2027 with the code, after reading the tables of the sources th
 | the same | the same | edge 3 to 12 M, spacing 0.0625 to 0.25 M, t_end up to 4.4 times the edge (measured: 6 and 12 M, 0.125 M, 2.2 times) | `verification/outer-distance` |
 | `[fluid] coupling = "fourth_order"` | one star at rest, Γ = 2, refined boxes, `wenoz`, also with a magnetic field; `mc` only with the edge `"sommerfeld"`, the only one it was run with | finest spacing 0.375 to 1 (0.5 to 1 with a field) for a mass of 1.4, as measured, because the gain shrinks on finer grids; the edge at 21 or farther (24 with a field, which is at most 3e-5); t_end from 25, where the averages begin, to twice the measured 50 and 100 | `verification/outer-edge` (`wenoz`, default edge), `verification/star-balance/fourth-order-metric` |
 | `[evolution] dissipation_weight = "sqrt_chi"` | one spinning hole at rest | 6.4 to 10 cells per mass; t_end 20 to 200 M | `verification/dissipation-weight` |
+| `[fluid] reconstruction = "wenoz"` with `[fluid.atmosphere] rho_atm = 1e-13` and `threshold = 1.0`, as one | one star at rest, Γ = 2, refined boxes, no field, the default coupling, Riemann solver and prolongation | finest spacing 0.19 to 0.75 for a mass of 1.4 (measured: 0.375), the edge at 24 or farther, t_end 3.5 to 9.8 ms (measured: averages from 3.5 to 4.9 ms); `rho_atm` from the suggested one to twice 1e-10, scaled with ρ_c. `rho_atm` must be given by every file, so a given one does not count as chosen | `verification/side-by-side/star-at-rest-check`, section 13 |
+| `[evolution] impose_algebraic_constraints = true` | vacuum without holes on a periodic grid, harmonic slicing, frozen shift, Z4c or CCZ4, neither damping nor dissipation | 500 to 2000 crossings (measured: 500 to 1000) | `verification/new-checks-0.15` |
 
-Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other option of these. So has every run for which something is suggested.
+Except the last, every measured run had Z4c, 1+log slicing and the Gamma driver, and no other option of these. So has every run for which something is suggested.
 
 **Out**
 
@@ -47,7 +49,7 @@ Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other opt
 |---|---|
 | κ₁ against the time step | `kappa1` is always given by the file, and the warning about the limit says the rest |
 | κ₃ = 0.5 with CCZ4 and a hole | the warning says it already, with the value |
-| the algebraic constraints | measured to help with random noise on flat space, in `roemer testbed`; no run file is of that kind, since none can start with noise. |
+| the algebraic constraints for other runs | measured to help with random noise on flat space only, in `roemer testbed`. A run file starts with noise only through an extension's data |
 | `ricci_gamma` | the other value was worse for the gauge wave and made no difference for a pair, a star and noise; the tests (a) and (b) have not run. |
 | the shift-weighted dissipation | the constraints near the horizon were 2 to 18 % higher with it. |
 | `join_order` | measured once, for a hole at rest: 0.89 and 0.95 of the error, and ruled out there as the main cause; too little to suggest |

@@ -14,6 +14,7 @@ These keys of a run file change how the equations are solved, not what is solved
 | [`ricci_gamma`](#the-gamma-of-the-ricci-tensor) | the published form of one term of the Ricci tensor |
 | [`[boundary] kind`](#the-outer-edge-of-an-open-box) | what the outer edge of the grid follows |
 | [`[boundary] fall_off`](#the-outer-edge-of-an-open-box) | how fast the interior's rate falls off at the outer edge |
+| [`[fluid] reconstruction`](fluids.md#higher-order-numerics) | how the fluid's values at the faces of the cells are found |
 | [`join_order`](#the-joins-between-refinement-boxes) | how a refined box takes its edge from its parent |
 | [`join_uncopied`, `join_refill`](#what-a-parent-takes-back) | what a parent takes back from its boxes, and whether their edges are then filled again |
 
@@ -31,6 +32,8 @@ A value is suggested only when your run is like the measured one: the same kind 
 | one black hole without spin, at rest at the middle of the grid, with an edge 3 to 12 masses away in a short run, or 40 to 60 masses away in a run to 300 to 800 masses | [`[boundary] fall_off = 3.0`](#the-outer-edge-of-an-open-box) | [the hole's mass](https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md) and [the lapse at its horizon](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) |
 | one star at rest on refined boxes, a polytrope with Γ = 2, with a finest spacing of 0.375 to 1 for a mass of 1.4, the outer edge at 21 or farther and a run to at least 25; with `reconstruction = "wenoz"`, also with a magnetic field of `b_max` up to 3e-5 and the edge at 24 or farther, or with `"mc"` and the edge `"sommerfeld"` | [`[fluid] coupling = "fourth_order"`](neutron-star-collapse.md#coupling) | the central density [with the default edge](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) and [with `"sommerfeld"`](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/0.16/RESULTS.md), also [with a magnetic field](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md) |
 | one spinning black hole at rest with 6.4 to 10 cells per mass | [`[evolution] dissipation_weight = "sqrt_chi"`](#less-dissipation-inside-a-black-hole) | [how far the hole moves by itself](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md) |
+| one star at rest on refined boxes, a polytrope with Γ = 2 without a magnetic field, with a finest spacing of 0.19 to 0.75 for a mass of 1.4, the outer edge at 24 or farther and a run of 3.5 to 9.8 ms | [`[fluid] reconstruction = "wenoz"`](fluids.md#higher-order-numerics) together with `[fluid.atmosphere]` `rho_atm = 1e-13` and `threshold = 1.0`; `rho_atm` is scaled with the star's central density, here 1.28 × 10⁻³ | [the central density and the rest mass](known-limitations.md#star-drift) |
+| a long vacuum run on a periodic grid, 500 to 2000 crossings of the box, with Z4c or CCZ4, harmonic slicing, a frozen shift and neither constraint damping nor dissipation | [`[evolution] impose_algebraic_constraints = true`](#the-algebraic-constraints) | [how noise on flat space grows](https://github.com/ncnielsen/roemer/blob/main/verification/new-checks-0.15/README.md) |
 
 For every other run the command says that it has no suggestion. Its last line names the other numerical options that your run can use and its file does not set. That it has no advice on them says neither that they help nor that they do not:
 this page tells what each does and what was measured. In Rust the same is given by `RunFile::suggestions()` and `RunFile::options_without_advice()`, and in Python by [`nr.check`](python.md).
@@ -117,7 +120,8 @@ curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes
   Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). For the fluids'
   integrator, whose stages enter its later sums, that would lower the order in time from 3 to 2.
 - Points that a box takes from its parent when it moves are interpolated; they satisfy the two constraints again after the box's next step.
-- When it helps: [noise that violates them grows without limit](benchmarks.md#with-the-algebraic-constraints-imposed) otherwise.
+- When it helps: [noise that violates them grows without limit](benchmarks.md#with-the-algebraic-constraints-imposed) otherwise. In harmonic slicing without constraint damping its error grew [10.6 to 11.9 times from 500 to 1000 crossings of the box without the key and at most 2.4 times with it](https://github.com/ncnielsen/roemer/blob/main/verification/new-checks-0.15/README.md).
+- When it does not: for a fast-spinning black hole with constraint damping it was measured to change nothing.
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
 <a id="the-gamma-of-the-ricci-tensor"></a>

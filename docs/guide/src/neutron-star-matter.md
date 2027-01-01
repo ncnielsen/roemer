@@ -280,10 +280,10 @@ of the step, the cell becomes atmosphere and that matter is gone. What counts is
 | WENO-Z | 10⁻⁸ | 0.1 % |
 | `rho_atm = 1e-8` | 10⁻⁶ | 1.5 to 2.6 % on one level, 6.4 % on two |
 
-A finer grid did not help: at spacing 0.375 the losses with `rho_atm = 1e-10` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
+A finer grid did not help: at spacing 0.375 the losses with `rho_atm = 1e-10` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. With WENO-Z the loss goes on in a longer run: 1.1 % in 4.9 ms at spacing 0.375, and 0.00001 % with [`rho_atm = 1e-13` and `threshold = 1.0`](known-limitations.md#star-drift). It is not tried on a star that collapses, expands or merges.
 An unstable star that throws off matter lost 7.7 % by t = 900 with the settings of the first row at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
 
-`roemer check` warns of a uniform atmosphere whose `threshold` × `rho_atm` is at least 7.8 × 10⁻⁴ of the star's central density, as in the last row. **Of smaller losses no warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
+`roemer check` warns of a uniform atmosphere whose `threshold` × `rho_atm` is at least 7.8 × 10⁻⁴ of the star's central density, as in the last row, and of WENO-Z with the product at 7.8 × 10⁻⁶ of it or more when one star at rest is run for 4.4 ms or longer (for a central density of 1.28 × 10⁻³). **Of other losses no warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
 
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ([Stars on refined grids](neutron-star-collapse.md#stars-on-refined-grids)). That moves no rest mass between the budget's terms, so it has
