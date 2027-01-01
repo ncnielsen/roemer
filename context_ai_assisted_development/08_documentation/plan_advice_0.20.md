@@ -66,4 +66,6 @@ Every measured run had Z4c, 1+log slicing and the Gamma driver, and no other opt
 and the rule for a hole reached edges of 26 M and more, where the horizon's mass gained almost nothing, while `fall_off` was called not measured there. Both are changed.
 
 **A5, second reading, 1 January 2027: not met.** Every number was right, but the last line, "not measured for a run like this one", claimed that no measurement exists and was false for several runs; it now says only that `roemer check` has no advice on the options it names.
+
+**A5, third reading, 1 January 2027: met.** No false or misleading text. After a remark of that reader the rule for a spinning hole also asks for a spin between 0.3 and 0.8 of the bare mass squared; the measured one was 0.55.
 Some rules also reached beyond their runs, in the strength of the field, the distance of a star's edge and the cells of a hole, and some links did not lead to the numbers. All are changed; a third reading has not been made.

@@ -192,8 +192,8 @@ fn fluid_on_boxes(rf: &RunFile) -> bool {
 
 /// What the run is about, as far as the measurements tell runs apart.
 enum Body {
-    /// One puncture at rest at the middle of the grid, in a run with the settings of the measurements.
-    Hole { spins: bool, near: Surroundings },
+    /// One puncture at rest at the middle of the grid, in a run with the settings of the measurements; its spin is in units of its bare mass squared.
+    Hole { spin: f64, near: Surroundings },
     /// One polytrope with Γ = 2 like the measured ones, in equilibrium and at rest at the middle of the grid, with the settings of the measurements.
     Star(Surroundings),
     Other,
@@ -241,7 +241,7 @@ impl Body {
         }
         match &rf.initial_data {
             // (a hole with momentum is another problem; measured 0.02 to 0.06 of the mass off the middle)
-            InitialDataSpec::Punctures(p, _) if p.len() == 1 && p[0].momentum == [0.0; 3] && off(p[0].position) <= 0.125 * p[0].mass => Self::Hole { spins: p[0].spin != [0.0; 3], near: near(p[0].mass) },
+            InitialDataSpec::Punctures(p, _) if p.len() == 1 && p[0].momentum == [0.0; 3] && off(p[0].position) <= 0.125 * p[0].mass => Self::Hole { spin: p[0].spin.iter().map(|s| s * s).sum::<f64>().sqrt() / p[0].mass.powi(2), near: near(p[0].mass) },
             InitialDataSpec::Tov { k, gamma, rho_c, pressure_factor, velocity, eos: None, .. } if *pressure_factor == 1.0 && *velocity == 0.0 => star(*k, *gamma, *rho_c, [0.0; 3]),
             InitialDataSpec::Stars { gamma, stars, eos: None, .. } if stars.len() == 1 && stars[0].velocity == [0.0; 3] => star(stars[0].k, *gamma, stars[0].rho_c, stars[0].position),
             _ => Self::Other,
@@ -263,7 +263,7 @@ fn usual_numerics(rf: &RunFile) -> bool {
 
 /// For a hole without spin. With a spin, for a pair and for a star at rest no gain was shown.
 fn fall_off(body: &Body) -> Option<&'static Suggestion> {
-    let Body::Hole { spins: false, near: n } = body else { return None };
+    let Body::Hole { spin: 0.0, near: n } = body else { return None };
     // edge 48, cells of 0.047, errors from t = 300 to 400
     if within(n.edge, 40.0, 60.0) && within(n.spacing, 0.0234, 0.094) && within(n.t_end, 300.0, 800.0) {
         return Some(&EDGE_LONG);
@@ -288,11 +288,12 @@ fn coupling(rf: &RunFile, body: &Body) -> Option<&'static Suggestion> {
 }
 
 fn dissipation_weight(rf: &RunFile, body: &Body) -> Option<&'static Suggestion> {
-    let Body::Hole { spins: true, near: n } = body else { return None };
+    let Body::Hole { spin, near: n } = body else { return None };
     let (cells, sigma) = (1.0 / n.spacing, rf.evolution.dissipation);
     // 8 cells with 0.1, 6.4 and 10 cells with 0.5
     let most = if sigma > super::coarse_holes::DISSIPATION { 10.0 } else { 9.9 };
-    (within(cells, 6.4, most) && sigma >= 0.05 && within(n.t_end, 20.0, 200.0)).then_some(&WEAK_INSIDE)
+    // the measured spin was 0.55
+    (within(*spin, 0.3, 0.8) && within(cells, 6.4, most) && sigma >= 0.05 && within(n.t_end, 20.0, 200.0)).then_some(&WEAK_INSIDE)
 }
 
 /// Of every rule whose option the run can use and its file does not set, what it advises.
