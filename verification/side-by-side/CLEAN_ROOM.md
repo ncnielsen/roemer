@@ -219,6 +219,27 @@ For [spinning-hole/LISTS.md](spinning-hole/LISTS.md), steps 1 and 2 of D177. **W
 
 No line was copied. LISTS.md describes SpECTRE in words and formulas; no writer of these parts gets it before a third party has checked it.
 
+## Reader: the helper who made the lists for waves at infinity, 1 January 2027
+
+Reader for steps 1 and 2 of D177 on the extraction of waves to infinity; **writes none of Roemer's extraction, harmonics, gauge or excision code.** For [waves-at-infinity/LISTS.md](waves-at-infinity/LISTS.md). Entered the same day from the session's record of its commands.
+
+### SpECTRE v2026.11.17
+
+| Part, under `src/Evolution/Systems/Cce/` unless another folder is named | How much |
+|---|---|
+| `Components/CharacteristicEvolution.hpp`, `System.hpp`; `Executables/Cce/CharacteristicExtract.hpp`, `CharacteristicExtractBase.hpp`: the order of the actions | **read** |
+| `Actions/`: the evolution of the Bondi fields, the filter of H, the gauge update, the values at infinity, their interpolation and output, the first hypersurface, the start of the containers at infinity | **read** |
+| `Equations.cpp`, `LinearSolve.cpp`, `LinearOperators.cpp`, `PrecomputeCceDependencies.cpp`, `IntegrandInputSteps.hpp`, `SwshDerivatives.hpp` (the change to constant Bondi radius) | **read**, most of them |
+| `GaugeTransformBoundaryData.cpp`, `BoundaryData.cpp`, `ScriPlusValues.cpp`, `ScriPlusInterpolationManager.hpp`, `Initialize/InverseCubic.cpp` | **read** |
+| `WorldtubeDataManager.cpp`, `WorldtubeBufferUpdater.cpp` | **read** in parts |
+| `NumericalAlgorithms/SpinWeightedSphericalHarmonics`: `SwshFiltering.cpp`, `SwshInterpolation.cpp`; search lines of `SwshCollocation.hpp` | **read** in parts |
+| `NumericalAlgorithms/Interpolation/BarycentricRationalSpanInterpolator.cpp`, `LinearOperators/IndefiniteIntegral.cpp`; `Executables/PreprocessCceWorldtube/PreprocessCceWorldtube.cpp`, lines 60–420 | **read** |
+| `Time/`: `TimeSteppers/AdamsBashforth.cpp`, lines 30–260; `Actions/SelfStartActions.hpp`, 30–160; `RecordTimeStepperData.hpp`, `UpdateU.hpp` | **read** in parts |
+
+**Roemer 0.18.0:** `solver/src/cce/` (evolution, equations, radial integration, boundary, record, harmonics, command) and the exact wave in `solver/examples/new_checks_b.rs`.
+
+No line was copied. The numpy model of section 4 of LISTS.md follows Roemer's formulas; it was written by this reader, stays outside the repository and must not enter Roemer. LISTS.md describes the other program in words and formulas; a writer may read it only after a third party has checked it.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
