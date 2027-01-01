@@ -140,9 +140,9 @@ def classes(n):
         S, R = sp.block_diag(S), sp.block_diag(R); yield par, sp.block_diag([S, S]).tocsr(), sp.block_diag([R, R]).tocsr()
 
 
-def arnoldi(A, h, k=6, T=3., tol=1e-7, ncv=60, want=None):
+def arnoldi(A, h, k=6, T=3., tol=1e-7, ncv=60, courant=.25):
     """Eigenvalues with the largest growth in time T by Runge-Kutta steps, each put right with the matrix itself; (values, residuals, vectors)."""
-    dt = .25*h; m = round(T/dt); rng = np.random.default_rng(1); count = [0]
+    dt = courant*h; m = round(T/dt); rng = np.random.default_rng(1); count = [0]
     def prop(v):
         count[0] += 1; v = v.reshape(-1)
         for _ in range(m):
@@ -151,6 +151,7 @@ def arnoldi(A, h, k=6, T=3., tol=1e-7, ncv=60, want=None):
     try: w, v = sl.eigs(sl.LinearOperator(A.shape, prop, dtype=float), k=k, ncv=ncv, tol=tol, v0=rng.normal(size=A.shape[0]), maxiter=40)
     except sl.ArpackNoConvergence as x: w, v = x.eigenvalues, x.eigenvectors; print('   not all converged:', len(w))
     lam = np.array([np.vdot(u, A@u)/np.vdot(u, u) for u in v.T]); res = np.array([np.linalg.norm(A@u - l*u)/np.linalg.norm(u) for u, l in zip(v.T, lam)])
+    if len(res) and res.max() > 1e-4: print('   NOT SOLVED: residual %.0e' % res.max()); lam = lam + np.inf
     i = np.argsort(-lam.real); return lam[i], res[i], v[:, i], count[0]
 
 

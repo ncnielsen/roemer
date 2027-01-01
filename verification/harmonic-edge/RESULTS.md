@@ -72,7 +72,7 @@ What changes it, in the matrix on 11 points:
 |---|---|
 | as specified | 0.124 |
 | the metric's condition for the wave's part | 0.100 |
-| γ₀ = 1 | 0.128 |
+| γ₀ = 1, at the edge only (not in the equations inside: an error of `cube.py`, so not the case of Roemer) | 0.128 |
 | fallback 1, the formula in all three layers | 0.234 |
 | direction of the face's normal in place of the radial one | 1.00 |
 
@@ -81,3 +81,41 @@ The growth is faster on 17 points than on 11 (0.27, 0.12), so a finer grid does 
 **O, the option off:** 100 tests of `gh::`, `sgb::`, the reference points and the run-file keys pass, those that compare bits among them. Eleven long ones were stopped on the laptop after 90 s and are open.
 
 **Files:** `cube.py`, `cube_scalar.py`, `results/cube.txt`, `results/noise17.txt`, `growth_of_noise` in `solver/tests/harmonic_edge.rs`.
+
+## E. Conditions for edges and corners, in the linear matrix, 1 January 2027: all three miss, and so do both forms of summation by parts
+
+Rates in 1/(half width of the cube); at most 0.001 is allowed. `corner.py`, `corner_mode.py`, `penalty.py`; all output in `results/`. No Rust.
+
+**The matrix is the right one.** With the edge of section 4 it gives 0.268 on 17 points, where Roemer's noise grew at 0.266. The iterative solver agrees with the dense one to 10⁻⁵ for a growing and for a decaying case.
+
+**Why the noise grows (the edge of section 4).**
+- **It is a mode of the grid, not of the equations.** Frequency × spacing is 1.48, 1.48, 1.52 and 1.51 on 11, 13, 15 and 17 points (about four points to a wave), while the rate rises: 0.124, 0.177, 0.224, 0.268. It also violates the constraints (|C| is 0.6 of the first derivatives inside), which no growing mode of the continuum can do: there C_a obeys a decaying problem of its own.
+- **Where:** ψ_mm at the corners, 9.7 in units in which the trace is 1.8, dd 0.6, dm 0.5; dA, mA and the wave's part are zero at the corner by symmetry. ψ_mm is the component that the condition on K·m sets, the last one in the chain coordinates, trace, ψ_mA, ψ_mm.
+- **Why ten components and not one:** for a fixed direction n the chain has the spectrum of one scalar field. With a direction that is oblique to the face and turns from point to point the chain closes to a loop.
+- **The test of this idea is not clean (E1).** With the rays from a centre moved away by s = 1 the growth is gone (−0.014; the mode of the grid at −0.035), from 0.059 at s = 0. But at s = 4 another mode appears, slow and fast growing (0.576), so the prediction "gone at s = 4" has failed. The face normals of E-a, which do not turn on a face, remove the mode of the grid altogether (its rate is −0.28). We have no derivation that gives the rate.
+
+| Condition | 11 points | 17 points | |
+|---|---|---|---|
+| E-b: radial, L_a and Ψ₀ | 0.083 (γ₀ = 0, no shift) | not run | **missed**: still the mode of the grid |
+| E-a: faces together | 0.051 (γ₀ = 0), 0.053 (γ₀ = 1), no shift | 0.045 (γ₀ = 0) | **missed**: one slow mode without oscillation, hardly changed by the grid |
+| E-c: faces together, L_a and Ψ₀ | no solution | | **missed**: on edges the equations solved together are singular |
+
+**Summation by parts with a penalty** (section 11 of the specification). The operators have the properties asked for, to 10⁻¹⁵.
+
+| Form | γ₀, shift | 11 points | 17 points | |
+|---|---|---|---|---|
+| S-1, with 1/r | 0, none | 0.0001 | 0.0001 (one of four classes of symmetry) | met as far as run |
+| | 1, none | −0.164 | −0.152 | met |
+| | 1, a fifth of the shift | −0.150 | | (reported only) |
+| | 1, half the shift | −0.094 | | (reported only) |
+| | 1, the full shift | **0.0269** | **0.0263** | **missed** |
+| S-0, without 1/r | 0, none | 0.0001 | | met as far as run |
+| | 1, none | 0.0001 | | met as far as run |
+| | 1, the full shift | **0.0015** | **0.0015** | **missed**, by half of what is allowed |
+
+Cases that are not in the table were not run or not finished, as one miss decides.
+
+- **No growing mode of the grid is left.** Both misses are slow, without oscillation, and the same on 11 and 17 points: they belong to the conditions with a strong shift (0.37 of the speed of light), not to the differences. S-1 is stable up to half that shift at least. At the edge of a hole at 32M the shift is about 0.06.
+- **With γ₀ = 0 violations of the constraints hardly leave** in S-1 and S-0: modes at frequency 2.72 = (π/2)√3 and its like, which are C_a = 0 on all faces, with rates of 0 to −0.005. That is the reflection by C_a = 0 which section 2 of the specification warns of. Damping removes them (γ₀ = 1). V1, which is measured with γ₀ = 0, would probably fail.
+- **The penalty is stiff:** its fastest decay is 16 to 24 over the spacing, so the Courant factor may be at most about 0.17 without a shift and 0.12 with it, for the whole run where level 1 sets the step; N, W, V and H have 0.25.
+

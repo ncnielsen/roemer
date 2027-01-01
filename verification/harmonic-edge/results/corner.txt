@@ -1,0 +1,104 @@
+old 11 points, gamma0 0.0 shift False dense nnz 4.5e+06 built in 5 s
+   (0, 0, 0) [0.038 +8.68431j 0.038 -8.68431j 0.038 -8.68431j 0.038 +8.68431j
+ 0.0358+8.69023j 0.0358-8.69023j] rate above -1e-6: 6 343 s
+   (1, 0, 0) [0.11093+7.43778j 0.11093-7.43778j 0.06629-7.72156j 0.06629+7.72156j
+ 0.02207+8.93085j 0.02207-8.93085j] rate above -1e-6: 6 578 s
+   (1, 1, 0) [0.06483-7.80676j 0.06483+7.80676j 0.03457-8.68505j 0.03457+8.68505j
+ 0.02975-7.85152j 0.02975+7.85152j] rate above -1e-6: 6 785 s
+old 13 points, gamma0 0.0 shift False arnoldi nnz 6.7e+06 built in 5 s
+   (0, 0, 0) [0.1768 -8.89184j 0.1768 +8.89184j 0.1768 -8.89184j 0.1768 +8.89184j
+ 0.15874+8.90517j 0.15874-8.90517j] residuals up to 6e-14, 111 steps of 3 90 s
+   (1, 0, 0) [0.15418 -9.22321j 0.15418 +9.22321j 0.15186 -9.23132j 0.15186 +9.23132j
+ 0.06335-10.16099j 0.06335+10.16099j] residuals up to 2e-08, 61 steps of 3 145 s
+   (1, 1, 0) [0.17452 +8.89062j 0.17452 -8.89062j 0.03791-10.41263j 0.03791+10.41263j
+ 0.02861-10.40564j 0.02861+10.40564j] residuals up to 2e-13, 111 steps of 3 218 s
+   (1, 1, 1) [0.06861+10.15073j 0.06861-10.15073j 0.06861+10.15073j 0.06861-10.15073j
+ 0.04789-10.14124j 0.04789+10.14124j] residuals up to 5e-11, 111 steps of 3 287 s
+   largest real part 0.17680 MISSED
+old 15 points, gamma0 0.0 shift False arnoldi nnz 9.4e+06 built in 13 s
+   (0, 0, 0) [0.08859+11.64099j 0.08859-11.64099j 0.08859+11.64099j 0.08859-11.64099j
+ 0.08103-11.64952j 0.08103+11.64952j] residuals up to 1e-13, 161 steps of 3 210 s
+   (1, 0, 0) [0.20842-10.37133j 0.20842+10.37133j 0.16064+10.61735j 0.16064-10.61735j
+ 0.08222+11.06014j 0.08222-11.06014j] residuals up to 6e-10, 61 steps of 3 283 s
+   (1, 1, 0) [0.22435+10.64227j 0.22435-10.64227j 0.21773+10.66135j 0.21773-10.66135j
+ 0.09565-10.4507j  0.09565+10.4507j ] residuals up to 1e-06, 61 steps of 3 345 s
+   (1, 1, 1) [0.21397-10.36723j 0.21397+10.36723j 0.21005-10.35343j 0.21005+10.35343j
+ 0.09369+11.24038j 0.09369-11.24038j] residuals up to 4e-11, 61 steps of 3 407 s
+   largest real part 0.22435 MISSED
+old 17 points, gamma0 0.0 shift False arnoldi nnz 1.3e+07 built in 17 s
+   (0, 0, 0) [0.23462+11.85321j 0.23462-11.85321j 0.23462+11.85321j 0.23462-11.85321j
+ 0.22718-11.86144j 0.22718+11.86144j] residuals up to 1e-13, 111 steps of 3 241 s
+   (1, 0, 0) [0.26805-12.09624j 0.26805+12.09624j 0.26377-12.09253j 0.26377+12.09253j
+ 0.14539-11.91987j 0.14539+11.91987j] residuals up to 2e-08, 61 steps of 3 338 s
+   (1, 1, 0) [0.23506-11.84618j 0.23506+11.84618j 0.14268+12.60758j 0.14268-12.60758j
+ 0.1395 -12.45715j 0.1395 +12.45715j] residuals up to 2e-11, 61 steps of 3 430 s
+   (1, 1, 1) [0.08125+13.10029j 0.08125-13.10029j 0.07619+13.10712j 0.07619-13.10712j
+ 0.04433+10.58419j 0.04433-10.58419j] residuals up to 6e-07, 61 steps of 3 525 s
+   largest real part 0.26805 MISSED
+ray:0 11 points, gamma0 0.0 shift False arnoldi nnz 2.5e+06 built in 2 s
+   () [0.05867-7.68557j 0.05867+7.68557j 0.04166+7.67604j 0.04166-7.67604j
+ 0.04119+8.06787j 0.04119-8.06787j] residuals up to 8e-11, 113 steps of 3 295 s
+   largest real part 0.05867 MISSED
+ray:1 11 points, gamma0 0.0 shift False arnoldi nnz 2.7e+06 built in 2 s
+   () [-0.01445+0.j      -0.01445+0.j      -0.03494-7.26009j -0.03494+7.26009j
+ -0.03592+7.26261j -0.03606+0.j     ] residuals up to 3e-07, 162 steps of 3 415 s
+   largest real part -0.01445 met
+ray:4 11 points, gamma0 0.0 shift False arnoldi nnz 2.7e+06 built in 5 s
+   () [0.576  -0.0409j  0.576  +0.0409j  0.576  -0.0409j  0.576  +0.0409j
+ 0.53138+0.11327j 0.53138-0.11327j] residuals up to 2e-12, 61 steps of 3 157 s
+   largest real part 0.57600 MISSED
+b 11 points, gamma0 0.0 shift False arnoldi nnz 4.4e+06 built in 7 s
+   (0, 0, 0) [ 0.03993+8.6859j   0.03993-8.6859j   0.01993+8.69847j  0.01993-8.69847j
+  0.     +0.j      -0.01972+9.05206j] residuals up to 2e-08, 61 steps of 3 43 s
+   (1, 0, 0) [ 0.07501-7.43045j  0.07501+7.43045j  0.     +0.j      -0.00553-8.95722j
+ -0.00553+8.95722j -0.01765-7.88162j] residuals up to 2e-12, 110 steps of 3 77 s
+   (1, 1, 0) [0.05288+7.45902j 0.05288-7.45902j 0.0343 +7.78923j 0.0343 -7.78923j
+ 0.01813-7.44227j 0.01813+7.44227j] residuals up to 6e-07, 61 steps of 3 102 s
+   (1, 1, 1) [0.08324-7.41705j 0.08324+7.41705j 0.06155-7.44924j 0.06155+7.44924j
+ 0.0032 +9.07983j 0.0032 -9.07983j] residuals up to 1e-07, 61 steps of 3 132 s
+   largest real part 0.08324 MISSED
+largest condition number of the equations solved together: 18.8
+a 11 points, gamma0 0.0 shift False arnoldi nnz 1.6e+06 built in 3 s
+   (0, 0, 0) [ 0.05139+0.j -0.10296+0.j -0.10296+0.j -0.17771+0.j -0.17771+0.j
+ -0.24742+0.j] residuals up to 8e-09, 61 steps of 3 13 s
+   (1, 0, 0) [-0.02819+0.j      -0.13691+0.j      -0.22365+0.03917j -0.22365-0.03917j
+ -0.28041+8.79756j -0.28041-8.79756j] residuals up to 1e-11, 111 steps of 3 36 s
+   (1, 1, 0) [-0.111  +0.j      -0.19348+0.09871j -0.19348-0.09871j -0.32495+0.j
+ -0.33151+8.74009j -0.33151-8.74009j] residuals up to 3e-11, 111 steps of 3 59 s
+   (1, 1, 1) [-0.22552+0.j      -0.39848+0.10606j -0.39848-0.10606j -0.39848-0.10606j
+ -0.39848+0.10606j -0.4222 -9.57008j] residuals up to 8e-12, 157 steps of 3 74 s
+   largest real part 0.05139 MISSED
+largest condition number of the equations solved together: 18.8
+a 11 points, gamma0 1.0 shift False arnoldi nnz 1.7e+06 built in 6 s
+   (0, 0, 0) [ 0.05253+0.j -0.10352+0.j -0.10352+0.j -0.17833+0.j -0.17833+0.j
+ -0.24871+0.j] residuals up to 9e-12, 61 steps of 3 19 s
+   (1, 0, 0) [-0.03112+0.j      -0.13853+0.j      -0.22029+0.04866j -0.22029-0.04866j
+ -0.3175 +0.j      -0.39356+0.j     ] residuals up to 2e-08, 61 steps of 3 31 s
+   (1, 1, 0) [-0.11736+0.j      -0.18978+0.09831j -0.18978-0.09831j -0.32437+0.j
+ -0.33433+8.74442j -0.33433-8.74442j] residuals up to 3e-10, 61 steps of 3 40 s
+   (1, 1, 1) [-0.22963 +0.j      -0.39579 +0.1058j  -0.39579 -0.1058j
+ -0.39579 -0.1058j  -0.39579 +0.1058j  -0.42843-10.22992j] residuals up to 3e-11, 110 steps of 3 48 s
+   largest real part 0.05253 MISSED
+largest condition number of the equations solved together: 18.8
+a 17 points, gamma0 0.0 shift False arnoldi nnz 4.7e+06 built in 12 s
+   (0, 0, 0) [ 0.04484+0.j -0.10894+0.j -0.10894+0.j -0.18117+0.j -0.18117+0.j
+ -0.25277+0.j] residuals up to 3e-07, 61 steps of 3 75 s
+   (1, 0, 0) [-0.00176 +0.j      -0.13838 +0.j      -0.21142 +0.04354j
+ -0.21142 -0.04354j -0.2886 +13.23447j -0.2886 -13.23447j] residuals up to 3e-09, 111 steps of 3 172 s
+   (1, 1, 0) [-0.07046 +0.j      -0.17527 -0.11263j -0.17527 +0.11263j
+ -0.28739-13.23276j -0.28739+13.23276j -0.28742+13.23282j] residuals up to 6e-11, 111 steps of 3 280 s
+   (1, 1, 1) [-0.14427 +0.j      -0.32479-13.50196j -0.32479+13.50196j
+ -0.32486-13.50198j -0.32486+13.50198j -0.32513+13.50229j] residuals up to 1e-11, 163 steps of 3 415 s
+   largest real part 0.04484 MISSED
+largest condition number of the equations solved together: 159903549446193888.0
+c 11 points, gamma0 0.0 shift False arnoldi nnz 1.8e+06 built in 4 s
+   (0, 0, 0) [ 19.556  +0.j      -17.10822+0.j      -21.30143-8.01384j
+ -21.30143+8.01384j -25.46944-7.31531j -25.46944+7.31531j] residuals up to 2e+01, 61 steps of 3 16 s
+   (1, 0, 0) [ 19.556   +0.j      -14.38306-12.69595j -14.38306+12.69595j
+ -25.95964 +3.28953j -25.95964 -3.28953j -30.08191 +0.j     ] residuals up to 4e+01, 61 steps of 3 30 s
+   (1, 1, 0) [ 19.556   +0.j        4.71302 -1.89432j   4.71302 +1.89432j
+   4.38831 +0.j      -11.77301 +0.j      -26.09664+11.0257j ] residuals up to 4e+01, 61 steps of 3 41 s
+   (1, 1, 1) [ 19.55599 +0.j       1.96231-19.4303j   1.96231+19.4303j
+  -9.74536 +0.j     -11.17227 +0.j     -38.77657 +0.j    ] residuals up to 3e+01, 61 steps of 3 53 s
+   largest real part 19.55600 MISSED
+(c: the equations together are singular, so its numbers mean nothing)
