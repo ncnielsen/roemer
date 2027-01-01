@@ -24,7 +24,7 @@ S4 was missed without the option (22.7 times the published error). Nothing with 
 **Prediction:** S2, S3, S5 and S6 met 90 %; S4 met 85 %; S7 between 1.3 and 2.0.
 **Time:** S4 takes about as long as check 8 did, somewhat over two hours on six cores.
 
-## Results so far, 1 January 2027, 08:24
+## Results, 1 January 2027, 08:42
 
 Program: 5894594e. The criteria above are unchanged.
 
@@ -35,6 +35,20 @@ Program: 5894594e. The criteria above are unchanged.
 | S3 | order 5.996 (root mean square) and 5.995 (largest error) | met |
 | S6 | the largest value of noise in the whole run is 1.13 times that of the first crossing | met |
 | S7 | 64³ points, 12 pairs, four threads of a laptop that did nothing else: **1.29 times** as long, from 1.14 to 1.36 | met |
-| S4, S5 | four of six runs have ended; judged when all six have | |
+| S4 | all six runs reach 1000 crossings; the largest error over the published one, from 100 crossings on, is **0.038** in the worst case (strong wave, coarse grid; 22.7 without the option) and 4·10⁻⁶ to 0.0034 in the others | met |
+| S5 | order at the end between ρ = 2 and 4: 5.84 (A = 0.01) and 6.00 (A = 0.1) | met |
 
 S3 and S6 leave some settings open; check 8's were taken before they ran (dissipation 0.1, γ₀ = 1, for S6 a time step of a quarter of the spacing). The prediction for S7 was 1.3 to 2.0.
+
+**S4 in full** (judge: `new-checks-0.16/judge.py 8 results`, output in `results/verdict.txt`, runs in `results/check8`). The judge prints "missed" for 8c, because check 8 also asks for an order of at most 4.5; S5 drops that upper limit, as written above before the runs.
+
+| A | ρ | Largest error after 1000 crossings | without the option | over the published error |
+|---|---|---|---|---|
+| 0.01 | 1 | 4.93·10⁻⁵ | 1.39·10⁻² | 0.0034 |
+| 0.01 | 2 | 7.95·10⁻⁷ | 8.65·10⁻⁴ | 7.2·10⁻⁵ |
+| 0.01 | 4 | 1.39·10⁻⁸ | 5.40·10⁻⁵ | 4.8·10⁻⁶ |
+| 0.1 | 1 | 5.38·10⁻³ | 3.25 | 0.038 |
+| 0.1 | 2 | 8.41·10⁻⁵ | 9.89·10⁻² | 7.5·10⁻⁴ |
+| 0.1 | 4 | 1.32·10⁻⁶ | 5.93·10⁻³ | 4.1·10⁻⁵ |
+
+The six runs took 64 minutes beside other work. What remains of S1 is the whole suite; it runs on the branch that joins this option to the next version.
