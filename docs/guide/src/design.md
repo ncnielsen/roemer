@@ -69,9 +69,36 @@ Inside, the central idea is that a simulation is an **Evolver** (a system on a b
 Z4c or the linear code) advanced in time, with **Observers** measuring it and checkpoints that
 make it resumable. See [Using the library](library.md).
 
+### Folders and layers
+
+The next two sections are for those who change the code. Every module of `roemer-core` has a place in two orders. Its **folder** says which subject it is about, and so where you find it. Its **layer** says what it may depend on.
+
+| Folder in `solver/src` | What it holds |
+|---|---|
+| `spacetime` | the formulations of Einstein's equations, the gauge, the grid they are evolved on, the outer boundary; generalized harmonic (`gh`), scalar–Gauss–Bonnet (`sgb`), `cosmology` |
+| `hydro` | fluids: equations of state, magnetic fields, neutrinos, tracers |
+| `fields` | fields as matter: electromagnetic, complex scalar, Proca |
+| `initial_data` | black holes, stars and the solvers for them; data imported from LORENE and FUKA |
+| `mesh` | the refinement boxes: where they lie, how they exchange data, the order of a step |
+| `analysis` | horizons, waves, fluxes, 3D output |
+| `cce` | waves followed out to infinity (Cauchy-characteristic extraction) |
+| `run` | run files, the registry, the loop, checkpoints, observers |
+
+A subject usually runs through several layers:
+
+| Folder | `point` | `systems` | `measure` | `run` |
+|---|---|---|---|---|
+| `spacetime/gh` | the equations | the grid | | whole runs and their run files |
+| `spacetime/sgb` | the equations | the grid | the horizon, fields for output | whole runs and their run files |
+| `hydro` | the fluid, equations of state | the fluid on the grid | tracers | the table `[neutrinos]` |
+
+A file lies in only one folder, so the folders can show only one of the two orders. They show the subject: whoever changes the generalized harmonic system finds nearly all of it in `spacetime/gh`, and the paths that users of the library write, such as `roemer_core::spacetime`, are named after the physics. The layers are kept by a list and a test instead. They see to it that the equations at a point know nothing of grids, run files or output, so that they can be tested alone.
+
+**To place a new file,** choose the folder by its subject, then the layer by what it needs: the lowest one from which it can reach everything it uses.
+
 ### The layers of the core
 
-This section is for those who change the code. The modules of `roemer-core` lie in layers, and a module uses only its own layer and those below it:
+The modules of `roemer-core` lie in layers, and a module uses only its own layer and those below it:
 
 | Layer, from top to bottom | What belongs there |
 |---|---|
@@ -83,7 +110,7 @@ This section is for those who change the code. The modules of `roemer-core` lie 
 | `point` | physics at one point: equations, rates, equations of state |
 | `base` | numbers and files without physics: errors, number types, quadrature, the output file |
 
-The folders are not the layers: `spacetime` holds the equations at a point, the grid and whole runs. `solver/tests/layers/layers.txt` gives the place of every module; a module without a line there has the place of the module around it.
+`solver/tests/layers/layers.txt` gives the place of every module; a module without a line there has the place of the module around it.
 
 The boxes of `mesh` hold any grid that has the trait `mesh::grid::BoxGrid`, and step it with any `mesh::grid::Equations`; `solver/tests/scalar_wave_tree.rs` does it with a scalar wave. `mesh::refinement_tree::RefinedTree` and
 `mesh::refinement::Refined` are those boxes with a spacetime inside, so these two modules lie in the layer `systems`. What only a spacetime needs of its boxes is in `spacetime/z4c_boxes.rs`.

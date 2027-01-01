@@ -1,13 +1,14 @@
 # Handover
 
-State of 29 December 2026. Where this file and the code disagree, the code wins. The earlier text, with the notes on every release up to 0.13, is in the history of this file (`git log -p HANDOVER.md`).
+State of 1 January 2027. Where this file and the code disagree, the code wins. The earlier text, with the notes on every release up to 0.13, is in the history of this file (`git log -p HANDOVER.md`).
 
 ## Where things stand
 
-- **Published: 0.17.0**, 28 December 2026, 22:55 (tag `v0.17.0`): crates.io `roemer`, `roemer-core`, `roemer-gpu`; PyPI `roemer`. One missed criterion is on record (D153). What was tested: `context_ai_assisted_development/08_documentation/release_0.17_test_record.md`; the older releases have such a file too, or a page on the website.
-- **Under way: 0.18**, neutron stars and cosmology on two computers: `plan_0.18.md` in the same folder, branch `integration/0.18`.
-- **After it: 0.19**, the mergers of neutron stars (D155). Then 1.0.
-- **Repairs of 0.17** go out as 0.17.1; what such a small release tests is D154.
+- **Published: 0.18.0**, 1 January 2027, 00:34 (tag `v0.18.0`): crates.io `roemer`, `roemer-core`, `roemer-gpu`; PyPI `roemer`. One missed criterion is on record, the cost of matter. What was tested: `benchmarks/release_records/0.18.0.json` and `release_0.18_test_record.md` in `context_ai_assisted_development/08_documentation/`.
+- **Under way: 0.19**, the mergers of neutron stars and twelve small checks (D155, D160, D162), branch `next/0.19`. The guide on `main` was regrouped after that branch left it (D171).
+- **Beside it: the failed checks**, all at once (D165), each on its own branch `verify/…-other-code-0.19` with a `PLAN.md` under `verification/side-by-side/`.
+- **After it: 0.20**, the comparisons that still fail (D159). Then 1.0.
+- **Repairs of 0.18** go out as 0.18.1; what such a small release tests is D154.
 
 ## Read first
 
@@ -16,7 +17,7 @@ All in `context_ai_assisted_development/08_documentation/`:
 1. `distribution_plan.md`: every decision of the Author, D1 to today. A decision there goes before any older text.
 2. `coordination.md`: the log of the two sessions (laptop and GPU computer), newest line first. Read it before starting anything on a shared card, and write there what you start.
 3. The plan of the version under way.
-4. `release_0.17_checklist.md`: the steps of a release, in order, with the commands. The next release starts from a copy of it.
+4. `release_0.18_checklist.md`: the steps of a release, in order, with the commands. The next release starts from a copy of it.
 5. `design_run_file_format_4.md` for run files, `plan_multi_gpu.md` and `plan_stars_many_gpus.md` for several cards.
 
 The website's data say what passed and what failed against papers and other codes; the page "Verification" is made from them.
