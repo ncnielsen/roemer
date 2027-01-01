@@ -217,3 +217,19 @@ In no case is a mark changed or a row removed.
 - **Not separated:** the exact edge, the gauge and the start data. That the outer edge drives it is not shown by these runs.
 
 **Decision D150, 28 December:** the check stays failed and its page names this growth beside ours; the hole is run again when an outer edge that preserves the constraints is ready. No further run before that.
+
+## The strength of the damping: rules written 1 January 2027, 14:18, before the runs
+**Why.** Two calculations in the radius, by two people, the second from published papers alone (branch `verify/radial-model-0.20`), give a growing error for an outer edge that holds every field together with a constant γ₀ = 1 out to that edge. The second one also says how the growth should change with γ₀ at an edge of 32M: none at 0.5, and about three times faster at 2. Roemer can be asked that without new code. The Author allowed these two runs on 1 January 2027; decision D150 otherwise stands.
+
+**Runs.** Check 5's coarse grid (0.2M, 1000M), program and settings as they are, only γ₀ = 0.5 and γ₀ = 2. Control first: γ₀ = 1 to 100M must repeat the stored table to 10⁻⁶ of each number.
+**Read.** The growth rate of the metric's error: the logarithm of the ratio of its means over two neighbouring stretches, divided by the length of one. Today's peaks come about every 183M, so the late pair is 280 to 640M and 640 to 1000M, two peaks each. For γ₀ = 2 the early pair 100 to 280M and 280 to 460M is read, because the error could grow large later. Today's rate is +1.90·10⁻³ late and −0.80·10⁻³ early (the first peak lies at 250M): the larger one counts. `tools/damping.py`.
+
+| Word | If |
+|---|---|
+| **the edge with the damping** | at 0.5 the late rate is at most a quarter of today's, and at 2 the early rate is at least twice today's |
+| **not this cause** | neither holds |
+| **not decided** | only one holds, or a run ends early |
+
+**What follows.** The first word: the constraint-preserving edge for these equations is written and then judged by check 5's old criteria. The second: its writing stops until another cause is looked for. The third: back to the Author with the curves. Whatever comes out, check 5 stays failed, and γ₀ = 0.5 is not offered as a cure: by the calculation 0.3 grows again.
+**Prediction:** the first word, 60 %. Only the growth is asked for; the sizes of the errors may differ.
+**A second run in Z4c?** No: the question is about this edge and this damping.
