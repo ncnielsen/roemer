@@ -538,3 +538,5 @@ ONE_STEP.md has shown that the two programs differ in nothing that is not on the
 **What follows:** a run that carries it or takes part is repeated on the fine grid, as in section 20. If T5 does, a way to evolve φ in Roemer is planned, by a writer who has read neither these notes nor the Toolkit. If none of them does, two things are left: that the Toolkit removes the trace at every stage and leaves the determinant alone, and that several choices act together. Then Roemer's own recipe in the third calculation is changed step by step into the Toolkit's.
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
 **Prediction:** T5 carries or takes part 50 %; R13 10 %; R14 15 %.
+
+**T5 judged, 1 January 2027, 23:48:** the Toolkit with W = √χ as its variable has 1.00 times the constraint error that it has with φ, over r = 6 to 24 at t = 100 to 150 (1.00 in both shells). The word is **does not**. Near the centre, r < 1.5, W is 2 to 5 % lower. The prediction had been 50 % for "carries or takes part". So a way to evolve φ in Roemer is not planned. (`results/place_T5_B2.txt`)
