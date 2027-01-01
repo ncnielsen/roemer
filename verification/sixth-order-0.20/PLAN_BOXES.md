@@ -145,3 +145,5 @@ Orders: 3.99 to 4.00 and 6.00 to 6.01. The gain is above the predicted 4 to 20. 
 Fourth order shows 3.93 and 3.96. The long run of A3 began at 13:21, and A4 follows if it is met.
 
 **A3 met, 1 January 2027, 16:33.** Sixth order at 0.1M ran to t = 100M and stayed finite. Outside 2M |C| was at most 1.77·10⁻⁷ before 10M and 1.73·10⁻⁷ from then on: 0.98 times, where 1.5 is allowed. A4, the finest grid, runs.
+
+**Film (D40): none for the gates.** They measure errors and orders, which a graph shows and a film would not. The runs with nested boxes get one if they are made.
