@@ -134,26 +134,36 @@ fn nine_boxes_of_65_points_take_every_choice() {
     }
 }
 
-/// The time of a coarse step with each choice over that without, on nested boxes in BSSN: `JOIN_COST` = the points per side (65).
+/// The processor time of this program so far, in seconds (Linux: hundredths, all threads).
+fn processor_time() -> f64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+    let of: Vec<f64> = stat.rsplit_once(')').unwrap().1.split_whitespace().skip(11).take(2).map(|v| v.parse().unwrap()).collect();
+    (of[0] + of[1]) / 100.0
+}
+
+/// The processor time of a coarse step with each choice over that without, on three nested boxes in BSSN. The choices take turns, and the
+/// shortest time of each counts, so that other programs on the computer disturb little. `JOIN_COST` = the points per side (65).
 #[test]
 #[ignore = "a measurement"]
 fn measure_the_cost_of_a_step() {
     let points: usize = std::env::var("JOIN_COST").map_or(65, |n| n.parse().unwrap());
-    for order in [4, 6] {
-        let mut today = None;
-        for keys in ["", "join_uncopied = 0\n", "join_uncopied = 0\njoin_refill = true\n"].into_iter().chain((order == 6).then_some("join_refill = true\n")) {
-            let rf = parse(&nested(points, "bssn", order, keys).replace("levels = 3", "levels = 5").replace("spacing = 0.4", "spacing = 1.6")).unwrap();
-            let mut tree = roemer_core::run::runner::build(&rf).unwrap();
-            let mut times: Vec<f64> = (0..3)
-                .map(|_| {
-                    let t = std::time::Instant::now();
-                    tree.step(0.4, &rf.gauge.params, rf.evolution.dissipation);
-                    t.elapsed().as_secs_f64()
-                })
-                .collect();
-            times.sort_by(f64::total_cmp);
-            let today = *today.get_or_insert(times[0]);
-            println!("{points} points, join_order {order}, {:?}: {:.2} s a step at best, {:.2} in the middle; {:.2} times today's", keys.trim(), times[0], times[1], times[0] / today);
+    let ways = [(4, ""), (4, "join_uncopied = 0\n"), (4, "join_uncopied = 0\njoin_refill = true\n"), (6, ""), (6, "join_uncopied = 0\n"), (6, "join_refill = true\n"), (6, "join_uncopied = 0\njoin_refill = true\n")];
+    let mut runs: Vec<_> = ways
+        .iter()
+        .map(|(order, keys)| {
+            let rf = parse(&nested(points, "bssn", *order, keys)).unwrap();
+            (roemer_core::run::runner::build(&rf).unwrap(), rf, f64::INFINITY)
+        })
+        .collect();
+    for _ in 0..8 {
+        for (tree, rf, best) in &mut runs {
+            let t = processor_time();
+            tree.step(0.1, &rf.gauge.params, rf.evolution.dissipation);
+            *best = best.min(processor_time() - t);
         }
+    }
+    for ((order, keys), (_, _, best)) in ways.iter().zip(&runs) {
+        let today = runs[if *order == 4 { 0 } else { 3 }].2;
+        println!("{points} points, join_order {order}, {:?}: {best:.2} s of processor time a step, {:.3} times today's", keys.trim(), best / today);
     }
 }
