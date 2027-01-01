@@ -1,0 +1,13 @@
+E1 with D2: the modes with frequency below 1/M (not in the plan; the leading mode is a wave of the grid's own scale)
+R 32 N 64 rate -2.435e-03 frequency 0.0000 kappa 0.0317 half 7.5
+R 32 N 64 rate -3.044e-03 frequency 0.1675 kappa 0.379 half 19.6
+R 32 N 64 rate -7.055e-03 frequency 0.2534 kappa 0.361 half 14.2
+R 32 N 96 rate -2.435e-03 frequency 0.0000 kappa 0.0317 half 7.5
+R 32 N 96 rate -3.044e-03 frequency 0.1675 kappa 0.379 half 19.6
+R 32 N 96 rate -7.055e-03 frequency 0.2534 kappa 0.361 half 14.2
+R 48 N 64 rate -6.817e-04 frequency 0.1148 kappa 0.485 half 30.2
+R 48 N 64 rate -7.278e-04 frequency 0.0000 kappa 0.0218 half 10.7
+R 48 N 64 rate -2.604e-03 frequency 0.1770 kappa 0.388 half 21.6
+R 48 N 96 rate -6.817e-04 frequency 0.1148 kappa 0.485 half 30.2
+R 48 N 96 rate -7.278e-04 frequency 0.0000 kappa 0.0218 half 10.7
+R 48 N 96 rate -2.604e-03 frequency 0.1770 kappa 0.388 half 21.6

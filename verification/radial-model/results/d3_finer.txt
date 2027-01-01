@@ -1,0 +1,10 @@
+D3 on finer points (not in the plan): leading mode
+E1 R 32 order 4 N 280 rate +2.838e-02 frequency 0.0000; spectral +1.381e-02
+E1 R 32 order 6 N 200 rate +1.359e-02 frequency 0.0000; spectral +1.381e-02
+E1 R 32 order 6 N 280 rate +1.363e-02 frequency 0.0000; spectral +1.381e-02
+E1 R 48 order 4 N 280 rate +1.555e-02 frequency 0.0000; spectral +1.340e-02
+E1 R 48 order 6 N 200 rate +1.529e-02 frequency 0.0000; spectral +1.340e-02
+E1 R 48 order 6 N 280 rate +1.181e-02 frequency 0.0000; spectral +1.340e-02
+E2 R 32 order 6 N 150 rate +4.059e-01 frequency 3.2773; spectral +1.376e-02
+E3 R 32 order 6 N 110 rate +2.877e-01 frequency 2.4193; spectral +1.306e-02
+E3 R 32 order 6 N 150 rate +4.056e-01 frequency 3.2781; spectral +1.306e-02

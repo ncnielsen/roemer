@@ -24,7 +24,7 @@ def main(what, path):
     def put(**k):
         f.write(json.dumps(k, default=float) + "\n"); f.flush()
     cases = [(e_, d, R) for R in (32.0, 48.0) for e_ in ("E1", "E2", "E3") for d in ("D1", "D2", "D2rho", "D3")]
-    for e_, d, R in cases if what not in ("flat", "distance") else []:
+    for e_, d, R in cases if what not in ("flat", "distance", "strength") else []:
         t = time.time()
         if what == "main":
             for N in (64, 96):
@@ -53,6 +53,11 @@ def main(what, path):
     if what == "distance":                                     # not in the plan: see RESULTS.md
         for e_, R, a in [("E2", 11.8, 1.8)] + [(g, x, 1.5) for g in ("E1", "E2") for x in (11.8, 16.0, 21.8, 28.8, 64.0, 96.0)]:
             put(edge=e_, damping="D1", R=R, method="spectral", N=72, inner=a, **leading(Case(Cheb(72, a, R), e_, "D1")))
+    if what == "strength":                                     # not in the plan: constant gamma_0 of other strengths
+        for g0 in (0.3, 0.5, 2.0, 4.0):
+            DAMPING["c"] = (lambda r: g0 + 0 * r, lambda r: 1 + 0 * r, 0.0)
+            for g in ("E1", "E3"):
+                put(edge=g, damping=g0, R=32.0, method="spectral", N=64, inner=1.5, **leading(Case(Cheb(64, 1.5, 32.0), g, "c")))
     if what == "flat":
         DAMPING["none"] = (lambda r: 0 * r, lambda r: 0 * r, 0.0)
         w, _ = Case(Cheb(32, 1.0, 2.0), "E1", "none", M=0.0, both_ends=True).modes()

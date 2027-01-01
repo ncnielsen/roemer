@@ -1,0 +1,18 @@
+E1 D1 N 48 rate +2.2753e-03 condition 2.4e+02
+E1 D1 N 64 rate +2.2753e-03 condition 2.4e+02
+E1 D2rho N 48 rate +1.4339e-02 condition 1.2e+02
+E1 D2rho N 64 rate +1.4339e-02 condition 1.2e+02
+E1 D3 N 48 rate +1.3802e-02 condition 6.2e+03
+E1 D3 N 64 rate +1.3807e-02 condition 1.0e+04
+E1 D3 order 4 dissipation 0.1 N 140 mode 4.8834e-02+0.0000e+00j peak 1.50 half 3.25 kappa 0.141
+E1 D3 order 4 dissipation 0.1 N 140 mode -2.9815e-03+1.7078e-01j peak 1.50 half 18.89 kappa 0.261
+E1 D3 order 4 dissipation 0.1 N 200 mode 1.0555e-02+3.7366e-02j peak 1.50 half 5.10 kappa 0.138
+E1 D3 order 4 dissipation 0.1 N 200 mode -2.9676e-03+1.6941e-01j peak 1.50 half 19.05 kappa 0.253
+E1 D3 order 4 dissipation 0.1 N 240 mode 1.0174e-02+2.4865e-02j peak 1.50 half 5.21 kappa 0.102
+E1 D3 order 4 dissipation 0.1 N 240 mode -2.9347e-03+1.6890e-01j peak 1.50 half 19.10 kappa 0.250
+E1 D3 order 4 dissipation 0.5 N 140 mode 3.9614e-02+0.0000e+00j peak 1.50 half 3.55 kappa 0.121
+E1 D3 order 4 dissipation 0.5 N 140 mode -2.9981e-03+1.7078e-01j peak 1.50 half 18.88 kappa 0.256
+E1 D3 order 4 dissipation 0.5 N 200 mode 4.0390e-03+7.6359e-03j peak 1.50 half 5.88 kappa 0.049
+E1 D3 order 4 dissipation 0.5 N 200 mode -2.9568e-03+1.6941e-01j peak 1.50 half 19.06 kappa 0.257
+E1 D3 order 4 dissipation 0.5 N 240 mode 6.3985e-03+1.4567e-02j peak 1.50 half 5.63 kappa 0.070
+E1 D3 order 4 dissipation 0.5 N 240 mode -2.9358e-03+1.6888e-01j peak 1.50 half 19.11 kappa 0.255
