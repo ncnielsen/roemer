@@ -540,3 +540,22 @@ ONE_STEP.md has shown that the two programs differ in nothing that is not on the
 **Prediction:** T5 carries or takes part 50 %; R13 10 %; R14 15 %.
 
 **T5 judged, 1 January 2027, 23:48:** the Toolkit with W = √χ as its variable has 1.00 times the constraint error that it has with φ, over r = 6 to 24 at t = 100 to 150 (1.00 in both shells). The word is **does not**. Near the centre, r < 1.5, W is 2 to 5 % lower. The prediction had been 50 % for "carries or takes part". So a way to evolve φ in Roemer is not planned. (`results/place_T5_B2.txt`)
+
+**R13 read, 2 January 2027, 01:00:** Q = **1.05** (0.99 in r = 6–12 and 1.12 in 12–24), where R4 has 6.03. The word is **carries it**, by the rule of section 23. In all shells from r = 2.4 to 190 ours is now 0.99 to 1.30 times the Toolkit's constraint error, where it was 1.6 to 6.8 times. Nearer the hole nothing is better: 2.30 (was 2.06) in r = 0.9–1.5 and 1.76 (1.88) in 1.5–2.4. Its prediction was 10 %. g in the shell 1.5–2.4 is 0.05.
+**The change:** at the edge of each finer box our coarser box kept one layer of its own points, and now it takes that layer from the finer box too.
+
+## 24. Does it repair the check? Written 2 January 2027, 01:05, before these runs
+By section 20 the same change is run on the fine grid, with BSSN and with Z4c.
+
+| Run | What | Without the change |
+|---|---|---|
+| **R15** | Z4c, 0.024, `join_uncopied = 0` | R6, g = 0.69 |
+| **R16** | Z4c, 0.016, the same | R2, g = 1.10 |
+| **R17** | BSSN, 0.016, the same | R7 |
+
+Program of 0.20 (79cc1710), the one that repeated R4 in every digit. 44 minutes, and about 3.2 hours each on the RTX 4090.
+**Criterion, section 6's and 20's own:** it is a repair of this hole's check if Z4c's g is below 0.22 in **both** R15 and R16. One above: it is a part of the cause and not a repair. R17 is told beside it, with Q against the Toolkit's fine run E2 as far as that goes.
+**Before it can be a default** it needs tests of its own: the convergence tests, a pair of holes, waves through the joins, and the fluid, for which the key is refused today. That is a change of results for everybody and is the Author's decision.
+**A second run in the generalized harmonic formulation (D166)?** Not yet: the joins are shared by both, so it is the first thing to try there once this is a repair.
+**Stopping:** each run once. If R15 misses, R16 is still run, since the check's own word needs both.
+**Prediction:** R15 below 0.22: 55 %. Both: 45 %.
