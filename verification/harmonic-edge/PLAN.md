@@ -145,3 +145,15 @@ Decided by the Author: form S-1 (section 11 of the specification) goes on as an 
 - **C4** One growing case: the rates of the matrix and of Roemer agree within 10 %.
 
 **1 January 2027, 21:30: part A has missed** (RESULTS.md, section G): b = 0.06 and γ₀ = 2/M grows on 11 and on 17 points. As decided beforehand that ends the work: no limit for b, no parts B, C and D.
+
+## Amendment of 1 January 2027, 2nd part: part A2, a limit on the damping (written 21:36, 1 January)
+
+Decided by the Author after the miss of part A, which stays. **The limit was found after that miss** (RESULTS.md, section G): there every case up to γ₀h = 6.4 was stable and every one from 8 on grew, h being the spacing at the edge. So it is fixed here and tested on grids that were not used before.
+
+- **Limit: γ₀h ≤ 3.2 at the edge.** It is the largest value in the hole run files of this folder, and half of the largest found stable on 11 points.
+- Form S-1 as it is; the shift of section G, b = 0.06 outwards on all six faces; edge at 32M (γ₀ in 1/(half width) is 32 times γ₀M); dissipation 0.1; `penalty_hole.py`, all symmetries.
+- **Cases:** 13, 15 and 19 points, each with γ₀h = 3.2, 1.6 and 0.8. All nine are finished whatever comes out.
+- **Criterion A2: no real part above 10⁻³ per half width in any of the nine.** A miss ends the work on this edge for 0.20, and no further limit is tried.
+- **If met, measured without a criterion:** b = 0.12, 0.25 and 0.5 with γ₀h = 3.2 and 0.8 on 13 points. The option's limit on the shift is half of the largest b that is stable (at most 10⁻³) with both, every smaller b being stable too, and at least 0.06.
+- Then parts B, C and D follow. The option refuses γ₀h above 3.2 besides. The tests of part C have γ₀h of at most 3.2: C1 and C2 with γ₀ = 1/M take 21 points instead of 17.
+- The edge of section 4, which missed N1, leaves the branch in any case.
