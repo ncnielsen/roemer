@@ -1,0 +1,1 @@
+K5 flat space between held spheres at 1 and 2, frequencies k pi, k = 1..5: largest error 7.5e-14 (allowed 1e-6) met

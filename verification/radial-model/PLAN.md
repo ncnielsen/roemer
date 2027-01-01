@@ -1,6 +1,6 @@
 # A radial model of a cut-out hole at rest: plan, written before any result
 
-Written 1 January 2027, 13:00, before any program of this folder existed. Criteria are not changed afterwards; misses stay on record.
+Written 1 January 2027, 12:45, before any program of this folder existed. Criteria are not changed afterwards; misses stay on record.
 
 ## Questions
 

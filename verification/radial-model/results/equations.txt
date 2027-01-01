@@ -1,0 +1,20 @@
+K1 rho=0.0: largest rate or constraint of the exact hole 1.3e-15 (allowed 1e-11) met
+K1 rho=2.0: largest rate or constraint of the exact hole 2.2e-15 (allowed 1e-11) met
+   r=  1.5 C_ra  size 3.1e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 4.6e-12
+   r=  1.5 F_a   size 3.1e+00  not explained by C_a, C_iab: 4.0e-12; with C_ijab: 4.0e-12
+   r=  1.8 C_ra  size 2.3e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 1.4e-12
+   r=  1.8 F_a   size 2.1e+00  not explained by C_a, C_iab: 1.1e-12; with C_ijab: 1.1e-12
+   r=  2.0 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 6.9e-13
+   r=  2.0 F_a   size 1.7e+00  not explained by C_a, C_iab: 5.0e-13; with C_ijab: 4.9e-13
+   r=  2.7 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 1.8e-13
+   r=  2.7 F_a   size 1.2e+00  not explained by C_a, C_iab: 1.0e-13; with C_ijab: 1.0e-13
+   r=  5.0 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 3.3e-13
+   r=  5.0 F_a   size 1.2e+00  not explained by C_a, C_iab: 1.1e-13; with C_ijab: 1.1e-13
+   r= 11.0 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 6.7e-14
+   r= 11.0 F_a   size 1.2e+00  not explained by C_a, C_iab: 1.1e-14; with C_ijab: 1.1e-14
+   r= 32.0 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 2.3e-13
+   r= 32.0 F_a   size 1.2e+00  not explained by C_a, C_iab: 1.4e-14; with C_ijab: 1.4e-14
+   r= 48.0 C_ra  size 2.0e+00  not explained by C_a, C_iab: 2.0e+00; with C_ijab: 1.2e-13
+   r= 48.0 F_a   size 1.2e+00  not explained by C_a, C_iab: 5.4e-15; with C_ijab: 5.0e-15
+K2 remainder 4.6e-12 (allowed 1e-9) met
+forms: d_t psi - Q 4.5e-17, d_t d_t psi, largest difference 5.6e-16 of 2.0e+00
