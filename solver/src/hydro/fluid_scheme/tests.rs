@@ -559,3 +559,4 @@ fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
 
 /// The shock tubes at four resolutions: their L1 convergence rates.
 mod rates;
+mod star_defaults;

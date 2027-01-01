@@ -1,0 +1,50 @@
+# a weakly magnetised star at rest, 0.375 on the star.
+# Settings: the candidate with the two limits of the failed recoveries kept where today's defaults have them. Plan: ../PLAN.md; written by ../tools/make_runs.py.
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 0.75
+points = 65
+levels = 2
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 1.28e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 561.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 1e-13
+threshold = 1.0
+reset_below = 1e-6
+cold_below = 1e-4
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.magnetic]
+b_max = 3e-5
+n_s = 1
+outer_boundary = "gradient"   # the default makes a field at the edge that should not exist (guide, magnetic fields)
+[[observe]]
+kind = "fluid"
+every = 1.5
+[[observe]]
+kind = "magnetic"
+every = 1.5
+[[observe]]
+kind = "constraints"
+every = 15.0
+r_out = 6.5
+[[observe]]
+kind = "fields"         # the field outside the star is read from this plane
+every = 51.0
+fields = ["rho", "b2"]
+plane = "xz"

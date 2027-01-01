@@ -734,3 +734,4 @@ fn a_superluminal_cell_leaves_the_fluxes_and_the_field_finite() {
 
 /// The Alfvén wave along an oblique direction.
 mod oblique;
+mod star_defaults;

@@ -1,0 +1,64 @@
+# two neutron stars, 0.375 on the stars: the grid of S64 (../../neutron-star-merger/plan_0.19.md).
+# Settings: today's defaults, written out. Plan: ../PLAN.md; written by ../tools/make_runs.py.
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 24.0
+points = 89
+levels = 7
+[grid.chains]
+first_level = 7
+common_points = 81
+points = 57
+[initial_data]
+kind = "lorene"
+file = "../../neutron-star-merger/data/bns_g2_45km_n64.values"
+[[initial_data.star_centre]]
+position = [-15.236810, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [15.236810, 0.0, 0.0]
+[gauge]
+initial = "from_data"
+eta = 0.25
+[evolution]
+dissipation = 0.5
+t_end = 2808.0
+[evolution.damping]
+kappa1 = 0.02
+kappa2 = 0.0
+[device]
+kind = "gpu"
+ram_expansion = true
+[fluid]
+reconstruction = "mc"
+[fluid.atmosphere]
+rho_atm = 1e-10
+threshold = 100.0
+[fluid.eos]
+kind = "from_data"
+[[observe]]
+kind = "track"
+every = 6
+[[observe]]
+kind = "fluid"
+every = 6
+[[observe]]
+kind = "constraints"
+every = 48.0
+level = 6
+[[observe]]
+kind = "waves"
+every = 6
+radii = [100.0, 200.0, 300.0, 400.0]
+l_max = 4
+[[observe]]
+kind = "horizon"
+every = 24.0
+r0 = 2.0
+[[observe]]
+kind = "fields"         # the orbital plane, for films
+every = 24.0
+fields = ["rho", "alpha"]
+plane = "xy"
+precision = "single"

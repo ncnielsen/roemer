@@ -1,0 +1,48 @@
+# the unstable star pushed inwards (../../unstable-star-collapse/runs/collapse_vm001_h025_box12.toml).
+# Settings: as kept, every density of the atmosphere relative to this star: 1e-10, 1e-3 and 0.1 of its central density. Plan: ../PLAN.md; written by ../tools/make_runs.py.
+format = 4
+defaults = "0.18"
+system = "fluid"
+[grid]
+spacing = 0.25
+points = 97
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 7.993e-3
+radial_velocity = -0.01
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 80.0
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 8e-13
+threshold = 1.0
+reset_below = 8e-6
+cold_below = 8e-4
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.5
+[[observe]]
+kind = "constraints"
+every = 5.0
+r_out = 5.0
+[[observe]]
+kind = "fields"         # for a film of the collapse
+every = 1.0
+fields = ["rho", "alpha"]
+plane = "xy"
+precision = "single"
