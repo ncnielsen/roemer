@@ -1,0 +1,98 @@
+# A constraint-preserving outer edge for generalized harmonic runs: specification
+
+1 January 2027, written before any code or run. Criteria and runs: [the plan](../../verification/harmonic-edge/PLAN.md). Off unless a run file asks for it: `[boundary] kind = "constraint_preserving"`.
+
+## 1. Sources, all looked up
+
+- **L06**: Lindblom et al. 2006, gr-qc/0512093, Sec. 5: the method (Eq. `e:BCMethod`), the constraint part (`e:U1mBC`), the physical part (`e:PhysicalBC`).
+- **R07**: Rinne, Lindblom & Scheel 2007, arXiv:0704.0782, Secs. 2.2, 2.3, 3: a better gauge part; comparison of six kinds of edge.
+- **R06**: Rinne 2006, gr-qc/0606053: these conditions are boundary-stable, with a shift too; noise tests.
+- **KW06**: Kreiss & Winicour 2006, gr-qc/0602051, and **B07**: Babiuc, Kreiss & Winicour, gr-qc/0612051: C_a = 0 at the edge in second-order form, solved as a hierarchy of wave equations.
+- **S08**: Seiler et al. 2008, arXiv:0802.3341: the same on a cube, second-order form, summation by parts.
+- **BS06**: Buchman & Sarbach 2006, gr-qc/0608051: absorbing conditions of higher order. The hierarchy of Bayliss & Turkel 1980 is known to us only as BS06 and R07 quote it.
+
+No other program was read. The formulas of sections 3 to 5 are our translation; `verification/harmonic-edge/algebra.py` confirms them on 200 random metrics to 4·10⁻¹⁵.
+
+## 2. What the papers say, and what we take
+
+| Part of the metric's incoming wave | Papers | Taken, and why |
+|---|---|---|
+| Constraints (4) | L06, R07: no constraint violation comes in. KW06, B07, S08: C_a = 0 at the edge | **L06.** C_a = 0 reflects violations, as R07 remark; and only L06's form was found stable in our radial model |
+| Gravitational wave (2) | L06, R07: Ψ₀ keeps its value. KW06, S08: a Sommerfeld condition on the metric | **Open: decided by a test** (plan, W). Ψ₀ first: R07 find it crucial for the error of the waves |
+| Coordinates (4) | L06: held. R07: ∂_t of (∂_t + ∂_r + 1/r)ψ = 0, which reflects about a thousand times less | **The next member of the same hierarchy,** (∂_t + ∂_r + 3/r)(∂_t + ∂_r + 1/r) δψ = 0. R07's form keeps any offset, this one does not; it needs the second derivatives that we have anyway |
+
+**The direction.** All papers treat a smooth surface or a flat face. S08 say that they treat the edges and corners of a cube but do not say how the condition looks there. **Our choice: the radial direction x^i/r everywhere,** not the normal of the face. Then there is one formula for faces, edges and corners, and a wave from the centre meets the edge head-on.
+Is it allowed on a face? For one wave in frozen coefficients, e^{st + iωy + λx} with λ² = s² + ω², the condition gives s + n_x λ + i n_y ω = 0. For Re s ≥ 0 this has no solution other than s = ω = 0 as long as n_x > 0; on a cube n_x ≥ 1/√3. The ten equations follow one after the other, as in KW06. This is an argument for the continuum and for each wave by itself, not a proof for the grid.
+
+## 3. Quantities at a point of the edge
+
+ψ_ab and Q_ab = ∂_t ψ_ab as in Roemer; α, β^i, γ^ij from ψ. r is the distance from the grid's centre.
+
+```text
+n_i = x_i / √(γ^kl x_k x_l),   n^a = (0, γ^ij n_j)       t^a = (1, −β^i)/α
+d^a = t^a + n^a  (outwards)      m^a = t^a − n^a  (inwards)     d·d = m·m = 0,  d·m = −2
+P_ab = ψ_ab + t_a t_b − n_a n_b
+D = d^a ∂_a = (1/α) ∂_t + (n^i − β^i/α) ∂_i
+TT(S)_ab = P_a^c P_b^d S_cd − ½ P_ab P^cd S_cd
+```
+
+## 4. The formula
+
+**Step 1.** The right-hand side X_ab = ∂_t Q_ab of Roemer's equations at the point, with one-sided differences where points are missing. All second derivatives ∂_c∂_e ψ_ab are then known: ∂_t∂_t from X, ∂_t∂_i from Q.
+
+**Step 2.** What the incoming part does wrong:
+
+```text
+K_a  = D C_a + C_a / r                                    (constraints; C_a = H_a + Γ_a, differentiated exactly)
+G_ab = −[ d^c d^e ∂_c∂_e ψ_ab + (4/r) D ψ_ab + (2/r²) ψ_ab ]     (coordinates)
+U_ab = TT( R_acbe d^c d^e )                                   (Ψ₀; or ½ TT(G), the other choice of the test)
+```
+
+**Step 3.** The change Δ_ab of d^c d^e ∂_c∂_e ψ_ab that puts it right. G and U are taken less their values for the given solution (section 5):
+
+```text
+g_a  = d^b (G − G_given)_ab
+Δ_ab = ¼ [ (g·d) m_a m_b + (g·m)(m_a d_b + d_a m_b) + 2 (K·m) d_a d_b ]
+       − ½ [ m_a P_b^c g_c + m_b P_a^c g_c ] − [ d_a P_b^c K_c + d_b P_a^c K_c ]
+       + P_ab (K·d) + 2 TT(U − U_given)_ab
+```
+
+**Step 4.** ∂_t Q_ab = X_ab + ½ α (α + β^i n_i) Δ_ab, and ∂_t ψ_ab = Q_ab as everywhere.
+
+**Why step 4 has this factor.** Nobody knows the second derivative along n at the edge; that is where the condition belongs. If it changes by y_ab, the evolution equation changes ∂_t Q by α²(1 − b²) y, b = β^i n_i/α, and d^c d^e ∂_c∂_e ψ by Δ = 2(1 − b) y, so ∂_t Q changes by ½α²(1 + b)Δ. The evolution equation stays true, all derivatives along d m and along the surface stay as they were, and the one-sided second derivative along n drops out. It is L06's method, with their factor N + n_j N^j, for a system that has no Φ of its own.
+For one wave in one dimension this gives ∂_t Q = −∂_x Q.
+
+**The check.** With Δ inserted, K_a = 0, the Weyl part is zero and the wanted gauge part comes out, to rounding.
+
+**Absorption.** An outgoing wave of l = 0 or 1 in flat space satisfies G = 0 exactly: (D + 1/r) removes F/r, (D + 3/r) what it leaves of F/r². For l = 2 about 1.5/(kr)⁴ comes back, k being the wave number; BS06 give the same power for Ψ₀ held fixed. Static remains that fall as 1/r or 1/r² are allowed, so a hole's mass may change a little without a struggle at the edge.
+
+**One number is open:** whether the 1/r in K_a should be 1/r + γ₀/2, as damped constraint waves die out in time too. The radial test of the plan decides; 1/r if it makes no difference.
+
+## 5. The given solution
+
+A hole's field is not flat at the edge, and a flat rule moves it there; that is why `"sommerfeld"` must not be used for a hole at rest. So the exact solution says what comes in: G_given and U_given are G and U of the exact solution.
+- **Hole at rest:** computed once from the start data, by the same function on the same grid. Then G − G_given and U − U_given are zero to the last bit at the start. Ten numbers per point of the edge: the gauge and wave parts of Δ.
+- **Flat space and waves:** zero in place of G_given and U_given, with ψ less the flat metric in G.
+- **A moving hole:** the same formula with the exact solution at the time of each stage, its ∂_t included. Not in the first version, as excision of moving holes is not solved either: **refused**.
+- K_a gets nothing subtracted: it is zero for every exact solution.
+- **Refused also** where the exact solution leaves its coordinates: a Kerr–Schild hole with `source = "harmonic"`, and any hole with the damped-wave gauge.
+
+## 6. The grid
+
+- **Only the outermost layer of points** gets the formula. The next two layers are evolved by the ordinary equations with the one-sided and biased fourth-order differences that `stencils.rs` has for an excision surface. Today these three layers are held. On edges and corners differences are one-sided along two or three axes; the formula is the same.
+- **Dissipation** in the three layers: −σ/(64h) ΔᵀΔ per axis, Δ the third differences that fit on the grid. Inside it is the present one, and it can only take energy away at the edge.
+- **If noise grows** (plan, N), in this order, each tried only after the one before has failed: (1) the formula in all three layers, as `"sommerfeld"` does it; (2) differences by summation by parts with a penalty, S08. Nothing else without a new specification.
+- Boxes inside, excision, restriction and the time step are untouched. Only level 1 has an outer edge.
+- **Cost:** 41³ instead of 35³ points evolved on level 1 for a cube of 41, which is 4 % of the work of a run with four levels, and more work per point in the outermost layer (14 % of level 1).
+
+## 7. Does the damping have to fall outwards too?
+
+**No.** In the radial model the error is stable with this kind of edge for constant γ₀ from 0.5/M to 4/M, at 32M and at 48M. The damping that falls outwards did worse there: a slow growth of the coordinates (time 1152M) at 32M and a drift at 48M. So γ₀ stays as it is. γ₀ = 0.1/M and 0.3/M grow with every edge; the guide should say so once our own runs show it.
+
+## 8. A second run in Z4c (D166)
+
+**No,** for the edge: Z4c has other variables, gauge and edge, so its run would say nothing about these formulas. For the failed check of the spinning hole: **not yet.** It becomes useful only if the growth stays with this edge.
+
+## 9. Not covered
+
+Proof of stability on the grid; backscatter off the curvature (BS06: smaller by M/R); matter at the edge; scalar–Gauss–Bonnet runs (other principal part: refused); moving holes.

@@ -1,0 +1,72 @@
+# A constraint-preserving outer edge for generalized harmonic runs: plan and criteria
+
+Written 1 January 2027, before any code of the edge and any run. A criterion is not changed afterwards; a miss stays on record. Formulas: [the specification](../../context_ai_assisted_development/08_documentation/spec_harmonic_edge_0.20.md).
+
+**Known before:** the results of `verification/radial-model` (branch `verify/radial-model-0.20`), on which the choice of this edge rests, and the growing error of check 5 of `../new-checks-0.16c`. "Held" is today's edge (`"fixed"`), "plain" is `"sommerfeld"`, "new" is the edge of the specification.
+
+**Order:** A, R, then the code on the processor, N, W, V, O, then the card, B, K, then H. A step that fails stops the work until it is understood and reported; the fallbacks of section 6 of the specification are for N alone.
+
+| | Question | Criterion | Where |
+|---|---|---|---|
+| A | Do the formulas do what they say? | `algebra.py`: every remainder below 10⁻¹² on 200 random metrics | laptop; **met**, 4·10⁻¹⁵ |
+| R | Is this very edge stable for a hole at rest, in the second-order form that Roemer evolves? | below | laptop |
+| N | Does random noise stay? | below | 32 threads; shortest case laptop |
+| W | Does a gravitational wave leave, and do the differences converge? | below | 32 threads |
+| V | Is a constraint violation reflected? | below | 32 threads |
+| O | Nothing changes without the option | the regression tests, reference points and the tests `gh::` and `sgb::` keep every bit; a hole and flat space at the start have G − G_given = U − U_given = 0 exactly | laptop by name; whole suites 32 threads |
+| B | Card and processor | 0 values differ, in emulation and on a real card of each maker | emulation here; cards |
+| K | Cost | a step of `runs/new_41.toml` takes at most 1.15 times one of `held_41.toml`, processor and card | 32 threads, card |
+| H | Does a cut-out hole at rest stay? | below | 32 threads; the finer grid a card |
+
+## R. Radial model
+
+The equations of `verification/radial-model`, second-order form, l = 0, with sections 3 to 5 of the specification at the outer edge: R = 32 and 48M, γ₀ = 1/M, N = 64 and 96; also γ₀ = 0.5 and 2/M, and the damping that falls outwards (reported).
+- **R1** With γ₀ = 1/M, no eigenvalue has Re λ > 10⁻⁴/M, at both distances. Leading modes agree between the two N to 5 %, or to 10⁻⁵ when slower than 2·10⁻⁵.
+- **R2** The same for γ₀ = 0.5 and 2/M.
+- **R3** The held edge in the same program gives the growth time 440M at 32M to 5 %: the program is the same model.
+- **The open number:** 1/r + γ₀/2 in K_a replaces 1/r only if R1 and R2 are met with it, and the slowest mode that breaks the constraints (κ above 0.01) fades at least 1.5 times as fast at both distances.
+
+A miss of R1: no code.
+
+## N. Noise
+
+Cube [−1, 1]³ with 17 and 25 points, Courant factor 0.25, dissipation 0.1, noise of ±10⁻¹⁰ on all 20 fields at every point, fixed seed. Flat space, and flat space with the shift (0.3, 0.2, 0.1) as the given solution (R06 test with a shift too). γ₀ = 0 and 1. To 100 crossings (t = 200). Measure: root mean square of ψ − ψ_given over all points, its largest value in each crossing.
+- **N1** The value at the end is at most 10 times the value at 10 crossings.
+- **N2** The largest of the last quarter is at most 1.2 times the largest of the third quarter.
+
+All eight cases, N1 and N2 as they were for the Z4c edge. A miss: the next fallback.
+
+## W. A quadrupole wave leaves the box
+
+The even-parity l = 2, m = 0 wave of Teukolsky (1982), amplitude 10⁻⁶, width 1, regular at the centre, where it is at t = 0 and from where it runs outwards: an exact solution of the linear equations. It is transverse and without trace, so its coordinates are harmonic. The formula is the one that `z4c_grid.rs` tests with. Cube [−4, 4]³, 33, 49 and 65 points, γ₀ = 0, to t = 12. In r ≤ 2.5: E, the root mean square of ψ against the exact wave; C, that of C_a; both over the amplitude, the largest value for 7 ≤ t ≤ 12, when the exact wave has left.
+- **W1** C falls at order 3 or more from 49 to 65 points.
+- **W2** At 65 points C is at most 0.2 of that with the plain edge, and of that with the held edge.
+- **W3** At 65 points E is not above that of the plain edge, and at most 0.2 of that of the held edge. (E need not go to zero with the spacing: no edge at a finite distance absorbs everything.)
+- **The choice for the wave part:** the smaller E at 65 points between Ψ₀ and the second-order condition on the metric; within 10 %, the latter, which needs less work. Both values are recorded. Only the chosen one goes to the card.
+
+If 7 is too early for the exact wave to have left (its E above 10⁻³ of its peak), the window begins where it has, found from the exact solution alone before the runs.
+
+## V. A constraint violation meets the edge
+
+Flat space, γ₀ = 0. Q_tt and Q_xx get a Gaussian of width 0.7 and amplitude 10⁻⁶ about (0.5, 0.3, 0): C_a is not zero and travels outwards as a wave. Cube [−4, 4]³, 33 and 49 points. Measure: root mean square of C_a over the evolved points, the largest for 10 ≤ t ≤ 16, over its first value.
+- **V1** At 49 points at most 0.1 of that of the held edge.
+- **V2** Not above that of the plain edge.
+
+## H. A hole without spin at rest
+
+`runs/`: four cubes, face at 32M. 41 points a side, 0.2M at the hole, to 500M: the smallest grid on which the radial model still has growth with the held edge (it has none for an edge at 22M or nearer). 61 points, 0.133M, to 1000M, for the card. No number of these runs is known to us. Measure: the mean of the root mean square of C_a (observer `constraints`) over 100 to 200M and over the last 100M.
+- **H0** The test speaks only if the held edge grows by at least 1.3 in that time; the model expects about 2 at 500M. If it does not, H1 is reported as "says nothing", not as met.
+- **H1** With the new edge the last mean is at most 1.1 times the first. On both grids.
+- **H2** In the first 100M the largest value of C_a is at most 1.2 times that with the held edge: the edge itself disturbs nothing.
+- **H3** The irreducible mass at the end is within 0.5 % of its value at 20M with the new edge, and its departure is not larger than with the held one.
+- Reported, not judged: the error of the metric from 2.5 to 20M (an offset is possible), γ₀ = 0.5 and 2/M.
+
+**Not run here:** the failed check of the spinning hole.
+
+## For the 32-thread machine and the card
+
+**Time of H:** five steps of `held_41` took 244 s on one thread of the busy laptop (an earlier version, 1 January 2027), so its 1250 steps are 17 hours of one thread; with 32 threads something like one hour a run, if they scale well. Nothing else is measured yet.
+
+`run.sh` holds the commands. It works once the code is committed; the run files of `"fixed"` can be read today. `judge.py` and its tests on made-up data are written with the code, before the first run.
+
+**Another run in Z4c (D166): no** for the edge; **not yet** for the spinning hole, only if its error still grows with this edge.
