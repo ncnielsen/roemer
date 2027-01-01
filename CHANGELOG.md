@@ -21,8 +21,6 @@ All notable changes are recorded here. The format follows
 ## [Unreleased] — 0.20
 
 ### Added
-- **A constraint-preserving outer edge for generalized harmonic runs,** `[boundary] kind = "constraint_preserving"`, off by default: a violation of the constraints goes out and none comes in. For flat space, waves and black holes at rest, on the processor.
-  In Rust `GhBoundary` has a new variant, so a `match` on it needs one more arm.
 - **`roemer check` suggests values that were measured to be better.** For an option that the run file does not set it names the value, what it improved and by how much, what it costs, and the measurement, if that was made with a run like yours:
   for a black hole at rest near the outer edge, for a star at rest on refined boxes, and for a spinning hole with few cells. A last line names the other numerical options that your run can use and its file does not set, and links to what they do. No run changes, and `roemer run` prints none of it.
   In Rust: `RunFile::suggestions()` and `RunFile::options_without_advice()`; in Python: `suggestions` and `without_advice` of `nr.check`. The guide: [What `roemer check` suggests](docs/guide/src/numerical-options.md#what-roemer-check-suggests).

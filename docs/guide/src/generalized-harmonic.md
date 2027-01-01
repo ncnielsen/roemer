@@ -19,7 +19,7 @@ levels = 3
 [grid.follow]
 body = 1
 [boundary]
-kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld", "constraint_preserving"
+kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld"
 [initial_data]
 kind = "kerr_schild"     # also "harmonic_schwarzschild" (below), "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
@@ -74,15 +74,7 @@ The exact solution is known in the coordinates of the data. The observer is ther
 `"sommerfeld"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest; `roemer check` warns of it.
 It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
 edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
-`"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away.
-
-`"constraint_preserving"` evolves every point of level 1 and sets three conditions on its outermost points: a violation of the constraints goes out and none comes in
-(the method of [Lindblom et al. 2006](https://arxiv.org/abs/gr-qc/0512093)), and the coordinates' part and the gravitational wave that come in are those of a given solution.
-That is the hole's own field at the start, or flat space when there is no hole. It is off unless the file asks for it, runs on the processor, and is refused
-- for a moving hole, and with a `[gauge]` that leaves the coordinates of the data, as the field at the edge is then no solution at rest;
-- for a hole with `gamma0` below 0.5/M. This limit is measured in a radial model of the edge, where the error grows below about 0.41/M, and not explained.
-
-A checkpoint goes on with the boundary its run was begun with.
+`"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
 
 `roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are

@@ -455,7 +455,7 @@ pub(crate) mod gh {
             .idle(&[need(When::Above("grid.levels", 1.0), FOLLOW), need(When::Is("initial_data.kind", HOLES), FOLLOW)]),
     ];
     const FOLLOW: &str = "has no effect here: the boxes from level 2 on follow a black hole (levels ≥ 2 and kind = \"kerr_schild\" or \"harmonic_schwarzschild\")";
-    pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves, its first values kept, or a condition that lets no violation of the constraints in")
+    pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves, its first values kept, or (not usable yet: errors grow in the corners) a condition that lets no violation of the constraints in")
         .or_computed("`\"fixed\"` for a black hole at rest, else `\"sommerfeld\"`")
         .words(&["sommerfeld", "fixed", "constraint_preserving"])];
     pub const GAUGE: &[KeySpec] = &[
