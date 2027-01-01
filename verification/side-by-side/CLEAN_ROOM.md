@@ -194,6 +194,31 @@ Reader for the one-step comparison; writes none of Roemer's BSSN, Z4c, gauge, di
 
 No line was copied.
 
+## Reader: the helper who wrote the lists for the spinning hole beside SpECTRE, 1 January 2027
+
+For [spinning-hole/LISTS.md](spinning-hole/LISTS.md), steps 1 and 2 of D177. **Writes none of Roemer's generalized harmonic, gauge, excision or outer-boundary code.** Entered the same day from the session's record of its commands.
+
+### SpECTRE v2026.11.17, commit be70623, folder `src/`
+
+| Part | How much |
+|---|---|
+| `Evolution/Executables/GeneralizedHarmonic`: `EvolveGhSingleBlackHole.hpp`, `GeneralizedHarmonicBase.hpp` (the lists of actions) | **read** in parts |
+| `Evolution/Systems/GeneralizedHarmonic`: `TimeDerivative.tpp` (the equations), `Characteristics`, `Constraints.cpp` (the gauge constraint), `Equations.cpp`, `Initialize.hpp`, `System.hpp`, `Tags.hpp`, `Instantiations/VolumeTerms.cpp` | **read** in parts |
+| the same, `GaugeSourceFunctions`: `AnalyticChristoffel`, `SetPiAndPhiFromConstraints`, `Dispatch.tpp` | **read** |
+| the same, `BoundaryConditions`: `DirichletAnalytic.cpp`, `DemandOutgoingCharSpeeds.cpp` | **read** |
+| the same, `Bjorhus.hpp`: the description in its header; `Bjorhus.cpp`: search lines only, no formula | read in part |
+| the same, `BoundaryCorrections/AveragedUpwindPenalty` | **read** |
+| `Evolution/DiscontinuousGalerkin/Actions`: `ComputeTimeDerivative.hpp`, `BoundaryConditionsImpl.hpp`, `VolumeTermsImpl.tpp`, search lines of `ApplyBoundaryCorrections.hpp`; `NumericalAlgorithms/DiscontinuousGalerkin/LiftFlux.hpp` | **read** in parts |
+| `ParallelAlgorithms/Actions/SpectralFilter.hpp`, `NumericalAlgorithms/LinearOperators/Filters/Hypercube`, `NumericalAlgorithms/Spectral/Filtering.cpp` | **read** in parts |
+| `Time`: `AdamsBashforth`, `ErrorControl`, `ElementSizeCfl`, `LimitIncrease`, `UpdateU.tpp`, `SelfStartActions.hpp`, `ChangeTimeStepperOrder.tpp`, `VariableOrderAlgorithm.cpp`, `CleanHistory.hpp` | **read** in parts |
+| `PointwiseFunctions`: `ConstraintDamping/GaussianPlusConstant.cpp`, `GeneralRelativity/GeneralizedHarmonic/Christoffel.cpp`, `AnalyticSolutions/GeneralRelativity/WrappedGr.tpp` | **read** in parts |
+| `ParallelAlgorithms/Events/ObserveNorms`; search lines of `Domain/Creators/Sphere.cpp` | **read** in parts |
+| the example `KerrSchild.yaml` | **read** |
+
+**Roemer:** the generalized harmonic equations, grid, boxes, stencils, excision and start data, their tests, and the program of check 5.
+
+No line was copied. LISTS.md describes SpECTRE in words and formulas; no writer of these parts gets it before a third party has checked it.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
