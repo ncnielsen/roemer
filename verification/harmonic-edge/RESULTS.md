@@ -158,3 +158,25 @@ A hole's shift points outwards on all six faces, which is where the mode lives; 
 The edge of section 4 lets a violation out within one crossing (its later rise is its growing mode of the grid). With γ₀ = 0 a violation does not leave at all in S-1: it is reflected, as C_a = 0 on every face says. Damping removes it, not the edge. V1 would be missed.
 
 **Where it stands.** The check stays failed, and the held edge stays.
+
+## G. S-1 as a limited option, part A, 1 January 2027: missed at the strongest damping, work stopped
+
+`penalty_hole.py`, `bulk_mode.py`, `results/penalty_hole.txt`, `results/bulk_mode.txt`. The shift points outwards on all six faces, b = 0.06 on the middle of a face. Largest real part per half width, at most 0.001 allowed:
+
+| γ₀ with the edge at 32M | 11 points | 17 points |
+|---|---|---|
+| 0.5/M (16) | −0.117 | −0.109 |
+| 1/M (32) | −0.049 | −0.107 |
+| 2/M (64) | **0.183, missed** | **0.086, missed** |
+
+With a constant shift the matrix is that of `penalty.py` to 10⁻¹³, and the shift used here keeps the cube's symmetries, so that each class is solved by itself.
+
+**What the growing mode is, as far as it was looked at.**
+- It oscillates: frequency × spacing is 1.8 on 11 points and 0.8 on 17. It is not the slow mode of section F.
+- It appears where the damping is hardly resolved. On 11 points with b = 0.06 the rate is −0.117, −0.049, +0.021 and +0.183 for γ₀h = 3.2, 6.4, 9.6 and 12.8. On 17 points it is −0.109, −0.107 and +0.086 for 2, 4 and 8.
+- It needs the edge: on an endless grid no short wave grows for the same γ₀h and shift (wave vectors on a grid of 24 along each axis).
+- It needs a shift that points outwards: −0.038 without a shift, and −0.033 with a constant one (section F), both for γ₀ = 64 on 11 points.
+
+So with b = 0.06 all cases up to γ₀h = 6.4 are stable and all from 8 on are not. The hole's run files of this folder have a spacing of 1.6M or less at the edge, so γ₀h is at most 3.2 there. That would suggest a limit on γ₀h, but it was found after the criterion had been missed, so it does not turn the miss into a pass.
+
+**Not done, as the plan says:** the limit for b was not measured (one case had been reached: b = 0.12, γ₀ = 16, 11 points, −0.070), and no Rust was written into this branch. The edge of section 4 is therefore still in it. The held edge stays and the check stays failed.

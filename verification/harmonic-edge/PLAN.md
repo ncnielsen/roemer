@@ -143,3 +143,5 @@ Decided by the Author: form S-1 (section 11 of the specification) goes on as an 
 - **C2** A violation of the constraints inside: at most 5 % of it left after 10 half widths, γ₀ = 1/M.
 - **C3** A smooth wave (coordinates or linear) through the edge, against a run with a far edge: order at least 1.8.
 - **C4** One growing case: the rates of the matrix and of Roemer agree within 10 %.
+
+**1 January 2027, 21:30: part A has missed** (RESULTS.md, section G): b = 0.06 and γ₀ = 2/M grows on 11 and on 17 points. As decided beforehand that ends the work: no limit for b, no parts B, C and D.

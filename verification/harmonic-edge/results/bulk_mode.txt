@@ -1,0 +1,8 @@
+gamma0 h = 12.8, h = 0.200, shift 0.00 along x: rate -0.000, frequency x spacing 0.26, k h = [-0.26  0.    0.  ]
+gamma0 h = 12.8, h = 0.200, shift 0.06 along x: rate -0.000, frequency x spacing 0.26, k h = [ 0.   -0.26  0.  ]
+gamma0 h =  8.0, h = 0.125, shift 0.00 along x: rate -0.000, frequency x spacing 0.26, k h = [0.   0.26 0.  ]
+gamma0 h =  8.0, h = 0.125, shift 0.06 along x: rate -0.000, frequency x spacing 0.26, k h = [0.   0.   0.26]
+gamma0 h =  6.4, h = 0.200, shift 0.00 along x: rate -0.000, frequency x spacing 0.26, k h = [0.26 0.   0.  ]
+gamma0 h =  6.4, h = 0.200, shift 0.06 along x: rate -0.000, frequency x spacing 0.25, k h = [0.26 0.   0.  ]
+gamma0 h =  3.2, h = 0.200, shift 0.00 along x: rate -0.000, frequency x spacing 0.26, k h = [0.26 0.   0.  ]
+gamma0 h =  3.2, h = 0.200, shift 0.06 along x: rate -0.000, frequency x spacing 0.28, k h = [-0.26  0.    0.  ]
