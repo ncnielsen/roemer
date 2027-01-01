@@ -1,0 +1,25 @@
+switch       0.02       0.01      0.005   0.01/0.02  0.005/0.01
+w0       1.04e-10   2.05e-10   4.07e-10        1.97       1.98
+w1       1.04e-10   2.05e-10   4.07e-10        1.97       1.98
+w2       4.42e-12   4.49e-12   4.38e-12        1.02       0.98
+w3       4.42e-12   4.49e-12   4.38e-12        1.02       0.98
+w4       4.31e-12   4.18e-12   4.36e-12        0.97       1.04
+w5       4.31e-12   4.18e-12   4.36e-12        0.97       1.04
+w6       1.04e-10   2.05e-10   4.07e-10        1.96       1.99
+w7       4.38e-12   4.35e-12   4.35e-12        0.99       1.00
+R1 (w0 as seen before, to 5 %): met
+w1: at 0.005 1.0 times smaller than w0
+w2: at 0.005 92.9 times smaller than w0
+w3: at 0.005 92.9 times smaller than w0
+w4: at 0.005 93.4 times smaller than w0
+w5: at 0.005 93.4 times smaller than w0
+w6: at 0.005 1.0 times smaller than w0
+w7: at 0.005 93.6 times smaller than w0
+R2 for w5 (half the step: at most 1.2 times): met
+R3 for w5 (at 0.005 at most a tenth of w0): met
+R2 for w7 (half the step: at most 1.2 times): met
+R3 for w7 (at 0.005 at most a tenth of w0): met
+round_trip_l16: 1000 over 125 times, spin 0 and 2: replaced 8.00 and 8.01, removed 1.39 and 1.64
+R4 on round_trip_l16 (removed: at most 2 times): met
+round_trip_l24: 1000 over 125 times, spin 0 and 2: replaced 8.03 and 8.02, removed 1.21 and 1.19
+R4 on round_trip_l24 (removed: at most 2 times): met

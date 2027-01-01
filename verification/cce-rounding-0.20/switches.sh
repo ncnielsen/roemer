@@ -5,6 +5,8 @@
 #
 # 24 runs of one thread each, JOBS at a time, 2 to 10 minutes each on a processor of its own. Runs that are there are not repeated.
 # Then the judge. It needs no graphics card.
+#
+# It needs the program of commit f2090d50, the only one with the switches. Later ones have the filter as `replace` (W0) and `remove` (W5).
 set -eu
 dir=$1
 jobs=$2

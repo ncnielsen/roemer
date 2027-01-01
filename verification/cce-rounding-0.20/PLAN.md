@@ -102,3 +102,24 @@ Written on 1 January 2027, before any of these runs. No criterion is changed.
 - **R8** (`binary.sh`, `judge_binary.py`): the sphere at r = 30 of `binary_r1_cce_long.h5`, its modes up to 14, 12 radial points, steps of 0.2, from t = 80 to 200. "The inertial time within 1 %": the largest difference at a point of ů − u at u = 200, over the largest |ů − u| with today's filter. "The strain's (2,2) mode": the difference of h₂₂ on the slice u = 200, over |h₂₂| with today's filter.
 - **R9**: the branch's start (91443e7d) and the branch are built with one added line that prints a hash of every number a step gives. The output of all the tests of the extraction and of the example must be the same.
 - **R10**: the shortest of eight steps with each filter, taken in turns on one thread at l_max = 24 (test `cost_of_a_step`).
+
+## All switches, 1 January 2027, 13:34
+
+`switches.sh` at commit f2090d50, on a workstation of 32 threads. The tables are in `results/switches`. Where the laptop ran the same switch and step, the files are the same to the last byte. Error of the news at t = 2.5M:
+
+| | 0.02M | 0.01M | 0.005M | Smaller than W0 at 0.005M |
+|---|---|---|---|---|
+| W0, as today | 1.04·10⁻¹⁰ | 2.05·10⁻¹⁰ | 4.07·10⁻¹⁰ | |
+| W1, J not filtered | 1.04·10⁻¹⁰ | 2.05·10⁻¹⁰ | 4.07·10⁻¹⁰ | 1.0 times |
+| W2, x^i not filtered | 4.42·10⁻¹² | 4.49·10⁻¹² | 4.38·10⁻¹² | 92.9 times |
+| W3, neither filtered | 4.42·10⁻¹² | 4.49·10⁻¹² | 4.38·10⁻¹² | 92.9 times |
+| W4, x^i by removal | 4.31·10⁻¹² | 4.18·10⁻¹² | 4.36·10⁻¹² | 93.4 times |
+| W5, both by removal | 4.31·10⁻¹² | 4.18·10⁻¹² | 4.36·10⁻¹² | 93.4 times |
+| W6, compensated sums | 1.04·10⁻¹⁰ | 2.05·10⁻¹⁰ | 4.07·10⁻¹⁰ | 1.0 times |
+| W7, W5 and W6 | 4.38·10⁻¹² | 4.35·10⁻¹² | 4.35·10⁻¹² | 93.6 times |
+
+- **The cause, by the rule above:** the filter of the angular coordinates x^i after each step. Without it the error is 93 times smaller at 0.005M.
+- **R1: met. R2 and R3: met** for W5 (half the step gives 0.97 and 1.04 times the error). **R4: met**, as before.
+- **The repair is W5.** Compensated sums (W6, W7) gain nothing, so they are taken out of the code again, and with them the other switches. What stays is the form of the filter: `replace` (W0) or `remove` (W5).
+- **Predictions:** W2, W3 and W6 as predicted, W1 too, W4 and W5 within the range given.
+

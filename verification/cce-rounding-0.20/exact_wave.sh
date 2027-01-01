@@ -15,7 +15,7 @@ cargo build --release -p roemer-core --example new_checks_b
 program=${CARGO_TARGET_DIR:-target}/release/examples/new_checks_b
 # the long ones first
 for l in 16 14 12 10 8; do
-    for a in 0.01 0.1; do echo "$a $l w0 today"; echo "$a $l w5 repair"; done
+    for a in 0.01 0.1; do echo "$a $l replace today"; echo "$a $l remove repair"; done
 done | xargs -P "$jobs" -L 1 sh -c '
     out=$1/$5/check10/a$2_l$3.csv
     [ -s "$out" ] && exit 0

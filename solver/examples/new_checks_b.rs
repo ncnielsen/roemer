@@ -3,7 +3,7 @@
 //!     new_checks_b diagonal FORMULATION AMPLITUDE RHO T_END EVERY   # gauge wave along the grid's diagonal (check 3)
 //!     new_checks_b axis FORMULATION AMPLITUDE RHO T_END EVERY       # the same wave length along x, for comparison (check 3)
 //!     new_checks_b trumpet FOLDER NAME                              # points of the finest box from a run's `fields` and `track` output (check 7)
-//!     new_checks_b robinson A L_MAX DT T_END [SWITCH]               # Robinson-Trautman waves at null infinity (check 10); w0 to w7: `verification/cce-rounding-0.20`
+//!     new_checks_b robinson A L_MAX DT T_END [replace|remove]       # Robinson-Trautman waves at null infinity (check 10), with either form of the state's filter
 //!     new_checks_b round-trip L_MAX                                 # what the filters of the characteristic evolution add to a field by rounding
 //!     new_checks_b binary FILE RADIUS L_MAX L_FILTER T_START T_END replace|remove   # a run's recorded sphere evolved with either form of the state's filter
 //!     new_checks_b robinson-start A L_MAX                           # only the worldtube data on the first slice against the exact Bondi values
@@ -11,7 +11,7 @@ use roemer_core::cce::{
     boundary::{CartesianWorldtube, bondi_boundary},
     cli::{pick_series, start_time},
     complex::C64,
-    evolve::{Cce, CceParams, StateFilter, StateUpdate, WorldtubeSource},
+    evolve::{Cce, CceParams, StateFilter, WorldtubeSource},
     swsh::{Grid, eth_coefficients, ethbar_coefficients, mode_index},
     worldtube::ModalWorldtube,
 };
@@ -480,21 +480,13 @@ fn robinson_start(a: f64, l_max: usize) {
     );
 }
 
-/// The switches of `verification/cce-rounding-0.20/PLAN.md`.
-fn switch(name: &str) -> StateUpdate {
-    use StateFilter::*;
-    let (j, x, compensated) = match name {
-        "w0" => (Replace, Replace, false),
-        "w1" => (Off, Replace, false),
-        "w2" => (Replace, Off, false),
-        "w3" => (Off, Off, false),
-        "w4" => (Replace, Remove, false),
-        "w5" => (Remove, Remove, false),
-        "w6" => (Replace, Replace, true),
-        "w7" => (Remove, Remove, true),
-        _ => panic!("w0 to w7, not {name}"),
-    };
-    StateUpdate { j, x, compensated }
+/// The form of the filter of the evolved state, by its name in `roemer cce --filter`.
+fn state_filter(name: &str) -> StateFilter {
+    match name {
+        "replace" => StateFilter::Replace,
+        "remove" => StateFilter::Remove,
+        _ => panic!("replace or remove, not {name}"),
+    }
 }
 
 /// A field of size about 1 in the modes up to the filter, filtered again and again by either form: the largest change at a point.
@@ -539,10 +531,13 @@ fn round_trip(l_max: usize) {
 
 /// Per step: the largest modes of news and strain (2 ≤ l ≤ l_max − 2) and the largest difference of a mode from the exact ones,
 /// N = ð̄²ω/ω and h = ð̄² ∫ω du, at the points of the evolution's grid at the slice's own time.
-fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64, update: StateUpdate) {
+fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64, state_filter: StateFilter) {
     let src = source(a, t_end);
-    let mut cce = Cce::new(CceParams::new(l_max, 12, dt, 0.0, t_end), &src).unwrap();
-    cce.update = update;
+    let parameters = CceParams {
+        state_filter,
+        ..CceParams::new(l_max, 12, dt, 0.0, t_end)
+    };
+    let mut cce = Cce::new(parameters, &src).unwrap();
     let start = src.scalar.at(&src.scalar.integral, -src.radius, l_max);
     println!("u,news,news_error,strain,strain_error");
     for s in cce.run().unwrap() {
@@ -622,15 +617,11 @@ fn main() {
         (Some("axis"), 6) => gauge_wave(false, &a[1..]),
         (Some("trumpet"), 3) => trumpet(&a[1], &a[2]),
         (Some("robinson"), 5 | 6) => {
-            let update = switch(a.get(5).map_or("w0", |s| s.as_str()));
-            robinson(number(1), number(2) as usize, number(3), number(4), update)
+            let form = state_filter(a.get(5).map_or("replace", |s| s.as_str()));
+            robinson(number(1), number(2) as usize, number(3), number(4), form)
         }
         (Some("binary"), 8) => {
-            let form = match a[7].as_str() {
-                "replace" => StateFilter::Replace,
-                "remove" => StateFilter::Remove,
-                other => panic!("replace or remove, not {other}"),
-            };
+            let form = state_filter(&a[7]);
             binary(&a[1], number(2), number(3) as usize, number(4) as usize, [number(5), number(6)], form)
         }
         (Some("round-trip"), 2) => round_trip(number(1) as usize),
