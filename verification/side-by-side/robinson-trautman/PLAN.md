@@ -58,7 +58,7 @@ The gate passed (news 2·10⁻¹⁰, strain 2·10⁻¹¹; 10⁻³ allowed). **Ou
 
 For the weak wave SpECTRE's error does not fall steadily either: it meets the last criterion because all three errors lie below 10⁻⁹, where the criterion asks for no fall. Ours lie 10 to 70 times higher and grow with l. Half the time step changes theirs by 8 and 25 per cent. The next plan asks where the two part; no cause is named here.
 
-## The number of steps: rules written 1 January 2027, 12:15, before these runs
+## The number of steps: rules written 1 January 2027, 12:10, before these runs
 [LISTS.md](../waves-at-infinity/LISTS.md) gives one difference that is untested and can act here: Roemer filters the angular coordinates and J again after every step, SpECTRE only ∂ᵤJ. A model says that the rounding of the transform then adds up with the number of steps. An error of truncation would fall with a smaller step; this one would rise.
 
 **Runs:** the weak wave, l = 16, to t = 2.5, with steps 0.02, 0.01 and 0.005 (`new_checks_b robinson 0.01 16 STEP 2.5`), one setting changed, nothing else.
@@ -74,4 +74,4 @@ For the weak wave SpECTRE's error does not fall steadily either: it meets the la
 **Known beforehand:** E(0.01) = 2.05·10⁻¹⁰ from the failed check. **Prediction:** the first word, 85 %; 1.0·10⁻¹⁰ and 4.1·10⁻¹⁰.
 **A second run in the generalized harmonic formulation?** No: nothing is evolved inside the sphere.
 
-**Judged, 1 January 2027, 12:15:** E(0.02) = 1.04·10⁻¹⁰, E(0.01) = 2.05·10⁻¹⁰, E(0.005) = 4.07·10⁻¹⁰; the ratios are 1.97 and 1.98. The word is **with the number of steps**: half the step, twice the error. The prediction was 1.0 and 4.1·10⁻¹⁰. So the error that fails the check is rounding added up step by step, and not an error of the method. That the filters on the state are what adds it is the model's answer and is still to be shown by switching them off. (`results/steps/`)
+**Judged, 1 January 2027, 12:14:** E(0.02) = 1.04·10⁻¹⁰, E(0.01) = 2.05·10⁻¹⁰, E(0.005) = 4.07·10⁻¹⁰; the ratios are 1.97 and 1.98. The word is **with the number of steps**: half the step, twice the error. The prediction was 1.0 and 4.1·10⁻¹⁰. So the error that fails the check is rounding added up step by step, and not an error of the method. That the filters on the state are what adds it is the model's answer and is still to be shown by switching them off. (`results/steps/`)
