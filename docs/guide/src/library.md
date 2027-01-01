@@ -42,22 +42,7 @@ The software is three crates. Most programs need only the core, or `roemer`, whi
 | `roemer-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `gpu_available()` | [docs.rs](https://docs.rs/roemer-gpu) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `roemer_core::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
-<a id="commands"></a>The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
-
-| Command | What it does |
-|---|---|
-| `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
-| `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it; it says where the run ends when `t_end` is not a whole number of steps; `--full` prints each file with every default written out |
-| `roemer assist --listen ADDRESS:PORT --from ADDRESS` | the helper on the second computer of a run on two computers ([Several cards and two computers](gpu.md#several-cards-and-two-computers)) |
-| `roemer testbed TEST` | a standard "Apples with Apples" testbed |
-| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum through each sphere, at infinity from each sphere and by extrapolation, the strain |
-| `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
-| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
-| `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a data set (a binary of neutron stars, or one black hole from FUKA) |
-| `roemer convert FILE...` | write a run file for each file an extension converts |
-| `roemer extensions` | list the extensions built in and the run-file pieces they add |
-| `roemer --version` | the version and the git commit it was built from |
-| `roemer cluster COMMAND` | runs on several machines ([Running on several machines](cluster.md)) |
+<a id="commands"></a>The commands of the program `roemer` are in [a chapter of their own](commands.md).
 
 From Python, the same compiled code runs run files and reads their results: see [Python](python.md).
 

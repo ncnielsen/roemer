@@ -1,0 +1,5 @@
+name, memory.total [MiB], driver_version, compute_cap, clocks.max.sm [MHz], power.limit [W]
+NVIDIA RTX A4000, 15352 MiB, 595.112.07, 8.6, 2100 MHz, 140.00 W
+80
+model name	: Intel(R) Xeon(R) Gold 6133 CPU @ 2.50GHz
+Mem:             376          35         193           0         147         338

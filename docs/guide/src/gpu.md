@@ -53,8 +53,7 @@ it needs no card.
 ## Refined boxes on the card
 
 A refined box takes the points near its faces, a band three points wide in vacuum, from the box around it. The card starts one
-thread for each point of that band and none for the points inside. For a binary black hole on seven boxes (four of
-81³ and three of 97³ points) an RTX 4090 needed 6.4 s for a coarse step, 1.4 s of it for these fills (measured with version 0.14, December 2026).
+thread for each point of that band and none for the points inside.
 
 ## RAM expansion
 
@@ -133,9 +132,8 @@ The state stays in pinned host memory and streams through the GPU in slabs of x-
 The results are computationally equivalent to those without it.
 
 The limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
-million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
-18.5 GB/s, and a step took about 2.7 times as long as without RAM expansion (n = 201, measured in December 2026 with version 0.1
-and not since).
+million points. The price is speed, which is set by the PCIe link: expect a step to take
+[two to three times as long](https://numericalsolution.com/scalability/gpus.html) as without RAM expansion.
 
 ### Stars on refined boxes
 
@@ -232,8 +230,8 @@ If one computer stops, or the cable passes nothing for 10 seconds, the other end
 was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
-Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
-went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Black holes, stars of fluid, boson and Proca stars and cosmological runs were also tested on several NVIDIA A100 cards in one computer (up to four; Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only, and so are boson stars, Proca stars, light and matter of your own on two computers. Version 0.18.0 made five short runs on the RTX 4090 and the RX 9070 XT in two computers: a universe with 192³ points, two neutron stars with the metric to fourth order in their cells, a spinning hole with CCZ4 and `kappa3 = 0.5`, and a magnetised star with a table and each of the two neutrino schemes. Every field was the RTX 4090's to the last bit. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
+This is [tested on few real computers](known-limitations.md#several-cards); light on several cards is tested in emulation only, as are boson stars, Proca stars, light and matter of your own on two computers, and that `--again` listens again after the cable was out only with a stand-in for the cable.
+The [record of the tests](https://github.com/ncnielsen/roemer/blob/main/benchmarks/runs/several_cards/results/README.md) says which runs were made on which cards.
 
 ### What the program measures, and what limits a run
 
@@ -265,17 +263,11 @@ needed and what is free ([when](#is-there-enough-memory)). The measurements chan
 `limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
 `roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle.
 
-**How good is the prediction?** It was compared with measured steps on one card at a time, without matter: the boxes of a black-hole binary, apart and merged, and single boxes with 97 and 193 points
-per side. It was within 2 % in all four cases on an RTX 4090, with the numbers timed at the start and with the saved ones, and within 5 % on an RX 9070 XT.
-The comparisons on several cards, on two computers and for a universe that follow were made with versions 0.15 and 0.16, whose kernels took longer.
-On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
-side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
-On up to four NVIDIA A100 cards in one computer the prediction was within 10 % for the boxes of black holes. For a single large box it was 23 and 30 % too short.
-For a universe on one RTX 4090 it was 5 % too long, with 192³ and with 256³ points. For stars there is no comparison to go by.
+**How far to trust the predicted time.** For one card without matter it is good to about 5 %, and on several cards or two computers to about 10 % for the boxes of black holes. For a single large box on several cards
+the prediction can be 30 % too short, and for a small one (97 points per side) on two computers as well. For stars there is no comparison to go by.
 
-**What does a second card bring?** These times are of 23 and 24 December 2026, before version 0.16. Each card computes faster now and the cable does not, so expect less from the second card than they say.
-With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
-instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
+**When a second card helps.** It helps with large boxes. A small box (97 points per side) was slower on two computers than on one, because the cable costs more than the second card saves.
+The measured times are on the website's pages on [scalability](https://numericalsolution.com/scalability.html).
 
 ### Is there enough memory?
 
@@ -332,23 +324,7 @@ For one uniform grid evolved through the library:
 With `[device] kind = "gpu"`, `roemer check` prints the card's memory that the run needs, for every kind of run but the generalized harmonic system
 and scalar–Gauss–Bonnet gravity. Examples are in [How much memory a run needs](#how-much-memory-a-run-needs).
 
-## Checking kernels without a card
-
-The GPU crate has a feature for its developers, `emulate`, that runs the GPU code on the processor: the kernels are
-compiled as C++ by the system's `g++`, with `-ffp-contract=off` so that no multiply and add are fused into one
-rounding (what `fmad = false` does for NVRTC), and the rest of the crate is the code that runs on a card. The GPU
-tests then run on any machine:
-
-```sh
-cargo test --release -p roemer-gpu --features emulate
-```
-
-That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, for computational equivalence.
-It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
-asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
-pool of RAM expansion are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
-that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
-the tests then fail at the first step.
+<a id="checking-kernels-without-a-card"></a>To run the GPU tests on a computer without a card, see [the GPU tests](validation.md#the-gpu-tests).
 
 ## Initial data on the GPU
 

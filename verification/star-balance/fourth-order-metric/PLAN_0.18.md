@@ -135,7 +135,7 @@ In blocks the layer more costs more memory, the more the smaller the blocks: wit
 
 **On the RTX 4090, 29 December.** The values are the processor's to the last bit (13 tests of the coupling). P4 at 0.5 to t = 100: the central density falls by 0.62 % in place of 5.4 %, 0.12 times today's; the change of the magnetic energy is 0.74 times today's; ∇·B 7 · 10⁻²⁰; no resets: **met**. The Hamiltonian constraint at the end is again larger, 1.67 against 0.96 · 10⁻⁴.
 
-Still running: P3 at M/32.
+**P3 at M/32, 31 December, 07:39, after 13.9 hours on the processor: missed again, as at the coarser spacings.** The run does not stop. Resets: 199 cells, today 0. It also gives the finer step for M/16: the density at r = 1 M is 1.73 times as far from its value at half the spacing as today's (1.37 against 0.79 · 10⁻⁴ of the density; 1.05 allowed), **missed**; the rest mass outside 0.5 M is 1.016 times as far (3.86 against 3.80 · 10⁻⁴), met. The option stays off by default.
 
 **What a poor volume element near the puncture does to the gas.** The earlier measurement comes back: the largest error of √γ in the cells inside 0.25 M but two cells off the puncture is 0.98 in place of 0.75 at M/16 and 1.51 in place of 0.98 at M/32, and better by 1.3 to 60 times farther out. Of the 852 resets at M/8, 630 are failed recoveries at low density, 180 are counted as cells under a finer box, 42 have no positive energy. The resets change the rest mass by
 2.3 · 10⁻⁵, an 1800th of the gas there is. Where they lie was not recorded.

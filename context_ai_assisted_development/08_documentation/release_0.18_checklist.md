@@ -37,7 +37,8 @@ It goes out as soon as the tests have passed, at any hour, without asking again 
 export MAIN=/home/ncn/git/tensor.new GUIDE=/home/ncn/git/tensor-guide.new WWW=/home/ncn/git/live/NumericalSolutionWWW      # never /home/ncn/git/tensor: that is the old history
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.18.0-core]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export SUITE=$(git -C $REL rev-parse 281681df)      # the final code; everything after it is text
+export SUITE=$(git -C $REL rev-parse 15706b12)      # the tests on the card; the processor suites ran on 03d0b162 (PROC): between them only texts and the oldest Rust
+export PROC=$(git -C $REL rev-parse 03d0b162)
 export DAY=TO_FILL                  # the day of the release, YYYY-MM-DD
 export THREADS=12                   # the two processor suites: RAYON_NUM_THREADS=12, NR_EMULATE_THREADS=12, cargo test -j 24, nice 19, on 32 threads
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
@@ -69,8 +70,9 @@ The script waits as long as another program is on the card.
 After `cost`, when the card has nothing else to do: `card0180.sh $SUITE sets` (all 960 sets of options, some hours). The release does not wait for it.
 **If a fault is mended, `SUITE` is the new commit, and everything that ran on the old one runs again,** unless only texts changed.
 
-**What ran at which commit.** On 281681df, the final code: both processor suites, the address checker, `new`, `options`, `golden`, `runfiles`, `gpu`, `integration`, `published`; `timed` and `cost` after about 1 January, when the processor is quiet.
+**What ran at which commit.** On 15706b12, the final code: `new`, `options`, `golden`, `runfiles`, `gpu`, `integration`; `timed` and `cost` in the night to 1 January, when the processor is quiet. Both processor suites on 03d0b162. On 281681df, before the change for RTX 50 cards: all of these, `published` and the address checker.
 The long tests of the processor ran at 797d55ef on two laptops; after it only three tests, messages, texts and the version changed. Two outdated tests are corrected and pass at 08827da3; one, `the_second_computer_keeps_no_universe`, misses its criterion as it has since it was written.
+The last of them, `tov_fmode_coupled_converges`, passed on 31 December at 13:32 after 101857 s: 1.2316, 1.4186 and 1.4318 kHz at h = 1, 0.5 and 0.25 against 1.442 kHz (−14.59 %, −1.62 %, −0.71 %; orders 3.17 and 1.19).
 
 ## 2. The logs
 
@@ -80,7 +82,7 @@ scp gpu:runs/suite_release_0.18.0-core_cpu.log $LOGS/cpu.log; scp gpu:runs/suite
 cat $LOGS/card0180/status                                         # every part "exit 0"
 grep "^test result" $LOGS/{cpu,emulated}.log $LOGS/card0180/{new,golden,options,runfiles,integration}.log $LOGS/card0180/{four,timed,cost}/*.log | grep -v " 0 failed"      # nothing, or only tests that passed when repeated
 cat $LOGS/card0180/again.list                                     # the tests that needed a repeat: each is named in step 4, with the reason
-git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock      # nothing
+git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock      # from 15706b12: only the oldest Rust (Cargo.toml) and a comment of one example
 ```
 
 ## 3. The integration test
@@ -96,9 +98,9 @@ git add benchmarks/regression && git commit -m "Release integration test: the lo
 ## 4. The record and the numbers
 
 ```sh
-cd $REL; CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo test --release -p roemer-gpu"; L=$LOGS/card017
-$R add 0.18.0 --name "Processor suite" --command "cargo test --release --workspace --exclude roemer-python" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/cpu.log
-$R add 0.18.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/emulated.log
+cd $REL; CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo test --release -p roemer-gpu"; L=$LOGS/card0180
+$R add 0.18.0 --name "Processor suite" --command "cargo test --release --workspace --exclude roemer-python" --processor "$CPU" --threads $THREADS --commit $PROC --log $LOGS/cpu.log
+$R add 0.18.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $PROC --log $LOGS/emulated.log
 $R add 0.18.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit $SUITE --log $L/four/*.log $L/timed/*.log $L/cost/*.log \
     --note "Each test in its own process: most of them four at a time, those that measure a time by themselves; the time is the sum over the tests."
 #   for each test of again.list, and for cost_of_matter if it needed its repeat:  --repeat TEST LOG "why it failed at first"
@@ -116,11 +118,10 @@ The date and all numbers are filled by a script that is not in the repository (`
 
 ```sh
 export FILL=/tmp/claude-1000/s/960162158906/scratchpad/release_0.18_fill.py SITE=/home/ncn/git/live/www-0.18
-cat $LOGS/card0180/status | grep "^long exit"                     # "28 of 28 passed"
 git -C $SITE status --short                                      # nothing
 git -C $SITE reset --hard release/0.18~1 && git -C $SITE rebase main      # drops the commit of built pages, keeps the one of texts; conflicts only where main changed the same text
-python3 $FILL $DAY --long TO_FILL --check-only                     # what would change; add --address N/N if the address checker is not in the record
-python3 $FILL $DAY --long TO_FILL                                  # "no place left"; the row of the Python package waits for step 6
+python3 $FILL $DAY --check-only                     # what would change
+python3 $FILL $DAY                                  # "no place left"; the row of the Python package waits for step 6
 git diff                                                         # read it
 mdbook build -d "$PWD/target/guide" docs/guide                   # no warnings
 ```
@@ -161,7 +162,7 @@ cargo build --release -p roemer                                  # one test comp
 target/rel018/bin/python -m pytest python/tests 2>&1 | tee $LOGS/python.log      # 0 failed
 $R add 0.18.0 --name "Python packages" --command "python -m pytest python/tests" --processor "Intel Core i7-1185G7" --threads 4 --commit $(git rev-parse HEAD) --log $LOGS/python.log
 $R check 0.18.0                                                  # complete, and every suite passed
-python3 $FILL $DAY --long TO_FILL                                  # fills the last row of the test record
+python3 $FILL $DAY                                  # fills the last row of the test record
 git add benchmarks/release_records $DOC && git commit -m "Release 0.18.0: the Python package in the test record" && git status --short    # nothing
 ```
 
@@ -270,6 +271,7 @@ By hand:
 ## For every version
 
 - **The website (D156).** Before step 9: `./deploy.sh --dry-run` against the new version, the guide's run files and commands tried with it, the build's list of ageing sentences read. New and changed texts, also in the guide, are read against D158 (whole sentences, links on the words that name the thing). For a larger release also a review of the whole website and guide by a reader who did not write them; it starts when the
+- **Information out of place (D167).** Read every page of the site and every chapter of the guide: does each text stand where a reader looks for it, and only there? Give the Author the list, each place with a suggestion; move what is agreed, keep old links working.
   release's texts are ready, and its High findings are corrected before the release. After step 12: the live pages.
 
 **The Python package is imported and its tests run together with the processor suite,** on the same commit:

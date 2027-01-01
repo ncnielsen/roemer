@@ -40,6 +40,7 @@ All notable changes are recorded here. The format follows
 - `Physics::setup_tree` needs the feature `internals` and carries no promise. *What to do:* set the state in `InitialData::at`.
 - `InitialDataSpec` has a new variant, `Fluid`, for an extension's stars. *What to do:* a `match` over all its variants needs it.
 - **`Matter::stress_energy` gets the derivatives of the fields and of the metric,** as `rhs` does: a source of gravity with ∂φ in it can now be written as a `Matter` too. *What to do:* add the argument `_: &MatterDerivs` to your function; a call of your own passes the derivatives that you give `rhs`. A `PointMatter` stays as it is.
+
 ## [Unreleased] — 0.19
 
 ### Added
@@ -58,7 +59,10 @@ All notable changes are recorded here. The format follows
 ### Changed
 - `roemer assist` and `roemer run` with `computers` need the same new version on both computers: they refuse another one by name.
 
-## [Unreleased] — 0.18
+## [0.18.0] — 2027-01-01
+
+**Neutron stars and cosmology on two computers.** A run with stars or of an expanding universe can spread over the graphics cards of two computers, with the values of one card. RTX 50 cards compute stars correctly again.
+Three new options make spinning black holes with CCZ4, the outer edge and the gravity inside stars more accurate. Run files and checkpoints of 0.17 still work, and no default changes.
 
 ### Added
 - **A cosmological run on two computers.** `[device] computers` (or `roemer run --computers`) spreads the periodic box over the cards of two computers, as it does the boxes of black holes. No value differs from one card's: a universe of 192³ points ran on two real computers with NVIDIA and AMD cards, the rest is tested in emulation. `roemer check` prints the blocks and the memory
@@ -99,7 +103,6 @@ All notable changes are recorded here. The format follows
   the system's mathematics library. *What to do:* repeat any run with matter that an earlier version made on an RTX 50 card. Other cards get the same program as before.
 - **Generalized harmonic runs end when the determinant of the spatial metric is not positive,** on the processor and on cards, in every gauge. The message names the time, the level, the position and the value, and no checkpoint is written of such a state.
   Until now a run with a negative determinant could go on to its end, because all its numbers can stay finite. Runs with a positive determinant keep every bit.
-
 - **Messages:** `roemer --help` gives each command a line of its own, `roemer check --help` and the like only the one asked for, and the message about a puncture on a grid point counts the levels from 1, as everything else does.
 
 ### Tests
@@ -109,6 +112,8 @@ All notable changes are recorded here. The format follows
   since the correction of the fluid's fluxes in 0.11 it is 4.4 %. Both are corrected and pass; no result of the program changes.
 - **Passed comparisons with papers that had no test have one:** the boson stars of Macedo et al. 2013 and Palenzuela et al. 2017; the magnetised infall of Mösta et al. 2014; the growth of a Proca field of Dolan
   2018; and a hole's stationary slice of Hannam et al. 2008, whose formulas `cargo test` now checks. Where the comparison itself takes a card, a longer test makes it again.
+- **One release test misses its criterion, as in 0.17.0 and 0.17.1:** `cost_of_matter`, a measurement of speed on one RTX 4090, predicts the time of a star with M1 neutrinos 15.2 % too low, where 15 % is allowed. No run uses the number.
+- **What ran on a real card with this version:** on RTX 4090s, at git 15706b12: the GPU suite (337 tests), the regression tests (23), whole run files on both devices (7), the card tests of the options and of what is new (56), and the release integration test (48 quantities, all within tolerance). On an RX 9070 XT 476 tests of a version shortly before (e7c50726) passed and 22 did not finish or run; a rented A100 and V100 passed all 286 GPU tests of the version before the last change (281681df).
 - The release integration test has three more cases: the ringing after a head-on collision, the energy of a head-on collision from 12.74M apart (Sperhake et al. 2011), and the shape to which a hole settles. It takes
   about an hour longer.
 

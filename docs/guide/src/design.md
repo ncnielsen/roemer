@@ -96,6 +96,44 @@ The test `cargo test -p roemer-core --test layers` reads the sources and fails o
 
 `solver/tests/layers/exceptions.txt` is the place for uses of an upper layer that are known. It is empty and stays so. Tests may use every layer.
 
+### Built-in pieces with build functions: boson and Proca stars
+
+The pieces of run files are entries of [the registry](extensions.md#pieces-of-run-files-the-registry). Its built-in entries are of two sorts. Most pieces (`flat`, `punctures`, `tov`, …, and the observers
+`constraints` to `tracers`) are read by the parser and made by the systems themselves; their entries list keys and
+documentation only. The fundamental fields are built-in entries *with* build functions, written exactly as
+an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
+`InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
+(`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and the state at a point (`at`);
+`noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
+their matter lives in the core crates, whose kernels for graphics cards are built in, and because every program, the Python module and `roemer cluster` should read these files without a
+list of extensions. Their code is in `solver/src/run/registry/builtin.rs` (`fields`).
+
+FUKA's binary-neutron-star data (`kind = "fuka"`) are the one built-in entry with a build function that is
+not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation of state, which the parser copies
+from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
+boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
+LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file is hashed into the checkpoint's
+`[inputs]` as LORENE's is.
+
+### A built-in table with state: `[neutrinos]`
+
+The neutrino physics (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is a table on the registry too:
+`[neutrinos]` is a built-in `SectionEntry` with a build function
+and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/hydro/neutrinos/piece.rs`), and the run loop, the runner
+and the run-file reader contain no neutrino code. Its `Physics`:
+
+| Hook | `[neutrinos]` |
+|---|---|
+| `check` | refuses the table without a tabulated equation of state |
+| `memory_doubles_per_point` | the optical depths (leakage) or the radiation (M1) |
+| `setup_fluid` | switches the scheme on in the fluid tree after the initial data (the leakage's first sweeps); its note becomes the output's attribute `neutrinos` |
+| `save_fluid`, `restore_fluid` | the checkpoint sections `leakage.tau`, or `m1.rad`, `m1.chi`, `m1.boundary` and `m1.counters` |
+| `note_fluid` | M1's counters `m1_fallbacks`, `m1_failures` in the output's attributes |
+| `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
+
+The operator-split sources act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
+why the entries are built in: they use the hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`), and a source that acts inside a step of the fluid cannot come from an extension.
+
 ## Engineering rules
 
 These are the rules the code is held to. They explain a lot of the choices you'll see in it:
@@ -116,3 +154,26 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Research and reproductions never change the software:** changes to the software pass the full test suite and a
   regression check of computational equivalence.
 - **Openness:** dual-licensed MIT OR Apache-2.0, developed in the open.
+
+## Excision in one dimension
+
+The [excision of the generalized harmonic system](generalized-harmonic.md#excision) evolves a point only if three evolved points lie on every side of it, not two. This wider layer is part of what keeps it stable with the shift term. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
+region at an outflow surface; `cargo run --release -p roemer-core --example excision_1d`), the growth per step
+with dissipation 0.1 on 256 points is
+
+| w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
+|---|---|---|---|
+| −1.05 | 1.10 | 1.02 | 1.0000 |
+| −1.5 | 1.43 | 1.19 | 1.0000 |
+| −2 | 1.73 | 1.35 | 1.0000 |
+
+Without dissipation the last column still grows slowly.
+
+## Other systems on the generalized harmonic grids
+
+`gh::grid::PointKernel` is the right-hand side at a point (field count, the leading fields with second derivatives,
+the dissipated fields); `GhGrid::with_fields`, `GhTree::nested_with`, `fill_with` and `step_kernel_with` evolve any
+such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss–Bonnet keeps the 24 GH fields first
+(so the constraint, ADM and horizon measurements apply) and adds its own; its kernel builds the GH terms from
+`GhKernel::derivs` and replaces the division by g^tt with its linear solve. On the GPU it has kernels of its own (`sgb.cu`), which use
+the stencils, boxes and copies of the GH system's (`gh.cu`).

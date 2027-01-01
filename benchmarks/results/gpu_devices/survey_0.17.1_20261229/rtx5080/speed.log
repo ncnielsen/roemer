@@ -1,0 +1,45 @@
+
+running 2 tests
+test tests::gpu_wave_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP2 GPU wave, n = 256 (16 M points): 28.38 ms per RK4 step, 0.42 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 39.4 ms per rhs, 13.5 ns per point
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 RK4 step, n = 149, NewRad: unfused 218.7 ms (66.1 ns per point), fused 209.4 ms (63.3 ns per point): 1.04× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 28.78s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP2 GPU wave, n = 256 (16 M points): 28.42 ms per RK4 step, 0.42 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 39.4 ms per rhs, 13.5 ns per point
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 RK4 step, n = 149, NewRad: unfused 218.6 ms (66.1 ns per point), fused 209.4 ms (63.3 ns per point): 1.04× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 19.13s
+
+
+running 2 tests
+test tests::gpu_wave_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP2 GPU wave, n = 256 (16 M points): 28.43 ms per RK4 step, 0.42 ns per point per RHS
+ok
+test z4c_tests::gpu_z4c_rhs_throughput ... NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 39.4 ms per rhs, 13.5 ns per point
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+NVRTC does not know sm_120; compiled for compute_90, translated by the driver
+GP4 RK4 step, n = 149, NewRad: unfused 218.7 ms (66.1 ns per point), fused 209.5 ms (63.3 ns per point): 1.04× faster
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 303 filtered out; finished in 19.18s
+

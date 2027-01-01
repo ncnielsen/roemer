@@ -63,7 +63,7 @@ This parses the file and prints the grid, its memory and the observers, and lays
 up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
 asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It also tells you how long the first disturbance
-from the outer edge needs to the star: here 6.4, long before the end at 50 ([how far away the edge should be](run-files.md#how-far-away-the-edge)). It ends with exit code 1 if anything is wrong, such as a
+from the outer edge needs to the star: here 6.4, long before the end at 50 ([how far away the edge should be](numerical-options.md#how-far-away-the-edge)). It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 It then says, as the run's log does before the first step, which mass was asked for and which was obtained: here the star's
 rest mass and that of its matter on the grid. A star whose mass differs from the one asked for by more than 1 % gives a warning.
@@ -119,7 +119,7 @@ this run, and it's worth knowing why: the box ends at 10, close to the star, who
 boundary disturbs it from t ≈ 15 on. With `points = 81` at the same spacing, a box twice as wide (eight times the points),
 the density stays within 1.6% to t = 50. Halving the spacing in the small box helps little: the drift is then 11%. [Fluids](fluids.md) shows the converged
 oscillation frequencies against the published ones, and the [list of observers](run-files.md#observers)
-explains the columns. All commands of the program are listed under [Commands](library.md#commands).
+explains the columns. All commands of the program are listed under [Commands](commands.md).
 
 ## 5. On a GPU
 
@@ -130,8 +130,8 @@ If you have a suitable graphics card, add a `[device]` table:
 kind = "gpu"
 ```
 
-The results are computationally equivalent. An RTX 4090 took the steps of such a star, with 49³ points, about 40 times as fast as the eight
-threads of a laptop's processor (measured in December 2026 with a development version of 0.4). The same key runs black holes with mesh refinement on the GPU (see
+The results are computationally equivalent. A card takes the steps many times faster than a laptop's processor
+([measured speeds](https://numericalsolution.com/scalability/gpus.html)). The same key runs black holes with mesh refinement on the GPU (see
 [Black holes and mesh refinement](black-holes.md)).
 
 From here, the [run-file reference](run-files.md) is where you'll find everything else a run file can say.
