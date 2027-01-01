@@ -90,9 +90,6 @@ fn noise(n: usize, (name, edge): (&str, GhBoundary), beta: [f64; 3], gamma0: f64
     run(&mut g, gamma0, 2.0 * crossings as f64, 0.1, |t, g| {
         let k = ((t / 2.0 - 1e-9).max(0.0) as usize).min(crossings - 1);
         worst[k] = worst[k].max(error(g, |_| true, |_| flat(beta)));
-        if k % 10 == 9 && t >= 2.0 * (k + 1) as f64 - 1e-9 {
-            println!("  {name}, {beta:?}, {gamma0}, {n}: {} crossings, {:.2e}", k + 1, worst[k]);
-        }
     });
     worst
 }
@@ -294,5 +291,57 @@ fn the_measures_of_the_harmonic_edge() {
         let worst = noise(13, (name, GhBoundary::ConstraintPreserving), [0.3, 0.2, 0.1], 1.0, 2);
         println!("{name}: {worst:?}");
         assert!(worst[1] < 1e-8, "{name}: {worst:?}");
+    }
+}
+
+/// Diagnostic: how fast noise grows, and where: EDGE_CASES = "name n gamma0 dissipation crossings shift;…".
+#[test]
+#[ignore = "diagnostic"]
+fn growth_of_noise() {
+    for case in std::env::var("EDGE_CASES").unwrap().split(';') {
+        let w: Vec<&str> = case.split_whitespace().collect();
+        let num = |k: usize| w[k].parse::<f64>().unwrap();
+        let (name, n, gamma0, sigma, t_end, beta) = (w[0], num(1) as usize, num(2), num(3), 2.0 * num(4), [num(5), 0.0, 0.0]);
+        let edge = EDGES.iter().find(|e| e.0 == name).unwrap().1;
+        let params = GhParams { gamma0, ..GhParams::default() };
+        let mut g = grid(name, edge, n, 2.0 / (n - 1) as f64);
+        g.fill(|_| flat(beta));
+        if edge == GhBoundary::ConstraintPreserving {
+            g.hold_edge(&params);
+        }
+        add_noise(g.raw_mut(), 1);
+        let dt = COURANT * g.h();
+        let steps = (t_end / dt).round() as usize;
+        let mut said = String::new();
+        let mut before = 0.0f64;
+        for k in 1..=steps {
+            g.step_rk4(dt, &params, sigma);
+            if k % (steps / 8) == 0 {
+                let e = error(&g, |_| true, |_| flat(beta));
+                said += &format!(" {e:.1e} ({:+.3})", (e / before).ln() / (dt * (steps / 8) as f64));
+                before = e;
+            }
+        }
+        let c = g.constraint_rms(&params, |_| true);
+        println!("{case}: rms and rate{said}; constraint {c:.1e}");
+        // by component, and by kind of place
+        let (mut parts, mut places) = ([0.0f64; 10], [[0.0f64; 2]; 5]);
+        for p in 0..g.npts() {
+            let at = [p / (n * n), (p / n) % n, p % n];
+            let u = g.at(at[0], at[1], at[2]);
+            let all: [f64; 10] = std::array::from_fn(|c| (u[c] - flat(beta)[c]).powi(2));
+            (0..10).for_each(|c| parts[c] += all[c]);
+            let kind = if at.iter().all(|&i| i >= 3 && i + 3 < n) { 4 } else { at.iter().filter(|&&i| i == 0 || i + 1 == n).count() };
+            places[kind][0] += all.iter().sum::<f64>();
+            places[kind][1] += 1.0;
+        }
+        println!("   components {:?}", parts.map(|v| format!("{:.1e}", (v / g.npts() as f64).sqrt())));
+        println!("   layers 2 and 3, faces, edges, corners, inside {:?}", places.map(|[v, k]| format!("{:.1e}", (v / k).sqrt())));
+        // along the x axis and the diagonal: g_tt and g_xx
+        let m = n / 2;
+        for (c, what) in [(0, "tt"), (4, "xx"), (5, "xy")] {
+            let line = |f: &dyn Fn(usize) -> [usize; 3]| (0..n).map(|i| f(i)).map(|i| format!("{:+.1e}", g.at(i[0], i[1], i[2])[c] - flat(beta)[c])).collect::<Vec<_>>().join(" ");
+            println!("   {what} on the axis {}\n      on the diagonal {}", line(&|i| [i, m, m]), line(&|i| [i, i, i]));
+        }
     }
 }

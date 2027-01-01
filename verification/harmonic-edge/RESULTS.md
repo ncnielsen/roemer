@@ -51,3 +51,33 @@ Growth rates in 10⁻³/M. The three calculations are the spectral grids with 64
 **Reported:** with the damping that falls outwards the edge is stable at 24, 32, 48 and 64M. Every case has one mode of rate zero.
 
 **Files:** `radial_amended.py`, `radial_zero_mode.py`, `ray.py` (the outgoing constraint wave in flat space).
+
+## N. Noise in Roemer, 1 January 2027: N1 missed in the first of the eight cases
+
+The edge of the specification (the formula in the outermost layer, Ψ₀ for the wave's part), flat space without shift, γ₀ = 0, 17 points. The run was stopped at 40 crossings of the 100, when it had left the linear range; the other seven cases were not run.
+
+| Crossings | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 |
+|---|---|---|---|---|---|---|---|---|
+| Root mean square of ψ − ψ_given | 2.2·10⁻⁹ | 3.4·10⁻⁹ | 4.9·10⁻⁸ | 6.8·10⁻⁷ | 9.9·10⁻⁶ | 1.4·10⁻⁴ | 2.0·10⁻³ | 6.4·10⁻² |
+
+**N1 missed:** at most 10 times the value at 10 crossings is allowed; at 40 crossings it is 2·10⁷ times. The noise grows like e^(0.27 t), t in units of half the cube's width. N2 was not reached.
+
+**Not a slip of the program, as far as we can tell.** `cube.py` was written apart from the Rust code. It sets up the same formulas on the same grid as one linear matrix, and has a growing mode too: rate 0.124 on 11 points, where Roemer's noise grew at 0.07 to 0.14 by 16 crossings. The unit tests find every part of the condition met to 10⁻¹² on random metrics.
+
+**Where it grows:** in the corners of the cube. In the matrix's mode (11 points) a corner has 6.5 times the amplitude of a point on a face, in Roemer at 40 crossings 9 times. The face of a cube with a direction that is not its normal was argued in section 2 of the specification; for edges and corners there was no argument, and the radial model cannot see them.
+
+What changes it, in the matrix on 11 points:
+
+| Case | Largest growth rate |
+|---|---|
+| as specified | 0.124 |
+| the metric's condition for the wave's part | 0.100 |
+| γ₀ = 1 | 0.128 |
+| fallback 1, the formula in all three layers | 0.234 |
+| direction of the face's normal in place of the radial one | 1.00 |
+
+The growth is faster on 17 points than on 11 (0.27, 0.12), so a finer grid does not help. 11 points are few for three layers, so the number for fallback 1 is a hint and not a verdict. The same second-order outgoing condition on a single scalar field decays in the same cube (11 and 17 points, all symmetries; slowest rate −0.095; `cube_scalar.py`). So it is the coupling of the ten components that grows. Why it does so at a corner we have not derived.
+
+**O, the option off:** 100 tests of `gh::`, `sgb::`, the reference points and the run-file keys pass, those that compare bits among them. Eleven long ones were stopped on the laptop after 90 s and are open.
+
+**Files:** `cube.py`, `cube_scalar.py`, `results/cube.txt`, `results/noise17.txt`, `growth_of_noise` in `solver/tests/harmonic_edge.rs`.
