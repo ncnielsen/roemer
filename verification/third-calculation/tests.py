@@ -378,7 +378,7 @@ def test9():
             n = 2 ** m
             big = one_box(0.05 / n, 12 * n + 24 * n, bx.Options(variable=v), 2 * n)
             alone[v, m] = bx.middle(big, 12 * n)
-    for edge, low in (("shrink", 2.7), ("stages", 1.5)):
+    for edge, low in (("shrink", 1.5), ("stages", 1.5)):
         for v in ("chi", "phi"):
             for points in (4, 6):
                 E, deep = [], []
@@ -399,6 +399,55 @@ def test9():
                 report(9, "%s, %s, %d points: largest difference %.1e %.1e, order "
                        "%.2f; well inside %.1e %.1e, order %.2f" % (
                            edge, v, points, *E, o, *deep, order(*deep)), o >= low)
+
+
+def test11():
+    """The filling of the edges by itself."""
+    rng = np.random.default_rng(3)
+    for points in (4, 6):
+        # A polynomial of the highest exact degree along each axis, and of
+        # second degree in time, at every edge point of a box.
+        C = rng.normal(size=(3,) + (points,) * 3) / 4.0
+        x = np.linspace(-1, 1, 2 * 20 + 1)
+
+        def poly(at, t):
+            V = [np.vander(at, points, increasing=True)] * 3
+            q = np.einsum("tabc,ia,jb,kc->tijk", C, *V)
+            return (q[0] + t * q[1] + t * t * q[2])[None]
+        fine = np.linspace(-0.55, 0.55, 2 * 22 + 1) * 1.0       # half spacing
+        bad = 0.0
+        for theta in (0.25, 0.5, 0.75, 1.0):
+            P = bx.in_time(poly(x, -1.0), poly(x, 0.0), poly(x, 1.0), theta)
+            F = np.zeros((1, 45, 45, 45))
+            true = poly(fine, theta)
+            bx.fill_edges(F, P, 15, points)
+            good = np.array_equal(bx.middle(F, 15), 0 * bx.middle(F, 15))
+            bx.middle(F, 15)[...] = bx.middle(true, 15)
+            bad = max(bad, abs(F - true).max())
+        report(11, "%d points: polynomials of degree %d in space and 2 in time "
+               "at the edge points: %.1e, own points untouched: %s"
+               % (points, points - 1, bad, good), bad <= 1e-12 and good)
+    for points in (4, 6):
+        E = []
+        for n in (1, 2):
+            opt = bx.Options(edge="shrink", points=points)
+            first = []
+            N = nest(opt, 0.1 / n, (20 * n, 12 * n), callbacks=(
+                None, lambda j, b: first.append(b.F.copy())))
+            N.advance()
+            row = []
+            for steps in (1, 2):
+                full = 12 * n + 12
+                true = one_box(0.05 / n, full + 12 * steps, opt, steps)
+                d = abs(first[steps] - bx.middle(true, full))
+                bx.middle(d, 12 * n)[...] = 0.0
+                row.append(d.max())
+            E.append(row)
+        o = [order(E[0][q], E[1][q]) for q in (0, 1)]
+        report(11, "%d points: edge values against one large box: between two "
+               "steps of the parent %.1e %.1e, order %.2f; at its end %.1e %.1e, "
+               "order %.2f" % (points, E[0][0], E[1][0], o[0], E[0][1], E[1][1],
+                               o[1]), o[0] >= 2.7 and o[1] >= 3.7)
 
 
 def write_state(path, levels=3, own=20, h=0.2):
@@ -528,7 +577,7 @@ def timing():
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [str(n) for n in range(1, 11)] + ["timing"]
+    wanted = sys.argv[1:] or [str(n) for n in range(1, 12)] + ["timing"]
     for n in wanted:
         timing() if n == "timing" else globals()["test" + n]()
     bad = sum(not g for _, g in RESULTS)

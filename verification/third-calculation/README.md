@@ -51,7 +51,52 @@ The exact solutions are a Kerr-Schild hole with spin 0.7 that moves at 0.3 of th
 | 6 | The loop over points and the numpy code agree, and the terms add up to the sum | ≤ 10⁻¹³ |
 | 7 | Every option changes only what it should | as listed in `tests.py`; "unchanged" means equal in every bit |
 | 8 | One box: the state after a fixed time converges when spacing and step are halved, and when the step alone is halved | order 3.7 to 4.5 over all fields together, and ≥ 3.5 for each field |
-| 9 | Parent and child: the child converges to one large box with the child's spacing everywhere | largest difference over all fields: order ≥ 2.7 with twelve edge points, ≥ 1.5 with edges filled after every stage |
+| 9 | Parent and child: the child converges to one large box with the child's spacing everywhere | largest difference over all fields: order ≥ 1.5 for both ways (changed, see below) |
 | 10 | A state written to a file and read again gives the same numbers, and the files have the agreed form | equal in every bit |
+| 11 | The filling of the edges by itself: polynomials of the highest exact degree in space and time, and the filled values against one large box | ≤ 10⁻¹²; order ≥ 2.7 between two steps of the parent, ≥ 3.7 at its end |
 
-The criterion of test 9 is lower for the second way because the stages of a Runge-Kutta step are not the solution at the time of the stage: they differ from it at second order in the step, so that filling them with interpolated values of the solution leaves an error of lower order next to the edge.
+### What was changed after the first run
+
+**Test 9 failed as it was first written.** The first criterion asked for order 2.7 with twelve edge points and 1.5 with edges filled after every stage. With twelve edge points the order was 1.66 with 4 points of interpolation and 1.73 with 6. The first criterion was a mistake in reasoning. The filled values are wrong by an amount of third or fourth order, and the error jumps where the filled points begin. Second differences divide such a jump by the square of the spacing, so that the last points of the child next to its edge lose about two orders. The criterion is now 1.5 for both ways. It was written with the result for twelve edge points known. Test 11 was added, with its criteria written before its comparison with the large box was seen, to show that the filled values themselves have the order they should have. Away from the edge the difference in test 9 is at the level of rounding, because the edge is not felt there in so few steps.
+
+**Test 3 has two halvings more for the hole's advection and dissipation.** With the first three spacings one field of each missed the criterion (order 3.14 for the advection of γ̃_yy, 5.44 for the dissipation of Ã_xy), because the first two terms of the error nearly cancel there. At the two finest spacings the orders are 3.83 or better and 5.0. The other terms keep three spacings, since rounding in second differences hides their error on finer grids.
+
+## How to use it
+
+Every command takes a state in the form of `INTERFACE.md`. Results go to the folder `c` beside it, unless `--out` names another one.
+
+```
+python3 run.py rates STATE/common.h5 --variable phi
+python3 run.py rates STATE/common.h5 --variable chi
+python3 run.py hamiltonian STATE/common.h5
+python3 run.py steps STATE/common.h5 --own 32 --way a --variable chi --edge stages
+python3 run.py steps STATE/common.h5 --own 32 --way b --variable phi --edge shrink
+```
+
+`--own` is the number of a box's own points on each side of its middle, 32 for a box of 65 points. It must be given, because a file does not say where the own points end and the filled ones begin.
+
+| Wish | Option |
+|---|---|
+| one own step of every box, nothing else | `--what own1` |
+| one own step of box 6 alone | `--what own1 --boxes 6` |
+| two own steps of box 7 with one of its parent, box 6 | `--what own2 coarse1 --boxes 6:7` |
+| trace of Ã removed | `--trace never`, `stage` or `step` |
+| determinant set to 1 after every whole step | `--unit-det` |
+| both also at filled edge points | `--edges-too` |
+| inverse metric not divided by the determinant | `--inverse undivided` |
+| interpolation with 6 points an axis | `--points 6` |
+| parent layers at the edge of a child that are not copied | `--leave-out N` |
+| edges filled again after the copying | `--fill-again` |
+| edges at the start from the parent, not from the file | `--refill-start` |
+
+If only some boxes are run, the coarsest of them is treated as the outer box, and the names of the files end in `_from_boxK`.
+
+A long run saves its state every ten minutes in `~/scratch/thirdcalc` (`--work`, `--save-minutes`) and continues from there when the same command is given again.
+
+### Points without a value
+
+The coarsest box has no condition at its outer edge. Its right values shrink by twelve points on each side in its one step, and the lost points hold "not a number". The child needs its parent out to half its own width and a little more. With 32 own points a side, 4 points of interpolation and twelve edge points, the array of the coarsest box must reach at least 35 points from its middle, and 36 with 6 points of interpolation. If it is smaller, the outermost edge points of the next box have no value, and that box loses up to twelve points on each side in its second step. The program says how many points of each box have a value.
+
+### First step without earlier values
+
+The time interpolation is quadratic where the file has earlier values for the parent and linear in the first step where it has none. The text attribute `way` of the file says so.
