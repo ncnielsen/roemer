@@ -1,0 +1,39 @@
+# ../PLAN_SPIN07.md: the scalar field of a hole of spin 0.7M at weak coupling, finest spacing 0.067M.
+# Check 9's sgb_weak_a05_h0067.toml with another spin, switch-off zone, cut-out and end time (section 4).
+format = 4
+defaults = "0.16"
+system = "scalar_gauss_bonnet"
+[grid]
+spacing = 2.1333333333333333   # level 1; the finest of 6 levels has 0.067
+points = 97
+levels = 6
+[scalar_gauss_bonnet]
+lambda = 0.001
+switch_off = [1.15, 1.55]     # the horizon lies at 1.714M
+[initial_data]
+kind = "kerr_schild"     # a hole at rest at the origin, the scalar zero
+mass = 1.0
+kerr_a = 0.7
+[gauge]
+a_tilde = 0.2
+a_hat = 0.4
+[evolution]
+t_end = 160.0
+dissipation = 0.5
+shift_term = true
+[evolution.damping]
+kappa = 1.0             # constraint damping; default 1/mass
+[[excision]]
+body = 1
+radius = 1.0
+[checkpoint]
+minutes = 30             # a saved state every half hour; no part of what the run is
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 1.6
+[[observe]]
+kind = "constraints"
+name = "constraint"
+every = 1.6

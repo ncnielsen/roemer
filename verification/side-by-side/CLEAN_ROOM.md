@@ -140,6 +140,22 @@ Entered 30 December 2026, 22:55, from its own record. It read to find out whethe
 
 **This helper therefore does not write** Roemer's boson stars (start data, boost, evolution), its scalar field with Gauss–Bonnet coupling, or its horizon finder. `moving-boson-star/tools/star.py` is a tool of the comparison, written from the published equations after this reading; it is not to be taken over into Roemer.
 
+## Reader: the helper who prepared the scalar field at spin 0.7
+
+Entered 1 January 2027, from its own record. It wrote [PLAN_SPIN07.md](scalar-around-hole/PLAN_SPIN07.md) with its settings, judge and start script, and ran neither code.
+
+| Code | Part | How much |
+|---|---|---|
+| GRFolres 5700231 | `KerrBH4dST/params.txt` | **read**, whole |
+| the same | `KerrBH4dST`: single lines of a search in `CouplingAndPotential.hpp` (within 16–57: the switch-off and the coupling), `Main_KerrBH4dST.cpp` (within 20–67) and `SimulationParameters.hpp` (63, 93) | **read in part** |
+| GRChombo 37e6595 | `FixedGridsTaggingCriterion.hpp`, from line 15 to the end | **read** |
+| the same | single lines of a search in `ChomboParameters.hpp` (the size of boxes, within 115–415), `ApparentHorizon.hpp` (32) and `PETScAHSolver.hpp` (within 32–110) | names |
+| GRChombo's paper, arXiv:2112.10567 | appendix C and its figure (χ on the horizon against spin) | **read** |
+| Our own notes | this register, [PLAN.md](scalar-around-hole/PLAN.md) with its tools, inputs and results, check 9, the guide's chapter on this theory, `plan_5k_sgb.md` | **read** |
+
+Of Roemer's source it opened parts of `solver/examples/new_checks.rs`, which only prints tables, and no equation of the scalar field.
+**This helper therefore does not write** Roemer's scalar field, its Gauss–Bonnet coupling, its excision or its horizon finder.
+
 ## Notes passed to writers
 
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
