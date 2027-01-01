@@ -123,3 +123,17 @@ Written on 1 January 2027, before any of these runs. No criterion is changed.
 - **The repair is W5.** Compensated sums (W6, W7) gain nothing, so they are taken out of the code again, and with them the other switches. What stays is the form of the filter: `replace` (W0) or `remove` (W5).
 - **Predictions:** W2, W3 and W6 as predicted, W1 too, W4 and W5 within the range given.
 
+
+## R5: the exact wave, 1 January 2027, 13:59
+
+`exact_wave.sh` at commit e81e949d, on the workstation. The tables are in `results/exact-wave`. Largest error of the news over the run, by l_max:
+
+| A | Filter | 8 | 10 | 12 | 14 | 16 |
+|---|---|---|---|---|---|---|
+| 0.01 | today's | 5.65·10⁻¹¹ | 2.99·10⁻¹¹ | 8.97·10⁻¹¹ | 8.48·10⁻¹¹ | 2.05·10⁻¹⁰ |
+| 0.01 | the repair | 5.65·10⁻¹¹ | 3.76·10⁻¹² | 4.42·10⁻¹² | 6.38·10⁻¹² | 7.46·10⁻¹² |
+| 0.1 | today's | 1.160·10⁻⁶ | 2.953·10⁻⁷ | 4.415·10⁻⁸ | 5.268·10⁻⁹ | 5.039·10⁻¹⁰ |
+| 0.1 | the repair | 1.160·10⁻⁶ | 2.953·10⁻⁷ | 4.415·10⁻⁸ | 5.268·10⁻⁹ | 5.039·10⁻¹⁰ |
+
+- **R5: met** in both parts. Check 10 passes by its old criteria with the repair, and no error is larger than today's (at most 1.000 times).
+- With today's filter check 10 fails as on 24 December, on 10c at A = 0.01: the error does not fall with l_max, since it is rounding. This check is not replaced by the repaired one: it passes with the option.
