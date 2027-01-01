@@ -1,0 +1,333 @@
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks mc 200 stopped 0
+SHOCK two_shocks mc 200 l1_rho 7.108624e-2
+SHOCK two_rarefactions mc 200 stopped 0
+SHOCK two_rarefactions mc 200 l1_rho 4.779014e-2
+SHOCK blast_1 mc 200 stopped 0
+SHOCK blast_1 mc 200 l1_rho 6.750864e-2
+SHOCK blast_1 mc 200 velocity_error 5.830887e-4
+SHOCK blast_1 mc 200 pressure_error 1.948670e-3
+SHOCK blast_1 mc 200 shell_error 1.260735e-2
+SHOCK blast_1 mc 200 contact_zones 5
+SHOCK blast_2 mc 200 stopped 0
+SHOCK blast_2 mc 200 l1_rho 1.661505e-1
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 mc 200 stopped 0
+SHOCK balsara_1 mc 200 p_total_error 2.410847e-3
+SHOCK balsara_1 mc 200 velocity_error 2.474722e-3
+SHOCK balsara_1 mc 200 by_error 1.102596e-2
+SHOCK balsara_1 mc 200 density_error 7.902184e-2
+SHOCK balsara_1 mc 200 divergence 2.144e-16
+SHOCK balsara_2 mc 200 stopped 0
+SHOCK balsara_2 mc 200 p_total_error 2.971880e-4
+SHOCK balsara_2 mc 200 velocity_error 1.712663e-4
+SHOCK balsara_2 mc 200 by_error 9.907021e-5
+SHOCK balsara_2 mc 200 density_error 4.054741e-2
+SHOCK balsara_2 mc 200 divergence 0.000e0
+SHOCK balsara_3 mc 200 stopped 0
+SHOCK balsara_3 mc 200 p_total_error 2.685648e-2
+SHOCK balsara_3 mc 200 velocity_error 2.705531e-3
+SHOCK balsara_3 mc 200 by_error 2.310783e-2
+SHOCK balsara_3 mc 200 shell_peak 4.949828e-1
+SHOCK balsara_3 mc 200 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 8.58s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks mc 400 stopped 0
+SHOCK two_shocks mc 400 l1_rho 3.254155e-2
+SHOCK two_rarefactions mc 400 stopped 0
+SHOCK two_rarefactions mc 400 l1_rho 2.518725e-2
+SHOCK blast_1 mc 400 stopped 0
+SHOCK blast_1 mc 400 l1_rho 3.242305e-2
+SHOCK blast_1 mc 400 velocity_error 7.496073e-5
+SHOCK blast_1 mc 400 pressure_error 4.840828e-4
+SHOCK blast_1 mc 400 shell_error 6.768543e-3
+SHOCK blast_1 mc 400 contact_zones 7
+SHOCK blast_2 mc 400 stopped 0
+SHOCK blast_2 mc 400 l1_rho 1.216365e-1
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 mc 400 stopped 0
+SHOCK balsara_1 mc 400 p_total_error 4.291183e-4
+SHOCK balsara_1 mc 400 velocity_error 2.875678e-3
+SHOCK balsara_1 mc 400 by_error 6.137409e-3
+SHOCK balsara_1 mc 400 density_error 4.739639e-2
+SHOCK balsara_1 mc 400 divergence 1.080e-16
+SHOCK balsara_2 mc 400 stopped 0
+SHOCK balsara_2 mc 400 p_total_error 6.250881e-5
+SHOCK balsara_2 mc 400 velocity_error 3.712104e-5
+SHOCK balsara_2 mc 400 by_error 2.116971e-5
+SHOCK balsara_2 mc 400 density_error 2.380079e-2
+SHOCK balsara_2 mc 400 divergence 1.480e-16
+SHOCK balsara_3 mc 400 stopped 0
+SHOCK balsara_3 mc 400 p_total_error 2.051180e-3
+SHOCK balsara_3 mc 400 velocity_error 1.191372e-4
+SHOCK balsara_3 mc 400 by_error 2.115802e-2
+SHOCK balsara_3 mc 400 shell_peak 6.540672e-1
+SHOCK balsara_3 mc 400 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 34.77s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks mc 800 stopped 0
+SHOCK two_shocks mc 800 l1_rho 2.061345e-2
+SHOCK two_rarefactions mc 800 stopped 0
+SHOCK two_rarefactions mc 800 l1_rho 1.395337e-2
+SHOCK blast_1 mc 800 stopped 0
+SHOCK blast_1 mc 800 l1_rho 1.967900e-2
+SHOCK blast_1 mc 800 velocity_error 2.633962e-5
+SHOCK blast_1 mc 800 pressure_error 1.304591e-4
+SHOCK blast_1 mc 800 shell_error 6.235658e-3
+SHOCK blast_1 mc 800 contact_zones 7
+SHOCK blast_2 mc 800 stopped 0
+SHOCK blast_2 mc 800 l1_rho 8.120900e-2
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 mc 800 stopped 0
+SHOCK balsara_1 mc 800 p_total_error 2.852151e-5
+SHOCK balsara_1 mc 800 velocity_error 4.947713e-4
+SHOCK balsara_1 mc 800 by_error 2.421672e-3
+SHOCK balsara_1 mc 800 density_error 2.375788e-3
+SHOCK balsara_1 mc 800 divergence 2.173e-16
+SHOCK balsara_2 mc 800 stopped 0
+SHOCK balsara_2 mc 800 p_total_error 5.179364e-5
+SHOCK balsara_2 mc 800 velocity_error 2.353628e-5
+SHOCK balsara_2 mc 800 by_error 1.206421e-4
+SHOCK balsara_2 mc 800 density_error 4.388006e-3
+SHOCK balsara_2 mc 800 divergence 1.480e-16
+SHOCK balsara_3 mc 800 stopped 0
+SHOCK balsara_3 mc 800 p_total_error 9.498972e-4
+SHOCK balsara_3 mc 800 velocity_error 1.512980e-4
+SHOCK balsara_3 mc 800 by_error 4.254705e-3
+SHOCK balsara_3 mc 800 shell_peak 8.207693e-1
+SHOCK balsara_3 mc 800 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 147.00s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz 200 stopped 0
+SHOCK two_shocks wenoz 200 l1_rho 5.816594e-2
+SHOCK two_rarefactions wenoz 200 stopped 0
+SHOCK two_rarefactions wenoz 200 l1_rho 3.312448e-2
+SHOCK blast_1 wenoz 200 stopped 0
+SHOCK blast_1 wenoz 200 l1_rho 4.770682e-2
+SHOCK blast_1 wenoz 200 velocity_error 7.464924e-5
+SHOCK blast_1 wenoz 200 pressure_error 4.774430e-4
+SHOCK blast_1 wenoz 200 shell_error 1.428137e-2
+SHOCK blast_1 wenoz 200 contact_zones 4
+SHOCK blast_2 wenoz 200 stopped 0
+SHOCK blast_2 wenoz 200 l1_rho 1.544067e-1
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz 200 stopped 0
+SHOCK balsara_1 wenoz 200 p_total_error 6.242816e-3
+SHOCK balsara_1 wenoz 200 velocity_error 7.671096e-3
+SHOCK balsara_1 wenoz 200 by_error 1.477717e-2
+SHOCK balsara_1 wenoz 200 density_error 3.211394e-2
+SHOCK balsara_1 wenoz 200 divergence 1.594e-16
+SHOCK balsara_2 wenoz 200 stopped 0
+SHOCK balsara_2 wenoz 200 p_total_error 3.339408e-4
+SHOCK balsara_2 wenoz 200 velocity_error 8.054268e-5
+SHOCK balsara_2 wenoz 200 by_error 7.916865e-4
+SHOCK balsara_2 wenoz 200 density_error 4.400077e-2
+SHOCK balsara_2 wenoz 200 divergence 1.480e-16
+SHOCK balsara_3 wenoz 200 stopped 0
+SHOCK balsara_3 wenoz 200 p_total_error 1.038373e-2
+SHOCK balsara_3 wenoz 200 velocity_error 1.003522e-3
+SHOCK balsara_3 wenoz 200 by_error 2.656010e-2
+SHOCK balsara_3 wenoz 200 shell_peak 5.819222e-1
+SHOCK balsara_3 wenoz 200 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 28.50s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz 400 stopped 0
+SHOCK two_shocks wenoz 400 l1_rho 3.512906e-2
+SHOCK two_rarefactions wenoz 400 stopped 0
+SHOCK two_rarefactions wenoz 400 l1_rho 1.644317e-2
+SHOCK blast_1 wenoz 400 stopped 0
+SHOCK blast_1 wenoz 400 l1_rho 2.140492e-2
+SHOCK blast_1 wenoz 400 velocity_error 1.187628e-4
+SHOCK blast_1 wenoz 400 pressure_error 4.320332e-4
+SHOCK blast_1 wenoz 400 shell_error 7.258021e-3
+SHOCK blast_1 wenoz 400 contact_zones 4
+SHOCK blast_2 wenoz 400 stopped 0
+SHOCK blast_2 wenoz 400 l1_rho 9.470216e-2
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz 400 stopped 0
+SHOCK balsara_1 wenoz 400 p_total_error 2.634380e-3
+SHOCK balsara_1 wenoz 400 velocity_error 2.925511e-3
+SHOCK balsara_1 wenoz 400 by_error 5.098033e-3
+SHOCK balsara_1 wenoz 400 density_error 1.428779e-2
+SHOCK balsara_1 wenoz 400 divergence 1.069e-16
+SHOCK balsara_2 wenoz 400 stopped 0
+SHOCK balsara_2 wenoz 400 p_total_error 3.991985e-5
+SHOCK balsara_2 wenoz 400 velocity_error 4.056949e-5
+SHOCK balsara_2 wenoz 400 by_error 3.484331e-4
+SHOCK balsara_2 wenoz 400 density_error 7.548303e-3
+SHOCK balsara_2 wenoz 400 divergence 0.000e0
+SHOCK balsara_3 wenoz 400 stopped 0
+SHOCK balsara_3 wenoz 400 p_total_error 2.908659e-3
+SHOCK balsara_3 wenoz 400 velocity_error 1.674560e-5
+SHOCK balsara_3 wenoz 400 by_error 2.666727e-4
+SHOCK balsara_3 wenoz 400 shell_peak 7.739120e-1
+SHOCK balsara_3 wenoz 400 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 116.67s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz 800 stopped 0
+SHOCK two_shocks wenoz 800 l1_rho 2.644479e-2
+SHOCK two_rarefactions wenoz 800 stopped 0
+SHOCK two_rarefactions wenoz 800 l1_rho 8.764510e-3
+SHOCK blast_1 wenoz 800 stopped 0
+SHOCK blast_1 wenoz 800 l1_rho 1.326765e-2
+SHOCK blast_1 wenoz 800 velocity_error 7.991808e-6
+SHOCK blast_1 wenoz 800 pressure_error 3.897700e-5
+SHOCK blast_1 wenoz 800 shell_error 9.290480e-3
+SHOCK blast_1 wenoz 800 contact_zones 4
+SHOCK blast_2 wenoz 800 stopped 0
+SHOCK blast_2 wenoz 800 l1_rho 5.552742e-2
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz 800 stopped 0
+SHOCK balsara_1 wenoz 800 p_total_error 1.526126e-3
+SHOCK balsara_1 wenoz 800 velocity_error 2.261947e-3
+SHOCK balsara_1 wenoz 800 by_error 1.874145e-3
+SHOCK balsara_1 wenoz 800 density_error 3.947518e-3
+SHOCK balsara_1 wenoz 800 divergence 1.074e-16
+SHOCK balsara_2 wenoz 800 stopped 0
+SHOCK balsara_2 wenoz 800 p_total_error 1.950446e-4
+SHOCK balsara_2 wenoz 800 velocity_error 1.838913e-4
+SHOCK balsara_2 wenoz 800 by_error 1.934169e-4
+SHOCK balsara_2 wenoz 800 density_error 1.133587e-3
+SHOCK balsara_2 wenoz 800 divergence 0.000e0
+SHOCK balsara_3 wenoz 800 stopped 0
+SHOCK balsara_3 wenoz 800 p_total_error 3.114367e-4
+SHOCK balsara_3 wenoz 800 velocity_error 9.303355e-5
+SHOCK balsara_3 wenoz 800 by_error 1.782347e-3
+SHOCK balsara_3 wenoz 800 shell_peak 9.305744e-1
+SHOCK balsara_3 wenoz 800 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 400.49s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz+positivity 200 stopped 0
+SHOCK two_shocks wenoz+positivity 200 l1_rho 5.816594e-2
+SHOCK two_rarefactions wenoz+positivity 200 stopped 0
+SHOCK two_rarefactions wenoz+positivity 200 l1_rho 3.312448e-2
+SHOCK blast_1 wenoz+positivity 200 stopped 0
+SHOCK blast_1 wenoz+positivity 200 l1_rho 4.770682e-2
+SHOCK blast_1 wenoz+positivity 200 velocity_error 7.464924e-5
+SHOCK blast_1 wenoz+positivity 200 pressure_error 4.774430e-4
+SHOCK blast_1 wenoz+positivity 200 shell_error 1.428137e-2
+SHOCK blast_1 wenoz+positivity 200 contact_zones 4
+SHOCK blast_2 wenoz+positivity 200 stopped 0
+SHOCK blast_2 wenoz+positivity 200 l1_rho 1.544067e-1
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz+positivity 200 stopped 0
+SHOCK balsara_1 wenoz+positivity 200 p_total_error 6.242816e-3
+SHOCK balsara_1 wenoz+positivity 200 velocity_error 7.671096e-3
+SHOCK balsara_1 wenoz+positivity 200 by_error 1.477717e-2
+SHOCK balsara_1 wenoz+positivity 200 density_error 3.211394e-2
+SHOCK balsara_1 wenoz+positivity 200 divergence 1.594e-16
+SHOCK balsara_2 wenoz+positivity 200 stopped 0
+SHOCK balsara_2 wenoz+positivity 200 p_total_error 3.339408e-4
+SHOCK balsara_2 wenoz+positivity 200 velocity_error 8.054268e-5
+SHOCK balsara_2 wenoz+positivity 200 by_error 7.916865e-4
+SHOCK balsara_2 wenoz+positivity 200 density_error 4.400077e-2
+SHOCK balsara_2 wenoz+positivity 200 divergence 1.480e-16
+SHOCK balsara_3 wenoz+positivity 200 stopped 0
+SHOCK balsara_3 wenoz+positivity 200 p_total_error 1.038373e-2
+SHOCK balsara_3 wenoz+positivity 200 velocity_error 1.003522e-3
+SHOCK balsara_3 wenoz+positivity 200 by_error 2.656010e-2
+SHOCK balsara_3 wenoz+positivity 200 shell_peak 5.819222e-1
+SHOCK balsara_3 wenoz+positivity 200 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 31.76s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz+positivity 400 stopped 0
+SHOCK two_shocks wenoz+positivity 400 l1_rho 3.512906e-2
+SHOCK two_rarefactions wenoz+positivity 400 stopped 0
+SHOCK two_rarefactions wenoz+positivity 400 l1_rho 1.644317e-2
+SHOCK blast_1 wenoz+positivity 400 stopped 0
+SHOCK blast_1 wenoz+positivity 400 l1_rho 2.140492e-2
+SHOCK blast_1 wenoz+positivity 400 velocity_error 1.187628e-4
+SHOCK blast_1 wenoz+positivity 400 pressure_error 4.320332e-4
+SHOCK blast_1 wenoz+positivity 400 shell_error 7.258021e-3
+SHOCK blast_1 wenoz+positivity 400 contact_zones 4
+SHOCK blast_2 wenoz+positivity 400 stopped 0
+SHOCK blast_2 wenoz+positivity 400 l1_rho 9.470186e-2
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz+positivity 400 stopped 0
+SHOCK balsara_1 wenoz+positivity 400 p_total_error 2.634380e-3
+SHOCK balsara_1 wenoz+positivity 400 velocity_error 2.925511e-3
+SHOCK balsara_1 wenoz+positivity 400 by_error 5.098033e-3
+SHOCK balsara_1 wenoz+positivity 400 density_error 1.428779e-2
+SHOCK balsara_1 wenoz+positivity 400 divergence 1.069e-16
+SHOCK balsara_2 wenoz+positivity 400 stopped 0
+SHOCK balsara_2 wenoz+positivity 400 p_total_error 3.991985e-5
+SHOCK balsara_2 wenoz+positivity 400 velocity_error 4.056949e-5
+SHOCK balsara_2 wenoz+positivity 400 by_error 3.484331e-4
+SHOCK balsara_2 wenoz+positivity 400 density_error 7.548303e-3
+SHOCK balsara_2 wenoz+positivity 400 divergence 0.000e0
+SHOCK balsara_3 wenoz+positivity 400 stopped 0
+SHOCK balsara_3 wenoz+positivity 400 p_total_error 2.908659e-3
+SHOCK balsara_3 wenoz+positivity 400 velocity_error 1.674560e-5
+SHOCK balsara_3 wenoz+positivity 400 by_error 2.666727e-4
+SHOCK balsara_3 wenoz+positivity 400 shell_peak 7.739120e-1
+SHOCK balsara_3 wenoz+positivity 400 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 118.31s
+
+
+running 2 tests
+test hydro::fluid_scheme::tests::star_defaults::star_defaults_shocks_without_a_field ... SHOCK two_shocks wenoz+positivity 800 stopped 0
+SHOCK two_shocks wenoz+positivity 800 l1_rho 2.644479e-2
+SHOCK two_rarefactions wenoz+positivity 800 stopped 0
+SHOCK two_rarefactions wenoz+positivity 800 l1_rho 8.764510e-3
+SHOCK blast_1 wenoz+positivity 800 stopped 0
+SHOCK blast_1 wenoz+positivity 800 l1_rho 1.326765e-2
+SHOCK blast_1 wenoz+positivity 800 velocity_error 7.991808e-6
+SHOCK blast_1 wenoz+positivity 800 pressure_error 3.897700e-5
+SHOCK blast_1 wenoz+positivity 800 shell_error 9.290480e-3
+SHOCK blast_1 wenoz+positivity 800 contact_zones 4
+SHOCK blast_2 wenoz+positivity 800 stopped 0
+SHOCK blast_2 wenoz+positivity 800 l1_rho 5.552733e-2
+ok
+test hydro::mhd::tests::star_defaults::star_defaults_shocks_with_a_field ... SHOCK balsara_1 wenoz+positivity 800 stopped 0
+SHOCK balsara_1 wenoz+positivity 800 p_total_error 1.526126e-3
+SHOCK balsara_1 wenoz+positivity 800 velocity_error 2.261947e-3
+SHOCK balsara_1 wenoz+positivity 800 by_error 1.874145e-3
+SHOCK balsara_1 wenoz+positivity 800 density_error 3.947518e-3
+SHOCK balsara_1 wenoz+positivity 800 divergence 1.074e-16
+SHOCK balsara_2 wenoz+positivity 800 stopped 0
+SHOCK balsara_2 wenoz+positivity 800 p_total_error 1.950446e-4
+SHOCK balsara_2 wenoz+positivity 800 velocity_error 1.838913e-4
+SHOCK balsara_2 wenoz+positivity 800 by_error 1.934169e-4
+SHOCK balsara_2 wenoz+positivity 800 density_error 1.133587e-3
+SHOCK balsara_2 wenoz+positivity 800 divergence 0.000e0
+SHOCK balsara_3 wenoz+positivity 800 stopped 0
+SHOCK balsara_3 wenoz+positivity 800 p_total_error 3.114367e-4
+SHOCK balsara_3 wenoz+positivity 800 velocity_error 9.303355e-5
+SHOCK balsara_3 wenoz+positivity 800 by_error 1.782347e-3
+SHOCK balsara_3 wenoz+positivity 800 shell_peak 9.305744e-1
+SHOCK balsara_3 wenoz+positivity 800 divergence 8.882e-17
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 805 filtered out; finished in 394.69s
+
