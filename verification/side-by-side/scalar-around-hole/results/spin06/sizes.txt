@@ -1,0 +1,44 @@
+Left over by the stencils on the exact field and metric, carried to the average on the horizon, in % of the average. Outside the horizon: the part that counts at first order.
+Inside: plain integrals over the shells 0-0.1, 0.1-0.2 and 0.2-0.3M below the horizon, without a weight: no prediction, only how much lies there.
+
+spin 0.6, switch-off zone 1.3-1.7M, horizon 1.8000M; this field's average 1.716240 against 1.716240
+  the field at the equator, with and without the zone: r 1.10: 3.146 / 4.879, r 1.30: 3.047 / 3.514, r 1.50: 2.659 / 2.691, r 1.70: 2.154 / 2.154, r 1.80: 1.953 / 1.953
+  reading of the exact field at h 0.1000: +0.00001 %, area +0.00001 %
+  reading of the exact field at h 0.0667: -0.00001 %, area -0.00000 %
+  reading of the exact field at h 0.0500: -0.00000 %, area +0.00000 %
+  the surface cut at l = 6: +0.00000 %
+  without the zone                             h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.001, dissipation +0.000; sum -0.003 | inside, by shells of 0.1M: -0.00, -0.01, -0.01
+  without the zone, five levels                h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.001, dissipation +0.000; sum -0.003 | inside, by shells of 0.1M: -0.00, -0.01, -0.01
+  without the zone, box edge not interpolated  h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.002, dissipation -0.001; sum -0.005 | inside, by shells of 0.1M: -0.00, -0.01, -0.01
+  as run                                       h 0.1000: box -0.080, Gauss-Bonnet -0.001, shift term -0.407, dissipation -0.246; sum -0.735 | inside, by shells of 0.1M: -0.08, +1.42, -0.28 | the run: +0.58
+  as run                                       h 0.0667: box -0.001, Gauss-Bonnet -0.000, shift term -0.042, dissipation -0.067; sum -0.110 | inside, by shells of 0.1M: -0.17, +0.45, -0.05 | the run: -0.76
+  not run                                      h 0.0500: box +0.000, Gauss-Bonnet -0.000, shift term -0.003, dissipation -0.009; sum -0.012 | inside, by shells of 0.1M: -0.09, +0.18, -0.01
+  dissipation 0.25                             h 0.1000: box -0.080, Gauss-Bonnet -0.001, shift term -0.407, dissipation -0.123; sum -0.612 | inside, by shells of 0.1M: -0.24, +1.32, +0.02
+  zone 1.0-1.4M                                h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.001, dissipation +0.001; sum -0.002 | inside, by shells of 0.1M: +0.00, -0.05, -0.30
+  zone 1.1-1.5M                                h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.001, dissipation +0.007; sum +0.003 | inside, by shells of 0.1M: -0.04, -0.27, -0.18
+  zone 1.2-1.6M                                h 0.1000: box +0.001, Gauss-Bonnet -0.001, shift term -0.022, dissipation -0.080; sum -0.103 | inside, by shells of 0.1M: -0.27, -0.16, +1.40
+  zone 1.3-1.5M                                h 0.1000: box -0.001, Gauss-Bonnet -0.001, shift term -0.002, dissipation +0.010; sum +0.007 | inside, by shells of 0.1M: -0.21, -0.65, +1.31
+  spacing 0.09                                 h 0.0900: box -0.037, Gauss-Bonnet -0.001, shift term -0.255, dissipation -0.204; sum -0.497 | inside, by shells of 0.1M: -0.17, +1.13, -0.21
+  spacing 0.08                                 h 0.0800: box -0.013, Gauss-Bonnet -0.001, shift term -0.128, dissipation -0.147; sum -0.289 | inside, by shells of 0.1M: -0.20, +0.77, -0.08
+
+spin 0.5, switch-off zone 1.3-1.7M, horizon 1.8660M; this field's average 1.766535 against 1.766535
+  the field at the equator, with and without the zone: r 1.10: 3.548 / 5.093, r 1.30: 3.274 / 3.665, r 1.50: 2.781 / 2.806, r 1.70: 2.246 / 2.246, r 1.87: 1.915 / 1.915
+  reading of the exact field at h 0.1000: -0.00007 %, area -0.00002 %
+  reading of the exact field at h 0.0667: +0.00000 %, area -0.00000 %
+  reading of the exact field at h 0.0500: -0.00001 %, area +0.00000 %
+  the surface cut at l = 6: -0.00000 %
+  without the zone                             h 0.1000: box +0.001, Gauss-Bonnet -0.001, shift term +0.003, dissipation +0.001; sum +0.004 | inside, by shells of 0.1M: -0.00, -0.00, -0.00
+  as run                                       h 0.1000: box +0.003, Gauss-Bonnet -0.001, shift term -0.060, dissipation -0.133; sum -0.192 | inside, by shells of 0.1M: -0.37, +0.19, +1.34 | the run: -1.58
+  as run                                       h 0.0667: box +0.000, Gauss-Bonnet -0.000, shift term +0.000, dissipation -0.000; sum +0.000 | inside, by shells of 0.1M: -0.07, -0.05, +0.38 | the run: +0.21
+  not run                                      h 0.0500: box +0.000, Gauss-Bonnet -0.000, shift term +0.000, dissipation +0.000; sum +0.001 | inside, by shells of 0.1M: -0.01, -0.04, +0.13
+
+spin 0.0, switch-off zone 1.5-1.9M, horizon 2.0000M; this field's average 1.833333 against 1.833333
+  the field at the equator, with and without the zone: r 1.10: 3.372 / 5.475, r 1.30: 3.101 / 3.936, r 1.50: 2.790 / 3.012, r 1.70: 2.396 / 2.411, r 2.00: 1.833 / 1.833
+  reading of the exact field at h 0.1000: -0.00018 %, area +0.00000 %
+  reading of the exact field at h 0.0667: -0.00003 %, area -0.00001 %
+  reading of the exact field at h 0.0500: -0.00001 %, area +0.00000 %
+  the surface cut at l = 6: +0.00000 %
+  without the zone                             h 0.1000: box +0.003, Gauss-Bonnet -0.001, shift term +0.008, dissipation +0.002; sum +0.012 | inside, by shells of 0.1M: +0.00, +0.00, +0.01
+  as run                                       h 0.1000: box -0.061, Gauss-Bonnet -0.001, shift term -0.285, dissipation -0.242; sum -0.589 | inside, by shells of 0.1M: -0.28, +1.49, -0.08 | the run: -0.35
+  not run                                      h 0.0667: box +0.001, Gauss-Bonnet -0.000, shift term -0.020, dissipation -0.046; sum -0.066 | inside, by shells of 0.1M: -0.20, +0.44, -0.01
+  not run                                      h 0.0500: box +0.000, Gauss-Bonnet -0.000, shift term -0.001, dissipation -0.004; sum -0.005 | inside, by shells of 0.1M: -0.10, +0.17, +0.00

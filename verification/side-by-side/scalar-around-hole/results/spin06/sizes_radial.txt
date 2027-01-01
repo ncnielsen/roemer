@@ -1,0 +1,37 @@
+The error of the settled field on the horizon in %, over sixteen places of the grid's points against the horizon. Without spin; the zone and the cut-out keep the distances to the horizon that they have at the spin named.
+  spin 0.6          h 0.1000: as in Roemer mean -21.494, from -25.734 to -12.007
+  spin 0.6          h 0.0667: as in Roemer mean -6.317, from -8.051 to -1.989
+  spin 0.6          h 0.0500: as in Roemer mean -0.883, from -2.738 to +1.735
+  spin 0.6          h 0.0250: as in Roemer mean +0.073, from -0.001 to +0.106
+  spin 0.5          h 0.1000: as in Roemer mean -8.032, from -25.441 to +7.122
+  spin 0.5          h 0.0667: as in Roemer mean -2.311, from -8.203 to +3.422
+  spin 0.5          h 0.0500: as in Roemer mean -0.901, from -3.029 to +1.292
+  spin 0.5          h 0.0250: as in Roemer mean -0.028, from -0.075 to +0.022
+  no spin, check 9  h 0.1000: as in Roemer mean +7.426, from +3.497 to +9.053
+  no spin, check 9  h 0.0667: as in Roemer mean +2.135, from -0.290 to +3.389
+  no spin, check 9  h 0.0500: as in Roemer mean +0.088, from -0.883 to +1.107
+  no spin, check 9  h 0.0250: as in Roemer mean +0.012, from -0.002 to +0.022
+check by evolution, no spin, check 9's zone and cut-out, points on the horizon (place 0) and half-way (0.5):
+  h 0.1000, place 0.0: settled +5.981; evolved, every 10M -25.709 +6.879 +10.624 +7.835 +6.264 +6.011
+  h 0.1000, place 0.5: settled +8.953; evolved, every 10M -23.673 +11.362 +14.699 +11.044 +9.212 +9.017
+  h 0.0667, place 0.0: settled +2.533; evolved, every 10M -25.380 +5.154 +7.271 +4.117 +2.684 +2.538
+  h 0.0667, place 0.5: settled -0.493; evolved, every 10M -26.023 +2.683 +3.971 +0.844 -0.429 -0.524
+  Roemer's run of this case in three dimensions has -0.35 at h 0.1: this line overstates the size about twenty times and has the other sign. It shows what can happen, not how much.
+  spin 0.6          h 0.1000: no switch-off    mean -32.466, from -39.813 to -14.993
+  spin 0.6          h 0.1000: shift term off   mean -0.310, from -3.864 to +1.876
+  spin 0.6          h 0.1000: dissipation 0.25 mean -27.274, from -40.071 to -6.434
+  spin 0.6          h 0.1000: dissipation 0    mean -36.973, from -78.165 to +6.537
+  spin 0.6          h 0.1000: both off         mean +188.710, from -277.217 to +941.568
+  spin 0.6          h 0.1000: zone moved in by 0.3M mean -32.474, from -39.813 to -15.061
+  spin 0.6          h 0.1000: zone moved in by 0.2M mean -32.496, from -39.461 to -16.251
+  spin 0.6          h 0.1000: zone moved in by 0.1M mean -30.257, from -36.146 to -16.877
+  spin 0.6          h 0.1000: cut-out 0.1M smaller mean +1.502, from -10.061 to +8.847
+  spin 0.6          h 0.0667: no switch-off    mean -15.441, from -19.653 to -5.330
+  spin 0.6          h 0.0667: shift term off   mean +0.975, from -2.333 to +3.983
+  spin 0.6          h 0.0667: dissipation 0.25 mean -14.516, from -17.305 to -8.541
+  spin 0.6          h 0.0667: dissipation 0    mean -38.481, from -57.914 to -3.888
+  spin 0.6          h 0.0667: both off         mean +194.454, from -302.671 to +869.421
+  spin 0.6          h 0.0667: zone moved in by 0.3M mean -14.897, from -18.950 to -5.076
+  spin 0.6          h 0.0667: zone moved in by 0.2M mean -11.957, from -15.448 to -3.380
+  spin 0.6          h 0.0667: zone moved in by 0.1M mean -8.222, from -10.812 to -1.778
+  spin 0.6          h 0.0667: cut-out 0.1M smaller mean +1.562, from -2.036 to +3.389

@@ -1,0 +1,31 @@
+exact averages: spin 0.0: 1.83333333, spin 0.5: 1.76653519, spin 0.6: 1.71623975
+
+Roemer's points next to the cut-out (sphere 1.05M, three evolved points wanted on both sides along every axis)
+  spin 0.6, h = 0.1000: 4134 points with copied rates, out to r = 1.332 (horizon 1.800, 4.7 spacings outside them); 73 of them in the zone, largest switch factor there 0.004; points of the zone along the x axis 4; zone's end to the horizon 1.00 spacings
+  spin 0.6, h = 0.0667: 8790 points with copied rates, out to r = 1.230 (horizon 1.800, 8.6 spacings outside them); 0 of them in the zone, largest switch factor there 0.000; points of the zone along the x axis 6; zone's end to the horizon 1.50 spacings
+  spin 0.6, h = 0.0500: 15122 points with copied rates, out to r = 1.184 (horizon 1.800, 12.3 spacings outside them); 0 of them in the zone, largest switch factor there 0.000; points of the zone along the x axis 8; zone's end to the horizon 2.00 spacings
+  spin 0.5, h = 0.1000: 4134 points with copied rates, out to r = 1.333 (horizon 1.866, 5.3 spacings outside them); 89 of them in the zone, largest switch factor there 0.005; points of the zone along the x axis 4; zone's end to the horizon 1.66 spacings
+  spin 0.5, h = 0.0667: 8790 points with copied rates, out to r = 1.231 (horizon 1.866, 9.5 spacings outside them); 0 of them in the zone, largest switch factor there 0.000; points of the zone along the x axis 6; zone's end to the horizon 2.49 spacings
+  spin 0.5, h = 0.0500: 15122 points with copied rates, out to r = 1.186 (horizon 1.866, 13.6 spacings outside them); 0 of them in the zone, largest switch factor there 0.000; points of the zone along the x axis 8; zone's end to the horizon 3.32 spacings
+
+outer edge at 102.4M: d(r phi)/dr of the exact field -1.740e-04, so a settled field would be raised by +0.0101 % of the average; a front starting at the hole is back from the edge after about 205M, later than 160M
+
+the other program's reading, on the exact start slices (quasi-isotropic radius, horizon at r_+/4), cell-centred points, 4-point interpolation, 48 even angles in the upper half, 64 around
+  h = 0.0500: interpolation and angles -0.0014 %, angles alone -0.0011 %
+  h = 0.0333: interpolation and angles -0.0011 %, angles alone -0.0011 %
+
+the hole's own change in Roemer's runs (from the area and the angular momentum measured), and what is left of the difference
+  roemer_a06_h010 at 99.2M: M -0.038 %, J -0.044 %: the exact average of that hole +0.069 %; the run +0.581 %; left +0.512 %
+  roemer_a06_h010 at 160.0M: M -0.053 %, J -0.076 %: the exact average of that hole +0.099 %; the run +0.581 %; left +0.481 %
+     by time, % from the planned exact value: 10M -27.374, 20M +3.488, 30M +5.200, 40M +1.790, 60M +0.417, 80M +0.614, 100M +0.581, 120M +0.572, 140M +0.579, 160M +0.581
+  roemer_a06_h0067 at 99.2M: M -0.008 %, J -0.010 %: the exact average of that hole +0.015 %; the run -0.758 %; left -0.772 %
+  roemer_a06_h0067 at 160.0M: M -0.011 %, J -0.017 %: the exact average of that hole +0.021 %; the run -0.784 %; left -0.805 %
+     by time, % from the planned exact value: 10M -27.169, 20M +3.129, 30M +4.081, 40M +0.422, 60M -0.902, 80M -0.710, 100M -0.758, 120M -0.774, 140M -0.780, 160M -0.784
+  roemer_a05_h010 at 99.2M: M -0.038 %, J -0.036 %: the exact average of that hole +0.072 %; the run -1.583 %; left -1.654 %
+     by time, % from the planned exact value: 10M -27.738, 20M +2.065, 30M +3.073, 40M -0.426, 60M -1.720, 80M -1.545
+
+the same for the other program (its table holds the area only, so twice: with the angular momentum kept, and with the spin a/M kept)
+  a06_coarse at 100.0M: area -0.184 %; the exact average of that hole +0.114 or +0.184 %; the run +0.146 %; left +0.032 or -0.038 %
+  a06_coarse at 160.0M: area -0.085 %; the exact average of that hole +0.052 or +0.085 %; the run +0.073 %; left +0.021 or -0.012 %
+  a06_fine at 99.7M: area -0.088 %; the exact average of that hole +0.055 or +0.089 %; the run +0.097 %; left +0.042 or +0.008 %
+  a06_fine at 160.0M: area -0.044 %; the exact average of that hole +0.027 or +0.044 %; the run +0.047 %; left +0.019 or +0.003 %

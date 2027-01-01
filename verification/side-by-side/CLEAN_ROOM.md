@@ -153,7 +153,20 @@ Entered 1 January 2027, from its own record. It wrote [PLAN_SPIN06.md](scalar-ar
 | GRChombo's paper, arXiv:2112.10567 | appendix C and its figure (χ on the horizon against spin) | **read** |
 | Our own notes | this register, [PLAN.md](scalar-around-hole/PLAN.md) with its tools, inputs and results, check 9, the guide's chapter on this theory, `plan_5k_sgb.md` | **read** |
 
-Of Roemer's source it opened parts of `solver/examples/new_checks.rs`, which only prints tables, and no equation of the scalar field.
+Of Roemer's source it had until then opened parts of `solver/examples/new_checks.rs`, which only prints tables, and no equation of the scalar field.
+
+**Later the same day, after the result, for [SCALAR_LISTS.md](scalar-around-hole/SCALAR_LISTS.md), it read both programs:**
+
+| Code | Part | How much |
+|---|---|---|
+| GRFolres 5700231 | `KerrBH4dST`: `KerrBH4dSTLevel.cpp`, `CouplingAndPotential.hpp`, `SimulationParameters.hpp`, `InitialScalarData.hpp` | **read**, whole |
+| the same | `FourDerivScalarTensor.impl.hpp` to line 800 (the scalar's equation, the Gauss–Bonnet term, the start of the linear system), `ModifiedCCZ4RHS.impl.hpp`, `ModifiedPunctureGauge.hpp`, `ModifiedGravitySimulationParametersBase.hpp` | **read** |
+| the same | `Tests/FourDerivScalarTensorTest`: single lines of a search | names |
+| GRChombo 37e6595 | `FourthOrderDerivatives.hpp`, `GRAMRLevel.cpp` to line 560, `CCZ4RHS.impl.hpp`, `KerrBH.impl.hpp`, `PositiveChiAndAlpha.hpp`, `Lagrange.impl.hpp`, `ApparentHorizon.impl.hpp` to line 420; the outgoing-wave part of `BoundaryConditions.cpp` | **read** |
+| the same | `AHInterpolation.impl.hpp` (1–60); searches in `AMRInterpolator.impl.hpp`, `AHParams.hpp`, `ChomboParameters.hpp`, `SimulationParametersBase.hpp` | **read in part** |
+| Roemer, as of 299bf2545e5a | `spacetime/sgb`: `equations.rs`, `grid.rs`, `horizon.rs`, `run.rs`, `runfile.rs`; `spacetime/gh`: `grid.rs`, `excision.rs`, `tree.rs`, `stencils.rs`, `data.rs`; parts of `analysis/horizon.rs` and `analysis/sphere.rs` | **read** |
+
+It wrote `tools/sizes.py`, `sizes_small.py` and `sizes_radial.py` after this reading. They give sizes. **They are not the third calculation,** which someone who has read neither program must write, without opening these files.
 **This helper therefore does not write** Roemer's scalar field, its Gauss–Bonnet coupling, its excision or its horizon finder.
 
 ## Notes passed to writers
