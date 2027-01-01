@@ -2,6 +2,8 @@
 
 By the criteria of [PLAN.md](PLAN.md). Times in M.
 
+The code of the edge of section 4 of the specification, which missed N1 (section N below), is no longer in the source. It is in the history at commit 76dcc76e, with its tests and its run-file value; the run files `new_*.toml` and `run.sh tests` belong to it.
+
 ## R. Radial model, 1 January 2027: R1 and R2 missed with 1/r, met with 1/r + γ₀/2
 
 Leading mode of a hole at rest, l = 0, with the edge of the specification; growth rate in 10⁻³/M, both spectral grids agree to 0.1 %.

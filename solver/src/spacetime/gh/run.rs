@@ -8,7 +8,7 @@
 
 use super::equations::GhParams;
 use super::excision::Excision;
-use super::grid::{GhBoundary, GhGrid};
+use super::grid::GhGrid;
 use super::runfile::{ExcisionSpec, GhData, GhRunFile, Shell};
 use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
@@ -80,9 +80,6 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
             tree.set_copy_reach(3)?;
         }
         tree.set_excision(Some(Excision::sphere(ks.centre(0.0), e.radius)))?;
-    }
-    if rf.boundary == GhBoundary::ConstraintPreserving && rf.data.black_hole().is_some() {
-        tree.levels[0][0].grid.hold_edge(&rf.params);
     }
     Ok(tree)
 }

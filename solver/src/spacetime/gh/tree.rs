@@ -143,7 +143,7 @@ impl Boxes for GhBoxes<'_> {
 
 impl GhTree {
     /// The tree from boxes per level, coarsest first, each a cubic grid centred on its `origin`. Level 0 is one box
-    /// (its boundary as given: radiative, constraint-preserving, or fixed with values set by [`Self::step_with`]); finer boxes need
+    /// (its boundary as given: radiative, or fixed with values set by [`Self::step_with`]); finer boxes need
     /// n ≡ 1 (mod 4), half the spacing, a centre on a point of their parent, and room in it; their band is set to
     /// fixed (filled from the parent).
     pub fn new(levels: Vec<Vec<GhGrid>>) -> Result<Self, String> {

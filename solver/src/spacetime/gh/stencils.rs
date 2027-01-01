@@ -52,15 +52,6 @@ pub const D2_SIXTH: [f64; 3] = [270.0, -27.0, 2.0];
 /// Its symbol is (−4 sin²(kh/2))⁴ = 256 sin⁸(kh/2), which is never negative, so dissipation subtracts it.
 pub const EIGHTH_DIFFERENCE: [f64; 4] = [-56.0, 28.0, -8.0, 1.0];
 
-/// The dissipation of a constraint-preserving edge at its first, second and third point: the weights of u(0) to u(5), counted from the edge.
-///
-/// They are −ΔᵀΔ of the third differences Δ that fit on the grid, which is (D₊D₋)³ h⁶ from the fourth point on.
-pub const EDGE_DISSIPATION: [[f64; 6]; 3] = [
-    [-1.0, 3.0, -3.0, 1.0, 0.0, 0.0],
-    [3.0, -10.0, 12.0, -6.0, 1.0, 0.0],
-    [-3.0, 12.0, -19.0, 15.0, -6.0, 1.0],
-];
-
 /// The mirror image (fewer points on the right): offsets negated; first derivatives also change sign.
 const fn mirror(s: Stencil, odd: bool) -> Stencil {
     let mut off = [0i32; 6];

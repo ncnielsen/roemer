@@ -132,9 +132,6 @@ struct DevGrid {
 
 impl DevGrid {
     fn new(gpu: &Gpu, g: &GhGrid, nf: usize) -> Result<Self, String> {
-        if g.boundary() == GhBoundary::ConstraintPreserving {
-            return Err("the constraint-preserving edge runs on the processor only".into());
-        }
         if g.nf() != nf {
             return Err(format!(
                 "these GPU kernels evolve {nf} fields, the grid has {}",
