@@ -136,7 +136,7 @@ u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 What to know:
 
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
-- **For a black hole at rest with a near edge use `fall_off = 3.0` or `"sommerfeld"`.** With the edge at 48M the default's lapse at the horizon was off by 1.2 % at t = 300 to 400M, with `"sommerfeld"` by 0.04 % and with `fall_off = 3.0` by 0.005 %. The (2,2) wave of an orbiting pair was the same with
+- **For a black hole at rest with a near edge use `fall_off = 3.0` or `"sommerfeld"`.** With the edge at 48M the default's lapse at the horizon was off by 3.1 % at t = 300 to 400M, with `"sommerfeld"` by 0.10 % and with `fall_off = 3.0` by 0.014 %. The (2,2) wave of an orbiting pair was the same with
   all three to t = 300. Other cases have not been measured: if the edge matters to a result, compare the conditions, and a box twice as large.
 - **Neither kind holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. With `fall_off = 3.0` it stays nearer to that of a star with a distant edge. Keep the edge [well away from a star](known-limitations.md#star-near-the-edge).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
