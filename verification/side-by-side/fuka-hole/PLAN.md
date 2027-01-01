@@ -380,3 +380,12 @@ A word at one spacing is provisional. It is used only to choose the next run, an
 **Reported beside it:** where and when H grows (`tools/place.py`), M_irr and J.
 **A second run in the generalized harmonic formulation?** Not yet: that system does not read these data, and it needs the inside of the hole cut out.
 **Prediction:** R4 shows no rise, 60 %; R6 repeats R1 to every digit, 90 %.
+
+## 17. R4 judged, 1 January 2027, 02:06; and its fine grid, rules before that run
+R4 (BSSN, 0.024) ran to its end in 44 minutes. **g = 0.06**, where R1 (Z4c) has 0.69: below 0.22, so the word of section 16 is **no rise**, provisional until the fine grid. The momentum constraint says the same, 0.09 against 0.46.
+H_rms of BSSN is not small: 3.3·10⁻⁴ at t = 399, near which it stays from t = 79 on. Z4c begins lower, 2.1·10⁻⁴ at t = 79, and ends higher, 5.2·10⁻⁴.
+R6 still has to repeat R1; if it does not, this word is void.
+
+**R7:** R4 on the fine grid (0.016), otherwise as R2, whose g is 1.10; program 0.18.0, about three to four hours on the RTX 4090, after R6 and R5. Below 0.22: **no rise**, and the word holds. At least 0.55, half of R2's: **stays**. Else, or if the run breaks: **not decided**.
+**R5** (Z4c, κ₁ = 0, 0.024) is run now, as section 16 says. Read by the same numbers as R4: below 0.22, the growth comes with the damping; at least 0.35, it does not need the damping; else not decided.
+**Prediction:** R7 no rise, 85 %; R5 does not need the damping, 55 %.
