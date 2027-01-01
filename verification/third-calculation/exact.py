@@ -15,34 +15,47 @@ import equations as eq
 
 
 class Jet:
+    """`dd` is None when second derivatives are not wanted."""
+
     def __init__(self, v, d=None, dd=None):
-        self.v = np.asarray(v, float)
+        self.v, self.d, self.dd = v, d, dd
+
+    def constant(self, c):
         z = np.zeros_like(self.v)
-        self.d = d if d is not None else [z] * 4
-        self.dd = dd if dd is not None else [[z] * 4 for _ in range(4)]
+        return Jet(z + c, [z] * 4,
+                   None if self.dd is None else [[z] * 4 for _ in range(4)])
+
+    def second(self, f):
+        """A symmetric table of second derivatives, if they are wanted."""
+        if self.dd is None:
+            return None
+        m = [[None] * 4 for _ in range(4)]
+        for a in range(4):
+            for b in range(a, 4):
+                m[a][b] = m[b][a] = f(a, b)
+        return m
 
     def apply(self, f, f1, f2):
         """The function with value f and derivatives f1, f2 at self.v."""
-        return Jet(f, [f1 * a for a in self.d],
-                   [[f1 * self.dd[a][b] + f2 * self.d[a] * self.d[b]
-                     for b in range(4)] for a in range(4)])
+        return Jet(f, [f1 * a for a in self.d], self.second(
+            lambda a, b: f1 * self.dd[a][b] + f2 * self.d[a] * self.d[b]))
 
     def __add__(self, o):
-        o = o if isinstance(o, Jet) else Jet(0 * self.v + o)
+        if not isinstance(o, Jet):
+            return Jet(self.v + o, self.d, self.dd)
         return Jet(self.v + o.v, [a + b for a, b in zip(self.d, o.d)],
-                   [[self.dd[a][b] + o.dd[a][b] for b in range(4)]
-                    for a in range(4)])
+                   self.second(lambda a, b: self.dd[a][b] + o.dd[a][b]))
     __radd__ = __add__
 
     def __mul__(self, o):
         if not isinstance(o, Jet):
             return Jet(self.v * o, [a * o for a in self.d],
-                       [[x * o for x in r] for r in self.dd])
+                       self.second(lambda a, b: self.dd[a][b] * o))
         return Jet(self.v * o.v,
                    [self.d[a] * o.v + self.v * o.d[a] for a in range(4)],
-                   [[self.dd[a][b] * o.v + self.v * o.dd[a][b]
-                     + self.d[a] * o.d[b] + self.d[b] * o.d[a]
-                     for b in range(4)] for a in range(4)])
+                   self.second(lambda a, b: self.dd[a][b] * o.v
+                               + self.v * o.dd[a][b] + self.d[a] * o.d[b]
+                               + self.d[b] * o.d[a]))
     __rmul__ = __mul__
 
     def __neg__(self): return self * -1.0
@@ -66,15 +79,18 @@ class Jet:
     def diff(self, a):
         """The derivative along axis a; its own second one is unknown."""
         nan = np.full_like(self.v, np.nan)
+        if self.dd is None:
+            return Jet(self.d[a], [nan] * 4)
         return Jet(self.d[a], list(self.dd[a]), [[nan] * 4 for _ in range(4)])
 
 
-def coordinates(t, x, y, z):
+def coordinates(t, x, y, z, second=True):
     out = []
     for a, v in enumerate(np.broadcast_arrays(t, x, y, z)):
         d = [np.zeros_like(v, float) for _ in range(4)]
         d[a] = d[a] + 1.0
-        out.append(Jet(v, d))
+        z = np.zeros_like(v, float)
+        out.append(Jet(v, d, [[z] * 4 for _ in range(4)] if second else None))
     return out
 
 
@@ -88,7 +104,7 @@ def moving_kerr(X, mass=1.0, spin=0.7, velocity=0.3):
     r2 = 0.5 * (b + (b * b + 4.0 * a * a * z * z) ** 0.5)
     r = r2 ** 0.5
     H = mass * r2 * r / (r2 * r2 + a * a * z * z)
-    l = [Jet(1.0 + 0 * r.v), (r * x0 + a * y) / (r2 + a * a),
+    l = [r.constant(1.0), (r * x0 + a * y) / (r2 + a * a),
          (r * y - a * x0) / (r2 + a * a), z / r]
     l = [w * l[0] - w * velocity * l[1], w * l[1] - w * velocity * l[0],
          l[2], l[3]]
@@ -102,7 +118,7 @@ def wavy(X, metric, size=0.05):
     the lapse, the shift and the metric then change in time everywhere."""
     k = np.array([[0.7, 0.5, -0.3, 0.4], [0.6, 0.4, 0.5, -0.3],
                   [-0.5, 0.3, 0.6, 0.5], [0.4, -0.6, 0.3, 0.5]])
-    arg = [sum((k[p][a] * X[a] for a in range(4)), Jet(0 * X[0].v + 0.3 * p))
+    arg = [sum((k[p][a] * X[a] for a in range(4)), X[0].constant(0.3 * p))
            for p in range(4)]
     Y = [X[p] + size * arg[p].sin() for p in range(4)]
     # d Y^p / d x^a
@@ -110,13 +126,13 @@ def wavy(X, metric, size=0.05):
           for a in range(4)] for p in range(4)]
     g = metric(Y)
     return [[sum((g[p][q] * J[p][a] * J[q][b] for p in range(4)
-                  for q in range(4)), Jet(0 * X[0].v)) for b in range(4)]
+                  for q in range(4)), X[0].constant(0.0)) for b in range(4)]
             for a in range(4)]
 
 
 def flat(X):
     """Flat space; with `wavy` a gauge wave in all directions."""
-    return [[Jet(0 * X[0].v + ((-1.0 if p == 0 else 1.0) if p == q else 0.0))
+    return [[X[0].constant((-1.0 if p == 0 else 1.0) if p == q else 0.0)
              for q in range(4)] for p in range(4)]
 
 
@@ -155,9 +171,9 @@ def bssn(g4, variable):
     return out
 
 
-def solution(which, t, x, y, z, variable):
+def solution(which, t, x, y, z, variable, second=True):
     metric = {"hole": moving_kerr, "gauge wave": flat}[which]
-    return bssn(wavy(coordinates(t, x, y, z), metric), variable)
+    return bssn(wavy(coordinates(t, x, y, z, second), metric), variable)
 
 
 def given(jets):

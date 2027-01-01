@@ -24,7 +24,7 @@ The book of Alcubierre was not at hand, and nothing is cited from it. Baker and 
 | `tests.py` | the tests below |
 | `run.py` | reads a state, writes rates, constraints and steps |
 
-The work needs Python with numpy, and h5py for the files. With numba it runs about four times faster and gives the same numbers to rounding. Set `OMP_NUM_THREADS=1` to keep it on one thread. Translated code is kept in `~/scratch/thirdcalc/cache`, or where `THIRDCALC_CACHE` says.
+The work needs Python with numpy, and h5py for the files. With numba the loop runs about four times faster and gives the same numbers to rounding. Set `OMP_NUM_THREADS=1` to keep it on one thread. Translated code is kept in `~/scratch/thirdcalc/cache`, or where `THIRDCALC_CACHE` says.
 
 ## Choices the published equations leave open
 
