@@ -25,11 +25,32 @@ pub const D1_B: Stencil = st(5, [-1, 0, 1, 2, 3, 0], [-3.0, -10.0, 18.0, -6.0, 1
 /// First derivative, no point on the left.
 pub const D1_F: Stencil = st(5, [0, 1, 2, 3, 4, 0], [-25.0, 48.0, -36.0, 16.0, -3.0, 0.0]);
 /// Second derivative, centred.
-pub const D2_C: Stencil = st(5, [-2, -1, 0, 1, 2, 0], [-1.0, 16.0, -30.0, 16.0, -1.0, 0.0]);
+pub const D2_C: Stencil = st(
+    5,
+    [-2, -1, 0, 1, 2, 0],
+    [-1.0, 16.0, -30.0, 16.0, -1.0, 0.0],
+);
 /// Second derivative, one point on the left.
 pub const D2_B: Stencil = st(6, [-1, 0, 1, 2, 3, 4], [10.0, -15.0, -4.0, 14.0, -6.0, 1.0]);
 /// Second derivative, no point on the left.
-pub const D2_F: Stencil = st(6, [0, 1, 2, 3, 4, 5], [45.0, -154.0, 214.0, -156.0, 61.0, -10.0]);
+pub const D2_F: Stencil = st(
+    6,
+    [0, 1, 2, 3, 4, 5],
+    [45.0, -154.0, 214.0, -156.0, 61.0, -10.0],
+);
+
+/// First derivative of sixth order: the weights of u(k) − u(−k) for k = 1, 2, 3; divide by 60 h.
+///
+/// From the Taylor expansion: Σ k w = 30, Σ k³ w = Σ k⁵ w = 0.
+pub const D1_SIXTH: [f64; 3] = [45.0, -9.0, 1.0];
+/// Second derivative of sixth order: the weights of u(k) − 2u(0) + u(−k) for k = 1, 2, 3; divide by 180 h².
+///
+/// From the Taylor expansion: Σ k² w = 180, Σ k⁴ w = Σ k⁶ w = 0.
+pub const D2_SIXTH: [f64; 3] = [270.0, -27.0, 2.0];
+/// The eighth difference (D₊D₋)⁴ h⁸: the weights of u(k) − 2u(0) + u(−k) for k = 1 to 4.
+///
+/// Its symbol is (−4 sin²(kh/2))⁴ = 256 sin⁸(kh/2), which is never negative, so dissipation subtracts it.
+pub const EIGHTH_DIFFERENCE: [f64; 4] = [-56.0, 28.0, -8.0, 1.0];
 
 /// The mirror image (fewer points on the right): offsets negated; first derivatives also change sign.
 const fn mirror(s: Stencil, odd: bool) -> Stencil {
@@ -96,11 +117,65 @@ pub fn right(code: u32, axis: usize) -> u32 {
 mod tests {
     use super::*;
 
+    /// Σ w (x(k)^degree ± x(−k)^degree − 2·0^degree), as the sixth-order weights are applied.
+    fn applied(w: &[f64], degree: i32, odd: bool) -> f64 {
+        w.iter()
+            .zip(1..)
+            .map(|(w, k)| {
+                let (right, left) = ((k as f64).powi(degree), (-k as f64).powi(degree));
+                w * if odd {
+                    right - left
+                } else {
+                    right - 2.0 * 0f64.powi(degree) + left
+                }
+            })
+            .sum()
+    }
+
+    /// The sixth-order weights are exact up to degree 6 (first) and 7 (second derivative), and not one degree of their parity further;
+    /// the eighth difference is zero up to degree 7 and 8! for degree 8.
+    #[test]
+    fn sixth_order_weights_are_exact_for_polynomials() {
+        for degree in 0..=6 {
+            assert_eq!(
+                applied(&D1_SIXTH, degree, true),
+                if degree == 1 { 60.0 } else { 0.0 },
+                "first, degree {degree}"
+            );
+        }
+        for degree in 0..=7 {
+            assert_eq!(
+                applied(&D2_SIXTH, degree, false),
+                if degree == 2 { 360.0 } else { 0.0 },
+                "second, degree {degree}"
+            );
+            assert_eq!(
+                applied(&EIGHTH_DIFFERENCE, degree, false),
+                0.0,
+                "eighth, degree {degree}"
+            );
+        }
+        assert_ne!(applied(&D1_SIXTH, 7, true), 0.0);
+        assert_ne!(applied(&D2_SIXTH, 8, false), 0.0);
+        assert_eq!(applied(&EIGHTH_DIFFERENCE, 8, false), 40320.0);
+    }
+
     /// Every stencil is fourth order: first derivatives exact for polynomials up to degree 4, second derivatives up
     /// to degree 5.
     #[test]
     fn stencils_are_exact_for_quartics() {
-        for (s, second_d) in [(D1_C, false), (D1_B, false), (D1_F, false), (D1_BR, false), (D1_FR, false), (D2_C, true), (D2_B, true), (D2_F, true), (D2_BR, true), (D2_FR, true)] {
+        for (s, second_d) in [
+            (D1_C, false),
+            (D1_B, false),
+            (D1_F, false),
+            (D1_BR, false),
+            (D1_FR, false),
+            (D2_C, true),
+            (D2_B, true),
+            (D2_F, true),
+            (D2_BR, true),
+            (D2_FR, true),
+        ] {
             for deg in 0..=(if second_d { 5 } else { 4 }) {
                 // derivative at 0 of x^deg (unit spacing)
                 let mut v = 0.0;
@@ -108,8 +183,17 @@ mod tests {
                     v += s.w[k] * (s.off[k] as f64).powi(deg);
                 }
                 v /= 12.0;
-                let exact = if second_d { if deg == 2 { 2.0 } else { 0.0 } } else if deg == 1 { 1.0 } else { 0.0 };
-                assert!((v - exact).abs() < 1e-12, "{s:?} degree {deg}: {v} vs {exact}");
+                let exact = if second_d {
+                    if deg == 2 { 2.0 } else { 0.0 }
+                } else if deg == 1 {
+                    1.0
+                } else {
+                    0.0
+                };
+                assert!(
+                    (v - exact).abs() < 1e-12,
+                    "{s:?} degree {deg}: {v} vs {exact}"
+                );
             }
         }
     }
