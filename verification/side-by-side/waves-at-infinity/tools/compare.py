@@ -23,7 +23,7 @@ def load(name):
         return f["news"]["u"][:], {(q, l, m): f[q][f"l{l}m{m}_re"][:] + 1j * f[q][f"l{l}m{m}_im"][:] for q in ("news", "strain") for l, m in MODES}
 
 
-have = {n: load(n) for n in ("ours", "ours-fine", "T1", "T2", "T3") if os.path.exists(f"{folder}/{n}.done")}
+have = {n: load(n) for n in ("ours", "ours-fine", "ours-n", "T1", "T2", "T3", "T1n", "T2n") if os.path.exists(f"{folder}/{n}.done")}
 end = min(t[-1] for t, _ in have.values()) - 1
 g = np.arange(start, end, 0.2)
 on = {n: {k: np.interp(g, t, y.real) + 1j * np.interp(g, t, y.imag) for k, y in d.items()} for n, (t, d) in have.items()}
@@ -54,6 +54,12 @@ for a, b, what in (("ours", "ours-fine", "our own error"), ("T1", "T2", "the oth
             print("    NOT JUDGED: outside a mark, but less than the two codes' own errors together")
         else:
             print("    OUTSIDE A MARK")
+if {"ours-n", "T1n", "T2n"} <= set(on):      # LISTS.md, section 7
+    for a, b in (("ours", "ours-n"), ("T1", "T1n"), ("T2", "T2n"), ("T1n", "T2n"), ("ours-n", "T1n"), ("ours-n", "T2n")):
+        print(f"no angular filter: {a} against {b}: news {differ(a, b, 'news')[0]:.2e}, strain {differ(a, b, 'strain')[0]:.2e} {differ(a, b, 'strain')[1]}")
+    own, apart = (differ(*x, "strain")[0] / differ(*y, "strain")[0] for x, y in ((("T1n", "T2n"), ("T1", "T2")), (("ours-n", "T2n"), ("ours", "T2"))))
+    word = "the filter" if own <= 1 / 3 and apart <= 1 / 3 else "not the filter" if own >= 0.7 and apart >= 0.7 else "part of it"
+    print(f"against itself {own:.2f}, against ours {apart:.2f} of the value with the filter: {word}")
 for n in on:      # what is left of the strain (2,2) late: a slow part, or a frame
     y = on[n]["strain", 2, 2]
     print(f"{n}: strain (2,2) at the end {y[-1]:.5f}, mean of the last 20 {y[-100:].mean():.5f}, of all {y.mean():.5f}; largest {abs(y).max():.4f}")

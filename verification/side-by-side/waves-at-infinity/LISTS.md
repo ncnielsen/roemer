@@ -156,3 +156,17 @@ If steps 1 and 2 confirm (a), the repair belongs to someone who has not read SpE
 **A second run in the generalized harmonic formulation: no, for both.** In (a) nothing is evolved inside the sphere, and in (b) both programs read the same record, so the formulation that made it cannot make them differ.
 
 *How the numbers were made.* numpy on one thread, 1 January 2027; the scripts are in `~/scratch/lists-cce` (`port.py`, `t2.py`, `t4.py`, `t5.py`, `interp.py`). They follow Roemer and were written by a registered reader: they are measuring tools and must not enter the program.
+
+## 7. Steps 3 and 4: both programs without an angular filter. Criteria written 1 January 2027, 14:39, before the runs
+**Runs,** all at r = 30, from the same record and with everything else as in the first comparison: ours with its default settings and `--l-filter 24` (`ours-n`); SpECTRE's T1 with FilterLMax 20 and T2 with 24 (`T1n`, `T2n`), so that the cut lies at the highest mode the grid has and nothing is cut.
+**Judged** by the strain, as in the first comparison (the largest difference over l ≤ 4 and all times, over the largest (2,2)), each as a fraction of the same number with the filter: T1n against T2n (with the filter 1.01), and ours-n against T2n (ours against T2 is the value with the filter). `tools/compare.py`.
+
+| Word | If |
+|---|---|
+| **the filter** | both fractions are at most 1/3 |
+| **not the filter** | both are at least 0.7 |
+| **part of it** | anything else |
+| *nothing is said* | a run breaks down; then that is the result: this record needs a filter there |
+
+**What follows.** "The filter": T2's settings are gone through one by one from there, and both programs are compared with one and the same filter. "Not the filter": T2 differs from T1 in the radial points and the step as well, and those are run next, one at a time. In no case does the failed row change: its criteria are those of the first plan.
+**Prediction:** the filter 30 %, part 30 %, not 25 %, a breakdown 15 %. **A second run in the generalized harmonic formulation:** no, both read one record.
