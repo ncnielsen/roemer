@@ -48,7 +48,7 @@ fn orders_on_a_sine(sixth: bool) -> [f64; 2] {
             squares[0] += (d.d2[1][0] - cosine(x[0]) * cosine(x[1])).powi(2);
             squares[1] += (d.d2[0][0] + k * k * sine(x[0]) * sine(x[1])).powi(2);
         }
-        squares
+        squares.map(|s| s / (n * n) as f64)
     });
     [0, 1].map(|i| 0.5 * (errors[0][i] / errors[1][i]).log2())
 }

@@ -117,3 +117,18 @@ If gate 0 fails, all ends after minutes; if A1 or A2 fails, after little more th
 Working time of the helper, without the runs above: writing takes minutes in every step. Building and the short tests decide: about 20 minutes for step 1, an hour for step 2, an hour for step 4, an hour for step 6 and two hours for step 7, on a laptop that is not busy.
 
 Clean room as in the trial: equations, papers and Roemer's own source only.
+
+## Results
+
+**Gate 0, 1 January 2027, 08:49: G0 met.** `cargo run --release -p roemer-core --example sixth_order_hole gate0`, program 6da25681, 5 seconds on four threads. The criteria above are unchanged.
+
+| Shell | Spacing | fourth order | sixth order | gain at 0.1M at equal computing time (at least 3) |
+|---|---|---|---|---|
+| 2M to 2.5M | 0.1M | 5.00·10⁻⁶ | 1.49·10⁻⁷ | **22.8** |
+| | M/15 | 9.92·10⁻⁷ | 1.31·10⁻⁸ | |
+| | 0.05M | 3.14·10⁻⁷ | 2.33·10⁻⁹ | |
+| 2.5M to 3M | 0.1M | 1.05·10⁻⁶ | 2.04·10⁻⁸ | **35.0** |
+| | M/15 | 2.07·10⁻⁷ | 1.78·10⁻⁹ | |
+| | 0.05M | 6.55·10⁻⁸ | 3.17·10⁻¹⁰ | |
+
+Orders: 3.99 to 4.00 and 6.00 to 6.01. The gain is above the predicted 4 to 20. The check on a sine that the program prints first left out a division by the number of points in that version and showed orders one too low (2.995 and 4.992); with the division they are 3.995 and 5.992, as in S2. The numbers of the hole do not use it.
