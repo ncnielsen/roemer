@@ -470,3 +470,19 @@ All shells at t = 350–400, ours over the Toolkit's:
 - By the rule the run with both, **R10**, follows (started 08:34). Beside it the formulas of the gauge, the dissipation, the limits of lapse and W, the time interpolation at the joins and the evolved part of a box are set beside each other.
 - The prediction gave "neither" 30 %.
 
+## 21. The same points in both programs. Rules written 1 January 2027, before the files were read again
+[`FORMULAS.md`](FORMULAS.md) sets the two programs side by side, part by part. One of its findings is about the reading and not about the programs: `tools/place.py` takes the width of a box from the size of its array. The Toolkit's arrays hold 12 more points on each side than ours, and there its H is interpolated from the coarser level. In the coarse runs 3312 of the 5208 points that count between r = 6 and 24 are such points. So the ratios of sections 11 to 20 compare H at different points, and part of them may come from that.
+
+**The new reading:** `tools/place_same.py`, on each level from the edge of the next finer box to four points inside its own edge, the same points in both programs. No run is made.
+**The measure:** Q as in section 20 (r = 6–12 and 12–24, t = 350–400), for R4 against B2. By the old reading it is 6.0.
+
+| Q by the new reading | What follows |
+|---|---|
+| at most 2 | the excess outside came mostly from the reading. It is taken back, here and on the website, and nothing more is looked for in the outer shells |
+| at least 4.5 | the reading does not matter; the search goes on with FORMULAS.md's tests by settings |
+| between | part of it came from the reading; the search goes on, measured with the new reading |
+
+R7 against E2, the fine pair, is read the same way, and R8 and R9 get their words of section 20 again with the new reading; the old numbers stay above. The question of sections 6 to 17, the rise in the shell 1.5–2.4 of each run by itself (g), was read by one reader at the same points and is not touched.
+**Not corrected above but wrong there:** sections 3, 11 and 20 say that the Toolkit evolves W. In B2 and E2 it evolves φ, the logarithm.
+**A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
+**Prediction:** at most 2: 35 %; between: 40 %; at least 4.5: 25 %.
