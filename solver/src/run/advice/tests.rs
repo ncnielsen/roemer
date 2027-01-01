@@ -3,10 +3,9 @@ use crate::run::registry::Registry;
 use crate::run::runfile::{is_gh, is_run_file, is_sgb, parse, parse_in};
 use std::path::{Path, PathBuf};
 
-const ALL: [(&str, &Suggestion); 7] = [
+const ALL: [(&str, &Suggestion); 6] = [
     ("EDGE_LONG", &EDGE_LONG),
     ("EDGE_NEAR", &EDGE_NEAR),
-    ("EDGE_STAR", &EDGE_STAR),
     ("COUPLING_MC", &COUPLING_MC),
     ("COUPLING_WENOZ", &COUPLING_WENOZ),
     ("COUPLING_FIELD", &COUPLING_FIELD),
@@ -49,25 +48,8 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("12", FAR, "| 12 | irreducible mass", "| ", 1.0),
             ("0.0433", FAR, "| 12 | irreducible mass", "| 0.655 % | ", 1.0),
             ("0.551", FAR, "| 12 | irreducible mass", "mass | ", 1.0),
-            ("6", FAR, "| 6 | irreducible mass", "| ", 1.0),
-            ("0.254", FAR, "| 6 | irreducible mass", "| 0.0126 % | ", 1.0),
-            ("2.23", FAR, "| 6 | irreducible mass", "mass | ", 1.0),
             ("2.2", FAR_PLAN, "- **Error** E", "0 ≤ t ≤ ", 1.0),
             ("8", FAR, "Mass 1 and 8 cells", "Mass 1 and ", 1.0),
-        ],
-    ),
-    (
-        "EDGE_STAR",
-        &[
-            ("24", FAR, "| 24 = 17.1 m", "| ", 1.0),
-            ("1.400", FAR, "The largest change up to the time", "mass m = ", 1.0),
-            ("0.071", FAR, "| 24 = 17.1 m", "| 1.27 % | ", 1.0),
-            ("1.19", FAR, "| 24 = 17.1 m", "17.1 m | ", 1.0),
-            ("2.2", FAR, "The largest change up to the time", "up to the time ", 1.0),
-            ("0.106", FAR, "| **Blind:** a denser star", "| 2.06 % | ", 1.0),
-            ("1.56", FAR, "| **Blind:** a denser star", "13.7 m | ", 1.0),
-            ("0.695", EDGE, "In S4 the three conditions", "0.745 and ", 1.0),
-            ("0.688", EDGE, "In S4 the three conditions", "0.730 and ", 1.0),
         ],
     ),
     (
@@ -107,7 +89,6 @@ const QUOTES: &[(&str, &[Quote])] = &[
             ("0.62", BALANCE_18, "**On the RTX 4090, 29 December.**", "density falls by ", 1.0),
             ("5.4", BALANCE_18, "**On the RTX 4090, 29 December.**", "in place of ", 1.0),
             ("100", BALANCE_18, "**On the RTX 4090, 29 December.**", "to t = ", 1.0),
-            ("0.74", BALANCE_18, "**On the RTX 4090, 29 December.**", "magnetic energy is ", 1.0),
             ("1.67e-4", BALANCE_18, "**On the RTX 4090, 29 December.**", "again larger, ", 1e-4),
             ("0.96e-4", BALANCE_18, "**On the RTX 4090, 29 December.**", "1.67 against ", 1e-4),
             ("1.38", BALANCE_18, "| C10 | RTX 4090", "RTX 4090: **", 1.0),
@@ -237,6 +218,9 @@ fn the_repositorys_run_files() {
                 read(&with(&table, r.table, r.key, r.trial)).unwrap_or_else(|e| panic!("{name}: [{}] {} = {}: {e}", r.table, r.key, r.trial));
             }
         }
+        // (the edge was measured for one star at rest, without a gain that counts)
+        let one_star = matches!(Body::of(&rf), Body::Star(_));
+        assert!(!(one_star && open(&rf, "fall_off")), "{name}");
         let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| a.1 == s).unwrap().0)).collect();
         all += &format!("{name}: {}; not measured: {}\n", if said.is_empty() { "no suggestion".into() } else { said.join(", ") }, rf.options_not_measured().join(", "));
     }
@@ -334,19 +318,19 @@ fn a_hole_with_few_cells() {
 #[test]
 fn a_star_at_rest() {
     // edge at 24 and 21, finest spacing 1 and 0.75
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "", "")), ["EDGE_STAR", "COUPLING_MC"]);
-    assert_eq!(names(&star(2, 1.5, 29, 1.28e-3, 50.0, "reconstruction = \"wenoz\"", "")), ["EDGE_STAR", "COUPLING_WENOZ"]);
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "", "")), ["COUPLING_MC"]);
+    assert_eq!(names(&star(2, 1.5, 29, 1.28e-3, 50.0, "reconstruction = \"wenoz\"", "")), ["COUPLING_WENOZ"]);
     let field = "[fluid.magnetic]\nb_max = 3e-5\n";
     assert_eq!(names(&star(2, 1.0, 49, 1.28e-3, 100.0, "reconstruction = \"wenoz\"", field)), ["COUPLING_FIELD"]);
     // a finer grid than the measured ones, a longer run, MC with a magnetic field, another reconstruction
-    assert_eq!(names(&star(2, 0.5, 97, 1.28e-3, 50.0, "", "")), ["EDGE_STAR"]);
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 104.0, "", "")), ["EDGE_STAR"]);
+    assert_eq!(names(&star(2, 0.5, 97, 1.28e-3, 50.0, "", "")), Vec::<&str>::new());
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 104.0, "", "")), Vec::<&str>::new());
     let mc = star(2, 1.0, 49, 1.28e-3, 100.0, "", field);
-    assert!(names(&mc).is_empty() && open(&mc, "coupling") && open(&mc, "fall_off"));
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "reconstruction = \"ppm\"", "")), ["EDGE_STAR"]);
+    assert!(names(&mc).is_empty() && open(&mc, "coupling") && !open(&mc, "fall_off"));
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "reconstruction = \"ppm\"", "")), Vec::<&str>::new());
     // a star near the heaviest, and the key set
     assert!(names(&star(2, 2.0, 25, 3.0e-3, 52.0, "", "")).is_empty());
-    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "coupling = \"fourth_order\"", "")), ["EDGE_STAR"]);
+    assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "coupling = \"fourth_order\"", "")), Vec::<&str>::new());
     // on one level the fluid lies on the points, where the option is refused
     let one = star(1, 1.0, 33, 1.28e-3, 50.0, "", "");
     assert!(names(&one).is_empty() && !open(&one, "coupling"));
@@ -363,5 +347,7 @@ fn the_lines() {
     assert!(lines(&hole(1.0, 0.0, 1.0, 25, 4, 6.0, ""))[0].starts_with("no suggestions"));
     for (_, s) in ALL {
         assert!(!s.said().contains("t = ") && !s.said().contains('\n') && !s.reason.contains("  "), "{s}");
+        // (short: the gain, its price, and the limit of the measurement)
+        assert!(s.reason.ends_with('.') && s.reason.matches(". ").count() <= 2, "{s}");
     }
 }

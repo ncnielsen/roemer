@@ -82,44 +82,39 @@ const EDGE_LONG: Suggestion = Suggestion {
     table: "boundary",
     key: "fall_off",
     value: "3.0",
-    reason: "the outer edge disturbs a hole at rest less. With the edge at 48 times the mass of a hole without spin, the lapse at the horizon, which should be 0.376, was off by 5.40e-5 with it and by 1.15e-2 with the default, \
-             on average over the times from 300 to 400 masses. None of the five quantities that were compared was worse than with the default. That the mass of the horizon gains too is not shown for an edge this far away.",
+    reason: "With the edge at 48 times the mass of a hole at rest without spin, the lapse at the horizon, which should be 0.376, was off by 5.40e-5 with it and by 1.15e-2 with the default, on \
+             average over the times from 300 to 400 masses. None of the five quantities that were compared was worse than with the default. The measured run began from a stationary trumpet and \
+             not from a puncture, and that the mass of the horizon gains too is not shown for an edge this far away.",
     sources: &["verification/outer-edge/README.md"],
 };
 
 const EDGE_NEAR: Suggestion = Suggestion {
-    reason: "the outer edge disturbs a hole at rest less. With the edge at 12 times the mass of a hole without spin, the irreducible mass changed by up to 0.0433 % with it and by 0.551 % with the default, \
-             and with the edge at 6 by 0.254 and 2.23 %, each up to a time of 2.2 times the distance of the edge. Both were run on one grid only, with 8 cells per mass.",
+    reason: "With the edge at 12 times the mass of a hole at rest without spin, the irreducible mass changed by up to 0.0433 % with it and by 0.551 % with the default. The constraint near the \
+             hole changed less too. It was measured on one grid only, with 8 cells per mass, up to a time of 2.2 times the distance of the edge.",
     sources: &["verification/outer-distance/README.md"],
     ..EDGE_LONG
-};
-
-const EDGE_STAR: Suggestion = Suggestion {
-    reason: "the outer edge disturbs a star at rest less. With the edge at 24 and a star of mass 1.400, the edge changed the central density by up to 0.071 % with it and by 1.19 % with the default, \
-             up to a time of 2.2 times the distance of the edge; for a denser star it was 0.106 and 1.56 %. It does not cure the star's own drift: in another test with a distant edge the density rose by 0.695 % with it and by 0.688 % with the default, \
-             which missed a criterion, so it is not counted as an improvement for stars in general. All these runs had reconstruction = \"wenoz\".",
-    sources: &["verification/outer-distance/README.md", "verification/outer-edge/README.md"],
-    ..EDGE_NEAR
 };
 
 const COUPLING_MC: Suggestion = Suggestion {
     table: "fluid",
     key: "coupling",
     value: "\"fourth_order\"",
-    reason: "a star at rest keeps its central density better. With \"mc\" it was off by +0.50 % with the option and by -2.0 % without it at a finest spacing of 0.375, and by -0.99 and -9.4 % at 0.75, on average over the second half of a run to t_end = 50. \
-             With the option this drift does not go on falling on finer grids, the momentum constraint was up to 43 % larger, and a step took 1.11 times as long on a processor; a star with \"wenoz\" took 1.38 times as long on a graphics card.",
+    reason: "The central density of a star at rest was off by -0.99 % with it and by -9.4 % without it, at a finest spacing of 0.75 and with \"mc\", on average over the second half of a run to \
+             t_end = 50. The momentum constraint was up to 43 % larger, and a step took 1.11 times as long on a processor and, with \"wenoz\", 1.38 times on a graphics card. On finer grids the \
+             gain shrinks: at 0.375 it was +0.50 against -2.0 %.",
     sources: &["verification/star-balance/fourth-order-metric/0.16/RESULTS.md", "verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
 };
 
 const COUPLING_WENOZ: Suggestion = Suggestion {
-    reason: "a star at rest keeps its central density better. With \"wenoz\" it was off by +0.83 % with the option and by -1.8 % without it at a finest spacing of 0.375, and by +0.40 and -8.9 % at 0.75, on average over the second half of a run to t_end = 50. \
-             With the option this drift grows a little on finer grids instead of falling, the momentum constraint was up to 16 % larger, and a step took 1.07 times as long on a processor and 1.38 times on a graphics card.",
+    reason: "The central density of a star at rest was off by +0.40 % with it and by -8.9 % without it, at a finest spacing of 0.75 and with \"wenoz\", on average over the second half of a run \
+             to t_end = 50. The momentum constraint was up to 16 % larger, and a step took 1.07 times as long on a processor and 1.38 times on a graphics card. On finer grids the gain shrinks: \
+             at 0.375 it was +0.83 against -1.8 %.",
     ..COUPLING_MC
 };
 
 const COUPLING_FIELD: Suggestion = Suggestion {
-    reason: "a magnetised star at rest keeps its central density better. At a finest spacing of 0.5 it fell by 0.62 % with the option and by 5.4 % without it up to t_end = 100, and the magnetic energy changed 0.74 times as much. \
-             The Hamiltonian constraint was larger with the option, 1.67e-4 against 0.96e-4 at the end, and a step of a star without a field took 1.38 times as long on a graphics card.",
+    reason: "The central density of a magnetised star at rest fell by 0.62 % with it and by 5.4 % without it up to t_end = 100, at a finest spacing of 0.5. The Hamiltonian constraint was larger \
+             at the end, 1.67e-4 against 0.96e-4, and a step of a star without a field took 1.38 times as long on a graphics card.",
     sources: &["verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
     ..COUPLING_MC
 };
@@ -128,8 +123,9 @@ const WEAK_INSIDE: Suggestion = Suggestion {
     table: "evolution",
     key: "dissipation_weight",
     value: "\"sqrt_chi\"",
-    reason: "a spinning hole at rest with few cells moves less by itself. With 8 cells of the finest spacing per mass it moved by 0.004 within a time of 100 with it and by 0.18 with the default, and with 10 cells and dissipation = 0.5 by 0.014 and 0.22. \
-             It does not take the place of a finer grid: a hole with 4 cells still started to move. With 16 cells the constraints near the hole were up to 3.6 % larger with it. Its effect on gravitational waves was not measured.",
+    reason: "A spinning hole at rest with 8 cells of the finest spacing per mass moved by itself by 0.004 within a time of 100 with it and by 0.18 with the default, and one with 10 cells and \
+             dissipation = 0.5 by 0.014 and 0.22. With 16 cells the constraints near the hole were up to 3.6 % larger with it. It does not take the place of a finer grid, for a hole with 4 cells \
+             still started to move, and its effect on gravitational waves was not measured.",
     sources: &["verification/dissipation-weight/README.md"],
 };
 
@@ -253,7 +249,7 @@ fn within(v: f64, from: f64, to: f64) -> bool {
     v >= from * (1.0 - ROUNDING) && v <= to * (1.0 + ROUNDING)
 }
 
-/// K ρ_c of the star with which both the edge and the coupling were measured (K = 100, ρ_c = 1.28e-3). Twice of it is below the heaviest star's.
+/// K ρ_c of the star with which the coupling was measured (K = 100, ρ_c = 1.28e-3). Twice of it is below the heaviest star's.
 const STAR: f64 = 0.128;
 
 impl Body {
@@ -282,6 +278,8 @@ impl Body {
                 let s = &stars[0];
                 Self::star(s.k, *gamma, s.rho_c, eos.is_none(), s.velocity != [0.0; 3] || rf.evolution.cowling, usual && off(s.position) <= g.spacing, near)
             }
+            // (on one level, with its own lapse and shift at the start: not what was measured)
+            InitialDataSpec::Xcts(x) if x.star.is_some() => Self::Star(Star { usual: false, disturbed: false, near: near(1.0) }),
             _ => Self::Other,
         }
     }
@@ -306,10 +304,12 @@ fn usual_numerics(rf: &RunFile) -> bool {
     driver && same == usual && p.damping.kappa1 > 0.0 && rf.sections.is_empty() && rf.grid.adaptive.is_none() && !rf.grid.periodic && evolved(rf)
 }
 
-fn fall_off(rf: &RunFile, body: &Body) -> Finding {
+fn fall_off(_: &RunFile, body: &Body) -> Finding {
     match body {
         // (with a spin or a second hole no clear gain: verification/outer-distance/PLAN.md, verification/outer-edge/README.md)
         Body::Pair => Nothing,
+        // (it missed a criterion for a star at rest and is "not shown to be an improvement for stars": verification/outer-edge/README.md)
+        Body::Star(_) => Nothing,
         Body::Hole(h) if h.spins => Nothing,
         Body::Hole(Hole { usual: true, near: n, .. }) if n.edge_is_felt => {
             // edge 48, cells of 0.047, errors from t = 300 to 400
@@ -321,12 +321,6 @@ fn fall_off(rf: &RunFile, body: &Body) -> Finding {
             } else {
                 Open
             }
-        }
-        // edge 8.6 to 68.6, cells of 0.29 to 0.71, to 2.2 times the edge; on refined boxes, without a magnetic field
-        Body::Star(Star { usual: true, near: n, .. })
-            if n.edge_is_felt && fluid_on_boxes(rf) && rf.evolution.mhd.is_none() && within(n.edge, 8.57, 68.56) && within(n.spacing, 0.143, 1.43) && n.t_end <= 4.4 * n.edge =>
-        {
-            Better(&EDGE_STAR)
         }
         _ => Open,
     }

@@ -470,7 +470,7 @@ mod tests {
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
-        assert!(c.suggestions.is_empty() && c.not_measured.iter().any(|o| o == "[boundary] fall_off"), "{:?}", c.not_measured);
+        assert!(c.suggestions.is_empty() && c.not_measured.iter().any(|o| o == "[evolution] dissipation_weight"), "{:?}", c.not_measured);
         let c = check_info(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "star", Path::new(""), false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
         assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);
