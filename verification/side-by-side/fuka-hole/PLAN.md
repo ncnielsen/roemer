@@ -486,3 +486,30 @@ R7 against E2, the fine pair, is read the same way, and R8 and R9 get their word
 **Not corrected above but wrong there:** sections 3, 11 and 20 say that the Toolkit evolves W. In B2 and E2 it evolves φ, the logarithm.
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
 **Prediction:** at most 2: 35 %; between: 40 %; at least 4.5: 25 %.
+
+### Result, 1 January 2027, 08:44: the reading does not matter
+Every level counts the same number of points in both programs on the coarse grid (2160; 3248 on the finest). On the fine grid only the half z ≥ 0 of the Toolkit's planes is stored, 2900 points for our 5520.
+
+| Run | Q, old reading | Q, the same points | |
+|---|---|---|---|
+| R4 | 6.03 | **5.97** | at least 4.5: the reading does not matter |
+| R7 (fine) against E2 | | 5.58 | the same on the fine grid |
+| R8, outer edge | 6.03 | 5.97 | does not |
+| R9, joins | 5.25 | 5.20 | does not |
+
+Full tables: `results/same_*.txt`. The excess between r = 6 and 24 is 2 from t = 50 to 250 and grows to 6 by t = 400 on both grids: the Toolkit's H falls with time, ours does not.
+
+## 22. Two more settings of Roemer, and one of the Toolkit. Rules written 1 January 2027, 08:46, before these runs
+From FORMULAS.md's list, each with one change, read with `place_same.py`:
+
+| Run | Change | Difference it tests | Cost |
+|---|---|---|---|
+| **R11** | R4 with `impose_algebraic_constraints = true` | the Toolkit removes the trace of Ã at every stage, we do not | 44 minutes |
+| **R12** | R4 with `courant = 0.125` | all errors in time, those of filling the joins at each stage among them | about 90 minutes |
+| **T4** | B2 with `Carpet::use_buffer_zones = no` and `MoL::disable_prolongation = no`, mirror symmetry about z = 0, to t = 150 | the Toolkit fills its joins as we do: three points, at every stage | about 5 hours on 16 threads |
+
+**R11, R12:** Q at t = 350–400 with the words of section 20: at most 2 carries it, at least 4.5 does not, between takes part.
+**T4:** the geometric mean over r = 6–12 and 12–24 of T4's H over B2's at t = 100–150, where ours over B2's is 1.92: at least 1.6, this way of filling the joins **carries it**; at most 1.2, it **does not**; between, it **takes part**. If T4 breaks off it says nothing.
+**What follows:** R11 or R12 "carries it": the same change on the fine grid, with BSSN and with Z4c, as in section 20. T4 "carries it" or "takes part": buffer points for Roemer are planned, written by somebody who has read neither FORMULAS.md nor the Toolkit; they change no present run unless asked for. None of the three: χ against φ is left (the Toolkit with W, FORMULAS.md's test 5), and how the parent's points are overwritten.
+**A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
+**Prediction:** R11 carries or takes part 20 %; R12 25 %; T4 45 %.
