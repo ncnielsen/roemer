@@ -251,8 +251,8 @@ class Check:
     suggestions:
         Options that the file does not set, each with a value that was measured to be better for this kind of run, what it
         improved and what it costs. Nothing in the run changes unless you write the line into the file.
-    not_measured:
-        The numerical options that this run could use and that were not measured in a problem like it.
+    without_advice:
+        The numerical options that this run can use, its file does not set and for which there is no suggestion.
     notes:
         Which defaults and repaired faults are newer than the file's ``defaults``, and which of its files are not here.
     layout_checked, data_checked:
@@ -271,7 +271,7 @@ class Check:
     sections: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     suggestions: List[str] = field(default_factory=list)
-    not_measured: List[str] = field(default_factory=list)
+    without_advice: List[str] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     layout_checked: bool = False
     data_checked: bool = False

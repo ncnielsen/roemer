@@ -30,6 +30,7 @@ const STAR_NEW: &str = "verification/outer-edge/results/star_fourth_order.txt";
 const STAR_OLD: &str = "verification/outer-edge/results/star.txt";
 const BALANCE: &str = "verification/star-balance/fourth-order-metric/0.16/RESULTS.md";
 const BALANCE_18: &str = "verification/star-balance/fourth-order-metric/PLAN_0.18.md";
+const MAGNETISED: &str = "verification/star-balance/fourth-order-metric/runs_0.18/magnetised_mean.toml";
 const WEIGHT: &str = "verification/dissipation-weight/README.md";
 
 const QUOTES: &[(&str, &[Quote])] = &[
@@ -60,6 +61,7 @@ const QUOTES: &[(&str, &[Quote])] = &[
     (
         "COUPLING_MC",
         &[
+            ("21", "verification/star-balance/fourth-order-metric/0.16/PLAN.md", "Courant number 0.25", "outer edge at about ", 1.0),
             ("+0.50", BALANCE, "| MC | −2.0·10⁻² |", "| −2.0·10⁻² | ", 100.0),
             ("-2.0", BALANCE, "| MC | −2.0·10⁻² |", "| MC | ", 100.0),
             ("0.375", BALANCE, "## The finer run, spacing 0.375", "spacing ", 1.0),
@@ -76,6 +78,8 @@ const QUOTES: &[(&str, &[Quote])] = &[
     (
         "COUPLING_WENOZ",
         &[
+            ("21", EDGE, "| S1, the false rate", "12.9 (edge at ", 1.0),
+            ("22", EDGE, "| S1, the false rate", "15.5 (edge at ", 1.0),
             ("-1.8", STAR_NEW, "S2, 0.75: mean change", "rate ", 1.0),
             ("-10.6", STAR_OLD, "S2, 0.75: mean change", "rate ", 1.0),
             ("-0.66", STAR_NEW, "S2, 0.5: mean change", "rate ", 1.0),
@@ -97,6 +101,8 @@ const QUOTES: &[(&str, &[Quote])] = &[
     (
         "COUPLING_FIELD",
         &[
+            ("24", MAGNETISED, "points", "points = ", 0.5),
+            ("3e-5", MAGNETISED, "b_max", "b_max = ", 1.0),
             ("0.5", BALANCE_18, "**On the RTX 4090, 29 December.**", "P4 at ", 1.0),
             ("0.62", BALANCE_18, "**On the RTX 4090, 29 December.**", "density falls by ", 1.0),
             ("5.4", BALANCE_18, "**On the RTX 4090, 29 December.**", "in place of ", 1.0),
@@ -169,6 +175,8 @@ fn every_number_stands_in_its_source() {
             let found = factor * number(&lines[0][at + before.len()..]);
             // (1.036 times as large is 3.6 % larger)
             let found = if said == "3.6" { 100.0 * (found - 1.0) } else { found };
+            // (49 points with a spacing of 1 reach to 24)
+            let found = if line == "points" { found - factor } else { found };
             let v: f64 = said.parse().unwrap();
             assert!((v - found).abs() <= half_a_digit(said) * (1.0 + 1e-6), "{name}: {said}, but {file} has {found}");
         }
@@ -197,8 +205,8 @@ fn run_files(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// A2 and A3 over every run file of the repository: with the suggested line the file is read and the suggestion is gone; an option that is named as not
-/// measured can be used; and what is said of each file is the stored text, one line each. After a change of the rules write it anew with ADVICE_WRITE=1 and read the
+/// A2 and A3 over every run file of the repository: with the suggested line the file is read and the suggestion is gone; an option that is named
+/// without advice can be used; and what is said of each file is the stored text, one line each. After a change of the rules write it anew with ADVICE_WRITE=1 and read the
 /// difference.
 #[test]
 fn the_repositorys_run_files() {
@@ -227,15 +235,12 @@ fn the_repositorys_run_files() {
             assert!(after.suggestions().iter().all(|n| (n.table, n.key) != (s.table, s.key)), "{name}: {}", s.setting());
         }
         for (r, f) in findings(&rf) {
-            if matches!(f, Open) {
+            if f.is_none() {
                 read(&with(&table, r.table, r.key, r.trial)).unwrap_or_else(|e| panic!("{name}: [{}] {} = {}: {e}", r.table, r.key, r.trial));
             }
         }
-        // (the edge was measured for one star at rest, without a gain that counts)
-        let one_star = matches!(Body::of(&rf), Body::Star(_));
-        assert!(!(one_star && open(&rf, "fall_off")), "{name}");
         let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| a.1 == s).unwrap().0)).collect();
-        all += &format!("{name}: {}; not measured: {}\n", if said.is_empty() { "no suggestion".into() } else { said.join(", ") }, rf.options_not_measured().join(", "));
+        all += &format!("{name}: {}; no advice on: {}\n", if said.is_empty() { "no suggestion".into() } else { said.join(", ") }, rf.options_without_advice().join(", "));
     }
     let stored = root.join("solver/src/run/advice/repository.txt");
     if std::env::var_os("ADVICE_WRITE").is_some() {
@@ -268,7 +273,7 @@ fn names(rf: &RunFile) -> Vec<&'static str> {
 }
 
 fn open(rf: &RunFile, key: &str) -> bool {
-    rf.options_not_measured().iter().any(|o| o.ends_with(&format!(" {key}")))
+    rf.options_without_advice().iter().any(|o| o.ends_with(&format!(" {key}")))
 }
 
 #[test]
@@ -281,14 +286,14 @@ fn the_edge_of_a_hole_at_rest() {
     for rf in [hole(1.0, 0.0, 1.0, 25, 4, 60.0, ""), hole(1.0, 0.0, 1.5, 25, 4, 30.0, ""), hole(1.0, 0.0, 1.0, 25, 4, 6.0, "")] {
         assert!(names(&rf).is_empty() && open(&rf, "fall_off"));
     }
-    // edge at 25.6, 51.2 and 102.4, and at 48 in a short run: measured, with almost no gain
+    // edge at 25.6, 51.2 and 102.4, and at 48 in a short run: the horizon's mass gained almost nothing
     for (spacing, levels, t_end) in [(0.8, 4, 54.4), (1.6, 5, 112.0), (3.2, 6, 224.0), (1.5, 6, 100.0)] {
         let rf = hole(1.0, 0.0, spacing, 65, levels, t_end, "");
-        assert!(names(&rf).is_empty() && !open(&rf, "fall_off"), "{spacing}");
+        assert!(names(&rf).is_empty() && open(&rf, "fall_off"), "{spacing}");
     }
-    // a spin: looked at, without a clear gain
+    // a spin: without a clear gain
     let spins = hole(1.0, 0.5, 1.5, 65, 6, 400.0, "");
-    assert!(names(&spins).is_empty() && !open(&spins, "fall_off"));
+    assert!(names(&spins).is_empty() && open(&spins, "fall_off"));
 }
 
 /// A value that the file gives is not argued with, also where it is the default.
@@ -324,11 +329,14 @@ fn a_hole_with_few_cells() {
     // 8 cells with 0.1, 10 cells with 0.5
     assert_eq!(names(&hole(1.0, 0.55, 2.0, 49, 5, 100.0, "")), ["WEAK_INSIDE"]);
     assert_eq!(names(&hole(1.0, 0.55, 1.6, 49, 5, 100.0, "dissipation = 0.5")), ["WEAK_INSIDE"]);
-    // 10 cells with 0.1, 16 cells, 4 cells, without a spin
-    assert!(names(&hole(1.0, 0.55, 1.6, 49, 5, 100.0, "")).is_empty());
-    let fine = hole(1.0, 0.55, 2.0, 49, 6, 40.0, "");
-    assert!(names(&fine).is_empty() && !open(&fine, "dissipation_weight"));
-    for rf in [hole(1.0, 0.55, 2.0, 49, 4, 100.0, ""), hole(1.0, 0.0, 2.0, 49, 5, 100.0, "")] {
+    // 10 cells with 0.1, 16 cells with 0.1 and with 0.5, 4 cells, without a spin
+    for rf in [
+        hole(1.0, 0.55, 1.6, 49, 5, 100.0, ""),
+        hole(1.0, 0.55, 2.0, 49, 6, 40.0, ""),
+        hole(1.0, 0.55, 2.0, 49, 6, 40.0, "dissipation = 0.5"),
+        hole(1.0, 0.55, 2.0, 49, 4, 100.0, ""),
+        hole(1.0, 0.0, 2.0, 49, 5, 100.0, ""),
+    ] {
         assert!(names(&rf).is_empty() && open(&rf, "dissipation_weight"));
     }
 }
@@ -346,11 +354,16 @@ fn a_star_at_rest() {
     assert_eq!(names(&star(2, 1.5, 29, 1.28e-3, 50.0, "reconstruction = \"wenoz\"", "")), ["COUPLING_WENOZ"]);
     let field = "[fluid.magnetic]\nb_max = 3e-5\n";
     assert_eq!(names(&star(2, 1.0, 49, 1.28e-3, 100.0, "reconstruction = \"wenoz\"", field)), ["COUPLING_FIELD"]);
+    // a stronger field, one given by another key, and an edge nearer than in the runs
+    for field in ["[fluid.magnetic]\nb_max = 1e-4\n", "[fluid.magnetic]\na_b = 1.0\n"] {
+        assert!(names(&star(2, 1.0, 49, 1.28e-3, 100.0, "reconstruction = \"wenoz\"", field)).is_empty());
+    }
+    assert!(names(&star(2, 1.5, 25, 1.28e-3, 50.0, "reconstruction = \"wenoz\"", "")).is_empty());
     // a finer grid than the measured ones, a longer run, MC with a magnetic field, another reconstruction
     assert_eq!(names(&star(2, 0.5, 97, 1.28e-3, 50.0, "", sommerfeld)), Vec::<&str>::new());
     assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 104.0, "", sommerfeld)), Vec::<&str>::new());
     let mc = star(2, 1.0, 49, 1.28e-3, 100.0, "", field);
-    assert!(names(&mc).is_empty() && open(&mc, "coupling") && !open(&mc, "fall_off"));
+    assert!(names(&mc).is_empty() && open(&mc, "coupling"));
     assert_eq!(names(&star(2, 2.0, 25, 1.28e-3, 52.0, "reconstruction = \"ppm\"", "")), Vec::<&str>::new());
     // a star near the heaviest, and the key set
     assert!(names(&star(2, 2.0, 25, 3.0e-3, 52.0, "", sommerfeld)).is_empty());
@@ -365,10 +378,10 @@ fn a_star_at_rest() {
 fn the_lines() {
     let said = lines(&hole(1.0, 0.0, 1.0, 25, 4, 26.0, ""));
     assert_eq!(said[1], "  [boundary] fall_off = 3.0");
-    assert!(said[2].ends_with("Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md and https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/PLAN.md"), "{}", said[2]);
-    assert!(said[3].starts_with("  not measured for a run like this one: [evolution] dissipation_weight, "), "{}", said[3]);
+    assert!(said[2].ends_with(" and https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/results/rule_long-hole.json"), "{}", said[2]);
+    assert!(said[3].starts_with("  roemer check has no advice on [evolution] dissipation_weight, "), "{}", said[3]);
     assert_eq!(said.len(), 4);
-    assert!(lines(&hole(1.0, 0.0, 1.0, 25, 4, 6.0, ""))[0].starts_with("no suggestions"));
+    assert!(lines(&hole(1.0, 0.0, 1.0, 25, 4, 6.0, ""))[0].starts_with("no suggestions for this run"));
     for (_, s) in ALL {
         assert!(!s.said().contains("t = ") && !s.said().contains('\n') && !s.reason.contains("  "), "{s}");
         // (short: the gain, its price, and the limit of the measurement)

@@ -3,8 +3,8 @@
 //!
 //! A value is suggested only if a measurement compares it with the default, if the run is of the kind that was measured (the same system and kind of
 //! object, with a spacing, a distance of the edge and a time within the measured range or at most twice beyond it), and if the file does not set the key
-//! itself. What the value did worse is said beside it. An option that the run could use and that nobody has measured in a problem like it is only named
-//! ([`RunFile::options_not_measured`]). What a warning says already ([`super::known_limits`], [`super::coarse_holes`]) is not said again.
+//! itself. What the value did worse is said beside it. The other options of the table that the run can use and its file does not set are only named
+//! ([`RunFile::options_without_advice`]), which says nothing of what was measured. What a warning says already ([`super::known_limits`], [`super::coarse_holes`]) is not said again.
 //!
 //! Every number in a text stands in the file that it names; the tests compare them. What became of each candidate:
 //! `context_ai_assisted_development/08_documentation/plan_advice_0.20.md`.
@@ -87,14 +87,14 @@ const EDGE_LONG: Suggestion = Suggestion {
     reason: "It lets the rate of change that the outer edge takes from the interior fall off faster, and the edge disturbs a hole at rest less: with the edge at 48 masses the lapse at the \
              horizon, which should be 0.376, was off by 5.40e-5 with it and by 1.15e-2 with the default, on average over the times from 300 to 400 masses. At 26 and 51 masses, in shorter runs, \
              the horizon's mass gained almost nothing. The run with the edge at 48 began from a stationary trumpet and not from a puncture.",
-    sources: &["verification/outer-edge/README.md", "verification/outer-distance/PLAN.md"],
+    sources: &["verification/outer-edge/README.md", "verification/outer-distance/PLAN.md", "verification/outer-distance/results/rule_long-hole.json"],
 };
 
 const EDGE_NEAR: Suggestion = Suggestion {
     reason: "It lets the rate of change that the outer edge takes from the interior fall off faster, and the edge disturbs a hole at rest less: with the edge at 12 masses the irreducible mass \
-             changed by up to 0.0433 % with it and by up to 0.551 % with the default. It was measured on one grid only, with 8 cells per mass, up to a time of 2.2 times the distance of the edge. \
+             changed by up to 0.0433 % with it and by up to 0.551 % with the default. It was measured with one spacing only, 8 cells per mass, up to a time of 2.2 times the distance of the edge. \
              With the edge at 26 masses and farther the horizon's mass gained almost nothing.",
-    sources: &["verification/outer-distance/README.md", "verification/outer-distance/PLAN.md"],
+    sources: &["verification/outer-distance/README.md", "verification/outer-distance/PLAN.md", "verification/outer-distance/results/rule_long-hole.json"],
     ..EDGE_LONG
 };
 
@@ -102,26 +102,27 @@ const COUPLING_MC: Suggestion = Suggestion {
     table: "fluid",
     key: "coupling",
     value: "\"fourth_order\"",
-    reason: "It carries the metric to the fluid and the fluid's energy and momentum back to fourth order, and a star at rest keeps its central density better: with \"mc\" and the edge \
-             \"sommerfeld\" it was off by -0.99 % with it and by -9.4 % with the default coupling at a finest spacing of 0.75, and by +0.50 and -2.0 % at 0.375, on average over the second half \
-             of a run to t_end = 50. The violation of the momentum constraint was up to 43 % larger with it. A step took 1.11 times as long on a processor and, with \"wenoz\", 1.38 times on a \
-             graphics card, where our own limit was 1.25.",
+    reason: "It carries the metric to the fluid and the fluid's energy and momentum back to fourth order, and a star at rest keeps its central density better: with \"mc\" and the outer edge \
+             \"sommerfeld\" at 21 it was off by -0.99 % with it and by -9.4 % with the default coupling at a finest spacing of 0.75, and by +0.50 and -2.0 % at 0.375, on average over the second \
+             half of a run to t_end = 50. The violation of the momentum constraint was up to 43 % larger with it. A step took 1.11 times as long on a processor and, with \"wenoz\", 1.38 times on \
+             a graphics card, more than the 1.25 times we had allowed.",
     sources: &["verification/star-balance/fourth-order-metric/0.16/RESULTS.md", "verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
 };
 
 const COUPLING_WENOZ: Suggestion = Suggestion {
     reason: "It carries the metric to the fluid and the fluid's energy and momentum back to fourth order, and a star at rest keeps its central density better: with \"wenoz\" and the default \
-             outer edge it was off by -1.8 % with it and by -10.6 % with the default coupling at a finest spacing of 0.75, and by -0.66 and -4.9 % at 0.5, on average over the times from 25 to \
-             48. With the edge \"sommerfeld\" its error did not fall on finer grids: +0.40, +0.63 and +0.83 % at 0.75, 0.5 and 0.375. The violation of the Hamiltonian constraint at the end was \
-             larger with it, 5.95e-4 against 4.51e-4 at 0.75, and a step took 1.38 times as long on a graphics card, where our own limit was 1.25.",
-    sources: &["verification/outer-edge/README.md", "verification/star-balance/fourth-order-metric/0.16/RESULTS.md", "verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
+             outer edge at 21 to 22 it was off by -1.8 % with it and by -10.6 % with the default coupling at a finest spacing of 0.75, and by -0.66 and -4.9 % at 0.5, on average over the times \
+             from 25 to 48. With the edge \"sommerfeld\" its error did not fall on finer grids: +0.40, +0.63 and +0.83 % at 0.75, 0.5 and 0.375. The violation of the Hamiltonian constraint at \
+             the end was larger with it, 5.95e-4 against 4.51e-4 at 0.75, and a step took 1.38 times as long on a graphics card, more than the 1.25 times we had allowed.",
+    sources: &["verification/outer-edge/results/star_fourth_order.txt", "verification/outer-edge/results/star.txt", "verification/star-balance/fourth-order-metric/0.16/RESULTS.md", "verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
     ..COUPLING_MC
 };
 
 const COUPLING_FIELD: Suggestion = Suggestion {
-    reason: "It carries the metric to the fluid and the fluid's energy and momentum back to fourth order, and a magnetised star at rest keeps its central density better: with \"wenoz\" and the \
-             default outer edge it fell by 0.62 % with it and by 5.4 % with the default coupling up to t_end = 100, at a finest spacing of 0.5. The violation of the Hamiltonian constraint at the \
-             end was larger with it, 1.67e-4 against 0.96e-4. A step of a star without a field took 1.38 times as long on a graphics card, where our own limit was 1.25.",
+    reason: "It carries the metric to the fluid and the fluid's energy and momentum back to fourth order, and a star at rest with a field of at most 3e-5 keeps its central density better: with \
+             \"wenoz\" and the default outer edge at 24 it fell by 0.62 % with it and by 5.4 % with the default coupling up to t_end = 100, at a finest spacing of 0.5. The violation of the \
+             Hamiltonian constraint at the end was larger with it, 1.67e-4 against 0.96e-4. A step of a star without a field took 1.38 times as long on a graphics card, more than the 1.25 times \
+             we had allowed.",
     sources: &["verification/star-balance/fourth-order-metric/PLAN_0.18.md"],
     ..COUPLING_MC
 };
@@ -132,20 +133,9 @@ const WEAK_INSIDE: Suggestion = Suggestion {
     value: "\"sqrt_chi\"",
     reason: "It weakens the dissipation inside a hole, and a spinning hole at rest with few cells moves less by itself: with 8 cells of the finest spacing per mass by 0.004 with it and by 0.18 \
              without it within a time of 100, and with 10 cells and dissipation = 0.5 by 0.014 with it and by 0.22 without it. With 16 cells the violation of the Hamiltonian constraint near the \
-             hole was up to 3.6 % larger with it. It does not take the place of a finer grid, for a hole with 4 cells still started to move, and its effect on gravitational waves was not \
-             measured.",
+             hole was up to 3.6 % larger with it. Only one spin and one gauge were measured, the effect on gravitational waves was not, and a hole with 4 cells still started to move.",
     sources: &["verification/dissipation-weight/README.md"],
 };
-
-/// What a rule finds.
-enum Finding {
-    Better(&'static Suggestion),
-    /// The run could use the option, and nothing was measured in a problem like it.
-    Open,
-    /// The run cannot use the option, its file sets it, or it was measured in such a problem without a gain that could be named.
-    Nothing,
-}
-use Finding::{Better, Nothing, Open};
 
 /// One option: a value to try that is not the default, and what is known about it for a run that can use it.
 struct Rule {
@@ -154,46 +144,32 @@ struct Rule {
     /// (for trial runs; the tests put it into every run file that the option is named for)
     #[cfg_attr(not(test), allow(dead_code))]
     trial: &'static str,
+    /// The run can use the option.
     usable: fn(&RunFile) -> bool,
-    known: fn(&RunFile, &Body) -> Finding,
+    advice: fn(&RunFile, &Body) -> Option<&'static Suggestion>,
 }
 
 const RULES: &[Rule] = &[
-    Rule { table: "boundary", key: "fall_off", trial: "3.0", usable: has_the_default_edge, known: fall_off },
-    Rule { table: "fluid", key: "coupling", trial: "\"fourth_order\"", usable: fluid_on_boxes, known: coupling },
-    Rule { table: "evolution", key: "dissipation_weight", trial: "\"sqrt_chi\"", usable: |rf| evolved(rf) && rf.evolution.dissipation > 0.0, known: dissipation_weight },
-    // (a hole without spin: the constraints near it did not fall, benchmarks/shift_weighted_dissipation; the shift of a universe is zero)
-    Rule { table: "evolution", key: "dissipation_shift_weight", trial: "2.6666666666666665", usable: |rf| evolved(rf) && rf.cosmology.is_none(), known: |_, b| open_unless(matches!(b, Body::Hole(h) if !h.spins)) },
-    // (noise on flat space: verification/algebraic-constraints; two stars from data: verification/neutron-star-merger)
-    Rule { table: "evolution", key: "impose_algebraic_constraints", trial: "true", usable: evolved, known: |rf, _| open_unless(rf.initial_data == InitialDataSpec::Flat || rf.initial_data.imported().is_some()) },
-    // (no form was better for a pair of holes, a star or flat space: verification/published-ricci)
-    Rule {
-        table: "evolution",
-        key: "ricci_gamma",
-        trial: "\"from_metric\"",
-        usable: |rf| evolved(rf) && rf.gauge.params.formulation == Formulation::Z4c,
-        known: |rf, b| open_unless(matches!(b, Body::Star(_) | Body::Pair) || rf.initial_data == InitialDataSpec::Flat),
-    },
-    // (a hole, a star: verification/ten-checks; universes: verification/cosmology-step)
+    Rule { table: "boundary", key: "fall_off", trial: "3.0", usable: has_the_default_edge, advice: |_, b| fall_off(b) },
+    Rule { table: "fluid", key: "coupling", trial: "\"fourth_order\"", usable: fluid_on_boxes, advice: coupling },
+    Rule { table: "evolution", key: "dissipation_weight", trial: "\"sqrt_chi\"", usable: |rf| evolved(rf) && rf.evolution.dissipation > 0.0, advice: dissipation_weight },
+    // (the shift of a universe is zero)
+    Rule { table: "evolution", key: "dissipation_shift_weight", trial: "2.6666666666666665", usable: |rf| evolved(rf) && rf.cosmology.is_none(), advice: none },
+    Rule { table: "evolution", key: "impose_algebraic_constraints", trial: "true", usable: evolved, advice: none },
+    Rule { table: "evolution", key: "ricci_gamma", trial: "\"from_metric\"", usable: |rf| evolved(rf) && rf.gauge.params.formulation == Formulation::Z4c, advice: none },
     Rule {
         table: "evolution.damping",
         key: "divide_by_lapse",
         trial: "true",
         usable: |rf| evolved(rf) && rf.gauge.params.formulation.has_damping() && rf.gauge.params.damping.kappa1 > 0.0,
-        known: |rf, b| open_unless(matches!(b, Body::Hole(_) | Body::Star(_)) || rf.cosmology.is_some()),
+        advice: none,
     },
-    // (a hole without spin: 0.89 and 0.95 of the error, ruled out as its cause, verification/stationary-trumpet/SEARCH.md)
-    Rule {
-        table: "evolution",
-        key: "join_order",
-        trial: "6",
-        usable: |rf| evolved(rf) && rf.grid.levels > 1 && !rf.initial_data.is_star(),
-        known: |_, b| open_unless(matches!(b, Body::Hole(h) if !h.spins)),
-    },
+    Rule { table: "evolution", key: "join_order", trial: "6", usable: |rf| evolved(rf) && rf.grid.levels > 1 && !rf.initial_data.is_star(), advice: none },
 ];
 
-fn open_unless(measured: bool) -> Finding {
-    if measured { Nothing } else { Open }
+/// No value of the option was measured to be better in any kind of run file: the plan tells what was tried.
+fn none(_: &RunFile, _: &Body) -> Option<&'static Suggestion> {
+    None
 }
 
 fn evolved(rf: &RunFile) -> bool {
@@ -216,30 +192,14 @@ fn fluid_on_boxes(rf: &RunFile) -> bool {
 
 /// What the run is about, as far as the measurements tell runs apart.
 enum Body {
-    /// One puncture.
-    Hole(Hole),
-    Pair,
-    /// One star.
-    Star(Star),
+    /// One puncture at rest at the middle of the grid, in a run with the settings of the measurements.
+    Hole { spins: bool, near: Surroundings },
+    /// One polytrope with Γ = 2 like the measured ones, in equilibrium and at rest at the middle of the grid, with the settings of the measurements.
+    Star(Surroundings),
     Other,
 }
 
 /// Lengths and times are in units of the mass.
-struct Hole {
-    spins: bool,
-    /// At rest at the middle of the grid, in a run with the settings of the measurements.
-    usual: bool,
-    near: Surroundings,
-}
-
-struct Star {
-    /// A polytrope with Γ = 2 like the measured ones, in equilibrium and at rest at the middle of the grid, with the settings of the measurements.
-    usual: bool,
-    /// It moves, falls in, or its spacetime is fixed. The coupling was measured there too, with gains and losses.
-    disturbed: bool,
-    near: Surroundings,
-}
-
 struct Surroundings {
     /// Half the width of the coarsest box.
     edge: f64,
@@ -269,34 +229,23 @@ impl Body {
         let felt = (half - 2.0) * g.spacing / std::f64::consts::SQRT_2 < rf.evolution.t_end;
         let near = |m: f64| Surroundings { edge: half * g.spacing / m, spacing: finest / m, t_end: rf.evolution.t_end / m, edge_is_felt: felt };
         let off = |p: [f64; 3]| (0..3).map(|a| (p[a] - g.centre[a]).abs()).fold(0.0, f64::max);
-        let usual = usual_numerics(rf);
+        let star = |k: f64, gamma: f64, rho_c: f64, position: [f64; 3]| {
+            if gamma == 2.0 && off(position) <= g.spacing && within(k * rho_c, STAR / 2.0, STAR * 2.0) {
+                Self::Star(near(crate::hydro::fluid3d::Tov::solve(k, gamma, rho_c).mass))
+            } else {
+                Self::Other
+            }
+        };
+        if !usual_numerics(rf) {
+            return Self::Other;
+        }
         match &rf.initial_data {
-            InitialDataSpec::Punctures(p, _) if p.len() == 2 => Self::Pair,
-            // (a hole with momentum is another problem)
-            InitialDataSpec::Punctures(p, _) if p.len() == 1 && p[0].momentum == [0.0; 3] => {
-                let p = &p[0];
-                // (measured 0.02 to 0.06 of the mass off the middle)
-                Self::Hole(Hole { spins: p.spin != [0.0; 3], usual: usual && off(p.position) <= 0.125 * p.mass, near: near(p.mass) })
-            }
-            InitialDataSpec::Tov { k, gamma, rho_c, pressure_factor, velocity, eos, .. } => {
-                let disturbed = *pressure_factor != 1.0 || *velocity != 0.0 || rf.evolution.cowling;
-                Self::star(*k, *gamma, *rho_c, eos.is_none(), disturbed, usual && off([0.0; 3]) <= g.spacing, near)
-            }
-            InitialDataSpec::Stars { gamma, stars, eos, .. } if stars.len() == 1 => {
-                let s = &stars[0];
-                Self::star(s.k, *gamma, s.rho_c, eos.is_none(), s.velocity != [0.0; 3] || rf.evolution.cowling, usual && off(s.position) <= g.spacing, near)
-            }
-            // (on one level, with its own lapse and shift at the start: not what was measured)
-            InitialDataSpec::Xcts(x) if x.star.is_some() => Self::Star(Star { usual: false, disturbed: false, near: near(1.0) }),
+            // (a hole with momentum is another problem; measured 0.02 to 0.06 of the mass off the middle)
+            InitialDataSpec::Punctures(p, _) if p.len() == 1 && p[0].momentum == [0.0; 3] && off(p[0].position) <= 0.125 * p[0].mass => Self::Hole { spins: p[0].spin != [0.0; 3], near: near(p[0].mass) },
+            InitialDataSpec::Tov { k, gamma, rho_c, pressure_factor, velocity, eos: None, .. } if *pressure_factor == 1.0 && *velocity == 0.0 => star(*k, *gamma, *rho_c, [0.0; 3]),
+            InitialDataSpec::Stars { gamma, stars, eos: None, .. } if stars.len() == 1 && stars[0].velocity == [0.0; 3] => star(stars[0].k, *gamma, stars[0].rho_c, stars[0].position),
             _ => Self::Other,
         }
-    }
-
-    fn star(k: f64, gamma: f64, rho_c: f64, polytrope: bool, disturbed: bool, usual: bool, near: impl Fn(f64) -> Surroundings) -> Self {
-        let usual = usual && polytrope && gamma == 2.0 && !disturbed && within(k * rho_c, STAR / 2.0, STAR * 2.0);
-        // (the mass is needed for a star like the measured ones only)
-        let mass = if usual { crate::hydro::fluid3d::Tov::solve(k, gamma, rho_c).mass } else { 1.0 };
-        Self::Star(Star { usual, disturbed, near: near(mass) })
     }
 }
 
@@ -312,83 +261,52 @@ fn usual_numerics(rf: &RunFile) -> bool {
     driver && same == usual && p.damping.kappa1 > 0.0 && rf.sections.is_empty() && rf.grid.adaptive.is_none() && !rf.grid.periodic && evolved(rf)
 }
 
-fn fall_off(_: &RunFile, body: &Body) -> Finding {
-    match body {
-        // (with a spin or a second hole no clear gain: verification/outer-distance/PLAN.md, verification/outer-edge/README.md)
-        Body::Pair => Nothing,
-        // (it missed a criterion for a star at rest and is "not shown to be an improvement for stars": verification/outer-edge/README.md)
-        Body::Star(_) => Nothing,
-        Body::Hole(h) if h.spins => Nothing,
-        Body::Hole(Hole { usual: true, near: n, .. }) => {
-            // edge 48, cells of 0.047, errors from t = 300 to 400; edge 6 and 12, cells of 0.125, to 2.2 times the edge
-            if within(n.edge, 40.0, 60.0) && within(n.spacing, 0.0234, 0.094) && within(n.t_end, 300.0, 800.0) {
-                Better(&EDGE_LONG)
-            } else if n.edge_is_felt && within(n.edge, 3.0, 12.0) && within(n.spacing, 0.0625, 0.25) && n.t_end <= 4.4 * n.edge {
-                Better(&EDGE_NEAR)
-            // edge 25.6, 51.2 and 102.4, cells of 0.1, to 2.2 times the edge: almost no gain (verification/outer-distance/PLAN.md)
-            } else if within(n.edge, 25.6, 205.0) && within(n.spacing, 0.0234, 0.2) && n.t_end <= 4.4 * n.edge {
-                Nothing
-            } else {
-                Open
-            }
-        }
-        _ => Open,
+/// For a hole without spin. With a spin, for a pair and for a star at rest no gain was shown.
+fn fall_off(body: &Body) -> Option<&'static Suggestion> {
+    let Body::Hole { spins: false, near: n } = body else { return None };
+    // edge 48, cells of 0.047, errors from t = 300 to 400
+    if within(n.edge, 40.0, 60.0) && within(n.spacing, 0.0234, 0.094) && within(n.t_end, 300.0, 800.0) {
+        return Some(&EDGE_LONG);
     }
+    // edge 6 and 12, cells of 0.125, to 2.2 times the edge
+    (n.edge_is_felt && within(n.edge, 3.0, 12.0) && within(n.spacing, 0.0625, 0.25) && n.t_end <= 4.4 * n.edge).then_some(&EDGE_NEAR)
 }
 
-fn coupling(rf: &RunFile, body: &Body) -> Finding {
-    let Body::Star(s) = body else { return Open };
-    if s.disturbed {
-        return Nothing;
-    }
+fn coupling(rf: &RunFile, body: &Body) -> Option<&'static Suggestion> {
+    let Body::Star(n) = body else { return None };
     // (a star of mass 1.400)
-    let (h, t) = (s.near.spacing * 1.4, s.near.t_end * 1.4);
-    let field = rf.evolution.mhd.is_some();
-    // (the gain shrinks with the spacing, so nothing is said of finer grids than the measured ones)
-    if !s.usual || !within(h, if field { 0.5 } else { 0.375 }, 1.0) || t > if field { 200.0 } else { 100.0 } * (1.0 + ROUNDING) {
-        return Open;
-    }
-    // (the density was averaged over times from 25 on)
-    if t < 25.0 * (1.0 - ROUNDING) {
-        return Nothing;
-    }
-    match (rf.evolution.fluid_scheme.reconstruction, field) {
-        (Reconstruction::WenoZ, true) => Better(&COUPLING_FIELD),
-        (Reconstruction::WenoZ, false) => Better(&COUPLING_WENOZ),
+    let (h, t, edge) = (n.spacing * 1.4, n.t_end * 1.4, n.edge * 1.4);
+    let like = |finest: f64, longest: f64, nearest: f64| within(h, finest, 1.0) && within(t, 25.0, longest) && edge >= nearest * (1.0 - ROUNDING);
+    // (the gain shrinks with the spacing, so nothing is said of finer grids than the measured ones; the density was averaged over times from 25 on)
+    match (rf.evolution.fluid_scheme.reconstruction, &rf.evolution.mhd) {
+        (Reconstruction::WenoZ, Some(m)) => (like(0.5, 200.0, 24.0) && m.field.b_max.is_some_and(|b| b <= 3e-5)).then_some(&COUPLING_FIELD),
+        (Reconstruction::WenoZ, None) => like(0.375, 100.0, 21.0).then_some(&COUPLING_WENOZ),
         // (with the default edge it was not run)
-        (Reconstruction::Mc, false) if rf.evolution.radpower().is_none() => Better(&COUPLING_MC),
-        _ => Open,
+        (Reconstruction::Mc, None) => (like(0.375, 100.0, 21.0) && rf.evolution.radpower().is_none()).then_some(&COUPLING_MC),
+        _ => None,
     }
 }
 
-fn dissipation_weight(rf: &RunFile, body: &Body) -> Finding {
-    let Body::Hole(h) = body else { return Open };
-    if !(h.spins && h.usual) {
-        return Open;
-    }
-    let (cells, sigma) = (1.0 / h.near.spacing, rf.evolution.dissipation);
-    let strong = sigma > super::coarse_holes::DISSIPATION;
-    // 8 cells with 0.1, 6.4 and 10 cells with 0.5; with 4 cells it was no cure
-    let few = within(cells, 6.4, if strong { 20.0 } else { 9.9 });
-    if few && sigma >= 0.05 && within(h.near.t_end, 20.0, 200.0) {
-        return Better(&WEAK_INSIDE);
-    }
-    // (16 cells: neither better nor worse)
-    open_unless(!strong && within(cells, 8.0, 32.0))
+fn dissipation_weight(rf: &RunFile, body: &Body) -> Option<&'static Suggestion> {
+    let Body::Hole { spins: true, near: n } = body else { return None };
+    let (cells, sigma) = (1.0 / n.spacing, rf.evolution.dissipation);
+    // 8 cells with 0.1, 6.4 and 10 cells with 0.5
+    let most = if sigma > super::coarse_holes::DISSIPATION { 10.0 } else { 9.9 };
+    (within(cells, 6.4, most) && sigma >= 0.05 && within(n.t_end, 20.0, 200.0)).then_some(&WEAK_INSIDE)
 }
 
-/// Of every rule whose option the run can use and its file does not set, what it finds.
-fn findings(rf: &RunFile) -> Vec<(&'static Rule, Finding)> {
+/// Of every rule whose option the run can use and its file does not set, what it advises.
+fn findings(rf: &RunFile) -> Vec<(&'static Rule, Option<&'static Suggestion>)> {
     let body = Body::of(rf);
-    RULES.iter().filter(|r| (r.usable)(rf) && !rf.given.0.contains(&format!("{}.{}", r.table, r.key))).map(|r| (r, (r.known)(rf, &body))).collect()
+    RULES.iter().filter(|r| (r.usable)(rf) && !rf.given.0.contains(&format!("{}.{}", r.table, r.key))).map(|r| (r, (r.advice)(rf, &body))).collect()
 }
 
 pub(crate) fn suggestions(rf: &RunFile) -> Vec<Suggestion> {
-    findings(rf).into_iter().filter_map(|(_, f)| if let Better(s) = f { Some(*s) } else { None }).collect()
+    findings(rf).into_iter().filter_map(|(_, s)| s.copied()).collect()
 }
 
-pub(crate) fn not_measured(rf: &RunFile) -> Vec<String> {
-    findings(rf).into_iter().filter(|(_, f)| matches!(f, Open)).map(|(r, _)| format!("[{}] {}", r.table, r.key)).collect()
+pub(crate) fn without_advice(rf: &RunFile) -> Vec<String> {
+    findings(rf).into_iter().filter(|(_, s)| s.is_none()).map(|(r, _)| format!("[{}] {}", r.table, r.key)).collect()
 }
 
 /// The part "Suggestions" of `roemer check`.
@@ -397,7 +315,7 @@ pub fn lines(rf: &RunFile) -> Vec<String> {
     let found = rf.suggestions();
     let mut said = Vec::new();
     if found.is_empty() {
-        said.push("no suggestions: no measurement of ours shows a better value of an option for a run like this one".to_string());
+        said.push("no suggestions for this run".to_string());
     } else {
         said.push("suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):".to_string());
         for s in &found {
@@ -405,9 +323,9 @@ pub fn lines(rf: &RunFile) -> Vec<String> {
             said.push(format!("    {}", s.said()));
         }
     }
-    let open = rf.options_not_measured();
+    let open = rf.options_without_advice();
     if !open.is_empty() {
-        said.push(format!("  not measured for a run like this one: {} (what they do: https://numericalsolution.com/docs/numerical-options.html)", open.join(", ")));
+        said.push(format!("  roemer check has no advice on {} for this run; what these options do and what was measured: https://numericalsolution.com/docs/numerical-options.html", open.join(", ")));
     }
     said
 }

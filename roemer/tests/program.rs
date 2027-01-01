@@ -231,7 +231,7 @@ fn check_suggests_and_run_does_not() {
     let o = roemer(&d, &["check", "a/flat.toml", "a/gh.toml", "a/hole.toml"]);
     let out = text(&o.stdout);
     assert_eq!(o.status.code(), Some(0), "{out}{}", text(&o.stderr));
-    for line in ["flat: no suggestions: ", "flat:   not measured for a run like this one: [boundary] fall_off, ", "gh: no suggestions: ", "hole: suggestions, ", "hole:   [boundary] fall_off = 3.0\n"] {
+    for line in ["flat: no suggestions for this run\n", "flat:   roemer check has no advice on [boundary] fall_off, ", "gh: no suggestions: ", "hole: suggestions, ", "hole:   [boundary] fall_off = 3.0\n"] {
         assert!(out.contains(line), "{line}: {out}");
     }
     let o = roemer(&d, &["run", "a/flat.toml"]);

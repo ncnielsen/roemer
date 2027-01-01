@@ -426,9 +426,10 @@ impl RunFile {
         crate::run::advice::suggestions(self)
     }
 
-    /// The numerical options, as `[table] key`, that this run could use and the file does not set, for which nothing was measured in a problem like it.
-    pub fn options_not_measured(&self) -> Vec<String> {
-        crate::run::advice::not_measured(self)
+    /// The numerical options, as `[table] key`, that `roemer check` knows, this run can use and the file does not set, and for which there is no suggestion.
+    /// It says nothing of what was measured.
+    pub fn options_without_advice(&self) -> Vec<String> {
+        crate::run::advice::without_advice(self)
     }
 }
 

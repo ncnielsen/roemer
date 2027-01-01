@@ -28,11 +28,11 @@ A value is suggested only when your run is like the measured one: the same kind 
 | For | The suggestion | What was measured |
 |---|---|---|
 | one black hole without spin, at rest at the middle of the grid, with an edge 3 to 12 masses away in a short run, or 40 to 60 masses away in a run to 300 to 800 masses | [`[boundary] fall_off = 3.0`](#the-outer-edge-of-an-open-box) | [the hole's mass](https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md) and [the lapse at its horizon](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) |
-| one star at rest on refined boxes, a polytrope with Γ = 2, with a finest spacing of 0.375 to 1 for a mass of 1.4 and a run to at least 25; with `reconstruction = "wenoz"`, also magnetised, or with `"mc"` and the edge `"sommerfeld"` | [`[fluid] coupling = "fourth_order"`](neutron-star-collapse.md#coupling) | the central density [with the default edge](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) and [with `"sommerfeld"`](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/0.16/RESULTS.md), also [with a magnetic field](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md) |
-| one spinning black hole at rest with 6.4 to 10 cells per mass, or up to 20 with a dissipation above 0.1 | [`[evolution] dissipation_weight = "sqrt_chi"`](#less-dissipation-inside-a-black-hole) | [how far the hole moves by itself](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md) |
+| one star at rest on refined boxes, a polytrope with Γ = 2, with a finest spacing of 0.375 to 1 for a mass of 1.4, the outer edge at 21 or farther and a run to at least 25; with `reconstruction = "wenoz"`, also with a magnetic field of `b_max` up to 3e-5 and the edge at 24 or farther, or with `"mc"` and the edge `"sommerfeld"` | [`[fluid] coupling = "fourth_order"`](neutron-star-collapse.md#coupling) | the central density [with the default edge](https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md) and [with `"sommerfeld"`](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/0.16/RESULTS.md), also [with a magnetic field](https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md) |
+| one spinning black hole at rest with 6.4 to 10 cells per mass | [`[evolution] dissipation_weight = "sqrt_chi"`](#less-dissipation-inside-a-black-hole) | [how far the hole moves by itself](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md) |
 
-For every other run the command says that it has no suggestion. Its last line names the numerical options that the run could use and that we have not measured in a problem like it: about these we know nothing, neither good nor bad.
-An option that was measured in such a problem and brought no clear gain is not named. In Rust the same is given by `RunFile::suggestions()` and `RunFile::options_not_measured()`, and in Python by [`nr.check`](python.md).
+For every other run the command says that it has no suggestion. Its last line names the other numerical options that your run can use and its file does not set. That it has no advice on them says neither that they help nor that they do not:
+this page tells what each does and what was measured. In Rust the same is given by `RunFile::suggestions()` and `RunFile::options_without_advice()`, and in Python by [`nr.check`](python.md).
 
 ## Constraint damping and the time step
 
@@ -95,6 +95,7 @@ dissipation can set in motion ([Resolution of a black hole](black-holes.md#resol
 - In a cosmological run χ falls as 1/a², so the dissipation falls as 1/a everywhere, not only in a collapsing region. Where χ > 1 it is stronger than the plain one.
 - It works with all four formulations and every kind of run on the processor and the GPU (several cards and RAM expansion included; on cards tested in
   emulation only). `formulation = "gh"` and `system = "scalar_gauss_bonnet"` have no χ and refuse the key, and so does `cowling = true`.
+- **It does not take the place of a finer grid.** A spinning hole at rest with 8 cells per mass moved by 0.004 within t = 100 with it and by 0.18 without it, but [one with 4 cells still started to move](https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md).
 - **Not measured yet:** its effect on gravitational waves, on the noise at the edges of refinement boxes, and on a binary.
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
