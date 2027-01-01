@@ -42,7 +42,7 @@ r_max = 20.0
 """
 for name, n, h, kind, g, t_end, device in [
     ("held_41", 41, 1.6, "fixed", 1.0, 500.0, "cpu"), ("new_41", 41, 1.6, "constraint_preserving", 1.0, 500.0, "cpu"),
-    ("new_41_half", 41, 1.6, "constraint_preserving", 0.5, 500.0, "cpu"), ("new_41_double", 41, 1.6, "constraint_preserving", 2.0, 500.0, "cpu"),
+    ("new_41_half", 41, 1.6, "constraint_preserving", 0.5, 500.0, "cpu"), ("held_41_double", 41, 1.6, "fixed", 2.0, 500.0, "cpu"), ("new_41_double", 41, 1.6, "constraint_preserving", 2.0, 500.0, "cpu"),
     ("held_61", 61, 16 / 15, "fixed", 1.0, 1000.0, "gpu"), ("new_61", 61, 16 / 15, "constraint_preserving", 1.0, 1000.0, "gpu"),
 ]:
     with open(f"{HERE}/{name}.toml", "w") as f:

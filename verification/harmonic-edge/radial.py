@@ -12,7 +12,7 @@ NEUTRAL = 1e-5
 SYMMETRIC = lambda X: 0.5 * (X + np.swapaxes(X, 1, 2))
 
 
-def change(hole, u, du, ddu, more, given=None):
+def change(hole, u, du, ddu, more, given=None, derived=0.0):
     """Sections 3 and 4 of the specification: d_t Q with the edge, at every r given (used at the last one). Also K_a and the wave part."""
     r = hole.r
     q, dq, Q, dQ = u[:, :4], du[:, :4], u[:, 4:], du[:, 4:]
@@ -41,6 +41,7 @@ def change(hole, u, du, ddu, more, given=None):
     dG3 = 0.5 * (e('ncbae->ncabe', dd) + e('nceab->ncabe', dd) - dd)
     dC = hole.dH + e('ncbe,nabe->nca', dup, G3) + e('nbe,ncabe->nca', up, dG3)
     K = e('nc,nca->na', d, dC) + C * (1 / r + more)[:, None]
+    K = K + (0.5 * derived * hole.g0)[:, None] * (C - tl * e('nc,nc->n', d, C)[:, None])    # (the amended condition, section 10)
     G = -(e('nc,ne,nceab->nab', d, d, dd) + (4 / r)[:, None, None] * e('nc,ncab->nab', d, d4) + (2 / r**2)[:, None, None] * psi)
     if given is not None:
         G = G - given
@@ -59,7 +60,7 @@ def change(hole, u, du, ddu, more, given=None):
 class Edge(Case):
     """The second-order system with the edge at the last point; no other condition."""
 
-    def __init__(s, grid, damping, more=lambda g0: 0.0):
+    def __init__(s, grid, damping, more=lambda g0: 0.0 * g0, derived=0.0):
         r, n = grid.r, len(grid.r)
         a, b, rho = DAMPING[damping]
         s.grid, s.r, s.edge, s.second, s.m, s.n = grid, r, "new", True, 8, n
@@ -70,9 +71,9 @@ class Edge(Case):
         last = Hole(r[-1:], 1.0, a, b, rho)
         x = last.second()
         extra = more(last.g0)
-        s.exact = change(last, *x, extra)
+        s.exact = change(last, *x, extra, derived=derived)
         given = s.exact[2]
-        new = linearise(lambda *y: change(last, *y, extra, given)[0], *x)
+        new = linearise(lambda *y: change(last, *y, extra, given, derived)[0], *x)
         for A, N in zip((J, K, P), new):
             A[o, 4:] = N[0]
         P = np.concatenate([P, 0 * P], 2)

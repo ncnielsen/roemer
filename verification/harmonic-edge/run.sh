@@ -24,7 +24,7 @@ case $1 in
         for t in noise_at_the_harmonic_edge a_wave_leaves_the_harmonic_edge a_violation_meets_the_harmonic_edge; do
             cargo test --release -p roemer-core --test harmonic_edge "$t" -- --ignored --nocapture 2>&1 | tee "$out/$t.txt"
         done ;;
-    hole) runs held_41 new_41 new_41_half new_41_double ;;
+    hole) runs held_41_double new_41_double held_41 new_41 new_41_half ;;
     card)
         cargo test --release -p roemer-gpu ${FEATURES:-} --lib gh::tests 2>&1 | tee "$out/bits.txt"
         runs held_61 new_61 ;;

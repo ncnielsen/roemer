@@ -2,7 +2,7 @@
 
 Written 1 January 2027, before any code of the edge and any run. A criterion is not changed afterwards; a miss stays on record. Formulas: [the specification](../../context_ai_assisted_development/08_documentation/spec_harmonic_edge_0.20.md).
 
-**Amended on 1 January 2027, 14:45, after check R had been missed: see the last section. Nothing above it was changed except this line.**
+**Amended on 1 January 2027, 14:35, after check R had been missed: see the last section. Nothing above it was changed except this line.**
 
 **Known before:** the results of `verification/radial-model` (branch `verify/radial-model-0.20`), on which the choice of this edge rests, and the growing error of check 5 of `../new-checks-0.16c`. "Held" is today's edge (`"fixed"`), "plain" is `"sommerfeld"`, "new" is the edge of the specification.
 
@@ -91,3 +91,6 @@ A miss of S1, S2 or S3: no code.
 - **H4** The lasting offset is measured and does not grow: the mean error of the metric from 2.5 to 20M over the last 100M is at most 1.1 times that over the 100M which end 100M earlier (300 to 400M, and 800 to 900M on 61 points), with the new edge, γ₀ = 1/M. The same for the held edge is reported.
 
 **Added to O:** a run file with this edge, a hole and γ₀ below 0.5/M is refused.
+
+**Added to H before any 3D run with the new edge** (1 January 2027, 14:55). Known by then, from runs of Roemer that were not made here: with the held edge the error stops growing at γ₀ = 0.5/M and grows 2.8 times faster at 2/M than at 1/M, about tenfold in 400M.
+- **H5** γ₀ = 2/M, 41 points, `held_41_double` and `new_41_double`, measured as H1. It speaks only if the held edge grows at least 3 times from 100–200M to the last 100M. Then the new edge: at most 1.1 times.

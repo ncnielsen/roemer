@@ -1,0 +1,38 @@
+# Check H of ../PLAN.md. Written by make_runs.py.
+format = 4
+defaults = "0.18"
+system = "vacuum"
+[grid]
+spacing = 1.6
+points = 41
+levels = 4
+[boundary]
+kind = "fixed"
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+[evolution]
+formulation = "gh"
+t_end = 500.0
+courant = 0.25
+dissipation = 0.1
+[evolution.damping]
+gamma0 = 2.0
+[[excision]]
+body = 1
+radius = 1.5
+scheme = "copy"
+[device]
+kind = "cpu"
+[[observe]]
+kind = "constraints"
+every = 4.0
+[[observe]]
+kind = "horizon"
+every = 20.0
+[[observe]]
+kind = "metric_error"
+every = 4.0
+r_min = 2.5
+r_max = 20.0
