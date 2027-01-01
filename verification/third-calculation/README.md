@@ -54,13 +54,13 @@ The exact solutions are a Kerr-Schild hole with spin 0.7 that moves at 0.3 of th
 | 9 | Parent and child: the child converges to one large box with the child's spacing everywhere | largest difference over all fields: order ≥ 2.7 with twelve edge points, ≥ 1.5 with edges filled after every stage. **Not met, see below** |
 | 10 | A state written to a file and read again gives the same numbers, and the files have the agreed form | equal in every bit |
 | 11 | The filling of the edges by itself: polynomials of the highest exact degree in space and time, and the filled values against one large box | ≤ 10⁻¹²; order ≥ 2.7 between two steps of the parent, ≥ 3.7 at its end |
-| 13 | Parent and child, with every filled value replaced by that of one large box at the same stage: the child equals the large box | ≤ 10⁻¹⁵ |
+| 12 | Parent and child, with every filled value replaced by that of one large box at the same stage: the child equals the large box | ≤ 10⁻¹⁵ |
 
 ### What was changed after the first run
 
-**Test 9 did not meet its criterion, and tests 11 and 13 take its place.** The measured orders lie between 1 and 2.2, where 2.7 had been asked for twelve edge points and 1.5 for edges filled after every stage. The criterion was a mistake in reasoning. Between two steps of the parent the filled values are wrong at third order, because the interpolation in time is quadratic, and the error jumps where the filled points begin. Second differences divide the jump by the square of the spacing. One step then leaves an error of second order in the last points of the child next to its edge, and the steps add up, so that an order between 1 and 2 is what the method gives there. Well inside the child the difference is at the level of rounding, because the edge is not felt there in so few steps.
+**Test 9 did not meet its criterion, and tests 11 and 12 take its place.** The measured orders are 1.4 with twelve edge points, where 2.7 had been asked, and 1.0 with edges filled after every stage, where 1.5 had been asked. They are the same with 4 and 6 points of interpolation and with both variables. The criterion was a mistake in reasoning. Between two steps of the parent the filled values are wrong at third order, because the interpolation in time is quadratic, and the error jumps where the filled points begin. Second differences divide the jump by the square of the spacing. One step then leaves an error of second order in the last points of the child next to its edge, and the steps add up, so that an order between 1 and 2 is what the method gives there. Filling after every stage adds the second-order difference between a stage and the solution at its time. Well inside the child the difference is at the level of rounding, because the edge is not felt there in so few steps.
 
-Two sharper tests show that the program does what it should. Test 11 asks whether the filled values have the order they should have. Test 13 asks whether the filled values are the only difference between nested boxes and one large box. Their criteria were written before they were run away from the hole, where they count. The first boxes of tests 9 and 11 lay about a point 2.8 from the middle of the hole, and the edge points of the coarse child reached to less than one mass from it, where nothing converges at this spacing. They now lie about a point 5.6 from the hole. Test 12 repeats test 9 with three refinements and has no criterion.
+Two sharper tests show that the program does what it should. Test 11 asks whether the filled values have the order they should have. Test 12 asks whether the filled values are the only difference between nested boxes and one large box. Their criteria were written before they were run away from the hole, where they count. The first boxes of tests 9 and 11 lay about a point 2.8 from the middle of the hole, and the edge points of the coarse child reached to less than one mass from it, where nothing converges at this spacing. They now lie about a point 5.6 from the hole.
 
 **Test 3 has two halvings more for the hole's advection and dissipation.** With the first three spacings three entries missed the criterion (order 3.14 for the advection of γ̃_yy, 3.62 for that of βʸ, 5.44 for the dissipation of Ã_xy), because the first two terms of the error nearly cancel there. At the two finest spacings the orders are 3.83 or better and 5.0. The other terms keep three spacings, since rounding in second differences hides their error on finer grids.
 
@@ -103,3 +103,24 @@ The coarsest box has no condition at its outer edge. Its right values shrink by 
 ### First step without earlier values
 
 The time interpolation is quadratic where the file has earlier values for the parent and linear in the first step where it has none. The text attribute `way` of the file says so.
+
+## Results of 1 January 2027
+
+| Test | Result |
+|---|---|
+| 1 | passed: 8·10⁻¹⁶ for the hole, 2·10⁻¹⁷ for flat space |
+| 2 | passed: 1·10⁻¹⁶, where the added multiple itself is 0.5 |
+| 3 | passed: orders 3.91 to 4.08 for the entries whose error is above rounding, and 5.0 for the dissipation |
+| 4 | passed: orders 3.86 to 4.02 |
+| 5 | passed: orders 3.99 to 4.05 |
+| 6 | passed: the terms add up to the sum in every bit; the loop and the numpy code differ by 6·10⁻¹⁷ at most |
+| 7 | passed, all sixteen checks |
+| 8 | passed: order 3.97 with spacing and step halved, 4.06 with the step alone halved |
+| 9 | **not passed**: orders 1.4 and 1.0 next to the edge of the child |
+| 10 | passed |
+| 11 | passed: orders 3.0 and 3.3 between two steps of the parent, 3.9 and 5.0 at its end |
+| 12 | passed: equal in every bit, for both ways |
+
+One step of one box of 65 points a side took 4.1 seconds with edges filled after every stage and 5.7 seconds with twelve edge points, on one thread of a busy laptop with numba. Nine boxes make 511 steps in one step of the largest, which is 35 to 50 minutes. Without numba the time is about four times longer.
+
+A run of nine small boxes of 41 points a side went through all its 511 steps, and every own point of boxes 1 to 8 had a value at the end.

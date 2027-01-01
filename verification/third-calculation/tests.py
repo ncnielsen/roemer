@@ -405,7 +405,7 @@ def test9():
                            edge, v, points, *E, o, *deep, order(*deep)), o >= low)
 
 
-def test13():
+def test12():
     """Parent and child, but every filled value is replaced by that of one
     large box at the same stage: the child must then equal the large box."""
     plain = bx.fill_edges
@@ -435,28 +435,9 @@ def test13():
         finally:
             bx.fill_edges = plain
         d = abs(bx.middle(N.b[1].F, 12) - bx.middle(big, 12)).max()
-        report(13, "%s: %d fillings replaced, largest difference %.1e"
+        report(12, "%s: %d fillings replaced, largest difference %.1e"
                % (edge, len(calls), d), d <= 1e-15
                and len(calls) == {"shrink": 2, "stages": 8}[edge])
-
-
-def test12():
-    """Test 9 at three refinements, without a criterion: the differences from
-    the large box of test 9 at the points that all have. Slow."""
-    big = bx.middle(one_box(0.025, 72, bx.Options(), 4, centre=AWAY), 24)[:, ::2, ::2, ::2]
-    for edge in ("shrink", "stages"):
-        for points in (4, 6):
-            E = []
-            for n in (1, 2, 4):
-                N = nest(bx.Options(edge=edge, points=points), 0.1 / n,
-                         (6 * n + 12 + 12 * (n - 1), 12 * n), centre=AWAY)
-                for _ in range(n):
-                    N.advance()
-                d = bx.middle(N.b[1].F, 12 * n)[:, ::n, ::n, ::n] - big
-                E.append(abs(d).max())
-            print("     test 12  %s, %d points: %.1e %.1e %.1e, orders %.2f %.2f"
-                  % (edge, points, *E, order(E[0], E[1]), order(E[1], E[2])),
-                  flush=True)
 
 
 def test11():
@@ -637,7 +618,7 @@ def timing():
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [str(n) for n in (*range(1, 12), 13)] + ["timing"]
+    wanted = sys.argv[1:] or [str(n) for n in range(1, 13)] + ["timing"]
     for n in wanted:
         timing() if n == "timing" else globals()["test" + n]()
     bad = sum(not g for _, g in RESULTS)
