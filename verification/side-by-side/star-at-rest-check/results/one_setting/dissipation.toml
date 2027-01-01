@@ -1,0 +1,33 @@
+# GR-Athena++'s settings, but Roemer's default dissipation (../PLAN.md, section 13)
+format = 4
+defaults = "0.17"
+system = "fluid"
+[grid]
+spacing = 0.375
+points = 129
+[boundary]
+kind = "sommerfeld"
+[initial_data]
+kind = "tov"
+k = 100.0
+rho_c = 1.28e-3
+[gauge]
+eta = 2.0
+[evolution]
+t_end = 1000.0
+dissipation = 0.1
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "wenoz"
+[fluid.atmosphere]
+rho_atm = 1e-13
+threshold = 1.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[[observe]]
+kind = "fluid"
+every = 0.75

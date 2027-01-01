@@ -121,3 +121,19 @@ Reported besides: the rest mass changes by 1.1·10⁻⁷ of itself in 4.9 ms, th
 **`default` and `limiter` read, 1 January 2027, 18:18.** The control fails again, as it must: −3.14 %. With MC in place of WENO-Z the density falls by 2.32 %, where `r0375` has +0.59 %: 0.78 of the way back. **The reconstruction carries it.** The other three run.
 
 **`edge` read, 1 January 2027, 20:28:** +0.48 %, 0.03 of the way back: the outer edge **does not** carry it. Two runs are left.
+
+**`dissipation` and `floor` read, 1 January 2027, 23:19, all five runs done:**
+
+| Turned back to the default | Mean change, 3.5 to 4.9 ms | Of the way back | Word | Rest mass at the end |
+|---|---|---|---|---|
+| none (`r0375`) | +0.59 % | 0 | | −1.1·10⁻⁷ |
+| reconstruction (MC for WENO-Z) | −2.32 % | 0.78 | **carries it** | +2.6·10⁻⁹ |
+| atmosphere (10⁻¹⁰ with threshold 100 for 10⁻¹³ with 1) | −1.12 % | 0.46 | **takes part** | **−1.1·10⁻²** |
+| outer edge | +0.48 % | 0.03 | does not | −9.6·10⁻⁸ |
+| dissipation (0.1 for 0.5) | +0.57 % | 0.01 | does not | −1.1·10⁻⁷ |
+| all four (`default`) | −3.14 % | 1 | | −4.0·10⁻⁴ |
+
+**So two settings do it, and they belong together.** WENO-Z with the default atmosphere loses 1.1 % of the star's rest mass in 4.9 ms, 27 times as much as the default reconstruction does; with the thin atmosphere it loses nothing. (The rest mass was not part of the word; it is read from the same runs.) With either the default edge or the default dissipation the star still meets 5b and 5c.
+**Predictions:** the limiter and the dissipation as predicted; the edge and the atmosphere the other way round.
+**Cost:** the runs with WENO-Z took 5454 to 6600 s and those with MC 5480 and 6497 s, beside other work. No difference shows.
+**For the Author:** whether the two become the usual choice for stars. For it: this check, and the unstable star's bounces (unstable-star-3d, section 14, all four settings together). Not known: mergers, collapse, shocks and magnetic fields with the two against the defaults.
