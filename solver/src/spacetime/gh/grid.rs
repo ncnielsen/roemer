@@ -1,4 +1,4 @@
-//! One grid of the GH fields: fourth-order finite differences, Kreiss–Oliger dissipation, RK4, a periodic or an
+//! One grid of the GH fields: fourth-order finite differences (sixth order on request), Kreiss–Oliger dissipation, RK4, a periodic or an
 //! outer boundary, and excision.
 //!
 //! Layout: [`NF`] values per point, point (ix, iy, iz) at `((ix·ny + iy)·nz + iz)·NF` (as `Z4cGrid`). A periodic grid
@@ -84,11 +84,15 @@ impl PointKernel for GhKernel<'_> {
 use super::excision::{self, Excision, Geometry, Refill};
 use super::tree::{GhBox, GhBoxes};
 use crate::mesh::step::{execute, Plan};
-use super::stencils::{self, Stencil, ACTIVE, D1_C, D2_C, FULL};
+use super::stencils::{self, Stencil, ACTIVE, D1_C, D1_SIXTH, D2_C, D2_SIXTH, EIGHTH_DIFFERENCE, FULL};
 use rayon::prelude::*;
 
 /// Points of the outer band (radiative or fixed): three, the reach of the dissipation.
 pub const BAND: usize = 3;
+
+/// How a refusal names [`GhGrid::set_sixth_order`].
+#[doc(hidden)]
+pub const SIXTH_ORDER: &str = "differences of sixth order";
 
 /// The outer boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +152,8 @@ pub struct GhGrid {
     copy_reach: u32,
     /// [`Self::set_shift_term`].
     shift_term: bool,
+    /// [`Self::set_sixth_order`].
+    sixth_order: bool,
     /// The copies.
     copies: Vec<RhsCopy>,
     /// Availability codes (with an excision), see [`stencils`].
@@ -159,12 +165,12 @@ impl GhGrid {
     /// A cubic grid of n³ points with spacing h centred on `origin` (n > 2·BAND + 4).
     pub fn new(n: usize, h: f64, boundary: GhBoundary, origin: [f64; 3]) -> Self {
         assert!(boundary == GhBoundary::Periodic || n > 2 * BAND + 4, "a GH grid needs more than {} points", 2 * BAND + 4);
-        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, sixth_order: false, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// A periodic box of `dims` points (the testbeds' channel: [50ρ, 1, 1]); point 0 at the origin.
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
-        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, sixth_order: false, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// The same grid holding `nf` fields per point with flat values `flat` (zeroed): for another [`PointKernel`].
@@ -190,11 +196,38 @@ impl GhGrid {
     ///
     /// **Next to an excised region it needs [`Self::set_copy_reach`]`(3)`**, simple excision and some dissipation: with a reach of 2
     /// the first evolved points lack the term and stay unstable (the 1D model of `examples/excision_1d.rs`).
+    ///
+    /// Panics on a grid with [`Self::set_sixth_order`].
     pub fn set_shift_term(&mut self, on: bool) {
+        assert!(!(on && self.sixth_order), "{SIXTH_ORDER} have no form with the shift term");
         self.shift_term = on;
     }
     pub fn shift_term(&self) -> bool {
         self.shift_term
+    }
+
+    /// Differences of sixth order in space (off by default), for a periodic box without excision and without the shift term.
+    ///
+    /// First and second derivatives take 7 points along an axis, mixed ones 36. The dissipation then takes the eighth
+    /// difference, −σ h⁷ (D₊D₋)⁴/256, which is of seventh order. Like the one of fourth-order grids it damps the shortest wave at the
+    /// rate σ/h along each axis.
+    ///
+    /// An error, which names the reason, on any other grid. A refined tree and a graphics card refuse a grid with the option.
+    pub fn set_sixth_order(&mut self, on: bool) -> Result<(), String> {
+        if on && self.excision.is_some() {
+            return Err(format!("{SIXTH_ORDER} have no form next to an excised region"));
+        }
+        if on && self.boundary != GhBoundary::Periodic {
+            return Err(format!("{SIXTH_ORDER} need a periodic box; this grid has an outer edge ({:?})", self.boundary));
+        }
+        if on && self.shift_term {
+            return Err(format!("{SIXTH_ORDER} have no form with the shift term"));
+        }
+        self.sixth_order = on;
+        Ok(())
+    }
+    pub fn sixth_order(&self) -> bool {
+        self.sixth_order
     }
 
     /// Fields per point.
@@ -282,6 +315,9 @@ impl GhGrid {
 
     /// Excise the sphere (or stop excising with None); refills the excised shell from the evolved points.
     pub fn set_excision(&mut self, ex: Option<Excision>) -> Result<(), String> {
+        if ex.is_some() && self.sixth_order {
+            return Err(format!("{SIXTH_ORDER} have no form next to an excised region"));
+        }
         assert!(ex.is_none() || self.boundary != GhBoundary::Periodic, "excision on a periodic grid");
         match ex {
             None => {
@@ -412,6 +448,9 @@ impl GhGrid {
     /// along b, stencil of each point it reaches).
     pub fn point_derivs(&self, ix: usize, iy: usize, iz: usize, second: usize) -> PointDerivs {
         let idx = [ix, iy, iz];
+        if self.sixth_order {
+            return self.point_derivs_sixth(idx, second);
+        }
         let p = self.index(ix, iy, iz);
         let code = self.code(p);
         let i12h = 1.0 / (12.0 * self.h);
@@ -449,6 +488,10 @@ impl GhGrid {
     fn give(&self, idx: [usize; 3], second: usize, given: &mut [f64]) {
         let nf = self.nf;
         let p = self.index(idx[0], idx[1], idx[2]);
+        if self.sixth_order {
+            given[..nf].copy_from_slice(&self.data[p * nf..][..nf]);
+            return self.sixth_order_derivatives(idx, second, &mut given[nf..]);
+        }
         let mut k = 0;
         let mut row = |values: &[f64]| {
             given[k..][..values.len()].copy_from_slice(values);
@@ -499,6 +542,96 @@ impl GhGrid {
         }
     }
 
+    /// How far away the points at −k and k along each axis are, for k = 1 to `K`, on a periodic box.
+    #[inline]
+    fn pairs<const K: usize>(&self, idx: [usize; 3]) -> [[[isize; 2]; K]; 3] {
+        let p = self.index(idx[0], idx[1], idx[2]) as isize;
+        std::array::from_fn(|a| std::array::from_fn(|k| [-1, 1].map(|side| self.nb(idx, a, side * (k as i32 + 1)) as isize - p)))
+    }
+
+    /// The derivatives of [`Self::set_sixth_order`], one after the other: the first ones of every field along x, y, z, then the
+    /// second ones of the leading `second` fields (xx, xy, xz, yy, yz, zz). Every difference of equal values is exactly zero.
+    fn sixth_order_derivatives(&self, idx: [usize; 3], second: usize, out: &mut [f64]) {
+        let nf = self.nf;
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let near = self.pairs::<3>(idx);
+        let i60h = 1.0 / (60.0 * self.h);
+        let i180h2 = 1.0 / (180.0 * self.h * self.h);
+        // the first `count` fields at the point p + o
+        let at = |o: isize, count: usize| &self.data[p.wrapping_add_signed(o) * nf..][..count];
+        let first = |from: isize, along: &[[isize; 2]; 3], out: &mut [f64]| {
+            let [[m1, p1], [m2, p2], [m3, p3]] = along.map(|pair| pair.map(|o| at(from + o, out.len())));
+            let [w1, w2, w3] = D1_SIXTH;
+            for (f, out) in out.iter_mut().enumerate() {
+                *out = (w1 * (p1[f] - m1[f]) + w2 * (p2[f] - m2[f]) + w3 * (p3[f] - m3[f])) * i60h;
+            }
+        };
+        let (firsts, seconds) = out.split_at_mut(3 * nf);
+        for (along, out) in near.iter().zip(firsts.chunks_exact_mut(nf)) {
+            first(0, along, out);
+        }
+        if second == 0 {
+            return;
+        }
+        for ((a, b), out) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().zip(seconds.chunks_exact_mut(second)) {
+            if a == b {
+                let [[m1, p1], [m2, p2], [m3, p3]] = near[a].map(|pair| pair.map(|o| at(o, second)));
+                let here = at(0, second);
+                let [w1, w2, w3] = D2_SIXTH;
+                for (f, out) in out.iter_mut().enumerate() {
+                    let u = here[f];
+                    let twice = |m: f64, p: f64| (p - u) + (m - u);
+                    *out = (w1 * twice(m1[f], p1[f]) + w2 * twice(m2[f], p2[f]) + w3 * twice(m3[f], p3[f])) * i180h2;
+                }
+            } else {
+                // the first derivative along a of the first derivative along b
+                let mut sum = [0.0; MAX_SECOND];
+                for ([m, p], w) in near[a].iter().zip(D1_SIXTH) {
+                    let (mut left, mut right) = ([0.0; MAX_SECOND], [0.0; MAX_SECOND]);
+                    first(*m, &near[b], &mut left[..second]);
+                    first(*p, &near[b], &mut right[..second]);
+                    for (s, (l, r)) in sum.iter_mut().zip(left.iter().zip(&right)) {
+                        *s += w * (r - l);
+                    }
+                }
+                out.iter_mut().zip(&sum).for_each(|(out, s)| *out = s * i60h);
+            }
+        }
+    }
+
+    /// [`Self::point_derivs`] with [`Self::set_sixth_order`].
+    fn point_derivs_sixth(&self, idx: [usize; 3], second: usize) -> PointDerivs {
+        let nf = self.nf;
+        let mut values = [0.0; 3 * MAX_FIELDS + 6 * MAX_SECOND];
+        self.sixth_order_derivatives(idx, second, &mut values);
+        let mut d = PointDerivs { d1: [[0.0; MAX_FIELDS]; 3], d2: [[0.0; MAX_SECOND]; 6] };
+        let (firsts, seconds) = values.split_at(3 * nf);
+        d.d1.iter_mut().zip(firsts.chunks_exact(nf)).for_each(|(d, v)| d[..nf].copy_from_slice(v));
+        for (k, d) in d.d2.iter_mut().enumerate() {
+            d[..second].copy_from_slice(&seconds[k * second..][..second]);
+        }
+        d
+    }
+
+    /// The dissipation of [`Self::set_sixth_order`], −σ h⁷ (D₊D₋)⁴/256 of the first fields, added to the rates `row` of a point.
+    fn add_eighth_differences(&self, idx: [usize; 3], row: &mut [f64], eps_ko: f64) {
+        let (nf, count) = (self.nf, row.len());
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let here = &self.data[p * nf..][..count];
+        let mut sum = [0.0; MAX_FIELDS];
+        for along in self.pairs::<4>(idx) {
+            let [[m1, p1], [m2, p2], [m3, p3], [m4, p4]] = along.map(|pair| pair.map(|o| &self.data[p.wrapping_add_signed(o) * nf..][..count]));
+            let [w1, w2, w3, w4] = EIGHTH_DIFFERENCE;
+            for (f, s) in sum[..count].iter_mut().enumerate() {
+                let u = here[f];
+                let twice = |m: f64, p: f64| (p - u) + (m - u);
+                *s += w1 * twice(m1[f], p1[f]) + w2 * twice(m2[f], p2[f]) + w3 * twice(m3[f], p3[f]) + w4 * twice(m4[f], p4[f]);
+            }
+        }
+        let scale = eps_ko / (256.0 * self.h);
+        row.iter_mut().zip(&sum).for_each(|(r, s)| *r -= scale * s);
+    }
+
     /// How far away the points at −2, −1, 1, 2 along each axis are, if all differences at the point are centred ones.
     fn centred(&self, idx: [usize; 3]) -> Option<[[isize; 4]; 3]> {
         let p = self.index(idx[0], idx[1], idx[2]);
@@ -513,6 +646,9 @@ impl GhGrid {
     fn add_sixth_differences(&self, idx: [usize; 3], row: &mut [f64], second: usize, dissipated: usize, eps_ko: f64) {
         if !self.shift_term && eps_ko == 0.0 {
             return;
+        }
+        if self.sixth_order {
+            return self.add_eighth_differences(idx, &mut row[..dissipated], eps_ko);
         }
         let nf = self.nf;
         let p = self.index(idx[0], idx[1], idx[2]);

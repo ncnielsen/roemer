@@ -10,7 +10,7 @@
 use super::equations::{spatial_determinant, GhParams, NF};
 use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
-use super::grid::{GhBoundary, GhGrid, BAND};
+use super::grid::{GhBoundary, GhGrid, BAND, SIXTH_ORDER};
 use crate::mesh::place::{self, nearest, Cells};
 use crate::mesh::nested::{MARGIN, RESTRICT_MARGIN};
 use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
@@ -130,6 +130,9 @@ impl GhTree {
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for mut g in boxes {
+                if g.sixth_order() {
+                    return Err(format!("{SIXTH_ORDER} are for one periodic box, not for a refined tree"));
+                }
                 if g.boundary() == GhBoundary::Periodic || g.dims() != [g.n(); 3] {
                     return Err("GH refinement needs cubic, non-periodic boxes".into());
                 }

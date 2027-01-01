@@ -15,7 +15,7 @@ use crate::step::{execute, CardBoxes};
 use crate::Gpu;
 use roemer_core::mesh::step::{BoxId, Plan, NODES, WEIGHTS};
 use roemer_core::spacetime::gh::equations::NF;
-use roemer_core::spacetime::gh::grid::BAND;
+use roemer_core::spacetime::gh::grid::{BAND, SIXTH_ORDER};
 use roemer_core::spacetime::gh::stencils::FULL;
 use roemer_core::spacetime::gh::tree::GhTree;
 use roemer_core::spacetime::gh::{GhBoundary, GhGrid, GhParams};
@@ -263,6 +263,9 @@ impl GpuGhGrid {
     }
 
     pub(crate) fn with_source(grid: &GhGrid, sys: &Source) -> Result<Self, String> {
+        if grid.sixth_order() {
+            return Err(format!("{SIXTH_ORDER} are not available on a graphics card"));
+        }
         let gpu = Gpu::new()?;
         let kr = kernels(&gpu, sys)?;
         let g = DevGrid::new(&gpu, grid, sys.nf)?;
@@ -564,6 +567,15 @@ mod tests {
     fn same(label: &str, a: &[f64], b: &[f64]) {
         let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
         assert_eq!(bad, 0, "{label}: {bad} of {} values differ", a.len());
+    }
+
+    /// A grid with differences of sixth order is refused, with or without a card.
+    #[test]
+    fn sixth_order_is_refused_by_name() {
+        let mut grid = initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, 1);
+        grid.set_sixth_order(true).unwrap();
+        let error = GpuGhGrid::new(&grid, &GhParams::default(), 0.1).err().unwrap();
+        assert!(error.contains(SIXTH_ORDER) && error.contains("graphics card"), "{error}");
     }
 
     /// GH1: the gauge wave on the periodic channel (constraint damping on), 20 steps: the GPU is computationally equivalent

@@ -53,6 +53,8 @@ mod harmonic_hole_tests;
 #[cfg(test)]
 mod rates_tests;
 #[cfg(test)]
+mod sixth_order_tests;
+#[cfg(test)]
 mod start_tests;
 #[cfg(test)]
 mod tests;
