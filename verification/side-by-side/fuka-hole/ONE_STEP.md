@@ -195,3 +195,15 @@ The key was drawn at random by a program and read by nobody before the verdicts.
 **Whose is the difference at the filled points?** Roemer agrees with the third calculation there to 10⁻¹⁶. The Toolkit does not, by 10⁻⁸ to 10⁻⁶. It is gone after the coarse step, and no other point shows it. It therefore looks like the moment of writing: the Toolkit writes a level before its outer points have been filled for the last time. That is a reading, not tested. It can carry nothing, since whatever those points did is contained in the coarse step.
 
 **So from the start data there is no unknown difference.** What the two programs do differently in one coarse step is what FORMULAS.md lists, and the third calculation reproduces it. S1, t = 138.24, is next: there the trace of Ã and the determinant are no longer zero.
+
+## 13. S1, t = 138.24, first reading, 1 January 2027, 17:00
+**Word of the judge: a difference found** (`results/one_step/S1_first.txt`), and all of it is between the third calculation and the Toolkit. **Roemer agrees with the third calculation to rounding,** in the rates and in its own step.
+
+In S1 det γ̃ − 1 is no longer zero: typically 3.6·10⁻⁶ in box 4 and 2.6·10⁻⁵ in boxes 6 and 7. Two forms of a formula that agree when the determinant is 1 then part. Two causes, both in how the third calculation was run or written:
+
+1. **The rates in φ were computed with the inverse metric divided by the determinant.** The Toolkit does not divide (FORMULAS.md, part 4), and the steps had been run so, but not the rates. In S0 this could not be seen. Run again with `--inverse undivided`, the rates of Γ̃ⁱ, the metric, φ, the lapse and the shift agree to rounding. K and Ã are left.
+2. **The second derivative of the lapse is written in another form.** The third calculation contracts a part 2γ̃ᵢⱼ ∂ᵏφ ∂ₖα as it stands, so its trace contains γ̃ⁱʲγ̃ᵢⱼ = 3 det γ̃. The Toolkit puts in 3 by hand, and leaves the part out of Ã. The two then differ by 6 e⁻⁴ᵠ (det γ̃ − 1) ∂ᵏφ ∂ₖα in K, and by −2 e⁻⁴ᵠ (det γ̃ − 1) γ̃ᵢⱼ ∂ᵏφ ∂ₖα in Ã. This was derived from the two formulas and then measured (`one-step/explain_k.py`): in box 6 the difference in K falls from 1.2·10⁻⁶ to 1.3·10⁻¹⁴, where 2.2·10⁻¹¹ is allowed, and in every other box and component tried it falls below the limit too. With the axes turned round, as a control, most of it stays.
+
+**So the rates of both programs are known at S1 too.** Both forms are published; neither is an error. The steps of way b still have the other form, so their verdict (own1, own2, coarse1) is not read. The third calculation gets the second form as an option from its own writer, and S1 is judged again by the same rules.
+
+**Seen by the way:** FORMULAS.md, part 4, lists the determinant, but not that the two programs then solve slightly different equations for K. Roemer divides by it, the Toolkit does not. How much that carries, only longer runs can say.
