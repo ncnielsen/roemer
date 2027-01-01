@@ -575,7 +575,14 @@ fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64, state_filter: StateFilter
 
 /// The characteristic evolution of a run's recorded sphere at r = `radius`, with the record's modes up to `l_filter`. Every 10 and at the
 /// end: the (2,2) mode of the strain on the slice and the inertial time minus the slice's own, at every point of the grid.
-fn binary(file: &str, radius: f64, l_max: usize, l_filter: usize, t: [f64; 2], state_filter: StateFilter) {
+fn binary(
+    file: &str,
+    radius: f64,
+    l_max: usize,
+    l_filter: usize,
+    t: [f64; 2],
+    state_filter: StateFilter,
+) {
     let run = RunOutput::read(Path::new(file)).unwrap();
     let name = pick_series(&run, None, Some(radius)).unwrap();
     let mut sphere = ModalWorldtube::from_series(run.series(&name).unwrap(), radius).unwrap();
@@ -599,7 +606,11 @@ fn binary(file: &str, radius: f64, l_max: usize, l_filter: usize, t: [f64; 2], s
         });
         if last || s.u >= next - 1e-9 {
             let h22 = cce.grid.forward(-2, &s.strain)[mode_index(2, 2)];
-            let apart: Vec<String> = s.u_inertial.iter().map(|v| format!("{:e}", v - s.u)).collect();
+            let apart: Vec<String> = s
+                .u_inertial
+                .iter()
+                .map(|v| format!("{:e}", v - s.u))
+                .collect();
             println!("{},{:e},{:e},{}", s.u, h22.re, h22.im, apart.join(","));
             next += 10.0;
         }
@@ -622,7 +633,14 @@ fn main() {
         }
         (Some("binary"), 8) => {
             let form = state_filter(&a[7]);
-            binary(&a[1], number(2), number(3) as usize, number(4) as usize, [number(5), number(6)], form)
+            binary(
+                &a[1],
+                number(2),
+                number(3) as usize,
+                number(4) as usize,
+                [number(5), number(6)],
+                form,
+            )
         }
         (Some("round-trip"), 2) => round_trip(number(1) as usize),
         (Some("robinson-start"), 3) => robinson_start(number(1), number(2) as usize),

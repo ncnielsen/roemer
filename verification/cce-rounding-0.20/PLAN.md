@@ -137,3 +137,20 @@ Written on 1 January 2027, before any of these runs. No criterion is changed.
 
 - **R5: met** in both parts. Check 10 passes by its old criteria with the repair, and no error is larger than today's (at most 1.000 times).
 - With today's filter check 10 fails as on 24 December, on 10c at A = 0.01: the error does not fall with l_max, since it is rounding. This check is not replaced by the repaired one: it passes with the option.
+
+## R6, R7 and R10, 1 January 2027, 14:30
+
+One thread on the laptop, at commit e81e949d.
+
+| | Today's filter | The repair | Limit | |
+|---|---|---|---|---|
+| R6, strain near u = 110 | 4.341851113870 | 4.341851113879 | finite, below 20 | met |
+| R6, largest strain after u = 30 | the same number | the same number | within 1 % of today's | met, 2·10⁻¹² apart |
+| R6, J above the filter at the end | 3.9·10⁻¹⁷ | 4.4·10⁻¹⁸ | 10⁻¹⁴ | met |
+| R7, largest news from u = 20 | 3.92·10⁻¹⁰ | 3.99·10⁻¹⁰ | 10⁻⁶ | met |
+| R7, change of h₂₀, h₄₀, h₆₀ | 1.3·10⁻¹¹, 2.5·10⁻¹⁰, 1.9·10⁻⁹ | 4.1·10⁻¹², 3.0·10⁻¹⁰, 1.6·10⁻⁹ | 10⁻⁶ | met |
+| R10, shortest step at l_max = 24 | 1.645 s | 1.686 s | 1.05 times | met, 1.025 times |
+
+- **R6, R7 and R10: met.** The prediction for R6 and R7 held. R10 was measured while other work ran on the laptop. The repair was expected to take less time than today's filter and takes no less.
+- Without any filter of the state the case of R6 is no longer finite at u = 65.5, as the old test demands.
+- **R9:** the test in the repository is passed: over six steps the default gives the bits of the old operation done by hand. The comparison with the branch's start over all tests of the extraction (`same_bits.sh`) is still to be run.
