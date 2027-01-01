@@ -82,6 +82,8 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc", "bssn" or "gh"
 # dissipation_weight = "sqrt_chi"      # optional: the dissipation times √χ at each point; "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step; false when not given
 # join_order = 6          # optional, two levels or more, no fluid: points per axis by which a box takes its edge from its parent; 4 when not given
+# join_uncopied = 0       # optional, as join_order, one card at most: the parent's layers inside a box's edge that keep their own values; 1 when not given
+# join_refill = true      # optional, as join_uncopied: the box takes its edge once more after that; false when not given
 # ricci_gamma = "from_metric"   # optional, z4c only: the published form of one term of the Ricci tensor; "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
@@ -553,7 +555,7 @@ missing one, a value of the wrong type or out of its range, a key that would cha
 
 **Keys that would change nothing** are for example: `eta`
 without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints`, `ricci_gamma` and `[boundary]` with `cowling = true`;
-`join_order` with one level; `dissipation_weight = "sqrt_chi"` without a dissipation; `[gauge] initial` for
+`join_order`, `join_uncopied` and `join_refill` with one level; `join_refill` where the edge reads nothing that the parent took; `dissipation_weight = "sqrt_chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` or `coupling` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -577,7 +579,7 @@ is not a whole number of steps, the run ends up to half a step before or after i
 output's attribute `result` give the time reached, e.g. `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of
 0.125)`. Cosmological runs shorten their last step and end at `t_end` exactly.
 
-**Numerical options.** Damping, the weights of the dissipation, the algebraic constraints, `ricci_gamma`, the outer edge and `join_order` are
+**Numerical options.** Damping, the weights of the dissipation, the algebraic constraints, `ricci_gamma`, the outer edge and the joins of the boxes are
 explained in [Numerical options](numerical-options.md), each with what to watch for. The damping limits the time step:
 `roemer check` warns when `kappa1` is near [what the integrator can follow](numerical-options.md#constraint-damping-and-the-time-step), and a run stops when it is passed. A smaller `kappa1` or `courant` cures it.
 

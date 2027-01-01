@@ -10,10 +10,12 @@
 //!
 //! The scheme: a box takes two steps per step of its parent. Its band is filled from the parent at every stage, between the parent's values
 //! before and after the parent's step (and those one step earlier, once there are any). When it has caught up, the parent takes its values
-//! at the common points.
+//! at the common points. With [`Edges::refill`] the bands of its boxes are then filled once more.
 
 use rayon::prelude::*;
 use std::sync::LazyLock;
+
+use crate::mesh::join::Edges;
 
 pub mod matter;
 use matter::Matter;
@@ -51,6 +53,8 @@ pub enum Op {
     Hand { b: BoxId },
     /// The parent takes the box's values at their common points.
     Inject { b: BoxId },
+    /// The band once more, from the values the parent has after it took those of all its boxes ([`Edges::refill`]).
+    Refill { b: BoxId },
     /// Let go of what was remembered of the box.
     Release { b: BoxId },
 
@@ -102,23 +106,30 @@ pub struct Plan {
     parents: Vec<Vec<usize>>,
     /// The list is for a star.
     matter: Option<Matter>,
+    /// What the parents take back, and whether the bands are then filled again.
+    edges: Edges,
     ops: Vec<Op>,
 }
 
 impl Plan {
     /// The list for boxes with these parents, checked.
     pub fn new(parents: Vec<Vec<usize>>) -> Self {
-        Self::of(parents, None)
+        Self::of(parents, None, Edges::default())
+    }
+
+    /// [`Self::new`] with other choices about the edges than the default.
+    pub fn with_edges(parents: Vec<Vec<usize>>, edges: Edges) -> Self {
+        Self::of(parents, None, edges)
     }
 
     /// The list for a star on boxes with these parents, checked.
     pub fn of_matter(parents: Vec<Vec<usize>>, matter: Matter) -> Self {
-        Self::of(parents, Some(matter))
+        Self::of(parents, Some(matter), Edges::default())
     }
 
-    fn of(parents: Vec<Vec<usize>>, matter: Option<Matter>) -> Self {
+    fn of(parents: Vec<Vec<usize>>, matter: Option<Matter>, edges: Edges) -> Self {
         assert!(parents.first().is_some_and(|l| l.len() == 1), "level 0 must be exactly one box");
-        let mut plan = Self { parents, matter, ops: Vec::new() };
+        let mut plan = Self { parents, matter, edges, ops: Vec::new() };
         let coarsest = BoxId { level: 0, index: 0 };
         match matter {
             None => plan.advance(coarsest, None),
@@ -136,19 +147,24 @@ impl Plan {
 
     /// The list in `slot` if it is for boxes that lie as `parents` say, else a new one, kept there.
     pub fn kept(slot: &mut Option<Self>, parents: Vec<Vec<usize>>) -> &Self {
-        Self::kept_of(slot, parents, None)
+        Self::kept_with(slot, parents, Edges::default())
+    }
+
+    /// [`Self::kept`] with other choices about the edges than the default.
+    pub fn kept_with(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, edges: Edges) -> &Self {
+        Self::kept_of(slot, parents, None, edges)
     }
 
     /// [`Self::kept`] for a star.
     pub fn kept_matter(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, matter: Matter) -> &Self {
-        Self::kept_of(slot, parents, Some(matter))
+        Self::kept_of(slot, parents, Some(matter), Edges::default())
     }
 
-    fn kept_of(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, matter: Option<Matter>) -> &Self {
-        if slot.as_ref().is_some_and(|p| p.parents != parents || p.matter != matter) {
+    fn kept_of(slot: &mut Option<Self>, parents: Vec<Vec<usize>>, matter: Option<Matter>, edges: Edges) -> &Self {
+        if slot.as_ref().is_some_and(|p| p.parents != parents || p.matter != matter || p.edges != edges) {
             *slot = None;
         }
-        slot.get_or_insert_with(|| Self::of(parents, matter))
+        slot.get_or_insert_with(|| Self::of(parents, matter, edges))
     }
 
     /// The operations in their order.
@@ -180,10 +196,13 @@ impl Plan {
         if !children.is_empty() {
             self.ops.push(Op::Keep { b });
         }
-        for c in children {
+        for &c in &children {
             self.advance(c, Some(0));
             self.advance(c, Some(1));
             self.ops.extend([Op::Hand { b: c }, Op::Inject { b: c }]);
+        }
+        if self.edges.refill {
+            self.ops.extend(children.into_iter().map(|b| Op::Refill { b }));
         }
         self.ops.push(Op::Release { b });
     }
@@ -270,12 +289,20 @@ impl Plan {
                 need(!a.injected && caught_up(&b, end), "the box has not caught up with its parent, or has been copied")?;
                 a.injected = true;
             }
+            Op::Refill { .. } => {
+                let end = up.and_then(|p| p.after).ok_or("the parent's values after its step are missing")?;
+                let beside = self.children(self.parent(b));
+                need(self.edges.refill && !a.refilled, "the edge is not to be filled again")?;
+                need(caught_up(&b, end) && beside.iter().all(|c| books[c.level][c.index].injected), "the parent has not taken the values of all its boxes")?;
+                a.refilled = true;
+            }
             Op::Release { .. } => {
                 need(a.finished && a.before.is_some(), "the box has not finished a step")?;
                 for c in self.children(b) {
                     let d = &mut books[c.level][c.index];
                     need(d.injected && a.before == Some(d.earlier), "a child has not been copied, or lacks the earlier values")?;
-                    d.injected = false;
+                    need(d.refilled == self.edges.refill, "a child's edge has not been filled again")?;
+                    (d.injected, d.refilled) = (false, false);
                 }
                 a = Account { time: a.time, earlier: a.earlier, ..Account::default() };
             }
@@ -291,7 +318,7 @@ impl Op {
     pub fn of(&self) -> BoxId {
         match *self {
             Op::Begin { b } | Op::Rates { b, .. } | Op::Combine { b, .. } | Op::Band { b, .. } | Op::Edge { b, .. } => b,
-            Op::Finish { b } | Op::Keep { b } | Op::Hand { b } | Op::Inject { b } | Op::Release { b } => b,
+            Op::Finish { b } | Op::Keep { b } | Op::Hand { b } | Op::Inject { b } | Op::Refill { b } | Op::Release { b } => b,
             Op::Enter { b } | Op::Sums { b } | Op::Metric { b } | Op::Depths { b } | Op::Leak { b } | Op::HoldRadiation { b } => b,
             Op::RadiationGhosts { b, .. } | Op::Radiation { b, .. } | Op::RadiationDone { b } | Op::Hold { b } | Op::Cells { b, .. } => b,
             Op::Fluxes { b, .. } | Op::Recover { b } | Op::Record { b } | Op::Leave { b } => b,
@@ -315,8 +342,9 @@ struct Account {
     after: Option<i64>,
     /// The time of the parent's earlier values.
     earlier: i64,
-    /// Whether the parent has taken its values.
+    /// Whether the parent has taken its values, and whether its edge was filled again since.
     injected: bool,
+    refilled: bool,
 }
 
 /// The parent's values before and after its step.
@@ -340,6 +368,10 @@ pub(crate) trait Boxes {
     fn hand(&mut self, b: BoxId, earlier: Vec<f64>);
     /// Copy the box's values to the common points of its parent.
     fn inject(&mut self, b: BoxId);
+    /// Fill the band from the values the parent has now.
+    fn refill(&mut self, _b: BoxId) {
+        unreachable!("these boxes' lists do not fill a band twice")
+    }
 }
 
 /// What is remembered of a box during its step.
@@ -374,6 +406,7 @@ pub(crate) fn execute(plan: &Plan, dt: f64, boxes: &mut impl Boxes) {
                 boxes.hand(b, memory[p.level][p.index].before.clone());
             }
             Op::Inject { .. } => boxes.inject(b),
+            Op::Refill { .. } => boxes.refill(b),
             Op::Release { .. } => memory[b.level][b.index] = Memory::default(),
             _ => unreachable!("the check refuses what belongs to a star's step"),
         }
