@@ -201,3 +201,6 @@ A run ends at its last time, the Toolkit's at 30 hours at the latest. No run is 
 **Cost:** the two runs at ρ = 3 are most of it. Each costs 3.4 to 5 times the run at ρ = 2, which took 23 minutes in the second round. `new_checks_b` saves no state, so give it enough threads that a run stays below an hour.
 
 **Film (D40): none.** The checks compare the size of an error between programs and orders, over 1000 crossings; the wave itself looks the same throughout. A graph of the error against time says more.
+
+### 15.1 Judged, 1 January 2027, 20:02: passed with CCZ4
+All six runs reached T = 100 and every criterion is met (`results/check3_ccz4/verdict.txt`). Strong wave: order 4.03, error at ρ = 3 at most 0.977 % of the wave, where 1 % is asked; **narrow**, and as close as section 15 expected. Weak wave: order 4.01, at most 0.0197 %. Along x the strong wave has 1.02 %. With Z4c, the default, the same check has 2.8 % and fails.
