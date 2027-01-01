@@ -33,6 +33,9 @@ All notable changes are recorded here. The format follows
 - `registry::vec3` and `ObserverArgs::number` read a key in a build function, as `number` does.
 - **Three guards of what must go on working:** a small checkpoint of every kind of run, which each later version continues in a test; an extension outside the workspace, which must go on compiling and running; and a build with the oldest Rust that `Cargo.toml` names. The guide: [Running the tests](docs/guide/src/validation.md#what-users-depend-on).
 - The guide's chapter [Extending the software](docs/guide/src/extensions.md) is written anew, with a second whole program: a ring of waves, a field with mass, an observer and a star (`roemer/examples/waves.rs`).
+- **`roemer cce --filter remove` keeps rounding from adding up in the extraction of waves to infinity.** After each step the highest angular modes leave the evolved fields. By default the modes that stay are written anew each time, and their rounding error grows with the number of steps.
+  With `remove` the highest modes are computed alone and subtracted. On an exact wave the error of the news after 250 steps is 49 times smaller (4.2·10⁻¹² in place of 2.05·10⁻¹⁰). It is off unless you ask for it, and every other extraction keeps its values to the last bit.
+  The guide: [Rounding over many steps](docs/guide/src/null-infinity.md#rounding-over-many-steps).
 
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.

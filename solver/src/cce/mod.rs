@@ -16,5 +16,7 @@ pub mod worldtube;
 mod tests;
 #[cfg(test)]
 mod high_mode_tests;
+#[cfg(test)]
+mod state_filter_tests;
 pub mod cli;
 pub mod observer;

@@ -56,6 +56,8 @@ pub struct CceParams {
     /// grows without bound. The angular coordinates are filtered too, through their velocity (without it a rotating
     /// off-centre case runs away), with ∂_û R̂ taken along the filtered motion; the inertial time is not filtered.
     pub filter_state: bool,
+    /// How `filter_state` filters J and the angular coordinates after every step.
+    pub state_filter: StateFilter,
     /// Convert the volume's angular derivatives from constant y to constant Bondi radius ([`BondiEths`]; default on).
     /// Off only for diagnostics: without it every worldtube with an angle-dependent Bondi radius is evolved wrongly.
     pub bondi_radius_derivatives: bool,
@@ -63,20 +65,22 @@ pub struct CceParams {
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true, bondi_radius_derivatives: true }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true, state_filter: StateFilter::Replace, bondi_radius_derivatives: true }
     }
 }
 
-/// How a step filters a part of the evolved state ([`CceParams::filter_state`]).
-#[doc(hidden)]
+/// How a step filters the evolved state ([`CceParams::state_filter`]). The two forms differ by rounding only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StateFilter {
-    /// The field is replaced by its modes up to `l_filter`, through a forward and an inverse transform of all of them.
+    /// A field is replaced by its modes up to `l_filter`, through a forward and an inverse transform of all of them. Their
+    /// rounding error adds up with the number of steps.
     #[default]
     Replace,
-    /// The modes above `l_filter` are subtracted ([`Grid::part_above`]).
+    /// The modes above `l_filter` are subtracted ([`Grid::part_above`]). The modes that stay are not rewritten, so their
+    /// rounding error does not add up.
     Remove,
     /// Not filtered (to find out what the filter does).
+    #[doc(hidden)]
     Off,
 }
 
@@ -310,7 +314,8 @@ impl<'a> Cce<'a> {
         let x = grid.unit_vectors();
         let u_in = vec![params.t_start; n];
         let t = params.t_start;
-        Ok(Self { params, grid, radial, source, state: State { j, x, u_in }, t, update: StateUpdate::default(), lost: None })
+        let update = StateUpdate { j: params.state_filter, x: params.state_filter, compensated: false };
+        Ok(Self { params, grid, radial, source, state: State { j, x, u_in }, t, update, lost: None })
     }
 
     /// Replace J on the first hypersurface by `f(r, θ, φ)` of the Bondi-like radius r = 2R/(1 − y) (∞ at null

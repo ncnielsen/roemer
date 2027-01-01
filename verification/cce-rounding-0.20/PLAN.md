@@ -93,3 +93,12 @@ Round trip, change after 1000 times over the change after 125 times, spin 0 and 
 - **R3:** not judged, since it is about 0.005M. The rule for saying that an operation adds the rounding is about 0.005M too. At 0.01M the error without the filter of x^i is 46 times smaller than today's.
 - **Not run:** W3, W4, W6 and W7, and R5 to R10.
 - J is zero in this solution, so W1 says nothing about J's filter. The round trip shows that it adds rounding in the same way.
+
+## How R5, R8, R9 and R10 are measured
+
+Written on 1 January 2027, before any of these runs. No criterion is changed.
+
+- **R5** (`exact_wave.sh`, `judge_exact_wave.py`): "the present one" is today's filter in the same program on the same machine, at the same step of 0.01M. The judge of check 10 is called unchanged. On 24 December check 10 failed: at A = 0.01 its criterion 10c, that the error falls with l_max, was missed at a relative error of some 10⁻⁹. So R5 asks for more than today's filter gives.
+- **R8** (`binary.sh`, `judge_binary.py`): the sphere at r = 30 of `binary_r1_cce_long.h5`, its modes up to 14, 12 radial points, steps of 0.2, from t = 80 to 200. "The inertial time within 1 %": the largest difference at a point of ů − u at u = 200, over the largest |ů − u| with today's filter. "The strain's (2,2) mode": the difference of h₂₂ on the slice u = 200, over |h₂₂| with today's filter.
+- **R9**: the branch's start (91443e7d) and the branch are built with one added line that prints a hash of every number a step gives. The output of all the tests of the extraction and of the example must be the same.
+- **R10**: the shortest of eight steps with each filter, taken in turns on one thread at l_max = 24 (test `cost_of_a_step`).
