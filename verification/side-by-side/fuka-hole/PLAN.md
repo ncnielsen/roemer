@@ -523,3 +523,18 @@ From FORMULAS.md's list, each with one change, read with `place_same.py`:
 **T4 judged, 1 January 2027, 14:25:** the Toolkit with joins filled as ours are (three points, at every stage) has 1.07 times the constraint error of its own way, over r = 6 to 24 at t = 100 to 150; ours there is 1.92 times. The word is **does not**. Near t = 0 the difference is larger, 1.2 to 1.3, and it fades. (`tools/place_two.py`, `results/place_T4_B2.txt`: the same points in both runs, z ≥ 0 alone, because T4 has the mirror symmetry.) The prediction had been 45 % for "carries it".
 
 None of R8 to R12 and T4 carries the difference. By section 22 two things are left of the known ones: χ against φ, and how the parent's points are overwritten. The comparison of one step from the same state (ONE_STEP.md) is running and looks at every term without a guess. The extra points for Roemer's joins (`join_buffer`) lose their reason and are not written.
+
+## 23. The choices that are left, one at a time. Rules written 1 January 2027, 17:50, before these runs
+ONE_STEP.md has shown that the two programs differ in nothing that is not on the list. Of the list, these have not been tried:
+
+| Run | Change | Difference it tests | Cost |
+|---|---|---|---|
+| **T5** | B2 with `ML_BSSN::conformalMethod = 1`, mirror symmetry about z = 0, to t = 150 | the Toolkit evolves W = √χ and not φ. It shows whether the variable matters, not what χ itself does | 5 to 6 hours on 12 threads |
+| **R13** | R4 with `join_uncopied = 0` | our parent takes every shared point, one layer more than before | 44 minutes |
+| **R14** | R4 with `join_uncopied = 0`, `join_refill = true`, `join_order = 6` | the edges are filled again after the copying and from 6 points an axis, all three as in the Toolkit | 44 minutes |
+
+**T5:** T4's rule. The geometric mean over r = 6–12 and 12–24 of T5's H over B2's at t = 100–150, at the same points with z ≥ 0 (`tools/place_two.py`): at least 1.6, the variable **carries it**; at most 1.2, it **does not**; between, it **takes part**. Below 1/1.2 W is better than φ, which would say that the variable matters too.
+**R13, R14:** Q at t = 350–400 with the words of section 20: at most 2 carries it, at least 4.5 does not, between takes part. They need a program of the coming version 0.20, which has these keys. It first repeats R4 to t = 15.36; H has to be R4's in every digit written.
+**What follows:** a run that carries it or takes part is repeated on the fine grid, as in section 20. If T5 does, a way to evolve φ in Roemer is planned, by a writer who has read neither these notes nor the Toolkit. If none of them does, two things are left: that the Toolkit removes the trace at every stage and leaves the determinant alone, and that several choices act together. Then Roemer's own recipe in the third calculation is changed step by step into the Toolkit's.
+**A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
+**Prediction:** T5 carries or takes part 50 %; R13 10 %; R14 15 %.

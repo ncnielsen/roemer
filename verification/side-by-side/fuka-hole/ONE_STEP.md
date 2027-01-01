@@ -207,3 +207,15 @@ In S1 det γ̃ − 1 is no longer zero: typically 3.6·10⁻⁶ in box 4 and 2.6
 **So the rates of both programs are known at S1 too.** Both forms are published; neither is an error. The steps of way b still have the other form, so their verdict (own1, own2, coarse1) is not read. The third calculation gets the second form as an option from its own writer, and S1 is judged again by the same rules.
 
 **Seen by the way:** FORMULAS.md, part 4, lists the determinant, but not that the two programs then solve slightly different equations for K. Roemer divides by it, the Toolkit does not. How much that carries, only longer runs can say.
+
+## 14. S1 judged, 1 January 2027, 17:43: no unknown difference
+Way b and the rates in φ were calculated again with `--inverse undivided --lapse-trace reduced`, the form the Toolkit has (`results/one_step/S1.txt`):
+
+| | Word |
+|---|---|
+| (a) rates, each program against the third calculation in its own variable | **the same** in both |
+| (b) one own step, *inside* | **the same**, 168 of 168 |
+| (b) two own steps | the same everywhere but at the *filled* points (30 to 32), as in S0 |
+| (b) one whole coarse step | **the same**, 693 of 693, the filled points too |
+
+**Neither program has a term, a join or a step that is not on the list.** From the start and from t = 138 the third calculation, written from published equations by somebody who knows neither program, gives one coarse step of each of them, if it is told their choices. So the fast hole's larger constraint error in Roemer comes from the known choices, or from how they add up over many steps. By section 6 they are now changed one at a time. PLAN.md, section 23, does it in the two programs themselves, where a run to t = 150 or more is possible. The steps of part (c) from S0 are B2 and R4 over again and are not made; those from S1 wait for section 23.
