@@ -233,3 +233,15 @@ In no case is a mark changed or a row removed.
 **What follows.** The first word: the constraint-preserving edge for these equations is written and then judged by check 5's old criteria. The second: its writing stops until another cause is looked for. The third: back to the Author with the curves. Whatever comes out, check 5 stays failed, and γ₀ = 0.5 is not offered as a cure: by the calculation 0.3 grows again.
 **Prediction:** the first word, 60 %. Only the growth is asked for; the sizes of the errors may differ.
 **A second run in Z4c?** No: the question is about this edge and this damping.
+
+### Judged 1 January 2027, 14:52: **the edge with the damping**
+The control repeats the stored table in every digit. `results/damping_*.csv`.
+
+| γ₀ | growth of the metric's error, 280–640–1000M | the same, 100–280–460M | error at 1000M |
+|---|---|---|---|
+| 0.5/M | +0.03·10⁻³ | | 0.015, steady since 480M |
+| 1/M (today) | +1.90·10⁻³ | −0.80·10⁻³ | 0.019, swinging |
+| 2/M | +6.0·10⁻³ | +5.3·10⁻³ | 1.25 |
+
+Both parts of the rule are met: at 0.5 the rate is a sixtieth of today's (a quarter was allowed), at 2 it is 2.8 times today's (twice was asked for). The calculation in the radius had said "none" and "about three times faster" before the runs. The constraint error behaves alike: level at 0.5, a hundred times larger than at the start at 2.
+**What this does not say:** 0.5 is not a cure. Its error is larger than today's until about 540M, and it stays at 0.015, where it does not fall. Only the coarse grid was run. Check 5 stays failed (D150); the constraint-preserving edge is written next, and check 5 is then run with it by its old criteria.
