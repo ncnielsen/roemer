@@ -1,0 +1,66 @@
+# Rounding that adds up in the extraction of waves to infinity
+
+1 January 2027, 12:20, before any run and any code for it.
+
+**What is wrong.** On Robinson–Trautman waves of size A = 0.01 at l_max = 16 the error of the news at t = 2.5M is 1.04·10⁻¹⁰, 2.05·10⁻¹⁰ and 4.07·10⁻¹⁰ for time steps of 0.02, 0.01 and 0.005M (version 0.18, `new_checks_b robinson 0.01 16 STEP 2.5`). Half the step doubles it, so it grows with the number of steps. That is about 8·10⁻¹³ a step: small in every run so far, but it sets a floor that a finer step raises.
+
+**What Roemer does to its state at every step** (`solver/src/cce/evolve.rs`). The state is J on the volume, the angular coordinates as unit vectors x^i, and the inertial time.
+
+| | Operation | Can it add up? |
+|---|---|---|
+| a | J is replaced by its filtered self: forward and inverse transform, modes above l_max − 2 left out | yes: the two transforms are each other's inverse only to rounding, and the same small error comes back at every step. J = 0 in this solution, so here it can show little |
+| b | the three x^i are replaced in the same way | the same, on numbers of size 1 |
+| c | the increments of the Runge–Kutta step are added to J, x^i and the inertial time | rounding of the last digit per step, of changing sign |
+| d | the time is added up, t → t + dt | as c |
+
+What is filtered inside the right-hand side (H = ∂_u J, the velocity of x^i) is multiplied by dt and cannot give an error that grows as 1/dt.
+
+**Why the filters must stay.** Until 21 December 2026 only H was filtered. J kept its first modes above the filter for ever, and the strain of a binary ran away. The published method filters the time derivatives and volume quantities as part of a stable scheme; the cure here was to filter the evolved state as well.
+
+**The repair to be tried.** The filter F leaves out the modes above l_f: F = 1 − P, P the projection on the modes above l_f. Today the state becomes F(state), computed by a full round trip of all modes. The same in exact arithmetic is state − P(state): only the high modes go through the inverse transform, and they are subtracted. The low modes are then never rewritten, so that they collect no error, while the high ones are removed at every step as before. What is left of the rounding in P sits in the high modes and is removed at the next step. If rounding from c remains, the sums can carry their lost digits along (compensated summation).
+
+## Switches, one at a time
+
+On the example above, steps 0.02, 0.01 and 0.005M, l_max = 16, A = 0.01, everything else unchanged:
+
+| | Switch |
+|---|---|
+| W0 | none |
+| W1 | J not filtered after the step |
+| W2 | x^i not filtered after the step |
+| W3 | neither |
+| W4 | x^i filtered by removal, J as today |
+| W5 | both by removal |
+| W6 | sums of J, x^i and the inertial time compensated, filters as today |
+| W7 | W5 and W6 |
+
+An operation is said to add the rounding if the error at 0.005M without it is at least ten times smaller than with W0. W1 to W3 only find the cause. They are no repair, since the filters must stay.
+
+J is zero in this solution. So the round trip is also measured by itself: a field of spin 2 and one of spin 0 with modes up to l_f and size 1 is filtered 125, 250, 500 and 1000 times by either form, and compared with itself before.
+
+## Criteria
+
+| | Criterion | Reason |
+|---|---|---|
+| R1 | W0 gives the three errors above to 5 % | the same fault is being looked at |
+| R2 | with the repair, the error at t = 2.5M at half the step is at most 1.2 times that at the step, for 0.02 → 0.01 and 0.01 → 0.005 | flat is 1, rounding of changing sign would give 1.41, today's is 1.97 |
+| R3 | with the repair, the error at 0.005M is at most a tenth of today's | otherwise another source is as large |
+| R4 | filtered 1000 times by removal, both fields change by at most 2 times what they change after 125 times | shows for J what the example cannot |
+| R5 | check 10 of `new-checks-0.16b` with its old criteria unchanged, all ten runs: passed, and no news error larger than 1.05 times the present one | the exact wave must not get worse |
+| R6 | the case that ran away stays bounded: `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` with the repair in place of today's filter, its own limits unchanged; the largest strain after u = 30 within 1 % of today's | it fails without a filter of the state |
+| R7 | the radially deformed hole, `deformed_worldtube_radiates_no_news`, its own limits unchanged, with the repair | the other case that grows at the filter's edge |
+| R8 | the binary's record that ran away on 21 December (r = 30, from t = 80 to 200, l_max 16, 20 and 24, each with l_f = 14): finite, and the inertial time and the strain's (2,2) mode within 1 % of today's filter at u = 200 | the real case. It needs the saved record, which is not on this laptop |
+| R9 | off: the same bits as before in every test of the extraction and in the example | nobody's run may change |
+| R10 | cost of a step with the repair at most 1.05 times today's | it does less work, so more would be a fault |
+
+R2 to R7 are judged for the repair of W5. If W5 misses R2 or R3 and W7 meets them, the repair is W7. If both miss, no option is added, and the finding is reported. No criterion is changed after a run.
+
+**As an option**, off by default, if R1 to R7, R9 and R10 are met. R8 and a release must come before it can become the default, and that is the Author's decision.
+
+**Second run in the generalized harmonic formulation: no.** The extraction takes the metric on a sphere, whatever equations gave it, and the exact solution here needs no evolution at all. The fault is within the extraction.
+
+**Predictions.** W2 and W3 remove the growth, W1 and W6 change nothing that can be seen (85 %). W4 and W5 meet R2 and R3 (75 %); the error left is 10⁻¹² to 10⁻¹¹. R6 and R7 met (90 %).
+
+**Time.** The switches: to be measured with the first run; what takes over ten minutes goes to the workstation as a script. R5 took about half an hour there by its plan's estimate. Coding: under an hour, most of it building and tests.
+
+**Sources.** Bishop, Gómez, Lehner, Maharaj & Winicour 1997, gr-qc/9708065 (the characteristic equations); Moxon, Scheel & Teukolsky 2020, arXiv:2007.01339, and Moxon et al. 2021, arXiv:2110.08635 (the scheme), as they are cited in Roemer's own code; Roemer's plans `plan_cce_gate.md` (steps 1b to 1d) and `plan_memory.md`. The repair is derived here. No other program's source was read for this, nor notes on one. Comments in `evolve.rs` that name another program were there before.
