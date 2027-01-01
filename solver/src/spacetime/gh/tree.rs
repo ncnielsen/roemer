@@ -7,14 +7,14 @@
 //! Several boxes per level are allowed (each with its parent); boxes of a level must not overlap (no merging yet:
 //! binary black holes in GH need it).
 
-use super::equations::{spatial_determinant, GhParams, NF};
-use super::grid::{GhKernel, PointKernel};
+use super::equations::{GhParams, NF, spatial_determinant};
 use super::excision::Excision;
-use super::grid::{GhBoundary, GhGrid, BAND, SIXTH_ORDER};
-use crate::mesh::place::{self, nearest, Cells};
-use crate::mesh::nested::{MARGIN, RESTRICT_MARGIN};
-use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
+use super::grid::{BAND, GhBoundary, GhGrid, SIXTH_ORDER};
+use super::grid::{GhKernel, PointKernel};
 use crate::analysis::sphere::interpolate;
+use crate::mesh::nested::{MARGIN, RESTRICT_MARGIN};
+use crate::mesh::place::{self, Cells, nearest};
+use crate::mesh::step::{BoxId, Boxes, Interval, Plan, execute};
 
 /// One box.
 pub struct GhNode {
@@ -29,7 +29,11 @@ pub struct GhNode {
 
 impl GhNode {
     fn for_step(&mut self) -> GhBox<'_> {
-        GhBox { grid: &mut self.grid, parent: self.parent, older: &mut self.older }
+        GhBox {
+            grid: &mut self.grid,
+            parent: self.parent,
+            older: &mut self.older,
+        }
     }
 
     pub fn half_width(&self) -> f64 {
@@ -64,7 +68,14 @@ pub struct GhTree {
 }
 
 /// A parent's states for a child's band: (old, new, older, parent n, parent h, parent origin).
-type ParentData<'a> = (&'a [f64], &'a [f64], Option<&'a [f64]>, usize, f64, [f64; 3]);
+type ParentData<'a> = (
+    &'a [f64],
+    &'a [f64],
+    Option<&'a [f64]>,
+    usize,
+    f64,
+    [f64; 3],
+);
 
 /// One box for [`crate::mesh::step::execute`]: its grid, and where its parent's earlier values are kept.
 pub(super) struct GhBox<'a> {
@@ -96,7 +107,9 @@ impl Boxes for GhBoxes<'_> {
         self.levels[b.level][b.index].grid.raw_mut()
     }
     fn rates(&self, b: BoxId) -> Vec<f64> {
-        self.levels[b.level][b.index].grid.rhs_kernel(self.kernel, self.eps_ko)
+        self.levels[b.level][b.index]
+            .grid
+            .rhs_kernel(self.kernel, self.eps_ko)
     }
     fn edge(&mut self, at: f64) {
         (self.outer)(self.levels[0][0].grid, at);
@@ -106,7 +119,18 @@ impl Boxes for GhBoxes<'_> {
     }
     fn band(&mut self, b: BoxId, values: Interval, at: f64) {
         let (child, parent) = self.with_parent(b);
-        GhTree::fill_band(child.grid, (values.before, values.after, child.older.as_deref(), parent.n(), parent.h(), parent.origin), at);
+        GhTree::fill_band(
+            child.grid,
+            (
+                values.before,
+                values.after,
+                child.older.as_deref(),
+                parent.n(),
+                parent.h(),
+                parent.origin,
+            ),
+            at,
+        );
     }
     fn hand(&mut self, b: BoxId, earlier: Vec<f64>) {
         *self.levels[b.level][b.index].older = Some(earlier);
@@ -126,12 +150,19 @@ impl GhTree {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
-        let mut tree = Self { levels: Vec::new(), t: 0.0, excision: None, plan: None };
+        let mut tree = Self {
+            levels: Vec::new(),
+            t: 0.0,
+            excision: None,
+            plan: None,
+        };
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for mut g in boxes {
                 if g.sixth_order() {
-                    return Err(format!("{SIXTH_ORDER} are for one periodic box, not for a refined tree"));
+                    return Err(format!(
+                        "{SIXTH_ORDER} are for one periodic box, not for a refined tree"
+                    ));
                 }
                 if g.boundary() == GhBoundary::Periodic || g.dims() != [g.n(); 3] {
                     return Err("GH refinement needs cubic, non-periodic boxes".into());
@@ -142,17 +173,41 @@ impl GhTree {
                     let up = &tree.levels[l - 1];
                     let hp = up[0].grid.h();
                     if g.n() % 4 != 1 || (g.h() * 2.0 - hp).abs() > 1e-12 * hp {
-                        return Err(format!("level {l}: a box needs n ≡ 1 (mod 4) and half the spacing of level {}", l - 1));
+                        return Err(format!(
+                            "level {l}: a box needs n ≡ 1 (mod 4) and half the spacing of level {}",
+                            l - 1
+                        ));
                     }
                     let i = up
                         .iter()
-                        .position(|p| place::fits(g.n(), nearest(p.grid.origin, g.origin, hp), p.grid.n(), MARGIN))
-                        .ok_or(format!("level {l}: the box at {:?} lies in no box of level {}", g.origin, l - 1))?;
-                    let cells = up[i].place_below(g.origin).ok_or_else(|| format!("level {l}: the box at {:?} is not centred on a point of its parent", g.origin))?;
+                        .position(|p| {
+                            place::fits(
+                                g.n(),
+                                nearest(p.grid.origin, g.origin, hp),
+                                p.grid.n(),
+                                MARGIN,
+                            )
+                        })
+                        .ok_or(format!(
+                            "level {l}: the box at {:?} lies in no box of level {}",
+                            g.origin,
+                            l - 1
+                        ))?;
+                    let cells = up[i].place_below(g.origin).ok_or_else(|| {
+                        format!(
+                            "level {l}: the box at {:?} is not centred on a point of its parent",
+                            g.origin
+                        )
+                    })?;
                     g.set_boundary(GhBoundary::Fixed);
                     (i, cells)
                 };
-                nodes.push(GhNode { grid: g, cells, parent, older: None });
+                nodes.push(GhNode {
+                    grid: g,
+                    cells,
+                    parent,
+                    older: None,
+                });
             }
             tree.levels.push(nodes);
         }
@@ -160,14 +215,48 @@ impl GhTree {
     }
 
     /// Nested cubes of `n` points centred on `centre`, level l with spacing h0/2^l; level 0 with `boundary`.
-    pub fn nested(n: usize, h0: f64, n_levels: usize, centre: [f64; 3], boundary: GhBoundary) -> Result<Self, String> {
-        let levels = (0..n_levels).map(|l| vec![GhGrid::new(n, h0 / (1u64 << l) as f64, if l == 0 { boundary } else { GhBoundary::Fixed }, centre)]).collect();
+    pub fn nested(
+        n: usize,
+        h0: f64,
+        n_levels: usize,
+        centre: [f64; 3],
+        boundary: GhBoundary,
+    ) -> Result<Self, String> {
+        let levels = (0..n_levels)
+            .map(|l| {
+                vec![GhGrid::new(
+                    n,
+                    h0 / (1u64 << l) as f64,
+                    if l == 0 { boundary } else { GhBoundary::Fixed },
+                    centre,
+                )]
+            })
+            .collect();
         Self::new(levels)
     }
 
     /// [`Self::nested`] with boxes of another field count (`flat`: the fields' flat values; [`GhGrid::with_fields`]).
-    pub fn nested_with(n: usize, h0: f64, n_levels: usize, centre: [f64; 3], boundary: GhBoundary, flat: &[f64]) -> Result<Self, String> {
-        let levels = (0..n_levels).map(|l| vec![GhGrid::new(n, h0 / (1u64 << l) as f64, if l == 0 { boundary } else { GhBoundary::Fixed }, centre).with_fields(flat.to_vec())]).collect();
+    pub fn nested_with(
+        n: usize,
+        h0: f64,
+        n_levels: usize,
+        centre: [f64; 3],
+        boundary: GhBoundary,
+        flat: &[f64],
+    ) -> Result<Self, String> {
+        let levels = (0..n_levels)
+            .map(|l| {
+                vec![
+                    GhGrid::new(
+                        n,
+                        h0 / (1u64 << l) as f64,
+                        if l == 0 { boundary } else { GhBoundary::Fixed },
+                        centre,
+                    )
+                    .with_fields(flat.to_vec()),
+                ]
+            })
+            .collect();
         Self::new(levels)
     }
 
@@ -206,7 +295,10 @@ impl GhTree {
 
     /// [`GhGrid::set_shift_term`] on every grid.
     pub fn set_shift_term(&mut self, on: bool) {
-        self.levels.iter_mut().flatten().for_each(|n| n.grid.set_shift_term(on));
+        self.levels
+            .iter_mut()
+            .flatten()
+            .for_each(|n| n.grid.set_shift_term(on));
     }
 
     /// [`GhGrid::set_copy_reach`] on every box.
@@ -232,10 +324,20 @@ impl GhTree {
 
     /// Put box (l, i) at `origin` (a saved state's); an error if that is no point of its parent.
     pub(crate) fn put(&mut self, l: usize, i: usize, origin: [f64; 3]) -> Result<(), String> {
-        let at = self.levels.get(l).and_then(|v| v.get(i)).ok_or("checkpoint: another layout of boxes")?;
+        let at = self
+            .levels
+            .get(l)
+            .and_then(|v| v.get(i))
+            .ok_or("checkpoint: another layout of boxes")?;
         let cells = match l {
             0 => [0; 3],
-            _ => self.levels[l - 1][at.parent].place_below(origin).ok_or_else(|| format!("level {l}: the box at {origin:?} is not centred on a point of its parent"))?,
+            _ => self.levels[l - 1][at.parent]
+                .place_below(origin)
+                .ok_or_else(|| {
+                    format!(
+                        "level {l}: the box at {origin:?} is not centred on a point of its parent"
+                    )
+                })?,
         };
         let node = &mut self.levels[l][i];
         (node.grid.origin, node.cells) = (origin, cells);
@@ -248,7 +350,11 @@ impl GhTree {
         let centre = self.levels[0][0].grid.origin;
         self.levels.windows(2).all(|two| {
             let h = two[0][0].grid.h();
-            two[1].iter().all(|b| (0..3).all(|a| (b.grid.origin[a] - centre[a] - b.cells[a] as f64 * h).abs() <= 1e-3 * h))
+            two[1].iter().all(|b| {
+                (0..3).all(|a| {
+                    (b.grid.origin[a] - centre[a] - b.cells[a] as f64 * h).abs() <= 1e-3 * h
+                })
+            })
         })
     }
 
@@ -271,7 +377,12 @@ impl GhTree {
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
-                    let edge = ix < BAND || iy < BAND || iz < BAND || ix >= n - BAND || iy >= n - BAND || iz >= n - BAND;
+                    let edge = ix < BAND
+                        || iy < BAND
+                        || iz < BAND
+                        || ix >= n - BAND
+                        || iy >= n - BAND
+                        || iz >= n - BAND;
                     if !edge {
                         continue;
                     }
@@ -280,7 +391,10 @@ impl GhTree {
                     let nf = child.nf();
                     let b = child.index(ix, iy, iz) * nf;
                     for f in 0..nf {
-                        let at = |state: &[f64]| interpolate(state, pn, ph, nf, f, x).expect("a refined box must lie inside its parent");
+                        let at = |state: &[f64]| {
+                            interpolate(state, pn, ph, nf, f, x)
+                                .expect("a refined box must lie inside its parent")
+                        };
                         let mut v = w_old * at(old) + w_new * at(new);
                         if let Some(o) = older {
                             v += w_older * at(o);
@@ -295,7 +409,9 @@ impl GhTree {
     /// Inject the child's values into the coincident parent points of the child's interior.
     pub fn restrict(parent: &mut GhGrid, child: &GhGrid) {
         let (nc, np) = (child.n(), parent.n());
-        let off: [usize; 3] = place::first_point(np, nc, nearest(parent.origin, child.origin, parent.h())).map(|v| v as usize);
+        let off: [usize; 3] =
+            place::first_point(np, nc, nearest(parent.origin, child.origin, parent.h()))
+                .map(|v| v as usize);
         let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
         for cx in (lo..nc - lo).step_by(2) {
             for cy in (lo..nc - lo).step_by(2) {
@@ -310,16 +426,44 @@ impl GhTree {
     }
 
     /// One step of level 0 by `dt` (level l takes 2^l steps); `outer(grid, t)` sets level 0's band when it is fixed.
-    pub fn step_with(&mut self, dt: f64, p: &GhParams, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
+    pub fn step_with(
+        &mut self,
+        dt: f64,
+        p: &GhParams,
+        eps_ko: f64,
+        outer: &dyn Fn(&mut GhGrid, f64),
+    ) {
         self.step_kernel_with(dt, &GhKernel(p), eps_ko, outer);
     }
 
     /// [`Self::step_with`] for any [`PointKernel`] (boxes made with its field count).
-    pub fn step_kernel_with(&mut self, dt: f64, p: &dyn PointKernel, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
+    pub fn step_kernel_with(
+        &mut self,
+        dt: f64,
+        p: &dyn PointKernel,
+        eps_ko: f64,
+        outer: &dyn Fn(&mut GhGrid, f64),
+    ) {
         let t0 = self.t;
-        let levels: Vec<Vec<_>> = self.levels.iter_mut().map(|l| l.iter_mut().map(GhNode::for_step).collect()).collect();
-        let parents = levels.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect();
-        execute(Plan::kept(&mut self.plan, parents), dt, &mut GhBoxes { levels, kernel: p, eps_ko, outer: &mut |g, frac| outer(g, t0 + frac * dt) });
+        let levels: Vec<Vec<_>> = self
+            .levels
+            .iter_mut()
+            .map(|l| l.iter_mut().map(GhNode::for_step).collect())
+            .collect();
+        let parents = levels
+            .iter()
+            .map(|l| l.iter().map(|b| b.parent).collect())
+            .collect();
+        execute(
+            Plan::kept(&mut self.plan, parents),
+            dt,
+            &mut GhBoxes {
+                levels,
+                kernel: p,
+                eps_ko,
+                outer: &mut |g, frac| outer(g, t0 + frac * dt),
+            },
+        );
         self.t += dt;
     }
 
@@ -364,12 +508,25 @@ impl GhTree {
     /// Move box (l, i) by `cells` of its parent's spacing.
     fn shift_box(&mut self, l: usize, i: usize, cells: [i64; 3]) -> Result<(), String> {
         let p = self.levels[l][i].parent;
-        let (hp, pn, porigin) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].grid.n(), self.levels[l - 1][p].grid.origin);
+        let (hp, pn, porigin) = (
+            self.levels[l - 1][p].grid.h(),
+            self.levels[l - 1][p].grid.n(),
+            self.levels[l - 1][p].grid.origin,
+        );
         let node = &self.levels[l][i];
-        let new_origin: [f64; 3] = std::array::from_fn(|a| node.grid.origin[a] + cells[a] as f64 * hp);
+        let new_origin: [f64; 3] =
+            std::array::from_fn(|a| node.grid.origin[a] + cells[a] as f64 * hp);
         let place = place::moved(node.cells, cells);
-        if !place::fits(node.grid.n(), place::offset(place, self.levels[l - 1][p].cells), pn, MARGIN) {
-            return Err(format!("a box of level {l} would leave its parent following the black hole: enlarge level {}", l - 1));
+        if !place::fits(
+            node.grid.n(),
+            place::offset(place, self.levels[l - 1][p].cells),
+            pn,
+            MARGIN,
+        ) {
+            return Err(format!(
+                "a box of level {l} would leave its parent following the black hole: enlarge level {}",
+                l - 1
+            ));
         }
         let parent = self.levels[l - 1][p].grid.raw().to_vec();
         let node = &mut self.levels[l][i];
@@ -381,15 +538,21 @@ impl GhTree {
                 for iz in 0..n {
                     let nf = node.grid.nf();
                     let b = node.grid.index(ix, iy, iz) * nf;
-                    let src = [ix as i64 + 2 * cells[0], iy as i64 + 2 * cells[1], iz as i64 + 2 * cells[2]];
+                    let src = [
+                        ix as i64 + 2 * cells[0],
+                        iy as i64 + 2 * cells[1],
+                        iz as i64 + 2 * cells[2],
+                    ];
                     if src.iter().all(|&v| v >= 0 && (v as usize) < n) {
-                        let sb = ((src[0] as usize * n + src[1] as usize) * n + src[2] as usize) * nf;
+                        let sb =
+                            ((src[0] as usize * n + src[1] as usize) * n + src[2] as usize) * nf;
                         node.grid.raw_mut()[b..b + nf].copy_from_slice(&old[sb..sb + nf]);
                     } else {
                         let xg = node.grid.point(ix, iy, iz);
                         let x = [xg[0] - porigin[0], xg[1] - porigin[1], xg[2] - porigin[2]];
                         for f in 0..nf {
-                            node.grid.raw_mut()[b + f] = interpolate(&parent, pn, hp, nf, f, x).map_err(|e| format!("shift: {e:?}"))?;
+                            node.grid.raw_mut()[b + f] = interpolate(&parent, pn, hp, nf, f, x)
+                                .map_err(|e| format!("shift: {e:?}"))?;
                         }
                     }
                 }
@@ -409,14 +572,35 @@ impl GhTree {
     /// Where the determinant of the spatial metric is not positive, in words; `None` where it is positive everywhere. The
     /// finest such level is named, since the coarser ones take its values.
     pub(crate) fn wrong_determinant(&self) -> Option<String> {
-        let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, n)| (l, i, n)));
-        let (l, i, g, (p, points)) = boxes.into_iter().find_map(|(l, i, n)| Some((l, i, &n.grid, n.grid.wrong_determinant()?)))?;
+        let boxes = self
+            .levels
+            .iter()
+            .enumerate()
+            .rev()
+            .flat_map(|(l, level)| level.iter().enumerate().map(move |(i, n)| (l, i, n)));
+        let (l, i, g, (p, points)) = boxes
+            .into_iter()
+            .find_map(|(l, i, n)| Some((l, i, &n.grid, n.grid.wrong_determinant()?)))?;
         let [_, ny, nz] = g.dims();
         let x = g.point(p / (ny * nz), (p / nz) % ny, p % nz);
         let det = spatial_determinant(&g.raw()[p * g.nf()..]);
-        let which = if self.levels[l].len() > 1 { format!(", box {}", i + 1) } else { String::new() };
-        let more = if points > 1 { format!(", the first of {points} such points in that box") } else { String::new() };
-        Some(format!("the determinant of the spatial metric is {det:e} at ({}, {}, {}) on level {}{which}{more}. It must be positive: the equations have no meaning there", x[0], x[1], x[2], l + 1))
+        let which = if self.levels[l].len() > 1 {
+            format!(", box {}", i + 1)
+        } else {
+            String::new()
+        };
+        let more = if points > 1 {
+            format!(", the first of {points} such points in that box")
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "the determinant of the spatial metric is {det:e} at ({}, {}, {}) on level {}{which}{more}. It must be positive: the equations have no meaning there",
+            x[0],
+            x[1],
+            x[2],
+            l + 1
+        ))
     }
 }
 
@@ -430,16 +614,27 @@ mod tests {
     fn places_and_positions_move_together() {
         let mut t = GhTree::nested(33, 0.8, 3, [0.3, 0.0, 0.0], GhBoundary::Radiative).unwrap();
         for k in 1..6 {
-            assert!(t.follow_target(1, [0.3 + 0.27 * k as f64, -0.13 * k as f64, 0.0]).unwrap());
+            assert!(
+                t.follow_target(1, [0.3 + 0.27 * k as f64, -0.13 * k as f64, 0.0])
+                    .unwrap()
+            );
             assert!(t.places_agree());
         }
         let place = (t.levels[2][0].cells, t.levels[2][0].grid.origin);
-        assert!(t.shift_box(2, 0, [9, 0, 0]).unwrap_err().contains("would leave its parent"));
+        assert!(
+            t.shift_box(2, 0, [9, 0, 0])
+                .unwrap_err()
+                .contains("would leave its parent")
+        );
         assert_eq!(place, (t.levels[2][0].cells, t.levels[2][0].grid.origin));
         let mut off = place.1;
         t.put(2, 0, off).unwrap();
         off[1] += 0.1;
-        assert!(t.put(2, 0, off).unwrap_err().contains("not centred on a point"));
+        assert!(
+            t.put(2, 0, off)
+                .unwrap_err()
+                .contains("not centred on a point")
+        );
         t.levels[1][0].cells[2] += 1;
         assert!(!t.places_agree());
     }
