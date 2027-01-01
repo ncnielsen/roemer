@@ -119,3 +119,5 @@ Reported besides: the rest mass changes by 1.1·10⁻⁷ of itself in 4.9 ms, th
 **A second run in the generalized harmonic formulation:** not yet, as in section 11.
 
 **`default` and `limiter` read, 1 January 2027, 18:18.** The control fails again, as it must: −3.14 %. With MC in place of WENO-Z the density falls by 2.32 %, where `r0375` has +0.59 %: 0.78 of the way back. **The reconstruction carries it.** The other three run.
+
+**`edge` read, 1 January 2027, 20:28:** +0.48 %, 0.03 of the way back: the outer edge **does not** carry it. Two runs are left.
