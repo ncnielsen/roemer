@@ -72,18 +72,19 @@ fn row(g: &GhGrid, amplitude: f64, t: f64) {
     );
 }
 
-fn gauge(amplitude: f64, rho: usize, t_end: f64, every: f64) {
+/// `parts`: what the time step is divided by, the dissipation and γ₀ (check 8: 1, 0.1, 1).
+fn gauge(amplitude: f64, rho: usize, t_end: f64, every: f64, parts: [f64; 3]) {
     let p = GhParams {
-        gamma0: 1.0,
+        gamma0: parts[2],
         ..GhParams::default()
     };
     let mut g = initial_grid(GhTestbed::GaugeWave { amplitude }, rho);
-    let dt = 0.25 / (50 * rho) as f64;
+    let dt = 0.25 / (50 * rho) as f64 / parts[0];
     let per_row = (every / dt).round() as usize;
     println!("t,linf_gxx,l2_gxx,mean_gyy");
     row(&g, amplitude, 0.0);
     for k in 1..=(t_end / every).round() as usize {
-        (0..per_row).for_each(|_| g.step_rk4(dt, &p, 0.1));
+        (0..per_row).for_each(|_| g.step_rk4(dt, &p, parts[1]));
         let t = (k * per_row) as f64 * dt;
         if !g.finite() {
             println!("# not finite at t = {t}");
@@ -115,7 +116,14 @@ fn main() {
     let number = |i: usize| a[i].parse::<f64>().unwrap();
     match a.first().map(|s| s.as_str()) {
         Some("laws") if a.len() > 1 => laws(&a[1..]),
-        Some("gauge") if a.len() == 5 => gauge(number(1), number(2) as usize, number(3), number(4)),
+        Some("gauge") if a.len() == 5 || a.len() == 8 => {
+            let parts = if a.len() == 8 {
+                [number(5), number(6), number(7)]
+            } else {
+                [1.0, 0.1, 1.0]
+            };
+            gauge(number(1), number(2) as usize, number(3), number(4), parts)
+        }
         Some("series") if a.len() == 3 => series(&a[1], &a[2]),
         _ => panic!("see the head of solver/examples/new_checks.rs"),
     }
