@@ -9,6 +9,8 @@
 //! `RICCI=1` takes the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`, `verification/published-ricci/PLAN.md`).
 //! `NOISE=0.1` scales the noise of robust-stability by this factor.
 //! `NOISE_SEED=1` draws another sample of that noise, of the same size and in the same fields (`verification/new-checks-0.15/PLAN.md`).
+//! `NOISE_ADM=1` draws a sample (1, 2, …) that lies in the metric, the extrinsic curvature and the lapse only, as the Einstein Toolkit puts it; the evolved fields
+//! follow from them, and linf_g is then the largest error of all six components of the metric (`verification/side-by-side/standard-waves/PLAN.md`, section 12).
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
@@ -132,19 +134,37 @@ fn new_noise(g: &mut Z4cGrid, rho: usize, seed: u64) {
     let amp = 1e-10 / (rho * rho) as f64;
     let mut state = seed << 8 | rho as u64;
     for (i, v) in g.raw_mut().iter_mut().enumerate() {
-        // the splitmix64 sequence: neighbouring seeds give unrelated numbers
-        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^= z >> 31;
+        let z = splitmix(&mut state);
         let f = i % F;
         if (Z_BETA..Z_BETA + 3).contains(&f) {
             continue;
         }
         let flat = [Z_CHI, Z_GT, Z_GT + 3, Z_GT + 5, Z_ALPHA].contains(&f) as u8 as f64;
-        *v = flat + amp * (2.0 * (z >> 11) as f64 / (1u64 << 53) as f64 - 1.0);
+        *v = flat + amp * z;
     }
+}
+
+/// Flat space with noise, uniform in (−a, a) with a = 10⁻¹⁰/ρ², in g_ij, K_ij and α.
+fn adm_noise(g: &mut Z4cGrid, rho: usize, seed: u64) {
+    let amp = 1e-10 / (rho * rho) as f64;
+    let (first, n) = (g.point(0, 0, 0)[0], g.dims()[0]);
+    let mut state = seed << 8 | rho as u64;
+    let noise: Vec<[f64; 13]> = (0..n).map(|_| std::array::from_fn(|_| amp * splitmix(&mut state))).collect();
+    g.fill_from_adm(|x| {
+        let q = &noise[((x[0] - first) * n as f64).round() as usize];
+        let flat = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+        (std::array::from_fn(|c| flat[c] + q[c]), std::array::from_fn(|c| q[6 + c]), 1.0 + q[12], [0.0; 3])
+    });
+}
+
+/// The next number in (−1, 1) of the splitmix64 sequence: neighbouring seeds give unrelated numbers.
+fn splitmix(state: &mut u64) -> f64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    2.0 * (z >> 11) as f64 / (1u64 << 53) as f64 - 1.0
 }
 
 /// F_k = (1/N) Σ v_n e^{−2πik x_n}, k = 0 (real) and 1.
@@ -186,6 +206,11 @@ fn main() {
         assert_eq!(test, Testbed::RobustStability, "NOISE_SEED is for robust-stability");
         let seed: u64 = s.parse().expect("NOISE_SEED");
         new_noise(&mut g, rho, seed);
+    }
+    let adm = std::env::var("NOISE_ADM").ok();
+    if let Some(s) = &adm {
+        assert_eq!(test, Testbed::RobustStability, "NOISE_ADM is for robust-stability");
+        adm_noise(&mut g, rho, s.parse().expect("NOISE_ADM"));
     }
     if let Ok(s) = std::env::var("NOISE") {
         assert_eq!(test, Testbed::RobustStability, "NOISE is for robust-stability");
@@ -232,6 +257,9 @@ fn main() {
             let v = g.get(ix, 0, 0, Z_GT + c) / chi;
             (num[ix], exact[ix]) = (v - 1.0, ge[c] - 1.0);
             linf = linf.max((v - ge[c]).abs());
+            if adm.is_some() {
+                linf = (0..6).fold(linf, |m, c| m.max((g.get(ix, 0, 0, Z_GT + c) / chi - ge[c]).abs()));
+            }
             rel = rel.max((v / ge[c] - 1.0).abs());
             let gtt = |al: f64, gxx: f64, bx: f64| -al * al + gxx * bx * bx;
             let tt = gtt(g.get(ix, 0, 0, Z_ALPHA), g.get(ix, 0, 0, Z_GT) / chi, g.get(ix, 0, 0, Z_BETA));

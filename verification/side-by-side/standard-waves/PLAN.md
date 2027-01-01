@@ -76,3 +76,20 @@ Output of `tools/judge.py`: `results/judged.txt`.
 - **Three waves fail in both programs.** They stay failed on the website; the Toolkit's numbers are told beside them.
 - **The noise is where ours stands alone:** over the short time only Roemer misses, and over the long time it grows three to six times as much. The noise is not put on the same fields in both programs (section 4), so the first step is a common start. That gets its own plan.
 - **The diagonal wave:** the Toolkit's error is smaller, 0.56 and 0.30 of ours at ρ = 1 and 2. It misses 1 % too, but ρ = 3 was not run.
+
+## 12. The noise from a common start: rules written 1 January 2027, before these runs
+Section 11 leaves the noise as the case where Roemer stands alone. Two differences are known from section 4: the Toolkit's noise lies in g_ij, K_ij and α only, so its evolved fields begin with det γ̃ = 1 and tr Ã = 0, while ours lies in every evolved field and breaks both; and the Toolkit takes the trace out of Ã at every step, which Roemer does only with `impose_algebraic_constraints`. Which of the two makes the difference?
+
+**Runs:** Roemer, CCZ4 without damping and dissipation, noise placed as the Toolkit places it (`NOISE_ADM`), three samples, ρ = 1 and 2, the option off and on, both lengths: 24 runs of some minutes on a processor (`tools/noise_ours.sh`). E is the Toolkit's measure, the largest error of the six components of g_ij.
+**Seen before:** nothing of these runs. Known: with noise in every field the option makes the check pass (`../../algebraic-constraints/README.md`).
+
+**Read** by the median of the three samples' growth (`tools/noise_judge.py`), for each length, with the check's own limits, 3 and 1.5:
+
+| Word | If | What follows |
+|---|---|---|
+| **the start** | with the option off it is within the limit at both ρ | from the Toolkit's start Roemer does as well; the two programs were given different problems, and section 11's "only Roemer" is taken back for this case. The check itself stays failed |
+| **the step** | off it is outside at one ρ or both, on it is within at both | the missing correction makes the difference, and whether the option becomes the usual setting is a question for the Author |
+| **not decided** | else | |
+
+**A second run in the generalized harmonic formulation?** No: it has neither of the two conditions.
+**Prediction:** the start, 75 %.
