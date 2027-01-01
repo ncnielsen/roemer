@@ -1,6 +1,6 @@
 # Buffer points around refined boxes: a plan
 
-1 January 2027, before any code for it. An option, off unless it is asked for; no run without it changes.
+1 January 2027, before any code for it; the order of the steps, the saved states and part C were settled the same day, before any run. An option, off unless it is asked for; no run without it changes.
 
 **Why.** Roemer fills the edge of a refined box after every stage of a Runge–Kutta step, with the parent's values at that stage's time. The stages themselves would give slightly other values. With second derivatives in space this can cost an order ([Schnetter, Hawley and Hawke 2004](https://arxiv.org/abs/gr-qc/0310042), Sec. II C, App. A), and at fourth order it can leave growing modes ([Lehner, Liebling and Reula 2005](https://arxiv.org/abs/gr-qc/0510111)). Their cure: fill a wider edge once, and let the stages use it up.
 
@@ -33,7 +33,7 @@ Several cards: `multi/tree.rs:744` (edge) and `:762` (stage), `multi/between.rs:
 - **Copied** from point 14 + 2 × `join_uncopied`; without buffer points from 4 + 2 × `join_uncopied`.
 - **`join_refill` is not always felt.** With 4 points per axis the edge of a single box reads a copied point only if `join_uncopied = 0`, with `join_order = 6` also if it is 1. A setting without effect is refused; alone, the key is tested with `join_order = 6`.
 - **Room.** A box needs 9 parent cells to its parent's faces (10 with `join_order = 6`), today 4 (5).
-- **Refused** where `join_order = 6` is (one level, fluids, `"gh"`, `scalar_gauss_bonnet`); moving boxes until step 7, several cards until step 8.
+- **Refused** where `join_order = 6` is (one level, fluids, `"gh"`, `scalar_gauss_bonnet`); moving boxes until step 6, several cards until step 7.
 
 ## What it touches
 
@@ -49,29 +49,29 @@ These are counts, the same for processor and cards; times are to be measured.
 
 - **Moving and merging** are decided with the boxes as written, so they happen when they do today; then all 13 points are filled from the parent.
 - **Several cards:** the region computed depends on the stage, the parent's patches are thicker, and blocks at a face have little work in late stages. The planner must count this.
-- **Saved states** hold the boxes as stored. A resumed run needs the same keys; a branch may change the last two, not `join_buffer`.
+- **Saved states** hold the boxes as written, as today, and with `join_buffer` the values of the added points in a section of their own. A saved state without that section, such as an old one, still loads: the added points are then filled from the parent. A resumed run needs the same keys; a branch may change all three.
 - **`roemer check`:** memory, room and refusals; no advice before something is measured. **Output** shows the box as written. **Guide:** the section on joins and the table of keys.
 
 ## Steps, smallest first
 
-1. The list of a step with the three choices; its check counts the valid points left. Processor, boxes at rest, whole box at every stage. *Tests:* B1, B3; NaN in the used-up points never reaches the box's own part. Then **part A**.
-2. One card, whole box. *Test:* the processor's bits. Then **part B**. Work goes on only if C1 to C3 are met.
+1. `join_uncopied` and `join_refill`, which need no larger boxes: processor, one card, keys, `roemer check`, saved states, guide. *Tests:* B1, refusals, a resumed run ends in the bits of the straight one, the card has the processor's bits.
+2. `join_buffer = 12` for boxes at rest, one in another: processor and one card, whole box at every stage, with keys and saved states as in step 1. Moving, merging and adaptive boxes, several cards and generalized harmonic runs are refused. *Tests:* those of step 1, B3, and NaN in the used-up points never reaches the box's own part. Then **parts A, B and C**. Work goes on only if C1 to C3 are met.
 3. Shrinking stages on both. *Tests:* B2, C4.
 4. The rival on the processor, judged by part A.
-5. Keys, `roemer check`, saved states, guide. *Tests:* refusals; a resumed run ends in the bits of the straight one.
-6. The regular tests: order at the join for a wave, error of the stationary hole.
-7. Moving, merging and adaptive boxes. *Test:* `scalar_wave_tree.rs`, moving.
-8. Several cards. *Test:* the bits of one card.
+5. The regular tests: order at the join for a wave, error of the stationary hole.
+6. Moving, merging and adaptive boxes. *Test:* `scalar_wave_tree.rs`, moving.
+7. Several cards. *Test:* the bits of one card.
 
 ## The first experiment
 
 **A. Waves with known solutions, processor.** The scalar wave of `solver/tests/scalar_wave_tree.rs` at refinements 2, 4 and 6, and the quadrupole wave of `join_order_wave.rs` in Z4c at spacings 0.4, 0.2 and 0.133.
 **B. One hole at rest, one card.** Mass 1, 8 boxes, 65 and 97 points, to 50M, twice: a puncture with a collapsed lapse, whose gauge wave crosses the joins; and the slice of `verification/stationary-trumpet`. The slice hardly changes in time, so it can show harm but hardly a gain.
-**Runs of each:** today's join with `join_order` 4 and 6; `join_buffer = 12` alone; `join_uncopied = 0` alone; `join_refill` alone (order 6); all three; and, except for the scalar wave, a **control**: today's join with boxes of 20 points more, the same memory spent on larger boxes.
+**C. Our long spinning-hole problem, one card**, after the two waves: today's join, each key alone, and all three together, with `join_order` 4 and 6, in BSSN, on nine nested boxes of 65 points, with saved states. It is run and judged by criteria that are kept in another file and were fixed before the runs.
+**Runs of A and B:** today's join with `join_order` 4 and 6; `join_buffer = 12` alone; `join_uncopied = 0` alone; `join_refill` alone (order 6); all three; and, except for the scalar wave, a **control**: today's join with boxes of 20 points more, the same memory spent on larger boxes.
 
 ## Criteria
 
-"At the join": the box's outer six own points and the parent's six outside it. Each run is compared with today's of the same `join_order`.
+"At the join": the box's outer six own points and the parent's six outside it. Each run is compared with today's of the same `join_order`. Half of today's error, in C1 and C2, is our own limit: no paper gives one for these problems.
 
 | | Criterion | If missed |
 |---|---|---|
@@ -89,6 +89,6 @@ Known beforehand: the slice's error today is 0.0024 % at 65 points, its order 4.
 
 ## Work and time (estimates)
 
-- **The assistant:** steps 1 and 2 one hour, 3 to 6 one and a half, 7 and 8 two and a half, mostly compiling and testing.
+- **The assistant:** steps 1 and 2 two hours, 3 to 5 one, 6 and 7 two and a half, mostly compiling and testing.
 - **Computer:** part A about three hours on six cores. Part B about five hours on one card: the slice took 187 and 743 s before, whole boxes cost 2.4 and 1.8 times that.
 - **A second run in the generalized harmonic formulation:** not yet. It has second derivatives too and could gain, but its joins are separate code (`spacetime/gh/tree.rs:370`); decide after C1 and C2.
