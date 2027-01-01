@@ -168,3 +168,14 @@ The order is that of the schedule B2 prints, as the coordinating session reporte
 | check that all values are finite; the limit on damping | `run/drive.rs` 294 | **none** | no: they only read |
 
 **Not covered by FORMULAS.md and able to change a number:** line 4 (speeds and place of the outer condition) and line 16 (the trace removed on copied points). Neither has been tested by itself. Lines 3, 5, 9, 10, 11, 17, 18 and 19 change no evolved number in B2, as far as the sources here show; for 5, 17 and 18 this rests on the input file and the modules' purpose, since their sources are not here.
+
+## 11. First control, 1 January 2027, 15:45: failed. What is changed before the second one
+The key was drawn at random by a program and read by nobody before the verdicts. **Three of four cases were right:** nothing put in, 10⁻⁸ at one point of K (box 5, the exact point), and `epsDiss` (the dissipation). **The fourth was wrong:** with `prolongation_order_space = 3` the judge said "a term, not known" in place of "the join". So nothing was judged.
+
+- **Why:** the Toolkit fills a finer box's outer points again when it loads the state. The case therefore began with other values at those points, in every box and nowhere else. The judge had printed exactly this, but its rule for the word looked at the rates first, and they differ at the points beside. *Changed:* if the start differs only at filled points, and not at a single point, the word is "the join".
+- **The limit for a rate** was 2·10⁻¹³/h² times the largest value of the same field. K, Γ̃ⁱ and the metric's mixed components are zero in S0, so their limit was zero, and differences of 10⁻¹⁷ counted as found. Section 4 had meant quantities of order one. *Changed:* the largest value counts as at least 1, for rates and steps. At h = 0.384 the limit is then 1.4·10⁻¹² for every field, where the known differences are 10⁻⁹ and more.
+- Nothing else moves: q of 0.1 and 0.3, the regions, the 99.9 % and the 90 %.
+
+**Second control:** four new cases with a new key, drawn and kept in the same way. It has to be right in all four.
+
+**How the third calculation was run:** way a (Roemer's) with `--own 29 --variable chi --edge stages --points 4 --leave-out 1`; way b (the Toolkit's) with `--own 29 --variable phi --edge shrink --points 6 --trace stage --edges-too --inverse undivided --fill-again`. The choices follow the tables of FORMULAS.md, parts 3 to 5; the writer of the calculation does not know them.

@@ -34,7 +34,7 @@ class Boxes:
             self.reg.append({n: q for n, q in R.items() if q.any()}); self.b[k]["far"] = far; self.b[k]["ok"] = ok
 
     def largest(self, k, n): return float(abs(crop(self.b[k]["fields"][n], self.m[k])[self.b[k]["ok"]]).max(initial=0.0))
-    def allowed(self, k, n): return ROUND / self.b[k]["h"] ** 2 * self.largest(k, n)
+    def allowed(self, k, n): return ROUND / self.b[k]["h"] ** 2 * max(1.0, self.largest(k, n))  # at least 1: ONE_STEP.md, section 11
 
 
 def have(p):
@@ -183,7 +183,9 @@ def control(S, cases):
     F = {c: json.load(open(p)) for c, p in zip(cases, paths)}; key = lambda f: (f["part"], f["who"], f["box"], f["field"], f["region"], f["term"]); shared = set.intersection(*[{key(f) for f in v} for v in F.values()]); out = {}
     for c, v in F.items():
         own = [f for f in v if key(f) not in shared]; points = [f for f in own if f["part"] == "state" and f.get("at")]; terms = {f["term"] for f in own if f["part"] == "a"}; joins = [f for f in own if f["part"] in ("b", "state") and f["region"] in ("filled", "near the join")]
+        edge = [f for f in own if f["part"] == "state"]; edge = bool(edge) and all(f["region"] == "filled" for f in edge)  # only filled values of the start differ: section 11
         if points: out[c] = dict(word="state", box=points[0]["box"], field=points[0]["field"], at=points[0]["at"])
+        elif edge: out[c] = dict(word="join")
         elif terms and terms - {None}: out[c] = dict(word="term", term=max(terms - {None}, key=lambda t: sum(f["term"] == t for f in own)))
         elif terms: out[c] = dict(word="term", term=None)
         elif any(f["region"] == "filled" for f in joins): out[c] = dict(word="join")
