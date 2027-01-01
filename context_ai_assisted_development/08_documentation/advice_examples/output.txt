@@ -1,0 +1,78 @@
+The output of `roemer check` for five run files of the repository, 1 January 2027, and for two made from such files, so that every text is seen.
+
+== benchmarks/shift_weighted_dissipation/puncture_ko_plain.toml
+puncture_ko_plain: format 4: 4 level(s) of 33³, spacing 0.5000 … 0.0625, half-width 8.000 … 1.000, 0.144 M points, about 0.23 GB; t_end 12, dt 0.125; observers: horizon, constraints
+puncture_ko_plain: the outer edge is 8 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+puncture_ko_plain:   to the middle of the black hole: 4.9 (changes of the lapse), 7 (light and gravitational waves); the run ends at 12
+puncture_ko_plain: note: [[observe 2]] constraints: r_out = 1.8 reaches beyond the points of level 3, which end at 1.5 from its box's centre: the norms cover the part inside only
+puncture_ko_plain: suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):
+puncture_ko_plain:   [boundary] fall_off = 3.0
+puncture_ko_plain:     the outer edge disturbs a hole at rest less. With the edge at 12 times the mass of a hole without spin, the irreducible mass changed by up to 0.0433 % with it and by 0.551 % with the default, and with the edge at 6 by 0.254 and 2.23 %, each up to a time of 2.2 times the distance of the edge. Both were run on one grid only, with 8 cells per mass. Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md
+puncture_ko_plain:   not measured for a run like this one: [evolution] dissipation_weight, [evolution] impose_algebraic_constraints, [evolution] ricci_gamma (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/outer-distance/runs/star/rate_24.toml
+rate_24: format 4: 2 level(s) of 25³, spacing 2.0000 … 1.0000, half-width 24.000 … 12.000, 0.031 M points, about 0.05 GB; fluid on every box (cell-centred, refluxing at the level interfaces, coupled to Z4c): about 0.03 GB more; equation of state: ideal gas p = (Gamma - 1) rho eps, Gamma = 2; t_end 52, dt 0.5; observers: fluid
+rate_24: the outer edge is 24 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+rate_24:   to the middle of the star: 14.1 (changes of the lapse), 20 (light and gravitational waves); the run ends at 52
+rate_24:   expect it to change the central density by up to 1.2 % (from runs of two stars at rest on coarse grids)
+rate_24: suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):
+rate_24:   [boundary] fall_off = 3.0
+rate_24:     the outer edge disturbs a star at rest less. With the edge at 24 and a star of mass 1.400, the edge changed the central density by up to 0.071 % with it and by 1.19 % with the default, up to a time of 2.2 times the distance of the edge; for a denser star it was 0.106 and 1.56 %. It does not cure the star's own drift: in another test with a distant edge the density rose by 0.695 % with it and by 0.688 % with the default, which missed a criterion, so it is not counted as an improvement for stars in general. All these runs had reconstruction = "wenoz". Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-distance/README.md and https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md
+rate_24:   [fluid] coupling = "fourth_order"
+rate_24:     a star at rest keeps its central density better. With "wenoz" it was off by +0.83 % with the option and by -1.8 % without it at a finest spacing of 0.375, and by +0.40 and -8.9 % at 0.75, on average over the second half of a run to t_end = 50. With the option this drift grows a little on finer grids instead of falling, the momentum constraint was up to 16 % larger, and a step took 1.07 times as long on a processor and 1.38 times on a graphics card. Measured in https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/0.16/RESULTS.md and https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md
+rate_24:   not measured for a run like this one: [evolution] dissipation_weight, [evolution] dissipation_shift_weight, [evolution] impose_algebraic_constraints (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/star-balance/fourth-order-metric/runs_0.18/magnetised_mean.toml
+magnetised_mean: format 4: 2 level(s) of 49³, spacing 1.0000 … 0.5000, half-width 24.000 … 12.000, 0.235 M points, about 0.37 GB; fluid on every box (cell-centred, refluxing at the level interfaces, coupled to Z4c): about 0.25 GB more; magnetic field about 0.07 GB more; on the GPU about 0.77 GB of its memory at the start (0.37 GB of buffers, 0.40 GB the driver's context); 0.10 GB more with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it); equation of state: ideal gas p = (Gamma - 1) rho eps, Gamma = 2; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = 6.0000, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^1 about each star, P_cut = 0.04 of the central pressure, A_b such that max |B| = 3e-5 (2.506e15 G); t_end 100, dt 0.25; observers: fluid, magnetic, constraints
+magnetised_mean: the outer edge is 24 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+magnetised_mean:   to the middle of the star: 15.6 (changes of the lapse), 22 (light and gravitational waves); the run ends at 100
+magnetised_mean:   expect it to change the central density by up to 1.2 % until the time 52.8; what it does later was not measured (from runs of two stars at rest on coarse grids)
+magnetised_mean: warning: [device] kind = "gpu": no usable graphics card found on this machine (no CUDA driver library can be loaded); set [device] kind = "cpu" to run on the processor; roemer run stops on this file here
+magnetised_mean: memory of the card: 366.5 MB at the start; no card here says what is free
+magnetised_mean: suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):
+magnetised_mean:   [fluid] coupling = "fourth_order"
+magnetised_mean:     a magnetised star at rest keeps its central density better. At a finest spacing of 0.5 it fell by 0.62 % with the option and by 5.4 % without it up to t_end = 100, and the magnetic energy changed 0.74 times as much. The Hamiltonian constraint was larger with the option, 1.67e-4 against 0.96e-4 at the end, and a step of a star without a field took 1.38 times as long on a graphics card. Measured in https://github.com/ncnielsen/roemer/blob/main/verification/star-balance/fourth-order-metric/PLAN_0.18.md
+magnetised_mean:   not measured for a run like this one: [boundary] fall_off, [evolution] dissipation_weight, [evolution] dissipation_shift_weight, [evolution] impose_algebraic_constraints (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/outer-edge/runs/pair/rate.toml
+rate: format 4: 8 level(s) of 89³, spacing 3.7500 … 0.0293, half-width 165.000 … 1.289, 3.291 M points, about 5.21 GB; levels 4.. one box of 49³ per puncture; t_end 300, dt 0.9375; observers: track, horizon, waves, constraints, cce_worldtube
+rate: warning: [[observe 2]] horizon: level = 5 has spacing 0.234375, about 3.3 cells to the horizon's radius (the common horizon, total mass 0.966; an estimate, with a radius of 0.8 of the mass). With fewer than 5 its mass can be wrong by some per cent. Leave out level, so that the finest (8) is taken, or give a finer one
+rate: the outer edge is 165 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+rate:   to the middle of black hole 1: 109.1 (changes of the lapse), 154.2 (light and gravitational waves); the run ends at 300
+rate:   to the middle of black hole 2: 109.1 (changes of the lapse), 154.2 (light and gravitational waves); the run ends at 300
+rate:   to the sphere of radius 50 of [[observe 3]] waves: 76 (changes of the lapse), 107.5 (light and gravitational waves); the run ends at 300
+rate:   to the sphere of radius 60 of [[observe 3]] waves: 68.9 (changes of the lapse), 97.5 (light and gravitational waves); the run ends at 300
+rate:   to the sphere of radius 70 of [[observe 3]] waves: 61.9 (changes of the lapse), 87.5 (light and gravitational waves); the run ends at 300
+rate:   to the sphere of radius 70 of [[observe 5]] cce_worldtube: 61.9 (changes of the lapse), 87.5 (light and gravitational waves); the run ends at 300
+rate: warning: [device] kind = "gpu": no usable graphics card found on this machine (no CUDA driver library can be loaded); set [device] kind = "cpu" to run on the processor; roemer run stops on this file here
+rate: memory of the card: 3.16 GB at the start, 8.71 GB once the boxes have merged, at most; no card here says what is free
+rate: no suggestions: no measurement of ours shows a better value of an option for a run like this one
+rate:   not measured for a run like this one: [evolution] dissipation_weight, [evolution] dissipation_shift_weight, [evolution] impose_algebraic_constraints, [evolution.damping] divide_by_lapse, [evolution] join_order (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/blind-cosmology/runs/sigw_n192_a1e-2.toml
+sigw_n192_a1e-2: format 4: cosmology: periodic 192³ box of side 6.283185 (k⋆L/2π = 20.00), radiation fluid, Gaussian ζ, A_ζ = 1e-2, σ = 0.05, k⋆ = 20, seed 1; H₀ = 100, μ_L = 4, τ = 0.0100 → 6.2832 (a_ref 1 → 628.32), 1111 RK4 steps; about 10.31 GB on the processor, 6.77 GB on the GPU (872 bytes per point of the box padded by 3 ghost layers)
+sigw_n192_a1e-2: warning: [initial_data] a_zeta = 0.01 with 9.6 cells per wave of k_star: the grid is too coarse for the gravitational waves of such strong density waves. In our tests with a_zeta = 0.01 the peak of their spectrum was 24 % too low with 12.8 cells, and within 1 % with 19.2. Give the box more points
+sigw_n192_a1e-2: warning: [device] kind = "gpu": no usable graphics card found on this machine (no CUDA driver library can be loaded); set [device] kind = "cpu" to run on the processor; roemer run stops on this file here
+sigw_n192_a1e-2: memory of the card: 6.77 GB at the start; no card here says what is free
+sigw_n192_a1e-2: no suggestions: no measurement of ours shows a better value of an option for a run like this one
+sigw_n192_a1e-2:   not measured for a run like this one: [evolution] impose_algebraic_constraints (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/dissipation-weight/runs/W80.toml without its line dissipation_weight
+spinning_hole_8_cells: format 4: 5 level(s) of 49³, spacing 2.0000 … 0.1250, half-width 48.000 … 3.000, 0.343 M points, about 0.54 GB; levels 3.. one box of 33³ per puncture; t_end 100, dt 0.5; observers: track, horizon
+spinning_hole_8_cells: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.125): 8.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+spinning_hole_8_cells: the outer edge is 48 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+spinning_hole_8_cells:   to the middle of the black hole: 31.1 (changes of the lapse), 44 (light and gravitational waves); the run ends at 100
+spinning_hole_8_cells: suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):
+spinning_hole_8_cells:   [evolution] dissipation_weight = "sqrt_chi"
+spinning_hole_8_cells:     a spinning hole at rest with few cells moves less by itself. With 8 cells of the finest spacing per mass it moved by 0.004 within a time of 100 with it and by 0.18 with the default, and with 10 cells and dissipation = 0.5 by 0.014 and 0.22. It does not take the place of a finer grid: a hole with 4 cells still started to move. With 16 cells the constraints near the hole were up to 3.6 % larger with it. Its effect on gravitational waves was not measured. Measured in https://github.com/ncnielsen/roemer/blob/main/verification/dissipation-weight/README.md
+spinning_hole_8_cells:   not measured for a run like this one: [evolution] dissipation_shift_weight, [evolution] impose_algebraic_constraints, [evolution] ricci_gamma, [evolution] join_order (what they do: https://numericalsolution.com/docs/numerical-options.html)
+
+== verification/outer-edge/runs/hole-near/rate.toml with a puncture in the place of its hole, and on the processor
+hole_edge_48.toml: note: [gauge] initial: since 0.17 the default is `"from_data"` for data that have a lapse and shift, `"pre_collapsed"` for punctures, else `"one"`; this file keeps that of 0.16 (`"from_data"` for data that have a lapse and shift, else `"one"`)
+hole_edge_48: format 4: 6 level(s) of 65³, spacing 1.5000 … 0.0469, half-width 48.000 … 1.500, 1.648 M points, about 2.61 GB; t_end 400.125, dt 0.375; observers: fields; 3D output (observer 1): about 2.4 MB per output × 81 outputs = 0.20 GB
+hole_edge_48: the outer edge is 48 from the middle of the grid and disturbs the run a little from the start; how long its first signal needs at least:
+hole_edge_48:   to the middle of the black hole: 31.8 (changes of the lapse), 45 (light and gravitational waves); the run ends at 400.1
+hole_edge_48: suggestions, each from a measurement of ours (the run stays as it is unless you write the line into its file):
+hole_edge_48:   [boundary] fall_off = 3.0
+hole_edge_48:     the outer edge disturbs a hole at rest less. With the edge at 48 times the mass of a hole without spin, the lapse at the horizon, which should be 0.376, was off by 5.40e-5 with it and by 1.15e-2 with the default, on average over the times from 300 to 400 masses. None of the five quantities that were compared was worse than with the default. That the mass of the horizon gains too is not shown for an edge this far away. Measured in https://github.com/ncnielsen/roemer/blob/main/verification/outer-edge/README.md
+hole_edge_48:   not measured for a run like this one: [evolution] dissipation_weight, [evolution] impose_algebraic_constraints, [evolution] ricci_gamma (what they do: https://numericalsolution.com/docs/numerical-options.html)
