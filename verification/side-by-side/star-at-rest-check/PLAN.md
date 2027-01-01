@@ -117,3 +117,5 @@ Reported besides: the rest mass changes by 1.1·10⁻⁷ of itself in 4.9 ms, th
 **Known:** at 0.5 the plain condition alone did not save the star (E1, −11.8 % with MC); WENO-Z at 0.5 lost rest mass. **Prediction:** limiter carries it (60 %); edge takes part (50 %); dissipation and floor do not (70 % each).
 **What follows:** the answer goes to the Author with the cost of the setting, as a question about the defaults. The check's verdict does not change.
 **A second run in the generalized harmonic formulation:** not yet, as in section 11.
+
+**`default` and `limiter` read, 1 January 2027, 18:18.** The control fails again, as it must: −3.14 %. With MC in place of WENO-Z the density falls by 2.32 %, where `r0375` has +0.59 %: 0.78 of the way back. **The reconstruction carries it.** The other three run.
