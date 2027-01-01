@@ -1,0 +1,28 @@
+
+S1: part of the squared error of g_tt in l = 0, 1, 2, mean over time from 100M: [0.89 0.   0.  ]
+   l=0 signed, 1e-5: [0.0, -70.5, -104.2, -44.4, 74.7, 154.6, 112.1, -42.2, -192.0, -200.0, -26.3, 212.3, 310.1, 145.1, -189.5, -427.2, -330.5, 92.7, 528.1, 572.2, 99.6]
+   l=0: best period 330M, explains 0.81 of what the parabola leaves; signs --+++----+++---++++
+   l=1: best period 330M, explains 0.81 of what the parabola leaves; signs --+++---++++---++++
+   l=2: best period 330M, explains 0.82 of what the parabola leaves; signs +++++++++++++--++++
+
+S2: part of the squared error of g_tt in l = 0, 1, 2, mean over time from 100M: [0.85 0.   0.  ]
+   l=0 signed, 1e-5: [0.0, -22.2, -21.5, 15.9, 62.6, 77.0, 38.2, -31.2, -74.1, -45.6, 44.3, 127.7, 126.2, 21.2, -113.6, -161.6, -60.4, 132.8, 262.2, 191.8, -58.3]
+   l=0: best period 330M, explains 0.79 of what the parabola leaves; signs -++++---++++---+++-
+   l=1: best period 335M, explains 0.79 of what the parabola leaves; signs +++++--++++---++++-
+   l=2: best period 330M, explains 0.82 of what the parabola leaves; signs +++++++++++++++++++
+
+S3: part of the squared error of g_tt in l = 0, 1, 2, mean over time from 100M: [0.66 0.   0.  ]
+   l=0 signed, 1e-5: [0.0, -2.2, 6.4, 19.8, 26.8, 19.1, 0.1, -15.9, -13.3, 9.8, 36.5, 43.5, 19.7, -20.4, -43.2, -24.0, 28.6, 74.7, 70.5, 7.6, -69.3]
+   l=0: best period 340M, explains 0.80 of what the parabola leaves; signs +++++--++++---++++-
+   l=1: best period 335M, explains 0.79 of what the parabola leaves; signs +++++---++++---+++-
+   l=2: best period 330M, explains 0.82 of what the parabola leaves; signs +++++++++++++++++++
+
+S4: part of the squared error of g_tt in l = 0, 1, 2, mean over time from 100M: [0.43 0.   0.  ]
+   l=0 signed, 1e-5: [-0.0, 0.5, 1.3, 0.1, -3.0, -5.8, -5.9, -2.6, 1.8, 3.4, 0.4, -5.9, -10.3, -8.3, -0.3, 7.6, 8.4, -0.5, -13.0, -18.5, -10.3]
+   l=0: best period 330M, explains 0.83 of what the parabola leaves; signs ++----+++----++----
+   l=1: best period 340M, explains 0.56 of what the parabola leaves; signs -----++----+++---++
+   l=2: best period 340M, explains 0.79 of what the parabola leaves; signs ++++++++++++-+++++-
+S1, l=0, growing swing: period 335M, growth +0.0021 (e in 476M), explains 1.000
+S2, l=0, growing swing: period 335M, growth +0.0021 (e in 476M), explains 1.000
+S3, l=0, growing swing: period 335M, growth +0.0021 (e in 476M), explains 1.000
+S4, l=0, growing swing: period 335M, growth +0.0020 (e in 500M), explains 0.999

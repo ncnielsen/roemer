@@ -23,6 +23,8 @@ SpECTRE solves the same equations with a more accurate method. It runs the same 
 | **C** | **preserves the constraints** (`ConstraintPreservingBjorhus`, with the physical part) | its own |
 
 Each on two resolutions, the coarse one first: six runs. γ₁ and γ₂ exist only in its first-order form of the equations; they stay as in the example.
+**Correction, 1 January 2027** (table above, run A): "as ours" holds for the exact values, not for how they are imposed. SpECTRE corrects only the incoming fields; Roemer holds all fields in the last three layers ([LISTS.md](LISTS.md), 3.5).
+
 **The same in all:** start data (Kerr in Kerr–Schild coordinates, the same spin), gauge (the exact solution's source function, held fixed), cut at 1.5M with nothing imposed there (`DemandOutgoingCharSpeeds`), end at 1000M.
 **Grid of SpECTRE:** a ball cut into five shells with faces at 1.5, 2.1, 4.2, 8.4, 16 and 32M, each of 6 × 4 elements. Coarse 7 points an element and direction, fine 9. The face at 2.1M is there because our measure begins at that radius.
 
@@ -35,6 +37,8 @@ Each on two resolutions, the coarse one first: six runs. γ₁ and γ₂ exist o
 | outer edge | sphere of 32M | cube, 32M to each face |
 | grid | shells that follow the sphere | four nested cubes |
 | dissipation | its filter from the example | 0.1 |
+
+**Correction, 1 January 2027** (table above): the filter does not act like our dissipation. It removes the highest coefficient of each element's polynomial, one in each direction, after every step. Missing from the table: our shift term, the copied rates at the cut and the joins of the boxes ([LISTS.md](LISTS.md), 2 and 3.7).
 
 So the sizes of the errors are not compared, only their growth, and where it is.
 
@@ -201,6 +205,8 @@ In no case is a mark changed or a row removed.
 | p | the constraint from 2.1M to 4.2M: **25 times** (+2404 %) | *at the hole too* |
 
 **Case 1.** These data with an exact outer edge grow in SpECTRE too, and there also at the hole. By section 14 the growth in check 5 is no evidence of a fault of ours; **the check stays failed, no mark is changed,** and the Author is asked. My prediction was case 2 (75 %): wrong.
+
+**Correction, 1 January 2027:** this was shown for run B only, with SpECTRE's own damping. Run A, with ours, was never followed past 1000M. And "an exact outer edge" is not the same edge in the two programs ([LISTS.md](LISTS.md), 3.5; what the edges do: [PEAKS.md](PEAKS.md)).
 
 ![Growth by shell in both codes](results/long.png)
 

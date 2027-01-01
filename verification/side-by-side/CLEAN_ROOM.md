@@ -219,6 +219,8 @@ For [spinning-hole/LISTS.md](spinning-hole/LISTS.md), steps 1 and 2 of D177. **W
 
 No line was copied. LISTS.md describes SpECTRE in words and formulas; no writer of these parts gets it before a third party has checked it.
 
+The same helper then wrote the model in the radius of [spinning-hole/PEAKS.md](spinning-hole/PEAKS.md), from the equations of check 5. It is a test outside Roemer and no independent third calculation. Its damping profile for comparison is SpECTRE's: a brief to a writer must not name its numbers.
+
 ## Reader: the helper who made the lists for waves at infinity, 1 January 2027
 
 Reader for steps 1 and 2 of D177 on the extraction of waves to infinity; **writes none of Roemer's extraction, harmonics, gauge or excision code.** For [waves-at-infinity/LISTS.md](waves-at-infinity/LISTS.md). Entered the same day from the session's record of its commands.

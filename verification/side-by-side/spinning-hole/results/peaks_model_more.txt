@@ -1,0 +1,24 @@
+edge held at 24M, gamma0 = 1: growth -0.00017 (e in -5762M) period 205M; growth -0.00598 (e in -167M) period 29M
+edge held at 30M, gamma0 = 1: growth +0.00194 (e in 516M) period 285M; growth -0.00350 (e in -286M) period 35M
+edge held at 32M, gamma0 = 1: growth +0.00226 (e in 442M) period 314M; growth -0.00301 (e in -332M) period 37M
+edge held at 37M, gamma0 = 1: growth +0.00267 (e in 374M) period 391M; growth -0.00217 (e in -460M) period 43M
+edge held at 48M, gamma0 = 1: growth +0.00273 (e in 366M) period 586M; growth -0.00126 (e in -796M) period 54M
+edge held at 32M, gamma0 = 0.0: growth +0.03617 (e in 28M) period 17M; growth +0.02582 (e in 39M) period 14M; growth +0.02089 (e in 48M) period 20M
+edge held at 32M, gamma0 = 0.1: growth +0.00741 (e in 135M) period 17M; growth +0.00516 (e in 194M) period 14M; growth +0.00153 (e in 655M) period 12M
+edge held at 32M, gamma0 = 0.3: growth -0.00310 (e in -322M) period 37M; growth -0.00654 (e in -153M) period 24M
+edge held at 32M, gamma0 = 3.0: growth +0.00921 (e in 109M) period 263M; growth +0.00005 (e in 18939M) period 114M
+edge held, gamma0 1: mode 0.00226+0.02003j; |C| over |dg| 0.10; |g_tt|, |g_tx|, |g_xx|, |g_yy| at 3, 6, 12, 24M: [[0.45, 0.49, 0.72, 0.39], [0.19, 0.18, 0.27, 0.18], [0.06, 0.06, 0.08, 0.07], [0.01, 0.01, 0.02, 0.02]]
+edge held, gamma0 its profile: mode 0.00000+0.00000j; |C| over |dg| 0.60; |g_tt|, |g_tx|, |g_xx|, |g_yy| at 3, 6, 12, 24M: [[0.0, 0.03, 0.03, 0.01], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+edge incoming at 24M, gamma0 = 1: growth +0.01361 (e in 73M) no swing; growth -0.00382 (e in -262M) no swing
+edge incoming at 30M, gamma0 = 1: growth +0.01031 (e in 97M) no swing; growth -0.00304 (e in -329M) no swing
+edge incoming at 32M, gamma0 = 1: growth +0.00949 (e in 105M) no swing; growth -0.00286 (e in -349M) no swing
+edge incoming at 37M, gamma0 = 1: growth +0.00786 (e in 127M) no swing; growth -0.00253 (e in -395M) no swing
+edge incoming at 48M, gamma0 = 1: growth +0.00556 (e in 180M) no swing; growth -0.00194 (e in -515M) period 547M
+edge incoming at 32M, gamma0 = 0.0: growth +0.01396 (e in 72M) period 17M; growth -0.00105 (e in -956M) period 4940M
+edge incoming at 32M, gamma0 = 0.1: growth +0.00346 (e in 289M) no swing; growth -0.00219 (e in -457M) no swing
+edge incoming at 32M, gamma0 = 0.3: growth +0.00684 (e in 146M) no swing; growth -0.00255 (e in -392M) no swing
+edge incoming at 32M, gamma0 = 3.0: growth +0.01025 (e in 98M) no swing; growth +0.00030 (e in 3328M) period 234M
+edge incoming, gamma0 1: mode 0.00949+0.00000j; |C| over |dg| 0.05; |g_tt|, |g_tx|, |g_xx|, |g_yy| at 3, 6, 12, 24M: [[0.34, 0.38, 0.82, 0.46], [0.26, 0.19, 0.5, 0.36], [0.2, 0.1, 0.32, 0.27], [0.14, 0.07, 0.21, 0.19]]
+edge incoming, gamma0 its profile: mode 0.00497+0.00000j; |C| over |dg| 0.05; |g_tt|, |g_tx|, |g_xx|, |g_yy| at 3, 6, 12, 24M: [[0.35, 0.38, 0.8, 0.44], [0.24, 0.18, 0.47, 0.33], [0.17, 0.08, 0.3, 0.25], [0.13, 0.05, 0.22, 0.2]]
+edge incoming at 32M, h = 0.1, gamma0 1: growth +0.00949 (e in 105M) no swing; growth -0.00655 (e in -153M) period 314M
+edge incoming at 32M, h = 0.1, gamma0 its profile: growth +0.00497 (e in 201M) no swing; growth -0.03380 (e in -30M) period 144M

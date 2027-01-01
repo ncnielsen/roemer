@@ -1,0 +1,162 @@
+
+== ours low, to 1000M
+metric error S0: tops [255, 423, 589, 757, 923] rises [195, 359, 527, 691, 860] heights [1.55, 1.81, 2.02, 2.08, 1.6] repeated yes, every 167M
+metric error S1: tops [247, 417, 582, 752, 918] rises [187, 355, 521, 688, 856] heights [1.32, 1.45, 2.06, 1.67, 1.91] repeated yes, every 168M
+metric error S2: tops [227, 400, 563, 734, 899] rises [159, 345, 500, 676, 838] heights [1.22, 0.96, 1.84, 1.2, 1.66] repeated yes, every 168M
+metric error S3: tops [196, 371, 531, 701, 864] rises [133, 330, 467, 655, 807] heights [0.83, 0.36, 1.23, 0.69, 1.13] repeated yes, every 167M
+metric error S4: tops [265, 493, 609, 810, 949] rises [126, 415, 585, 752, 921] heights [0.35, 0.79, 0.05, 0.36, 0.09] repeated no
+metric error lag behind S4: {'S0': -58.0, 'S1': -64.0, 'S2': -76.0, 'S3': 52.0}: not decided
+metric error last passes twice its early mean at {'S0': None, 'S1': None, 'S2': 994.0, 'S3': 972.0, 'S4': 760.0}
+constraint   S0: tops [260, 429, 594, 762, 928] rises [218, 377, 545, 706, 874] heights [0.33, 0.64, 0.72, 1.09, 1.09] repeated yes, every 167M
+constraint   S1: tops [274, 444, 608, 777, 941] rises [238, 388, 564, 719, 892] heights [0.23, 0.72, 0.54, 1.03, 0.59] repeated yes, every 167M
+constraint   S2: tops [176, 507, 676, 841] rises [129, 454, 638, 788] heights [0.11, 0.28, 0.2, 0.56] repeated no
+constraint   S3: tops [158, 481, 640, 813, 977] rises [121, 429, 607, 762, 936] heights [0.05, 0.22, 0.1, 0.45, 0.05] repeated no
+constraint   S4: tops [218, 540, 874] rises [139, 431, 750] heights [0.32, 0.71, 0.6] repeated yes, every 328M
+constraint   lag behind S4: {'S0': -44.0, 'S1': -31.0, 'S2': 23.0, 'S3': -2.0}: not decided
+constraint   last passes twice its early mean at {'S0': None, 'S1': 890.0, 'S2': None, 'S3': None, 'S4': None}
+
+== ours medium, to 1000M
+metric error S0: tops [262, 439, 617, 793] rises [204, 394, 564, 752] heights [0.55, 0.32, 0.4, 0.2] repeated yes, every 177M
+metric error S1: tops [252, 431, 609, 786, 965] rises [189, 384, 554, 739, 912] heights [0.87, 0.53, 0.58, 0.41, 0.09] repeated yes, every 178M
+metric error S2: tops [235, 417, 590, 768, 943] rises [161, 366, 527, 717, 887] heights [1.32, 0.74, 1.07, 0.8, 0.39] repeated yes, every 177M
+metric error S3: tops [205, 387, 558, 735, 908] rises [135, 344, 491, 687, 851] heights [0.96, 0.44, 1.21, 0.73, 0.86] repeated yes, every 176M
+metric error S4: tops [277, 519, 649, 853] rises [128, 439, 617, 795] heights [0.4, 0.72, 0.08, 0.26] repeated no
+metric error lag behind S4: {'S0': -44.0, 'S1': -55.5, 'S2': -75.5, 'S3': 54.0}: not decided
+metric error last passes twice its early mean at {'S0': 365.0, 'S1': 370.0, 'S2': 515.0, 'S3': 835.0, 'S4': 790.0}
+constraint   S0: tops [272, 622] rises [215, 559] heights [0.32, 0.38] repeated no
+constraint   S1: tops [291, 642] rises [234, 548] heights [0.13, 0.4] repeated no
+constraint   S2: tops [187, 535, 709, 887] rises [134, 478, 672, 829] heights [0.13, 0.33, 0.19, 0.63] repeated no
+constraint   S3: tops [163, 506, 675, 858] rises [121, 452, 638, 802] heights [0.06, 0.26, 0.16, 0.53] repeated no
+constraint   S4: tops [225, 561, 904] rises [140, 447, 790] heights [0.33, 0.6, 0.33] repeated yes, every 340M
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': 31.0, 'S3': 5.0}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': 385.0, 'S1': 525.0, 'S2': None, 'S3': None, 'S4': 835.0}
+
+== SpECTRE A_coarse, to 1000M
+metric error S0: tops [694] rises [515] heights [1.0] repeated no
+metric error S1: tops [297, 672] rises [266, 465] heights [0.14, 0.99] repeated no
+metric error S2: tops [273, 652] rises [249, 433] heights [0.09, 0.86] repeated no
+metric error S3: tops [690] rises [490] heights [0.66] repeated no
+metric error S4: tops [307] rises [140] heights [0.17] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 484.0, 'S1': 440.0, 'S2': 402.0, 'S3': 420.0, 'S4': 620.0}
+constraint   S0: tops [] rises [] heights [] repeated no
+constraint   S1: tops [] rises [] heights [] repeated no
+constraint   S2: tops [] rises [] heights [] repeated no
+constraint   S3: tops [] rises [] heights [] repeated no
+constraint   S4: tops [] rises [] heights [] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': None, 'S1': None, 'S2': None, 'S3': None, 'S4': None}
+
+== SpECTRE A_fine, to 1000M
+metric error S0: tops [403] rises [189] heights [0.47] repeated no
+metric error S1: tops [612] rises [176] heights [0.22] repeated no
+metric error S2: tops [646] rises [516] heights [0.29] repeated no
+metric error S3: tops [540] rises [155] heights [0.2] repeated no
+metric error S4: tops [276] rises [136] heights [0.11] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 858.0, 'S1': 664.0, 'S2': 554.0, 'S3': 932.0, 'S4': 956.0}
+constraint   S0: tops [] rises [] heights [] repeated no
+constraint   S1: tops [] rises [] heights [] repeated no
+constraint   S2: tops [] rises [] heights [] repeated no
+constraint   S3: tops [] rises [] heights [] repeated no
+constraint   S4: tops [] rises [] heights [] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': None, 'S1': None, 'S2': None, 'S3': None, 'S4': None}
+
+== SpECTRE B_coarse, to 1000M
+metric error S0: tops [281, 798] rises [154, 658] heights [0.24, 0.27] repeated no
+metric error S1: tops [745] rises [579] heights [0.35] repeated no
+metric error S2: tops [719] rises [531] heights [0.37] repeated no
+metric error S3: tops [718] rises [525] heights [0.36] repeated no
+metric error S4: tops [262, 797] rises [145, 650] heights [0.27, 0.22] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 586.0, 'S1': 490.0, 'S2': 412.0, 'S3': 408.0, 'S4': 466.0}
+constraint   S0: tops [] rises [] heights [] repeated no
+constraint   S1: tops [] rises [] heights [] repeated no
+constraint   S2: tops [] rises [] heights [] repeated no
+constraint   S3: tops [419] rises [193] heights [0.09] repeated no
+constraint   S4: tops [392] rises [181] heights [0.4] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': None, 'S1': None, 'S2': None, 'S3': None, 'S4': 812.0}
+
+== SpECTRE B_fine, to 1000M
+metric error S0: tops [425] rises [198] heights [0.23] repeated no
+metric error S1: tops [404] rises [191] heights [0.41] repeated no
+metric error S2: tops [380] rises [184] heights [0.42] repeated no
+metric error S3: tops [379] rises [184] heights [0.42] repeated no
+metric error S4: tops [372] rises [163] heights [0.25] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 954.0, 'S1': 854.0, 'S2': 774.0, 'S3': 772.0, 'S4': 678.0}
+constraint   S0: tops [] rises [] heights [] repeated no
+constraint   S1: tops [] rises [] heights [] repeated no
+constraint   S2: tops [] rises [] heights [] repeated no
+constraint   S3: tops [] rises [] heights [] repeated no
+constraint   S4: tops [] rises [] heights [] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': None, 'S1': None, 'S2': None, 'S3': None, 'S4': None}
+
+== B_fine_long: not read: FileNotFoundError(2, "Unable to synchronously open file (unable to open file: name = '/home/ncn/scratch/side-by-side-in/hole/spectre/B_fine_long/Reductions.h5', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)")
+
+== SpECTRE B_third, to 1000M
+metric error S0: tops [356, 899] rises [177, 752] heights [0.64, 0.12] repeated no
+metric error S1: tops [338, 857] rises [172, 717] heights [0.57, 0.25] repeated no
+metric error S2: tops [336, 865] rises [171, 723] heights [0.5, 0.2] repeated no
+metric error S3: tops [343, 914] rises [173, 758] heights [0.45, 0.06] repeated no
+metric error S4: tops [386] rises [176] heights [0.54] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 678.0, 'S1': 644.0, 'S2': 640.0, 'S3': 660.0, 'S4': 702.0}
+constraint   S0: tops [] rises [] heights [] repeated no
+constraint   S1: tops [] rises [] heights [] repeated no
+constraint   S2: tops [] rises [] heights [] repeated no
+constraint   S3: tops [] rises [] heights [] repeated no
+constraint   S4: tops [] rises [] heights [] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': None, 'S1': None, 'S2': None, 'S3': None, 'S4': None}
+
+== SpECTRE B_third_long, to 1500M
+metric error S0: tops [235, 1082] rises [142, 805] heights [0.14, 1.2] repeated no
+metric error S1: tops [1069] rises [780] heights [1.23] repeated no
+metric error S2: tops [182, 1077] rises [128, 791] heights [0.05, 1.11] repeated no
+metric error S3: tops [240, 1103] rises [143, 825] heights [0.14, 0.89] repeated no
+metric error S4: tops [399, 1196] rises [182, 958] heights [0.72, 0.65] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 678.0, 'S1': 644.0, 'S2': 640.0, 'S3': 660.0, 'S4': 702.0}
+constraint   S0: tops [619] rises [254] heights [0.6] repeated no
+constraint   S1: tops [607] rises [249] heights [0.94] repeated no
+constraint   S2: tops [589] rises [245] heights [1.18] repeated no
+constraint   S3: tops [567] rises [239] heights [1.31] repeated no
+constraint   S4: tops [547] rises [230] heights [1.22] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': 1340.0, 'S1': 1256.0, 'S2': 1190.0, 'S3': 1126.0, 'S4': 1052.0}
+
+== SpECTRE C_coarse, to 542M
+metric error S0: tops [146, 427] rises [114, 336] heights [0.37, 1.03] repeated no
+metric error S1: tops [138, 426] rises [112, 332] heights [0.25, 1.06] repeated no
+metric error S2: tops [123, 423] rises [109, 322] heights [0.09, 1.1] repeated no
+metric error S3: tops [142, 404] rises [114, 310] heights [0.22, 0.99] repeated no
+metric error S4: tops [166, 418] rises [120, 335] heights [0.31, 1.17] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 240.0, 'S1': 238.0, 'S2': 232.0, 'S3': 260.0, 'S4': 270.0}
+constraint   S0: tops [422] rises [344] heights [1.22] repeated no
+constraint   S1: tops [415] rises [329] heights [1.4] repeated no
+constraint   S2: tops [399] rises [304] heights [1.16] repeated no
+constraint   S3: tops [401] rises [298] heights [1.65] repeated no
+constraint   S4: tops [401] rises [294] heights [1.43] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': 316.0, 'S1': 296.0, 'S2': 270.0, 'S3': 258.0, 'S4': 242.0}
+
+== SpECTRE C_fine, to 384M
+metric error S0: tops [286] rises [224] heights [0.78] repeated no
+metric error S1: tops [289] rises [226] heights [0.71] repeated no
+metric error S2: tops [123, 299] rises [109, 239] heights [0.07, 0.48] repeated no
+metric error S3: tops [152, 320] rises [117, 270] heights [0.36, 0.3] repeated no
+metric error S4: tops [141, 305] rises [114, 248] heights [0.28, 0.45] repeated no
+metric error lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+metric error last passes twice its early mean at {'S0': 206.0, 'S1': 204.0, 'S2': 212.0, 'S3': 234.0, 'S4': 224.0}
+constraint   S0: tops [295] rises [240] heights [0.49] repeated no
+constraint   S1: tops [280] rises [215] heights [0.55] repeated no
+constraint   S2: tops [266] rises [196] heights [0.34] repeated no
+constraint   S3: tops [274] rises [214] heights [0.72] repeated no
+constraint   S4: tops [313] rises [187] heights [0.36] repeated no
+constraint   lag behind S4: {'S0': None, 'S1': None, 'S2': None, 'S3': None}: not decided (too few matched)
+constraint   last passes twice its early mean at {'S0': 222.0, 'S1': 200.0, 'S2': 188.0, 'S3': 196.0, 'S4': 184.0}

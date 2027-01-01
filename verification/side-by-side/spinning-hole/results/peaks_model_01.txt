@@ -1,0 +1,35 @@
+control 1: truncation error 2.10e-05, 1.60e-06, 9.91e-08, orders 3.72, 4.01
+control 2, held: size at 0M 0.998, back at 24M to 30M 0.905
+control 2, incoming: size at 0M 0.998, back at 24M to 30M 0.156
+
+h=0.1 gamma0 = 1, edge held, copied: slowest modes growth +0.00226 (e in 443M) period 318M; growth +0.00000 no swing; growth -0.00294 (e in -340M) period 38M; growth -0.00675 (e in -148M) period 25M
+   truncation: size at 100M, 1000M in S1 1.2e-03, 1.7e-03; tops S0 [441, 758, 920]; S1 [433, 590, 749, 908] every 158M; S2 [247, 415, 569, 731, 887] every 160M; S3 [216, 390, 534, 700, 852] every 159M; S4 [166, 469, 637, 784, 946]
+   bump: size at 100M, 1000M in S1 3.0e-02, 4.2e-02; tops S0 [138, 300, 457, 615, 773, 931] every 159M; S1 [135, 291, 448, 607, 765, 923] every 158M; S2 [272, 431, 589, 748, 907] every 159M; S3 [236, 399, 557, 715, 875] every 160M; S4 [144, 189, 323, 488, 650, 807, 964]
+
+h=0.1 gamma0 = 1, edge held, one-sided: slowest modes growth +0.00225 (e in 445M) period 317M; growth -0.00294 (e in -340M) period 38M; growth -0.00675 (e in -148M) period 25M; growth -0.01245 (e in -80M) period 19M
+   truncation: size at 100M, 1000M in S1 1.2e-03, 1.8e-03; tops S0 [440, 604, 757, 918] every 159M; S1 [432, 589, 747, 907] every 158M; S2 [246, 414, 568, 730, 886] every 160M; S3 [216, 389, 533, 699, 851] every 159M; S4 [166, 469, 636, 783, 945]
+   bump: size at 100M, 1000M in S1 3.0e-02, 4.0e-02; tops S0 [138, 300, 457, 615, 773, 930] every 158M; S1 [135, 291, 448, 607, 765, 923] every 158M; S2 [272, 431, 589, 747, 907] every 159M; S3 [236, 399, 557, 715, 874] every 160M; S4 [144, 189, 323, 488, 649, 806, 963]
+
+h=0.1 gamma0 = 1, edge incoming, copied: slowest modes growth +0.00949 (e in 105M) no swing; growth +0.00000 no swing; growth -0.00655 (e in -153M) period 314M; growth -0.03613 (e in -28M) period 35M
+   truncation: size at 100M, 1000M in S1 1.2e-03, 5.3e-01; tops S0 [735]; S1 [716]; S2 [670]; S3 [335]; S4 [239]
+   bump: size at 100M, 1000M in S1 2.3e-02, 4.8e+01; tops S0 [137, 664]; S1 [130, 662]; S2 [657]; S3 []; S4 [245]
+
+h=0.1 gamma0 = 1, edge incoming, one-sided: slowest modes growth +0.00949 (e in 105M) no swing; growth +0.00000 no swing; growth -0.00658 (e in -152M) period 314M; growth -0.03613 (e in -28M) period 35M
+   truncation: size at 100M, 1000M in S1 1.2e-03, 5.4e-01; tops S0 [729]; S1 [716]; S2 [669]; S3 [334]; S4 [238]
+   bump: size at 100M, 1000M in S1 2.4e-02, 4.8e+01; tops S0 [137, 664]; S1 [129, 662]; S2 [657]; S3 []; S4 [245]
+
+h=0.1 its profile, edge held, copied: slowest modes growth +0.00000 no swing; growth -0.00305 (e in -328M) period 38M; growth -0.00624 (e in -160M) period 25M; growth -0.01132 (e in -88M) period 66M
+   truncation: size at 100M, 1000M in S1 2.6e-04, 2.3e-04; tops S0 []; S1 []; S2 []; S3 []; S4 [113, 198, 237, 273, 311, 348]
+   bump: size at 100M, 1000M in S1 2.8e-03, 8.3e-06; tops S0 [135, 199, 265, 332, 395, 459, 500, 532, 555, 576, 608, 631, 650, 687, 706, 725, 746, 763, 782, 800, 821, 839, 857, 876, 896, 914, 933, 952, 971, 989]; S1 [133, 192, 260, 331, 404, 453, 481, 498, 523, 557, 573, 597, 614, 632, 649, 671, 689, 707, 725, 747, 764, 782, 801, 822, 839, 858, 877, 897, 915, 933, 953, 972, 990]; S2 [116, 181, 209, 254, 291, 329, 367, 405, 442, 481, 499, 518, 539, 556, 574, 594, 614, 631, 649, 670, 689, 706, 725, 745, 764, 782, 801, 821, 839, 857, 877, 896, 914, 933, 953, 971, 990]; S3 [170, 206, 238, 278, 333
+
+h=0.1 its profile, edge held, one-sided: slowest modes growth -0.00305 (e in -328M) period 38M; growth -0.00624 (e in -160M) period 25M; growth -0.01018 (e in -98M) no swing; growth -0.01132 (e in -88M) period 66M
+   truncation: size at 100M, 1000M in S1 2.7e-04, 2.4e-04; tops S0 []; S1 []; S2 []; S3 []; S4 [113, 198, 237, 273, 311, 348]
+   bump: size at 100M, 1000M in S1 2.8e-03, 8.3e-06; tops S0 [135, 199, 265, 332, 395, 460, 500, 532, 555, 576, 609, 631, 650, 687, 706, 725, 746, 763, 782, 800, 821, 839, 857, 876, 896, 914, 933, 952, 971, 990]; S1 [133, 192, 260, 331, 404, 453, 481, 498, 523, 557, 573, 597, 614, 632, 649, 671, 689, 707, 725, 747, 764, 782, 801, 822, 839, 858, 877, 897, 915, 933, 953, 972, 990]; S2 [116, 181, 209, 254, 291, 329, 367, 405, 442, 481, 499, 518, 539, 556, 574, 594, 614, 631, 649, 670, 689, 706, 725, 745, 764, 782, 801, 821, 839, 857, 877, 896, 914, 933, 953, 971, 990]; S3 [170, 206, 238, 278, 333
+
+h=0.1 its profile, edge incoming, copied: slowest modes growth +0.00497 (e in 201M) no swing; growth +0.00000 no swing; growth -0.03380 (e in -30M) period 144M; growth -0.03618 (e in -28M) period 35M
+   truncation: size at 100M, 1000M in S1 2.6e-04, 5.0e-03; tops S0 []; S1 [768]; S2 []; S3 [314]; S4 [292]
+   bump: size at 100M, 1000M in S1 6.8e-03, 3.0e-01; tops S0 [110, 653]; S1 [651]; S2 []; S3 []; S4 []
+
+h=0.1 its profile, edge incoming, one-sided: slowest modes growth +0.00497 (e in 201M) no swing; growth +0.00000 no swing; growth -0.03380 (e in -30M) period 144M; growth -0.03618 (e in -28M) period 35M
+   truncation: size at 100M, 1000M in S1 2.7e-04, 5.0e-03; tops S0 []; S1 [770]; S2 []; S3 [314]; S4 [292]
+   bump: size at 100M, 1000M in S1 6.8e-03, 3.1e-01; tops S0 [111, 653]; S1 [651]; S2 []; S3 []; S4 []
