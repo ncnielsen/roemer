@@ -168,3 +168,28 @@ Both runs were made on the RTX 4090 with the code of commit 5dc71d2ab1ac, once e
 `tools/judge.py` says: **SpECTRE stands, Roemer does not: the miss is ours.** Roemer misses "runs to the end", "mass" and "place" on both grids. The hole at rest met every criterion on the same grids, so the difference comes with the motion.
 What the numbers show and no more: the error of the metric at 2M is 47 times smaller on the fine grid, but the fine run ends earlier. The writer had said beforehand that this program does not yet support a cut-out that moves, and the guide says so too.
 By the plan's table of answers the next step is a plan of its own: where and when ours first departs from the exact solution. No cause is named here.
+
+## 9. Plan: where and when our moving hole first departs from the exact solution. 1 January 2027, before any run of it
+**Question.** At what distance from the hole, and at what time, does the error of the metric first become clearly larger in motion than at rest? This is the step that section 8 names for "SpECTRE stands, Roemer fails". SpECTRE has run on both grids, so nothing is missing from another code.
+**Runs.** The four of section 7 again (at rest and at speed 0.1, coarse and fine), with the same program (5dc71d2ab1ac) and the same files but for two things: they end early, at 4.0M on the coarse grid and 2.8M on the fine one, before the moving runs stopped; and `metric_error` is written for six shells about the exact centre, at every step of the coarsest cube.
+
+| Shell | From, to | What lies there |
+|---|---|---|
+| a | 0.7M to 0.9M | the first points outside the cut-out (radius 0.6M) |
+| b | 0.9M to 1.1M | the horizon |
+| c | 1.1M to 1.5M | just outside it |
+| d | 1.5M to 2.4M | the shell of sections 3 to 8 |
+| e | 2.0M to 2.7M | next to the edge of the finest cube, 2.8M from its middle |
+| f | 3.0M to 5.0M | the next coarser cube |
+
+**Check first:** shell d must give the numbers of section 8 (moving) and section 3 (at rest), digit for digit. Otherwise there is no answer.
+**Departure** of a shell: the first time at which the error in motion is at least 3 times the error at rest, on the same grid and at the same time, and stays so to the end of the run.
+**The word** (`tools/where.py`), for the two grids together:
+- **"from the cut-out"**: on both grids shell a departs, no shell departs before it, and at the time it departs the ratio is largest in a.
+- **"from elsewhere"**: on both grids the same other shell departs before a, or has the largest ratio at that time.
+- **"not decided"**: everything else.
+
+**What follows.** "From the cut-out": the plain copying of time derivatives at a moving cut-out is not repaired. Our [research on moving cut-outs](../../../research/moving-excision/README.md) tried every such closure on a simpler field and none stood in motion; its route, shells that move with the hole, is then the repair, and this problem is its test. "From elsewhere": that place gets a plan of its own before any change. "Not decided": the numbers are written down, and the Author sees them before more is run.
+**Not concluded:** which formula is at fault; anything about other speeds.
+**A second run in another formulation (D166): no.** These runs are in the generalized harmonic formulation already, and a cut-out hole exists only there in Roemer.
+**Time:** about 15 minutes of the RTX 4090, when it is free. No saved states are needed. **Prediction:** "from the cut-out" 75 %, "not decided" 20 %, "from elsewhere" 5 %.
