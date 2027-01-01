@@ -57,3 +57,19 @@ The gate passed (news 2·10⁻¹⁰, strain 2·10⁻¹¹; 10⁻³ allowed). **Ou
 | A = 0.1, ours | 3.6·10⁻⁶ | 1.4·10⁻⁷ | 1.6·10⁻⁹ |
 
 For the weak wave SpECTRE's error does not fall steadily either: it meets the last criterion because all three errors lie below 10⁻⁹, where the criterion asks for no fall. Ours lie 10 to 70 times higher and grow with l. Half the time step changes theirs by 8 and 25 per cent. The next plan asks where the two part; no cause is named here.
+
+## The number of steps: rules written 1 January 2027, 12:15, before these runs
+[LISTS.md](../waves-at-infinity/LISTS.md) gives one difference that is untested and can act here: Roemer filters the angular coordinates and J again after every step, SpECTRE only ∂ᵤJ. A model says that the rounding of the transform then adds up with the number of steps. An error of truncation would fall with a smaller step; this one would rise.
+
+**Runs:** the weak wave, l = 16, to t = 2.5, with steps 0.02, 0.01 and 0.005 (`new_checks_b robinson 0.01 16 STEP 2.5`), one setting changed, nothing else.
+**Read:** the error of the news at t = 2.5, E(0.02), E(0.01), E(0.005).
+
+| Word | If |
+|---|---|
+| **with the number of steps** | E(0.01)/E(0.02) and E(0.005)/E(0.01) both lie between 1.6 and 2.4 |
+| **not with it** | both are below 1.2 |
+| **not decided** | else |
+
+**What follows from the first word:** the filters on the state are switched off in the example, one at a time, by somebody who has not read SpECTRE; if the error then no longer rises, a repair is planned by the same writer, and the check is run again by its old criteria. Whether the filter is needed elsewhere (it was brought in on 21 December because a strain ran away without it) is part of that plan.
+**Known beforehand:** E(0.01) = 2.05·10⁻¹⁰ from the failed check. **Prediction:** the first word, 85 %; 1.0·10⁻¹⁰ and 4.1·10⁻¹⁰.
+**A second run in the generalized harmonic formulation?** No: nothing is evolved inside the sphere.
