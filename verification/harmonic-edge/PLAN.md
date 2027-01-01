@@ -95,7 +95,7 @@ A miss of S1, S2 or S3: no code.
 **Added to H before any 3D run with the new edge** (1 January 2027, 14:55). Known by then, from runs of Roemer that were not made here: with the held edge the error stops growing at γ₀ = 0.5/M and grows 2.8 times faster at 2/M than at 1/M, about tenfold in 400M.
 - **H5** γ₀ = 2/M, 41 points, `held_41_double` and `new_41_double`, measured as H1. It speaks only if the held edge grows at least 3 times from 100–200M to the last 100M. Then the new edge: at most 1.1 times.
 
-## Amendment of 1 January 2027, 17:10: check E, a condition for edges and corners, in the linear matrix only
+## Amendment of 1 January 2027, 17:06: check E, a condition for edges and corners, in the linear matrix only
 
 Written after N had missed (that miss stays) and before any eigenvalue of a new condition. No Rust.
 
@@ -122,3 +122,5 @@ Written after N had missed (that miss stays) and before any eigenvalue of a new 
 **The solver.** Dense eigenvalues on 11 points, by symmetry where there is no shift. On 17 points the Arnoldi method on e^(TA) in Runge–Kutta steps; before that it must give the dense solver's largest real part on 11 points within 10⁻⁴, for a growing and for a decaying case.
 
 **If all three miss:** summation by parts with a penalty (fallback 2) as a specification, tested in the same matrix by the same criterion, then a report before any Rust.
+
+**17:21, on 11 points:** E-b has missed (0.083), E-a has missed (0.051, a slow mode without oscillation), E-c has no solution at edges (the equations solved together are singular). So fallback 2 is next: section 11 of the specification, forms S-1 and S-0, `penalty.py`, the same criterion, in that order. Written before its first eigenvalue.

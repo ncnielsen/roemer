@@ -122,3 +122,35 @@ The 1/r is the spreading of the wave. Part by part: along the surface, and for t
 **The test missed** (S4): growth begins at 0.407/M (edge at 32M) and 0.411/M (48M), not within 0.32 to 0.39. That the limit hardly depends on the edge's distance fits a cause at the hole, but **we cannot explain the number.**
 
 **Consequence for a run file:** with a black hole, this edge is refused for γ₀ below 0.5/M, the weakest damping that the radial check covers, and the message says why.
+
+## 11. Fallback 2: summation by parts with a penalty (1 January 2027; a specification, no code in Rust)
+
+**When.** N has missed with the formula of section 4, and so have the three conditions for edges and corners of check E in the plan. This section is written before any eigenvalue of it.
+
+**Source.** S08 (arXiv:0802.3341, Secs. 3.1, 3.2 and appendix), whose cube has faces, edges and corners and who test it with noise. Their conditions are those of KW06.
+
+**Difference operators.** Along each axis the first derivative D₁ = H⁻¹(G), G + Gᵀ = diag(−1, 0 … 0, 1), and the second D₂ = H⁻¹(−M + E_N S_N − E_0 S_0), M symmetric and not negative, H = h diag(17/48, 59/48, 43/48, 49/48, 1 …): fourth order inside, second order at the four points next to the edge. Weights: Strand 1994, Mattsson & Nordström 2004. We could not open these two; the weights are confirmed by testing exactly these properties and the orders, in `penalty.py`. Mixed derivatives are D₁ along both axes. Dissipation: −σ H⁻¹ΔᵀΔ h/(64h), which takes energy away in the same norm.
+
+**The equation at every point** is Roemer's, with these operators. Each face adds to ∂_t Q_ab of its points, n the face's normal and b = β·n:
+
+```text
++ H⁻¹ (γ^nn − b²/α²) α² (s_ab − S ψ_ab)
+```
+
+s_ab is the normal derivative that the conditions ask for, S ψ_ab the one that the grid has. On an edge or corner the terms of the faces that meet are simply **added**: the energy estimate is a sum over faces, so edges and corners need no condition of their own. This is what section 4 lacks.
+
+**The conditions** for s_ab on a face, ten equations for ten numbers (D = d^a ∂_a, d^a = t^a + n^a, h_ab = ψ_ab less the given solution):
+
+```text
+C_a = 0                                     (4)
+(D + 1/r) of d^b h_ab                       (4)      with d^a d^b h_ab, h_dm and h_dA: S08, Eqs. 27 to 29
+(D + 1/r) of the part of h_AB without trace (2)
+```
+
+First derivatives only, and no point gets a formula for the second derivative. For one scalar field the energy falls at the rate −∮ Q² without the term 1/r; with it, the energy contains ∮ ψ²/(2r) besides.
+
+**Two forms, in this order.** S-1: with 1/r, as S08. S-0: without it (constants may then stay, as modes of rate zero).
+
+**What it costs.** Second order at the edge instead of fourth: about third order for the whole, which is the least that W1 allows. C_a = 0 reflects violations of the constraints, where section 4 lets them out: V1 may fail.
+
+**Criterion:** that of check E. Order S-1, S-0.
