@@ -1,0 +1,6 @@
+met    start: field on the horizon 0.00e+00 / M^2 from its value far away, 1e-4 allowed
+met    start: area 45.2291, exact 45.2389, 0.2 % allowed
+met    at 1.6 M the field is 0.0662: positive and below 2
+met    from 20 M on the area is within 0.06 %, 1 % allowed
+met    from 20 M on the least chi on the horizon is 0.170, 0.099 asked for
+gate: passed

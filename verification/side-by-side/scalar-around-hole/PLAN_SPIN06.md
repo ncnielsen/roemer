@@ -151,3 +151,20 @@ On the computer with the card, independently and at the same time:
     SOURCE=/path/to/main run_spin06.sh roemer /path/to/roemer FOLDER
 
 With all tables in one folder: `python3 tools/judge_spin06.py word FOLDER`.
+
+## 12. Judged, 1 January 2027, 23:01
+**The word is: only Roemer differs.** All four runs count, and the coarse run of the other code had settled, so its pair is 0.05M and 0.0333M and no finer run was needed. Nobody had looked at Roemer's tables (from 14:37) before the other code ended.
+
+| Run | At 100M, from the exact average | Allowed | Change to 160M | Area within |
+|---|---|---|---|---|
+| GRFolres, 0.05M | **+0.15 %** | 0.3 % | −0.072 % | 0.19 % |
+| GRFolres, 0.0333M | **+0.10 %** | 0.3 % | −0.050 % | 0.09 % |
+| Roemer, 0.1M | **+0.58 %, missed** | 0.3 % | 0.000 % | 0.11 % |
+| Roemer, 0.067M | **−0.76 %, missed** | 0.3 % | −0.025 % | 0.02 % |
+
+- The gate of the other code passed (least χ on the horizon 0.170, as reckoned). Today's Roemer repeats check 9's run at spin 0.5 to 0.0000 %.
+- **Roemer has settled in both runs, at two values 1.3 % apart, one above and one below the exact one.** At spin 0.5 it was −1.58 % at 0.1M and +0.21 % at 0.067M: also on both sides, the other way round. So two spacings say nothing of an order here, and one that is met can be met by chance.
+- **Predictions:** the other code as predicted (nine in ten), its coarse run settled (even), Roemer missed at both (four in five; even), but at 0.1M above and not below. The word as predicted (seven in ten).
+
+**What comes next.** Section 1 named the first runs after this word: one setting at a time. Since then it is a rule (D177) that the lists and formulas of both programs come before such runs. So: first the two lists and the formulas of all that acts on the average, the reading of the average included; then one step or one reading from the same state, if the two programs allow it; and only then the runs of section 1, each with its own question.
+The tables are in `results/spin06`.

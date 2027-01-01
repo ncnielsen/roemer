@@ -1,0 +1,6 @@
+other code, 0.05 M: +0.15 % at 100 M (met); -0.072 % more at 160 M; area within 0.19 %; least chi 0.170; counts
+other code, 0.0333 M: +0.10 % at 100 M (met); -0.050 % more at 160 M; area within 0.09 %; least chi 0.170; counts
+Roemer, 0.1 M: +0.58 % at 100 M (MISSED); +0.000 % more at 160 M (not judged); area within 0.11 %; counts
+Roemer, 0.067 M: -0.76 % at 100 M (MISSED); -0.025 % more at 160 M (not judged); area within 0.02 %; counts
+the pair of the other code: 0.05 M and 0.0333 M
+word: only Roemer differs
