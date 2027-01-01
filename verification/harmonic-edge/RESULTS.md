@@ -20,6 +20,6 @@ Leading mode of a hole at rest, l = 0, with the edge of the specification; growt
 
 **Beyond the plan, made afterwards** (`results/radial_more.txt`): fourth-order differences on 200 points give the same rates. With 1/r + c γ₀ every c tried from 0.03 to 2 is stable at 32M and γ₀ = 1/M, so the value ½ is not finely tuned. With c = ½ every distance from 16 to 96M is stable, the slowest at 96M fading in 57 000. γ₀ = 0.1 and 0.3/M still grow at 32M, as with every edge.
 
-**A likely reason** (not shown): with damping, a slow violation does not travel like 1/r but dies out on the scale 1/γ₀. A condition that expects 1/r then lets it come in.
+**(Wrong for slow violations; see section 10 of the specification.)** A likely reason (not shown): with damping, a slow violation does not travel like 1/r but dies out on the scale 1/γ₀. A condition that expects 1/r then lets it come in.
 
 **Files:** `radial.py` (`results/radial.jsonl`), `radial_more.py`. Both need the folder `verification/radial-model`.

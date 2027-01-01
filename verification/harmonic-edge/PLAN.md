@@ -2,6 +2,8 @@
 
 Written 1 January 2027, before any code of the edge and any run. A criterion is not changed afterwards; a miss stays on record. Formulas: [the specification](../../context_ai_assisted_development/08_documentation/spec_harmonic_edge_0.20.md).
 
+**Amended on 1 January 2027, 14:45, after check R had been missed: see the last section. Nothing above it was changed except this line.**
+
 **Known before:** the results of `verification/radial-model` (branch `verify/radial-model-0.20`), on which the choice of this edge rests, and the growing error of check 5 of `../new-checks-0.16c`. "Held" is today's edge (`"fixed"`), "plain" is `"sommerfeld"`, "new" is the edge of the specification.
 
 **Order:** A, R, then the code on the processor, N, W, V, O, then the card, B, K, then H. A step that fails stops the work until it is understood and reported; the fallbacks of section 6 of the specification are for N alone.
@@ -70,3 +72,22 @@ Flat space, γ₀ = 0. Q_tt and Q_xx get a Gaussian of width 0.7 and amplitude 1
 `run.sh` holds the commands. It works once the code is committed; the run files of `"fixed"` can be read today. `judge.py` and its tests on made-up data are written with the code, before the first run.
 
 **Another run in Z4c (D166): no** for the edge; **not yet** for the spinning hole, only if its error still grows with this edge.
+
+## Amendment of 1 January 2027: check S replaces check R for the amended edge
+
+**R stays missed.** The constraint part is now K_a = D C_a + C_a/r + ½γ₀(C_a − t_a d^b C_b), derived from the published constraint equation (specification, section 10). No radial number exists yet for this condition. Known is that the similar one with 1/r + γ₀/2 for all parts was stable at 32 and 48M with γ₀ = 0.5, 1 and 2/M, and at 16, 22, 64 and 96M with 1/M.
+**The rule "fades at least 1.5 times as fast" is dropped:** it was made to choose between two stable conditions. 1/r is not stable, so there is nothing to compare with.
+
+Spectral grids N = 64 and 96, and fourth-order differences on 200 points. "Equal" means to 5 %, or to 10⁻⁵/M for slower rates.
+- **S1** Edges at 24, 40 and 64M, γ₀ = 0.7 and 1.5/M, none computed before: no eigenvalue has Re λ > 10⁻⁵/M, and the leading mode is equal in all three calculations.
+- **S2** The same for 32 and 48M with γ₀ = 0.5, 1 and 2/M.
+- **S3** An offset does not grow: after the Gaussian of the radial model's plan, the error of the metric at 10 000M is at most 1.01 times that at 5000M, in the six cases of S1. Its size is reported.
+- **S4** The explanation of weak damping: the γ₀ at which growth begins, found by halving between 0.1 and 0.7/M to 0.005, lies between 0.32 and 0.39/M, at 32 and at 48M. If not, the specification will say that we cannot explain it. S4 decides nothing about the edge.
+- Reported: the damping that falls outwards, and how many modes have a rate of zero.
+
+A miss of S1, S2 or S3: no code.
+
+**Added to H:**
+- **H4** The lasting offset is measured and does not grow: the mean error of the metric from 2.5 to 20M over the last 100M is at most 1.1 times that over the 100M which end 100M earlier (300 to 400M, and 800 to 900M on 61 points), with the new edge, γ₀ = 1/M. The same for the held edge is reported.
+
+**Added to O:** a run file with this edge, a hole and γ₀ below 0.5/M is refused.

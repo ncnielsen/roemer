@@ -19,7 +19,7 @@ No other program was read. The formulas of sections 3 to 5 are our translation; 
 |---|---|---|
 | Constraints (4) | L06, R07: no constraint violation comes in. KW06, B07, S08: C_a = 0 at the edge | **L06.** C_a = 0 reflects violations, as R07 remark; and only L06's form was found stable in our radial model |
 | Gravitational wave (2) | L06, R07: Ψ₀ keeps its value. KW06, S08: a Sommerfeld condition on the metric | **Open: decided by a test** (plan, W). Ψ₀ first: R07 find it crucial for the error of the waves |
-| Coordinates (4) | L06: held. R07: ∂_t of (∂_t + ∂_r + 1/r)ψ = 0, which reflects about a thousand times less | **The next member of the same hierarchy,** (∂_t + ∂_r + 3/r)(∂_t + ∂_r + 1/r) δψ = 0. R07's form keeps any offset, this one does not; it needs the second derivatives that we have anyway |
+| Coordinates (4) | L06: held. R07: ∂_t of (∂_t + ∂_r + 1/r)ψ = 0, which reflects about a thousand times less | **The next member of the same hierarchy,** (∂_t + ∂_r + 3/r)(∂_t + ∂_r + 1/r) δψ = 0. R07's form fixes only a rate of change; this one also pulls δψ itself back. **It does not remove every offset:** one mode of a hole at rest stays as it is in the radial model. It needs the second derivatives that we have anyway |
 
 **The direction.** All papers treat a smooth surface or a flat face. S08 say that they treat the edges and corners of a cube but do not say how the condition looks there. **Our choice: the radial direction x^i/r everywhere,** not the normal of the face. Then there is one formula for faces, edges and corners, and a wave from the centre meets the edge head-on.
 Is it allowed on a face? For one wave in frozen coefficients, e^{st + iωy + λx} with λ² = s² + ω², the condition gives s + n_x λ + i n_y ω = 0. For Re s ≥ 0 this has no solution other than s = ω = 0 as long as n_x > 0; on a cube n_x ≥ 1/√3. The ten equations follow one after the other, as in KW06. This is an argument for the continuum and for each wave by itself, not a proof for the grid.
@@ -43,7 +43,7 @@ TT(S)_ab = P_a^c P_b^d S_cd − ½ P_ab P^cd S_cd
 **Step 2.** What the incoming part does wrong:
 
 ```text
-K_a  = D C_a + C_a / r                                    (constraints; C_a = H_a + Γ_a, differentiated exactly)
+K_a  = D C_a + C_a / r + ½ γ₀ (C_a − t_a d^b C_b)            (constraints; C_a = H_a + Γ_a, differentiated exactly; section 10)
 G_ab = −[ d^c d^e ∂_c∂_e ψ_ab + (4/r) D ψ_ab + (2/r²) ψ_ab ]     (coordinates)
 U_ab = TT( R_acbe d^c d^e )                                   (Ψ₀; or ½ TT(G), the other choice of the test)
 ```
@@ -66,7 +66,7 @@ For one wave in one dimension this gives ∂_t Q = −∂_x Q.
 
 **Absorption.** An outgoing wave of l = 0 or 1 in flat space satisfies G = 0 exactly: (D + 1/r) removes F/r, (D + 3/r) what it leaves of F/r². For l = 2 about 1.5/(kr)⁴ comes back, k being the wave number; BS06 give the same power for Ψ₀ held fixed. Static remains that fall as 1/r or 1/r² are allowed, so a hole's mass may change a little without a struggle at the edge.
 
-**One number is open:** whether the 1/r in K_a should be 1/r + γ₀/2, as damped constraint waves die out in time too. The radial test of the plan decides; 1/r if it makes no difference.
+**(Until 1 January 2027, 14:35; replaced by section 10.) One number is open:** whether the 1/r in K_a should be 1/r + γ₀/2, as damped constraint waves die out in time too. The radial test of the plan decides; 1/r if it makes no difference.
 
 ## 5. The given solution
 
@@ -96,3 +96,28 @@ A hole's field is not flat at the edge, and a flat rule moves it there; that is 
 ## 9. Not covered
 
 Proof of stability on the grid; backscatter off the curvature (BS06: smaller by M/R); matter at the edge; scalar–Gauss–Bonnet runs (other principal part: refused); moving holes.
+
+## 10. Amendment, 1 January 2027, after the radial check had missed with 1/r
+
+**What failed.** With K_a = D C_a + C_a/r the error of a hole at rest grows (`verification/harmonic-edge/RESULTS.md`). The term with γ₀ in section 4 is new. It comes from the following derivation, not from a fit.
+
+**The published equation.** L06 (after `e:CDamping`): ∇^b∇_b C_a = 2γ₀ ∇^b t_(b C_a), to first order in C. In flat space this is, as in Gundlach et al. 2005 (gr-qc/0504114, their equations for □Z₀ and □Z_i with ρ = 0),
+
+```text
+□C_a = γ₀ (∂_t C_a + t_a ∂^b C_b)          □C_i = γ₀ ∂_t C_i          □C_t = γ₀ (2 ∂_t C_t − ∂_i C_i)
+```
+
+**An outgoing wave** whose wavelength is short against 1/γ₀ changes fastest across the outgoing rays: ∂_b = −½ d_b (m·∂) to leading order, and □ = −(m·∂) D. With t·d = −1 one factor m·∂ drops out of the equation:
+
+```text
+D C_a = −C_a/r − ½ γ₀ (C_a − t_a d^b C_b)
+```
+
+The 1/r is the spreading of the wave. Part by part: along the surface, and for the spatial parts as a whole, the decay along the ray is **γ₀/2**. The part d^a C_a decays at **γ₀**. These are the two rates, γ₀/2 and γ₀, that Gundlach et al. find in time. `ray.py` confirms both, and the coupling of C_t to C_n, with the exact solution of the flat equations: the remainder falls like 1/frequency.
+**So the number is not γ₀/2 for all four parts. The condition is the line above, set to zero.**
+
+**Where it does not hold.** A violation that changes slowly, at a rate below γ₀, spreads like heat, and its decay along the ray is smaller (0.07 in place of 0.5 at frequency 0.01 γ₀). For it the condition is stricter than necessary and reflects part of the violation, with the opposite sign from that of 1/r. The remark in RESULTS.md that slow violations die out on the scale 1/γ₀ is wrong. Why 1/r lets the slow mode of the hole grow is therefore not derived here; only that this condition is the right one for the short waves. Whether it is good for the slow ones the radial model must show.
+
+**Why weak damping still grows, as far as we can say.** On the horizon an outgoing short wave stays where it is. By the equation above, the part of C_a along the horizon's rays then grows at the surface gravity, 1/(4M), and is damped at γ₀ α, α = 1/√2 on the horizon of Kerr–Schild coordinates. So γ₀ has to exceed √2/(4M) = **0.354/M**. No edge can help there. This is an argument for short waves, while the modes that grow are slow; the plan tests the number.
+
+**Consequence for a run file:** with a black hole, this edge is refused for γ₀ below 0.5/M, the weakest damping that the radial check covers, and the message says why.
