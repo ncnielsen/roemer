@@ -401,3 +401,51 @@ R6 still has to repeat R1; if it does not, this word is void.
 | 399 | 3.3·10⁻⁴ | 5.2·10⁻⁴ | 6.3·10⁻³ |
 
 Still one spacing. If R7 holds the word, the next run is Z4c in GR-Athena++ on the same hole, on two spacings: it tells whether the growth belongs to the equations or to our program of them. Its plan comes first.
+
+## 19. R7 judged, 1 January 2027, 06:27: not decided, and section 17's word falls
+R7 (BSSN, 0.016) ran to its end. **g = 0.51**, between 0.22 and 0.55: by section 17 **not decided**. The provisional "no rise" of the coarse grid does not hold: BSSN in Roemer rises on the fine grid too, half as fast as Z4c (1.10), where the Toolkit's BSSN falls (−0.37).
+
+H_rms in 1.5 < r < 2.4 on the fine grid, geometric means, 10⁻⁴ (R7's are its own output's; the others from section 15):
+
+| t | 50–100 | 100–150 | 150–200 | 200–250 | 250–300 | 300–350 | 350–400 | g |
+|---|---|---|---|---|---|---|---|---|
+| Toolkit, BSSN (E2) | 0.88 | 0.84 | 1.01 | 0.86 | 0.74 | 0.64 | 0.59 | −0.37 |
+| Roemer, BSSN (R7) | 0.61 | 0.72 | 0.73 | 0.74 | 0.77 | 0.87 | 1.22 | 0.51 |
+| Roemer, Z4c (R2) | 0.44 | 0.48 | 0.54 | 0.54 | 0.78 | 1.12 | 1.62 | 1.10 |
+
+Mass and spin stay right: M_irr 0.88741, J 0.84004 at the end.
+
+**Read beside it, by section 15's own measure** (`results/place_R4.txt`, `place_R7.txt`; ratio ours / Toolkit, t = 350–400). Both programs solve the same equations here:
+
+| Roemer's run | r = 1.5–2.4 | 4–6 | 6–12 | 12–24 | 24–48 | 48–96 |
+|---|---|---|---|---|---|---|
+| BSSN, 0.024 (R4) | 1.89 | 3.02 | 5.51 | 6.59 | 4.83 | 3.83 |
+| Z4c, 0.024 (R1) | 2.84 | 3.35 | 5.23 | 6.75 | 4.24 | 2.78 |
+| BSSN, 0.016 (R7) | 2.24 | 4.28 | 5.77 | 5.94 | 6.04 | 4.53 |
+| Z4c, 0.016 (R2) | 3.92 | 3.92 | 5.48 | 5.84 | 5.10 | 3.95 |
+
+**Outside the hole the excess is the same for both forms of the equations, on both grids:** 5 to 7 times between r = 6 and 24. So that part does not come with Z4c. It belongs to what both our runs share: the boxes and their joins, the edge, the gauge, the dissipation. Only near the hole does Z4c add to it.
+GR-Athena++ with Z4c, the next step named in section 18, would not answer this and is put back. The Toolkit has run the same equations on the same hole on both grids, so D121 is met.
+
+## 20. Two of the shared parts can be set as the Toolkit has them. Rules written 1 January 2027, before these runs
+Section 11 lists what differs. Two of these differences are settings of Roemer:
+
+| Part | Toolkit (E2, B2) | Roemer so far |
+|---|---|---|
+| outer edge, at 197 | outgoing-wave condition alone (`NewRad`) | that condition plus the interior's own rate |
+| a finer box's edge, in space | 6 points an axis (order 5) | 4 points an axis |
+
+**The runs:** R4 (BSSN, 0.024, 44 minutes) with one change each: **R8** `[boundary] kind = "sommerfeld"`; **R9** `[evolution] join_order = 6`; **R10** both, only if neither R8 nor R9 gets the word "carries it".
+**The measure:** Q, the geometric mean of the ratios ours / Toolkit in r = 6–12 and 12–24 at t = 350–400 (`tools/place.py` against B2). R4 has Q = 6.0.
+
+| Q | Word |
+|---|---|
+| at most 2 | this part **carries it** |
+| at least 4.5 | this part **does not** |
+| between | it **takes part** |
+
+Q was known for R4, R7, R1 and R2 when this was written, and for nothing with the changed settings.
+**What follows.** "Carries it" or "takes part": the same change on the fine grid, with BSSN and with Z4c. It counts as a repair of this hole's check only if Z4c's g is then below 0.22 on both grids, section 6's own limit. Neither: what is left is the gauge, the dissipation, the least lapse, χ for W, the time interpolation at the joins and the evolved part of a box. The gauge and the dissipation are equal by the settings, so their formulas are then set beside each other.
+**Beside it:** g, M_irr, J, and the ratios of all shells.
+**A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 16.
+**Prediction:** the edge carries it or takes part 50 %, the joins 30 %, neither 30 % (both may).
