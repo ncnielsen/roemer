@@ -389,3 +389,15 @@ R6 still has to repeat R1; if it does not, this word is void.
 **R7:** R4 on the fine grid (0.016), otherwise as R2, whose g is 1.10; program 0.18.0, about three to four hours on the RTX 4090, after R6 and R5. Below 0.22: **no rise**, and the word holds. At least 0.55, half of R2's: **stays**. Else, or if the run breaks: **not decided**.
 **R5** (Z4c, κ₁ = 0, 0.024) is run now, as section 16 says. Read by the same numbers as R4: below 0.22, the growth comes with the damping; at least 0.35, it does not need the damping; else not decided.
 **Prediction:** R7 no rise, 85 %; R5 does not need the damping, 55 %.
+
+## 18. R6 and R5 judged, 1 January 2027, 03:17
+- **R6 repeats R1:** H_rms is the same to the last bit at all 131 outputs, 0.16.1 and 0.18.0. Section 17's word stands.
+- **R5** (κ₁ = 0): **g = 1.69**, at least 0.35: the growth does **not need the damping**. Without it the error is larger from t = 79 on and ends at 6.3·10⁻³, twelve times that with κ₁ = 0.02. The damping holds the growth back.
+
+| t | BSSN (R4) | Z4c, κ₁ = 0.02 (R6) | Z4c, κ₁ = 0 (R5) |
+|---|---|---|---|
+| 79 | 3.0·10⁻⁴ | 2.1·10⁻⁴ | 3.3·10⁻⁴ |
+| 199 | 3.7·10⁻⁴ | 2.2·10⁻⁴ | 8.5·10⁻⁴ |
+| 399 | 3.3·10⁻⁴ | 5.2·10⁻⁴ | 6.3·10⁻³ |
+
+Still one spacing. If R7 holds the word, the next run is Z4c in GR-Athena++ on the same hole, on two spacings: it tells whether the growth belongs to the equations or to our program of them. Its plan comes first.
