@@ -82,3 +82,14 @@ This is the method's result in the research crate. Roemer itself still cuts only
 
 **F2, controls a to c, F5 on 12 and 16 cells per M, and the kick:** met, or failing as they must. **F5 on 24 cells per M and the long box (F6) are running;** C1 is not judged before them.
 **Order of the last runs, changed at 01:35 on 2 January before any of them had a result:** 0.5 first, then 0.1 and 0.3, because C1 is decided by 0.5 and the rented machine ends at 21:00 (`run_motion_b.sh` there; nothing else differs). Half an hour of the run at 0.1 was given up for it.
+
+## Judged 2 January 2027, 16:32: speed 0.1 on 24 cells per M
+[`judged_0201_1632.txt`](judged_0201_1632.txt). **At 0.1 of the speed of light F5 meets its criteria on all three grids, to 100M.**
+
+| Cells per M | Metric error | Largest constraint over 50–100M, over its value at 50M |
+|---|---|---|
+| 12 | 7.2·10⁻⁵ | 1.03 |
+| 16 | 2.2·10⁻⁵ | 1.02 |
+| 24 | 4.4·10⁻⁶ | 1.04 |
+
+The metric error falls with order 4.0 (at least 3 asked). **At 0.5 on 24 cells per M the constraint grows to 4.1 times its value at 50M, so C1 stays missed.** Speed 0.3 on 24 cells per M is running.
