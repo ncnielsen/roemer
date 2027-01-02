@@ -13,6 +13,8 @@ use super::equations::{
 pub const MAX_FIELDS: usize = 32;
 /// The most fields with second derivatives ([`PointKernel::second_order`]).
 pub const MAX_SECOND: usize = 12;
+/// The most fields with lopsided differences along the shift ([`PointKernel::along`]).
+pub const MAX_ALONG: usize = 2;
 
 /// The derivatives a [`PointKernel`] gets at a point: the first derivatives of every field (`d1[axis][field]`) and the
 /// second derivatives of the leading [`PointKernel::second_order`] fields (`d2[pair][field]`, pairs xx, xy, xz, yy, yz,
@@ -32,6 +34,19 @@ pub trait PointKernel: Sync {
     fn second_order(&self) -> usize;
     /// The leading fields that get Kreiss–Oliger dissipation.
     fn dissipated(&self) -> usize;
+    /// The leading fields that [`GhGrid::set_shift_term`] acts on, at most [`Self::second_order`], which is the default.
+    fn shifted(&self) -> usize {
+        self.second_order()
+    }
+    /// The fields whose derivative along the shift, β^i ∂_i u, the kernel wants from the lopsided differences of
+    /// [`GhGrid::along_shift`] (none by default; at most [`MAX_ALONG`]): [`Self::rhs_along`] is then called in place of [`Self::rhs`].
+    fn along(&self) -> &[usize] {
+        &[]
+    }
+    /// The time derivatives at a point with `along[k]` = β^i ∂_i of the field [`Self::along`]`()[k]`.
+    fn rhs_along(&self, u: &[f64], d: &PointDerivs, _along: &[f64], out: &mut [f64]) {
+        self.rhs(u, d, out);
+    }
     /// The time derivatives at a point (`out`: nf values).
     fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]);
     /// The same as a list for many points at once, if there is one; a grid then does not ask [`Self::rhs`].
@@ -796,8 +811,7 @@ impl GhGrid {
         &self,
         idx: [usize; 3],
         row: &mut [f64],
-        second: usize,
-        dissipated: usize,
+        [second, shifted, dissipated]: [usize; 3],
         eps_ko: f64,
     ) {
         if !self.shift_term && eps_ko == 0.0 {
@@ -830,10 +844,10 @@ impl GhGrid {
         if self.shift_term {
             let b = shift(&self.data[p * nf..p * nf + 10]);
             let i12h2 = 1.0 / (12.0 * self.h * self.h);
-            let s = sum(second, Some(b.map(|b| b * b)));
+            let s = sum(shifted, Some(b.map(|b| b * b)));
             row[second..]
                 .iter_mut()
-                .zip(&s[..second])
+                .zip(&s[..shifted])
                 .for_each(|(r, s)| *r += i12h2 * s);
         }
         if eps_ko != 0.0 {
@@ -842,6 +856,47 @@ impl GhGrid {
                 .zip(&sum(dissipated, None)[..dissipated])
                 .for_each(|(r, s)| *r += scale * s);
         }
+    }
+
+    /// Whether the grid has the three points on both sides that [`Self::along_shift`] reads, at every point that is not copied.
+    pub fn admits_along_shift(&self) -> Result<(), String> {
+        if self.sixth_order {
+            return Err(format!("{SIXTH_ORDER} have no form with lopsided differences along the shift"));
+        }
+        if self.excision.is_some() && !(self.copy_rhs && self.copy_reach == 3) {
+            return Err("lopsided differences along the shift need three evolved points on both sides: next to an excised region use copied time derivatives with a copy reach of 3".into());
+        }
+        Ok(())
+    }
+
+    /// β^i ∂_i of the listed fields at an evolved point, by fourth-order differences that lean to where the shift points:
+    /// along each axis (−3, −10, 18, −6, 1)/12h at the offsets −1 to 3 for β^i > 0 and the mirror image for β^i < 0.
+    ///
+    /// In ∂_t u = β^i ∂_i u the signal comes from there. Written without a branch: with d_n = u(n) − u(−n) and the sixth difference δ⁶,
+    /// 12h β^i ∂_i u = Σ_i [β^i (10.5 d₁ − 3 d₂ + 0.5 d₃) + 0.5 |β^i| δ_i⁶u].
+    ///
+    /// An axis without three evolved points on both sides adds nothing: simple excision with a reach of 3 overwrites the rates of
+    /// such a point ([`Self::admits_along_shift`]).
+    pub fn along_shift(&self, idx: [usize; 3], fields: &[usize]) -> [f64; MAX_ALONG] {
+        let nf = self.nf;
+        let p = self.index(idx[0], idx[1], idx[2]);
+        let code = self.code(p);
+        let b = shift(&self.data[p * nf..p * nf + 10]);
+        let i12h = 1.0 / (12.0 * self.h);
+        let mut out = [0.0; MAX_ALONG];
+        for (out, &f) in out.iter_mut().zip(fields) {
+            let mut s = 0.0;
+            for a in 0..3 {
+                if stencils::left(code, a) == 3 && stencils::right(code, a) == 3 {
+                    let v = |k: i32| self.data[self.nb(idx, a, k) * nf + f];
+                    let (d1, d2, d3) = (v(1) - v(-1), v(2) - v(-2), v(3) - v(-3));
+                    let sixth = v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
+                    s += b[a] * (10.5 * d1 - 3.0 * d2 + 0.5 * d3) + 0.5 * b[a].abs() * sixth;
+                }
+            }
+            *out = s * i12h;
+        }
+        out
     }
 
     /// The GH derivatives at an evolved point.
@@ -870,7 +925,11 @@ impl GhGrid {
             nf,
             "the kernel's field count is not the grid's"
         );
-        let (second, dissipated) = (kernel.second_order(), kernel.dissipated());
+        let (second, along) = (kernel.second_order(), kernel.along());
+        let counts = [second, kernel.shifted(), kernel.dissipated()];
+        if !along.is_empty() {
+            self.admits_along_shift().unwrap_or_else(|why| panic!("{why}"));
+        }
         let [_, ny, nz] = self.dims;
         let ranges = [
             self.interior_axis(0),
@@ -917,8 +976,7 @@ impl GhGrid {
                             self.add_sixth_differences(
                                 idx,
                                 &mut slab[place(idx)],
-                                second,
-                                dissipated,
+                                counts,
                                 eps_ko,
                             )
                         });
@@ -926,12 +984,14 @@ impl GhGrid {
                 } else {
                     for idx @ [ix, iy, iz] in evolved {
                         let row = &mut slab[place(idx)];
-                        kernel.rhs(
-                            self.at(ix, iy, iz),
-                            &self.point_derivs(ix, iy, iz, second),
-                            row,
-                        );
-                        self.add_sixth_differences(idx, row, second, dissipated, eps_ko);
+                        let (u, d) = (self.at(ix, iy, iz), self.point_derivs(ix, iy, iz, second));
+                        if along.is_empty() {
+                            kernel.rhs(u, &d, row);
+                        } else {
+                            let values = self.along_shift(idx, along);
+                            kernel.rhs_along(u, &d, &values[..along.len()], row);
+                        }
+                        self.add_sixth_differences(idx, row, counts, eps_ko);
                     }
                 }
             },

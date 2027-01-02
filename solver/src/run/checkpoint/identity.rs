@@ -199,6 +199,7 @@ fn when_missing(key: &str) -> Option<&'static str> {
         "[boundary] fall_off" => Some("1.0"),
         "[gauge] fit_start" | "[evolution] join_refill" => Some("false"),
         "[evolution] join_uncopied" => Some("1"),
+        "[scalar_gauss_bonnet] scalar_scheme" => Some("\"centred\""),
         _ => None,
     }
 }

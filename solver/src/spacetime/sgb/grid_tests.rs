@@ -57,7 +57,7 @@ fn without_the_coupling_it_is_the_gh_system() {
 #[test]
 fn gauge_wave_in_the_modified_gauge_converges_at_fourth_order() {
     let p = MghParams::default();
-    let k = SgbKernel { lambda: 0.0, params: p, velocity: [1.0, 0.0, 0.0] };
+    let k = SgbKernel { lambda: 0.0, params: p, velocity: [1.0, 0.0, 0.0], scalar: ScalarScheme::Centred };
     let st = GaugeWave { amplitude: 0.1 };
     let mut err = vec![];
     for n in [25usize, 50, 100] {
@@ -79,7 +79,7 @@ fn gauge_wave_in_the_modified_gauge_converges_at_fourth_order() {
 /// The excised Schwarzschild black hole with φ from `phi(r)`, the outer band fixed, to `t`.
 fn black_hole(h: f64, half: f64, lambda: f64, t: f64, phi: &(dyn Fn(f64) -> f64 + Sync)) -> GhGrid {
     let params = MghParams { kappa: -1.0, ..Default::default() };
-    let k = SgbKernel { lambda, params, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params, velocity: [0.0; 3], scalar: ScalarScheme::Centred };
     let st = KerrSchild::schwarzschild(1.0);
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]).with_fields(flat());
@@ -178,7 +178,7 @@ impl Spacetime for Lumpy {
 /// modified gauge on the periodic unit square (n × n points, one in z), evolved with coupling λ to `t`.
 fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
     let p = MghParams::default();
-    let k = SgbKernel { lambda, params: p, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params: p, velocity: [0.0; 3], scalar: ScalarScheme::Centred };
     let st = Lumpy { eps: EPS };
     let a = AMP;
     let tau = 2.0 * std::f64::consts::PI;
@@ -197,7 +197,7 @@ fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
 
 /// The largest |𝒢| and |φ| on a grid, 𝒢 with the second time derivatives the system gives.
 fn largest_gauss_bonnet(g: &GhGrid, lambda: f64) -> (f64, f64) {
-    let k = SgbKernel { lambda, params: MghParams::default(), velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params: MghParams::default(), velocity: [0.0; 3], scalar: ScalarScheme::Centred };
     let [nx, ny, _] = g.dims();
     let (mut gb, mut phi) = (0.0f64, 0.0f64);
     for ix in 0..nx {

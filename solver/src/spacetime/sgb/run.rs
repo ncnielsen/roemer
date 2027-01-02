@@ -55,7 +55,8 @@ pub fn build(rf: &SgbRunFile) -> Result<GhTree, String> {
         let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
         let y = if r > least { x } else if r > 0.0 { x.map(|v| v * least / r) } else { [least, 0.0, 0.0] };
         row.copy_from_slice(&grid::fields(&rf.hole, 0.0, y, [0.0; 2], rf.params.a_tilde));
-        row[grid::W] = grid::switch_off(kerr_schild_radius(rf.hole.spin, x), rf.switch_off[0], rf.switch_off[1]);
+        // (the scalar and its time derivative are zero, so the second variable of either scheme is zero too)
+        row[grid::W] = rf.switch_off.map_or(1.0, |[inner, outer]| grid::switch_off(kerr_schild_radius(rf.hole.spin, x), inner, outer));
     });
     tree.set_copy_reach(3)?;
     tree.set_shift_term(rf.shift_term);
@@ -65,7 +66,7 @@ pub fn build(rf: &SgbRunFile) -> Result<GhTree, String> {
 
 impl SgbSystem {
     pub fn new(rf: &SgbRunFile, tree: GhTree, device: Option<Arc<dyn SgbDevice>>) -> Self {
-        let kernel = SgbKernel { lambda: rf.lambda, params: rf.params, velocity: [0.0; 3] };
+        let kernel = SgbKernel { lambda: rf.lambda, params: rf.params, velocity: [0.0; 3], scalar: rf.scalar_scheme };
         Self { tree, kernel, eps_ko: rf.dissipation, dt: rf.courant * rf.spacing, rf: rf.clone(), device, stepper: None, synced: true }
     }
 

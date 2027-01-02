@@ -527,7 +527,10 @@ pub(crate) mod sgb {
     pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves").or_word("sommerfeld").words(&["sommerfeld"])];
     pub const THEORY: &[KeySpec] = &[
         k("lambda", Number, "λ of the coupling β(φ) = λφ").required().unit("L²"),
-        k("switch_off", Numbers, "the coupling falls to 0 between these two radii, both inside the horizon").required().unit("L"),
+        k("switch_off", Numbers, "the coupling falls to 0 between these two radii, both inside the horizon").required().unit("L").only("scalar_scheme", &["centred"]),
+        k("scalar_scheme", Text, "how the scalar is evolved: with its time derivative and centred differences, or with its derivative along the normal, differences that lean along the shift, and the complete coupling down to the excised sphere")
+            .or_word("centred")
+            .words(&["centred", "upwind"]),
     ];
     pub const GAUGE: &[KeySpec] = &[
         k("a_tilde", Number, "Ã of the auxiliary metrics of the modified gauge").or(0.2).from(0.0),

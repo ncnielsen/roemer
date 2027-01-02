@@ -76,7 +76,7 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
         let v: Vec<f64> = v.split(',').map(|x| x.parse().expect("A_TILDE,A_HAT,KAPPA")).collect();
         (params.a_tilde, params.a_hat, params.kappa) = (v[0], v[1], v[2]);
     }
-    let kernel = grid::SgbKernel { lambda, params, velocity: [0.0; 3] };
+    let kernel = grid::SgbKernel { lambda, params, velocity: [0.0; 3], scalar: grid::ScalarScheme::Centred };
     let ks = KerrSchild { spin, ..KerrSchild::schwarzschild(1.0) };
     let h0 = hf * (1u64 << (levels - 1)) as f64;
     let mut tree = GhTree::nested_with(n, h0, levels, [0.0; 3], GhBoundary::Radiative, &grid::flat()).unwrap();

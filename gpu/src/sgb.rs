@@ -5,23 +5,30 @@
 use crate::gh::{GpuGhGrid, GpuGhTree, Source};
 use roemer_core::spacetime::gh::tree::GhTree;
 use roemer_core::spacetime::gh::GhGrid;
-use roemer_core::spacetime::sgb::grid::{SgbKernel, NF};
+use roemer_core::spacetime::sgb::grid::{ScalarScheme, SgbKernel, NF};
 
 /// The kernel source: gh.cu for 27 fields, then the right-hand side.
 pub(crate) const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
 
 fn source(k: &SgbKernel, eps_ko: f64, shift_term: bool) -> Source<'static> {
     let (p, v) = (&k.params, k.velocity);
-    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko, f64::from(u8::from(shift_term))], nf: NF }
+    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko, f64::from(u8::from(shift_term)), f64::from(u8::from(k.scalar == ScalarScheme::Upwind))], nf: NF }
+}
+
+/// Whether the grid has the points that the kernel's differences read, as the processor asks.
+fn admits(g: &GhGrid, k: &SgbKernel) -> Result<(), String> {
+    if k.scalar == ScalarScheme::Upwind { g.admits_along_shift() } else { Ok(()) }
 }
 
 /// One grid stepped on the GPU (`GhGrid::step_kernel_with` with the [`SgbKernel`]).
 pub fn grid(g: &GhGrid, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhGrid, String> {
+    admits(g, kernel)?;
     GpuGhGrid::with_source(g, &source(kernel, eps_ko, g.shift_term()))
 }
 
 /// A refinement tree stepped on the GPU (`GhTree::step_kernel_with` with the [`SgbKernel`]).
 pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, String> {
+    t.levels.iter().flatten().try_for_each(|b| admits(&b.grid, kernel))?;
     GpuGhTree::with_source(t, &source(kernel, eps_ko, t.levels[0][0].grid.shift_term()))
 }
 
@@ -69,7 +76,7 @@ mod tests {
     }
 
     fn kernel() -> SgbKernel {
-        SgbKernel { lambda: 0.07, params: MghParams { kappa: -1.0, rho: 0.1, ..Default::default() }, velocity: [0.1, 0.05, 0.0] }
+        SgbKernel { lambda: 0.07, params: MghParams { kappa: -1.0, rho: 0.1, ..Default::default() }, velocity: [0.1, 0.05, 0.0], scalar: sg::ScalarScheme::Centred }
     }
 
     /// SG1: one radiative grid with excision (one-sided stencils; copied time derivatives of reach 2 and 3).

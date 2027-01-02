@@ -3,7 +3,7 @@
 // fused multiply-add), so that the results agree bit for bit. Compiled after gh.cu with GH_NF = 27, whose stencils,
 // radiative band, RK4 updates, refill, refinement and copy kernels it uses.
 //
-// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, H_a (4), w (the coupling is w λ).
+// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ (or q = ∂_t φ − β^i ∂_i φ, prm[10]), H_a (4), w (the coupling is w λ).
 
 #define SG_PHI 10
 #define SG_Q 11
@@ -338,7 +338,45 @@ __device__ __forceinline__ bool sg_second(const SgJet* j, double b1, double b2, 
     return sg_solve(m, src, xout);
 }
 
-// GhGrid::rhs_kernel with SgbKernel for one point. prm: λ, Ã, Â, κ, ρ, v_x, v_y, v_z, ε_KO, the shift term (GhGrid::set_shift_term) on or off.
+// sgb::grid::shift_and_derivatives: β^i, and db[a][i] = ∂_a β^i
+__device__ void sg_shift_and_derivatives(const SgJet* j, double b[3], double db[4][3]) {
+    const SgM4& g = j->g;
+    double gxx = g[1][1], gxy = g[1][2], gxz = g[1][3], gyy = g[2][2], gyz = g[2][3], gzz = g[3][3];
+    double cxx = gyy * gzz - gyz * gyz;
+    double cxy = gxz * gyz - gxy * gzz;
+    double cxz = gxy * gyz - gxz * gyy;
+    double cyy = gxx * gzz - gxz * gxz;
+    double cyz = gxy * gxz - gxx * gyz;
+    double czz = gxx * gyy - gxy * gxy;
+    double idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
+    double gup[3][3] = {{cxx * idet, cxy * idet, cxz * idet}, {cxy * idet, cyy * idet, cyz * idet}, {cxz * idet, cyz * idet, czz * idet}};
+    b[0] = (cxx * g[0][1] + cxy * g[0][2] + cxz * g[0][3]) * idet;
+    b[1] = (cxy * g[0][1] + cyy * g[0][2] + cyz * g[0][3]) * idet;
+    b[2] = (cxz * g[0][1] + cyz * g[0][2] + czz * g[0][3]) * idet;
+    for (int a = 0; a < 4; a++) {
+        double w[3];
+        for (int k = 0; k < 3; k++) w[k] = j->dg[a][0][k + 1] - (j->dg[a][k + 1][1] * b[0] + j->dg[a][k + 1][2] * b[1] + j->dg[a][k + 1][3] * b[2]);
+        for (int i = 0; i < 3; i++) db[a][i] = gup[i][0] * w[0] + gup[i][1] * w[1] + gup[i][2] * w[2];
+    }
+}
+
+// GhGrid::along_shift of field f: β^i ∂_i by lopsided differences
+__device__ double sg_along_shift(const double* u, GhDims d, unsigned code, int ix, int iy, int iz, const double b[3], double i12h, int f) {
+    double s = 0.0;
+    for (int a = 0; a < 3; a++) {
+        if (gh_left(code, a) == 3 && gh_right(code, a) == 3) {
+#define V(k) u[gh_nb(d, ix, iy, iz, a, k) * GH_NF + f]
+            double d1 = V(1) - V(-1), d2 = V(2) - V(-2), d3 = V(3) - V(-3);
+            double sixth = V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3);
+            s += b[a] * (10.5 * d1 - 3.0 * d2 + 0.5 * d3) + 0.5 * fabs(b[a]) * sixth;
+#undef V
+        }
+    }
+    return s * i12h;
+}
+
+// GhGrid::rhs_kernel with SgbKernel for one point. prm: λ, Ã, Â, κ, ρ, v_x, v_y, v_z, ε_KO, the shift term (GhGrid::set_shift_term) on or off,
+// ScalarScheme::Upwind on or off.
 extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                    int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
     long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -411,10 +449,34 @@ extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restr
             j.dh[0][a] -= prm[5 + i] * d1[i][SG_H + a];
         }
     }
+    // SgbKernel::rhs_along: ∂_t φ and ∂_i ∂_t φ from q before the solution, ∂_t q after it
+    bool upwind = prm[10] != 0.0;
+    double b_up[3], db[4][3], p_rate = 0.0, along_p = 0.0, along_q = 0.0, lopsided_q = 0.0;
+    if (upwind) {
+        sg_shift_and_derivatives(&j, b_up, db);
+        p_rate = up[SG_DPHI] + sg_along_shift(u, d, code, ix, iy, iz, b_up, i12h, SG_PHI);
+        lopsided_q = sg_along_shift(u, d, code, ix, iy, iz, b_up, i12h, SG_DPHI);
+        for (int i = 0; i < 3; i++) {
+            double dp = d1[i][SG_DPHI];
+            for (int k = 0; k < 3; k++) dp += db[i + 1][k] * j.dphi[k + 1] + b_up[k] * j.ddphi[i + 1][k + 1];
+            j.ddphi[0][i + 1] = dp;
+            j.ddphi[i + 1][0] = dp;
+            along_p += b_up[i] * dp;
+            along_q += b_up[i] * d1[i][SG_DPHI];
+        }
+        j.dphi[0] = p_rate;
+    }
     double x[SG_NU];
     bool ok = sg_second(&j, prm[0] * up[SG_W], 0.0, prm[1], prm[2], prm[3], prm[4], x);
     for (int f = 0; f < SG_Q; f++) row[f] = up[SG_Q + f];
     for (int f = 0; f < SG_NU; f++) row[SG_Q + f] = ok ? x[f] : __longlong_as_double(0x7ff8000000000000LL);
+    if (upwind) {
+        row[SG_PHI] = p_rate;
+        if (ok) {
+            double moving = db[0][0] * j.dphi[1] + db[0][1] * j.dphi[2] + db[0][2] * j.dphi[3];
+            row[SG_DPHI] = x[SG_PHI] - moving - along_p + (lopsided_q - along_q);
+        }
+    }
     for (int a = 0; a < 4; a++) row[SG_H + a] = j.dh[0][a];
     row[SG_W] = 0.0;
     if (prm[9] != 0.0) {
@@ -428,7 +490,8 @@ extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restr
         double idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
         double b[3] = {(cxx * up[1] + cxy * up[2] + cxz * up[3]) * idet, (cxy * up[1] + cyy * up[2] + cyz * up[3]) * idet,
                        (cxz * up[1] + cyz * up[2] + czz * up[3]) * idet};
-        for (int f = 0; f < SG_SECOND; f++) {
+        int shifted = upwind ? SG_PHI : SG_SECOND;  // SgbKernel::shifted
+        for (int f = 0; f < shifted; f++) {
             double s = 0.0;
             for (int a = 0; a < 3; a++) {
                 if (gh_left(code, a) == 3 && gh_right(code, a) == 3) {

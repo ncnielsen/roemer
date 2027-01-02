@@ -11,7 +11,7 @@ use crate::{blocks, Gpu, GpuZ4c, Storage};
 use roemer_core::spacetime::gh::equations::GhParams;
 use roemer_core::spacetime::gh::grid::{GhBoundary, GhGrid};
 use roemer_core::spacetime::sgb::equations::MghParams;
-use roemer_core::spacetime::sgb::grid::{flat, SgbKernel};
+use roemer_core::spacetime::sgb::grid::{flat, ScalarScheme, SgbKernel};
 use roemer_core::spacetime::z4c::*;
 use reader::{fluid as shared, grid, middle, operators as shared_operators, read, Comparison, Point, GRID, GRID_GH, SPACING};
 
@@ -107,7 +107,7 @@ fn reference_points_of_the_gauss_bonnet_kernel() {
     for (n, s) in read("gauss_bonnet.txt", 40).iter().enumerate().filter(|(_, s)| s.number("b2") == 0.0) {
         let x = |k: &str| s.number(k);
         let params = MghParams { a_tilde: x("a_tilde"), a_hat: x("a_hat"), kappa: x("kappa"), rho: x("rho") };
-        let kernel = SgbKernel { lambda: x("lambda"), params, velocity: [x("vx"), x("vy"), x("vz")] };
+        let kernel = SgbKernel { lambda: x("lambda"), params, velocity: [x("vx"), x("vy"), x("vz")], scalar: ScalarScheme::Centred };
         let mut g = GhGrid::new(GRID_GH, SPACING, GhBoundary::Fixed, [0.0; 3]).with_fields(flat());
         g.raw_mut().copy_from_slice(&grid(GRID_GH, s.values("u"), s.values("d1"), s.values("d2")));
         let r = crate::sgb::grid(&g, &kernel, 0.1).unwrap().rhs().unwrap();

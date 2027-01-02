@@ -9,11 +9,12 @@ use crate::spacetime::gh::data::{metric_derivatives, Spacetime};
 use crate::spacetime::gh::equations::SYM4;
 use crate::spacetime::gh::grid::{GhGrid, PointDerivs, PointKernel};
 
-/// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, the gauge source H_a (4), the coupling's factor w.
+/// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ (or q, [`ScalarScheme`]), the gauge source H_a (4), the coupling's factor w.
 pub const NF: usize = 27;
 pub const G: usize = 0;
 pub const PHI: usize = 10;
 pub const Q: usize = 11;
+/// ∂_t φ; with [`ScalarScheme::Upwind`] q = ∂_t φ − β^i ∂_i φ.
 pub const DPHI: usize = 21;
 pub const H: usize = 22;
 /// w, constant in time: the coupling is w λ. 1 everywhere, or falling to 0 inside a horizon ([`switch_off`]).
@@ -30,6 +31,51 @@ pub fn flat() -> Vec<f64> {
     v
 }
 
+/// How the scalar is evolved.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScalarScheme {
+    /// With ∂_t φ and centred differences; [`GhGrid::set_shift_term`] acts on it as on the metric.
+    #[default]
+    Centred,
+    /// With q = ∂_t φ − β^i ∂_i φ, lopsided differences along the shift ([`GhGrid::along_shift`]) and no shift term:
+    /// ∂_t φ = q + β^i ∂_i φ and ∂_t q = ∂_t²φ − (∂_t β^i) ∂_i φ − β^i ∂_i ∂_t φ.
+    ///
+    /// The second differences of φ then carry γ^ij, which is positive inside the horizon too, and the errors made there do not travel out on
+    /// the grid. The point equations stay the same: q is turned into ∂_t φ before they are solved, and their ∂_t²φ into ∂_t q after that.
+    /// The derivation: `verification/scalar-quiet-inside-0.20/PLAN.md`.
+    Upwind,
+}
+
+/// β^i, and its derivatives as `[a][i]` = ∂_a β^i, from those of g_ab: ∂β^i = γ^ij (∂g_0j − ∂γ_jk β^k).
+fn shift_and_derivatives(g: &M4, dg: &[M4; 4]) -> ([f64; 3], [[f64; 3]; 4]) {
+    let (gxx, gxy, gxz, gyy, gyz, gzz) = (g[1][1], g[1][2], g[1][3], g[2][2], g[2][3], g[3][3]);
+    let cxx = gyy * gzz - gyz * gyz;
+    let cxy = gxz * gyz - gxy * gzz;
+    let cxz = gxy * gyz - gxz * gyy;
+    let cyy = gxx * gzz - gxz * gxz;
+    let cyz = gxy * gxz - gxx * gyz;
+    let czz = gxx * gyy - gxy * gxy;
+    let idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
+    let gup = [[cxx * idet, cxy * idet, cxz * idet], [cxy * idet, cyy * idet, cyz * idet], [cxz * idet, cyz * idet, czz * idet]];
+    // (the same operations as the grid's shift, hence the same bits as in its lopsided differences)
+    let b = [
+        (cxx * g[0][1] + cxy * g[0][2] + cxz * g[0][3]) * idet,
+        (cxy * g[0][1] + cyy * g[0][2] + cyz * g[0][3]) * idet,
+        (cxz * g[0][1] + cyz * g[0][2] + czz * g[0][3]) * idet,
+    ];
+    let mut db = [[0.0; 3]; 4];
+    for a in 0..4 {
+        let mut w = [0.0; 3];
+        for j in 0..3 {
+            w[j] = dg[a][0][j + 1] - (dg[a][j + 1][1] * b[0] + dg[a][j + 1][2] * b[1] + dg[a][j + 1][3] * b[2]);
+        }
+        for i in 0..3 {
+            db[a][i] = gup[i][0] * w[0] + gup[i][1] * w[1] + gup[i][2] * w[2];
+        }
+    }
+    (b, db)
+}
+
 /// The shift-symmetric theory, β(φ) = λφ, with the gauge source advected at a constant velocity (zero: frozen).
 #[derive(Clone, Copy, Debug)]
 pub struct SgbKernel {
@@ -37,10 +83,12 @@ pub struct SgbKernel {
     pub lambda: f64,
     pub params: MghParams,
     pub velocity: [f64; 3],
+    pub scalar: ScalarScheme,
 }
 
 impl SgbKernel {
-    /// The jet of the point equations from the fields and the grid's derivatives.
+    /// The jet of the point equations from the fields and the grid's derivatives (with [`ScalarScheme::Upwind`] it holds q where ∂_t φ belongs, until
+    /// [`PointKernel::rhs_along`] converts it).
     pub fn jet(&self, u: &[f64], d: &PointDerivs) -> Jet {
         let full = |f: &dyn Fn(usize) -> f64| -> M4 { std::array::from_fn(|a| std::array::from_fn(|b| f(SYM4[a][b]))) };
         let mut j = Jet { g: full(&|k| u[G + k]), dg: [[[0.0; 4]; 4]; 4], ddg: [[[[0.0; 4]; 4]; 4]; 4], dphi: [0.0; 4], ddphi: [[0.0; 4]; 4], hh: [0.0; 4], dh: [[0.0; 4]; 4] };
@@ -84,6 +132,51 @@ impl PointKernel for SgbKernel {
     }
     fn dissipated(&self) -> usize {
         H
+    }
+    /// φ gets no shift term with [`ScalarScheme::Upwind`].
+    fn shifted(&self) -> usize {
+        match self.scalar {
+            ScalarScheme::Centred => PHI + 1,
+            ScalarScheme::Upwind => PHI,
+        }
+    }
+    fn along(&self) -> &[usize] {
+        match self.scalar {
+            ScalarScheme::Centred => &[],
+            ScalarScheme::Upwind => &[PHI, DPHI],
+        }
+    }
+    /// The rates with [`ScalarScheme::Upwind`]; `along` = β^i ∂_i φ and β^i ∂_i q.
+    fn rhs_along(&self, u: &[f64], d: &PointDerivs, along: &[f64], out: &mut [f64]) {
+        let mut j = self.jet(u, d);
+        let (b, db) = shift_and_derivatives(&j.g, &j.dg);
+        // ∂_t φ and ∂_i ∂_t φ from q
+        let p = u[DPHI] + along[0];
+        let mut along_p = 0.0;
+        let mut along_q = 0.0;
+        for i in 0..3 {
+            let mut dp = d.d1[i][DPHI];
+            for k in 0..3 {
+                dp += db[i + 1][k] * j.dphi[k + 1] + b[k] * j.ddphi[i + 1][k + 1];
+            }
+            j.ddphi[0][i + 1] = dp;
+            j.ddphi[i + 1][0] = dp;
+            along_p += b[i] * dp;
+            along_q += b[i] * d.d1[i][DPHI];
+        }
+        j.dphi[0] = p;
+        out[..Q].copy_from_slice(&u[Q..H]);
+        out[PHI] = p;
+        match second_time_derivatives(&j, self.lambda * u[W], 0.0, &self.params) {
+            Some(x) => {
+                out[Q..H].copy_from_slice(&x);
+                let moving = db[0][0] * j.dphi[1] + db[0][1] * j.dphi[2] + db[0][2] * j.dphi[3];
+                out[DPHI] = x[PHI] - moving - along_p + (along[1] - along_q);
+            }
+            None => out[Q..H].fill(f64::NAN),
+        }
+        out[H..H + 4].copy_from_slice(&j.dh[0]);
+        out[W] = 0.0;
     }
     /// NaN in ∂_t² where the equations cannot be solved for it, so that a run stops at its finiteness check.
     fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
