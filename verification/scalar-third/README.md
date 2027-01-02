@@ -323,3 +323,19 @@ the brief's form.
 6. T. P. Sotiriou and S.-Y. Zhou, Phys. Rev. D 90, 124063 (2014), arXiv:1408.1698.
 7. G. Calabrese, I. Hinder, S. Husa, J. Comput. Phys. 218, 607 (2006), arXiv:gr-qc/0503056.
 8. G. Calabrese and C. Gundlach, Class. Quantum Grav. 23, S343 (2006), arXiv:gr-qc/0509119.
+
+### First batch, judged 2 January 2027, 04:44
+Run on a processor with 8 cores; series and records in `results/search/`.
+
+| Candidate | Cases A to F and aside, largest difference (0.3 % allowed) | A to 300 M: after 100 M (0.3 %) | movement after 200 M (0.1 %) | Word |
+|---|---|---|---|---|
+| K1 | 0.49 % (E), 0.43 % (A aside), 0.42 % (A) | not run | | **failed** |
+| K2 | **0.15 %**, and 0.05 % at h = 1/15 | 0.22 % | **0.18 %** | **failed by the last condition** |
+
+The controls C1 and C2 missed in case F with 0.91 % and 2.83 %, as expected. K2's error shrinks from 0.14 to 0.04 % with the spacing.
+
+**What the movement looks like:** the average stays within 0.02 % from 120 to 200 M, steps up by about 0.07 % before 240 M and sinks again. It is not a steady growth. The grid ends at 102.4 M, so what leaves at the start and comes back from the edge arrives after about 205 M.
+
+**A check of that, written before its two runs:** (1) K2, case A, with 7 boxes instead of 6, so that the edge lies at 204.8 M and an echo arrives after 410 M; (2) the brief's own method, case A, with 6 boxes, to 300 M.
+- If (1) moves by at most 0.1 % after 200 M, with everything else as above, and (2) shows a step of the same size and time as K2, the step belongs to the edge of the grid and not to the method, and K2 goes on. The miss above stays on record.
+- If (1) moves by more than 0.1 %, K2 has failed.

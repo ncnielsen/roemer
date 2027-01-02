@@ -1,0 +1,24 @@
+2027-01-02 04:24:03 C1_A finished at 100.8 M
+2027-01-02 04:24:33 C1_F finished at 100.8 M
+2027-01-02 04:25:06 C2_A finished at 100.8 M
+2027-01-02 04:25:37 C2_F finished at 100.8 M
+2027-01-02 04:26:10 K1_A finished at 100.8 M
+2027-01-02 04:26:44 K1_C finished at 100.8 M
+2027-01-02 04:27:17 K1_E finished at 100.8 M
+2027-01-02 04:27:50 K1_F finished at 100.8 M
+2027-01-02 04:28:24 K1_A_half finished at 100.8 M
+2027-01-02 04:28:57 K1_F_half finished at 100.8 M
+2027-01-02 04:29:31 K2_A finished at 100.8 M
+2027-01-02 04:30:05 K2_C finished at 100.8 M
+2027-01-02 04:30:38 K2_E finished at 100.8 M
+2027-01-02 04:30:38 K2_F is the same run as K2_A
+2027-01-02 04:30:38 K2_F skipped
+2027-01-02 04:31:11 K2_A_half finished at 100.8 M
+2027-01-02 04:31:11 K2_F_half is the same run as K2_A_half
+2027-01-02 04:31:11 K2_F_half skipped
+2027-01-02 04:32:51 K2_A_long finished at 300.8 M
+2027-01-02 04:36:33 K2_B finished at 100.8 M
+2027-01-02 04:40:07 K2_D finished at 100.8 M
+2027-01-02 04:43:51 K2_B_half finished at 100.8 M
+2027-01-02 04:43:51 K2_F_fine_half is the same run as K2_B_half
+2027-01-02 04:43:51 K2_F_fine_half skipped
