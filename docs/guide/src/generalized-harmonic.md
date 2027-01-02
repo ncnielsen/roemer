@@ -125,18 +125,17 @@ With more than one level give `join_order = 6` too. The finer boxes then take th
 
 What to know:
 
-- **It is for a black hole at rest without spin, on the processor.** On one level it is also for waves and flat space.
-- **With more than one level both keys are refused for everything but that hole.** The joins between the boxes are of third order in time, and a gauge wave through three boxes did not get more accurate at every output: its error was 1.5 to 3.1 times smaller than with fourth order at the first five crossings, and 2 % larger at the sixth. Leave the keys out for such a run, or use one level.
+- **Both keys are for a black hole at rest without spin, on the processor,** on one level or several (`join_order` needs several). For everything else, waves and flat space too, they are refused. On one level with an outer edge only that hole was tested. On refined boxes a wave was tested as well. The joins between the boxes are of third order in time, and a gauge wave through three boxes did not get more accurate at every output: its error was 1.5 to 3.1 times smaller than with fourth order at the first five crossings, and 2 % larger at the sixth. In the library, `GhGrid::set_sixth_order` takes periodic boxes too.
 - `difference_order = 6` is refused, with the reason, for
   - a hole with a `velocity`: the time derivatives copied next to the excised sphere are then wrong at first order, and no order of the differences changes that;
   - a hole with spin, with which it has not been tested;
   - `scheme = "one_sided"`;
-  - an edge other than `kind = "fixed"`. For waves and flat space you must write that, since their default is `"sommerfeld"`, and a wave that reaches a fixed edge is reflected;
+  - an edge other than `kind = "fixed"`, the default for this hole;
   - `[device] kind = "gpu"`, which refuses `join_order = 6` for this formulation too.
 - **The layer next to the excised sphere is thicker.** Every point that would read an excised one takes the time derivatives of a point farther out. This layer must end inside the horizon. A run where it does not is refused when it begins, and ended if it happens later; take a finer spacing or a smaller sphere. With `radius = 1.5` for a hole of mass 1, 0.1M at the hole is fine enough and 0.2M is not. The coarser boxes do not need this where a finer box gives them its values.
 - **Boxes need more room.** A box must lie 4 cells of its parent inside its parent's faces, one more with `difference_order = 6` and one more with `join_order = 6`. Boxes about one centre need 25 points per side with both. `roemer check` does not lay out the boxes; the run refuses them before its first step.
-- **The steps in time stay as they are:** the steps of fourth order, and the interpolation in time at the edges of the boxes of third. For a hole at rest this costs nothing. For a wave it can set the error.
-- The gauge source must keep the coordinates of the hole's data (`source = "initial"`, without `mu_l` and `mu_s`). Otherwise the metric changes with time, the copied time derivatives are wrong at first order, and `roemer check` warns.
+- **The steps in time stay as they are:** the steps of fourth order, and the interpolation in time at the edges of the boxes of third. For a hole at rest this costs nothing.
+- The gauge source must keep the coordinates of the hole's data (`source = "initial"`, without `mu_l` and `mu_s`), as in all our tests of it. Otherwise the metric changes with time, the copied time derivatives are wrong at first order, and `roemer check` warns.
 - The Hamiltonian and momentum constraints of the `constraints` observer are measured with differences of fourth order all the same. `gh_constraint` uses those of the run.
 - Both keys are part of the numerics. A checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change them if the boxes have the room.
 

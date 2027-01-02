@@ -59,7 +59,7 @@ kind = "constraints"
 every = 0.1
 "#;
 
-/// A gauge wave on one level, whose edge keeps its first values.
+/// A gauge wave on one level, whose edge keeps its first values, without the keys.
 const WAVE: &str = r#"format = 4
 defaults = "0.18"
 system = "vacuum"
@@ -73,7 +73,6 @@ kind = "gauge_wave"
 amplitude = 0.1
 [evolution]
 formulation = "gh"
-difference_order = 6
 t_end = 0.03125
 [evolution.damping]
 gamma0 = 1.0
@@ -83,6 +82,12 @@ keep_last = true
 kind = "constraints"
 every = 0.015625
 "#;
+
+/// The hole on one box.
+fn one_level() -> String {
+    let text = without(HOLE, &[JOINS, METRIC_ERROR, "levels = 2\n", "[grid.follow]\nbody = 1\n"]);
+    text.replace("spacing = 0.2", "spacing = 0.1").replace("points = 41", "points = 61")
+}
 
 fn options() -> RunOptions {
     RunOptions::default().checkpoint_minutes(1e9)
@@ -143,8 +148,8 @@ fn a_hole_at_rest() {
 }
 
 #[test]
-fn a_wave_on_one_level() {
-    check("wave", WAVE, &[DIFFERENCES]);
+fn a_hole_on_one_level() {
+    check("one_level", &one_level(), &[DIFFERENCES]);
 }
 
 #[test]
@@ -221,12 +226,10 @@ fn what_sixth_order_is_refused_with() {
     }
     // 0.2M at the hole: the layer reaches beyond the horizon
     refused(&HOLE.replace("spacing = 0.2", "spacing = 0.4"), "radius = 1.0", "radius = 1.5", &[KEY, "copied time derivatives", "the horizon is at 2.000"]);
-    // (the edge that holds the constraints has needs of its own: a small shift, short steps)
-    let flat = without(WAVE, &["amplitude = 0.1\n"]).replace("gauge_wave", "flat").replace("t_end", "courant = 0.1\nt_end");
-    build(&parse(&without(&flat, &[DIFFERENCES]).replace("fixed", "constraint_preserving")).unwrap()).unwrap();
-    refused(&flat, "kind = \"fixed\"", "kind = \"constraint_preserving\"", &[KEY, "constraint_preserving"]);
-    // a wave's edge lets it out if the file does not say otherwise
-    refused(WAVE, "[boundary]\nkind = \"fixed\"\n", "", &[KEY, "sommerfeld"]);
+    // (the edge that holds the constraints needs short steps)
+    let short = HOLE.replace("t_end", "courant = 0.1\nt_end");
+    parse(&without(&short, &[DIFFERENCES]).replace("\"fixed\"", "\"constraint_preserving\"")).unwrap();
+    refused(&short, "kind = \"fixed\"", "kind = \"constraint_preserving\"", &[KEY, "constraint_preserving"]);
     // room: 6 cells with both, 5 with one of them
     let hole = without(HOLE, &[METRIC_ERROR]);
     refused(&hole, "points = 41", "points = 21", &[KEY, "must lie 6 cells"]);
@@ -234,33 +237,38 @@ fn what_sixth_order_is_refused_with() {
     refused(&without(&hole, &[DIFFERENCES]), "points = 41", "points = 17", &["join_order = 6", "must lie 5 cells"]);
 }
 
-/// With more than one level both keys, together and alone, are for a hole at rest without spin; a wave keeps the differences on one level.
+/// Both keys, together and alone, are for a hole at rest without spin, on one level as on several.
 #[test]
-fn waves_on_boxes_are_refused() {
-    let levels = |t: &str, n: usize| t.replacen("[grid]\n", &format!("[grid]\nlevels = {n}\n"), 1);
-    let evolution = |keys: &str| format!("formulation = \"gh\"\n{keys}");
-    let plain = without(WAVE, &[DIFFERENCES]);
-    let why = ["at rest without spin only", "third order in time", "at every output", "Leave the key out"];
-    let differences = [&why[..], &["more than one level", "or use [grid] levels = 1"][..]].concat();
+fn all_but_a_hole_at_rest_without_spin_are_refused() {
+    const AT: &str = "formulation = \"gh\"\n";
+    let with = |keys: &str| format!("{AT}{keys}");
+    let boxes = |t: &str| t.replacen("[grid]\n", "[grid]\nlevels = 2\n", 1);
+    let only = ["black hole at rest without spin only", "Leave the key out"];
+    let joins = [&only[..], &["third order in time", "at every output"][..]].concat();
+    let one = [&only[..], &["one level was tested with such a hole only"][..]].concat();
     let wave = "kind = \"gauge_wave\"\namplitude = 0.1\n";
     for data in [wave, "kind = \"linear_wave\"\namplitude = 0.01\n", "kind = \"flat\"\n"] {
-        let text = plain.replace(wave, data);
-        build(&parse(&levels(&text, 2)).unwrap()).unwrap();
-        for (keys, named) in [(DIFFERENCES.to_string(), DIFFERENCES), (JOINS.to_string(), JOINS), (format!("{DIFFERENCES}{JOINS}"), DIFFERENCES)] {
-            refused(&levels(&text, 2), "formulation = \"gh\"\n", &evolution(&keys), &[&[named.trim()][..], if named == JOINS { &why[..] } else { &differences }].concat());
-        }
+        let text = WAVE.replace(wave, data);
         // also where the file does not name the edge
-        refused(&without(&levels(&text, 2), &["[boundary]\nkind = \"fixed\"\n"]), "formulation = \"gh\"\n", &evolution(DIFFERENCES), &differences);
-        for one in [text.clone(), levels(&text, 1)] {
-            build(&parse(&one.replace("formulation = \"gh\"\n", &evolution(DIFFERENCES))).unwrap()).unwrap();
+        for text in [text.clone(), without(&text, &["[boundary]\nkind = \"fixed\"\n"])] {
+            for plain in [text.clone(), boxes(&text)] {
+                build(&parse(&plain).unwrap()).unwrap();
+            }
+            refused(&text, AT, &with(DIFFERENCES), &[&["difference_order = 6"][..], &one].concat());
+            refused(&boxes(&text), AT, &with(DIFFERENCES), &[&["difference_order = 6"][..], &joins].concat());
+            refused(&boxes(&text), AT, &with(&format!("{DIFFERENCES}{JOINS}")), &[&["difference_order = 6"][..], &joins].concat());
+            refused(&boxes(&text), AT, &with(JOINS), &[&["join_order = 6"][..], &joins].concat());
         }
     }
-    let joins = without(HOLE, &[DIFFERENCES]);
-    for text in [HOLE, &joins, &without(HOLE, &[JOINS])] {
+    let alone = without(HOLE, &[DIFFERENCES]);
+    for text in [HOLE, &alone, &without(HOLE, &[JOINS]), &one_level()] {
         build(&parse(text).unwrap()).unwrap();
     }
-    refused(&joins, "mass = 1.0\n", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]\n", &["join_order = 6", "at rest without spin", "third order in time"]);
-    refused(&joins, "mass = 1.0\n", "mass = 1.0\nkerr_a = 0.1\n", &["join_order = 6", "at rest without spin", "spinning one"]);
+    let (moving, spinning) = ("mass = 1.0\nvelocity = [0.1, 0.0, 0.0]\n", "mass = 1.0\nkerr_a = 0.1\n");
+    refused(&alone, "mass = 1.0\n", moving, &["join_order = 6", "at rest without spin", "third order in time"]);
+    refused(&alone, "mass = 1.0\n", spinning, &["join_order = 6", "at rest without spin", "spinning one"]);
+    refused(&one_level(), "mass = 1.0\n", moving, &["difference_order = 6", "at rest"]);
+    refused(&one_level(), "mass = 1.0\n", spinning, &["difference_order = 6", "without spin"]);
 }
 
 #[test]

@@ -24,7 +24,7 @@
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
-//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin, and for waves on one level, on the processor; 4 when not given
+//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin, on the processor; 4 when not given
 //! # join_order = 6         # points per axis by which a finer box takes its edge from its parent, for a hole at rest without spin; 4 when not given
 //! [evolution.damping]
 //! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
@@ -143,7 +143,7 @@ impl GhRunFile {
         if self.sixth_order && leaves_its_coordinates(&self.data, &self.params, &self.gauge_source) {
             found.push(format!(
                 "warning: {SIXTH} with a [gauge] that leaves the coordinates of the hole's data: the metric then changes with time, and the time derivatives copied next to the excised sphere are wrong \
-                 at first order in the spacing, whatever the order of the differences. Use source = \"initial\" without mu_l and mu_s"
+                 at first order in the spacing, whatever the order of the differences. The tests were made in the coordinates of the data. Use source = \"initial\" without mu_l and mu_s"
             ));
         }
         if self.excision.is_some() && k.velocity != [0.0; 3] {
@@ -327,14 +327,15 @@ fn sixth_order(data: &GhData, levels: usize, excision: Option<&ExcisionSpec>, bo
         if hole.spin != 0.0 {
             return Err(format!("{SIXTH} needs a black hole without spin (kerr_a = {}): it has not been tested with a spinning one", hole.spin));
         }
-    } else if levels > 1 {
-        return Err(format!("{SIXTH} with more than one level is for a black hole at rest without spin only: {WAVES_AT_JOINS}. Leave the key out, or use [grid] levels = 1"));
+    } else {
+        let why = if levels > 1 { WAVES_AT_JOINS } else { "with an outer edge, which every run file of this formulation has, one level was tested with such a hole only" };
+        return Err(format!("{SIXTH} is for a black hole at rest without spin only: {why}. Leave the key out"));
     }
     if excision.is_some_and(|e| !e.copy) {
         return Err(format!("{SIXTH} needs [[excision]] scheme = \"copy\": the one-sided differences are of fourth order"));
     }
     match boundary {
-        GhBoundary::Radiative => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": the outgoing-wave edge, kind = \"sommerfeld\", is of fourth order (without a black hole at rest it is the default)")),
+        GhBoundary::Radiative => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": the outgoing-wave edge, kind = \"sommerfeld\", is of fourth order")),
         GhBoundary::ConstraintPreserving => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": kind = \"constraint_preserving\" has differences of its own next to the edge, made for fourth order inside")),
         _ => {}
     }
