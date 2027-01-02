@@ -52,6 +52,67 @@ pub const D2_SIXTH: [f64; 3] = [270.0, -27.0, 2.0];
 /// Its symbol is (−4 sin²(kh/2))⁴ = 256 sin⁸(kh/2), which is never negative, so dissipation subtracts it.
 pub const EIGHTH_DIFFERENCE: [f64; 4] = [-56.0, 28.0, -8.0, 1.0];
 
+/// The constraint-preserving edge: differences that sum by parts (Strand 1994; Mattsson & Nordström 2004), of second order at the four points
+/// next to the edge and fourth order inside. With the weights `EDGE_WEIGHTS` h of these points (h for all others) ∫ u ∂u is a difference
+/// of edge values, and ∫ u ∂²u is one less a sum of squares.
+pub const EDGE_WEIGHTS: [f64; 4] = [17.0 / 48.0, 59.0 / 48.0, 43.0 / 48.0, 49.0 / 48.0];
+/// How many points next to an edge have differences of their own there.
+pub const EDGE_ROWS: usize = EDGE_WEIGHTS.len();
+/// Their first derivatives, counted from a lower edge.
+const D1_EDGE: [Stencil; EDGE_ROWS] = [
+    st(4, [0, 1, 2, 3, 0, 0], [-288.0 / 17.0, 354.0 / 17.0, -48.0 / 17.0, -18.0 / 17.0, 0.0, 0.0]),
+    st(2, [-1, 1, 0, 0, 0, 0], [-6.0, 6.0, 0.0, 0.0, 0.0, 0.0]),
+    st(4, [-2, -1, 1, 2, 0, 0], [48.0 / 43.0, -354.0 / 43.0, 354.0 / 43.0, -48.0 / 43.0, 0.0, 0.0]),
+    st(4, [-3, -1, 1, 2, 0, 0], [18.0 / 49.0, -354.0 / 49.0, 384.0 / 49.0, -48.0 / 49.0, 0.0, 0.0]),
+];
+/// Their second derivatives.
+const D2_EDGE: [Stencil; EDGE_ROWS] = [
+    st(4, [0, 1, 2, 3, 0, 0], [24.0, -60.0, 48.0, -12.0, 0.0, 0.0]),
+    st(3, [-1, 0, 1, 0, 0, 0], [12.0, -24.0, 12.0, 0.0, 0.0, 0.0]),
+    st(5, [-2, -1, 0, 1, 2, 0], [-48.0 / 43.0, 708.0 / 43.0, -1320.0 / 43.0, 708.0 / 43.0, -48.0 / 43.0, 0.0]),
+    st(5, [-3, -1, 0, 1, 2, 0], [-12.0 / 49.0, 708.0 / 49.0, -1416.0 / 49.0, 768.0 / 49.0, -48.0 / 49.0, 0.0]),
+];
+/// The first derivative at the edge itself that belongs to [`D2_EDGE`]: of third order.
+const AT_EDGE: Stencil = st(4, [0, 1, 2, 3, 0, 0], [-22.0, 36.0, -18.0, 4.0, 0.0, 0.0]);
+
+/// The dissipation at the first, second and third point from the edge, and at the fourth: the weights of u(0) to u(6), counted from the edge.
+///
+/// They are −ΔᵀΔ of the third differences Δ that fit on the grid, over [`EDGE_WEIGHTS`], so that it takes energy away in the same sum.
+pub const EDGE_DISSIPATION: [[f64; 7]; EDGE_ROWS] = {
+    let mut w = [
+        [-1.0, 3.0, -3.0, 1.0, 0.0, 0.0, 0.0],
+        [3.0, -10.0, 12.0, -6.0, 1.0, 0.0, 0.0],
+        [-3.0, 12.0, -19.0, 15.0, -6.0, 1.0, 0.0],
+        [1.0, -6.0, 15.0, -20.0, 15.0, -6.0, 1.0],
+    ];
+    let mut i = 0;
+    while i < EDGE_ROWS {
+        let mut j = 0;
+        while j < 7 {
+            w[i][j] /= EDGE_WEIGHTS[i];
+            j += 1;
+        }
+        i += 1;
+    }
+    w
+};
+
+/// The first and the second derivative of a constraint-preserving edge at point `i` of `n` along an axis.
+pub fn at_edge(i: usize, n: usize) -> (Stencil, Stencil) {
+    if i < EDGE_ROWS {
+        (D1_EDGE[i], D2_EDGE[i])
+    } else if i + EDGE_ROWS >= n {
+        (mirror(D1_EDGE[n - 1 - i], true), mirror(D2_EDGE[n - 1 - i], false))
+    } else {
+        (D1_C, D2_C)
+    }
+}
+
+/// The first derivative at the edge itself, lower or upper.
+pub fn through_edge(upper: bool) -> Stencil {
+    if upper { mirror(AT_EDGE, true) } else { AT_EDGE }
+}
+
 /// The mirror image (fewer points on the right): offsets negated; first derivatives also change sign.
 const fn mirror(s: Stencil, odd: bool) -> Stencil {
     let mut off = [0i32; 6];

@@ -1,0 +1,18 @@
+Leading mode, K_a = D C_a + (1/r + c gamma0) C_a
+fourth-order differences, 200 points, c 0.0, gamma0 1, R 32.0: +3.420e-03 +0.000e+00i, kappa 4.4e-03
+fourth-order differences, 200 points, c 0.0, gamma0 1, R 48.0: +2.075e-03 +0.000e+00i, kappa 2.8e-03
+fourth-order differences, 200 points, c 0.5, gamma0 1, R 32.0: -8.342e-03 +1.112e-02i, kappa 1.6e-02
+fourth-order differences, 200 points, c 0.5, gamma0 1, R 48.0: -3.851e-03 +6.740e-03i, kappa 9.2e-03
+c 0.01, gamma0 1, R 32: +2.070e-03 +0.000e+00i, kappa 2.6e-03
+c 0.03, gamma0 1, R 32: -8.065e-04 +0.000e+00i, kappa 9.6e-04
+c 0.1, gamma0 1, R 32: -6.736e-03 +6.565e-03i, kappa 1.1e-02
+c 0.25, gamma0 1, R 32: -7.716e-03 +9.939e-03i, kappa 1.4e-02
+c 1.0, gamma0 1, R 32: -8.756e-03 +1.168e-02i, kappa 1.7e-02
+c 2.0, gamma0 1, R 32: -8.989e-03 +1.193e-02i, kappa 1.7e-02
+c 0.5, gamma0 1, R 16.0: -2.151e-02 +0.000e+00i, kappa 2.5e-09
+c 0.5, gamma0 1, R 22.0: -1.561e-02 +0.000e+00i, kappa 5.3e-10
+c 0.5, gamma0 1, R 64.0: -2.189e-03 +4.626e-03i, kappa 6.2e-03
+c 0.5, gamma0 1, R 96.0: -1.768e-05 +0.000e+00i, kappa 2.2e-05
+c 0.5, gamma0 0.1, R 32: +1.326e-02 +0.000e+00i, kappa 5.5e-02
+c 0.5, gamma0 0.3, R 32: +6.264e-03 +0.000e+00i, kappa 1.0e-01
+c 0.5, gamma0 4.0, R 32: -1.082e-02 +0.000e+00i, kappa 3.3e-10

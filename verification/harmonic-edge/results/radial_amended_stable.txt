@@ -1,0 +1,16 @@
+S1 R 24.0 gamma0 0.7: -1.415e-02 +1.059e-02i, -1.415e-02 +1.059e-02i, -1.415e-02 +1.059e-02i; neutral (1, 1, 1); equal True  met
+S1 R 24.0 gamma0 1.5: -1.433e-02 +0.000e+00i, -1.433e-02 +0.000e+00i, -1.433e-02 +0.000e+00i; neutral (1, 1, 1); equal True  met
+S1 R 40.0 gamma0 0.7: -5.367e-03 +6.822e-03i, -5.367e-03 +6.822e-03i, -5.365e-03 +6.822e-03i; neutral (1, 1, 1); equal True  met
+S1 R 40.0 gamma0 1.5: -5.957e-03 +1.013e-02i, -5.957e-03 +1.013e-02i, -5.957e-03 +1.013e-02i; neutral (1, 1, 1); equal True  met
+S1 R 64.0 gamma0 0.7: -2.171e-03 +4.063e-03i, -2.172e-03 +4.064e-03i, -2.177e-03 +4.056e-03i; neutral (1, 1, 1); equal True  met
+S1 R 64.0 gamma0 1.5: -2.305e-03 +5.281e-03i, -2.307e-03 +5.287e-03i, -2.307e-03 +5.287e-03i; neutral (1, 1, 1); equal True  met
+S2 R 32.0 gamma0 0.5: -6.773e-03 +3.149e-03i, -6.773e-03 +3.149e-03i, +1.005e-05 +0.000e+00i; neutral (1, 1, 0); equal False  MISSED
+S2 R 32.0 gamma0 1.0: -8.806e-03 +1.131e-02i, -8.806e-03 +1.131e-02i, -8.806e-03 +1.131e-02i; neutral (1, 1, 1); equal True  met
+S2 R 32.0 gamma0 2.0: -9.712e-03 +1.518e-02i, -9.712e-03 +1.518e-02i, -9.712e-03 +1.518e-02i; neutral (1, 1, 1); equal True  met
+S2 R 48.0 gamma0 0.5: -2.687e-03 +3.673e-03i, -2.687e-03 +3.673e-03i, -2.687e-03 +3.761e-03i; neutral (1, 1, 1); equal True  met
+S2 R 48.0 gamma0 1.0: -4.025e-03 +6.808e-03i, -4.025e-03 +6.808e-03i, -4.025e-03 +6.808e-03i; neutral (1, 1, 1); equal True  met
+S2 R 48.0 gamma0 2.0: -4.324e-03 +8.626e-03i, -4.324e-03 +8.626e-03i, -4.324e-03 +8.626e-03i; neutral (1, 1, 1); equal True  met
+reported R 24.0 gamma0 D2: -1.433e-02 +0.000e+00i, -1.433e-02 +0.000e+00i, -1.433e-02 +0.000e+00i; neutral (1, 1, 1); equal True
+reported R 32.0 gamma0 D2: -1.082e-02 +0.000e+00i, -1.082e-02 +0.000e+00i, -1.082e-02 +0.000e+00i; neutral (1, 1, 1); equal True
+reported R 48.0 gamma0 D2: -7.292e-03 +0.000e+00i, -7.292e-03 +0.000e+00i, -7.292e-03 +0.000e+00i; neutral (1, 1, 1); equal True
+reported R 64.0 gamma0 D2: -5.508e-03 +0.000e+00i, -5.508e-03 +0.000e+00i, -5.508e-03 +0.000e+00i; neutral (1, 1, 1); equal True

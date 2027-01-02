@@ -20,10 +20,11 @@
 //!
 //! - [`equations`]: the right-hand side at a point, the constraint C_a = H_a + Γ_a, the gauge source (stored
 //!   H_a, frozen or advected, plus the damped-wave gauge of Lindblom & Szilágyi 2009), ADM data.
-//! - [`grid::GhGrid`]: one grid (periodic, radiative or fixed outer band), RK4, dissipation, excision; generic over
+//! - [`grid::GhGrid`]: one grid (periodic; a radiative or fixed outer band; or a constraint-preserving edge), RK4, dissipation, excision; generic over
 //!   the point right-hand side ([`grid::PointKernel`], GH is [`grid::GhKernel`]) and the field count, so that
 //!   scalar–Gauss–Bonnet reuses the grids, refinement and excision.
 //! - [`excision`]: the mask, simple excision (Alcubierre & Brügmann 2001) or one-sided stencils, the refilled shell.
+//! - `edge`: the outer edge where the constraints are held at zero by a penalty, on the faces of level 1.
 //! - [`tree::GhTree`]: Berger–Oliger refinement with boxes that follow a target (the black hole).
 //! - [`data`]: gauge wave, linear wave, robust stability, black holes at rest or boosted, in Kerr–Schild and in harmonic coordinates.
 //! - [`testbeds`]: the Apples-with-Apples runs for GH.
@@ -33,6 +34,7 @@
 //! by operation: the results are computationally equivalent (identical to the last bit).
 
 pub mod data;
+mod edge;
 pub mod equations;
 pub mod excision;
 pub mod grid;
@@ -48,6 +50,8 @@ pub use grid::{GhBoundary, GhGrid};
 
 #[cfg(test)]
 mod determinant_tests;
+#[cfg(test)]
+mod edge_tests;
 #[cfg(test)]
 mod harmonic_hole_tests;
 #[cfg(test)]

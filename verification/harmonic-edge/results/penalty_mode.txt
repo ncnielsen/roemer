@@ -1,0 +1,26 @@
+rate 0.02685, by the left vector 0.02685, residuals 7e-14 1e-14
+   1/r in the condition on d^a d^b h  gives -0.0160
+   1/r in the condition on h_dm       gives -0.1751
+   1/r in the condition on h_dA       gives +0.1695
+   1/r in the condition on wave       gives -0.2166
+   together -0.2383; the rest of the matrix +0.2652
+light travel: wave equation 2e-05, derivative along the ray 7e-06, length of k 4e-16
+   1/R in place of 1/r, first order: +0.0603
+face +x  dd 1.59e-01 dm 1.76e-01 mm 8.58e-01 dA 1.12e-01 mA 8.70e-01 trace 1.42e+00 TT 4.39e-02
+face -x  dd 4.76e-01 dm 2.28e-01 mm 1.31e-01 dA 2.08e-01 mA 5.76e-02 trace 3.61e-01 TT 6.06e-02
+face +y  dd 4.92e-02 dm 3.09e-01 mm 1.05e+00 dA 1.25e-01 mA 8.41e-01 trace 1.04e+00 TT 1.39e-01
+face -y  dd 4.96e-01 dm 3.53e-01 mm 1.65e-01 dA 2.29e-01 mA 9.94e-02 trace 4.43e-01 TT 1.66e-01
+face +z  dd 2.40e-01 dm 3.63e-01 mm 6.95e-01 dA 1.84e-01 mA 5.28e-01 trace 7.66e-01 TT 2.55e-01
+face -z  dd 4.48e-01 dm 3.81e-01 mm 4.11e-01 dA 2.59e-01 mA 2.76e-01 trace 5.47e-01 TT 2.78e-01
+at the centre, tt tx ty tz xx xy xz yy yz zz: [-0.123 -0.078 -0.015  0.01   0.233  0.229  0.086  0.352  0.013  0.397]
+mean over the cube                          : [-0.119 -0.079 -0.018  0.009  0.238  0.235  0.088  0.362  0.013  0.408]
+spread over the cube                        : [0.014 0.039 0.036 0.024 0.11  0.15  0.085 0.176 0.024 0.193]
+constraints inside 6.0e-04, at the faces 3.5e-03, first derivatives inside 6.2e-01
+the penalty by condition: d^a d^b h, h_dm, h_dA, wave, C_d (trace), C_m (mm), C_A (mA)
+   face +x [-0.003 -0.004  0.014 -0.012 -0.021  0.021 -0.019]
+   face -x [-0. -0.  0.  0.  0.  0. -0.]
+   face +y [-0.005 -0.006  0.019 -0.007 -0.005  0.019 -0.011]
+   face -y [-0.001 -0.001  0.002  0.002  0.     0.001 -0.001]
+   face +z [-0.006 -0.009  0.019 -0.002 -0.001  0.011 -0.004]
+   face -z [-0.002 -0.005  0.005  0.004  0.     0.003 -0.002]
+   together [-0.016 -0.025  0.059 -0.016 -0.026  0.057 -0.037] ; all -0.0051, the rest of the matrix 0.0319

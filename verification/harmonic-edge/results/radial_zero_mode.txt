@@ -1,0 +1,6 @@
+spectral, N = 64: nearest to zero -9.785e-11 +0.0e+00i; the next -6.7733e-03 3.1488e-03i
+spectral, N = 96: nearest to zero -1.375e-09 +0.0e+00i; the next -6.7733e-03 3.1488e-03i
+fourth-order differences, 150 points: nearest to zero +1.294e-06 +0.0e+00i; the next -6.7707e-03 3.1451e-03i
+fourth-order differences, 200 points: nearest to zero +1.005e-05 +0.0e+00i; the next -6.7952e-03 3.0963e-03i
+fourth-order differences, 250 points: nearest to zero -8.201e-06 +0.0e+00i; the next -6.7575e-03 3.1864e-03i
+fourth-order differences, 300 points: nearest to zero +1.405e-06 +0.0e+00i; the next -6.7754e-03 3.1425e-03i

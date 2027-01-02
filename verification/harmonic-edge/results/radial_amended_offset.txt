@@ -1,0 +1,8 @@
+S3 R 24.0 gamma0 0.7: error of the metric 8.534e-03 at the start, 8.875e-03 at 1000M, 8.875e-03 at 5000M, 8.875e-03 at 10000M; constraint 1.8e-03 and 4.7e-11  met
+S3 R 24.0 gamma0 1.5: error of the metric 8.534e-03 at the start, 1.674e-02 at 1000M, 1.674e-02 at 5000M, 1.674e-02 at 10000M; constraint 1.8e-03 and 9.0e-11  met
+S3 R 40.0 gamma0 0.7: error of the metric 8.375e-03 at the start, 1.978e-02 at 1000M, 1.988e-02 at 5000M, 1.988e-02 at 10000M; constraint 1.8e-03 and 7.1e-11  met
+S3 R 40.0 gamma0 1.5: error of the metric 8.375e-03 at the start, 1.019e-03 at 1000M, 9.795e-04 at 5000M, 9.795e-04 at 10000M; constraint 1.8e-03 and 3.7e-12  met
+S3 R 64.0 gamma0 0.7: error of the metric 8.289e-03 at the start, 3.779e-03 at 1000M, 3.073e-03 at 5000M, 3.047e-03 at 10000M; constraint 1.7e-03 and 1.3e-09  met
+S3 R 64.0 gamma0 1.5: error of the metric 8.289e-03 at the start, 1.360e-03 at 1000M, 8.600e-04 at 5000M, 8.414e-04 at 10000M; constraint 1.7e-03 and 3.1e-10  met
+S4 R 32.0: growth begins below gamma0 = 0.405 to 0.409  MISSED
+S4 R 48.0: growth begins below gamma0 = 0.409 to 0.414  MISSED
