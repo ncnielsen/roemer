@@ -147,3 +147,12 @@ Fourth order shows 3.93 and 3.96. The long run of A3 began at 13:21, and A4 foll
 **A3 met, 1 January 2027, 16:33.** Sixth order at 0.1M ran to t = 100M and stayed finite. Outside 2M |C| was at most 1.77·10⁻⁷ before 10M and 1.73·10⁻⁷ from then on: 0.98 times, where 1.5 is allowed. A4, the finest grid, runs.
 
 **Film (D40): none for the gates.** They measure errors and orders, which a graph shows and a film would not. The runs with nested boxes get one if they are made.
+
+**A4 met, 2 January 2027, 04:38: gate A is passed.** At 0.05M and t = 10M, error against the exact hole:
+
+| Shell | Fourth order | Sixth order | Gain (3 asked) | Order from M/15 (5 asked) |
+|---|---|---|---|---|
+| 2M to 2.5M | 1.73·10⁻⁷ | 9.2·10⁻¹⁰ | **155** | **6.02** |
+| 2.5M to 3M | 5.81·10⁻⁸ | 2.2·10⁻¹⁰ | **218** | **6.05** |
+
+The gain is that of the error on the same grid; at equal computing time it is smaller by what a step costs more. Step 4, the boxes, begins.
