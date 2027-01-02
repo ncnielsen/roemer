@@ -176,6 +176,8 @@ The judge prints these for every run from its log and output. A count is not a f
 
 **May the new default keep `reset_below` and `cold_below` where they are today (form `kept`), if the two settings alone stop the merger?** *Recommended: yes.* The guide asks for it already, and it leaves two values as they are rather than changing them unseen. With a no, `bare` alone is judged, and D180 most likely ends at stage 1.
 
+**Answered, 2 January 2027, while stage 1 was running and before any of its runs was judged: yes** (D181). If `bare` misses a criterion, stages 2 and 3 run `kept`.
+
 ## 13. Predictions
 
 The chance of a pass, written before any run.
