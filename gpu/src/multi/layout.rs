@@ -259,6 +259,11 @@ impl LevelPlan {
         Copy { from, at, to, to_at }
     }
 
+    /// Whether the bands are filled once more after the restriction.
+    pub fn refills(&self) -> bool {
+        self.boxes.iter().any(|b| b.edges.refill)
+    }
+
     /// Every halo point from its owner.
     pub fn halos(&self) -> Vec<Copy> {
         let halo = |(b, s): (usize, &Spot)| {

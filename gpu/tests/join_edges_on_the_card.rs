@@ -43,11 +43,9 @@ fn on_the_card(name: &str) {
     let (card, blocks) = (on_gpu(&f.text), in_blocks(&f.text, 1));
     let cpu = go("processor", None, &f.text);
     let mut ends = vec![("card", go("card", None, &card)), ("card, then processor", go("card_processor", Some(&card), &f.text)), ("processor, then card", go("processor_card", Some(&f.text), &card))];
-    if !f.keys.contains("join_refill") {
-        ends.extend([("blocks", go("blocks", None, &blocks)), ("blocks, then whole boxes", go("blocks_card", Some(&blocks), &card)), ("processor, then blocks", go("processor_blocks", Some(&f.text), &blocks))]);
-        if roemer_gpu::device::card_count() > 1 {
-            ends.push(("blocks on two cards", go("two_cards", None, &in_blocks(&f.text, 2))));
-        }
+    ends.extend([("blocks", go("blocks", None, &blocks)), ("blocks, then whole boxes", go("blocks_card", Some(&blocks), &card)), ("processor, then blocks", go("processor_blocks", Some(&f.text), &blocks))]);
+    if roemer_gpu::device::card_count() > 1 {
+        ends.push(("blocks on two cards", go("two_cards", None, &in_blocks(&f.text, 2))));
     }
     for (what, e) in ends {
         let c = assert_same(&format!("{name}: processor against {what}"), &cpu, &e);

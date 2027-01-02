@@ -60,7 +60,7 @@ impl Band {
         match which {
             Patch::Older => &mut self.older,
             Patch::Old => &mut self.old,
-            Patch::New => &mut self.new,
+            Patch::New | Patch::Taken => &mut self.new,
         }
     }
 }
@@ -256,6 +256,8 @@ pub(super) enum Patch {
     Older,
     Old,
     New,
+    /// The state after their step with the points of their boxes, in the place of `New`.
+    Taken,
 }
 
 /// A refinement tree in blocks on several cards; it steps as `RefinedTree::step`, computationally equivalent to it. The cards may
@@ -293,9 +295,6 @@ pub(super) fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     let nf = g0.raw().len() / g0.n().pow(3);
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
-    }
-    if r.edges().refill {
-        return Err("[evolution] join_refill = true is not available on several cards or in blocks: leave it out".into());
     }
     one_matter(r)?;
     Ok((nf, grid_source(g0)?))
@@ -585,6 +584,7 @@ impl BlockedTree {
             crossing: of(&|l| l.restriction.as_ref().is_some_and(Post::crosses)),
             earlier: of(&|l| l.patches.is_some() && l.has_older.contains(&true)),
             knows_last: of(&|l| l.knows_last),
+            refill: self.levels.iter().any(|l| l.plan.refills()),
         };
         Plan::kept(&mut self.plan, facts)?;
         Ok(self.plan.take().expect("just made"))
@@ -598,6 +598,7 @@ impl BlockedTree {
             Op::Inner { level, stage, wait } => self.stage(level, stage, false, wait, &numbers(level, stage))?,
             Op::Border { level, stage, wait } => self.stage(level, stage, true, wait, &numbers(level, stage))?,
             Op::Band { level, stage, at } => self.fill_bands(level, stage, at)?,
+            Op::Refill { level } => self.fill_bands_again(level)?,
             Op::Finish { level } => self.end_step(level, &equations)?,
             Op::Hand { level } => self.levels[level].has_older.fill(true),
             Op::Restrict { level } => self.send_restricted(level)?,
@@ -684,7 +685,7 @@ impl BlockedTree {
         }
         let (post, room) = route_of(&level.patches, &level.from_halos, which);
         // (the start state of the step that begins has already become `old`)
-        let now = matches!(which, Patch::New);
+        let now = matches!(which, Patch::New | Patch::Taken);
         post.send(&self.cards, &mut self.mail, room, above[l - 1].blocks.iter().map(|b| if now { b.u.as_view() } else { b.old.as_view() }), Tag::new(What::Patches, l, which as usize), self.left_out)?;
         self.deliver_patches(l, which, true)?;
         self.levels[l].knows_last |= matches!(which, Patch::Old);
@@ -755,6 +756,16 @@ impl BlockedTree {
             };
             let (old, new) = if self.left_out == LeftOut::PatchesExchanged { (&band.new, &band.old) } else { (&band.old, &band.new) };
             launch_band(&self.cards[c], &mut u, [old, new, &band.older], &band.from, has_older[b.spot.bx], s, self.nf, plan.boxes[b.spot.bx].n, &b.spot.stored)?;
+        }
+        Ok(())
+    }
+
+    /// The bands of level l after its step, from the patches of what the parents hold since they took the points of their boxes.
+    fn fill_bands_again(&mut self, l: usize) -> Result<(), String> {
+        let Level { blocks, plan, .. } = &mut self.levels[l];
+        for b in blocks.iter_mut() {
+            let Some(band) = &b.band else { continue };
+            launch_band(&self.cards[b.spot.card], &mut b.u.as_view_mut(), [&band.new, &band.new, &band.older], &band.from, false, 1.0, self.nf, plan.boxes[b.spot.bx].n, &b.spot.stored)?;
         }
         Ok(())
     }

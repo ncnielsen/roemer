@@ -887,9 +887,6 @@ impl Registry {
         if rf.device.is_gpu() && rf.device.memory.ram_expansion {
             edges.only_default("with RAM expansion")?;
         }
-        if rf.device.is_gpu() && edges.refill && !rf.device.cards.first_card_only() {
-            return Err("[evolution] join_refill = true is not available on several cards or in blocks: leave it out".into());
-        }
         if let Some((kind, _)) = rf.initial_data.registered() {
             self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
         }

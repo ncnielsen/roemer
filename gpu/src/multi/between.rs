@@ -148,13 +148,14 @@ impl Count {
     }
 }
 
-/// Points between levels in a coarse step: per parent step its two states and one restriction. (What a first step, or one after a
+/// Points between levels in a coarse step: per parent step its two states (a third if the bands are filled again) and one restriction. (What a first step, or one after a
 /// move, sends besides is not in it.)
 pub fn in_a_step(plans: &[LevelPlan]) -> Result<Count, String> {
     let level = |l: usize| {
         let b = Between::new(&plans[l], &plans[l - 1])?;
         let (up, own) = (plans[l - 1].cards(), plans[l].cards());
-        let states = Count::of(&b.patches, &up, &own).plus(Count::of(b.from_halos.as_ref().unwrap_or(&b.patches), &up, &own));
+        let after = Count::of(&b.patches, &up, &own).times(if plans[l].refills() { 2 } else { 1 });
+        let states = after.plus(Count::of(b.from_halos.as_ref().unwrap_or(&b.patches), &up, &own));
         // (halos that are mended: counted where they cross, but not as points passed on)
         let back = Count::of(&b.restriction, &own, &Between::targets(&plans[l - 1]));
         let all = b.restriction.iter().filter(|c| c.to < up.len()).count();

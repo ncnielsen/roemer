@@ -530,7 +530,7 @@ impl BlockedPeriodic {
 
     /// This computer's part of a step.
     fn whole_step(&mut self, dt: f64, equations: &stage::Equations, stages: &[Background; 4]) -> Result<(), String> {
-        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false] }).expect("one level"));
+        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false], refill: false }).expect("one level"));
         ONE.ops().iter().try_for_each(|op| self.perform(op, dt, equations, stages))
     }
 

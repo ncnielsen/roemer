@@ -113,9 +113,7 @@ fn what_is_refused() {
         assert!(e.contains(&format!("[evolution] {key} is not available with RAM expansion")), "{e}");
     }
     for device in ["gpus = 2\n", "block_points = 8\n"] {
-        parse(&format!("{}[device]\nkind = \"gpu\"\n{device}", with(6, "join_uncopied = 0\n"))).unwrap();
-        let e = refusal(&format!("{}[device]\nkind = \"gpu\"\n{device}", with(6, "join_refill = true\n")));
-        assert!(e.contains("[evolution] join_refill = true is not available on several cards or in blocks"), "{e}");
+        parse(&format!("{}[device]\nkind = \"gpu\"\n{device}", with(6, "join_uncopied = 0\njoin_refill = true\n"))).unwrap();
     }
     parse(&format!("{}[device]\nkind = \"gpu\"\n", with(6, "join_refill = true\n"))).unwrap();
     let put = |t: &str| t.replace("[evolution]\n", "[evolution]\njoin_uncopied = 0\n");

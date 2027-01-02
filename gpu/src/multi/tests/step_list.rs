@@ -82,7 +82,7 @@ fn lists_of_random_layouts_are_accepted() {
         for (earlier, knows_last) in [(vec![false; n], vec![false; n]), (going_on.clone(), going_on), (random, some(&mut dice))] {
             // (the patches know the last state only where there was one)
             let knows_last = knows_last.iter().zip(&earlier).map(|(k, e)| *k && *e).collect();
-            let facts = Facts { crossing: crossing.clone(), earlier, knows_last };
+            let facts = Facts { crossing: crossing.clone(), earlier, knows_last, refill: k % 3 == 0 };
             Plan::new(facts.clone()).unwrap_or_else(|e| panic!("layout {k}: {e}"));
             if !lists.contains(&facts) {
                 lists.push(facts);
@@ -129,6 +129,7 @@ fn others(op: &Op, levels: usize) -> Vec<Op> {
         Op::Hand { .. } => all.extend(every(1).into_iter().map(|level| Op::Hand { level })),
         Op::Restrict { .. } => all.extend(every(1).into_iter().map(|level| Op::Restrict { level })),
         Op::SwapPatches { .. } => all.extend(every(1).into_iter().map(|level| Op::SwapPatches { level })),
+        Op::Refill { .. } => all.extend(every(1).into_iter().map(|level| Op::Refill { level })),
         Op::Mend { .. } => all.extend(every(0).into_iter().map(|level| Op::Mend { level })),
         Op::Edge { at } => all.push(Op::Edge { at: 1.5 - at }),
         Op::Inner { level, stage, wait } => {
@@ -156,11 +157,11 @@ fn others(op: &Op, levels: usize) -> Vec<Op> {
         }
         Op::SendPatches { level, which } => {
             all.extend(every(1).into_iter().map(|level| Op::SendPatches { level, which }));
-            all.extend([Patch::Older, Patch::Old, Patch::New].map(|which| Op::SendPatches { level, which }));
+            all.extend([Patch::Older, Patch::Old, Patch::New, Patch::Taken].map(|which| Op::SendPatches { level, which }));
         }
         Op::ReceivePatches { level, which } => {
             all.extend(every(1).into_iter().map(|level| Op::ReceivePatches { level, which }));
-            all.extend([Patch::Older, Patch::Old, Patch::New].map(|which| Op::ReceivePatches { level, which }));
+            all.extend([Patch::Older, Patch::Old, Patch::New, Patch::Taken].map(|which| Op::ReceivePatches { level, which }));
         }
         Op::ReceiveRestricted { level, started } => {
             all.extend(every(1).into_iter().map(|level| Op::ReceiveRestricted { level, started }));
@@ -204,6 +205,18 @@ fn small_pair() -> RefinedTree {
     t
 }
 
+/// [`small_pair`], its edges filled once more.
+fn small_pair_refilled() -> RefinedTree {
+    refilled(small_pair())
+}
+
+fn refilled(mut t: RefinedTree) -> RefinedTree {
+    let mut edges = t.edges();
+    (edges.uncopied, edges.refill) = (0, true);
+    t.set_edges(edges).unwrap();
+    t
+}
+
 fn small_three() -> RefinedTree {
     let g = |n, h| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
     let mut t = RefinedTree::new(vec![vec![(g(19, 0.8), [0.0; 3])], vec![(g(17, 0.4), [0.8, 0.0, 0.0])], vec![(g(9, 0.2), [0.8, 0.4, 0.0])]]).unwrap();
@@ -219,6 +232,8 @@ fn small_runs() -> Vec<Small> {
         Small { name: "one grid, 2 cards", start: small_grid, cards: 2, options: scattered, before: 0, moved: false },
         Small { name: "two levels, 3 cards, the first step", start: small_pair, cards: 3, options: scattered, before: 0, moved: false },
         Small { name: "two levels, 3 cards, a later step", start: small_pair, cards: 3, options: scattered, before: 1, moved: false },
+        Small { name: "two levels, 3 cards, edges filled again", start: small_pair_refilled, cards: 3, options: scattered, before: 1, moved: false },
+        Small { name: "three levels, 2 cards, edges filled again", start: || refilled(small_three()), cards: 2, options: scattered, before: 1, moved: false },
         Small { name: "two levels, whole boxes, 2 cards", start: small_pair, cards: 2, options: whole, before: 1, moved: false },
         Small { name: "three levels, 2 cards, a later step", start: small_three, cards: 2, options: scattered, before: 1, moved: false },
         Small { name: "three levels, 2 cards, after a move", start: small_three, cards: 2, options: scattered, before: 1, moved: true },
@@ -295,6 +310,16 @@ fn no_mistake_in_a_list_is_missed() {
     for run in &small_runs()[..2] {
         assert_eq!(plant(run, false).unwrap()[1], 0, "{}", run.name);
     }
+}
+
+/// The same where the edges are filled once more.
+#[test]
+fn no_mistake_in_a_list_that_fills_edges_again_is_missed() {
+    if !cfg!(all(feature = "emulate", not(feature = "hip"))) {
+        return;
+    }
+    let run = small_runs().into_iter().find(|r| r.name == "two levels, 3 cards, edges filled again").unwrap();
+    assert_eq!(plant(&run, false).unwrap()[1], 0);
 }
 
 /// The same for all small runs; and in the first the refused mistakes are carried out too, to see that most of them do harm.

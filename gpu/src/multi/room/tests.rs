@@ -103,3 +103,32 @@ fn one_card_holds_what_is_estimated() {
         assert!((need as f64 / held as f64 - 1.0).abs() < 0.02, "{name}: {need} and {held}");
     }
 }
+
+/// `roemer check` counts the lists of the points that the parents take (`[evolution] join_uncopied`) where a run is in blocks: ten levels about one
+/// hole that fit a card of 24 GB so, but not in one piece. The card holds what it says (`multi::tests::join_edges`).
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn check_counts_what_the_parents_take() {
+    let told = |keys: &str, device: &str| {
+        let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 4.0\npoints = 129\nlevels = 10\n[grid.chains]\nfirst_level = 10\npoints = 225\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre_collapsed\"\neta = 1.0\n[evolution]\nt_end = 1.0\nformulation = \"bssn\"\n{keys}[device]\nkind = \"gpu\"\n{device}", hole(0.05, 1.0));
+        let rf = parse(&text).unwrap();
+        let (_, boxes) = Registry::builtin().box_layouts(&rf).unwrap().swap_remove(0);
+        let boxes = boxes_of(&boxes, &rf);
+        assert!(boxes.iter().flatten().all(|b| (b.join, b.edges) == (rf.evolution.join_order, rf.evolution.join_edges)));
+        let (o, m) = (Options { block_points: Some(225), ..Options::default() }, Machine::of_saved(22, 1));
+        let levels = planner::plan(&boxes, &o, &m, true).unwrap().levels;
+        let bytes = super::super::memory::bytes(&levels, 22, true, 1).unwrap()[0];
+        let lines = super::super::run::check(&rf, Registry::builtin()).unwrap();
+        println!("{keys:?}, {device:?}: {} by the lists", size(bytes));
+        lines.iter().for_each(|l| println!("  {l}"));
+        (bytes, lines)
+    };
+    let card = "gpus = 1\nblock_points = 225\n[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n";
+    let whole = told("", "").1;
+    assert!(whole.iter().any(|l| l.contains("warning: not enough GPU memory")), "{whole:?}");
+    let [none, uncopied, six, all] = ["", "join_uncopied = 0\n", "join_order = 6\n", "join_order = 6\njoin_uncopied = 0\njoin_refill = true\n"].map(|k| told(k, card));
+    assert!(none.0 < uncopied.0 && none.0 < six.0 && six.0 < all.0 && all.0 < none.0 + none.0 / 50);
+    for (bytes, lines) in [&none, &uncopied, &six, &all] {
+        assert!(lines.iter().any(|l| l.contains("on 1 card at the start") && l.contains(&size(*bytes))) && !lines.iter().any(|l| l.contains("stops there")), "{}: {lines:?}", size(*bytes));
+    }
+}

@@ -88,6 +88,11 @@ impl<'a> Judge<'a> {
             // behind the child's first inner points
             time = time.plus(1.0, &self.longer(level, true, &e.after));
         }
+        if level.plan.refills() {
+            // the bands once more, and what they are filled from: behind nothing
+            time.bands += level.stage.bands;
+            time.waiting += model::travel(&e.after, self.machine).into_iter().fold(0.0, f64::max);
+        }
         if some(&e.before) {
             // behind the parent's
             time = time.plus(1.0, &self.longer(up, !first, &e.before));

@@ -1,11 +1,11 @@
-//! What a parent takes back from its boxes (`[evolution] join_uncopied`) in blocks, on one card and on several: identical, in every bit, to one card with
+//! What a parent takes back from its boxes (`[evolution] join_uncopied`, `join_refill`) in blocks, on one card and on several: identical, in every bit, to one card with
 //! whole boxes and to the processor. (Run files: `tests/join_edges_on_the_card.rs`; two computers: `tests/golden_computers.rs`.)
 
 use super::*;
 use roemer_core::mesh::join::{Edges, JoinOrder};
 
 /// The order of the joins, the layers that are not copied, and whether the edges are filled again.
-const CHOICES: [(JoinOrder, usize, bool); 3] = [(JoinOrder::Four, 0, false), (JoinOrder::Six, 0, false), (JoinOrder::Four, 2, false)];
+const CHOICES: [(JoinOrder, usize, bool); 6] = [(JoinOrder::Four, 0, true), (JoinOrder::Six, 0, true), (JoinOrder::Six, 1, true), (JoinOrder::Four, 0, false), (JoinOrder::Six, 0, false), (JoinOrder::Four, 2, false)];
 
 fn with(mut t: RefinedTree, (join, uncopied, refill): (JoinOrder, usize, bool)) -> RefinedTree {
     let mut edges = Edges::default();
