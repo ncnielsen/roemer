@@ -302,3 +302,6 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - **By section 18's rule magnetised stars keep today's defaults.**
 - Met: the loss of `kept` still falls, the divergence, the energy outside the star, the rest mass (1.3·10⁻⁷ against 4.5·10⁻⁴) and the central density (2.3 % against 2.5 %).
 - **The four tests:** shocks and collapse passed, the magnetised star missed (order on two grids, and A on the third), the merger missed in one line of six on its coarse grid. What becomes the default is the Author's decision.
+
+## 22. Stage 3, allowed by the Author, 2 January 2027, 16:33
+**The merger at S64 runs, defaults and `kept`, each once.** Criteria, run files and program are those of sections 4 and 8, unchanged; `kept` is the form that runs. By rule 4 both run on an RTX 5080. The defaults start on the rented card of stages 1 and 2. That machine ends at 21:00, before a second run of about 4 hours could finish there, so `kept` waits for another RTX 5080; at 16:37 none could be rented.
