@@ -294,7 +294,9 @@ pub(super) fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
     }
-    r.edges().only_default("on several cards, in blocks or with RAM expansion")?;
+    if r.edges().refill {
+        return Err("[evolution] join_refill = true is not available on several cards or in blocks: leave it out".into());
+    }
     one_matter(r)?;
     Ok((nf, grid_source(g0)?))
 }
@@ -362,8 +364,8 @@ impl BlockedTree {
 
     /// How `r`'s boxes are cut and shared.
     fn plan(&self, r: &RefinedTree) -> Result<planner::Plan, String> {
-        let join = r.join_order();
-        let level = |level: &Vec<_>| level.iter().map(|b: &Node| BoxAt { join, n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+        let (join, edges) = (r.join_order(), r.edges());
+        let level = |level: &Vec<_>| level.iter().map(|b: &Node| BoxAt { join, edges, n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
         planner::plan(&r.levels.iter().map(level).collect::<Vec<_>>(), &self.options, self.machine.as_ref().expect("the computer with the run plans"), self.newrad)
     }
 

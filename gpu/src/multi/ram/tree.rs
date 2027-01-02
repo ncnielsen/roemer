@@ -145,12 +145,13 @@ pub struct SweptTree {
 /// The boxes of `r`.
 fn boxes(r: &RefinedTree) -> Vec<Vec<BoxAt>> {
     let join = r.join_order();
-    r.levels.iter().map(|level| level.iter().map(|b| BoxAt { join, n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect()
+    r.levels.iter().map(|level| level.iter().map(|b| BoxAt { join, edges: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect()
 }
 
 impl SweptTree {
     /// The tree `r` (fields, time, layout, time history) on the card `gpu`.
     pub fn new(r: &RefinedTree, gpu: Gpu, ask: Ask) -> Result<Self, String> {
+        r.edges().only_default("with RAM expansion")?;
         let (nf, z4c) = kernels_of(r)?;
         let newrad = r.levels[0][0].grid.radpower().is_some();
         // (before the kernels are compiled)

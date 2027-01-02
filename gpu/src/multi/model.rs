@@ -227,7 +227,7 @@ mod tests {
     }
 
     fn level(n: &[usize]) -> Vec<BoxAt> {
-        n.iter().map(|&n| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect()
+        n.iter().map(|&n| BoxAt { join: Default::default(), edges: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect()
     }
 
     fn about(block_points: usize) -> Options {

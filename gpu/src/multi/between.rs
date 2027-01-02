@@ -6,7 +6,7 @@ use super::layout::{Interpolation, LevelPlan, Spot};
 use super::memory::read_by_band;
 use super::model::Traffic;
 use super::route::Copy;
-use crate::refine_tree::{restrict_offset, RESTRICT_FROM};
+use crate::refine_tree::restrict_offset;
 
 /// The copies between a level (`level`) and the one above (`up`).
 #[derive(Debug, Default)]
@@ -66,8 +66,9 @@ pub fn restricted(level: &LevelPlan, up: &LevelPlan, s: &Spot) -> Brick {
     let p = &up.boxes[b.parent];
     let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
     // every second point of the block that is restricted
-    let end = |a: usize| (b.n - RESTRICT_FROM.min(b.n)).min(s.own.hi[a]);
-    let lo: [usize; 3] = std::array::from_fn(|a| (off[a] + RESTRICT_FROM.max(s.own.lo[a]).div_ceil(2) as i32) as usize);
+    let (first, last) = b.given_back();
+    let end = |a: usize| last.min(s.own.hi[a]);
+    let lo: [usize; 3] = std::array::from_fn(|a| (off[a] + first.max(s.own.lo[a]).div_ceil(2) as i32) as usize);
     Brick { lo, hi: std::array::from_fn(|a| ((off[a] + end(a).div_ceil(2) as i32) as usize).max(lo[a])) }
 }
 

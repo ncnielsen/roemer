@@ -22,7 +22,7 @@ use crate::{default_z4c_source, kernel_numbers, written_source, Gpu};
 use roemer_core::fields::complex_scalar::Potential;
 use roemer_core::hydro::fluid_cells::Coupling;
 use roemer_core::hydro::fluid_tree::FluidTree;
-use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::join::{Edges, JoinOrder};
 use roemer_core::mesh::refinement_tree::BoxMove;
 use roemer_core::mesh::refinement_tree::RefinedTree;
 use roemer_core::run::cards::Cards;
@@ -133,15 +133,21 @@ impl<'a> Reader<'a> {
 
 fn write_plan(w: &mut Writer, p: &LevelPlan) {
     w.list(&p.boxes, |w, b| {
-        w.int(b.n).real(b.h).int(b.parent).int(b.join.points());
+        w.int(b.n).real(b.h).int(b.parent).int(b.join.points()).int(b.edges.uncopied).int(b.edges.refill as usize);
         b.origin.iter().for_each(|v| _ = w.real(*v));
     });
     w.list(p.cuts(), |w, c| c.starts().iter().for_each(|axis| _ = w.list(axis, |w, v| _ = w.int(*v))));
     w.list(&p.cards(), |w, c| _ = w.int(*c)).int(p.in_pieces as usize);
 }
 
+fn read_edges(r: &mut Reader) -> Result<Edges, String> {
+    let mut edges = Edges::default();
+    (edges.uncopied, edges.refill) = (r.int()?, r.int()? != 0);
+    Ok(edges)
+}
+
 fn read_plan(r: &mut Reader) -> Result<LevelPlan, String> {
-    let boxes = r.list(|r| Ok(BoxAt { n: r.int()?, h: r.real()?, parent: r.int()?, join: JoinOrder::of(r.int()?).ok_or("a box joined in an unknown order")?, origin: r.three(|r| r.real())? }))?;
+    let boxes = r.list(|r| Ok(BoxAt { n: r.int()?, h: r.real()?, parent: r.int()?, join: JoinOrder::of(r.int()?).ok_or("a box joined in an unknown order")?, edges: read_edges(r)?, origin: r.three(|r| r.real())? }))?;
     let cuts = r.list(|r| Ok(Cuts::at([r.list(|r| r.int())?, r.list(|r| r.int())?, r.list(|r| r.int())?])))?;
     let cards = r.list(|r| r.int())?;
     if cuts.len() != boxes.len() || cards.len() != cuts.iter().map(Cuts::count).sum::<usize>() {

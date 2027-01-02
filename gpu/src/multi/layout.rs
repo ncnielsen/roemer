@@ -7,9 +7,9 @@ use super::machine::Machine;
 use super::model::{self, Among};
 use super::route::Copy;
 use super::stage::Equations;
-use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
+use crate::refine_tree::{restrict_offset, stencil_values};
 use crate::BAND;
-use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::join::{Edges, JoinOrder};
 
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]
@@ -37,14 +37,21 @@ pub struct BoxAt {
     pub h: f64,
     pub origin: [f64; 3],
     pub parent: usize,
-    /// How it takes values from its parent.
+    /// How it takes values from its parent, and what its parent takes back.
     pub join: JoinOrder,
+    pub edges: Edges,
 }
 
 impl BoxAt {
     /// The points at least `BAND` from the faces.
     pub fn interior(&self) -> Brick {
         Brick { lo: [BAND; 3], hi: [self.n - BAND; 3] }
+    }
+
+    /// Along each axis the first of its points that its parent takes, and one past the last.
+    pub fn given_back(&self) -> (usize, usize) {
+        let from = self.edges.copied_from();
+        (from, self.n.saturating_sub(from))
     }
 
     /// The work of filling a point of its band, over that with 4 points per axis, for which the cards are measured: the points read.
@@ -267,7 +274,8 @@ impl LevelPlan {
         for (c, b) in self.boxes.iter().enumerate() {
             let p = &up.boxes[b.parent];
             let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
-            let even = |s: &Spot, a: usize| (RESTRICT_FROM.max(s.own.lo[a])..(b.n - RESTRICT_FROM.min(b.n)).min(s.own.hi[a])).filter(|i| i % 2 == 0).collect::<Vec<_>>();
+            let (from, to) = b.given_back();
+            let even = |s: &Spot, a: usize| (from.max(s.own.lo[a])..to.min(s.own.hi[a])).filter(|i| i % 2 == 0).collect::<Vec<_>>();
             for (k, s) in self.spots.iter().enumerate().filter(|(_, s)| s.bx == c) {
                 let axes: [Vec<usize>; 3] = std::array::from_fn(|a| even(s, a));
                 for &x in &axes[0] {

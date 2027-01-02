@@ -218,9 +218,16 @@ pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> 
             Some(up) => up.iter().position(|p| nearest(p.origin, c.origin, p.h).iter().all(|d| 2 * (d.unsigned_abs() as usize) < p.n)).unwrap_or(0),
             None => 0,
         };
-        let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
+        let here = level.iter().map(|c| BoxAt { join, edges: Default::default(), n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
         all.push(here);
     }
+    all
+}
+
+/// [`boxes_at`] as the run `rf` joins them.
+pub(super) fn boxes_of(boxes: &[Vec<Cube>], rf: &RunFile) -> Vec<Vec<BoxAt>> {
+    let mut all = boxes_at(boxes, rf.evolution.join_order);
+    all.iter_mut().flatten().for_each(|b| b.edges = rf.evolution.join_edges);
     all
 }
 
@@ -354,7 +361,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> roemer_core::Result<Vec<String
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {
-        let boxes = boxes_at(&boxes, rf.evolution.join_order);
+        let boxes = boxes_of(&boxes, rf);
         let (plan, warning) = match planner::plan(&boxes, &options, &m, fall_off(rf)) {
             Ok(p) => (p, None),
             Err(e) => {

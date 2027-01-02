@@ -18,7 +18,7 @@ fn boxes(common: (usize, usize), finer: (usize, &[usize]), h0: f64) -> Vec<Vec<B
     let level = |l: usize| {
         let n = if l < common.0 { &[common.1][..] } else { finer.1 };
         let x = |i: usize| if n.len() == 1 { 0.0 } else { [-4.0, 4.0][i] };
-        n.iter().enumerate().map(|(i, &n)| BoxAt { join: Default::default(), n, h: h0 / (1 << l) as f64, origin: [x(i), 0.0, 0.0], parent: if l > common.0 { i } else { 0 } }).collect()
+        n.iter().enumerate().map(|(i, &n)| BoxAt { join: Default::default(), edges: Default::default(), n, h: h0 / (1 << l) as f64, origin: [x(i), 0.0, 0.0], parent: if l > common.0 { i } else { 0 } }).collect()
     };
     (0..common.0 + finer.0).map(level).collect()
 }
@@ -509,7 +509,7 @@ fn equal_cards_measured_many_times_both_work() {
     }
     let cards = BlockedTree::ready(open(2).unwrap(), &crate::default_z4c_source(), 0).unwrap();
     let names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-    let boxes = [vec![(41, 0.8, 0.0, 0)], vec![(25, 0.4, -5.6, 0), (25, 0.4, 5.6, 0)], vec![(17, 0.2, -5.6, 0), (17, 0.2, 5.6, 1)]].map(|l| l.into_iter().map(|(n, h, x, parent)| BoxAt { join: Default::default(), n, h, origin: [x, 0.0, 0.0], parent }).collect::<Vec<_>>());
+    let boxes = [vec![(41, 0.8, 0.0, 0)], vec![(25, 0.4, -5.6, 0), (25, 0.4, 5.6, 0)], vec![(17, 0.2, -5.6, 0), (17, 0.2, 5.6, 1)]].map(|l| l.into_iter().map(|(n, h, x, parent)| BoxAt { join: Default::default(), edges: Default::default(), n, h, origin: [x, 0.0, 0.0], parent }).collect::<Vec<_>>());
     let (mut idle, mut warned, mut longest) = (0, 0, 0.0f64);
     for _ in 0..20 {
         let t = Instant::now();
@@ -546,7 +546,7 @@ fn the_real_number_of_fields_counts() {
         let level = |nf| {
             let mut m = Machine::of_saved(22, 2);
             m.fields = nf;
-            let halves = LevelPlan::on_cards(vec![BoxAt { join: Default::default(), n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
+            let halves = LevelPlan::on_cards(vec![BoxAt { join: Default::default(), edges: Default::default(), n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
             super::super::model::travel(&super::super::model::halos(&halves, 2), &m)[1]
         };
         let expected = 40e-6 + (3 * 97 * 97 * 8 * nf) as f64 / 15e9;
@@ -723,7 +723,7 @@ fn the_planners_marks_on_real_cards() {
                 mark("P-d", off <= 0.1, format!("{who}, {key}: {v:.3?}, at most {:.1} % from the median", 100.0 * off));
             }
             for (name, t) in trees() {
-                let level = |l: &Vec<roemer_core::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+                let level = |l: &Vec<roemer_core::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { join: Default::default(), edges: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
                 let boxes: Vec<Vec<BoxAt>> = t.levels.iter().map(level).collect();
                 let times: Vec<f64> = all.iter().map(|m| step_time(&quickest(&boxes, &Options::default(), m), &all[0])).collect();
                 let (low, high) = times.iter().fold((f64::INFINITY, 0.0f64), |a, t| (a.0.min(*t), a.1.max(*t)));

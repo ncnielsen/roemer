@@ -22,7 +22,7 @@ impl Dice {
 /// Boxes drawn at random: 1 to 5 levels, up to 3 boxes on each, anywhere in their parents with the stencils' margin, none overlapping.
 fn random_boxes(dice: &mut Dice) -> Vec<Vec<BoxAt>> {
     let h0 = [1.0, 0.8, 4.0 / 3.0][dice.below(3)];
-    let mut levels = vec![vec![BoxAt { n: 25 + 2 * dice.below(9), h: h0, origin: [0.0; 3], parent: 0, join: Default::default() }]];
+    let mut levels = vec![vec![BoxAt { n: 25 + 2 * dice.below(9), h: h0, origin: [0.0; 3], parent: 0, join: Default::default(), edges: Default::default() }]];
     let mut places = vec![[0i64; 3]];
     for l in 1..=dice.below(5) {
         let up = &levels[l - 1];
@@ -40,7 +40,7 @@ fn random_boxes(dice: &mut Dice) -> Vec<Vec<BoxAt>> {
             if here.iter().zip(&at).any(|(b, c)| place::overlap(*c, b.n, cells, n)) {
                 continue;
             }
-            here.push(BoxAt { n, h: 0.5 * p.h, origin: std::array::from_fn(|a| p.origin[a] + d[a] as f64 * p.h), parent, join: Default::default() });
+            here.push(BoxAt { n, h: 0.5 * p.h, origin: std::array::from_fn(|a| p.origin[a] + d[a] as f64 * p.h), parent, join: Default::default(), edges: Default::default() });
             at.push(cells);
         }
         if here.is_empty() {
