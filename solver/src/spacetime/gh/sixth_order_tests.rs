@@ -4,9 +4,10 @@
 use super::Excision;
 use super::data::{self, GaugeWave, KerrSchild, Spacetime};
 use super::equations::{G, GhParams, H, NF, Q, SYM3};
-use super::grid::{GhBoundary, GhGrid, PointDerivs, SIXTH_ORDER};
+use super::grid::{GhBoundary, GhGrid, PointDerivs, PointKernel, SIXTH_ORDER};
 use super::testbeds::{GhTestbed, initial_grid};
 use super::tree::GhTree;
+use crate::mesh::join::JoinOrder;
 use std::f64::consts::PI;
 
 /// The settings of check 8.
@@ -457,13 +458,171 @@ fn a_spinning_hole_is_refused() {
     assert!(!before.sixth_order());
 }
 
+/// The option belongs to a whole tree: a tree is not made from boxes that have it already.
 #[test]
-fn a_refined_tree_is_refused() {
+fn a_tree_of_boxes_with_the_option_is_refused() {
     let error = GhTree::new(vec![vec![sixth(GhGrid::new_box([17; 3], 0.5))]])
         .err()
         .unwrap();
     assert!(
-        error.contains(SIXTH_ORDER) && error.contains("refined tree"),
+        error.contains(SIXTH_ORDER) && error.contains("whole refined tree"),
+        "{error}"
+    );
+}
+
+/// Two boxes, the finer one `cells` of the coarser one's points beside its middle, which has 16 cells to each side.
+fn two_boxes(cells: i64) -> GhTree {
+    let new = |h, x| GhGrid::new(17, h, GhBoundary::Fixed, [x, 0.0, 0.0]);
+    let coarse = GhGrid::new(33, 0.4, GhBoundary::Fixed, [0.0; 3]);
+    GhTree::new(vec![vec![coarse], vec![new(0.2, 0.4 * cells as f64)]]).unwrap()
+}
+
+/// The finer box reaches 4 cells to each side. Order 4 needs 4 cells beyond it, order 6 needs 5, and each one more with a band of four
+/// points. A tree without that room is refused by name and keeps its settings; a move that would use it up is refused.
+#[test]
+fn a_box_without_room_is_refused() {
+    use JoinOrder::{Four, Six};
+    for (join, sixth, room) in [
+        (Four, false, 4),
+        (Six, false, 5),
+        (Four, true, 5),
+        (Six, true, 6),
+    ] {
+        let set = |cells| {
+            let mut tree = two_boxes(cells);
+            tree.set_join_order(join)?;
+            tree.set_sixth_order(sixth)?;
+            Ok::<_, String>(tree)
+        };
+        let mut tree = set(12 - room).unwrap();
+        assert_eq!((tree.join_order(), tree.sixth_order()), (join, sixth));
+        let error = tree
+            .follow_target(1, [0.4 * (13 - room) as f64, 0.0, 0.0])
+            .unwrap_err();
+        assert!(error.contains("would leave its parent"), "{error}");
+        if room > 4 {
+            let error = set(13 - room).err().unwrap();
+            let wanted = format!("join_order = {}", join.points());
+            assert!(
+                error.contains(&wanted) && error.contains(&format!("must lie {room} cells")),
+                "{error}"
+            );
+        }
+    }
+    let mut tree = two_boxes(8);
+    assert!(tree.set_sixth_order(true).is_err() && !tree.sixth_order());
+    assert!(tree.set_join_order(Six).is_err() && tree.join_order() == Four);
+}
+
+/// Nothing changes in time.
+struct Still;
+
+impl PointKernel for Still {
+    fn nf(&self) -> usize {
+        NF
+    }
+    fn second_order(&self) -> usize {
+        0
+    }
+    fn dissipated(&self) -> usize {
+        0
+    }
+    fn rhs(&self, _: &[f64], _: &PointDerivs, out: &mut [f64]) {
+        out.fill(0.0);
+    }
+}
+
+/// Values of degree 5 stay exact in a step, which fills the finer boxes' bands, and where a box moves to, if the joins are of order 6.
+#[test]
+fn steps_and_moves_take_the_order_of_the_joins() {
+    let power = |x: [f64; 3]| -> f64 {
+        x.iter()
+            .map(|x| 1.0 + 0.2 * x + (0.3 * x).powi(5))
+            .product()
+    };
+    let fields = |x| std::array::from_fn(|f| (1.0 + f as f64) * power(x));
+    let error = |tree: &GhTree| {
+        let of = |g: &GhGrid| {
+            let n = g.n();
+            (0..n.pow(3))
+                .map(|p| {
+                    let exact: [f64; NF] = fields(g.point(p / (n * n), (p / n) % n, p % n));
+                    let of = |f: usize| (g.raw()[p * NF + f] - exact[f]).abs();
+                    (0..NF).map(of).fold(0.0, f64::max)
+                })
+                .fold(0.0, f64::max)
+        };
+        tree.levels
+            .iter()
+            .flatten()
+            .map(|b| of(&b.grid))
+            .fold(0.0, f64::max)
+    };
+    for (join, exact) in [(JoinOrder::Four, false), (JoinOrder::Six, true)] {
+        for sixth in [false, true] {
+            let mut tree = two_boxes(0);
+            tree.set_join_order(join).unwrap();
+            tree.set_sixth_order(sixth).unwrap();
+            tree.fill(fields);
+            tree.step_kernel_with(0.1, &Still, 0.0, &|_, _| {});
+            let stepped = error(&tree);
+            tree.fill(fields);
+            assert!(tree.follow_target(1, [1.2, -0.8, 0.4]).unwrap());
+            let moved = error(&tree);
+            eprintln!(
+                "{join:?}, band {}: step {stepped:.1e}, move {moved:.1e}",
+                if sixth { 4 } else { 3 }
+            );
+            for e in [stepped, moved] {
+                assert!(if exact { e < 1e-11 } else { e > 1e-5 }, "{join:?}: {e:e}");
+            }
+        }
+    }
+}
+
+/// A hole at rest on two boxes: both options set and taken back leave the bits of a tree that never had them, and each changes the values.
+#[test]
+fn a_tree_whose_options_are_taken_back_has_the_old_bits() {
+    let hole = KerrSchild::schwarzschild(1.0);
+    let run = |settings: &[(JoinOrder, bool)]| {
+        let mut tree = GhTree::nested(33, 0.4, 2, [0.06, 0.04, 0.02], GhBoundary::Fixed).unwrap();
+        tree.fill(|x| data::fields(&hole, 0.0, x));
+        for (join, sixth) in settings {
+            tree.set_join_order(*join).unwrap();
+            tree.set_sixth_order(*sixth).unwrap();
+        }
+        tree.set_excision(Some(Excision::sphere([0.0; 3], 1.2)))
+            .unwrap();
+        (0..2).for_each(|_| tree.step(0.1, &params(), 0.5));
+        assert!(tree.finite());
+        let values = tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
+        values.map(|v| v.to_bits()).collect::<Vec<_>>()
+    };
+    use JoinOrder::{Four, Six};
+    let plain = run(&[]);
+    assert!(plain == run(&[(Six, true), (Four, false)]));
+    assert!(plain != run(&[(Six, false)]));
+    assert!(plain != run(&[(Four, true)]));
+}
+
+/// On the coarser box the copies reach beyond the horizon, which does no harm where the finer box gives the values, and is refused without it.
+#[test]
+fn copies_beyond_the_horizon_need_a_finer_box() {
+    let tree = |fine: usize| {
+        let place = [0.03, 0.02, 0.01];
+        let coarse = GhGrid::new(65, 0.2, GhBoundary::Fixed, place);
+        let fine = GhGrid::new(fine, 0.1, GhBoundary::Fixed, place);
+        let mut tree = GhTree::new(vec![vec![coarse], vec![fine]]).unwrap();
+        tree.set_sixth_order(true).unwrap();
+        tree.set_excision(Some(Excision::sphere([0.0; 3], 1.5)))
+            .unwrap();
+        tree
+    };
+    tree(65).check_copied_radius(2.0).unwrap();
+    // (this box gives its values up to 1.8 only)
+    let error = tree(49).check_copied_radius(2.0).unwrap_err();
+    assert!(
+        error.contains("level 0") && error.contains("the horizon is at 2.000"),
         "{error}"
     );
 }

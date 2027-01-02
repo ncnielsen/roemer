@@ -510,6 +510,11 @@ impl GpuGhTree {
 
     /// Upload the whole tree again (after the host moved a box or changed the excision).
     pub fn upload(&mut self, tree: &GhTree) -> Result<(), String> {
+        if tree.sixth_order() || tree.join_order() != Default::default() {
+            return Err(format!(
+                "{SIXTH_ORDER} and joins of sixth order are not available on a graphics card for generalized harmonic runs"
+            ));
+        }
         let s = self.gpu.stream.clone();
         let mut nodes = Vec::new();
         for (l, level) in tree.levels.iter().enumerate() {

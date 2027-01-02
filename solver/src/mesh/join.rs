@@ -37,7 +37,12 @@ impl JoinOrder {
     /// The cells of the parent between a box's face and its parent's: with fewer the stencils of the box's band would read the outer three
     /// points of the parent, which are themselves interpolated (or the outer boundary).
     pub fn margin(self) -> usize {
-        self.points() / 2 + 2
+        self.margin_beside(BAND)
+    }
+
+    /// [`Self::margin`] where the outer `band` points of the parent are interpolated or belong to the outer boundary.
+    pub(crate) fn margin_beside(self, band: usize) -> usize {
+        self.points() / 2 - 1 + band
     }
 
     /// Along one axis of a box of `n` points, spacing `h` (coordinates about its centre): the first point of the stencil for `x`, and its
@@ -108,13 +113,18 @@ impl JoinOrder {
 
     /// Why a box (half-width `hc`, centre `origin`) of level `l` is refused in a parent of spacing `hp`.
     pub(crate) fn too_near(self, l: usize, hc: f64, origin: [f64; 3], hp: f64) -> String {
-        let (p, m) = (self.points(), self.margin());
+        self.too_near_beside(BAND, l, hc, origin, hp)
+    }
+
+    /// [`Self::too_near`] with the margin [`Self::margin_beside`] `band`.
+    pub(crate) fn too_near_beside(self, band: usize, l: usize, hc: f64, origin: [f64; 3], hp: f64) -> String {
+        let (p, m) = (self.points(), self.margin_beside(band));
         format!(
             "[evolution] join_order = {p}: the box of level {l} (half-width {hc}, centre {origin:?}) must lie {m} cells ({}) inside its box of level {}, whose points its interpolation reads: make level {} larger or level {l} smaller{}",
             m as f64 * hp,
             l - 1,
             l - 1,
-            if self == Self::Four { "" } else { ", or use join_order = 4, which needs 4 cells" }
+            if self == Self::Four { String::new() } else { format!(", or use join_order = 4, which needs {} cells", Self::Four.margin_beside(band)) }
         )
     }
 }

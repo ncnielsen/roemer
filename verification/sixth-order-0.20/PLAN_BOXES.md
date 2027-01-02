@@ -156,3 +156,13 @@ Fourth order shows 3.93 and 3.96. The long run of A3 began at 13:21, and A4 foll
 | 2.5M to 3M | 5.81·10⁻⁸ | 2.2·10⁻¹⁰ | **218** | **6.05** |
 
 The gain is at equal computing time, as in A1; on the same grid the errors are 188 and 264 times smaller. Step 4, the boxes, begins.
+
+**How gate B is run.** Written on 2 January 2027, 04:50, before any run of it. It fills in what the plan leaves open; no criterion is changed. Program `sixth_order_hole boxes` and `wave`, script `gate_b.sh`.
+
+- *Hole:* the settings of gate A. The boxes reach to 12.8M, 6.4M and 3.2M, with 65 points at 0.1M and 97 at M/15. As in gate A, the largest error from t = 5M on counts, now to 20M. Each point counts once, on the finest box that evolves it.
+- *Computing time:* c is measured again, on these boxes: a step with 6/6 over one with 4/4, the median of 12 pairs. The joins with 6 points cost more than the cube of gate A shows.
+- *Coarser boxes:* there the copied layer reaches beyond 2M. These points take the values of the finer box after every step, and a run in which that is not so is refused.
+- *Wave:* three boxes with widths of 1, 1/2 and 1/4 of the wave's length, 33 or 65 points each, γ₀ = 1, dissipation 0.1, time step a quarter of the spacing. The error is the root mean square of g_ab at each of the 10 crossings, over all points, each on the finest box that evolves it. B3 is judged at both resolutions.
+- *Ended early:* a run that does not stay finite misses its criterion.
+
+B3 is run only if B1 and B2 are met.

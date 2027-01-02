@@ -252,7 +252,8 @@ impl GhGrid {
         self.shift_term
     }
 
-    /// Differences of sixth order in space (off by default), for one box, periodic or with a fixed outer band.
+    /// Differences of sixth order in space (off by default), for a periodic box or one with a fixed outer band; for refined boxes
+    /// [`GhTree::set_sixth_order`](super::tree::GhTree::set_sixth_order).
     ///
     /// First and second derivatives take 7 points along an axis, mixed ones 36. The dissipation then takes the eighth
     /// difference, −σ h⁷ (D₊D₋)⁴/256, which is of seventh order. Like the one of fourth-order grids it damps the shortest wave at the
@@ -261,8 +262,8 @@ impl GhGrid {
     /// The outer band is four points wide, one more than at fourth order. Next to an excised sphere every point that would read an
     /// excised one takes the time derivatives of a point farther out (simple excision): see [`Self::copied_radius`].
     ///
-    /// An error, which names the reason, for a radiative edge, one-sided differences at the sphere and a spinning hole. A refined tree
-    /// and a graphics card refuse a grid with the option.
+    /// An error, which names the reason, for a radiative edge, one-sided differences at the sphere and a spinning hole. A graphics
+    /// card refuses a grid with the option.
     pub fn set_sixth_order(&mut self, on: bool) -> Result<(), String> {
         if on && self.boundary == GhBoundary::Radiative {
             return Err(format!("{SIXTH_ORDER} have no radiative edge"));
@@ -1191,6 +1192,7 @@ impl GhGrid {
                 levels: vec![vec![one]],
                 kernel,
                 eps_ko,
+                join: Default::default(),
                 outer: &mut stage,
             },
         );

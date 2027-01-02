@@ -4,10 +4,18 @@
 //!     sixth_order_hole cube PER_MASS ORDER T_END DIR  # gate A: the hole on one cube with PER_MASS points per mass; goes on from a saved state
 //!     sixth_order_hole cost PER_MASS PAIRS            # gate A: time of a step on that cube, sixth order over fourth
 //!     sixth_order_hole judge a1|a3|a4 DIR COST        # A1 and A2, A3, or A4, from the files that `cube` wrote
+//!     sixth_order_hole boxes PER_MASS ORDER JOIN DIR  # gate B: the hole on three boxes, the finest with PER_MASS points per mass, to t = 20M
+//!     sixth_order_hole wave POINTS ORDER JOIN DIR     # gate B: the gauge wave through three boxes, the coarsest with POINTS a wavelength, 10 crossings
+//!     sixth_order_hole cost-boxes PER_MASS PAIRS      # gate B: time of a step on the hole's boxes, 6/6 over 4/4
+//!     sixth_order_hole judge-boxes b1|b3 DIR COST     # B1 and B2, or B3, from the files that `boxes` and `wave` wrote
+//!
+//! `boxes` and `wave` save their state every 15 minutes (GATE_SAVE_SECONDS: another number of seconds) and go on from it.
+use roemer_core::mesh::join::JoinOrder;
 use roemer_core::spacetime::gh::{
     Excision, GhBoundary, GhGrid, GhParams,
-    data::{KerrSchild, Spacetime, fields},
+    data::{GaugeWave, KerrSchild, Spacetime, fields},
     equations::{G, H, NF},
+    tree::GhTree,
 };
 use std::f64::consts::PI;
 use std::path::{Path, PathBuf};
@@ -182,7 +190,11 @@ fn rows(file: &Path) -> Vec<[f64; 4]> {
         let v: Vec<f64> = l.split(',').map(|v| v.parse().unwrap()).collect();
         v.try_into().unwrap()
     };
-    text.lines().skip(1).map(row).collect()
+    text.lines()
+        .skip(1)
+        .filter(|l| !l.starts_with('#'))
+        .map(row)
+        .collect()
 }
 
 /// Puts `bytes` in `file` at once, so that a stop leaves the old or the new content.
@@ -248,10 +260,18 @@ fn run_cube(per_mass: usize, order: usize, t_end: usize, dir: &Path) {
 }
 
 fn cost(per_mass: usize, pairs: usize) {
-    let mut grids = [false, true].map(|sixth| cube(per_mass, sixth));
+    compare(
+        [false, true].map(|sixth| cube(per_mass, sixth)),
+        pairs,
+        step,
+    );
+}
+
+/// The time of a step of the second over that of the first, in turns.
+fn compare<T>(mut both: [T; 2], pairs: usize, step: impl Fn(&mut T)) {
     let mut time = |k: usize| {
         let begin = std::time::Instant::now();
-        step(&mut grids[k]);
+        step(&mut both[k]);
         begin.elapsed().as_secs_f64()
     };
     // one step each that does not count
@@ -278,6 +298,313 @@ fn cost(per_mass: usize, pairs: usize) {
         ratios[0],
         ratios[pairs - 1]
     );
+}
+
+/// Where the errors of gate B are measured, in units of the mass: near the hole, and across the joins.
+const SHELLS_OF_BOXES: [[f64; 2]; 3] = [[2.0, 2.5], [2.5, 3.0], [3.5, 6.0]];
+
+/// Three nested boxes of `n` points about `centre`, the coarsest of spacing `h0` with a fixed outer band.
+fn boxes(n: usize, h0: f64, centre: [f64; 3], order: usize, join: usize) -> GhTree {
+    let mut tree = GhTree::nested(n, h0, 3, centre, GhBoundary::Fixed).unwrap();
+    tree.set_join_order(JoinOrder::of(join).unwrap()).unwrap();
+    tree.set_sixth_order(order == 6).unwrap();
+    tree
+}
+
+/// The hole at rest on boxes of half-width 12.8M, 6.4M and 3.2M, with the settings of [`cube`].
+fn hole_on_boxes(per_mass: usize, order: usize, join: usize) -> GhTree {
+    assert_eq!(32 * per_mass % 5, 0, "a multiple of 5 points per mass");
+    let (hole, h) = (KerrSchild::schwarzschild(1.0), 1.0 / per_mass as f64);
+    let place = BETWEEN.map(|b| b * h);
+    let mut tree = boxes(32 * per_mass / 5 + 1, 4.0 * h, place, order, join);
+    tree.fill(|x| fields(&hole, 0.0, x));
+    tree.set_copy_reach(3).unwrap();
+    tree.set_shift_term(true);
+    tree.set_excision(Some(Excision::sphere([0.0; 3], 1.5)))
+        .unwrap();
+    tree.check_copied_radius(2.0).unwrap();
+    tree
+}
+
+/// The exact wave in the outer band of `g` at time `t`. It depends on x alone.
+fn wave_at_the_edge(g: &mut GhGrid, wave: &GaugeWave, t: f64) {
+    let (n, band) = (g.n(), g.band());
+    let planes: Vec<[f64; NF]> = (0..n).map(|i| fields(wave, t, g.point(i, 0, 0))).collect();
+    let inside = |i: usize| i >= band && i < n - band;
+    for (p, row) in g.raw_mut().chunks_exact_mut(NF).enumerate() {
+        let i = [p / (n * n), (p / n) % n, p % n];
+        if !i.into_iter().all(inside) {
+            row.copy_from_slice(&planes[i[0]]);
+        }
+    }
+}
+
+/// The sum of squares, the number and the largest of the errors of g_ab in each of `N` places (`place` of a point: its number). Each point counts
+/// once, on the finest box that evolves it.
+fn errors_of_boxes<const N: usize>(
+    tree: &GhTree,
+    exact: impl Fn([f64; 3]) -> [f64; 10],
+    place: impl Fn([f64; 3]) -> Option<usize>,
+) -> [(f64, usize, f64); N] {
+    let mut all = [(0.0, 0, 0.0f64); N];
+    // half the width of what a box evolves
+    let half = |g: &GhGrid| ((g.n() - 1) as f64 / 2.0 - g.band() as f64 + 1e-6) * g.h();
+    let evolves = |g: &GhGrid, x: [f64; 3]| (0..3).all(|a| (x[a] - g.origin[a]).abs() <= half(g));
+    for (l, level) in tree.levels.iter().enumerate() {
+        let g = &level[0].grid;
+        let finer = tree.levels.get(l + 1).map(|b| &b[0].grid);
+        for p in 0..g.npts() {
+            let (x, _) = radius(g, p);
+            if !evolves(g, x) || finer.is_some_and(|f| evolves(f, x)) {
+                continue;
+            }
+            if let Some(k) = place(x) {
+                let e = exact(x);
+                for (c, e) in e.iter().enumerate() {
+                    let d = (g.raw()[p * NF + G + c] - e).abs();
+                    all[k] = (all[k].0 + d * d, all[k].1 + 1, all[k].2.max(d));
+                }
+            }
+        }
+    }
+    all
+}
+
+/// Everything a tree needs to go on, and the steps done.
+fn save(file: &Path, tree: &GhTree, steps: usize) {
+    let mut bytes = Vec::new();
+    let mut put = |v: &[f64]| bytes.extend(v.iter().flat_map(|v| v.to_le_bytes()));
+    put(&[steps as f64, tree.t]);
+    for node in tree.levels.iter().flatten() {
+        put(node.grid.raw());
+        put(&[node.older().is_some() as u8 as f64]);
+        put(node.older().unwrap_or(&[]));
+    }
+    replace(file, &bytes);
+}
+
+/// The steps done of the state in `file`, which `tree` then holds.
+fn load(file: &Path, tree: &mut GhTree) -> Option<usize> {
+    let bytes = std::fs::read(file).ok()?;
+    let mut numbers = bytes
+        .chunks_exact(8)
+        .map(|b| f64::from_le_bytes(b.try_into().unwrap()));
+    let mut next = || numbers.next().expect("a whole state");
+    let steps = next() as usize;
+    tree.t = next();
+    for l in 0..tree.levels.len() {
+        let node = &mut tree.levels[l][0];
+        node.grid.raw_mut().iter_mut().for_each(|v| *v = next());
+        if next() == 1.0 {
+            // (the parent's earlier state has the parent's size, and all boxes have the same)
+            let older = (0..node.grid.raw().len()).map(|_| next()).collect();
+            node.set_older(Some(older));
+        }
+    }
+    assert!(numbers.next().is_none(), "{}: too long", file.display());
+    Some(steps)
+}
+
+/// Evolves `tree` to row `last`, a row of `measure` every `per_row` steps, into `out`.
+fn run_boxes(
+    mut tree: GhTree,
+    out: &Path,
+    head: &str,
+    [per_row, last]: [usize; 2],
+    step: impl Fn(&mut GhTree),
+    measure: impl Fn(&GhTree, f64) -> [f64; 3],
+) {
+    let state = out.with_extension("state");
+    let seconds = std::env::var("GATE_SAVE_SECONDS").map_or(900.0, |v| v.parse().unwrap());
+    let write = |table: &[[f64; 4]], end: &str| {
+        let row = |[t, a, b, c]: &[f64; 4]| format!("{t},{a:e},{b:e},{c:e}\n");
+        let lines: String = table.iter().map(row).collect();
+        replace(out, format!("{head}\n{lines}{end}").as_bytes());
+    };
+    let ended = std::fs::read_to_string(out).is_ok_and(|t| t.ends_with("# end\n"));
+    if ended {
+        return println!("{}: done before", out.display());
+    }
+    let (mut steps, mut table) = (0, Vec::new());
+    if let Some(done) = load(&state, &mut tree) {
+        steps = done;
+        table = rows(out);
+        // (the row of the state itself is written again)
+        let before = steps.div_ceil(per_row);
+        table.truncate(before);
+        assert_eq!(table.len(), before, "rows are missing");
+        println!("{}: goes on after {steps} steps", out.display());
+    }
+    let mut saved = std::time::Instant::now();
+    loop {
+        if steps % per_row == 0 && table.len() == steps / per_row {
+            if !tree.levels.iter().flatten().all(|b| b.grid.finite()) {
+                write(&table, &format!("# not finite at t = {}\n# end\n", tree.t));
+                break;
+            }
+            let t = (steps / per_row) as f64;
+            let [a, b, c] = measure(&tree, t);
+            println!("{}: {t},{a:e},{b:e},{c:e}", out.display());
+            table.push([t, a, b, c]);
+            write(&table, "");
+        }
+        if steps == per_row * last {
+            write(&table, "# end\n");
+            break;
+        }
+        step(&mut tree);
+        steps += 1;
+        if saved.elapsed().as_secs_f64() >= seconds {
+            save(&state, &tree, steps);
+            saved = std::time::Instant::now();
+        }
+    }
+    // (what is left of an ended run is its table)
+    std::fs::remove_file(&state).ok();
+}
+
+fn name_of(dir: &Path, what: &str, size: usize, order: usize, join: usize) -> PathBuf {
+    dir.join(format!("{what}{size}_order{order}_join{join}.csv"))
+}
+
+/// A step of the coarsest box takes a quarter of its spacing: the time the finest has for 1/PER_MASS of a mass.
+fn step_boxes(tree: &mut GhTree) {
+    let dt = 0.25 * tree.levels[0][0].grid.h();
+    tree.step(dt, &params(), DISSIPATION);
+}
+
+fn run_hole_on_boxes(per_mass: usize, order: usize, join: usize, dir: &Path) {
+    let hole = KerrSchild::schwarzschild(1.0);
+    let place = |x: [f64; 3]| {
+        let r = x.iter().map(|x| x * x).sum::<f64>().sqrt();
+        SHELLS_OF_BOXES.iter().position(|s| r >= s[0] && r < s[1])
+    };
+    run_boxes(
+        hole_on_boxes(per_mass, order, join),
+        &name_of(dir, "hole", per_mass, order, join),
+        "t,error_2_to_2.5,error_2.5_to_3,error_3.5_to_6",
+        [per_mass, 20],
+        step_boxes,
+        |tree, _| {
+            errors_of_boxes(tree, |x| hole.metric(0.0, x), place)
+                .map(|(sum, count, _)| (sum / count as f64).sqrt())
+        },
+    );
+}
+
+/// The wave of amplitude 0.1 and length 1 on boxes of width 1, 1/2 and 1/4; dissipation as in check 8.
+fn run_wave(points: usize, order: usize, join: usize, dir: &Path) {
+    let wave = GaugeWave { amplitude: 0.1 };
+    let mut tree = boxes(points + 1, 1.0 / points as f64, [0.0; 3], order, join);
+    tree.fill(|x| fields(&wave, 0.0, x));
+    let dt = 0.25 / points as f64;
+    run_boxes(
+        tree,
+        &name_of(dir, "wave", points, order, join),
+        "t,error,largest_error,error_on_the_finest_box",
+        [4 * points, 10],
+        |tree| tree.step_with(dt, &params(), 0.1, &|g, t| wave_at_the_edge(g, &wave, t)),
+        |tree, t| {
+            let inner = &tree.levels[2][0].grid;
+            let half = (inner.n() - 1) as f64 / 2.0 * inner.h();
+            let finest = |x: [f64; 3]| x.iter().all(|x| x.abs() < half);
+            let [all, inside]: [_; 2] = [
+                errors_of_boxes::<1>(tree, |x| wave.metric(t, x), |_| Some(0))[0],
+                errors_of_boxes::<1>(tree, |x| wave.metric(t, x), |x| finest(x).then_some(0))[0],
+            ];
+            let rms = |(sum, count, _): (f64, usize, f64)| (sum / count as f64).sqrt();
+            [rms(all), all.2, rms(inside)]
+        },
+    );
+}
+
+/// The rows of an ended run; `None`, and a line that says so, if it did not stay finite.
+fn whole(
+    dir: &Path,
+    what: &str,
+    size: usize,
+    order: usize,
+    join: usize,
+    last: usize,
+) -> Option<Vec<[f64; 4]>> {
+    let file = name_of(dir, what, size, order, join);
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+    assert!(
+        text.ends_with("# end\n"),
+        "{}: the run has not ended",
+        file.display()
+    );
+    let rows = rows(&file);
+    if rows.len() == last + 1 {
+        return Some(rows);
+    }
+    println!(
+        "{}: not finite after row {}",
+        file.display(),
+        rows.len() - 1
+    );
+    None
+}
+
+fn judge_boxes(which: &str, dir: &Path, cost: f64) {
+    if which == "b3" {
+        let mut met = true;
+        for points in [32, 64] {
+            let [four, six] = [4, 6].map(|o| whole(dir, "wave", points, o, o, 10));
+            let (Some(four), Some(six)) = (four, six) else {
+                met = false;
+                continue;
+            };
+            println!("{points} points a wavelength: t, error with 4/4, with 6/6, times smaller");
+            for (a, b) in four.iter().zip(&six).skip(1) {
+                println!(
+                    "  {:>2}  {:.4e}  {:.4e}  {:.2}",
+                    a[0],
+                    a[1],
+                    b[1],
+                    a[1] / b[1]
+                );
+                met &= b[1] <= a[1];
+            }
+        }
+        return verdict("B3 (6/6 at no output larger than 4/4)", met);
+    }
+    // the largest error from t = 5M on, in each shell
+    let largest = |per_mass: usize, order: usize, join: usize| {
+        let rows = whole(dir, "hole", per_mass, order, join, 20);
+        let most =
+            |rows: Vec<[f64; 4]>, k: usize| rows[5..].iter().map(|r| r[k]).fold(0.0, f64::max);
+        rows.map_or([f64::INFINITY; 3], |rows| {
+            [1, 2, 3].map(|k| most(rows.clone(), k))
+        })
+    };
+    let [four, mixed_join, mixed_order, six] =
+        [(4, 4), (4, 6), (6, 4), (6, 6)].map(|(o, j)| largest(10, o, j));
+    let [finer_four, finer_six] = [4, 6].map(|o| largest(15, o, o));
+    let (mut gains, mut orders) = (true, true);
+    for (s, shell) in SHELLS_OF_BOXES.iter().enumerate() {
+        println!("shell {} to {} M (differences/joins)", shell[0], shell[1]);
+        println!(
+            "  h = M/10: 4/4 {:.4e}, 4/6 {:.4e}, 6/4 {:.4e}, 6/6 {:.4e}",
+            four[s], mixed_join[s], mixed_order[s], six[s]
+        );
+        println!(
+            "  h = M/15: 4/4 {:.4e}, 6/6 {:.4e}",
+            finer_four[s], finer_six[s]
+        );
+        let of = |coarse: f64, fine: f64| order(coarse, fine, 1.5);
+        let p = of(six[s], finer_six[s]);
+        let gain = gain(four[s], six[s], p, cost);
+        println!(
+            "  orders: 4/4 {:.2}, 6/6 {p:.2}; gain of 6/6 at M/10 at equal computing time: {gain:.2}",
+            of(four[s], finer_four[s])
+        );
+        // (written so that a number that is none misses)
+        gains &= gain >= 3.0;
+        orders &= p >= 5.0;
+    }
+    verdict("B1 (gain at least 3 in all three shells)", gains);
+    verdict("B2 (order at least 5 in all three shells)", orders);
 }
 
 fn verdict(name: &str, met: bool) {
@@ -349,6 +676,25 @@ fn main() {
             run_cube(n(1), n(2), n(3), Path::new(&a[4]))
         }
         Some("cost") if a.len() == 3 => cost(a[1].parse().unwrap(), a[2].parse().unwrap()),
+        Some(what @ ("boxes" | "wave"))
+            if a.len() == 5 && a[2..4].iter().all(|o| ["4", "6"].contains(&o.as_str())) =>
+        {
+            let n = |i: usize| a[i].parse().unwrap();
+            let dir = Path::new(&a[4]);
+            std::fs::create_dir_all(dir).unwrap();
+            match what {
+                "boxes" => run_hole_on_boxes(n(1), n(2), n(3), dir),
+                _ => run_wave(n(1), n(2), n(3), dir),
+            }
+        }
+        Some("cost-boxes") if a.len() == 3 => {
+            let per_mass = a[1].parse().unwrap();
+            let both = [4, 6].map(|o| hole_on_boxes(per_mass, o, o));
+            compare(both, a[2].parse().unwrap(), step_boxes)
+        }
+        Some("judge-boxes") if a.len() == 4 && ["b1", "b3"].contains(&a[1].as_str()) => {
+            judge_boxes(&a[1], Path::new(&a[2]), a[3].parse().unwrap())
+        }
         Some("judge") if a.len() == 4 => judge(&a[1], Path::new(&a[2]), a[3].parse().unwrap()),
         _ => panic!("see the head of solver/examples/sixth_order_hole.rs"),
     }
