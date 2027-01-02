@@ -119,7 +119,7 @@ names the time, the level, the position and the value. The processor looks at ev
 ## Differences of sixth order
 
 `[evolution] difference_order = 6` takes the derivatives in space with differences of sixth order in the place of fourth. On one uniform grid with a spacing of 0.05M the metric of a hole at rest was then 188 times nearer to the exact solution between 2M and 2.5M, and 264 times between 2.5M and 3M, at t = 10M. The error fell with the sixth power of the spacing
-([the measurement](https://github.com/ncnielsen/roemer/blob/main/verification/sixth-order-0.20/PLAN_BOXES.md)). What it gains on refined boxes is not measured yet.
+([the measurement](https://github.com/ncnielsen/roemer/blob/main/verification/sixth-order-0.20/PLAN_BOXES.md)). On three nested boxes with a spacing of 0.1M near the hole, and with `join_order = 6`, the error was 80 to 200 times smaller than with fourth order up to t = 20M, and a step took 1.5 times as long. Set both keys: either of them alone hardly helps.
 
 With more than one level give `join_order = 6` too. The finer boxes then take their edges from their parents through 6 points per axis. With 4, the default, the edges are of fourth order and limit the whole run to that, and `roemer check` warns of it. `join_order = 6` can also be used without `difference_order = 6`, for every run of this formulation with two levels or more.
 

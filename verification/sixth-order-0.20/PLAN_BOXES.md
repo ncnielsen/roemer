@@ -183,3 +183,16 @@ B3 is run only if B1 and B2 are met.
 - *Warned of, not refused:* `difference_order = 6` with `join_order = 4` on several levels, and a `[gauge]` that leaves the coordinates of the hole's data.
 - *If B3 is missed:* run files with waves must still be refused, by the stopping rule. They are accepted now.
 - *Before it is joined:* gate B's numbers go into the guide, which says that the gain on refined boxes is not measured yet.
+
+**Gate B, the hole on boxes: B1 and B2 met. Judged 2 January 2027, 07:39.** Largest errors from t = 5M to 20M; program 176ddcf1; a step of 6/6 costs 1.51 times a step of 4/4 (1.45 to 1.57 in 12 pairs).
+
+| Shell | 4/4 at 0.1M | 6/6 at 0.1M | 6/6 at M/15 | Order, 6/6 (at least 5) | Gain at equal computing time (at least 3) |
+|---|---|---|---|---|---|
+| 2 to 2.5M | 3.96e-5 | 1.97e-7 | 2.33e-8 | **5.27** | **116** |
+| 2.5 to 3M | 2.77e-5 | 1.43e-7 | 1.65e-8 | **5.32** | **112** |
+| 3.5 to 6M, across a join | 9.16e-6 | 1.12e-7 | 1.13e-8 | **5.66** | **46** |
+
+- **Both parts are needed:** differences or joins of sixth order alone (6/4, 4/6) leave the error between 2.5e-5 and 2.8e-5 in the first shell, and 6/4 is even a little worse than 4/4 across the join (1.03e-5).
+- The prediction was "met 65 %".
+- **B3, the gauge wave through boxes,** runs after the full suite of 176ddcf1 on the same computer.
+
