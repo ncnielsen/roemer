@@ -250,5 +250,5 @@ The slowest mode of the nine cases does not oscillate, and its rate hardly depen
 | Points | Steps to 1000M | One core, 1M | Core hours to 1000M | On 12 threads |
 |---|---|---|---|---|
 | 45 | 6300 | 7 min | 117 | 10 h; 20 h on the six threads it gets beside the control |
-| 67 | 9400 | 35 min | 578 | 48 h |
+| 67 | 9400 | 35 min | 577 | 48 h |
 | 89 | 12500 | 108 min | 1800 | 150 h |
