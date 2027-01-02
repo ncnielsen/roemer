@@ -602,3 +602,17 @@ Level from t = 200 to the end. The horizon is as before: M_irr −0.097 % and J 
 | **R18, all three** | −0.080 % | **−0.061 %** |
 
 **Not expected and no criterion of this plan:** with the second filling and six points an axis the loss of J is six times smaller. So the two further changes do something that the first does not. Both sets meet the coarse half of their criterion; the fine runs R16 and R19 decide.
+
+## 28. R16 read, 2 January 2027, 09:33: met on the fine grid too, so the one change is a repair
+**g = −0.003** with Z4c, spacing 0.016 and `join_uncopied = 0`, where 1.10 was found without it and below 0.22 is asked. R15 had 0.002 on the coarse grid. Both halves of section 24's criterion are met: by its rule **it is a repair of this hole's check.** Prediction for both: 45 %.
+
+| H_rms (10⁻⁵), 0.016 | t = 50–100 | 200–250 | 300–350 | 350–400 |
+|---|---|---|---|---|
+| **R16** | 3.92 | 4.05 | 4.03 | **4.04** |
+
+From t = 200 to 399 M_irr changes by −0.024 % and J by +0.010 %; R2, without the change, has J +0.012 %.
+
+- **What it does not mean yet.** The switch is in no release, and the check is judged on what Roemer does by default or with an option of a release, so the check stays failed until then. The change was not tuned, but it was found by trying the differences one at a time on this very hole. So the row will say so, and a different hole has to confirm it: one of the tests before a default.
+- **R17** (BSSN, fine), told beside it and part of no criterion, is not run on the rented card: it would outlast the rental. It waits for the own card.
+- **Film:** `tools/film_joins.py`: |H| in the plane that contains the spin, R2 beside R16, and their means near the hole.
+- **Still to come:** R19, all three choices on the fine grid, about 13:00.
