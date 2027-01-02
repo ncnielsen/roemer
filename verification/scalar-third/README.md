@@ -50,6 +50,8 @@ Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at
 | `field.py` | the program; `--help` lists the options |
 | `exact.py` | the exact average, without a grid |
 | `run_cases.sh` | runs cases A–F, then the switch runs |
+| `run_candidates.sh`, `gate.py` | the search for a better method, and its criterion |
+| `leak.py` | the theory of that search, in numbers |
 | `judge.py` | compares the tables with the exact values |
 | `radial.py` | the field against time without spin, from the radial equation |
 | `tests.py` | the program's own tests |
@@ -210,6 +212,92 @@ the same rise. Against 11/6 it has −0.01 % at 60.8 M, +0.10 % at 80 M and +0.0
   about −0.04 % from 80 to 100 M. With spin something similar is likely. A
   difference from the exact value of that size says nothing about the method.
 
+## A method that the outside does not hear: the plan
+
+Written 2 January 2027, 03:49, before any run of it. The cases A–F have run. The method of the
+brief misses the exact average by 0.5 to 2.1 % there, and by up to 9.7 % when one
+part is changed. No single part is at fault. So the question is now which
+method keeps what happens inside the horizon from reaching the outside.
+
+### Theory
+
+Inside the horizon every signal of the equation moves inwards. Waves of the
+grid need not. A centred first difference moves the shortest waves the wrong
+way, at 5/3 of the speed of the shift. So they carry errors outwards.
+
+The settled field asks for the static form of this. Freeze the coefficients
+along a radius and look for solutions zⁿ from point to point. The equation has
+the double root z = 1. Every other root with |z| < 1 is a wave of the grid that
+brings error outwards. `leak.py` multiplies the slowest |z| over the points
+from a start to the horizon. Spin 0.6, along the axis, h = 0.1:
+
+| Scheme | from the cut-out, r = 0.9 | from r = 1.2 | from r = 1.5 |
+|---|---|---|---|
+| the brief's (p) | 15 % | 35 % | 69 % |
+| p, dissipation inside 2 | 6.0 % | 20 % | 55 % |
+| q, centred | 11 % | 28 % | 62 % |
+| q, sixth order, centred | 4.0 % | 12 % | 38 % |
+| q, sixth order, biased −2…3 | 1.2 % | 7.2 % | 33 % |
+| **q, lopsided −1…3** | **0.14 %** | **1.8 %** | **17 %** |
+| q, one-sided 0…4 | 0.002 % | 0.1 % | 5.1 % |
+
+- The brief's method lets 15 % of an error at the cut-out through. That explains
+  why each change there moves the average by per cents.
+- More dissipation helps little. Beyond about 1 it makes things worse again for
+  the biased schemes, because it spreads error both ways.
+- Differences biased outwards help most. They need the form q = ∂ₜφ − βⁱ∂ᵢφ. There the
+  second differences carry the metric of the slice, which is positive also
+  inside the horizon. So the artificial shift term is not needed [7, 8].
+- Fully one-sided differences would be best, but they are unstable: a wave grows
+  by 6 % to 240 % a step (`leak.py`).
+- No scheme isolates a point that is one to three points inside the horizon. So
+  an error of the switch-off zone at r = 1.3–1.7 (four points wide) gets through.
+  The remedy is to make no error there. The source is smooth down to the
+  cut-out, so it needs no switch-off at all.
+
+The form q: ∂ₜφ = q + βⁱ∂ᵢφ and
+∂ₜq = βⁱ∂ᵢq + α²[γ^ij ∂ᵢ∂ⱼφ − Γᵗ∂ₜφ − Γⁱ∂ᵢφ + λW𝒢] + βʲ(∂ⱼβⁱ)∂ᵢφ, with α² = 1/(1 + 2H),
+βⁱ = 2H lⁱ/(1 + 2H), γ^ij = δ^ij − 2H lⁱlʲ/(1 + 2H). "Lopsided" means
+(−3, −10, 18, −6, 1)/12h at offsets −1…3 outwards, for βⁱ∂ᵢ of φ and q only.
+
+### Candidates of the first batch
+
+| Name | Change from the brief's method | Expected from the theory |
+|---|---|---|
+| C1 (control, A and F only) | dissipation 2 inside 0.9 r₊ | better, fails |
+| C2 (control, A and F only) | form q, centred | about as before, fails |
+| K1 | form q, lopsided | cut-out silent; the zone may still fail |
+| K2 | as K1, and W = 1 throughout | passes if the error outside the horizon is small |
+
+Each is one rule for all cases, with nothing tuned. Cut-out, copying
+(direction A), own stencils, dissipation 0.5 and boxes stay as in the brief.
+
+**Criterion, set before the runs.** Against the exact average at 100 M, |difference|
+≤ 0.3 % in every one of ten runs: A to F; A and F half a spacing aside at h = 0.1;
+the same two at h = 1/15. Then case A to 300 M: after 100 M the difference stays
+within 0.3 %, and after 200 M the average, the smallest and the largest value on
+the horizon each move by at most 0.1 %. A candidate that fails at h = 0.1 is out.
+With W = 1, A and F are the same run.
+
+**Second batch, only if K2 fails.** If its six coarse runs lie close together but
+too far from the exact value, the error comes from outside the horizon. Then
+K3 = K2 in sixth order is next. If they scatter, the cut-out still matters,
+and the copying is next. If nothing passes, the brief's method is run at
+h = 0.05 and 0.04 for A and F, and the order of its error is read off.
+
+    ./run_candidates.sh 12 search candidates
+    ./run_candidates.sh 12 search spacing      # only if nothing passes
+
+### Small tests before the batch
+
+9. **Both rates of form q**, centred and lopsided, against the plane waves of test 1,
+   with NaN in the cut-out. Criterion: between spacings 0.05 and 0.025 the rms
+   remainder of both rates falls with order 3.7 to 4.3 at fixed points at least 1.4
+   from the centre; beside the cut-out both fall with order 3 or better from 0.1 to 0.025.
+10. **Short run without spin** (N = 57, h = 0.1, cut-out 1.05, zone 1.3–1.7) to 40 M, for the
+    brief's method, K1 and K2. The reference is `radial.py` at the same time, as the
+    field still moves. Criterion for K1 and K2: within 0.3 % of it at 40 M.
+
 ## Sources
 
 1. R. P. Kerr, Phys. Rev. Lett. 11, 237 (1963).
@@ -218,3 +306,5 @@ the same rise. Against 11/6 it has −0.01 % at 60.8 M, +0.10 % at 80 M and +0.0
 4. E. Poisson, A Relativist's Toolkit, Cambridge University Press (2004), chapter 5.
 5. N. Yunes and L. C. Stein, Phys. Rev. D 83, 104002 (2011), arXiv:1101.2921.
 6. T. P. Sotiriou and S.-Y. Zhou, Phys. Rev. D 90, 124063 (2014), arXiv:1408.1698.
+7. G. Calabrese, I. Hinder, S. Husa, J. Comput. Phys. 218, 607 (2006), arXiv:gr-qc/0503056.
+8. G. Calabrese and C. Gundlach, Class. Quantum Grav. 23, S343 (2006), arXiv:gr-qc/0509119.

@@ -1,6 +1,6 @@
 """The program's own tests.  Criteria stand in README.md and were set before the runs.
 
-    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6 8
+    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6 8 9 10
 """
 import os
 import subprocess
@@ -75,7 +75,7 @@ def test1():
             field.coefficients(xs, h, a, 1.0, 0.0, 1.3, 1.7, True, 0.0, mode == "fd", False,
                                C, damp)
             K = np.zeros_like(u)
-            field.rates(u, C, damp, h, 0.5, True, False, K)
+            field.rates(u, C, damp, h, np.full((n, n, n), 0.5), True, False, K)
             s = (n - 1) // 32
             sel = slice(3 * s, n - 3 * s, s)
             x, y, z = (v[sel, sel, sel].ravel() for v in (X, Y, Z))
@@ -194,8 +194,8 @@ def test8():
             field.coefficients(xs, h, a, 1.0, 0.0, 1.3, 1.7, True, 0.0, mode == "fd", False,
                                C, np.zeros((1, 1, 1)))
             K = np.zeros_like(u)
-            field.rates(u, C, np.zeros((1, 1, 1)), h, 0.5, True, False, K)
-            field.rates_beside(u, C, h, 0.5, True, beside, kind, K)
+            field.rates(u, C, np.zeros((1, 1, 1)), h, np.full((n, n, n), 0.5), True, False, K)
+            field.rates_beside(u, C, h, np.full((n, n, n), 0.5), True, beside, kind, K)
             i, j, k = beside.T
             err = K[1][i, j, k] - exact_rate(xs[i], xs[j], xs[k], a)
             errs.append((np.sqrt(np.mean(err**2)), abs(err).max()))
@@ -224,6 +224,65 @@ def test8():
         verdict("8b " + " ".join(extra), same and np.isfinite(result[1][0]).all(),
                 f"to {run.t:g} M with zeros and with NaN in the cut-out, "
                 "all evolved points compared bit by bit")
+
+
+# ---- 9: both rates of form q
+def test9():
+    a, rc = 0.6, 1.05
+    for up in (False, True):
+        every, near = [], []
+        for n, h in ((49, 0.1), (97, 0.05), (193, 0.025)):
+            xs = (np.arange(n) - n // 2) * h
+            live, cut, pairs, beside, info = field.cut_out(xs, a, rc, "A", "own_stencils")
+            kind = field.own_stencils(live, beside)
+            X, Y, Z = np.meshgrid(xs, xs, xs, indexing="ij")
+            C = np.zeros((field.NF, n, n, n))
+            field.coefficients(xs, h, a, 1.0, 0.0, 1.3, 1.7, True, 0.0, False, False, C,
+                               np.zeros((1, 1, 1)))
+            u = waves(xs)
+            speed = C[0] * C[1] * (C[2] * KF[0] + C[3] * KF[1] + C[4] * KF[2])
+            u[1] -= speed * np.cos(KF[0]*X + KF[1]*Y + KF[2]*Z + 0.3)
+            u[:, ~live] = np.nan
+            K = np.zeros_like(u)
+            half = np.full((n, n, n), 0.5)
+            field.rates_q(u, C, np.zeros((1, 1, 1)), h, half, up, False, K)
+            field.rates_beside_q(u, C, h, half, up, beside, kind, K)
+            s = (n - 1) // 48
+            grid = np.zeros(live.shape, bool)       # the points of the first spacing
+            grid[3*s:n-3*s:s, 3*s:n-3*s:s, 3*s:n-3*s:s] = True
+            grid &= X*X + Y*Y + Z*Z >= 1.4**2
+            for pts, out in ((np.argwhere(grid), every), (beside, near)):
+                i, j, k = pts.T
+                x, y, z = xs[i], xs[j], xs[k]
+                pp = KP[0]*x + KP[1]*y + KP[2]*z - 0.4
+                slope = -(C[0] * C[1] * (C[2] * KP[0] + C[3] * KP[1] + C[4] * KP[2]))[i, j, k] \
+                    * np.sin(pp)
+                e0 = K[0][i, j, k] - np.cos(pp)
+                e1 = K[1][i, j, k] - (exact_rate(x, y, z, a) - slope)
+                out.append([np.sqrt(np.mean(e0**2)), np.sqrt(np.mean(e1**2))])
+        every, near = np.array(every), np.array(near)
+        oe, on = np.log2(every[:-1] / every[1:]), np.log2(near[0] / near[2]) / 2
+        verdict("9 " + ("lopsided" if up else "centred"),
+                bool((abs(oe[1] - 4) <= 0.3).all() and (on >= 3).all()),
+                f"rms of both rates {every.tolist()}, orders {oe.tolist()}; "
+                f"beside the cut-out {near.tolist()}, whole orders {on.tolist()}")
+
+
+# ---- 10: short runs without spin against the radial equation
+def test10(names=("U", "K1", "K2")):
+    import radial
+    ref = np.interp(40.0, *radial.radial(0.05, tend=40.0).T)
+    extra = {"U": [], "K1": ["--form", "q", "--advection", "lopsided"]}
+    extra["K2"] = extra["K1"] + ["--window", "off"]
+    for name in names:
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "t.csv")
+            subprocess.run([sys.executable, os.path.join(HERE, "field.py"), "--threads", THREADS,
+                            "--a", "0", "--N", "57", "--h", "0.1", "--tend", "40", "--out", f,
+                            *extra[name]], check=True, stdout=subprocess.DEVNULL)
+            v = np.loadtxt(f, delimiter=",", skiprows=2)[-1, 1]
+        diff = 100 * (v / ref - 1)
+        verdict("10 " + name, abs(diff) <= 0.3, f"{v:.7f} at 40 M, radial {ref:.7f}, {diff:+.3f} %")
 
 
 for name in sys.argv[2:]:
