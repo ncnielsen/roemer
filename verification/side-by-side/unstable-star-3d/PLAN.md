@@ -178,3 +178,25 @@ The second short run (a thinner lower limit of the pressure) is still made, as p
 **Prediction:** both meet all seven: 70 %. The first height at 0.25, 0.445, is 0.006 below the upper limit, so 0.20 has to come down or stay.
 **Whether the option becomes the default for stars** is a question of its own, with its own tests; it costs time and the Author decides.
 **The second short run, 04:33:** `pressure_floor = 1e-24` closes nothing: 0.3460, the height without it, gap closed 0.00. It is off the list. `h020_fourth` began at 04:33.
+
+## 18. `h016` judged, 2 January 2027: passed with these settings
+The run ended at t = 900 at 04:47, after 7.7 hours. By section 15 and the check's own criteria, unchanged since 23 December:
+
+| | Roemer, 0.16 | Allowed | Roemer, 0.20 | Differ by (tolerance) |
+|---|---|---|---|---|
+| interval 1 (ms) | **0.826** | 0.804–0.874 | 0.814 | 0.012 (0.035) |
+| interval 2 | **0.752** | 0.726–0.796 | 0.744 | 0.008 |
+| interval 3 | **0.732** | 0.713–0.783 | 0.727 | 0.005 |
+| height 1 | **0.411** | 0.391–0.451 | 0.386 | 0.025 (0.030) |
+| height 2 | **0.2831** | 0.2824–0.3424 | 0.260 | 0.023 |
+| height 3 | **0.239** | 0.226–0.286 | 0.221 | 0.018 |
+| height 4 | **0.216** | 0.203–0.263 | 0.201 | 0.015 |
+
+**All seven are inside and the two spacings agree within the tolerances.** The two criteria of the collapse were met in the first judgement and are not repeated. So the check is passed with these settings at the spacing 0.16.
+- **Narrow:** the second height lies 0.0007 above its lower limit. All heights still rise towards the papers' values as the grid is refined.
+- **Why it counts:** the settings are those of the other program and none was tuned; the spacing, the criteria and "this is the last spacing" were written down before the run (D163, D178).
+- **What the row must also say:** with Roemer's usual settings the heights miss by 15 to 26 % at 0.2, and with these settings by 1 to 8 % of the lower limit at 0.2.
+- **Rest mass:** 3.0 % lost by t = 900 (7.7 % with the usual settings at 0.2), reported, not judged.
+- *The prediction* was "met 50 %". Extended in a straight line, 0.418, 0.285, 0.240 and 0.218 were expected.
+- **Film (D40):** `tools/render_bounce_film.py`, from the run's 141 planes.
+- **The difference between the programs at equal spacing stays the question of section 17;** its two long runs go on. They now decide whether the coarser grids suffice with `coupling = "fourth_order"`, not whether the check passes.
