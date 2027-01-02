@@ -177,3 +177,4 @@ The second short run (a thinner lower limit of the pressure) is still made, as p
 - *One misses one:* it stays failed, and the heights are told.
 **Prediction:** both meet all seven: 70 %. The first height at 0.25, 0.445, is 0.006 below the upper limit, so 0.20 has to come down or stay.
 **Whether the option becomes the default for stars** is a question of its own, with its own tests; it costs time and the Author decides.
+**The second short run, 04:33:** `pressure_floor = 1e-24` closes nothing: 0.3460, the height without it, gap closed 0.00. It is off the list. `h020_fourth` began at 04:33.
