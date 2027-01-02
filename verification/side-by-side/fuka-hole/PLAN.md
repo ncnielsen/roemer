@@ -616,3 +616,23 @@ From t = 200 to 399 M_irr changes by −0.024 % and J by +0.010 %; R2, without t
 - **R17** (BSSN, fine), told beside it and part of no criterion, is not run on the rented card: it would outlast the rental. It waits for the own card.
 - **Film:** `tools/film_joins.py`: |H| in the plane that contains the spin, R2 beside R16, and their means near the hole.
 - **Still to come:** R19, all three choices on the fine grid, about 13:00.
+
+## 29. R19 read, 2 January 2027, 13:08: met, so the three changes are a repair too
+**g = −0.004** with Z4c, spacing 0.016 and all three choices at the joins (`join_uncopied = 0`, `join_refill = true`, `join_order = 6`), where 1.10 was found without them and below 0.22 is asked. R18 had 0.003 on the coarse grid. Both halves of section 25's criterion are met. Prediction for both: 60 %.
+
+| H_rms (10⁻⁵), 0.016 | t = 50–100 | 200–250 | 300–350 | 350–400 |
+|---|---|---|---|---|
+| R16, the one change | 3.92 | 4.05 | 4.03 | 4.04 |
+| **R19**, all three | 3.95 | 4.07 | 4.04 | **4.05** |
+
+The horizon on level 7:
+
+| From t = 200 to 399 | M_irr, 0.024 | M_irr, 0.016 | J, 0.024 | J, 0.016 |
+|---|---|---|---|---|
+| One change (R15, R16) | −0.097 % | −0.024 % | −0.366 % | +0.010 % |
+| All three (R18, R19) | −0.080 % | −0.009 % | −0.061 % | +0.013 % |
+
+- **Two sets were tried and both meet the criterion,** as section 25 says they may. The one change is the smaller repair of the constraint error.
+- **What the two further changes add** is told and not judged: on the coarse grid the spin is kept six times better; on the fine grid the area shrinks less (the largest fall over the whole run is 0.013 %, with the one change 0.038 %), and J is the same to 0.004 %.
+- **For the hole at 0.006:** by section 11 of [its plan](../../fuka-hole/PLAN.md) it takes all three. That section is on the branch `verify/fuka-hole-0006` until the run is done.
+- As with R16, the switches are in no release yet, and a different hole has to confirm them.
