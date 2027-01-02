@@ -210,3 +210,20 @@ python3 tools/judge.py ~/runs/stardefaults
 - Results go into this folder (small series) and on the website's page of neutron stars, misses included.
 
 **Note, 2 January 2027, 06:00, before stage 1: another card.** Stage 1 runs on a rented RTX 5080 that is free hours before the RTX 4090. Program 5b2b5cd5, built there; the merger's starting data are the same file by checksum. By rule 4 the merger of the default settings, which `bare` would be compared with in stage 2, then runs on the RTX 5080 too. Criteria, runs and order are unchanged.
+
+
+## 16. Stage 1, read 2 January 2027, 08:29: `bare` is out, `kept` has missed nothing
+All in `results/stage1.txt`. Nine runs on an RTX 5080, program 5b2b5cd5.
+
+| | defaults | `bare` | `kept` |
+|---|---|---|---|
+| collapse at 0.25: change of the rest mass until the horizon | 9.2e-6 | 1.1e-10 | 1.1e-10 |
+| magnetised star at 0.375: magnetic energy lost | 44 % | 4.9 % | 4.9 % |
+| the same: largest change of the central density | 8.0 % | 6.3 % | 6.3 % |
+| the same: change of the rest mass | 5.2e-4 | 1.0e-6 | 1.0e-6 |
+| merger S48 | stage 2 | **stops at t = 24** | stage 2 |
+
+- **`bare` misses test 1** as predicted (85 %): the recovery fails in very thin matter beside a star, density 3e-7. By rule 1 and the Author's answer (section 12), stages 2 and 3 run `kept`.
+- **The positivity limiter is not needed** in the magnetised star: with it every number is the same to three digits.
+- **Cost, told:** at 0.375 the candidate takes 802 s against 450 s of the defaults, the collapse 417 s against 301 s.
+- **Stage 2 with `kept`** began at 08:29 on the same card.
