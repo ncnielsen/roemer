@@ -1,0 +1,82 @@
+# the trial of section 11: memory, time, outputs
+format = 4
+defaults = "0.16"
+system = "vacuum"
+[grid]
+spacing = 3.072
+points = 129
+levels = 10
+[grid.chains]
+first_level = 10
+points = 225
+[initial_data]
+kind = "fuka_hole"
+file = "../data/n17_006.values"
+horizon_radius = 0.541624
+mass = 1.0
+dimensionless_spin = 0.84
+filling_order = 6
+[gauge]
+initial = "from_data"
+eta = 1.0
+[evolution]
+t_end = 0.768
+courant = 0.25
+join_uncopied = 0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
+[device]
+kind = "gpu"
+block_points = 65
+[[observe]]
+kind = "horizon"
+name = "horizon_1"
+every = 0.768
+r0 = 0.45
+level = 9
+l_max = 12
+[[observe]]
+kind = "horizon"
+name = "horizon_2"
+every = 0.768
+r0 = 0.45
+level = 10
+l_max = 12
+[[observe]]
+kind = "horizon"
+name = "horizon_3"
+every = 0.768
+r0 = 0.45
+level = 8
+l_max = 12
+[[observe]]
+kind = "horizon"
+name = "horizon_l6"
+every = 0.768
+r0 = 0.45
+level = 9
+l_max = 6
+[[observe]]
+kind = "horizon"
+name = "horizon_l10"
+every = 0.768
+r0 = 0.45
+level = 9
+l_max = 10
+[[observe]]
+kind = "waves"
+every = 0.768
+radii = [20.0, 30.0]
+l_max = 2
+[[observe]]
+kind = "constraints"
+every = 0.768
+level = 6
+r_in = 1.5
+r_out = 2.4
+[[observe]]
+kind = "fields"
+every = 0.768
+plane = "xz"
+levels = "all"
+fields = ["alpha", "chi", "H"]

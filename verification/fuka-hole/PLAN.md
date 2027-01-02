@@ -156,3 +156,32 @@ The numbers to compare with are those of Z4c on the same grids (sections 6 and r
 **Result, 30 December 2026, 03:59: c and d met** ([verdict-5.txt](results/verdict-5.txt), judged once). Fine: M_irr falls by at most 0.0003 %, and at t = 98.304 it is 0.887606, 0.016 % above Z4c's; J is 0.84033, 0.039 % above 0.84.
 Long: M_irr falls by at most 0.073 %, less than Z4c's 0.18 % on this grid. J rises slowly after t = 150 and is 0.46 % too large at most, near the end, where Z4c's was 0.59 % too small. The constraint error grows after t = 290, as it does with Z4c.
 One RTX 4090, 40 minutes for the fine run and 37 for the long one, the Toolkit's run on the processor beside them.
+
+## 11. The hole at 0.006 again, to t = 399, with both faults repaired. Written on 2 January 2027, 12:35, before any run of it
+
+**Why again.** The run of section 7 missed its criterion f: J at t = 9.216 is 0.0331 % off, and 0.033 % was allowed. Two causes are known since:
+
+- **The reading of the spin.** The surface was described by spherical harmonics to l_max = 6, too few while the hole settles. On the fine run (0.016) the same dip is 0.0326 % with 6 and 0.0009 % with 12 (section 8).
+- **The constraint error that grows after t = 200** on the two coarser grids. Coarse points next to the edge of a finer box were not given its values. With `join_uncopied = 0` the error stays level at 0.024 and at 0.016
+  ([side by side](https://github.com/ncnielsen/roemer/blob/25c1fee9/verification/side-by-side/fuka-hole/PLAN.md), section 28). This run, at 0.006, has not been that far.
+
+**The run** (`runs-7/`): data, filling, gauge, grid, edge and time step of section 7, from the start to t = 399.36. Two things differ: the judged horizon is read with l_max = 12 (beside it with 10 and, as before, 6), and the joins.
+The joins take all three of the other program's choices (`hole006_three.toml`) if the run R19 at 0.016 meets its criterion, and the one change (`hole006_one.toml`) if it does not. R19 ends about 13:05 and is not read at the time of writing.
+The grid fits the card only in blocks, where the new switches are refused today. They are made to work there first, with the same bits as in one piece; no run begins before that is tested.
+
+**Before the judged run:** the trial to t = 0.768, as in section 7.
+
+**Criteria**, the horizon read on level 9 with l_max = 12:
+
+- **e.** At the start M_irr within 0.05 % of 0.878233 and J within 0.1 % of 0.84, as in section 7.
+- **f.** J stays within 0.033 % of 0.84 at every output **to t = 399.36**. The limit is that of section 7; there it held to 98.
+- **g.** To t = 98.304 M_irr never falls by more than 0.003 %, or the finder's own scatter between levels 9 and 10 if that is larger, as in section 7. To the end it never falls by more than in the run at 0.016 with the same joins; that number is written here before this run begins.
+- **h.** H_rms in the shell 1.5 < r < 2.4 at t = 49.152 and 98.304 is smaller than in the fine run of section 7 (4.2 · 10⁻⁵ at both).
+- **i.** The constraint error does not grow late: g = ln(mean H_rms over t = 350–400 / mean over 200–250) is below 0.22, the limit of the side-by-side plan.
+
+**Passed** if all five are met; a horizon missing on level 9 is a miss. By then it is passed with options, and the row tells the miss of section 7 and what the defaults give.
+**What is known beforehand, told openly:** the dip at 0.016 with l_max = 12, the level constraint error at 0.016 and 0.024, and everything of section 7's run. Neither change was tuned on this grid, and no limit is looser than before.
+**Stopped early** if the horizon is lost, or if e or f is missed in the first 15M: then the run cannot pass, and the rest would only cost money. A miss later does not stop it, as i is wanted in any case. No second run with other settings is made to save a miss.
+**A second run in the generalized harmonic formulation (D166)?** No: the question is about this formulation's reading and joins, and the data's gauge is that of moving punctures.
+**Where:** a rented RTX 4090 at $0.34 an hour, about 61 hours, at most $30 (allowed by the Author on 2 January 2027). Saved every 15 minutes. Film: |H| in the plane that contains the spin.
+**Prediction:** e 97 %, f 75 %, g 80 %, h 90 %, i 70 %; all 50 %.
