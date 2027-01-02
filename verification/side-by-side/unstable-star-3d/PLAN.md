@@ -202,3 +202,22 @@ The run ended at t = 900 at 04:47, after 7.7 hours. By section 15 and the check'
 - **The difference between the programs at equal spacing stays the question of section 17;** its two long runs go on. They now decide whether the coarser grids suffice with `coupling = "fourth_order"`, not whether the check passes.
 
 **Two cards, 2 January 2027, 05:09.** `h025_fourth900` was started on the rented RTX 5080, whose card stood idle, with the same version (0.18.0, 299bf254) and the same file; `h020_fourth` goes on on the RTX 4090. The queue's own copy of `h025_fourth900` was taken out, so that it reports a missing file. Nothing else changes.
+
+## 19. The two long runs: all seven met at 0.2 and at 0.25. Judged 2 January 2027, 07:43
+`h020_fourth` and `h025_fourth900`: the settings of sections 15 and 16 and `[fluid] coupling = "fourth_order"`, judged by section 8 with `judge_second.py`.
+
+| Number | Allowed | **0.2, judged** | 0.25 | Differ by |
+|---|---|---|---|---|
+| time 1, ms | 0.804–0.874 | **0.843** | 0.848 | 0.004 |
+| time 2, ms | 0.726–0.796 | **0.758** | 0.754 | 0.004 |
+| time 3, ms | 0.713–0.783 | **0.737** | 0.737 | 0.001 |
+| height 1 | 0.391–0.451 | **0.437** | 0.445 | 0.009 |
+| height 2 | 0.282–0.342 | **0.321** | 0.330 | 0.009 |
+| height 3 | 0.226–0.286 | **0.267** | 0.273 | 0.007 |
+| height 4 | 0.203–0.263 | **0.241** | 0.246 | 0.006 |
+
+**With this option Roemer reaches the published numbers on the grids on which GR-Athena++ does,** and like GR-Athena++ it now comes from above. No number is close to its limit; without the option the second height passed at 0.16 by 0.0007. The prediction was "both meet all seven: 70 %".
+- **The check was passed before and stays passed;** this is a cheaper way to it. The collapse was not repeated with the option.
+- **Rest mass:** the run at 0.25 loses 2.3 % by t = 900; reported, not judged.
+- **Film (D40): none of its own.** It would show the same bounce as `tools/render_bounce_film.py` already does.
+- **Open:** whether the option becomes the default for stars. That needs tests of its own, and the Author decides.
