@@ -67,7 +67,7 @@ fn part_of(op: &Op) -> Option<&'static str> {
         Op::Inner { .. } => "stages, inner points",
         Op::ReceiveHalos { .. } | Op::Mend { .. } => "halos unpacked",
         Op::Border { .. } => "stages, border",
-        Op::Band { .. } => "band from the parent",
+        Op::Band { .. } | Op::Refill { .. } => "band from the parent",
         Op::Finish { .. } => "copies of whole states",
         Op::Restrict { .. } | Op::ReceiveRestricted { .. } => "restriction",
         Op::Begin { .. } | Op::Edge { .. } | Op::Keep { .. } | Op::Hand { .. } | Op::Release { .. } => return None,
@@ -122,12 +122,13 @@ pub fn loads(plans: &[LevelPlan], nf: usize, cards: usize) -> Result<Vec<Vec<Loa
                 here[m.from].halo_bytes += bytes(m.points, 4 << l);
             }
             if let Some(up) = l.checked_sub(1).map(|u| &plans[u]) {
-                // in each of the parent's steps: its state before and after into the patches, one restriction
+                // in each of the parent's steps: its state before and after into the patches, one restriction, and its state after that if the bands are filled again
                 let (between, own, above, steps) = (Between::new(plan, up)?, plan.cards(), up.cards(), 1 << (l - 1));
                 let before = between.from_halos.as_ref().unwrap_or(&between.patches);
                 let route = |copies: &[_], from: &[usize], to: &[usize]| Route::new(copies, from, to, cards).messages;
                 let all = [route(before, &above, &own), route(&between.patches, &above, &own), route(&between.restriction, &own, &Between::targets(up))];
-                for m in all.iter().flatten() {
+                let again = if plan.refills() { route(&between.patches, &above, &own) } else { Vec::new() };
+                for m in all.iter().flatten().chain(&again) {
                     here[m.from].parent_messages += steps;
                     here[m.from].parent_bytes += bytes(m.points, steps);
                 }

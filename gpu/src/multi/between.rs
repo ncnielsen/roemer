@@ -6,7 +6,7 @@ use super::layout::{Interpolation, LevelPlan, Spot};
 use super::memory::read_by_band;
 use super::model::Traffic;
 use super::route::Copy;
-use crate::refine_tree::{restrict_offset, RESTRICT_FROM};
+use crate::refine_tree::restrict_offset;
 
 /// The copies between a level (`level`) and the one above (`up`).
 #[derive(Debug, Default)]
@@ -66,8 +66,9 @@ pub fn restricted(level: &LevelPlan, up: &LevelPlan, s: &Spot) -> Brick {
     let p = &up.boxes[b.parent];
     let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
     // every second point of the block that is restricted
-    let end = |a: usize| (b.n - RESTRICT_FROM.min(b.n)).min(s.own.hi[a]);
-    let lo: [usize; 3] = std::array::from_fn(|a| (off[a] + RESTRICT_FROM.max(s.own.lo[a]).div_ceil(2) as i32) as usize);
+    let (first, last) = b.given_back();
+    let end = |a: usize| last.min(s.own.hi[a]);
+    let lo: [usize; 3] = std::array::from_fn(|a| (off[a] + first.max(s.own.lo[a]).div_ceil(2) as i32) as usize);
     Brick { lo, hi: std::array::from_fn(|a| ((off[a] + end(a).div_ceil(2) as i32) as usize).max(lo[a])) }
 }
 
@@ -147,13 +148,14 @@ impl Count {
     }
 }
 
-/// Points between levels in a coarse step: per parent step its two states and one restriction. (What a first step, or one after a
+/// Points between levels in a coarse step: per parent step its two states (a third if the bands are filled again) and one restriction. (What a first step, or one after a
 /// move, sends besides is not in it.)
 pub fn in_a_step(plans: &[LevelPlan]) -> Result<Count, String> {
     let level = |l: usize| {
         let b = Between::new(&plans[l], &plans[l - 1])?;
         let (up, own) = (plans[l - 1].cards(), plans[l].cards());
-        let states = Count::of(&b.patches, &up, &own).plus(Count::of(b.from_halos.as_ref().unwrap_or(&b.patches), &up, &own));
+        let after = Count::of(&b.patches, &up, &own).times(if plans[l].refills() { 2 } else { 1 });
+        let states = after.plus(Count::of(b.from_halos.as_ref().unwrap_or(&b.patches), &up, &own));
         // (halos that are mended: counted where they cross, but not as points passed on)
         let back = Count::of(&b.restriction, &own, &Between::targets(&plans[l - 1]));
         let all = b.restriction.iter().filter(|c| c.to < up.len()).count();

@@ -84,7 +84,7 @@ impl PeriodicPlan {
         if n < HALO {
             return Err(format!("a periodic box needs at least {HALO} points per side, not {n}"));
         }
-        let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { join: Default::default(), n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
+        let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { join: Default::default(), edges: Default::default(), n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
         // (one that fits no card is refused by its own bytes)
         let mut levels = planner::plan(&boxes, options, m, false).map_or_else(|_| planner::quickest(&boxes, options, m), |p| p.levels);
         Ok(levels.swap_remove(0))
@@ -530,7 +530,7 @@ impl BlockedPeriodic {
 
     /// This computer's part of a step.
     fn whole_step(&mut self, dt: f64, equations: &stage::Equations, stages: &[Background; 4]) -> Result<(), String> {
-        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false] }).expect("one level"));
+        static ONE: LazyLock<Plan> = LazyLock::new(|| Plan::new(Facts { crossing: vec![false], earlier: vec![false], knows_last: vec![false], refill: false }).expect("one level"));
         ONE.ops().iter().try_for_each(|op| self.perform(op, dt, equations, stages))
     }
 

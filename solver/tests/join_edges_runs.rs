@@ -84,7 +84,7 @@ fn refusal(text: &str) -> String {
     parse(text).and_then(|rf| check_layout(&rf)).expect_err(text).to_string()
 }
 
-/// Refused by name: a choice without effect, one level, a fluid, several cards, a box of which nothing would be taken, other numbers.
+/// Refused by name: a choice without effect, one level, a fluid, RAM expansion, a box of which nothing would be taken, other numbers.
 #[test]
 fn what_is_refused() {
     let with = |order, keys: &str| nested(25, "bssn", order, keys);
@@ -108,9 +108,12 @@ fn what_is_refused() {
     let (key, star) = (join_edges::join_order::imposed::KEY, join_edges::join_order::imposed::files().into_iter().find(|f| f.name == "star_mc").unwrap().text);
     let e = refusal(&star.replace(key, "join_uncopied = 0\n"));
     assert!(e.contains("[evolution] join_uncopied = 0 is not available with a fluid"), "{e}");
-    for device in ["gpus = 2\n", "block_points = 8\n", "ram_expansion = true\n"] {
-        let e = refusal(&format!("{}[device]\nkind = \"gpu\"\n{device}", with(6, "join_refill = true\n")));
-        assert!(e.contains("[evolution] join_refill = true is not available on several cards, in blocks or with RAM expansion"), "{e}");
+    for key in ["join_uncopied = 0", "join_refill = true"] {
+        let e = refusal(&format!("{}[device]\nkind = \"gpu\"\nram_expansion = true\n", with(6, &format!("{key}\n"))));
+        assert!(e.contains(&format!("[evolution] {key} is not available with RAM expansion")), "{e}");
+    }
+    for device in ["gpus = 2\n", "block_points = 8\n"] {
+        parse(&format!("{}[device]\nkind = \"gpu\"\n{device}", with(6, "join_uncopied = 0\njoin_refill = true\n"))).unwrap();
     }
     parse(&format!("{}[device]\nkind = \"gpu\"\n", with(6, "join_refill = true\n"))).unwrap();
     let put = |t: &str| t.replace("[evolution]\n", "[evolution]\njoin_uncopied = 0\n");

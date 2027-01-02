@@ -252,9 +252,20 @@ fn all_levels_are_chosen_in_50_ms() {
 
 /// Layout W on unequal cards, blocks in pieces: planes of the levels do not lie together, as they would by chance.
 fn skew(cards: usize, block_points: Option<usize>) -> Option<BlockedTree> {
+    skew_with(cards, block_points, false)
+}
+
+/// The same, its edges filled once more or not.
+fn skew_with(cards: usize, block_points: Option<usize>, refill: bool) -> Option<BlockedTree> {
+    let mut tree = two_chains(None);
+    let mut edges = tree.edges();
+    if refill {
+        (edges.uncopied, edges.refill) = (0, true);
+    }
+    tree.set_edges(edges).unwrap();
     let speeds = [1.0, 0.6, 0.6][..cards].to_vec();
     let options = Options { block_points, pieces: Some(true), ..Options::default() };
-    Some(BlockedTree::on(&two_chains(None), open(cards)?, options, Some(machine::Layer::new("a test", Machine::of_speeds(&speeds).as_set())), None).unwrap())
+    Some(BlockedTree::on(&tree, open(cards)?, options, Some(machine::Layer::new("a test", Machine::of_speeds(&speeds).as_set())), None).unwrap())
 }
 
 /// C-f: the count is what the messages carry.
@@ -264,8 +275,8 @@ fn the_count_is_what_travels() {
         return;
     }
     use link::What;
-    for (cards, block_points) in [(2, None), (3, Some(12))] {
-        let Some(mut b) = skew(cards, block_points) else { return };
+    for (cards, block_points, refill) in [(2, None, false), (3, Some(12), false), (3, Some(12), true)] {
+        let Some(mut b) = skew_with(cards, block_points, refill) else { return };
         let p = Z4cParams::default();
         b.step(0.2, &p, 0.1).unwrap();
         let sent = |b: &BlockedTree| b.mail.crossed[What::Patches as usize] + b.mail.crossed[What::Restriction as usize];

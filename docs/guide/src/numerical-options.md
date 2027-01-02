@@ -212,7 +212,7 @@ What to know:
 - **They are experiments.** Whether they improve a run is not known.
 - **`join_refill` acts only where the edge reads a point that the parent took:** with `join_uncopied = 0`, and with `join_order = 6` also with 1. Elsewhere it would change nothing and is refused.
 - A box must be so large that its parent takes something: 9 + 4 × `join_uncopied` points per side or more.
-- Black holes and boson and Proca stars take them, on the processor and on one card, and their boxes may move, merge and adapt. Several cards, blocks, two computers, RAM expansion, stars of fluid, `formulation = "gh"` and
+- Black holes and boson and Proca stars take them, on the processor, on one card with whole boxes or in blocks (`[device] block_points`), on several cards and on two computers, and their boxes may move, merge and adapt. RAM expansion, stars of fluid, `formulation = "gh"` and
   `system = "scalar_gauss_bonnet"` refuse them, and so does a run with one level.
-- With `join_refill = true` a box's edge is filled nine times in a step of its parent, otherwise eight times.
+- With `join_refill = true` a box's edge is filled nine times in a step of its parent, otherwise eight times. It takes no more memory; with `join_uncopied = 0` the lists of the points that a parent takes are longer, which `roemer check` counts for a run in blocks.
 - The keys are part of the numerics: a checkpoint does not resume with other values, but a branch may change them.

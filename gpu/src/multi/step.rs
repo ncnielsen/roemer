@@ -7,6 +7,7 @@
 //! has come. Two computers go through the same list, each for its own blocks.
 
 use super::tree::Patch;
+use roemer_core::mesh::join::Edges;
 use roemer_core::mesh::step::{Op as Scheme, Plan as SchemePlan, NODES, WEIGHTS};
 
 /// What the copies of a step depend on, besides the number of levels. Entry l of each is about level l and the one above it (the first
@@ -19,6 +20,8 @@ pub(super) struct Facts {
     pub earlier: Vec<bool>,
     /// The patches still hold the parents' states before their last step (not in new boxes, nor after a move).
     pub knows_last: Vec<bool>,
+    /// The bands are filled once more when the parents have taken the points of all their boxes (`mesh::join::Edges::refill`).
+    pub refill: bool,
 }
 
 /// One operation, for all boxes of a level.
@@ -44,6 +47,8 @@ pub(super) enum Op {
     Restrict { level: usize },
     /// Nothing is remembered of the step but the start states.
     Release { level: usize },
+    /// The bands of the states after the step, from the patches of what the parents hold since they took the points of level l.
+    Refill { level: usize },
 
     /// The halos of the states that `stage` reads: sent to other cards, filled from the same one.
     SendHalos { level: usize, stage: usize },
@@ -71,7 +76,7 @@ pub(super) struct Plan {
 impl Plan {
     /// The list for as many levels as `facts` speaks of, checked.
     pub fn new(facts: Facts) -> Result<Self, String> {
-        let plan = Self { ops: with_copies(&scheme(facts.crossing.len()), &facts), facts };
+        let plan = Self { ops: with_copies(&scheme(&facts), &facts), facts };
         plan.check().map_err(|e| format!("the list of a step in blocks is wrong: {e}"))?;
         Ok(plan)
     }
@@ -90,9 +95,8 @@ impl Plan {
 
     /// Err: the first operation that has not what it needs, or what the list leaves undone.
     pub fn check(&self) -> Result<(), String> {
-        let levels = self.facts.crossing.len();
         let of_scheme: Vec<Scheme> = self.ops.iter().filter_map(Op::scheme).collect();
-        let whole = scheme(levels);
+        let whole = scheme(&self.facts);
         if let Some(n) = (0..of_scheme.len().max(whole.ops().len())).find(|&n| of_scheme.get(n) != whole.ops().get(n)) {
             return Err(format!("operation {n} of the scheme is {:?}, not {:?}", of_scheme.get(n), whole.ops().get(n)));
         }
@@ -104,9 +108,11 @@ impl Plan {
     }
 }
 
-/// The scheme's list for `levels` levels, each as if it were one box.
-fn scheme(levels: usize) -> SchemePlan {
-    SchemePlan::new(vec![vec![0]; levels])
+/// The scheme's list for these levels, each as if it were one box.
+fn scheme(facts: &Facts) -> SchemePlan {
+    let mut edges = Edges::default();
+    edges.refill = facts.refill;
+    SchemePlan::with_edges(vec![vec![0]; facts.crossing.len()], edges)
 }
 
 /// The scheme's list with the copies in it.
@@ -180,6 +186,14 @@ fn with_copies(scheme: &SchemePlan, facts: &Facts) -> Vec<Op> {
                 ops.push(Op::Restrict { level });
                 owed[level - 1] = facts.crossing[level];
             }
+            Scheme::Refill { .. } => {
+                // the patches are filled from the points' owners, which must have all that was restricted
+                if std::mem::take(&mut owed[level - 1]) {
+                    ops.push(Op::ReceiveRestricted { level, started: false });
+                }
+                let which = Patch::Taken;
+                ops.extend([Op::SendPatches { level, which }, Op::ReceivePatches { level, which }, Op::Refill { level }]);
+            }
             Scheme::Release { .. } => ops.push(Op::Release { level }),
             _ => unreachable!("the scheme here is always that of the vacuum"),
         }
@@ -205,6 +219,7 @@ impl Op {
             Op::Hand { level } => Scheme::Hand { b: b(level) },
             Op::Restrict { level } => Scheme::Inject { b: b(level) },
             Op::Release { level } => Scheme::Release { b: b(level) },
+            Op::Refill { level } => Scheme::Refill { b: b(level) },
             Op::SendHalos { .. } | Op::ReceiveHalos { .. } | Op::SwapPatches { .. } | Op::SendPatches { .. } | Op::ReceivePatches { .. } | Op::ReceiveRestricted { .. } | Op::Mend { .. } => return None,
         })
     }
@@ -238,7 +253,7 @@ struct Account {
     near: Option<Halo>,
     far: Option<Halo>,
     /// The times of the parents' states in the patches ([`Patch`] in its order), from the same card and from others.
-    patches: [[Option<i64>; 2]; 3],
+    patches: [[Option<i64>; 2]; 4],
 }
 
 /// What lies in a room of the mail.
@@ -265,7 +280,7 @@ const RESTRICTED: usize = 3;
 fn room_of(which: Patch) -> usize {
     match which {
         Patch::Old => 1,
-        Patch::New | Patch::Older => 2,
+        Patch::New | Patch::Older | Patch::Taken => 2,
     }
 }
 
@@ -370,6 +385,10 @@ impl<'a> Books<'a> {
                 need(a.finished, "the step is not finished")?;
                 (a.in_step, a.finished, a.stage) = (false, false, 0);
             }
+            Op::Refill { .. } => {
+                need(!a.in_step && !a.owed, "the level is in a step, or lacks points of its own")?;
+                need(a.patches[Patch::Taken as usize] == [Some(a.time); 2], "the patches lack what the parents hold since they took the points")?;
+            }
             Op::SwapPatches { .. } => {
                 need(!self.rooms.iter().flatten().any(|r| matches!(r, Letter::Patches { level, .. } if *level == l)), "patches are on their way")?;
                 a.patches.swap(Patch::Older as usize, Patch::Old as usize);
@@ -382,10 +401,17 @@ impl<'a> Books<'a> {
                     // taken from filled halos too
                     Patch::Old => up.start.filter(|_| up.in_step && !up.owed && up.near.is_some_and(|h| h == now(up, h.stage)) && up.far == up.near && up.stage == 0),
                     Patch::New => Some(up.time).filter(|_| up.finished && !up.restricted),
+                    Patch::Taken => Some(up.time).filter(|_| up.finished && up.restricted && !up.owed),
                 };
                 let time = time.ok_or("the parents do not hold this state, or not in their halos")?;
                 self.post(room_of(which), Letter::Patches { level: l, which, time })?;
                 a.patches[which as usize] = [Some(time), None];
+                // (these two lie in the same place)
+                match which {
+                    Patch::New => a.patches[Patch::Taken as usize] = [None; 2],
+                    Patch::Taken => a.patches[Patch::New as usize] = [None; 2],
+                    _ => {}
+                }
             }
             Op::ReceivePatches { which, .. } => {
                 let Some(Letter::Patches { level, which: sent, time }) = self.rooms[room_of(which)].take() else { return Err("no such patches have been sent") };
@@ -395,7 +421,7 @@ impl<'a> Books<'a> {
             Op::ReceiveRestricted { started, .. } => {
                 need(self.rooms[RESTRICTED] == Some(Letter::Restricted { level: l, placed: false }), "no such points have been sent, or they have been fetched")?;
                 let up = &mut self.levels[l - 1];
-                need(up.owed && up.in_step == started && up.stage == 0, "the parents' states are elsewhere")?;
+                need(up.owed && if started { up.in_step && up.stage == 0 } else { !up.in_step || up.finished }, "the parents' states are elsewhere")?;
                 up.owed = false;
                 self.rooms[RESTRICTED] = started.then_some(Letter::Restricted { level: l, placed: true });
             }
@@ -429,7 +455,7 @@ impl Op {
     pub fn level(&self) -> usize {
         match *self {
             Op::Edge { .. } => 0,
-            Op::Begin { level } | Op::Finish { level } | Op::Keep { level } | Op::Hand { level } | Op::Restrict { level } | Op::Release { level } => level,
+            Op::Begin { level } | Op::Finish { level } | Op::Keep { level } | Op::Hand { level } | Op::Restrict { level } | Op::Release { level } | Op::Refill { level } => level,
             Op::Inner { level, .. } | Op::Border { level, .. } | Op::Band { level, .. } | Op::SendHalos { level, .. } | Op::ReceiveHalos { level, .. } => level,
             Op::SwapPatches { level } | Op::SendPatches { level, .. } | Op::ReceivePatches { level, .. } | Op::ReceiveRestricted { level, .. } | Op::Mend { level } => level,
         }
@@ -437,6 +463,6 @@ impl Op {
 
     /// Whether it joins the level to the one above.
     fn has_parents(&self) -> bool {
-        matches!(self, Op::Band { .. } | Op::Hand { .. } | Op::Restrict { .. } | Op::SwapPatches { .. } | Op::SendPatches { .. } | Op::ReceivePatches { .. } | Op::ReceiveRestricted { .. })
+        matches!(self, Op::Band { .. } | Op::Hand { .. } | Op::Restrict { .. } | Op::Refill { .. } | Op::SwapPatches { .. } | Op::SendPatches { .. } | Op::ReceivePatches { .. } | Op::ReceiveRestricted { .. })
     }
 }

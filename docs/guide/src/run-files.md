@@ -82,7 +82,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc", "bssn" or "gh"
 # dissipation_weight = "sqrt_chi"      # optional: the dissipation times √χ at each point; "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step; false when not given
 # join_order = 6          # optional, two levels or more, no fluid: points per axis by which a box takes its edge from its parent; 4 when not given
-# join_uncopied = 0       # optional, as join_order, one card at most: the parent's layers inside a box's edge that keep their own values; 1 when not given
+# join_uncopied = 0       # optional, as join_order, not with RAM expansion: the parent's layers inside a box's edge that keep their own values; 1 when not given
 # join_refill = true      # optional, as join_uncopied: the box takes its edge once more after that; false when not given
 # ricci_gamma = "from_metric"   # optional, z4c only: the published form of one term of the Ricci tensor; "evolved" when not given
 

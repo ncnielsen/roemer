@@ -6,7 +6,7 @@ use super::layout::{BoxAt, Options};
 use super::machine::{Layer, Machine};
 use super::periodic::{self, PeriodicPlan};
 use super::ram::{plan as ram, plan::{Ask, Takes}, PERIODIC_MATTER};
-use super::run::{boxes_at, size};
+use super::run::{boxes_at, boxes_of, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
 use crate::{Gpu, BAND};
@@ -111,7 +111,7 @@ fn plans(rf: &RunFile, registry: &Registry, budget: u64) -> Res<Vec<(&'static st
     }
     let nf = fields(rf, registry)?;
     let one = |(when, boxes): (&'static str, Vec<Vec<Cube>>)| {
-        let plan = ram::Plan::new(&boxes_at(&boxes, rf.evolution.join_order), nf, super::run::fall_off(rf), &Ask::within(budget));
+        let plan = ram::Plan::new(&boxes_of(&boxes, rf), nf, super::run::fall_off(rf), &Ask::within(budget));
         (when, plan.map(|p| (p.describe(), p.takes)))
     };
     Ok(registry.box_layouts(rf)?.into_iter().map(one).collect())
@@ -123,7 +123,7 @@ fn state_in_main_memory(rf: &RunFile, registry: &Registry, layout: usize) -> Res
         return Ok(periodic::state_bytes(rf.grid.points, COSMO_FIELDS));
     }
     let boxes = registry.box_layouts(rf)?;
-    Ok(tree_bytes(&boxes_at(&boxes[layout].1, rf.evolution.join_order), fields(rf, registry)?))
+    Ok(tree_bytes(&boxes_of(&boxes[layout].1, rf), fields(rf, registry)?))
 }
 
 /// `roemer check`'s lines on such a run. Without a card or a budget: for a card of 24 GB.
@@ -193,7 +193,7 @@ fn in_blocks(rf: &RunFile, registry: &Registry, k: usize, free: u64) -> Option<S
     let largest = boxes.iter().flatten().map(|b| b.n).max()?;
     let mut m = Machine::of_saved(fields(rf, registry).ok()?, 1);
     m.cards[0].values[0].value = free as f64 / 1e9;
-    let plan = planner::plan(&boxes_at(&boxes, rf.evolution.join_order), &Options { block_points: Some(largest), ..Options::default() }, &m, super::run::fall_off(rf)).ok()?;
+    let plan = planner::plan(&boxes_of(&boxes, rf), &Options { block_points: Some(largest), ..Options::default() }, &m, super::run::fall_off(rf)).ok()?;
     Some(format!("; with [device] block_points = {largest} it needs about {}", size(plan.bytes[0])))
 }
 
@@ -249,7 +249,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         }
         // (swap may help the processor: only a warning)
         if vacuum_tree(rf) && let (Ok(layouts), Ok(nf), Some(gb)) = (registry.box_layouts(rf), fields(rf, registry), measure::free_processor_memory_gb()) {
-            let need = tree_bytes(&boxes_at(&layouts[0].1, rf.evolution.join_order), nf);
+            let need = tree_bytes(&boxes_of(&layouts[0].1, rf), nf);
             if need as f64 > gb * 1e9 {
                 log(&format!("warning: not enough processor memory: the run needs {} and {} are free (measured)", size(need), size((gb * 1e9) as u64)));
             }
@@ -318,7 +318,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
     let m = Machine::complete(nf, &names, &layers)?;
     let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
     for (k, (when, boxes)) in layouts.iter().enumerate() {
-        let (boxes, certain) = (boxes_at(boxes, rf.evolution.join_order), certain(rf, k));
+        let (boxes, certain) = (boxes_of(boxes, rf), certain(rf, k));
         let tree = tree_bytes(&boxes, nf);
         // what the processors need whatever the plan
         let least: Vec<u64> = (0..m.computers.len()).map(|i| if i == 0 { tree } else { 0 } + if m.has_two_computers() { link::most_buffered() } else { 0 }).collect();
