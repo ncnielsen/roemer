@@ -410,15 +410,16 @@ roemer-core: field  roemer_core::run::runfile::RunFile.initial_data: InitialData
 roemer-core: field  roemer_core::run::runfile::RunFile.inputs: Vec<Input>
 roemer-core: field  roemer_core::run::runfile::RunFile.observe: Vec<ObserveSpec>
 roemer-core: field  roemer_core::run::runfile::RunFile.sections: BTreeMap<String, Table>
+roemer-core: field  roemer_core::run::runfile::Setting.key: &str
+roemer-core: field  roemer_core::run::runfile::Setting.table: &str
+roemer-core: field  roemer_core::run::runfile::Setting.value: String
 roemer-core: field  roemer_core::run::runfile::StarSpec.k: f64
 roemer-core: field  roemer_core::run::runfile::StarSpec.position: [f64; 3]
 roemer-core: field  roemer_core::run::runfile::StarSpec.rho_c: f64
 roemer-core: field  roemer_core::run::runfile::StarSpec.velocity: [f64; 3]
-roemer-core: field  roemer_core::run::runfile::Suggestion.key: &str
-roemer-core: field  roemer_core::run::runfile::Suggestion.reason: &str
+roemer-core: field  roemer_core::run::runfile::Suggestion.reason: String
+roemer-core: field  roemer_core::run::runfile::Suggestion.settings: Vec<Setting>
 roemer-core: field  roemer_core::run::runfile::Suggestion.sources: &[&str]
-roemer-core: field  roemer_core::run::runfile::Suggestion.table: &str
-roemer-core: field  roemer_core::run::runfile::Suggestion.value: &str
 roemer-core: field  roemer_core::run::runfile::TableSpec.atm_temperature: f64
 roemer-core: field  roemer_core::run::runfile::TableSpec.atm_ye: Option<f64>
 roemer-core: field  roemer_core::run::runfile::TableSpec.cold_temperature: f64
@@ -1109,6 +1110,7 @@ roemer-core: impl   Clone for roemer_core::run::runfile::ObserveSpec
 roemer-core: impl   Clone for roemer_core::run::runfile::PunctureSolver
 roemer-core: impl   Clone for roemer_core::run::runfile::PunctureSpec
 roemer-core: impl   Clone for roemer_core::run::runfile::RunFile
+roemer-core: impl   Clone for roemer_core::run::runfile::Setting
 roemer-core: impl   Clone for roemer_core::run::runfile::StarSpec
 roemer-core: impl   Clone for roemer_core::run::runfile::Suggestion
 roemer-core: impl   Clone for roemer_core::run::runfile::TableSpec
@@ -1187,7 +1189,6 @@ roemer-core: impl   Copy for roemer_core::run::registry::SystemKind
 roemer-core: impl   Copy for roemer_core::run::runfile::DeviceKind
 roemer-core: impl   Copy for roemer_core::run::runfile::Follow
 roemer-core: impl   Copy for roemer_core::run::runfile::PunctureSolver
-roemer-core: impl   Copy for roemer_core::run::runfile::Suggestion
 roemer-core: impl   Copy for roemer_core::run::simulation::Integrator
 roemer-core: impl   Copy for roemer_core::spacetime::matter::MatterDerivs
 roemer-core: impl   Copy for roemer_core::spacetime::matter::MatterPoint
@@ -1287,6 +1288,7 @@ roemer-core: impl   Debug for roemer_core::run::runfile::ObserveSpec
 roemer-core: impl   Debug for roemer_core::run::runfile::PunctureSolver
 roemer-core: impl   Debug for roemer_core::run::runfile::PunctureSpec
 roemer-core: impl   Debug for roemer_core::run::runfile::RunFile
+roemer-core: impl   Debug for roemer_core::run::runfile::Setting
 roemer-core: impl   Debug for roemer_core::run::runfile::StarSpec
 roemer-core: impl   Debug for roemer_core::run::runfile::Suggestion
 roemer-core: impl   Debug for roemer_core::run::runfile::TableSpec
@@ -1357,6 +1359,7 @@ roemer-core: impl   Display for roemer_core::analysis::horizon::NoHorizon
 roemer-core: impl   Display for roemer_core::analysis::psi4::Psi4Vectors
 roemer-core: impl   Display for roemer_core::error::Error
 roemer-core: impl   Display for roemer_core::run::runfile::DeviceKind
+roemer-core: impl   Display for roemer_core::run::runfile::Setting
 roemer-core: impl   Display for roemer_core::run::runfile::Suggestion
 roemer-core: impl   Eq for roemer_core::analysis::horizon::NoHorizon
 roemer-core: impl   Eq for roemer_core::error::Error
@@ -1377,6 +1380,7 @@ roemer-core: impl   Eq for roemer_core::run::registry::Start
 roemer-core: impl   Eq for roemer_core::run::registry::SystemKind
 roemer-core: impl   Eq for roemer_core::run::runfile::DeviceKind
 roemer-core: impl   Eq for roemer_core::run::runfile::PunctureSolver
+roemer-core: impl   Eq for roemer_core::run::runfile::Setting
 roemer-core: impl   Eq for roemer_core::run::runfile::Suggestion
 roemer-core: impl   Eq for roemer_core::run::simulation::Integrator
 roemer-core: impl   Eq for roemer_core::spacetime::z4c::DampingLimit
@@ -1453,6 +1457,7 @@ roemer-core: impl   PartialEq for roemer_core::run::runfile::ObserveSpec
 roemer-core: impl   PartialEq for roemer_core::run::runfile::PunctureSolver
 roemer-core: impl   PartialEq for roemer_core::run::runfile::PunctureSpec
 roemer-core: impl   PartialEq for roemer_core::run::runfile::RunFile
+roemer-core: impl   PartialEq for roemer_core::run::runfile::Setting
 roemer-core: impl   PartialEq for roemer_core::run::runfile::StarSpec
 roemer-core: impl   PartialEq for roemer_core::run::runfile::Suggestion
 roemer-core: impl   PartialEq for roemer_core::run::runfile::TableSpec
@@ -1656,6 +1661,7 @@ roemer-core: struct roemer_core::run::runfile::LoreneSpec #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::ObserveSpec #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::PunctureSpec #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::RunFile #[non_exhaustive]
+roemer-core: struct roemer_core::run::runfile::Setting #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::StarSpec #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::Suggestion #[non_exhaustive]
 roemer-core: struct roemer_core::run::runfile::TableSpec #[non_exhaustive]
@@ -1773,6 +1779,7 @@ roemer-core: use    roemer_core::run::runfile::EosSpec = crate::hydro::eos::spec
 roemer-core: use    roemer_core::run::runfile::FukaSpec = crate::initial_data::fuka::FukaSpec
 roemer-core: use    roemer_core::run::runfile::KeyType = crate::run::registry::KeyType
 roemer-core: use    roemer_core::run::runfile::LoreneSpec = crate::initial_data::lorene::LoreneSpec
+roemer-core: use    roemer_core::run::runfile::Setting = crate::run::advice::Setting
 roemer-core: use    roemer_core::run::runfile::Suggestion = crate::run::advice::Suggestion
 roemer-core: use    roemer_core::run::runfile::TableSpec = crate::hydro::eos::spec::TableSpec
 roemer-core: use    roemer_core::run::simulation::Error = crate::error::Error
