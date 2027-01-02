@@ -188,7 +188,7 @@ Spacings 0.2M, 0.133M and 0.1M at the hole, spin (0.1, 0.2, 0.3)M, cut-out at 1.
 **Prediction:** the coarse grid meets 5b: 55 %. All criteria: 40 %. The edge at second order could show in 5c.
 **Where:** the processor of the 32-thread machine, with saved states; the option does not run on a card.
 
-### Part D, 2 January 2027, 21:15: the coarse grid is read, and the two finer grids get a box that exists
+### Part D, 2 January 2027, 21:08: the coarse grid is read, and the two finer grids get a box that exists
 **The coarse grid met 5a and 5b.** It reached 1000M, and the mean of the constraint error changed by −5.72 % where at most +1 % is allowed. Control D0, with the held edge, grew by 199 %: the edge has done the work, not the larger box or the shorter step.
 
 **The plan had a fault.** The 67-point grid of the table cannot be built: inside a refined grid the number of points must be one more than a multiple of four, and the program refused it at once. No number of points for the middle grid gives a half-width of 35.2M.
