@@ -164,3 +164,26 @@ Decided by the Author after the miss of part A, which stays. **The limit was fou
 - **C4:** noise with the strong constant shift (0.3, 0.2, 0.1), γ₀ = 1, 11 points, where the matrix has the rate 0.02685: the rate over the last 40 of 240 half widths.
 - The run files `new_*.toml` of check H are gone: their edge at 32M and their Courant factor are refused now. A hole is planned anew, apart from this.
 - Besides: the rates of a random disturbance against the matrix times it, number by number; and one test for each refusal.
+
+## Part D: the check of the spinning hole again (written 2 January 2027, 02:50, before any of these runs)
+Check 5 of [new-checks-0.16c](../new-checks-0.16c/PLAN.md) failed on 5b: with the held edge the constraint error grew by 148, 361 and 256 %. It is run again with `"constraint_preserving"`.
+
+**Criteria: check 5's, unchanged, and its judge unchanged.** 5a: all three runs reach 1000M. 5b: in each, the mean of the constraint error over 900M to 1000M is at most 1 % above the mean over 100M to 200M. 5c: its order from the middle to the finest spacing at 900M to 1000M is at least 3.5. All must be met. The numbers of the failure were known when this was written; the limits come from the paper.
+
+**What differs from check 5,** and only this:
+| | Check 5 | Here | Why |
+|---|---|---|---|
+| outer edge | holds the exact values | `"constraint_preserving"` | the question |
+| half-width | 32M; 41, 61, 81 points | 35.2M; 45, 67, 89 points | the option asks for 34M or farther. The next size that keeps the three spacings and a point at the centre |
+| time step | 0.25 of the spacing | 0.10 | the option asks for at most 0.108 at γ₀ × spacing = 1.6, the coarsest grid |
+
+Spacings 0.2M, 0.133M and 0.1M at the hole, spin (0.1, 0.2, 0.3)M, cut-out at 1.5M, γ₀ = 1/M, dissipation 0.1, the measure outside 2.1M: as in check 5. Nothing is tuned.
+
+**Control D0:** the 45-point grid with the held edge and the same step. If its error grows by less than 20 %, the larger box or the shorter step has done the work and not the edge; the verdict of the check stands then, but the page does not credit the edge.
+**Stopping:** coarse grid and control first. If the coarse grid misses 5a or 5b, the check has failed again and the other two are not run. The mean over 900M to 1000M is the word; nothing is stopped on an early look unless the run is not finite or the option refuses it.
+**If 5b is missed narrowly** it is missed. No other γ₀, edge or step is tried under this plan.
+**Also reported:** the error of the metric, the irreducible mass, and the shift at the edge.
+**A second run in the other formulation (D166)?** No: the check is about this formulation.
+**Film (D40):** none; nothing moves. A graph of the error against time beside the old one tells it.
+**Prediction:** the coarse grid meets 5b: 55 %. All criteria: 40 %. The edge at second order could show in 5c.
+**Where:** the processor of the 32-thread machine, with saved states; the option does not run on a card.
