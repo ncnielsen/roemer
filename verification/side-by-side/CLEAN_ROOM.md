@@ -174,3 +174,6 @@ It wrote `tools/sizes.py`, `sizes_small.py` and `sizes_radial.py` after this rea
 [notes/outer-edge.md](notes/outer-edge.md), 26 December: the outer edge of GR-Athena++. Read by a third reader on 29 December; the note itself is not given to any writer. The writer gets only `spec_outer_edge_0.18.md`, which that reader wrote from the equations, papers and Roemer's own model, leaving out what was peculiar to another program. (Entered at the laptop session's word.)
 
 Two texts written before this register describe other codes in words: the table of differences in [star-at-rest/PLAN.md](star-at-rest/PLAN.md), section 4, and [gauge-wave/PLAN.md](gauge-wave/PLAN.md). A writer may read them after a third party has checked them.
+
+## Briefs to writers
+**2 January 2027, the scalar field of a hole:** [briefs/scalar-third-2027-01-02.md](briefs/scalar-third-2027-01-02.md), to the writer of a third calculation (branch `verify/scalar-third-0.19`), who has read neither program. Written by the judge, who read for it Roemer's rates, cut-out and boxes in 0.18.0 (`gh/grid.rs`, `gh/excision.rs`, `gh/tree.rs`, `sgb/run.rs`) and the lists in scalar-around-hole/, but no line of GRFolres. It describes Roemer's own method and published equations. Roemer's values are withheld from the writer.
