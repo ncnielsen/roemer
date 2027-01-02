@@ -61,14 +61,32 @@ Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at
 A case that is interrupted goes on from its saved state (every 10 minutes).
 Finished cases are skipped. `results/status.txt` gets one line a case.
 
+## Amendment of the brief, 2 January 2027, 02:56
+
+Made by the judge before any case had run. The brief did not say what a mixed
+difference does where it touches the cut-out. A point can have three evolved
+points on every side along the axes and still touch it (644 points at h = 0.1).
+The rule now:
+
+- ∂a∂b u at a point P is the first difference along a, with P's own stencil, of
+  the first differences along b. Each of these uses the stencil of its own point Q.
+- A stencil depends on the evolved points on each side of its point, along its axis:
+  - two or more on both sides: centred, (1, −8, 8, −1)/12h;
+  - exactly one on one side: (−3, −10, 18, −6, 1)/12h at offsets −1…3, mirrored for the other side;
+  - none on one side: (−25, 48, −36, 16, −3)/12h at offsets 0…4, mirrored for the other side.
+- The pairs are (x,y), (x,z), (y,z), with the outer difference along the first.
+- The same holds for differences of g_ab. Points with rates of their own always have centred ones.
+
+So no cut-out point is ever read. This is `--corners own_stencils`, the default.
+Two switches remain, run for A and F only: `read` (centred differences that
+read the zeros in the cut-out; the default before the amendment) and `lack`
+(such a point copies its rates as well).
+
+"Evolved points on a side" is read as the unbroken row next to the point.
+
 ## Choices that the brief leaves open
 
-1. **Mixed differences beside the cut-out.** The brief decides by the axes alone
-   who copies. A point can have three evolved points on every side and still
-   touch the cut-out with its mixed differences (644 points at h = 0.1). The
-   cases follow the brief word for word: such a point uses its own rates, and
-   reads the start value zero inside the cut-out. `--corners lack` makes these
-   points copy as well. It is a switch run.
+1. **Mixed differences beside the cut-out:** closed by the amendment above.
 2. **Values inside the cut-out** stay at their start value, zero.
 3. **The cut-out in the larger boxes** follows the same rule in every box.
 4. **What is copied:** the whole rates, with dissipation and shift term.
@@ -88,7 +106,7 @@ Finished cases are skipped. `results/status.txt` gets one line a case.
 11. **Table to 100 M:** 100 is no multiple of 1.6. Runs go to 100.8 M, and the
     judge draws a straight line between 99.2 and 100.8 M.
 12. **Differences for Γ^a** use the spacing of each box and the metric's own
-    values, also where the stencil enters the cut-out.
+    values. At points with rates of their own it never enters the cut-out.
 13. **W = 1 throughout:** A and F differ only in the zone. So it is one run, `AF_no_window`.
 14. **Without a cut-out:** see below.
 
@@ -126,6 +144,18 @@ grid, errors of the inside can still leak out by a few points; they fall with h.
 7. **All cases can be set up.** `CHECK=1 ./run_cases.sh 1 FOLDER`. Criterion:
    in every case each point finds a source to copy from, and no cut-out point
    enters the interpolation at the horizon.
+
+8. **Mixed differences beside the cut-out** (added with the amendment, before it
+   was run). (a) Plane waves as in test 1, a = 0.6, r_c = 1.05, spacings 0.1, 0.05,
+   0.025, with NaN in the cut-out, for exact Γ^a and for differences. The set is
+   every point with rates of its own whose centred mixed differences would touch
+   the cut-out. The set changes with the spacing, so the order is taken from the
+   first to the last spacing. Criterion: the rms and the largest remainder of
+   ∂ₜp both fall with order 3.0 or better. (b) Case A, also with direction B and with points half a
+   spacing aside, to 1.6 M. Criterion: with NaN instead of zeros in the cut-out
+   every evolved point and the average are the same, bit by bit.
+
+Tests 1, 6 and 7 are run again with the amended program.
 
 ## Results of the tests
 

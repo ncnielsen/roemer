@@ -32,9 +32,11 @@ def parser():
     p.add_argument("--window", choices=["on", "off"], default="on", help="off: W = 1 throughout")
     p.add_argument("--aside", type=float, default=0.0,
                    help="move all points by this many finest spacings along x, y and z")
-    p.add_argument("--corners", choices=["read", "lack"], default="read",
-                   help="read: only the axes decide who copies; lack: a point whose mixed "
-                        "differences touch the cut-out copies as well")
+    p.add_argument("--corners", choices=["own_stencils", "read", "lack"],
+                   default="own_stencils",
+                   help="mixed differences beside the cut-out. own_stencils: each inner difference "
+                        "uses the stencil of its own point; read: centred, reading the zeros in "
+                        "the cut-out; lack: such a point copies its rates as well")
     p.add_argument("--threads", type=int, default=int(os.environ.get("NUMBA_NUM_THREADS", "1")))
     p.add_argument("--out", default="case.csv")
     p.add_argument("--save-minutes", type=float, default=10.0)
@@ -184,7 +186,8 @@ def null_direction(x, y, z, a):
 
 
 def cut_out(xs, a, rc, direction, corners):
-    """Masks and lists: cut points, and pairs (point that copies, point copied)."""
+    """Masks and lists: cut points, pairs (point that copies, point copied), and the
+    points with rates of their own whose centred mixed differences touch the cut-out."""
     n = xs.size
     x, y, z = np.meshgrid(xs, xs, xs, indexing="ij", sparse=True)
     live = ~(x * x + y * y + z * z < rc * rc)
@@ -229,36 +232,63 @@ def cut_out(xs, a, rc, direction, corners):
             unknown += 1
     info.update(copying=len(pairs), no_source=unknown, steps=steps[1:])
     return live, np.argwhere(~live).astype(np.int64), \
-        np.array(pairs, np.int64).reshape(-1, 6), info
+        np.array(pairs, np.int64).reshape(-1, 6), \
+        np.argwhere(live & ~lacks & corner).astype(np.int64), info
 
 
 # --------------------------------------------------------------- the equation
+@njit(cache=True, inline="always")
+def point_rates(f, p, C, i, j, k, h, sigma, sh, fxy, fxz, fyz):
+    """Both rates at one point; its mixed differences are given."""
+    d1 = 1 / (12 * h)
+    d2 = 1 / (12 * h * h)
+    dis = sigma / (64 * h)
+    f0 = f[i, j, k]
+    p0 = p[i, j, k]
+    fx1, fx2 = f[i+1, j, k] + f[i-1, j, k], f[i+2, j, k] + f[i-2, j, k]
+    fy1, fy2 = f[i, j+1, k] + f[i, j-1, k], f[i, j+2, k] + f[i, j-2, k]
+    fz1, fz2 = f[i, j, k+1] + f[i, j, k-1], f[i, j, k+2] + f[i, j, k-2]
+    fx = d1 * (8 * (f[i+1, j, k] - f[i-1, j, k]) - (f[i+2, j, k] - f[i-2, j, k]))
+    fy = d1 * (8 * (f[i, j+1, k] - f[i, j-1, k]) - (f[i, j+2, k] - f[i, j-2, k]))
+    fz = d1 * (8 * (f[i, j, k+1] - f[i, j, k-1]) - (f[i, j, k+2] - f[i, j, k-2]))
+    px = d1 * (8 * (p[i+1, j, k] - p[i-1, j, k]) - (p[i+2, j, k] - p[i-2, j, k]))
+    py = d1 * (8 * (p[i, j+1, k] - p[i, j-1, k]) - (p[i, j+2, k] - p[i, j-2, k]))
+    pz = d1 * (8 * (p[i, j, k+1] - p[i, j, k-1]) - (p[i, j, k+2] - p[i, j, k-2]))
+    fxx = d2 * (16 * fx1 - fx2 - 30 * f0)
+    fyy = d2 * (16 * fy1 - fy2 - 30 * f0)
+    fzz = d2 * (16 * fz1 - fz2 - 30 * f0)
+    h2, A = C[0, i, j, k], C[1, i, j, k]
+    lx, ly, lz = C[2, i, j, k], C[3, i, j, k], C[4, i, j, k]
+    # sixth differences for the dissipation and the shift term
+    sx = (f[i+3, j, k] + f[i-3, j, k]) - 6 * fx2 + 15 * fx1 - 20 * f0
+    sy = (f[i, j+3, k] + f[i, j-3, k]) - 6 * fy2 + 15 * fy1 - 20 * f0
+    sz = (f[i, j, k+3] + f[i, j, k-3]) - 6 * fz2 + 15 * fz1 - 20 * f0
+    sp = ((p[i+3, j, k] + p[i-3, j, k]) + (p[i, j+3, k] + p[i, j-3, k])
+          + (p[i, j, k+3] + p[i, j, k-3])
+          - 6 * ((p[i+2, j, k] + p[i-2, j, k]) + (p[i, j+2, k] + p[i, j-2, k])
+                 + (p[i, j, k+2] + p[i, j, k-2]))
+          + 15 * ((p[i+1, j, k] + p[i-1, j, k]) + (p[i, j+1, k] + p[i, j-1, k])
+                  + (p[i, j, k+1] + p[i, j, k-1])) - 60 * p0)
+    b = A * h2                      # beta^i = b l^i
+    box = (2 * h2 * (lx * px + ly * py + lz * pz) + fxx + fyy + fzz
+           - h2 * (lx * lx * fxx + ly * ly * fyy + lz * lz * fzz
+                   + 2 * (lx * ly * fxy + lx * lz * fxz + ly * lz * fyz))
+           - C[5, i, j, k] * p0 - C[6, i, j, k] * fx - C[7, i, j, k] * fy
+           - C[8, i, j, k] * fz + C[9, i, j, k])
+    return (p0 + dis * (sx + sy + sz),
+            A * box + dis * sp + sh * b * b
+            * (lx * lx * sx + ly * ly * sy + lz * lz * sz))
+
+
 @njit(parallel=True, cache=True)
 def rates(u, C, damp, h, sigma, shift, fill, K):
     n = u.shape[1]
     f, p = u[0], u[1]
-    d1 = 1 / (12 * h)
-    d2 = 1 / (12 * h * h)
-    dm = d1 * d1
-    dis = sigma / (64 * h)
+    dm = (1 / (12 * h))**2
     sh = 1 / (12 * h * h) if shift else 0.0
     for i in prange(3, n - 3):
         for j in range(3, n - 3):
             for k in range(3, n - 3):
-                f0 = f[i, j, k]
-                p0 = p[i, j, k]
-                fx1, fx2 = f[i+1, j, k] + f[i-1, j, k], f[i+2, j, k] + f[i-2, j, k]
-                fy1, fy2 = f[i, j+1, k] + f[i, j-1, k], f[i, j+2, k] + f[i, j-2, k]
-                fz1, fz2 = f[i, j, k+1] + f[i, j, k-1], f[i, j, k+2] + f[i, j, k-2]
-                fx = d1 * (8 * (f[i+1, j, k] - f[i-1, j, k]) - (f[i+2, j, k] - f[i-2, j, k]))
-                fy = d1 * (8 * (f[i, j+1, k] - f[i, j-1, k]) - (f[i, j+2, k] - f[i, j-2, k]))
-                fz = d1 * (8 * (f[i, j, k+1] - f[i, j, k-1]) - (f[i, j, k+2] - f[i, j, k-2]))
-                px = d1 * (8 * (p[i+1, j, k] - p[i-1, j, k]) - (p[i+2, j, k] - p[i-2, j, k]))
-                py = d1 * (8 * (p[i, j+1, k] - p[i, j-1, k]) - (p[i, j+2, k] - p[i, j-2, k]))
-                pz = d1 * (8 * (p[i, j, k+1] - p[i, j, k-1]) - (p[i, j, k+2] - p[i, j, k-2]))
-                fxx = d2 * (16 * fx1 - fx2 - 30 * f0)
-                fyy = d2 * (16 * fy1 - fy2 - 30 * f0)
-                fzz = d2 * (16 * fz1 - fz2 - 30 * f0)
                 fxy = dm * (
                     64 * (f[i+1, j+1, k] - f[i+1, j-1, k] - f[i-1, j+1, k] + f[i-1, j-1, k])
                     - 8 * (f[i+1, j+2, k] - f[i+1, j-2, k] - f[i-1, j+2, k] + f[i-1, j-2, k]
@@ -274,32 +304,72 @@ def rates(u, C, damp, h, sigma, shift, fill, K):
                     - 8 * (f[i, j+1, k+2] - f[i, j+1, k-2] - f[i, j-1, k+2] + f[i, j-1, k-2]
                            + f[i, j+2, k+1] - f[i, j+2, k-1] - f[i, j-2, k+1] + f[i, j-2, k-1])
                     + f[i, j+2, k+2] - f[i, j+2, k-2] - f[i, j-2, k+2] + f[i, j-2, k-2])
-                h2, A = C[0, i, j, k], C[1, i, j, k]
-                lx, ly, lz = C[2, i, j, k], C[3, i, j, k], C[4, i, j, k]
-                # sixth differences for the dissipation and the shift term
-                sx = (f[i+3, j, k] + f[i-3, j, k]) - 6 * fx2 + 15 * fx1 - 20 * f0
-                sy = (f[i, j+3, k] + f[i, j-3, k]) - 6 * fy2 + 15 * fy1 - 20 * f0
-                sz = (f[i, j, k+3] + f[i, j, k-3]) - 6 * fz2 + 15 * fz1 - 20 * f0
-                sp = ((p[i+3, j, k] + p[i-3, j, k]) + (p[i, j+3, k] + p[i, j-3, k])
-                      + (p[i, j, k+3] + p[i, j, k-3])
-                      - 6 * ((p[i+2, j, k] + p[i-2, j, k]) + (p[i, j+2, k] + p[i, j-2, k])
-                             + (p[i, j, k+2] + p[i, j, k-2]))
-                      + 15 * ((p[i+1, j, k] + p[i-1, j, k]) + (p[i, j+1, k] + p[i, j-1, k])
-                              + (p[i, j, k+1] + p[i, j, k-1])) - 60 * p0)
-                b = A * h2                      # beta^i = b l^i
-                box = (2 * h2 * (lx * px + ly * py + lz * pz) + fxx + fyy + fzz
-                       - h2 * (lx * lx * fxx + ly * ly * fyy + lz * lz * fzz
-                               + 2 * (lx * ly * fxy + lx * lz * fxz + ly * lz * fyz))
-                       - C[5, i, j, k] * p0 - C[6, i, j, k] * fx - C[7, i, j, k] * fy
-                       - C[8, i, j, k] * fz + C[9, i, j, k])
-                K[0, i, j, k] = p0 + dis * (sx + sy + sz)
-                K[1, i, j, k] = (A * box + dis * sp + sh * b * b
-                                 * (lx * lx * sx + ly * ly * sy + lz * lz * sz))
+                K[0, i, j, k], K[1, i, j, k] = point_rates(
+                    f, p, C, i, j, k, h, sigma, sh, fxy, fxz, fyz)
         if fill:
             for j in range(3, n - 3):
                 for k in range(3, n - 3):
                     K[0, i, j, k] -= damp[i, j, k] * f[i, j, k]
                     K[1, i, j, k] -= damp[i, j, k] * p[i, j, k]
+
+
+# First differences on five points, times 12 h: where each starts, and its weights.
+# 0 centred; 1, 2: one or no evolved point on the lower side; 3, 4: on the upper side.
+START = np.array([-2, -1, 0, -3, -4])
+WEIGHT = np.array([[1.0, -8, 0, 8, -1], [-3, -10, 18, -6, 1], [-25, 48, -36, 16, -3],
+                   [-1, 6, -18, 10, 3], [3, -16, 36, -48, 25]])
+OUTER = ((-2, 1.0), (-1, -8.0), (1, 8.0), (2, -1.0))      # the outer, centred difference
+PAIRS = ((0, 1), (0, 2), (1, 2))
+
+
+def own_stencils(live, points):
+    """For each point, pair of axes and point Q of the outer difference: Q's stencil."""
+    kind = np.zeros((len(points), 3, 4), np.int64)
+    for m, p in enumerate(points):
+        for c, (a, b) in enumerate(PAIRS):
+            for e, (o, _) in enumerate(OUTER):
+                q = p.copy()
+                q[a] += o
+
+                def evolved(s):
+                    v = q.copy()
+                    v[b] += s
+                    return live[tuple(v)]
+                low = 0 if not evolved(-1) else 1 if not evolved(-2) else 2
+                up = 0 if not evolved(1) else 1 if not evolved(2) else 2
+                t = 0 if low == up == 2 else 2 - low if low < 2 else 4 - up
+                if not evolved(0) or not all(
+                        evolved(START[t] + x) for x in range(5) if WEIGHT[t, x]):
+                    raise SystemExit("a mixed difference finds no stencil of evolved points")
+                kind[m, c, e] = t
+    return kind
+
+
+@njit(cache=True)
+def rates_beside(u, C, h, sigma, shift, points, kind, K):
+    """Again the rates of the points whose centred mixed differences touch the cut-out."""
+    f, p = u[0], u[1]
+    sh = 1 / (12 * h * h) if shift else 0.0
+    mixed = np.zeros(3)
+    for m in range(points.shape[0]):
+        i, j, k = points[m]
+        for c in range(3):
+            a, b = PAIRS[c]
+            total = 0.0
+            for e in range(4):
+                o, w = OUTER[e]
+                t = kind[m, c, e]
+                inner = 0.0
+                for x in range(5):
+                    if WEIGHT[t, x] != 0:
+                        s = START[t] + x
+                        inner += WEIGHT[t, x] * f[i + o * (a == 0),
+                                                  j + o * (a == 1) + s * (b == 1),
+                                                  k + s * (b == 2)]
+                total += w * inner
+            mixed[c] = total / (144 * h * h)
+        K[0, i, j, k], K[1, i, j, k] = point_rates(
+            f, p, C, i, j, k, h, sigma, sh, mixed[0], mixed[1], mixed[2])
 
 
 @njit(cache=True)
@@ -440,14 +510,19 @@ class Run:
             b.damp = np.zeros((n, n, n)) if fill else np.zeros((1, 1, 1))
             coefficients(b.xs, b.h, o.a, mass, rb, o.r1, o.r2, o.window == "on", o.lam,
                          o.gamma == "fd", fill, b.C, b.damp)
+            b.beside = np.zeros((0, 3), np.int64)
             if fill or mass == 0:
                 b.live = np.ones((n, n, n), bool)
                 b.cut, b.pairs = np.zeros((0, 3), np.int64), np.zeros((0, 6), np.int64)
             else:
-                b.live, b.cut, b.pairs, info = cut_out(b.xs, o.a, o.rc, o.direction, o.corners)
+                b.live, b.cut, b.pairs, beside, info = cut_out(
+                    b.xs, o.a, o.rc, o.direction, o.corners)
+                if o.corners == "own_stencils":
+                    b.beside = beside
                 log(f"# spacing {b.h:g}: {info}")
                 if info["no_source"]:
                     raise SystemExit("a point finds no point to copy from")
+            b.kind = own_stencils(b.live, b.beside)
             if not np.isfinite(b.C).all():
                 raise SystemExit("a coefficient is not finite")
             b.u = np.zeros((2, n, n, n))
@@ -458,6 +533,7 @@ class Run:
     def rate(self, lev, u, K):
         b, o = self.boxes[lev], self.o
         rates(u, b.C, b.damp, b.h, o.sigma, o.shift_term == "on", o.inside == "fill", K)
+        rates_beside(u, b.C, b.h, o.sigma, o.shift_term == "on", b.beside, b.kind, K)
         if lev == 0:
             outer_edge(u, b.xs, b.h, K)
         repair(K, b.cut, b.pairs)

@@ -55,6 +55,7 @@ for c in A F; do
     run ${c}_direction_B ${!c} --direction B
     run ${c}_half_aside ${!c} --aside 0.5
     run ${c}_corners_copy ${!c} --corners lack
+    run ${c}_corners_read ${!c} --corners read
 done
 # with W = 1 throughout the zone is gone, so A and F are the same run
 run AF_no_window $A --window off

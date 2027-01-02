@@ -1,6 +1,6 @@
 """The program's own tests.  Criteria stand in README.md and were set before the runs.
 
-    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6
+    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6 8
 """
 import os
 import subprocess
@@ -32,16 +32,44 @@ def inverse_metric(x, y, z, a):
     return np.moveaxis(np.linalg.inv(np.moveaxis(g, -1, 0)), 0, -1)
 
 
+KF, KP = np.array([1.1, -0.7, 0.9]), np.array([-0.6, 1.2, 0.8])
+
+
+def waves(xs):
+    X, Y, Z = np.meshgrid(xs, xs, xs, indexing="ij")
+    return np.stack([np.sin(KF[0]*X + KF[1]*Y + KF[2]*Z + 0.3),
+                     np.cos(KP[0]*X + KP[1]*Y + KP[2]*Z - 0.4)])
+
+
+def exact_rate(x, y, z, a):
+    """dp/dt for the plane waves, from a metric inverted numerically."""
+    kf, kp = KF, KP
+    g = inverse_metric(x, y, z, a)
+    div = np.zeros((4, x.size))
+    e = 2e-3
+    for d in range(3):      # sixth-order differences with a small step of their own
+        for m, c in ((1, 3 / 4), (2, -3 / 20), (3, 1 / 60)):
+            o = [m * e * (d == q) for q in range(3)]
+            div += c / e * (inverse_metric(x + o[0], y + o[1], z + o[2], a)[d + 1]
+                            - inverse_metric(x - o[0], y - o[1], z - o[2], a)[d + 1])
+    pf = kf[0]*x + kf[1]*y + kf[2]*z + 0.3
+    pp = kp[0]*x + kp[1]*y + kp[2]*z - 0.4
+    rest = div[0] * np.cos(pp)
+    for i in range(3):
+        rest += div[i+1] * kf[i] * np.cos(pf) - 2 * g[0, i+1] * kp[i] * np.sin(pp)
+        for j in range(3):
+            rest -= g[i+1, j+1] * kf[i] * kf[j] * np.sin(pf)
+    return -rest / g[0, 0]
+
+
 def test1():
     a = 0.6
-    kf, kp = np.array([1.1, -0.7, 0.9]), np.array([-0.6, 1.2, 0.8])
     for mode in ("exact", "fd"):
         errs = []
         for n, h in ((33, 0.1), (65, 0.05), (129, 0.025)):
             xs = (np.arange(n) - n // 2) * h
             X, Y, Z = np.meshgrid(xs, xs, xs, indexing="ij")
-            u = np.stack([np.sin(kf[0]*X + kf[1]*Y + kf[2]*Z + 0.3),
-                          np.cos(kp[0]*X + kp[1]*Y + kp[2]*Z - 0.4)])
+            u = waves(xs)
             C = np.zeros((field.NF, n, n, n))
             damp = np.zeros((1, 1, 1))
             field.coefficients(xs, h, a, 1.0, 0.0, 1.3, 1.7, True, 0.0, mode == "fd", False,
@@ -53,22 +81,7 @@ def test1():
             x, y, z = (v[sel, sel, sel].ravel() for v in (X, Y, Z))
             keep = x*x + y*y + z*z >= 1.05**2
             x, y, z = x[keep], y[keep], z[keep]
-            g = inverse_metric(x, y, z, a)
-            div = np.zeros((4, x.size))
-            e = 2e-3
-            for d in range(3):      # sixth-order differences with a small step of their own
-                for m, c in ((1, 3 / 4), (2, -3 / 20), (3, 1 / 60)):
-                    o = [m * e * (d == q) for q in range(3)]
-                    div += c / e * (inverse_metric(x + o[0], y + o[1], z + o[2], a)[d + 1]
-                                    - inverse_metric(x - o[0], y - o[1], z - o[2], a)[d + 1])
-            pf = kf[0]*x + kf[1]*y + kf[2]*z + 0.3
-            pp = kp[0]*x + kp[1]*y + kp[2]*z - 0.4
-            rest = div[0] * np.cos(pp)
-            for i in range(3):
-                rest += div[i+1] * kf[i] * np.cos(pf) - 2 * g[0, i+1] * kp[i] * np.sin(pp)
-                for j in range(3):
-                    rest -= g[i+1, j+1] * kf[i] * kf[j] * np.sin(pf)
-            err = K[1][sel, sel, sel].ravel()[keep] + rest / g[0, 0]
+            err = K[1][sel, sel, sel].ravel()[keep] - exact_rate(x, y, z, a)
             errs.append((np.sqrt(np.mean(err**2)), abs(err).max()))
         errs = np.array(errs)
         o = np.log2(errs[:-1] / errs[1:])
@@ -164,6 +177,53 @@ def test6():
         table(["--stop-at", "2.4"], d + "/parts.csv")
         parts = table([], d + "/parts.csv")
     verdict("6", whole == parts, "stopped at 2.4 M and resumed, tables compared byte by byte")
+
+
+# ---- 8: mixed differences beside the cut-out
+def test8():
+    a, rc = 0.6, 1.05
+    for mode in ("exact", "fd"):
+        errs, count = [], []
+        for n, h in ((49, 0.1), (97, 0.05), (193, 0.025)):
+            xs = (np.arange(n) - n // 2) * h
+            live, cut, pairs, beside, info = field.cut_out(xs, a, rc, "A", "own_stencils")
+            kind = field.own_stencils(live, beside)
+            u = waves(xs)
+            u[:, ~live] = np.nan
+            C = np.zeros((field.NF, n, n, n))
+            field.coefficients(xs, h, a, 1.0, 0.0, 1.3, 1.7, True, 0.0, mode == "fd", False,
+                               C, np.zeros((1, 1, 1)))
+            K = np.zeros_like(u)
+            field.rates(u, C, np.zeros((1, 1, 1)), h, 0.5, True, False, K)
+            field.rates_beside(u, C, h, 0.5, True, beside, kind, K)
+            i, j, k = beside.T
+            err = K[1][i, j, k] - exact_rate(xs[i], xs[j], xs[k], a)
+            errs.append((np.sqrt(np.mean(err**2)), abs(err).max()))
+            count.append(len(beside))
+        errs = np.array(errs)
+        o = np.log2(errs[:-1] / errs[1:])
+        whole = np.log2(errs[0] / errs[2]) / 2
+        verdict("8a (Gamma " + mode + ")", bool((whole >= 3.0).all()),
+                f"{count} points; rms {errs[:, 0]}, order {o[:, 0]}, whole {whole[0]:.3f}; "
+                f"largest {errs[:, 1]}, order {o[:, 1]}, whole {whole[1]:.3f}")
+    for extra in ([], ["--direction", "B"], ["--aside", "0.5"]):
+        o = field.parser().parse_args(extra)
+        result = []
+        for poison in (False, True):
+            run = field.Run(o, 0.1, log=lambda s: None)
+            hor = field.Horizon(run)
+            if poison:
+                for b in run.boxes:
+                    b.u[:, ~b.live] = np.nan
+            run.advance()
+            run.advance()
+            result.append([hor.average(run.boxes[-1].u[0])]
+                          + [b.u[:, b.live] for b in run.boxes])
+        same = result[0][0] == result[1][0] and all(
+            np.array_equal(p, q) for p, q in zip(result[0][1:], result[1][1:]))
+        verdict("8b " + " ".join(extra), same and np.isfinite(result[1][0]).all(),
+                f"to {run.t:g} M with zeros and with NaN in the cut-out, "
+                "all evolved points compared bit by bit")
 
 
 for name in sys.argv[2:]:
