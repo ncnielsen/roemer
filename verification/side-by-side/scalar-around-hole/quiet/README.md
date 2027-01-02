@@ -5,7 +5,7 @@ Written 2 January 2027, before the first of them.
 - **Where:** an AMD RX 9070 XT, program cfccdabe of feat/scalar-quiet-inside-0.20, before the full tests of that branch. If those tests find a fault that touches these runs, the runs do not count.
 - **First** a short run without spin to 8M on the same card beside the processor's numbers (φ/λ 0.589 at 4M, 1.149 at 8M): it is the first time a real card runs this scheme, and it is not judged.
 
-## Results so far (2 January 2027, 11:58)
+## Results so far (2 January 2027, 15:32)
 φ/λ on the horizon at t = 100M beside the exact value; 0.3 % is allowed.
 
 | Spin | Spacing | Error | | Card |
@@ -13,6 +13,7 @@ Written 2 January 2027, before the first of them.
 | 0 | 0.1 | +0.13 % | met | RX 9070 XT |
 | 0.5 | 0.1 | +0.13 % | met | RX 9070 XT |
 | 0.7 | 0.1 | −0.47 % | **missed** | RX 9070 XT |
+| 0.6 | 0.1 | −0.084 % | met | rented RTX 5080 |
 | 0.6 | 1/15 | +0.051 % | met | rented RTX 4090 |
 
-One run has missed, so the eight together have missed: the check stays failed. The full tests of the branch passed. Still to come: 0.7 at 1/15 (running on the rented RTX 4090 since 11:55), 0.6 at 0.1, and 0 and 0.5 at 1/15.
+One run has missed, so the eight together have missed: the check stays failed. The full tests of the branch passed. Still to come, all at 1/15: 0.7 (saved at t = 80 on the rented card, goes on on the RTX 4090 computer), 0 (running on the rented RTX 5080) and 0.5.
