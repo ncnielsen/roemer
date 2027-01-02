@@ -221,3 +221,17 @@ Third calculation, spin 0.6, 0.1M; A is the failed check's case, F has the zone 
 
 ### 10.3 The next step, rules set now
 The writer of the third calculation looks for such a method in their own program, from papers and equations; another person writes it in Roemer from a note. **A candidate counts if |error| ≤ 0.3 % in every one of:** cases A to F, A and F half a spacing aside, at 0.1M and at 0.067M, and if it still runs to 300M without growth. It may be looked for at spins 0, 0.5 and 0.6 only. **Roemer is then judged at a spin that was not used,** chosen by the judge, with the check's own 0.3 %: the search is a tuning, and by D163 that asks for a new case.
+
+### 10.4 A method is found, and how Roemer will be judged: written 2 January 2027, before Roemer's side exists
+**The search** (`verification/scalar-third/README.md`, ae7ea91e): of two candidates one, K2, stays within 0.15 % in all ten runs of 10.3 (0.05 % at 0.067M). It missed the condition "without growth" as its writer had made it precise: 0.18 % of movement after 200M where 0.1 % was allowed. That movement is the starting pulse, thrown back by the coarsest boxes; the old method shows the same step. A new long test without a pulse, written before its run, is passed: 0.0022 % from the exact value to 600M. A deliberately bad method failed it.
+**K2:** the scalar is evolved with q = ∂ₜφ − βⁱ∂ᵢφ, the differences along the shift look mostly outwards, and the coupling is not switched off inside.
+
+**Roemer is judged with the option on, and nothing tuned after its first run:**
+| | Runs, 0.1M and 0.067M each | Criterion |
+|---|---|---|
+| the new case | **spin 0.7**, not used in the search; exact average 1.626931 λ | 9a unchanged: within 0.3 % at 100M, on both grids |
+| the failed check | spins 0, 0.5 and 0.6; 1.833333, 1.766535, 1.716240 λ | the same |
+Everything else as in the check's run files, with the cut-out 1.05M. All eight met: the check is **passed with this option** (D178). Spin 0.7 missed on either grid: the check stays failed, whatever the others say. Spin 0.7 met and one of the others missed: it stays failed too, and that spin is looked at.
+**A second run in the Z4c formulation (D166): not yet.** In Roemer the Gauss–Bonnet coupling runs in generalized harmonic form only.
+**Prediction:** all eight 60 %. Not tried in the search: a metric that evolves together with the field.
+**Film (D40):** the field around the hole at spin 0.7, growing from zero until it has settled, from frames saved in the run.

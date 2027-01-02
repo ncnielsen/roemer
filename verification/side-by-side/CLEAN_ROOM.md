@@ -177,3 +177,5 @@ Two texts written before this register describe other codes in words: the table 
 
 ## Briefs to writers
 **2 January 2027, the scalar field of a hole:** [briefs/scalar-third-2027-01-02.md](briefs/scalar-third-2027-01-02.md), to the writer of a third calculation (branch `verify/scalar-third-0.19`), who has read neither program. Written by the judge, who read for it Roemer's rates, cut-out and boxes in 0.18.0 (`gh/grid.rs`, `gh/excision.rs`, `gh/tree.rs`, `sgb/run.rs`) and the lists in scalar-around-hole/, but no line of GRFolres. It describes Roemer's own method and published equations. Roemer's values are withheld from the writer.
+
+**2 January 2027, the scalar field, Roemer's side:** [briefs/scalar-quiet-inside-2027-01-02.md](briefs/scalar-quiet-inside-2027-01-02.md), to a new writer who has read no other code (branch `feat/scalar-quiet-inside-0.20`). Beside Roemer's source the writer gets one note, `FORM_Q.md` (branch `verify/scalar-third-0.19`, ae7ea91e), by the writer of the third calculation, who has read neither program and does not write Roemer's side.
