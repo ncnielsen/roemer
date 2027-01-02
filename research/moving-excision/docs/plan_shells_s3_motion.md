@@ -171,3 +171,5 @@ The runs start with the hole at rest, by note 1.
 - Trials beforehand on M/8, speed 0.3, a few M, on the laptop.
 
 **Note, 2 January 2027, 05:34, before the run: F6 begins early.** The plan starts F6 only after F5 has met C1 at 0.5, to save computing time. The third grid of F5 is at t = 54 of 100. Another computer's processor (8 cores) stands idle and costs nothing, so F6 begins there now, with the same commit, 06960da0, and the same command. Its criterion is unchanged. If F5 misses C1, F6 counts for nothing, as the plan says.
+
+**F6, judged 2 January 2027, 08:36: met.** In the long box that does not move, v = 0.5 at M/12, the hole crosses 50M of grid and completes 100M. Over 50–100M the largest constraint is 1.032 times its value at 50M. Both errors against those with the moving window: metric 1.072, constraint 0.997; at most 1.5 was allowed (prediction: met 80 %). So the window hides nothing at its rear, and by section "point 2" the box that follows the hole counts as crossing the grid. F6 counts for C1 only if F5 meets C1 at 0.5; its third grid is still running.
