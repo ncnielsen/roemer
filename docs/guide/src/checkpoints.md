@@ -13,6 +13,10 @@ same command again resumes from it, and the result is computationally equivalent
 roemer run --out results bns.toml     # interrupted; the same command goes on from the last checkpoint
 ```
 
+One process at a time computes a run: if you start it a second time in the same output folder while it is running, the second process stops and says so. The lock is on
+`checkpoints/<name>.lock`. It ends with the process, also when that is killed or the computer goes down, so there is nothing to remove before you start the run again. On a file system without locks
+the run goes on and the log warns.
+
 What counts is
 the values, not the text: comments, the order of the keys, a default written out, `[device]`, `[checkpoint]` and the place of an input file may differ.
 With another value the checkpoint is refused: the message names the key, both values and the command that goes on as a branch where that is possible. So is one whose

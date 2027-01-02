@@ -291,3 +291,55 @@ fn exit_codes_and_where_failures_are_said() {
     code(&["testbed", "linear-wave", "--rho", "1", "--t-end", "2", "--every", "1", "--ko", "1e6", "--out", "out"], 3, "ended at t = 1: non-finite state");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A program in the background, killed when the test ends, also when it fails.
+struct Running(std::process::Child);
+
+impl Running {
+    fn kill(&mut self) {
+        self.0.kill().unwrap();
+        self.0.wait().unwrap();
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Two processes with one run: the second stops and says why, and the first is not disturbed. A killed one leaves nothing that stops the next, which goes on
+/// from its checkpoint.
+#[test]
+fn a_run_is_computed_by_one_process() {
+    let d = folder("one_process");
+    // (minutes long, a checkpoint at every step)
+    let long = FLAT.replace("t_end = 0.3", "t_end = 4000.0") + "[checkpoint]\nminutes = 1e-9\n";
+    std::fs::write(d.join("a/x.toml"), long).unwrap();
+    let args = ["run", "--out", "out", "a/x.toml"];
+    let start = || {
+        let log = std::fs::File::create(d.join("log")).unwrap();
+        Running(Command::new(env!("CARGO_BIN_EXE_roemer")).args(args).current_dir(&d).env("CUDA_VISIBLE_DEVICES", "").env("HIP_VISIBLE_DEVICES", "").stdout(log.try_clone().unwrap()).stderr(log).spawn().unwrap())
+    };
+    let until = |what: &dyn Fn() -> bool| {
+        let t0 = std::time::Instant::now();
+        while !what() {
+            assert!(t0.elapsed().as_secs() < 60, "{}", std::fs::read_to_string(d.join("log")).unwrap());
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let kept = d.join("out/checkpoints/x.ckpt.prev");
+    let mut first = start();
+    until(&|| kept.exists());
+    let second = roemer(&d, &args);
+    let said = text(&second.stdout) + &text(&second.stderr);
+    assert_eq!(second.status.code(), Some(3), "{said}"); // (that of files)
+    assert!(said.contains("another process is computing the run x in out"), "{said}");
+    assert!(first.0.try_wait().unwrap().is_none(), "the first run goes on");
+    first.kill();
+    let mut third = start();
+    until(&|| std::fs::read_to_string(d.join("log")).unwrap().contains("x: resuming at step "));
+    third.kill();
+    let _ = std::fs::remove_dir_all(&d);
+}

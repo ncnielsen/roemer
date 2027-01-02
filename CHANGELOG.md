@@ -47,6 +47,7 @@ All notable changes are recorded here. The format follows
 - **An excised sphere outside the horizon is refused for generalized harmonic runs with a hole in Kerr–Schild coordinates,** and so is one that leaves the ring singularity on the grid. The message says between which two values `[[excision]] radius` must lie.
 - **`roemer cce --radius` with another radius than the file's is refused.** The data belong to the radius at which they were recorded. Leave the option out, or use it to choose one of several worldtubes.
 - **A power cut at the end of a run no longer takes the results and the checkpoints together.** The output and the files of `fields` observers are forced to the disk before the checkpoints are deleted.
+- **A run is computed by one process at a time.** A second one with the same name and output folder stops and says so; before, both ended with "completed" and one result was lost. A run that was killed resumes as before.
 
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.

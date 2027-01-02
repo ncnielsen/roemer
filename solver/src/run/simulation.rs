@@ -489,6 +489,7 @@ fn parts<'a>(
         stop_after: halt_at,
         t_end: steps as f64 * dt,
         masses: &[],
+        lock: None,
     };
     let (meta, path) = ck.map_or_else(Default::default, |c| (c.meta.clone(), c.path.display().to_string()));
     let slots = observers.iter_mut().map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, from: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) }).collect();

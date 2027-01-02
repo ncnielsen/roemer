@@ -11,6 +11,7 @@
 //! What a checkpoint holds is taken over in one order: the system, the observers, the controllers, the clock, the output.
 //! The time of a step is computed from its number, never added up.
 
+use super::lock::Lock;
 use super::drive::{launch, CkSpec, DriveSpec, Ending};
 use super::masses::Mass;
 use super::output::RunOutput;
@@ -22,22 +23,25 @@ use crate::run::runfile::RunFile;
 use crate::run::runner::RunOptions;
 use std::path::{Path, PathBuf};
 
-/// The files of the run `name` in its folder.
-#[derive(Clone, Debug)]
+/// The files of the run `name` in its folder, for this process alone while they are held.
+#[derive(Debug)]
 pub struct Files {
     /// `<out>/<name>.h5`.
     pub output: PathBuf,
     /// `<out>/checkpoints/<name>.ckpt`.
     pub checkpoint: PathBuf,
+    /// On `<out>/checkpoints/<name>.lock`.
+    pub lock: Lock,
 }
 
 impl Files {
-    /// The paths; the folders are made.
+    /// The paths; the folders are made. An error when another process computes this run.
     pub fn in_folder(out_dir: &Path, name: &str) -> crate::Result<Self> {
         std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
         let ck_dir = out_dir.join("checkpoints");
         std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
-        Ok(Self { output: out_dir.join(format!("{name}.h5")), checkpoint: ck_dir.join(format!("{name}.ckpt")) })
+        let lock = Lock::take(&ck_dir.join(format!("{name}.lock")), name, out_dir)?;
+        Ok(Self { lock, output: out_dir.join(format!("{name}.h5")), checkpoint: ck_dir.join(format!("{name}.ckpt")) })
     }
 }
 
@@ -113,6 +117,8 @@ pub struct Begin<'a> {
     pub t_end: f64,
     /// The bodies' masses, said when the run starts.
     pub masses: &'a [Mass],
+    /// The lock of its files, held until the run has ended.
+    pub lock: Option<Lock>,
 }
 
 impl<'a> Begin<'a> {
@@ -127,12 +133,16 @@ impl<'a> Begin<'a> {
             stop_after: opts.stop_after_steps,
             t_end: rf.evolution.t_end,
             masses,
+            lock: Some(files.lock),
         }
     }
 
     /// Start the run, go on with it or branch it, and run it to its end. `env` holds the clock and the output of a run that
     /// starts.
     pub fn run<S: System + ?Sized>(self, sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env) -> crate::Result<Ending> {
+        if let Some(w) = self.lock.as_ref().and_then(|l| l.missing.as_deref()) {
+            env.log(&format!("{}: {w}", env.name));
+        }
         let lineage = match self.go_on(sys, slots, ctrls, env)? {
             Some((_, lineage)) => lineage,
             None => match &self.whose {
