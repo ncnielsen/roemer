@@ -13,8 +13,8 @@ observer's columns hold no comma and no slash, and no two are the same: a run wi
 ## What exactly ran
 
 The HDF5 file records it in its attributes: `run_file` is the run file as read, `version` the program's version and `git_commit` the commit it was
-built from (`-modified` if the source had uncommitted changes). A program built
-from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
+built from (`-modified` if a source file that goes into the program had uncommitted changes). A program built
+from a copy without git (a rented machine) does not know its commit, also when the copy lies inside another git repository: build it with `ROEMER_GIT_COMMIT=<commit>`
 set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted

@@ -202,7 +202,9 @@ F_a = μ_L log(γ^p/N) t_a − μ_S N⁻¹ g_ai N^i, off unless μ_L or μ_S is 
 
 ## Excision
 
-The points inside a sphere within the apparent horizon are not evolved. The evolved points next to it take
+The points inside a sphere within the apparent horizon are not evolved. For a hole in Kerr–Schild coordinates `radius` must lie
+above |a|, so that the ring singularity is cut out, and below the horizon's nearest distance from the centre: M + √(M² − a²) for a hole at rest, less for a
+moving one, which is flattened along its motion. Other values are refused, and the message says the two limits. A radius that `from_horizon` sets during the run is not checked. The evolved points next to it take
 their time derivatives from the first point inward of full (centred) stencils along their outward diagonal: the
 "simple excision" of Alcubierre & Brügmann 2001 (PRD 63, 104006, Sec. III), which they found long-term stable for
 Schwarzschild. One-sided fourth-order differences at the surface are available (`scheme = "one_sided"`) but are not

@@ -19,6 +19,7 @@
 //! budget's last row); `observer/<i>/<kind>`: `next, horizon radius`, then a tracer observer's state.
 //! The output's attributes `horizon_centres` and `excision_radius` are written as well, for people.
 
+use super::lost_levels::{LostLevels, LARGER_BOXES};
 use super::star_tracking::Lost;
 use super::tree;
 use super::vacuum_tree::{chi_floor, largest_lapse};
@@ -699,6 +700,8 @@ pub struct FollowStars {
     pub follow: Option<crate::run::runfile::Follow>,
     pub horizons: Vec<bool>,
     pub horizon_followed: bool,
+    /// What was said of stars that lost their fine levels.
+    pub lost: LostLevels,
 }
 
 impl Controller<FluidTreeSystem> for FollowStars {
@@ -732,6 +735,12 @@ impl Controller<FluidTreeSystem> for FollowStars {
         let after = sys.levels();
         if after != before {
             env.log(&format!("{}: t = {t_now:.3}: boxes merged, now {after:?} per level", env.name));
+        }
+        // (once there is a horizon the boxes belong to it, and what is left of the stars may stay behind)
+        if self.chains_from.is_some() && horizon.is_none() {
+            for w in self.lost.look(&sys.ft.tree, &env.shared.tracked, "star", LARGER_BOXES) {
+                env.log(&format!("{}: t = {t_now:.3}: {w}", env.name));
+            }
         }
         Ok(())
     }
@@ -832,7 +841,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         Box::new(BudgetRows),
     ];
     if let Some(from) = follow_from {
-        ctrls.push(Box::new(FollowStars { from, chains_from: rf.grid.chains_from, follow: rf.grid.follow, horizons, horizon_followed: false }));
+        ctrls.push(Box::new(FollowStars { from, chains_from: rf.grid.chains_from, follow: rf.grid.follow, horizons, horizon_followed: false, lost: LostLevels::default() }));
     }
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);

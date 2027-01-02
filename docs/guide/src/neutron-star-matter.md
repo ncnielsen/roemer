@@ -128,6 +128,9 @@ Where the table holds no Y_e in β-equilibrium at a density of the cold slice, t
   level, on the processor and the GPU, computationally equivalent. FUKA binaries start from a table too ([FUKA](fuka.md)). Not yet: LORENE data or the XCTS star with a
   table, Y_e and T in the `fields` output.
 
+A damaged table is refused when it is read: a value that is not a number or is infinite, data sets with their axes in another order than (Y_e, T, ρ), or a speed of sound that is imaginary or above
+that of light at more than half of the points. Published tables have such points in places (LS220 at 4.2 % of them, SFHo at 1.0 %), so fewer are accepted without a message.
+
 Tables are large (LS220: 242 MB) and are not part of the repository; download one from stellarcollapse.org. For
 example LS220 (`https://stellarcollapse.org/EOS/LS220_234r_136t_50y_analmu_20091212_SVNr26.h5.bz2`, 169 MB
 compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed552c8141d1ddba34c19), the tables'

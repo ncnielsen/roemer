@@ -236,6 +236,22 @@ pub(crate) fn excision<'a>(file: &File<'a>) -> Result<Option<Keys<'a>>, String> 
     Ok(all.pop())
 }
 
+/// The excised sphere of a hole in Kerr–Schild coordinates lies inside its horizon, and the ring singularity, of radius |spin| at any speed, inside
+/// the sphere. (A radius that an observer's horizon sets while the run goes is not looked at.)
+pub(crate) fn sphere_inside(radius: f64, hole: &KerrSchild) -> Result<(), String> {
+    let (ring, horizon) = (hole.spin.abs(), hole.nearest_horizon());
+    if ring < radius && radius < horizon {
+        return Ok(());
+    }
+    let said = format!("[[excision]] radius = {radius}");
+    let near = if hole.velocity == [0.0; 3] { "the horizon" } else { "the nearest point of the moving hole's horizon" };
+    if ring >= horizon {
+        return Err(format!("{said}: no sphere fits between the ring singularity ({ring}) and {near} ({horizon:.4}): use a smaller kerr_a or velocity"));
+    }
+    let inner = if ring == 0.0 { "the singularity (0)".to_string() } else { format!("the ring singularity ({ring})") };
+    Err(format!("{said}: it must lie between {inner} and {near} ({horizon:.4}): use a value above {ring} and below {horizon:.4}"))
+}
+
 /// The least γ₀ M of a black hole with the constraint-preserving edge: the weakest damping that was tested.
 const LEAST_DAMPING: f64 = 0.5;
 
@@ -321,6 +337,9 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         if e.radius >= nearest {
             return Err(format!("[[excision]] radius = {}: the horizon of kind = \"harmonic_schwarzschild\" comes as near as {nearest} to the centre (in harmonic coordinates its radius is the mass); cut inside it, at 0.75 of that or so", e.radius));
         }
+    }
+    if let (Some(e), GhData::KerrSchild(k)) = (&excision, &data) {
+        sphere_inside(e.radius, k)?;
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     let observe = observers(&file);

@@ -9,6 +9,7 @@
 //! Checkpoint sections: the tree's ([`super::tree`]); `controller/tracking` (x y z per puncture);
 //! `observer/<i>/<kind>`: `next`, then [`crate::run::observers::holes::Kept`].
 
+use super::lost_levels::{LostLevels, LARGER_BOXES};
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::mesh::refinement::predicted;
@@ -234,6 +235,15 @@ pub struct FollowPunctures {
     pub chains_from: Option<usize>,
     pub follow: Option<crate::run::runfile::Follow>,
     pub follow_from: usize,
+    /// With chains that are not built anew by `[grid.adaptive]`: what was said of the bodies that lost their fine levels.
+    lost: Option<LostLevels>,
+}
+
+impl FollowPunctures {
+    /// `rebuilt`: a [`Regrid`] makes the boxes anew.
+    pub fn new(chains_from: Option<usize>, follow: Option<crate::run::runfile::Follow>, follow_from: usize, rebuilt: bool) -> Self {
+        Self { chains_from, follow, follow_from, lost: (chains_from.is_some() && !rebuilt).then(LostLevels::default) }
+    }
 }
 
 impl Controller<VacuumTree> for FollowPunctures {
@@ -270,6 +280,12 @@ impl Controller<VacuumTree> for FollowPunctures {
             let after = sys.levels();
             if after != before {
                 env.log(&format!("{}: t = {t_now:.3}: boxes merged, now {after:?} per level", env.name));
+            }
+        }
+        if let Some(lost) = &mut self.lost {
+            let (what, cure) = if sys.track_shift { ("black hole", "With [grid.adaptive], criterion = \"none\", the boxes are built anew around each hole") } else { ("star", LARGER_BOXES) };
+            for w in lost.look(&sys.r, &env.shared.tracked, what, cure) {
+                env.log(&format!("{}: t = {t_now:.3}: {w}", env.name));
             }
         }
         env.times.add("tracking and moving boxes", t0);
@@ -353,7 +369,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
         (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data, lost: Default::default() }),
         _ => Box::new(TrackPunctures),
     };
-    let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![track, Box::new(FollowPunctures { chains_from: rf.grid.chains_from, follow: rf.grid.follow, follow_from: rf.grid.follow_from })];
+    let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![track, Box::new(FollowPunctures::new(rf.grid.chains_from, rf.grid.follow, rf.grid.follow_from, rf.grid.adaptive.is_some()))];
     if let Some(a) = &rf.grid.adaptive {
         ctrls.push(Box::new(Regrid { spec: a.clone(), tagger: opts.tagger.clone() }));
     }

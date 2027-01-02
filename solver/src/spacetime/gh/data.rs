@@ -143,6 +143,26 @@ impl KerrSchild {
         std::array::from_fn(|i| self.position[i] + self.velocity[i] * t)
     }
 
+    /// The distance from the centre to the nearest point of the horizon, at one time of these coordinates. At rest the horizon is the spheroid
+    /// (x² + y²)/(r₊² + a²) + z²/r₊² = 1 with r₊ = M + √(M² − a²); motion flattens it along the velocity by 1/γ.
+    pub fn nearest_horizon(&self) -> f64 {
+        let r = self.mass + (self.mass * self.mass - self.spin * self.spin).sqrt();
+        let v2 = self.velocity.iter().map(|v| v * v).sum::<f64>();
+        if v2 == 0.0 {
+            return r;
+        }
+        // x ↦ x + (γ − 1)(n·x)n takes the surface to the spheroid, which gives a quadratic form whose largest eigenvalue is 1/distance². It belongs to the
+        // plane of the axis and the velocity: across it the form has the spheroid's smallest value
+        let (across, along) = (1.0 / (r * r + self.spin * self.spin), 1.0 / (r * r));
+        let g = 1.0 / (1.0 - v2).sqrt() - 1.0;
+        let (nz2, np2) = (self.velocity[2] * self.velocity[2] / v2, 1.0 - self.velocity[2] * self.velocity[2] / v2);
+        let (b, c) = ([1.0 + g * np2, 1.0 + g * nz2], g * (np2 * nz2).max(0.0).sqrt());
+        let m = [across * b[0] * b[0] + along * c * c, across * c * c + along * b[1] * b[1]];
+        let mixed = c * (across * b[0] + along * b[1]);
+        let most = 0.5 * (m[0] + m[1]) + (0.25 * (m[0] - m[1]).powi(2) + mixed * mixed).sqrt();
+        1.0 / most.sqrt()
+    }
+
     /// H and l_a in the rest frame at the rest-frame position x.
     fn rest(&self, x: [f64; 3]) -> (f64, [f64; 4]) {
         let (m, a) = (self.mass, self.spin);

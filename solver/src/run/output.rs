@@ -25,6 +25,39 @@ pub const OUTPUT_FORMAT: i64 = 1;
 /// The name of the attribute that holds [`OUTPUT_FORMAT`].
 pub(crate) const FORMAT_KEY: &str = "output_format";
 
+/// Write `bytes` to `path` by way of the file `tmp` beside it. When this returns, the file and its name are on the disk and not only in the system's memory:
+/// what is deleted afterwards (a run's checkpoints) is no longer needed, also after a power cut.
+pub(crate) fn write_durably(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let at = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let mut f = std::fs::File::create(tmp).map_err(|e| at(tmp, e))?;
+    f.write_all(bytes).and_then(|()| f.sync_all()).map_err(|e| at(tmp, e))?;
+    drop(f);
+    std::fs::rename(tmp, path).map_err(|e| at(path, e))?;
+    // (the folder holds the name; not every platform can do this, and nothing already written is lost by it)
+    let folder = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    if let Ok(d) = std::fs::File::open(folder) {
+        let _ = d.sync_all();
+    }
+    #[cfg(test)]
+    order::note("on the disk", path);
+    Ok(())
+}
+
+/// What this thread's run did with its files, in order, for tests.
+#[cfg(test)]
+pub(crate) mod order {
+    use std::cell::RefCell;
+    use std::path::Path;
+    thread_local!(static DONE: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) });
+    pub fn note(what: &str, path: &Path) {
+        DONE.with_borrow_mut(|d| d.push(format!("{} {what}", path.file_name().unwrap().display())));
+    }
+    pub fn take() -> Vec<String> {
+        DONE.take()
+    }
+}
+
 /// One time series: column names and rows.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -130,13 +163,12 @@ impl RunOutput {
         b.finish().map_err(|e| format!("HDF5: {e}"))
     }
 
-    /// Write atomically to `path` (a `.tmp` next to it, then rename).
+    /// Write atomically to `path` (a `.tmp` next to it, then rename), and wait until it is on the disk.
     /// An error is a [`crate::Error::Output`].
     pub fn write(&self, path: &Path) -> crate::Result<()> {
         let bytes = self.to_bytes()?;
         let tmp = path.with_extension("h5.tmp");
-        std::fs::write(&tmp, bytes).map_err(|e| crate::Error::output(format!("{}: {e}", tmp.display())))?;
-        std::fs::rename(&tmp, path).map_err(|e| crate::Error::output(format!("{}: {e}", path.display())))
+        write_durably(path, &tmp, &bytes).map_err(crate::Error::output)
     }
 
     /// Read a file written by [`RunOutput::write`] (attributes and series).

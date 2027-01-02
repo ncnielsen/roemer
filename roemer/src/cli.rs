@@ -96,6 +96,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 const NO_FILE: &str = "give a run file";
+const ANOTHER_OUT: &str = "give another name with --out";
 
 const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--full] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--filter replace|remove] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--divide-by-lapse false] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--impose-algebraic-constraints false] [--ricci-gamma evolved|from_metric] [--dissipation-weight one|sqrt_chi] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
@@ -172,6 +173,7 @@ pub fn run_file(rf: &roemer_core::run::runfile::RunFile, text: &str, name: &str,
 /// has no checkpoint of its own, else it resumes from that), with the pieces of a program's extensions (`registry`: the
 /// registry the file was parsed with, [`roemer_core::run::runfile::parse_with`]; `None`: the built-in pieces).
 pub fn run_file_with(rf: &roemer_core::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> roemer_core::Result<()> {
+    outputs::of_a_run(out, name, rf.inputs.iter().map(|i| Path::new(&i.path))).map_err(Error::output)?;
     if rf.device.is_gpu() {
         card_here()?;
     }
@@ -368,6 +370,11 @@ impl Own {
         }
     }
 
+    /// The files that the run reads, besides its run file.
+    fn inputs(&self) -> &[roemer_core::run::runfile::Input] {
+        self.main().map_or(&[], |rf| &rf.inputs)
+    }
+
     fn full_text(&self) -> &str {
         match self {
             Self::Main(rf) => &rf.full_text,
@@ -378,12 +385,12 @@ impl Own {
 
     /// What the output of the run `name` in `out` means for this run.
     fn before(&self, out: &Path, name: &str) -> roemer_core::Result<Before> {
-        let (identity, inputs) = match self {
-            Self::Main(rf) => (&rf.identity, &rf.inputs[..]),
-            Self::Gh(rf) => (&rf.identity, &[][..]),
-            Self::Sgb(rf) => (&rf.identity, &[][..]),
+        let identity = match self {
+            Self::Main(rf) => &rf.identity,
+            Self::Gh(rf) => &rf.identity,
+            Self::Sgb(rf) => &rf.identity,
         };
-        finished::before(out, name, identity, inputs, env!("CARGO_PKG_VERSION"))
+        finished::before(out, name, identity, self.inputs(), env!("CARGO_PKG_VERSION"))
     }
 
     fn run(&self, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: &std::sync::Arc<Registry>) -> roemer_core::Result<()> {
@@ -504,7 +511,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return ended(cmd, waves(&args[1..]));
     }
     if cmd == "cce" {
-        return ended(cmd, roemer_core::cce::cli::run(&args[1..]));
+        return ended(cmd, cce(&args[1..]));
     }
     if !["run", "check", "convert"].contains(&cmd.as_str()) {
         eprintln!("roemer: unknown {} '{cmd}'\n{}", if cmd.starts_with('-') { "option" } else { "command" }, in_lines(USAGE));
@@ -565,7 +572,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return misuse(cmd, e);
     }
     if let Some(to) = &measure {
-        if let Err(e) = write_numbers(to, gpus.clone().unwrap_or(Cards { which: roemer_core::run::cards::Which::All, ..Cards::default() })) {
+        let free = outputs::not_an_input(to, files.iter().map(PathBuf::as_path), "give --measure another file");
+        if let Err(e) = free.and_then(|_| write_numbers(to, gpus.clone().unwrap_or(Cards { which: roemer_core::run::cards::Which::All, ..Cards::default() }))) {
             eprintln!("--measure: {e}");
             return ExitCode::FAILURE;
         }
@@ -716,8 +724,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                         eprintln!("{}", bad.last().unwrap());
                     }
                     Some(Ok(new)) => {
-                        if let Err(e) = std::fs::write(&target, new) {
-                            bad.push(format!("{}: {e}", target.display()));
+                        let free = outputs::not_an_input(&target, files.iter().map(PathBuf::as_path), "rename the file that is read first");
+                        if let Err(e) = free.and_then(|_| std::fs::write(&target, new).map_err(|e| format!("{}: {e}", target.display()))) {
+                            bad.push(e);
                             eprintln!("{}", bad.last().unwrap());
                         } else {
                             println!("{} -> {}", f.display(), target.display());
@@ -728,6 +737,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "run" => {
+            for (f, _, rf) in &own {
+                let read = [f.as_path()].into_iter().chain(from.as_deref()).chain(rf.inputs().iter().map(|i| Path::new(&i.path)));
+                if let Err(e) = outputs::of_a_run(&out, &name_of(f), read) {
+                    eprintln!("{}: {e}", f.display());
+                    bad.push(e);
+                }
+            }
             if !bad.is_empty() {
                 eprintln!("nothing run: fix the files above first");
                 return ExitCode::FAILURE;
@@ -817,6 +833,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
     let rf = roemer_core::run::runfile::parse_in(&text, file.parent().unwrap_or(Path::new("")), Registry::builtin()).map_err(|e| format!("{}: {e}", file.display()))?;
     if let (true, Some(hole)) = (fuka, roemer_core::initial_data::fuka_hole::HoleSpec::of(&rf)) {
         let out = out.unwrap_or_else(|| Path::new(&hole.file).with_extension("points"));
+        outputs::not_an_input(&out, [&file, Path::new(&hole.file)], ANOTHER_OUT)?;
         let pts = hole.points(&rf).map_err(|e| format!("{}: {e}", file.display()))?;
         roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
         println!("{}: {} points written to {} (with those on the spheres about the horizon, for the filling inside)", name_of(&file), pts.len(), out.display());
@@ -830,6 +847,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
         return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()).into());
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
+    outputs::not_an_input(&out, [&file, Path::new(&spec.file)], ANOTHER_OUT)?;
     let pts = roemer_core::run::import_points::points_of(&rf)?;
     if fuka {
         roemer_core::initial_data::lorene::write_points_in(&out, &pts, roemer_core::initial_data::fuka::km_per_unit())?;
@@ -964,6 +982,24 @@ fn testbed(args: &[String]) -> ExitCode {
     status
 }
 
+/// `roemer cce`, the core's command, once its output is known not to be the file that it reads.
+fn cce(args: &[String]) -> Result<(), Failed> {
+    let mut out = None;
+    let words = if args.first().is_some_and(|a| a == "memory") { &args[1..] } else { args };
+    // (each of its options has a value; what is wrong with them the command itself says)
+    let file = arguments(words, "file", |a, val| {
+        let v = val()?;
+        if a == "--out" {
+            out = Some(PathBuf::from(v));
+        }
+        Ok(true)
+    });
+    if let (Ok(Some(file)), Some(out)) = (file, out) {
+        outputs::not_an_input(&out, [Path::new(&file)], ANOTHER_OUT)?;
+    }
+    roemer_core::cce::cli::run(args)
+}
+
 /// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `roemer_core::analysis::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), Failed> {
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
@@ -988,6 +1024,9 @@ fn waves(args: &[String]) -> Result<(), Failed> {
     })?;
     let file = file.ok_or(Failed::Arguments("give a run's output".into()))?;
     let mass: f64 = mass.ok_or(Failed::Arguments("--mass M (the total mass, for the areal radius and the retarded time) is required".into()))?;
+    if let Some(to) = &out {
+        outputs::not_an_input(Path::new(to), [Path::new(&file)], ANOTHER_OUT)?;
+    }
     let o = roemer_core::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
     let vectors = roemer_core::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| format!("{file}: {e}"))?;

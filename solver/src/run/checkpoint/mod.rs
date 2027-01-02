@@ -509,6 +509,8 @@ pub fn load(path: &Path, known: &dyn Fn(&str) -> bool, log: &mut dyn FnMut(&str)
 
 /// Remove a checkpoint, its `.prev` and a leftover `.tmp` (after the run's results are written).
 pub fn remove(path: &Path) {
+    #[cfg(test)]
+    crate::run::output::order::note("removed", path);
     for p in [path.to_path_buf(), prev_path(path), tmp_path(path)] {
         let _ = std::fs::remove_file(p);
     }

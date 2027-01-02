@@ -499,6 +499,7 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         attrs,
         output: Some(files.output),
         checkpoint: Some(files.checkpoint),
+        lock: Some(files.lock),
         checkpoint_minutes: opts.checkpoint_minutes.unwrap_or(rf.checkpoint.minutes),
         stop_after: opts.stop_after_steps,
         t_end: rf.t_end,

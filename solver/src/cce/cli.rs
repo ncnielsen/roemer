@@ -263,13 +263,29 @@ pub fn pick_series(o: &RunOutput, requested: Option<&str>, radius: Option<f64>) 
         1 => Ok(found[0].clone()),
         _ => {
             if let Some(r) = radius {
-                let at: Vec<&String> = found.iter().filter(|n| radius_of(n).is_some_and(|x| (x - r).abs() <= 1e-9 * r.abs().max(1.0))).collect();
+                let at: Vec<&String> = found.iter().filter(|n| radius_of(n).is_some_and(|x| same_radius(x, r))).collect();
                 if at.len() == 1 {
                     return Ok(at[0].clone());
                 }
             }
             Err(format!("{} worldtube series in the file: {}; choose one with --series NAME (or --radius R)", found.len(), listing()))
         }
+    }
+}
+
+/// Whether the radius `given` is the `recorded` one.
+fn same_radius(recorded: f64, given: f64) -> bool {
+    (recorded - given).abs() <= 1e-9 * given.abs().max(1.0)
+}
+
+/// The radius of the worldtube `series`: the one its observer recorded. `--radius` is for a file without it; one that says otherwise is refused.
+pub fn worldtube_radius(o: &RunOutput, series: &str, given: Option<f64>) -> Result<f64, String> {
+    let recorded = o.attr(&format!("{series}.radius")).and_then(|v| v.parse::<f64>().ok());
+    match (recorded, given) {
+        (Some(r), Some(g)) if !same_radius(r, g) => Err(format!("--radius {g}: the series {series} was recorded at r = {r}, and its data belong to that radius only; leave --radius out")),
+        (_, Some(g)) => Ok(g),
+        (Some(r), None) => Ok(r),
+        (None, None) => Err("the worldtube radius is not in the file: give --radius".into()),
     }
 }
 
@@ -334,10 +350,7 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
     let o = RunOutput::read(Path::new(&file))?;
     let series = pick_series(&o, series.as_deref(), radius).map_err(|e| format!("{file}: {e}"))?;
     let s = o.series(&series).expect("picked from the file");
-    let radius = match radius {
-        Some(r) => r,
-        None => o.attr(&format!("{series}.radius")).and_then(|v| v.parse().ok()).ok_or("the worldtube radius is not in the file: give --radius")?,
-    };
+    let radius = worldtube_radius(&o, &series, radius).map_err(|e| format!("{file}: {e}"))?;
     let mut wt = ModalWorldtube::from_series(s, radius)?;
     let gap = wt.gap();
     if let Some(g) = &gap {

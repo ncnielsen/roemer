@@ -12,6 +12,7 @@
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and
 //! `[neutrinos]` parse from Python as from the program.
 use roemer_core::Error;
+use roemer_core::run::finished::{self, Before};
 use roemer_core::run::output::RunOutput;
 use roemer_core::run::registry::Registry;
 use roemer_core::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_in, FORMAT};
@@ -321,13 +322,33 @@ pub fn run_file_of(text: &str, name: &str, folder: &Path) -> Result<(RunFile, Ar
     Ok((rf, reg))
 }
 
+/// Why the run `name` of a run file given as text may not write into `out`: the completed result there is another run's, or does not say
+/// whose it is. (A loop over texts without names would keep its last result only.)
+fn of_another_run(rf: &RunFile, name: &str, out: &Path) -> Result<(), Failure> {
+    if !finished::completed(out, name) {
+        return Ok(());
+    }
+    let whose = match finished::before(out, name, &rf.identity, &rf.inputs, env!("CARGO_PKG_VERSION")).map_err(with_kind)? {
+        Before::Replaces(_) => "holds the completed result of another run, with other settings or input files",
+        Before::Unknown(_) => "holds a completed result that does not say its settings, so that it may be another run's",
+        _ => return Ok(()),
+    };
+    let path = out.join(format!("{name}.h5"));
+    Err(("output", format!("nothing run: {} {whose}; give each run a name of its own with name=..., or another folder with out=..., or remove that file", path.display())))
+}
+
 /// Run a run file's `text` as `name` (its paths count from `folder`), writing `out/<name>.h5`; `progress(line)` is called with every
-/// progress line (with the GIL held; the run itself releases it). Returns the output's path.
+/// progress line (with the GIL held; the run itself releases it). `given_as_text`: refuse to replace another run's completed result
+/// ([`of_another_run`]). Returns the output's path.
 #[pyfunction]
-#[pyo3(signature = (text, name, folder, out, device, progress))]
-fn run(py: Python<'_>, text: String, name: String, folder: PathBuf, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
+#[pyo3(signature = (text, name, folder, out, device, progress, given_as_text))]
+#[allow(clippy::too_many_arguments)]
+fn run(py: Python<'_>, text: String, name: String, folder: PathBuf, out: PathBuf, device: Option<String>, progress: Py<PyAny>, given_as_text: bool) -> PyResult<PathBuf> {
     let (mut rf, reg) = run_file_of(&text, &name, &folder).map_err(core_err)?;
     let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
+    if given_as_text {
+        of_another_run(&rf, &name, &out).map_err(core_err)?;
+    }
     let mut first: Vec<String> = notes(&text, &folder, &reg).into_iter().map(|n| format!("{name}: note: {n}")).collect();
     first.extend(device_note(&name, rf.device.kind.name(), &used));
     // the checkpoint identity holds no device ([`roemer_core::run::runfile::RunFile::identity`]), so a run resumes on whichever it gets

@@ -114,7 +114,7 @@ class RunError(RoemerError, RuntimeError):
 
 
 class OutputError(RoemerError, ValueError):
-    """A run's output (HDF5) that cannot be read, or a series it does not have."""
+    """A run's output (HDF5) that cannot be read, a series it does not have, or a result that a run may not replace."""
 
 
 class WaveformError(RoemerError, ValueError):
@@ -348,17 +348,20 @@ def run(
     name:
         The run's name (default: the file name without extension; ``"run"`` for ``text=``).
     text:
-        The run file's text instead of a path; paths in it count from the working folder.
+        The run file's text instead of a path; paths in it count from the working folder. In a loop over texts give
+        each run a ``name`` of its own: when ``out/<name>.h5`` is the completed result of a run with other settings,
+        nothing runs and :class:`OutputError` is raised.
 
     The run releases the GIL, so other Python threads keep running. Raises :class:`RunFileError` for a bad run
-    file, :class:`DeviceError`, and when the run fails :class:`InitialDataError`, :class:`CheckpointError` or
+    file, :class:`DeviceError`, :class:`OutputError` when the output would replace another run's result (``text=``) or a
+    file that the run reads, and when the run fails :class:`InitialDataError`, :class:`CheckpointError` or
     :class:`RunError` (all three are also :class:`RuntimeError`).
     """
     t, n, folder = _read_run_file(path, text, name, "run")
     if progress is None:
         progress = logger.info
     with _errors():
-        return Path(_core.run(t, n, folder, str(out), device, progress))
+        return Path(_core.run(t, n, folder, str(out), device, progress, text is not None))
 
 
 @dataclass(frozen=True)

@@ -47,6 +47,10 @@ cosmological runs (fourth-order Runge–Kutta), 2.512 for stars (third order). A
 itself, the run stops and gives this as its reason, in the message and in the output's `result`. (On a GPU the lapse is looked at when an observer
 or a checkpoint is due, so there the warning and the stop can come later.) A smaller `kappa1` or `courant` cures it.
 
+**The mass of a field.** The field of boson and Proca stars has mass 1 in the units of their run files and oscillates at least that fast. The coarsest time step must be below 2.83, or the field grows
+there; long before that every step takes a part of it: 0.6 % with a time step of 1, 4 % with 1.4. `roemer check` and the run warn from 2.26 on. They also compare the damping of the Proca field's
+Gauss constraint (`gauss`) with the step: `gauss` × time step is stable up to 2.785, and the warning comes from 0.8 of that on.
+
 ### The damping divided by the lapse
 
 Key: `[evolution.damping] divide_by_lapse`, `false` by default.
