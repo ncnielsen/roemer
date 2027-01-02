@@ -234,3 +234,21 @@ The slowest mode of the nine cases does not oscillate, and its rate hardly depen
 | J2 stopped and continued | new edge, step 0.10, 45 points at 0.2M, to 2M: a run that was killed after a saved state and started again has the same columns, except the time used, as one that was not, and the same state at the end, bit by bit |
 | J3 the new edge runs | the run of J2 reaches 2M, is finite, and is not refused |
 | J4 the option's refusals hold here | with the new edge, a step of 0.25 is refused, and so is the old box (41 points, edge at 32M, shift 0.0625). No result is written |
+
+**Found, 2 January 2027, until 03:46:** all four met, one thread each, on the laptop.
+
+| Check | Found | |
+|---|---|---|
+| J1 | the four columns are the same characters in all three rows. The old example, whose hole and measures moved to `solver/examples/spinning_hole/hole.rs`, writes the same file as before | met |
+| J2 | killed twice, each time 20 s after a saved state, at t = 0.29M and 0.57M, between two rows: the same columns and the same SHA-256 of every number of the state at 2M | met |
+| J3 | reaches 2M. Constraint error 1.015·10⁻⁴, 8.80·10⁻⁵ and 9.45·10⁻⁵ at 0, 1M and 2M; irreducible mass 0.98182 | met |
+| J4 | step 0.25: "courant of at most 0.108"; 41 points: "the shift at the outer edge is 0.063 … above the limit 0.06" | met |
+
+- **The shift at the edge** was 0.056821, 0.056824 and 0.056827 in the three rows. Two M say nothing about 1000M, but the limit of 0.06 is not far, and a run that passes it ends there and misses 5a.
+- **Time.** A step of the 45-point grid took 67 s of one core (938 s for 14 steps with three rows). From the points and the steps, with cores as fast as these and no loss from sharing the work, neither of which was measured:
+
+| Points | Steps to 1000M | One core, 1M | Core hours to 1000M | On 12 threads |
+|---|---|---|---|---|
+| 45 | 6300 | 7 min | 117 | 10 h; 20 h on the six threads it gets beside the control |
+| 67 | 9400 | 35 min | 578 | 48 h |
+| 89 | 12500 | 108 min | 1800 | 150 h |
