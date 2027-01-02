@@ -165,7 +165,7 @@ Decided by the Author after the miss of part A, which stays. **The limit was fou
 - The run files `new_*.toml` of check H are gone: their edge at 32M and their Courant factor are refused now. A hole is planned anew, apart from this.
 - Besides: the rates of a random disturbance against the matrix times it, number by number; and one test for each refusal.
 
-## Part D: the check of the spinning hole again (written 2 January 2027, 02:50, before any of these runs)
+## Part D: the check of the spinning hole again (written 2 January 2027, 02:47, before any of these runs)
 Check 5 of [new-checks-0.16c](../new-checks-0.16c/PLAN.md) failed on 5b: with the held edge the constraint error grew by 148, 361 and 256 %. It is run again with `"constraint_preserving"`.
 
 **Criteria: check 5's, unchanged, and its judge unchanged.** 5a: all three runs reach 1000M. 5b: in each, the mean of the constraint error over 900M to 1000M is at most 1 % above the mean over 100M to 200M. 5c: its order from the middle to the finest spacing at 900M to 1000M is at least 3.5. All must be met. The numbers of the failure were known when this was written; the limits come from the paper.

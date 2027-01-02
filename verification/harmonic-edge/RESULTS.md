@@ -223,3 +223,14 @@ The slowest mode of the nine cases does not oscillate, and its rate hardly depen
 - Every refusal has its case in `the_constraint_preserving_edge_of_a_run_file` (`solver/src/spacetime/gh/tests.rs`).
 - **C1 and C3 ran on the 32-thread machine** on 2 January, until 01:08 and 02:46. **C3 in numbers:** what the near edge does is 0.201, 0.057 and 0.062 of the wave's amplitude on 1/3, 1/6 and 1/12. The order is that of the differences point by point, not of these three sizes. The limit, about 6 %, is the reflection of a wave so near the edge that much of it arrives slantwise; it does not go away with the spacing.
 - All four are met. The full tests of the branch come next, and then a plan for the spinning hole with its criteria first.
+
+## J. The program of part D: its checks, criteria written 2 January 2027, 02:49, before it was compiled
+
+`solver/examples/harmonic_edge_spin.rs`, called by `run_hole.sh`. All checks on the processor.
+
+| Check | Criterion |
+|---|---|
+| J1 the old numbers | held edge, step 0.25, 41 points at 0.2M, to 2M with a row every 1M: the four old columns are those of `new_checks_spin spin 41 0.2 2 1 processor` of a551e78a, character by character. So are those of the same example after this change |
+| J2 stopped and continued | new edge, step 0.10, 45 points at 0.2M, to 2M: a run that was killed after a saved state and started again has the same columns, except the time used, as one that was not, and the same state at the end, bit by bit |
+| J3 the new edge runs | the run of J2 reaches 2M, is finite, and is not refused |
+| J4 the option's refusals hold here | with the new edge, a step of 0.25 is refused, and so is the old box (41 points, edge at 32M, shift 0.0625). No result is written |
