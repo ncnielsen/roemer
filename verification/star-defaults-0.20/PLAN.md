@@ -276,3 +276,15 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - **Test 1 is missed by its coarse half.** The line on H stands as it was written. Told beside it, and no excuse: with the defaults the stars merge at about t = 1160, with `kept` at about 1660, so the mean to 1600 is taken over different parts of the two mergers.
 - It is the first time the defaults are seen in this merger: they merge 2.1 ms too early.
 - S64 (stage 3) waits for the Author's word, as section 8 says.
+
+## 20. The collapse read on both grids, 2 January 2027, 15:02: passed
+[judge_stage2.txt](results/judge_stage2.txt). Test 2 with `kept`: all 11 lines met.
+
+| | Defaults, 0.25 | `kept`, 0.25 | Defaults, 0.125 | `kept`, 0.125 | Limit |
+|---|---|---|---|---|---|
+| Change of the rest mass until the horizon | 9.2·10⁻⁶ | 1.1·10⁻¹⁰ | 4.7·10⁻⁶ | 1.3·10⁻¹⁰ | 5·10⁻⁴ |
+| Horizon mass against the star's, farthest | 0.62 % | 0.66 % | 0.27 % | 0.44 % | 1.7 %, and 0.5 points above the defaults |
+
+- Told beside it: the horizon's mass is a little farther off with `kept` than with the defaults, on both grids, inside the margin that was set before the runs.
+- At 0.125 the run took 4509 s with `kept` and 2558 s with the defaults on one RTX 5080, 1.8 times as long.
+- **The four tests so far:** shocks passed, collapse passed, the magnetised star missed in one line of 16, the merger missed in one line of six on its coarse grid. By section 7's rule D180 as a whole is missed.

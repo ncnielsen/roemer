@@ -1,0 +1,208 @@
+==== The form "bare" ====
+
+Test 3, shocks: PASSED
+  met     blast wave 1, 400 cells, velocity_error                         0.0001188 (at most 0.001)
+  met     blast wave 1, 400 cells, pressure_error                         0.000432 (at most 0.001)
+  met     blast wave 1, 400 cells, shell_error                            0.007258 (at most 0.05)
+  met     blast wave 1, 400 cells, contact_zones                          4 (at most 14)
+  met     two_shocks, 400 cells, L1 of the density, no worse              0.03513 (at most 0.0358)  defaults 0.03254
+  met     two_shocks: the error falls from 200 to 400 to 800 cells          0.05817 0.03513 0.02644
+  met     two_rarefactions, 400 cells, L1 of the density, no worse        0.01644 (at most 0.02771)  defaults 0.02519
+  met     two_rarefactions: the error falls from 200 to 400 to 800 cells    0.03312 0.01644 0.008765
+  met     blast_1, 400 cells, L1 of the density, no worse                 0.0214 (at most 0.03567)  defaults 0.03242
+  met     blast_1: the error falls from 200 to 400 to 800 cells             0.04771 0.0214 0.01327
+  met     blast_2, 400 cells, L1 of the density, no worse                 0.0947 (at most 0.1338)  defaults 0.1216
+  met     blast_2: the error falls from 200 to 400 to 800 cells             0.1544 0.0947 0.05553
+  met     balsara_1, 800 cells, p_total_error                             0.001526 (at most 0.03)
+  met     balsara_1, 800 cells, velocity_error                            0.002262 (at most 0.05)
+  met     balsara_1, 800 cells, by_error                                  0.001874 (at most 0.05)
+  met     balsara_1, 800 cells, density_error                             0.003948 (at most 0.05)
+  met     balsara_1, 800 cells, divergence                                1.074e-16 (at most 1e-12)
+  met     balsara_2, 800 cells, p_total_error                             0.000195 (at most 0.03)
+  met     balsara_2, 800 cells, velocity_error                            0.0001839 (at most 0.05)
+  met     balsara_2, 800 cells, by_error                                  0.0001934 (at most 0.05)
+  met     balsara_2, 800 cells, density_error                             0.001134 (at most 0.05)
+  met     balsara_2, 800 cells, divergence                                0 (at most 1e-12)
+  met     balsara_3, 800 cells, p_total_error, no worse                   0.0003114 (at most 0.05)  defaults 0.0009499
+  met     balsara_3, 800 cells, velocity_error, no worse                  9.303e-05 (at most 0.05)  defaults 0.0001513
+  met     balsara_3, 800 cells, the shell's density missed by, no worse   0.06943 (at most 0.1972)  defaults 0.1792
+  met     balsara_3, 800 cells, divergence                                8.882e-17 (at most 1e-12)
+
+Test 2, the collapse to a black hole: NOT RUN
+  met     collapse_h025_bare reaches its end                              
+  met     h025: change of the rest mass until the horizon                 1.139e-10 (at most 0.0005)
+  met     h025: change of the rest mass, no worse                         1.139e-10 (at most 5.924e-05)  defaults 9.24e-06
+  not run collapse_h0125_bare reaches its end                             
+  not run h0125: change of the rest mass until the horizon                - (at most 0.0005)
+  not run h0125: change of the rest mass, no worse                        - (at most 5.475e-05)  defaults 4.747e-06
+  not run h0125: horizon mass against the star's, farthest                - (at most 0.017)
+  not run h0125: horizon mass, no worse                                   - (at most 0.007711)  defaults 0.002711
+
+Test 4, a magnetised star at rest: NOT RUN
+  met     magnetised_h0375_bare reaches its end                           
+  met     h0375: divergence of the field, times h / B                     8.098e-16 (at most 1e-12)
+  met     h0375: share of the field's energy outside the star             9.847e-10 (at most 0.0001)
+  met     h0375: change of the rest mass                                  1.026e-06 (at most 0.0005)
+  met     h0375: change of the rest mass, no worse                        1.026e-06 (at most 0.0005718)  defaults 0.0005218
+  met     h0375: size of the change of the magnetic energy, no worse      0.04945 (at most 0.4607)  defaults 0.4387
+  met     h0375: largest change of the central density, no worse          0.06299 (at most 0.0837)  defaults 0.07971
+  not run magnetised_h025_bare reaches its end                            
+  not run h025: divergence of the field, times h / B                      - (at most 1e-12)
+  not run h025: share of the field's energy outside the star              - (at most 0.0001)
+  not run h025: change of the rest mass                                   - (at most 0.0005)
+  not run h025: change of the rest mass, no worse                         - (at most 0.0005381)  defaults 0.0004881
+  not run h025: size of the change of the magnetic energy, no worse       - (at most 0.07539)  defaults 0.0718
+  not run h025: largest change of the central density, no worse           - (at most 0.03828)  defaults 0.03646
+  not run order of the loss of magnetic energy at least 1.5                 -
+  not run the central density changes less on the finer grid                0.06299 -
+
+Test 1, the merger of two neutron stars: MISSED
+  MISSED  merger_s48_bare reaches its end                                   failed at t = 24: box (6, 0): con2prim failed inside the matter in box (6, 0), first at (-10.750, 4.250, -3.750): D = 5.6653e-7, tau = 4.7603e-8 (densitized; sqrt(gamma) = 1.8977), lapse 0.8034
+  MISSED  s48: merger time against 7.78 ms, no worse                      nan (at most 2.122)  defaults 2.072
+  MISSED  s48: merger time against 7.83 ms, no worse                      nan (at most 2.172)  defaults 2.122
+  MISSED  s48: merger time against 7.88 ms, no worse                      nan (at most 2.222)  defaults 2.172
+  MISSED  s48: Hamiltonian constraint, mean to t = 1600, no worse         nan (at most 0.0001221)  defaults 0.0001163
+  MISSED  s48: change of the rest mass to t = 1600, no worse              nan (at most 0.005456)  defaults 0.005396
+  not run merger_s64_bare reaches its end                                 
+  not run s64: merger time against 7.78 ms, no worse                        defaults -
+  not run s64: merger time against 7.83 ms, no worse                        defaults -
+  not run s64: merger time against 7.88 ms, no worse                        defaults -
+  not run s64: Hamiltonian constraint, mean to t = 1600, no worse           defaults -
+  not run s64: change of the rest mass to t = 1600, no worse                defaults -
+  not run s64: merger time against 7.83 ms                                - (at most 0.545)
+  not run s64: the time moves with the record's end by                    - (at most 0.05)
+  not run s64: peak amplitude within 0.221 to 0.236                         -
+  not run s64: frequency against 1340 Hz, no worse                          defaults -
+  not run s64: change of the rest mass to t = 1600                        - (at most 0.00061)
+  not run the error of the time falls, or is at most 0.10 ms on both        nan -
+
+Told, not judged
+  default h025   mass 0.006156, rest 9.24e-06, first 55
+  default h0125  mass 0.002711, rest 4.747e-06, first 51
+  bare    h025   mass 0.006611, rest 1.139e-10, first 50
+  default h0375  loss 0.4387, div 7.492e-16, rest 0.0005218, rho 0.07971, late -0.05698, outside 4.618e-07
+  default h025   loss 0.0718, div 8.168e-16, rest 0.0004881, rho 0.03646, late -0.02031, outside 9.537e-10
+  bare    h0375  loss 0.04945, div 8.098e-16, rest 1.026e-06, rho 0.06299, late -0.03346, outside 9.847e-10
+  default s48    time 5.708, moves 0.005595, frequency 1136, amplitude 0.2059, rest 0.005396, H 0.0001163
+  bare    s48    mass nan, rest nan, first nan, loss nan, div nan, rho nan, late nan, outside nan, time nan, moves nan, frequency nan, amplitude nan, H nan
+  kept with the positivity limiter, h0375 loss 0.04945, div 8.098e-16, rest 1.023e-06, rho 0.06299, late -0.03346, outside 9e-10
+  collapse_h025_default: completed; 301 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h025_bare: completed; 417 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h0125_default: completed; 2558 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  magnetised_h0375_default: completed; 450 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  magnetised_h0375_bare: completed; 681 s; ghost cells fallen back 785445032; recoveries reset 0; memory not in the log
+  magnetised_h025_default: completed; 2359 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  merger_s48_default: completed; 3597 s; ghost cells fallen back 12137728; recoveries reset 68102456; memory not in the log
+  merger_s48_bare: stopped; time not known; ghost cells fallen back 107490080; recoveries reset 81596198; memory not in the log
+  magnetised_h0375_kept_positivity: completed; 705 s; ghost cells fallen back 784090000; recoveries reset 0; memory not in the log
+
+D180 in the form "bare": MISSED (passed, not run, not run, missed)
+
+==== The form "kept" ====
+
+Test 3, shocks: PASSED
+  met     blast wave 1, 400 cells, velocity_error                         0.0001188 (at most 0.001)
+  met     blast wave 1, 400 cells, pressure_error                         0.000432 (at most 0.001)
+  met     blast wave 1, 400 cells, shell_error                            0.007258 (at most 0.05)
+  met     blast wave 1, 400 cells, contact_zones                          4 (at most 14)
+  met     two_shocks, 400 cells, L1 of the density, no worse              0.03513 (at most 0.0358)  defaults 0.03254
+  met     two_shocks: the error falls from 200 to 400 to 800 cells          0.05817 0.03513 0.02644
+  met     two_rarefactions, 400 cells, L1 of the density, no worse        0.01644 (at most 0.02771)  defaults 0.02519
+  met     two_rarefactions: the error falls from 200 to 400 to 800 cells    0.03312 0.01644 0.008765
+  met     blast_1, 400 cells, L1 of the density, no worse                 0.0214 (at most 0.03567)  defaults 0.03242
+  met     blast_1: the error falls from 200 to 400 to 800 cells             0.04771 0.0214 0.01327
+  met     blast_2, 400 cells, L1 of the density, no worse                 0.0947 (at most 0.1338)  defaults 0.1216
+  met     blast_2: the error falls from 200 to 400 to 800 cells             0.1544 0.0947 0.05553
+  met     balsara_1, 800 cells, p_total_error                             0.001526 (at most 0.03)
+  met     balsara_1, 800 cells, velocity_error                            0.002262 (at most 0.05)
+  met     balsara_1, 800 cells, by_error                                  0.001874 (at most 0.05)
+  met     balsara_1, 800 cells, density_error                             0.003948 (at most 0.05)
+  met     balsara_1, 800 cells, divergence                                1.074e-16 (at most 1e-12)
+  met     balsara_2, 800 cells, p_total_error                             0.000195 (at most 0.03)
+  met     balsara_2, 800 cells, velocity_error                            0.0001839 (at most 0.05)
+  met     balsara_2, 800 cells, by_error                                  0.0001934 (at most 0.05)
+  met     balsara_2, 800 cells, density_error                             0.001134 (at most 0.05)
+  met     balsara_2, 800 cells, divergence                                0 (at most 1e-12)
+  met     balsara_3, 800 cells, p_total_error, no worse                   0.0003114 (at most 0.05)  defaults 0.0009499
+  met     balsara_3, 800 cells, velocity_error, no worse                  9.303e-05 (at most 0.05)  defaults 0.0001513
+  met     balsara_3, 800 cells, the shell's density missed by, no worse   0.06943 (at most 0.1972)  defaults 0.1792
+  met     balsara_3, 800 cells, divergence                                8.882e-17 (at most 1e-12)
+
+Test 2, the collapse to a black hole: PASSED
+  met     collapse_h025_kept reaches its end                              
+  met     h025: change of the rest mass until the horizon                 1.139e-10 (at most 0.0005)
+  met     h025: change of the rest mass, no worse                         1.139e-10 (at most 5.924e-05)  defaults 9.24e-06
+  met     collapse_h0125_kept reaches its end                             
+  met     h0125: change of the rest mass until the horizon                1.26e-10 (at most 0.0005)
+  met     h0125: change of the rest mass, no worse                        1.26e-10 (at most 5.475e-05)  defaults 4.747e-06
+  met     h0125: horizon mass against the star's, farthest                0.00437 (at most 0.017)
+  met     h0125: horizon mass, no worse                                   0.00437 (at most 0.007711)  defaults 0.002711
+  met     collapse_h025_kept_relative reaches its end                     
+  met     h025, atmosphere relative to the star: rest mass                9.6e-10 (at most 0.0005)
+  met     h025, atmosphere relative: horizon mass, no worse               0.006611 (at most 0.01161)  defaults 0.006611
+
+Test 4, a magnetised star at rest: MISSED
+  met     magnetised_h0375_kept reaches its end                           
+  met     h0375: divergence of the field, times h / B                     8.098e-16 (at most 1e-12)
+  met     h0375: share of the field's energy outside the star             9.847e-10 (at most 0.0001)
+  met     h0375: change of the rest mass                                  1.026e-06 (at most 0.0005)
+  met     h0375: change of the rest mass, no worse                        1.026e-06 (at most 0.0005718)  defaults 0.0005218
+  met     h0375: size of the change of the magnetic energy, no worse      0.04945 (at most 0.4607)  defaults 0.4387
+  met     h0375: largest change of the central density, no worse          0.06299 (at most 0.0837)  defaults 0.07971
+  met     magnetised_h025_kept reaches its end                            
+  met     h025: divergence of the field, times h / B                      8.019e-16 (at most 1e-12)
+  met     h025: share of the field's energy outside the star              1.007e-10 (at most 0.0001)
+  met     h025: change of the rest mass                                   2.333e-07 (at most 0.0005)
+  met     h025: change of the rest mass, no worse                         2.333e-07 (at most 0.0005381)  defaults 0.0004881
+  met     h025: size of the change of the magnetic energy, no worse       0.03301 (at most 0.07539)  defaults 0.0718
+  met     h025: largest change of the central density, no worse           0.03464 (at most 0.03828)  defaults 0.03646
+  MISSED  order of the loss of magnetic energy at least 1.5                 0.9964
+  met     the central density changes less on the finer grid                0.06299 0.03464
+
+Test 1, the merger of two neutron stars: MISSED
+  met     merger_s48_kept reaches its end                                 
+  met     s48: merger time against 7.78 ms, no worse                      0.407 (at most 2.122)  defaults 2.072
+  met     s48: merger time against 7.83 ms, no worse                      0.357 (at most 2.172)  defaults 2.122
+  met     s48: merger time against 7.88 ms, no worse                      0.307 (at most 2.222)  defaults 2.172
+  MISSED  s48: Hamiltonian constraint, mean to t = 1600, no worse         0.0001302 (at most 0.0001221)  defaults 0.0001163
+  met     s48: change of the rest mass to t = 1600, no worse              8.589e-07 (at most 0.005456)  defaults 0.005396
+  not run merger_s64_kept reaches its end                                 
+  not run s64: merger time against 7.78 ms, no worse                        defaults -
+  not run s64: merger time against 7.83 ms, no worse                        defaults -
+  not run s64: merger time against 7.88 ms, no worse                        defaults -
+  not run s64: Hamiltonian constraint, mean to t = 1600, no worse           defaults -
+  not run s64: change of the rest mass to t = 1600, no worse                defaults -
+  not run s64: merger time against 7.83 ms                                - (at most 0.545)
+  not run s64: the time moves with the record's end by                    - (at most 0.05)
+  not run s64: peak amplitude within 0.221 to 0.236                         -
+  not run s64: frequency against 1340 Hz, no worse                          defaults -
+  not run s64: change of the rest mass to t = 1600                        - (at most 0.00061)
+  not run the error of the time falls, or is at most 0.10 ms on both        0.357 -
+
+Told, not judged
+  default h025   mass 0.006156, rest 9.24e-06, first 55
+  default h0125  mass 0.002711, rest 4.747e-06, first 51
+  kept    h025   mass 0.006611, rest 1.139e-10, first 50
+  kept    h0125  mass 0.00437, rest 1.26e-10, first 50
+  default h0375  loss 0.4387, div 7.492e-16, rest 0.0005218, rho 0.07971, late -0.05698, outside 4.618e-07
+  default h025   loss 0.0718, div 8.168e-16, rest 0.0004881, rho 0.03646, late -0.02031, outside 9.537e-10
+  kept    h0375  loss 0.04945, div 8.098e-16, rest 1.026e-06, rho 0.06299, late -0.03346, outside 9.847e-10
+  kept    h025   loss 0.03301, div 8.019e-16, rest 2.333e-07, rho 0.03464, late -0.0169, outside 1.007e-10
+  default s48    time 5.708, moves 0.005595, frequency 1136, amplitude 0.2059, rest 0.005396, H 0.0001163
+  kept    s48    time 8.187, moves 0.05079, frequency 1248, amplitude 0.2196, rest 8.589e-07, H 0.0001302
+  kept with the positivity limiter, h0375 loss 0.04945, div 8.098e-16, rest 1.023e-06, rho 0.06299, late -0.03346, outside 9e-10
+  collapse_h025_default: completed; 301 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h025_kept: completed; 417 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h0125_default: completed; 2558 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h0125_kept: completed; 4509 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  collapse_h025_kept_relative: completed; 413 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  magnetised_h0375_default: completed; 450 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  magnetised_h0375_kept: completed; 802 s; ghost cells fallen back 785445032; recoveries reset 0; memory not in the log
+  magnetised_h025_default: completed; 2359 s; ghost cells fallen back 0; recoveries reset 0; memory not in the log
+  magnetised_h025_kept: completed; 3377 s; ghost cells fallen back 831893928; recoveries reset 0; memory not in the log
+  merger_s48_default: completed; 3597 s; ghost cells fallen back 12137728; recoveries reset 68102456; memory not in the log
+  merger_s48_kept: completed; 4884 s; ghost cells fallen back 2661267976; recoveries reset 1978855952; memory not in the log
+  magnetised_h0375_kept_positivity: completed; 705 s; ghost cells fallen back 784090000; recoveries reset 0; memory not in the log
+
+D180 in the form "kept": MISSED (passed, passed, missed, missed)
+
