@@ -591,3 +591,14 @@ By section 23 a run that carries it is repeated on the fine grid. R15 and R16 of
 | **R15** | 1.94 | 1.98 | 1.98 | **1.98** |
 
 Level from t = 200 to the end. The horizon is as before: M_irr −0.097 % and J −0.37 % from t = 200 to the end, where R6 has −0.092 and −0.35 %; so the change acts on the constraint error and not on the slow loss of spin. Prediction 55 %. **The word "repair" waits for R16,** running since 02:39.
+
+## 27. R18 read, 2 January 2027, 03:47: met on the coarse grid, and the hole keeps its spin
+**g = 0.003** with Z4c and all three choices at the joins (below 0.22 asked). H_rms is 1.93, 1.97, 1.97, 1.97·10⁻⁴ over t = 50–100, 200–250, 300–350, 350–400.
+
+| From t = 200 to 399, spacing 0.024 | M_irr | J |
+|---|---|---|
+| R6, as before | −0.092 % | −0.351 % |
+| R15, the one change | −0.097 % | −0.366 % |
+| **R18, all three** | −0.080 % | **−0.061 %** |
+
+**Not expected and no criterion of this plan:** with the second filling and six points an axis the loss of J is six times smaller. So the two further changes do something that the first does not. Both sets meet the coarse half of their criterion; the fine runs R16 and R19 decide.
