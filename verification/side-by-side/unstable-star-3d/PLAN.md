@@ -158,3 +158,22 @@ The heights miss by 1, 8, 2 and 1 % of the lower limit, and from 0.25 to 0.20 tw
 
 **Passed, all seven, and the two spacings agree within the tolerances.** So the published heights can be reached at these spacings, and the fault is in Roemer. **With the same settings, as far as Roemer has them, the two programs approach from opposite sides:** the other one from above (0.439 to 0.429), Roemer from below (0.346 to 0.386). With Roemer's usual settings both were too low alike ("shared").
 **What follows.** The lists and formulas of D177 begin now, and do not wait for `h016`: the settings that Roemer does not have (section 14) and everything else that acts on the gas and its gravity. `h016` still decides whether Roemer passes on a finer grid.
+
+## 17. What the gas feels: the coupling carries it. Read 2 January 2027, 04:17
+First short run of LISTS.md, section 6: `h025` once more with **one change, `[fluid] coupling = "fourth_order"`**. Roemer's gas lies between the points of the metric. By default each passes to the other the mean of its 8 neighbours; with this option values are carried over at fourth order.
+
+| At 0.25 | First height |
+|---|---|
+| Roemer, as before | 0.346 |
+| GR-Athena++ | 0.439 |
+| **Roemer with the option** | **0.445** |
+| published, allowed | 0.421 ± 0.030 |
+
+**The gap is closed by 1.07; at least 0.8 was asked: this carries it.** The rest mass at t = 300 is unchanged to 0.001 %.
+The second short run (a thinner lower limit of the pressure) is still made, as planned.
+
+**Rules for the two long runs, written before they begin:** `h020_fourth` and `h025_fourth900` go to t = 900 and are judged by section 8, with the seven criteria of the failed check unchanged, as GR-Athena++ was.
+- *Both meet all seven:* the check is **passed with this option** (D178): one row, which names the option and says what the default gives. The option was there before this comparison, it has no number to tune, and it came first on the list because it is the largest difference between the programs.
+- *One misses one:* it stays failed, and the heights are told.
+**Prediction:** both meet all seven: 70 %. The first height at 0.25, 0.445, is 0.006 below the upper limit, so 0.20 has to come down or stay.
+**Whether the option becomes the default for stars** is a question of its own, with its own tests; it costs time and the Author decides.
