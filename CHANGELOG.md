@@ -43,6 +43,9 @@ All notable changes are recorded here. The format follows
   With `remove` the highest modes are computed alone and subtracted. On an exact wave the error of the news after 250 steps is 49 times smaller (4.2·10⁻¹² in place of 2.05·10⁻¹⁰). It is off unless you ask for it, and every other extraction keeps its values to the last bit.
   The guide: [Rounding over many steps](docs/guide/src/null-infinity.md#rounding-over-many-steps).
 
+### Changed
+- **An excised sphere outside the horizon is refused for generalized harmonic runs with a hole in Kerr–Schild coordinates,** and so is one that leaves the ring singularity on the grid. The message says between which two values `[[excision]] radius` must lie.
+
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.
 - **Initial data of an extension are asked point by point**: `InitialData::at(x, &mut PointState)` in place of `fill_tree`. They need to know nothing of boxes. *What to do:* set the state at `x` in `at`; it begins as flat space without matter. Move solving, reading files and checks against the run file into `prepare(&mut self, &RunInfo)`, which is called once. An entry whose data have a lapse or shift of their own needs `.start(Start::Own)`, else they are refused. `FillCx` is gone from the interface.

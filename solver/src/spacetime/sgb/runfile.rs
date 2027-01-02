@@ -37,7 +37,7 @@ use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::File;
 use crate::run::runfile::{observers, root, ObserveSpec};
 use crate::spacetime::gh::data::KerrSchild;
-use crate::spacetime::gh::runfile::{device, evolution_numbers, excision, hole, Checkpoints};
+use crate::spacetime::gh::runfile::{device, evolution_numbers, excision, hole, sphere_inside, Checkpoints};
 
 /// A scalar–Gauss–Bonnet run file.
 #[derive(Clone, Debug, PartialEq)]
@@ -96,9 +96,7 @@ pub fn parse(text: &str) -> Result<SgbRunFile, String> {
     if !(0.0 < inner && inner < outer && outer < horizon) {
         return Err(format!("[scalar_gauss_bonnet] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
     }
-    if !(hole.spin.abs() < excision_radius && excision_radius < horizon) {
-        return Err(format!("[[excision]] radius = {excision_radius}: it must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));
-    }
+    sphere_inside(excision_radius, &hole)?;
     let levels = grid.int("levels");
     let observe = observers(&file);
     for o in observe.iter().filter(|o| o.kind == "fields") {

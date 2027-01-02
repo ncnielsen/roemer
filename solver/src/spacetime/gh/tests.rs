@@ -751,6 +751,52 @@ fn keys_without_effect_are_refused_by_name() {
     super::runfile::parse(&GH_RUN_FILE.replace("[evolution]\n", "[gauge]\nmu_l = 0.3\nexponent = 0.4\n[evolution]\n")).unwrap();
 }
 
+/// An excised sphere that reaches out of the horizon of a hole in Kerr–Schild coordinates, or leaves the ring singularity on the grid, is refused
+/// with the values that are allowed.
+#[test]
+fn a_sphere_outside_the_horizon_is_refused() {
+    let file = |hole: &str, radius: f64| super::runfile::parse(&GH_RUN_FILE.replace("mass = 1.0", &format!("mass = 1.0\n{hole}")).replace("radius = 1.4", &format!("radius = {radius}")));
+    for (hole, good, bad) in [
+        ("", &[0.1, 1.99][..], &[(2.0, "above 0 and below 2.0000"), (3.0, "above 0 and below 2.0000")][..]),
+        ("kerr_a = 0.9", &[0.95, 1.43], &[(0.5, "above 0.9 and below 1.4359"), (0.9, "ring singularity"), (1.44, "the horizon (1.4359)")]),
+        ("kerr_a = -0.9", &[0.95], &[(0.5, "above 0.9")]),
+        // (flattened by 1/γ = 0.6)
+        ("velocity = [0.0, 0.8, 0.0]", &[1.19], &[(1.21, "below 1.2000"), (1.5, "moving hole's horizon")]),
+        ("kerr_a = 0.9\nvelocity = [0.0, 0.0, 0.8]", &[], &[(0.95, "no sphere fits")]),
+    ] {
+        for &r in good {
+            file(hole, r).unwrap_or_else(|e| panic!("{hole} {r}: {e}"));
+        }
+        for &(r, says) in bad {
+            let e = file(hole, r).expect_err(hole);
+            assert!(e.contains(&format!("[[excision]] radius = {r}:")) && e.contains(says), "{hole} {r}: {e}");
+        }
+    }
+}
+
+/// The nearest point of the horizon, found on the surface itself: the event x is on it where Kerr's radial coordinate in the rest frame is r₊.
+#[test]
+fn the_nearest_point_of_a_moving_horizon() {
+    for (spin, velocity) in [(0.0, [0.3, -0.2, 0.5]), (0.9, [0.6, 0.0, 0.0]), (0.9, [0.0, 0.0, 0.6]), (0.7, [0.3, 0.2, 0.4]), (0.5, [0.0; 3])] {
+        let k = KerrSchild { spin, velocity, ..KerrSchild::schwarzschild(1.0) };
+        let r = 1.0 + (1.0f64 - spin * spin).sqrt();
+        let v2 = velocity.iter().map(|v| v * v).sum::<f64>();
+        let g = 1.0 / (1.0 - v2).sqrt() - 1.0;
+        let mut nearest = f64::INFINITY;
+        for i in 0..=400 {
+            for j in 0..800 {
+                let (th, ph) = (i as f64 / 400.0 * std::f64::consts::PI, j as f64 / 400.0 * std::f64::consts::PI);
+                let n = [th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos()];
+                let along = if v2 > 0.0 { g * (0..3).map(|a| n[a] * velocity[a]).sum::<f64>() / v2 } else { 0.0 };
+                let x: [f64; 3] = std::array::from_fn(|a| n[a] + along * velocity[a]);
+                nearest = nearest.min(1.0 / ((x[0] * x[0] + x[1] * x[1]) / (r * r + spin * spin) + x[2] * x[2] / (r * r)).sqrt());
+            }
+        }
+        let found = k.nearest_horizon();
+        assert!(found <= nearest * (1.0 + 1e-12) && nearest - found < 1e-4, "{spin} {velocity:?}: {found} against {nearest}");
+    }
+}
+
 /// Every number of a GH file with a value that makes no sense is refused; the message names the key and the value.
 #[test]
 fn impossible_numbers_are_refused_by_name() {
