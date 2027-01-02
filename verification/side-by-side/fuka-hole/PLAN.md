@@ -581,3 +581,13 @@ By section 23 a run that carries it is repeated on the fine grid. R15 and R16 of
 **Criterion:** section 24's, g below 0.22 in both. **Two tries, told openly:** if both sets meet it, both are told and R13's, with one change, is the smaller repair. If only one meets it, the row says that two sets were tried. Neither was tuned: both were fixed on 1 January from what the Toolkit does.
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 24.
 **Where:** our own RTX 4090, 45 minutes and 3.5 hours. **Prediction:** both below 0.22: 60 %. At the time of writing nothing of R15 has been read but how far it has come.
+
+## 26. R15 read, 2 January 2027, 02:44: met on the coarse grid
+**g = 0.002** with Roemer's own Z4c equations and the one change `join_uncopied = 0`, where 0.69 was found without it and below 0.22 is asked.
+
+| H_rms (10⁻⁴) | t = 50–100 | 200–250 | 300–350 | 350–400 |
+|---|---|---|---|---|
+| R6, as before | 2.03 | 2.37 | 3.22 | 4.72 |
+| **R15** | 1.94 | 1.98 | 1.98 | **1.98** |
+
+Level from t = 200 to the end. The horizon is as before: M_irr −0.097 % and J −0.37 % from t = 200 to the end, where R6 has −0.092 and −0.35 %; so the change acts on the constraint error and not on the slow loss of spin. Prediction 55 %. **The word "repair" waits for R16,** running since 02:39.
