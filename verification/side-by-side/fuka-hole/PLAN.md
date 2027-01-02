@@ -582,7 +582,7 @@ By section 23 a run that carries it is repeated on the fine grid. R15 and R16 of
 **A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 24.
 **Where:** our own RTX 4090, 45 minutes and 3.5 hours. **Prediction:** both below 0.22: 60 %. At the time of writing nothing of R15 has been read but how far it has come.
 
-## 26. R15 read, 2 January 2027, 02:44: met on the coarse grid
+## 26. R15 read, 2 January 2027, 02:42: met on the coarse grid
 **g = 0.002** with Roemer's own Z4c equations and the one change `join_uncopied = 0`, where 0.69 was found without it and below 0.22 is asked.
 
 | H_rms (10⁻⁴) | t = 50–100 | 200–250 | 300–350 | 350–400 |
