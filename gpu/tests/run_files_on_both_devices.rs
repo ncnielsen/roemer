@@ -260,6 +260,17 @@ fn sgb_run_file() {
     assert_scalar_grew(&both_devices("sgb", SGB).0);
 }
 
+/// The same with lopsided differences for the scalar and the complete coupling down to the excised sphere.
+#[test]
+fn sgb_run_file_with_the_upwind_scalar() {
+    if no_device("sGB run file, upwind scalar") {
+        return;
+    }
+    let text = SGB.replace("switch_off = [1.3, 1.8]", "scalar_scheme = \"upwind\"");
+    assert_ne!(text, SGB);
+    assert_scalar_grew(&both_devices("sgb_upwind", &text).0);
+}
+
 /// `cpu`, a file of the common runner with `keep_last`, on the processor, and each of `gpu`'s texts of it on the GPU; the last of these also
 /// stopped after `stop` steps on one device and resumed on the other. All end the same. The runs go side by side (most of a
 /// table star's time is its serial TOV solution), each in a pool of one thread when `serial`. Returns the processor's run

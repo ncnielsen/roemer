@@ -14,6 +14,7 @@
 //! [scalar_gauss_bonnet]
 //! lambda = 0.07            # β(φ) = λφ, λ of dimension length²
 //! switch_off = [1.5, 1.9]  # the coupling falls to 0 between these Kerr–Schild radii, inside the horizon
+//! # scalar_scheme = "upwind" # in place of switch_off: lopsided differences for the scalar, the coupling complete everywhere
 //! [gauge]
 //! a_tilde = 0.2            # the auxiliary metrics of the modified gauge
 //! a_hat = 0.4
@@ -33,6 +34,7 @@
 //! ```
 
 use super::equations::MghParams;
+use super::grid::ScalarScheme;
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::File;
 use crate::run::runfile::{observers, root, ObserveSpec};
@@ -53,8 +55,9 @@ pub struct SgbRunFile {
     pub params: MghParams,
     pub shift_term: bool,
     pub excision_radius: f64,
-    /// The Kerr–Schild radii between which the coupling falls to zero.
-    pub switch_off: [f64; 2],
+    pub scalar_scheme: ScalarScheme,
+    /// The Kerr–Schild radii between which the coupling falls to zero; `None` with [`ScalarScheme::Upwind`]: it is complete down to the excised sphere.
+    pub switch_off: Option<[f64; 2]>,
     pub device: String,
     pub observe: Vec<ObserveSpec>,
     pub checkpoint: Checkpoints,
@@ -90,12 +93,20 @@ pub fn parse(text: &str) -> Result<SgbRunFile, String> {
     let params = MghParams { a_tilde: ga.num("a_tilde"), a_hat: ga.num("a_hat"), kappa, rho: 0.0 };
     let excision_radius = e.num("radius");
     let horizon = hole.mass + (hole.mass * hole.mass - hole.spin * hole.spin).sqrt();
-    let &[inner, outer] = theory.numbers("switch_off").as_slice() else {
-        return Err("[scalar_gauss_bonnet] switch_off must hold two radii and nothing else, e.g. [1.5, 1.9]".into());
+    let scalar_scheme = if theory.word("scalar_scheme") == "upwind" { ScalarScheme::Upwind } else { ScalarScheme::Centred };
+    // (the key belongs to the centred scheme: with the other one the table of keys has refused it)
+    let switch_off = match scalar_scheme {
+        ScalarScheme::Upwind => None,
+        ScalarScheme::Centred => {
+            let &[inner, outer] = theory.numbers("switch_off").as_slice() else {
+                return Err("[scalar_gauss_bonnet] switch_off must hold two radii and nothing else, e.g. [1.5, 1.9]".into());
+            };
+            if !(0.0 < inner && inner < outer && outer < horizon) {
+                return Err(format!("[scalar_gauss_bonnet] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
+            }
+            Some([inner, outer])
+        }
     };
-    if !(0.0 < inner && inner < outer && outer < horizon) {
-        return Err(format!("[scalar_gauss_bonnet] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
-    }
     sphere_inside(excision_radius, &hole)?;
     let levels = grid.int("levels");
     let observe = observers(&file);
@@ -115,7 +126,8 @@ pub fn parse(text: &str) -> Result<SgbRunFile, String> {
         params,
         shift_term: ev.flag("shift_term"),
         excision_radius,
-        switch_off: [inner, outer],
+        scalar_scheme,
+        switch_off,
         device: device(&file.section("device"), "scalar–Gauss–Bonnet runs")?,
         observe,
         checkpoint: Checkpoints::of(&file),

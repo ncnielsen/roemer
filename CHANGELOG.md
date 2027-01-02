@@ -49,6 +49,10 @@ All notable changes are recorded here. The format follows
 - **`roemer cce --filter remove` keeps rounding from adding up in the extraction of waves to infinity.** After each step the highest angular modes leave the evolved fields. By default the modes that stay are written anew each time, and their rounding error grows with the number of steps.
   With `remove` the highest modes are computed alone and subtracted. On an exact wave the error of the news after 250 steps is 49 times smaller (4.2·10⁻¹² in place of 2.05·10⁻¹⁰). It is off unless you ask for it, and every other extraction keeps its values to the last bit.
   The guide: [Rounding over many steps](docs/guide/src/null-infinity.md#rounding-over-many-steps).
+- **A second scheme for the scalar of scalar–Gauss–Bonnet gravity: `[scalar_gauss_bonnet] scalar_scheme = "upwind"`.** With the default, errors made inside the horizon can travel out on the grid and change the average of the scalar on the horizon of a spinning hole.
+  The new scheme evolves the scalar's derivative along the normal in place of its time derivative, and its differences lean along the shift. The coupling stays complete down to the excised sphere, so the key takes the place of `switch_off`, and a file with both is refused.
+  It works on the processor and on a card, and it has been tested at weak coupling only. It is off unless a run file asks for it, and every other run keeps its values to the last bit.
+  The guide: [Two schemes for the scalar](docs/guide/src/scalar-gauss-bonnet.md#two-schemes-for-the-scalar).
 
 ### Changed
 - **An excised sphere outside the horizon is refused for generalized harmonic runs with a hole in Kerr–Schild coordinates,** and so is one that leaves the ring singularity on the grid. The message says between which two values `[[excision]] radius` must lie.
@@ -71,6 +75,7 @@ All notable changes are recorded here. The format follows
 - **`run::registry::Observer` is a new trait**: `observe(t, &View)` in place of `observe(&mut ObserveCx)`, `each_step` and `step` in place of `has_every_step` and `every_step`. *What to do:* measure with the methods of `View`; the levels count from 0. The trait of the run's own loop is now `run::StepObserver`; it is hidden and carries no promise, as are `ObserveCx`, `SystemView`, `Need`, `Restore` and the systems (`run::VacuumTree` and so on).
 - **A key of an extension that is a table must list the keys in it** (`KeySpec::keys`), and a key of type `KeyType::Any` takes no table: so an unknown key is refused by name at any depth. *What to do:* add the rows of the inner table.
 - **Observers of an extension are refused for `SystemKind::Cosmology`** when they are registered. *What to do:* take the system out of the entry.
+- `spacetime::sgb::grid::SgbKernel` has a new field, `scalar`, and `switch_off` of `SgbRunFile` is an `Option`; both are behind the feature `internals` and carry no promise. *What to do:* `scalar: ScalarScheme::Centred` keeps what the kernel did.
 - `Physics::setup_tree` needs the feature `internals` and carries no promise. *What to do:* set the state in `InitialData::at`.
 - `InitialDataSpec` has a new variant, `Fluid`, for an extension's stars. *What to do:* a `match` over all its variants needs it.
 - **`Matter::stress_energy` gets the derivatives of the fields and of the metric,** as `rhs` does: a source of gravity with ∂φ in it can now be written as a `Matter` too. *What to do:* add the argument `_: &MatterDerivs` to your function; a call of your own passes the derivatives that you give `rhs`. A `PointMatter` stays as it is.

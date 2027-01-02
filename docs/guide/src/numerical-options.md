@@ -16,10 +16,11 @@ These keys of a run file change how the equations are solved, not what is solved
 | [`[boundary] fall_off`](#the-outer-edge-of-an-open-box) | how fast the interior's rate falls off at the outer edge |
 | [`[fluid] reconstruction`](fluids.md#higher-order-numerics) | how the fluid's values at the faces of the cells are found |
 | [`difference_order`](generalized-harmonic.md#differences-of-sixth-order) | the order of the differences in space, with `formulation = "gh"` |
+| [`[scalar_gauss_bonnet] scalar_scheme`](scalar-gauss-bonnet.md#two-schemes-for-the-scalar) | which second variable and which differences the scalar of scalar–Gauss–Bonnet gravity has |
 | [`join_order`](#the-joins-between-refinement-boxes) | how a refined box takes its edge from its parent |
 | [`join_uncopied`, `join_refill`](#what-a-parent-takes-back) | what a parent takes back from its boxes, and whether their edges are then filled again |
 
-All of them are part of the numerics: a checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change it.
+All of them are part of the numerics: a checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change it. The exception is `scalar_scheme`, which a branch cannot change either, because it decides what is saved.
 
 ## What `roemer check` suggests
 

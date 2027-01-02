@@ -874,7 +874,8 @@ The theory: the scalar's coupling, and where it is switched off.
 | Key | Value | Default | Unit | |
 |---|---|---|---|---|
 | `lambda` | a number | required | L² | λ of the coupling β(φ) = λφ |
-| `switch_off` | a list of numbers | required | L | the coupling falls to 0 between these two radii, both inside the horizon |
+| `switch_off` | a list of numbers | required | L | the coupling falls to 0 between these two radii, both inside the horizon. Only with `scalar_scheme` = `"centred"` |
+| `scalar_scheme` | "centred" or "upwind" | `"centred"` |  | how the scalar is evolved: with its time derivative and centred differences, or with its derivative along the normal, differences that lean along the shift, and the complete coupling down to the excised sphere |
 
 ### `[boundary]`
 

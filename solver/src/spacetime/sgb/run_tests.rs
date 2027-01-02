@@ -30,6 +30,11 @@ name = "constraint"
 every = 0.5
 "#;
 
+/// The run file with the other scheme of the scalar.
+fn upwind() -> String {
+    TEXT.replace("switch_off = [1.4, 1.9]", "scalar_scheme = \"upwind\"")
+}
+
 #[test]
 fn a_run_file_runs() {
     assert!(is_sgb(TEXT) && !crate::spacetime::gh::runfile::is_gh(TEXT));
@@ -77,8 +82,17 @@ fn bad_files_are_refused_with_a_reason() {
 /// the last bit) to the uninterrupted run's.
 #[test]
 fn a_stopped_run_resumes_bit_for_bit() {
-    let text = TEXT;
-    let dir = std::env::temp_dir().join(format!("sgb_resume_{}", std::process::id()));
+    resumes("centred", TEXT);
+}
+
+/// The same with lopsided differences for the scalar.
+#[test]
+fn a_stopped_upwind_run_resumes_bit_for_bit() {
+    resumes("upwind", &upwind());
+}
+
+fn resumes(tag: &str, text: &str) {
+    let dir = std::env::temp_dir().join(format!("sgb_resume_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     super::run::run(text, "whole", &dir, &[], None, &RunOptions::default(), &mut |_| {}).unwrap();
     super::run::run(text, "parts", &dir, &[], None, &RunOptions::default().stop_after_steps(Some(5)), &mut |_| {}).unwrap();
@@ -142,4 +156,65 @@ fn impossible_numbers_are_refused_by_name() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
     assert!(parse(&text.replace("points = 33", "points = 33.0")).unwrap_err().contains("whole number"));
+}
+
+/// Without the key a file means the centred scheme, as it did before the key existed; each scheme refuses what belongs to the other one, by name.
+#[test]
+fn the_scheme_of_the_scalar_in_a_run_file() {
+    use super::grid::ScalarScheme::{Centred, Upwind};
+    let old = parse(TEXT).unwrap();
+    let said = parse(&TEXT.replace("switch_off", "scalar_scheme = \"centred\"\nswitch_off")).unwrap();
+    assert_eq!((old.scalar_scheme, old.switch_off), (Centred, Some([1.4, 1.9])));
+    assert_eq!((&said.identity, said.scalar_scheme), (&old.identity, Centred));
+    let new = parse(&upwind()).unwrap();
+    assert_eq!((new.scalar_scheme, new.switch_off), (Upwind, None));
+    // the coupling is complete at every point
+    let of = |rf| super::run::build(rf).unwrap().levels.iter().flatten().flat_map(|b| b.grid.raw().chunks(super::grid::NF).map(|u| u[super::grid::W]).collect::<Vec<_>>()).collect::<Vec<f64>>();
+    assert!(of(&new).iter().all(|w| *w == 1.0) && of(&old).iter().any(|w| *w == 0.0));
+    for (text, why) in [
+        (TEXT.replace("switch_off", "scalar_scheme = \"upwind\"\nswitch_off"), "switch_off belongs to scalar_scheme = \"centred\" only"),
+        (TEXT.replace("switch_off = [1.4, 1.9]", "scalar_scheme = \"centred\""), "switch_off is required"),
+        (TEXT.replace("switch_off", "scalar_scheme = \"upwnd\"\nswitch_off"), "scalar_scheme = \"upwnd\""),
+    ] {
+        let e = parse(&text).unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
+}
+
+/// A checkpoint of one scheme is refused by a run with the other, by the name of the key; one from before the key counts as centred.
+#[test]
+fn a_run_does_not_go_on_with_the_other_scheme() {
+    let dir = std::env::temp_dir().join(format!("sgb_schemes_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let run = |text: &str, name: &str, steps| super::run::run(text, name, &dir, &[], None, &RunOptions::default().stop_after_steps(steps), &mut |_| {});
+    for (name, first, then) in [("a", TEXT.to_string(), upwind()), ("b", upwind(), TEXT.to_string())] {
+        run(&first, name, Some(1)).unwrap();
+        let e = run(&then, name, Some(1)).unwrap_err();
+        assert!(e.contains("another run") && e.contains("scalar_scheme"), "{e}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let (centred, upwind) = (parse(TEXT).unwrap().identity, parse(&upwind()).unwrap().identity);
+    let mut before = centred.clone();
+    before.settings.retain(|(k, _)| !k.contains("scalar_scheme"));
+    assert!(before.settings.len() + 1 == centred.settings.len());
+    centred.may_resume(&before, "x").unwrap();
+    assert!(upwind.may_resume(&before, "x").is_err() && upwind.may_branch(&centred).is_err());
+}
+
+/// The state and every row after a run on one thread and on four are the same to the last bit, with either scheme.
+#[test]
+fn one_and_four_threads_give_the_same_bits() {
+    for text in [TEXT.to_string(), upwind()] {
+        let rf = parse(&text).unwrap();
+        let ended = [1, 4].map(|n| {
+            rayon::ThreadPoolBuilder::new().num_threads(n).build().unwrap().install(|| {
+                let mut s = super::run::SgbSystem::new(&rf, super::run::build(&rf).unwrap(), None);
+                for _ in 0..3 {
+                    s.tree.step_kernel_with(s.dt, &s.kernel, s.eps_ko, &|_, _| {});
+                }
+                s.tree.levels.iter().flatten().flat_map(|b| b.grid.raw().iter().map(|v| v.to_bits()).collect::<Vec<_>>()).collect::<Vec<u64>>()
+            })
+        });
+        assert!(ended[0] == ended[1]);
+    }
 }

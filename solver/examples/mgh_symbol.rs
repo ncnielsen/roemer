@@ -6,7 +6,7 @@
 //!     mgh_symbol A_TILDE A_HAT DISSIPATION LAMBDA DDPHI
 use roemer_core::spacetime::gh::grid::{PointDerivs, PointKernel, MAX_FIELDS, MAX_SECOND};
 use roemer_core::spacetime::sgb::equations::MghParams;
-use roemer_core::spacetime::sgb::grid::{flat, SgbKernel, G, NF, PHI, Q};
+use roemer_core::spacetime::sgb::grid::{flat, ScalarScheme, SgbKernel, G, NF, PHI, Q};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Differences {
@@ -103,7 +103,7 @@ fn rate(k: &SgbKernel, eps: f64, th: [f64; 3], kind: Differences, ddphi: [f64; 6
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().expect("a number")).collect();
     assert!(a.len() == 5, "usage: mgh_symbol A_TILDE A_HAT DISSIPATION LAMBDA DDPHI");
-    let k = SgbKernel { lambda: a[3], params: MghParams { a_tilde: a[0], a_hat: a[1], kappa: 0.0, rho: 0.0 }, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda: a[3], params: MghParams { a_tilde: a[0], a_hat: a[1], kappa: 0.0, rho: 0.0 }, velocity: [0.0; 3], scalar: ScalarScheme::Centred };
     // xx, xy, xz, yy, yz, zz: an extremum of sin x sin y, a saddle, and half way
     let f = a[4];
     let points = [[-f, 0.0, 0.0, -f, 0.0, 0.0], [f, 0.0, 0.0, f, 0.0, 0.0], [0.0, f, 0.0, 0.0, 0.0, 0.0], [-0.5 * f, 0.5 * f, 0.0, -0.5 * f, 0.0, 0.0]];

@@ -159,7 +159,7 @@ mod scalar_gauss_bonnet {
     use super::*;
     use crate::spacetime::gh::grid::{GhBoundary, GhGrid, PointDerivs, PointKernel};
     use crate::spacetime::sgb::equations::{second_time_derivatives, system, MghParams};
-    use crate::spacetime::sgb::grid::{flat, SgbKernel, NF, W};
+    use crate::spacetime::sgb::grid::{flat, ScalarScheme, SgbKernel, NF, W};
 
     /// Relative to the largest rate of the group (at least 1), on a grid like that of the Z4 family.
     const TOLERANCE: f64 = 2e-13;
@@ -172,7 +172,7 @@ mod scalar_gauss_bonnet {
         for (n, s) in points.iter().enumerate() {
             let x = |k: &str| s.number(k);
             let params = MghParams { a_tilde: x("a_tilde"), a_hat: x("a_hat"), kappa: x("kappa"), rho: x("rho") };
-            let kernel = SgbKernel { lambda: x("lambda"), params, velocity: [x("vx"), x("vy"), x("vz")] };
+            let kernel = SgbKernel { lambda: x("lambda"), params, velocity: [x("vx"), x("vy"), x("vz")], scalar: ScalarScheme::Centred };
             let (u, want) = (s.values("u"), s.values("rates"));
             let mut d = PointDerivs { d1: [[0.0; 32]; 3], d2: [[0.0; 12]; 6] };
             for k in 0..3 {

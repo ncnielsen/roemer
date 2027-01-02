@@ -57,7 +57,7 @@ fn without_the_coupling_it_is_the_gh_system() {
 #[test]
 fn gauge_wave_in_the_modified_gauge_converges_at_fourth_order() {
     let p = MghParams::default();
-    let k = SgbKernel { lambda: 0.0, params: p, velocity: [1.0, 0.0, 0.0] };
+    let k = SgbKernel { lambda: 0.0, params: p, velocity: [1.0, 0.0, 0.0], scalar: ScalarScheme::Centred };
     let st = GaugeWave { amplitude: 0.1 };
     let mut err = vec![];
     for n in [25usize, 50, 100] {
@@ -77,16 +77,21 @@ fn gauge_wave_in_the_modified_gauge_converges_at_fourth_order() {
 }
 
 /// The excised Schwarzschild black hole with φ from `phi(r)`, the outer band fixed, to `t`.
-fn black_hole(h: f64, half: f64, lambda: f64, t: f64, phi: &(dyn Fn(f64) -> f64 + Sync)) -> GhGrid {
+fn black_hole(h: f64, half: f64, lambda: f64, t: f64, scalar: ScalarScheme, phi: &(dyn Fn(f64) -> f64 + Sync)) -> GhGrid {
     let params = MghParams { kappa: -1.0, ..Default::default() };
-    let k = SgbKernel { lambda, params, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params, velocity: [0.0; 3], scalar };
     let st = KerrSchild::schwarzschild(1.0);
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]).with_fields(flat());
     g.fill_with(|x, row| {
         let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt().max(0.5);
         let y = if x.iter().all(|v| v.abs() < 0.3) { [0.5, 0.0, 0.0] } else { x }; // deep inside: never read
-        row.copy_from_slice(&fields(&st, 0.0, y, [phi(r), 0.0], params.a_tilde));
+        // ∂_t φ = 0, hence q = −β^r ∂_r φ with β^r = 2M/(r + 2M)
+        let q = match scalar {
+            ScalarScheme::Centred => 0.0,
+            ScalarScheme::Upwind => -2.0 / (r + 2.0) * (phi(r + 1e-4) - phi(r - 1e-4)) / 2e-4,
+        };
+        row.copy_from_slice(&fields(&st, 0.0, y, [phi(r), q], params.a_tilde));
     });
     g.set_copy_reach(3).unwrap();
     g.set_excision(Some(Excision::sphere([0.0; 3], 1.5))).unwrap();
@@ -122,9 +127,19 @@ fn scalar_error(g: &GhGrid, lambda: f64, r_min: f64, r_max: f64) -> f64 {
 /// they reach r = 2.7M and no order shows. Counted from the horizon on, the order is 3.1.
 #[test]
 fn the_decoupled_scalar_stays_on_a_black_hole() {
+    the_scalar_stays(ScalarScheme::Centred, [0.2, 0.4 / 3.0]);
+}
+
+/// The same with lopsided differences along the shift, one spacing finer: at h = 0.2M, where the copied points reach 0.1M beyond
+/// the horizon, the order is not there yet (3.4 from 0.2M to 0.133M).
+#[test]
+fn the_decoupled_scalar_stays_on_a_black_hole_upwind() {
+    the_scalar_stays(ScalarScheme::Upwind, [0.4 / 3.0, 0.1]);
+}
+
+fn the_scalar_stays(scalar: ScalarScheme, hs: [f64; 2]) {
     let lambda = 1e-4;
-    let hs = [0.2, 0.4 / 3.0];
-    let g: Vec<GhGrid> = hs.iter().map(|&h| black_hole(h, 4.0, lambda, 5.0, &|r| decoupled_scalar(lambda, 1.0, r))).collect();
+    let g: Vec<GhGrid> = hs.iter().map(|&h| black_hole(h, 4.0, lambda, 5.0, scalar, &|r| decoupled_scalar(lambda, 1.0, r))).collect();
     let e = [0, 1].map(|k| scalar_error(&g[k], lambda, 2.5, 3.4));
     let near = [0, 1].map(|k| scalar_error(&g[k], lambda, 2.0, 3.4));
     let order = |e: [f64; 2]| (e[0] / e[1]).ln() / (hs[0] / hs[1]).ln();
@@ -138,7 +153,7 @@ fn the_decoupled_scalar_stays_on_a_black_hole() {
 #[test]
 fn an_excised_black_hole_is_stable_in_the_modified_gauge() {
     let err = |t: f64| {
-        let g = black_hole(0.2, 4.0, 0.0, t, &|_| 0.0);
+        let g = black_hole(0.2, 4.0, 0.0, t, ScalarScheme::Centred, &|_| 0.0);
         let st = KerrSchild::schwarzschild(1.0);
         let n = g.n();
         (0..g.npts()).filter(|&p| g.active(p)).map(|p| {
@@ -176,9 +191,9 @@ impl Spacetime for Lumpy {
 
 /// The lumpy metric with the scalar φ = A sin 2πx sin 2πy + ½A cos 2π(x + 2y), ∂_t φ = A cos 2π(x − y), in the
 /// modified gauge on the periodic unit square (n × n points, one in z), evolved with coupling λ to `t`.
-fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
+fn lumpy(n: usize, lambda: f64, t: f64, scalar: ScalarScheme) -> GhGrid {
     let p = MghParams::default();
-    let k = SgbKernel { lambda, params: p, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params: p, velocity: [0.0; 3], scalar };
     let st = Lumpy { eps: EPS };
     let a = AMP;
     let tau = 2.0 * std::f64::consts::PI;
@@ -187,6 +202,14 @@ fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
     g.fill_with(|x, row| {
         let phi = a * (tau * x[0]).sin() * (tau * x[1]).sin() + 0.5 * a * (tau * (x[0] + 2.0 * x[1])).cos();
         row.copy_from_slice(&fields(&st, 0.0, x, [phi, a * (tau * (x[0] - x[1])).cos()], p.a_tilde));
+        if scalar == ScalarScheme::Upwind {
+            // q = ∂_t φ − β^i ∂_i φ
+            let g: M4 = std::array::from_fn(|a| std::array::from_fn(|b| row[gh::SYM4[a][b]]));
+            let gi = super::equations::inverse(&g).0;
+            let wave = (tau * (x[0] + 2.0 * x[1])).sin();
+            let dphi = [a * tau * ((tau * x[0]).cos() * (tau * x[1]).sin() - 0.5 * wave), a * tau * ((tau * x[0]).sin() * (tau * x[1]).cos() - wave)];
+            row[DPHI] += (gi[0][1] * dphi[0] + gi[0][2] * dphi[1]) / gi[0][0];
+        }
     });
     let steps = (t / (0.25 * h)).round() as usize;
     for _ in 0..steps {
@@ -197,7 +220,7 @@ fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
 
 /// The largest |𝒢| and |φ| on a grid, 𝒢 with the second time derivatives the system gives.
 fn largest_gauss_bonnet(g: &GhGrid, lambda: f64) -> (f64, f64) {
-    let k = SgbKernel { lambda, params: MghParams::default(), velocity: [0.0; 3] };
+    let k = SgbKernel { lambda, params: MghParams::default(), velocity: [0.0; 3], scalar: ScalarScheme::Centred };
     let [nx, ny, _] = g.dims();
     let (mut gb, mut phi) = (0.0f64, 0.0f64);
     for ix in 0..nx {
@@ -250,9 +273,9 @@ fn coarse_difference(c: &GhGrid, f: &GhGrid, zero: Option<(&GhGrid, &GhGrid)>) -
 fn coupled_system_self_converges_at_fourth_order() {
     let lambda = 0.002;
     let (t, ns) = (0.5, [16usize, 32, 64]);
-    let (gb, phi) = largest_gauss_bonnet(&lumpy(32, lambda, 0.0), lambda);
-    let g: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, lambda, t)).collect();
-    let g0: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, 0.0, t)).collect();
+    let (gb, phi) = largest_gauss_bonnet(&lumpy(32, lambda, 0.0, ScalarScheme::Centred), lambda);
+    let g: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, lambda, t, ScalarScheme::Centred)).collect();
+    let g0: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, 0.0, t, ScalarScheme::Centred)).collect();
     let d = [coarse_difference(&g[0], &g[1], None), coarse_difference(&g[1], &g[2], None)];
     let dc = [coarse_difference(&g[0], &g[1], Some((&g0[0], &g0[1]))), coarse_difference(&g[1], &g[2], Some((&g0[1], &g0[2])))];
     let effect = g[2].raw().chunks(NF).zip(g0[2].raw().chunks(NF)).flat_map(|(x, y)| (0..=PHI).map(move |k| (x[k] - y[k]).abs())).fold(0.0, f64::max);
@@ -264,4 +287,19 @@ fn coupled_system_self_converges_at_fourth_order() {
     assert!(gb > 1.0, "{gb}");
     assert!(effect > 50.0 * dc[1], "{effect} {dc:?}");
     assert!(order >= 3.5 && order_c >= 3.5, "{d:?} {dc:?}");
+}
+
+/// The coupled system with lopsided differences for the scalar, in the same metric, whose shift changes in space and time: it converges at fourth
+/// order, and to the solution that the other scheme approaches. (A wrong or missing term of the conversion between ∂_t φ and q would leave a
+/// difference that does not shrink.)
+#[test]
+fn both_schemes_of_the_scalar_approach_one_solution() {
+    let (lambda, t) = (0.002, 0.5);
+    let ns = [16usize, 32, 64];
+    let [centred, upwind] = [ScalarScheme::Centred, ScalarScheme::Upwind].map(|s| ns.map(|n| lumpy(n, lambda, t, s)));
+    let d = [coarse_difference(&upwind[0], &upwind[1], None), coarse_difference(&upwind[1], &upwind[2], None)];
+    let between: Vec<f64> = centred.iter().zip(&upwind).map(|(a, b)| a.raw().chunks(NF).zip(b.raw().chunks(NF)).flat_map(|(x, y)| (0..=PHI).map(move |k| (x[k] - y[k]).abs())).fold(0.0, f64::max)).collect();
+    let (order, apart) = ((d[0] / d[1]).log2(), orders(&between));
+    println!("upwind: differences {d:?}, order {order:.2}; between the schemes {between:?}, orders {apart:.2?}");
+    assert!(order >= 3.5 && apart.iter().all(|o| *o >= 3.5), "{d:?} {between:?}");
 }
