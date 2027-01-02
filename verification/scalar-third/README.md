@@ -1,0 +1,140 @@
+# Scalar field on a fixed spinning hole: a third calculation
+
+An independent program for one question: what does a given set of numerical
+choices do to the scalar field at the horizon of a spinning hole? It was
+written from a brief and from published equations. The writer read no source of
+Roemer and of no other program, and no notes on them. The expected answers were
+withheld.
+
+## Equations
+
+The field obeys □φ + λ W(r) 𝒢 = 0 on Kerr, M = 1, spin a along z. λ = 0.001; the
+equation is linear, so all tables give φ/λ.
+
+Kerr–Schild form [1, 2]:
+
+- g_ab = η_ab + 2H l_a l_b and g^ab = η^ab − 2H l^a l^b, H = r/Σ, Σ = r² + a²c², c = z/r;
+- r² = ½(ρ + √(ρ² + 4a²z²)), ρ = x² + y² + z² − a²;
+- l_a = (1, lⁱ), l^a = (−1, lⁱ), lⁱ = ((rx + ay)/(r² + a²), (ry − ax)/(r² + a²), z/r).
+
+The determinant is −1, so Γ^a = −∂_b g^ab. As l is geodesic and lⁱ∂ᵢr = 1, this
+gives Γ^a = (2/Σ) l^a. Test 1 checks it against differences of an inverted metric.
+
+With p = ∂ₜφ:
+
+∂ₜp = −[2 g^{ti}∂ᵢp + g^{ij}∂ᵢ∂ⱼφ − Γᵗp − Γⁱ∂ᵢφ + λW𝒢] / g^{tt}.
+
+𝒢 = 48 (r² − a²c²)[(r² + a²c²)² − 16 r²a²c²]/Σ⁶. This equals 48 Re[(r − iac)⁻⁶],
+the known result for Kerr [3]. The brief's formula is right.
+
+## The exact average
+
+The settled field does not depend on time or on the angle about the axis. Then
+Kerr's equation reads
+
+∂_r(Δ ∂_rφ) + ∂_c((1 − c²)∂_cφ) = −λ Σ𝒢, Δ = r² − 2r + a².
+
+The area element of the horizon is (r₊² + a²) dc dϕ [4]. It is uniform in c. So
+only the mode l = 0 enters the average:
+
+average/λ = ∫ from r₊ to ∞ of F(r)/Δ dr, F(r) = ½ ∫∫ Σ𝒢 dc dr from r₊ to r.
+
+W does not matter here as long as W = 1 from the horizon outwards. `exact.py`
+computes the integral in two ways: by quadrature, and from modes l = 0…16 on
+Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at r = 2.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `field.py` | the program; `--help` lists the options |
+| `exact.py` | the exact average, without a grid |
+| `run_cases.sh` | runs cases A–F, then the switch runs |
+| `judge.py` | compares the tables with the exact values |
+| `tests.py` | the program's own tests |
+
+    ./run_cases.sh 12 results          # all cases on 12 threads
+    ./run_cases.sh 12 results '[AB]'   # cases A and B only
+    python3 judge.py results
+
+A case that is interrupted goes on from its saved state (every 10 minutes).
+Finished cases are skipped. `results/status.txt` gets one line a case.
+
+## Choices that the brief leaves open
+
+1. **Mixed differences beside the cut-out.** The brief decides by the axes alone
+   who copies. A point can have three evolved points on every side and still
+   touch the cut-out with its mixed differences (644 points at h = 0.1). The
+   cases follow the brief word for word: such a point uses its own rates, and
+   reads the start value zero inside the cut-out. `--corners lack` makes these
+   points copy as well. It is a switch run.
+2. **Values inside the cut-out** stay at their start value, zero.
+3. **The cut-out in the larger boxes** follows the same rule in every box.
+4. **What is copied:** the whole rates, with dissipation and shift term.
+5. **Direction B, ties:** the first of the directions in the order −1, 0, 1 for x, y, z.
+6. **Time interpolation:** the parabola through the old value, the old rate and
+   the new value of the larger box. It needs no earlier level. The stages of
+   the smaller box take the parabola's value at the time of the stage.
+7. **Values back to the larger box:** points at least 6 small spacings from the
+   smaller box's edge.
+8. **Outer edge:** fourth-order slopes, one-sided in the two outermost points.
+   The condition acts on φ and p.
+9. **Average:** 24 Gauss points in c and 48 angles; six-point Lagrange
+   interpolation an axis in the finest box. The program stops if a cut-out point
+   would enter.
+10. **Points half a spacing aside:** all boxes move together by half the finest
+    spacing along x, y and z. So points of two boxes still coincide.
+11. **Table to 100 M:** 100 is no multiple of 1.6. Runs go to 100.8 M, and the
+    judge draws a straight line between 99.2 and 100.8 M.
+12. **Differences for Γ^a** use the spacing of each box and the metric's own
+    values, also where the stencil enters the cut-out.
+13. **W = 1 throughout:** A and F differ only in the zone. So it is one run, `AF_no_window`.
+14. **Without a cut-out:** see below.
+
+## Without a cut-out
+
+No signal leaves the region between the horizons of Kerr. So any smooth
+change of the equation inside a surface there cannot reach the outside.
+`--inside fill` uses this. 2H and the source are multiplied by a step
+s⁴(35 − 84s + 70s² − 20s³), s = r/r_b, which reaches 1 at r_b = √(r_c² − a²). This
+spheroid lies inside the sphere r_c. So the equation is exact for all points
+outside r_c, and every point uses the same centred differences. Inside, φ and p
+are damped with the rate 1 − step. Γ^a = l^a(2 step/Σ + 2H step′) there. On the
+grid, errors of the inside can still leak out by a few points; they fall with h.
+
+## Tests: criteria, set before the tests were run
+
+1. **Remainder of □φ.** Plane waves for φ and p, a = 0.6, points with
+   x² + y² + z² ≥ 1.05², spacings 0.1, 0.05, 0.025, dissipation and shift term on.
+   The exact value comes from a metric inverted numerically. Criterion: the rms
+   remainder of ∂ₜp falls with order 3.7 to 4.3 between the last two spacings,
+   for exact Γ^a and for differences.
+2. **Wave packet through the boxes' edges.** Flat space, three boxes, a spherical
+   packet about a point off the centre, N = 33, 49, 65, 81, to t = 6. Criterion:
+   the rms error of φ and that of p each fall with order 3 or better in both of
+   the two finest pairs.
+3. **No spin, everything smooth.** a = 0, no cut-out, exact Γ^a, h = 0.1, N = 57,
+   to 60.8 M (short for a slow machine). Criterion: the average is within 0.3 %
+   of 11/6. The full length with N = 65 is the run `T3_full`, same criterion at 100 M.
+4. **Exact average.** Criterion: quadrature, modes, and both with fewer points
+   agree within 10⁻¹⁰ for a = 0, 0.5, 0.6; without spin 11/6 within 10⁻¹².
+5. **Any thread count.** Criterion: one and many threads give the same table,
+   byte by byte. It needs a machine with free cores.
+6. **Resuming.** Criterion: a stopped and resumed run gives the same table as an
+   unbroken one, byte by byte.
+7. **All cases can be set up.** `CHECK=1 ./run_cases.sh 1 FOLDER`. Criterion:
+   in every case each point finds a source to copy from, and no cut-out point
+   enters the interpolation at the horizon.
+
+## Results of the tests
+
+Not run yet.
+
+## Sources
+
+1. R. P. Kerr, Phys. Rev. Lett. 11, 237 (1963).
+2. M. Visser, "The Kerr spacetime: a brief introduction", arXiv:0706.0622.
+3. C. Cherubini et al., Int. J. Mod. Phys. D 11, 827 (2002), arXiv:gr-qc/0302095.
+4. E. Poisson, A Relativist's Toolkit, Cambridge University Press (2004), chapter 5.
+5. N. Yunes and L. C. Stein, Phys. Rev. D 83, 104002 (2011), arXiv:1101.2921.
+6. T. P. Sotiriou and S.-Y. Zhou, Phys. Rev. D 90, 124063 (2014), arXiv:1408.1698.
