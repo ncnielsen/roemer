@@ -315,3 +315,16 @@ SpECTRE once more without angular filter (`T1n`) at r = 30, from the same record
 Whether the growth of h₂₀ then agrees within 1 % is read as well, but the row of section 8 stays as it is: this run is made to find a reason. **Prediction:** the cut is the difference, 90 %. If so, r = 50 is not needed for the reason, only for the record.
 **No change to Roemer is needed for it.** `--stages` is not needed either.
 **A second run in the generalized harmonic formulation:** no, both read one record.
+
+### 10.5 The deciding run judged, 2 January 2027: part of the cause
+The run ended at 04:49. Difference of h₂₀ between the programs at r = 30, in 10⁻⁵:
+
+| u | Before | The other program without its cut | Left | Allowed for "is the difference" |
+|---|---|---|---|---|
+| 290 | −15.8 | +10.3 | 65 % | at most a third |
+| 310 | −60.9 | −23.6 | 39 % | at most a third |
+
+By the criteria of 10.4 the word is **part**: more than a third is left at both times, and not more than two thirds.
+- The slow growth agrees: h₂₀ grows by 0.01146 in ours, by 0.01194 in the other program with its cut and by 0.01153 without it. So 85 % of the difference in growth is gone. For h₄₀ the two growths were 0.00635 and 0.00663 and are now 0.00635 and 0.00622.
+- Up to u = 250 the two agree to about 4·10⁻⁵ where they differed by up to 9·10⁻⁵. What is left is not a steady drift: it changes sign from one time to the next after u = 250.
+- **What follows:** the cut is the larger part of the difference, and it is a choice of the other program, not a fault of ours. What is left is small: 2.4·10⁻⁴ in a mode of 5.7·10⁻³. The check of waves at infinity stays failed in any case (section 10).
