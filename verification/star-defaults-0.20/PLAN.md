@@ -242,3 +242,22 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - **By section 7 a miss of b means that the candidate harms the field, and D180 is missed in this form.** That the numbers themselves are better than the defaults' does not change the verdict.
 - **By rule 2 of section 8** the stage that runs is finished (merger S48, collapse at 0.125) and stage 3 does not start without the Author's word.
 - Nothing is said here about the cause of the slow fall.
+
+## 18. The magnetised star on a third grid. Written 2 January 2027, before the runs
+**Question (the Author, 2 January: "if the setting is better in all scenarios and worse in none, why does it matter that it doesn't shrink as fast as it should?").** It matters if the defaults overtake on a finer grid. From two grids the defaults' loss falls with order 4.5 and that of `kept` with 1.0. If both went on so, they would meet at a spacing of about 0.20, and at 0.1875 the defaults would lose 2.0 % and `kept` 2.5 %. So this is measured and not argued about. The Author said yes to the two runs.
+
+**Runs:** the star of test 4 at **0.1875**, the defaults and `kept`, nothing else changed (`runs/magnetised_h01875_*.toml`), to t = 561. Both on one RTX 4090, program 5b2b5cd5, one after the other, each once; about 5 hours. The runs at 0.375 and 0.25 were made on an RTX 5080: the two at 0.1875 are compared with each other, and only B crosses the cards.
+
+| | Criterion at 0.1875, all asked | Reason |
+|---|---|---|
+| **A** | `kept` loses no more magnetic energy than the defaults (size of the loss, mean over t = 507 ± 51), with no margin | the question itself |
+| B | `kept` loses less than at 0.25 | its error still falls |
+| C | c, d, e, g for the central density, and h of section 7 | nothing else gets worse |
+
+- **Rule.** All met: on the grids tried the new settings are never the worse ones for the magnetised star. That does not undo the miss of section 17, which stays on record. The Author then decides about the default, with the merger and the collapse at hand, and the miss is told wherever the decision is. **A missed:** magnetised stars keep today's defaults. B or C missed: the same, and it is told which.
+- **What it cannot show:** grids finer than 0.1875. The orders between all three grids are told, so that one sees where the two would meet.
+- **Stopping:** none early; the program stops by itself at a failed recovery, and that is a miss of the run that stopped. If the defaults stop, A is not decided.
+- **A second run in the generalized harmonic formulation (D166)?** No: the question is about the gas and its field.
+- **Film:** no, the star is at rest.
+- **Judge:** `tools/third_grid.py`, tried on made-up outputs before the runs.
+- **Prediction:** A met 50 %. B met 85 %.

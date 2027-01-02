@@ -160,6 +160,7 @@ PROBLEMS = {
     "collapse_h0125": ("the unstable star pushed inwards (../../unstable-star-collapse/runs/collapse_vm001_h0125_box12.toml)", COLLAPSE, dict(h=0.125, n=193), ("default", "bare", "kept")),
     "magnetised_h0375": ("a weakly magnetised star at rest, 0.375 on the star", MAGNETISED, dict(h=0.75, n=65), ("default", "bare", "kept", "kept_positivity")),
     "magnetised_h025": ("a weakly magnetised star at rest, 0.25 on the star", MAGNETISED, dict(h=0.5, n=97), ("default", "bare", "kept")),
+    "magnetised_h01875": ("a weakly magnetised star at rest, 0.1875 on the star (section 18 of the plan)", MAGNETISED, dict(h=0.375, n=129), ("default", "kept")),
     "merger_s48": ("two neutron stars, 0.5 on the stars: the grid of S48 (../../neutron-star-merger/plan_0.19.md)", MERGER, dict(h=32.0, n=65, common=61, star=45, every=8, data="bns_g2_45km_n48"), ("default", "bare", "kept")),
     "merger_s64": ("two neutron stars, 0.375 on the stars: the grid of S64 (../../neutron-star-merger/plan_0.19.md)", MERGER, dict(h=24.0, n=89, common=81, star=57, every=6, data="bns_g2_45km_n64"), ("default", "bare", "kept")),
 }
