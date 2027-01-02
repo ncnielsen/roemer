@@ -200,3 +200,5 @@ The run ended at t = 900 at 04:47, after 7.7 hours. By section 15 and the check'
 - *The prediction* was "met 50 %". Extended in a straight line, 0.418, 0.285, 0.240 and 0.218 were expected.
 - **Film (D40):** `tools/render_bounce_film.py`, from the run's 141 planes.
 - **The difference between the programs at equal spacing stays the question of section 17;** its two long runs go on. They now decide whether the coarser grids suffice with `coupling = "fourth_order"`, not whether the check passes.
+
+**Two cards, 2 January 2027, 05:09.** `h025_fourth900` was started on the rented RTX 5080, whose card stood idle, with the same version (0.18.0, 299bf254) and the same file; `h020_fourth` goes on on the RTX 4090. The queue's own copy of `h025_fourth900` was taken out, so that it reports a missing file. Nothing else changes.
