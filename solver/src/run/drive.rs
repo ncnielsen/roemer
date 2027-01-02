@@ -497,6 +497,23 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// The results are on the disk before the checkpoints, the other copy of them, are removed.
+    #[test]
+    fn the_output_is_on_the_disk_before_the_checkpoints_go() {
+        use crate::run::output::order;
+        let dir = std::env::temp_dir().join(format!("nr_disk_{}", std::process::id()));
+        let mut log = |_: &str| {};
+        let mut env = Env::new("x", None, Clock { t0: 0.0, dt: 0.5, first: 0, steps: 2 }, &mut log);
+        let (out, ck) = (dir.join("x.h5"), dir.join("x.ckpt"));
+        let spec = DriveSpec { checkpoint: Some(CkSpec { path: ck.clone(), minutes: 0.0, header: toml::Table::new(), keep_last: false }), stop_after: None, output: Some(out), t_end: 1.0 };
+        order::take();
+        drive(&mut Fails { at: "nowhere", s: 0 }, &mut [], &mut [], &mut env, &spec).unwrap();
+        let done = order::take();
+        assert_eq!(done[done.len() - 2..], ["x.h5 on the disk", "x.ckpt removed"], "{done:?}");
+        assert!(!ck.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// A branch whose `t_end` lies before its checkpoint: refused (it computed nothing and said "completed").
     #[test]
     fn an_end_before_the_start_is_refused() {

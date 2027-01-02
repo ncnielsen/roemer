@@ -32,7 +32,7 @@ other values or input files, or one that cannot be read, is replaced, and `roeme
 
 ## Continuing a completed run
 
-A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
+A completed run removes its checkpoints once its results are written to the disk, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
 later time with a run file whose `t_end` is later, as a [branch](#branching-from-a-checkpoint). This does not work for a universe (`system = "cosmology"`): the checkpoint
 is kept, but such a run cannot be branched, and `roemer check` and the log say so. For every other run:

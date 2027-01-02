@@ -354,8 +354,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    crate::run::output::write_durably(path, &tmp, bytes)
 }
 
 /// Bytes per output of a `fields` observer and the number of outputs, for `roemer check`: `boxes` lists the
