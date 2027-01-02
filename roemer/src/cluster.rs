@@ -846,6 +846,35 @@ fn understood(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// The exit code of `roemer cluster compare`, for scripts: 0 the results agree (between platforms: but for round-off), 1 they differ,
+/// 2 nothing could be compared.
+fn exit_code(v: verify::Verdict) -> ExitCode {
+    use verify::Verdict;
+    match v {
+        Verdict::Identical | Verdict::RoundOff => ExitCode::SUCCESS,
+        Verdict::Differs => ExitCode::FAILURE,
+        Verdict::Inconclusive => ExitCode::from(2),
+    }
+}
+
+/// `roemer cluster compare DIR DIR`: two result folders, strictly (bit for bit).
+fn compare_folders(a: &Path, b: &Path) -> Result<verify::Verdict, String> {
+    for d in [a, b] {
+        if !d.is_dir() {
+            return Err(format!("{}: there is no such folder, and nothing was compared; give two folders with results", d.display()));
+        }
+    }
+    let opts = verify::Options::default();
+    let r = verify::compare_dirs(a, b, &opts);
+    let verdict = r.verdict(&opts);
+    println!("verdict: {}", verdict.word());
+    r.lines().iter().for_each(|l| println!("{l}"));
+    if verdict == verify::Verdict::Inconclusive {
+        eprintln!("roemer cluster: nothing was compared: neither folder holds an output (*.h5, *.csv) with rows");
+    }
+    Ok(verdict)
+}
+
 /// The whole of `roemer cluster`: `args` are the words after `cluster` (e.g. `["run", "120"]`).
 pub fn main_with(args: Vec<String>) -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -858,6 +887,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
     }
     let dir = cluster_dir();
     let workers = || -> Result<Vec<Worker>, String> { Ok(read_toml::<Workers>(&dir.join("workers.toml"))?.worker) };
+    let mut compared = None;
     let r = match args.first().map(String::as_str) {
         Some("add") if args.len() == 2 => add(&dir, Path::new(&args[1])),
         Some("status") => {
@@ -874,15 +904,8 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
             let minutes = args[2..].iter().find(|a| *a != "--from-checkpoint").map(|m| m.parse::<f64>().map_err(|_| format!("minutes: {m}"))).transpose();
             minutes.and_then(|m| workers().and_then(|w| verify_job(&dir, &w, &args[1], m, from_checkpoint)))
         }
-        Some("compare") if args.len() == 2 => workers().and_then(|w| compare_pair(&dir, &w, &args[1]).map(|_| ())),
-        Some("compare") if args.len() == 3 => {
-            // two result folders, strictly (bit for bit)
-            let opts = verify::Options::default();
-            let r = verify::compare_dirs(Path::new(&args[1]), Path::new(&args[2]), &opts);
-            println!("verdict: {}", r.verdict(&opts).word());
-            r.lines().iter().for_each(|l| println!("{l}"));
-            Ok(())
-        }
+        Some("compare") if args.len() == 2 => workers().and_then(|w| compare_pair(&dir, &w, &args[1])).map(|v| compared = Some(v)),
+        Some("compare") if args.len() == 3 => compare_folders(Path::new(&args[1]), Path::new(&args[2])).map(|v| compared = Some(v)),
         Some("run") => workers().and_then(|w| {
             let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64); // (a number, if given: `understood`)
             loop {
@@ -915,10 +938,11 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         _ => Err(USAGE.into()),
     };
     match r {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => compared.map_or(ExitCode::SUCCESS, exit_code),
         Err(e) => {
             eprintln!("roemer cluster: {e}");
-            ExitCode::FAILURE
+            // (1 says of a comparison that the results differ)
+            if args[0] == "compare" { ExitCode::from(2) } else { ExitCode::FAILURE }
         }
     }
 }

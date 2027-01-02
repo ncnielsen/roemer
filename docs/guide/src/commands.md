@@ -26,5 +26,6 @@ command stops before it writes and says so: give the output another name.
 
 **Exit codes,** for scripts: 0 done; 1 refused before anything ran, or a command other than `run` and `testbed` failed; 2 the command line is not
 understood; 3 a run failed (the other files were run). Failures are said on the error output.
+`roemer cluster compare` ends with 1 when the results differ and with 2 when [nothing could be compared](cluster.md#checking-results-on-a-second-machine).
 
 The [Python module](python.md) runs and checks run files with the same compiled code.
