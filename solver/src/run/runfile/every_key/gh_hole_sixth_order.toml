@@ -1,0 +1,38 @@
+format = 4
+defaults = "0.18"
+system = "vacuum"
+[grid]
+spacing = 0.2
+points = 41
+levels = 2
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+position = [0.03, 0.02, 0.01]
+[gauge]
+source = "initial"
+[evolution]
+formulation = "gh"
+difference_order = 6
+join_order = 6
+t_end = 0.2
+[evolution.damping]
+gamma0 = 1.0
+[[excision]]
+body = 1
+radius = 1.0
+scheme = "copy"
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "metric_error"
+every = 0.1
+r_min = 2.0
+r_max = 3.0
+[[observe]]
+kind = "constraints"
+every = 0.1

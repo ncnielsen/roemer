@@ -485,6 +485,12 @@ pub(crate) mod gh {
         T_END,
         COURANT.to(COURANT_MAX),
         DISSIPATION.or(0.1),
+        k("difference_order", Integer, "order of the differences in space, 4 or 6; 6 is for a black hole at rest without spin, with the edge \"fixed\", on the processor").or_whole(4).from(4.0).to(6.0),
+        k("join_order", Integer, "points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6; 6 is for a black hole at rest without spin, on the processor")
+            .or_whole(4)
+            .from(4.0)
+            .to(6.0)
+            .idle(&[SEVERAL_LEVELS]),
         SHIFT_TERM.or_computed("true with [[excision]] scheme = \"copy\", else false"),
         k("damping", Table, "the damping of the constraints").always().keys(&[k("gamma0", Number, "the constraint damping γ₀, about 1/M")
             .or_computed("1/mass of the black hole")

@@ -562,7 +562,7 @@ without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation a
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
 `max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
 except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `[grid.follow]` without a black hole
-on two or more levels, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A key
+on two or more levels, `join_order` with one level, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A key
 that has an effect may always be written out with its default: it is then the same run.
 The [list of keys](run-file-keys.md) gives each one's condition.
 

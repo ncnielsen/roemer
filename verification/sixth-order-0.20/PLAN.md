@@ -30,7 +30,7 @@ Program: 5894594e. The criteria above are unchanged.
 
 | | Result | |
 |---|---|---|
-| S1 | the tests that touch this code give the same bits as before, and three gauge waves the same output; the whole suite has not run yet | met so far |
+| S1 | the tests that touch this code give the same bits as before, and three gauge waves the same output; the whole suite: see below | met |
 | S2 | first derivatives 5.992, second 5.994, mixed 5.992, on every axis | met |
 | S3 | order 5.996 (root mean square) and 5.995 (largest error) | met |
 | S6 | the largest value of noise in the whole run is 1.13 times that of the first crossing | met |
@@ -52,3 +52,5 @@ S3 and S6 leave some settings open; check 8's were taken before they ran (dissip
 | 0.1 | 4 | 1.32·10⁻⁶ | 5.93·10⁻³ | 4.1·10⁻⁵ |
 
 The six runs took 64 minutes beside other work. What remains of S1 is the whole suite; it runs on the branch that joins this option to the next version.
+
+**S1, the whole suite, 1 January 2027, 10:04: met.** On the joined branch (program 75bbc316) 1504 tests passed on the processor and 520 on the card. One failed, the test that compares the recorded interface: two new fields of `nr.check` in Python, which belong to the suggestions of `roemer check` and not to this option, had not been recorded. They are recorded in 91443e7d, and that test passes there. No stored value changed.
