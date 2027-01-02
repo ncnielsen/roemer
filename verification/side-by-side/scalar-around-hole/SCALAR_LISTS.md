@@ -180,3 +180,16 @@ Program: `verification/scalar-third/` on branch `verify/scalar-third-0.19` (9073
 - **All six:** the lists are complete, and the switch runs tell each part.
 - **Some missed:** what is missing is on neither list, or Roemer does not do what its formulas say; then Roemer is compared with the calculation over one step from one state.
 **Prediction:** all six 25 %; the signs and the order of the six right, but not all within 0.15 %: 45 %. These values are sums of large parts, so small differences in the method weigh heavily.
+
+### 10.1 Judged, 2 January 2027, 03:27: all six met
+| Case | Roemer | Third calculation | Apart (0.15 allowed) |
+|---|---|---|---|
+| spin 0.6, 0.1M | +0.581 | +0.473 | 0.108 |
+| spin 0.6, 0.067M | −0.76 | −0.771 | 0.01 |
+| spin 0.5, 0.1M | −1.58 | −1.646 | 0.07 |
+| spin 0.5, 0.067M | +0.21 | +0.200 | 0.01 |
+| smaller cut-out | −1.330 | −1.396 | 0.066 |
+| zone moved inwards | +2.173 | +2.123 | 0.050 |
+
+In % of the exact average (`results/third/judged_cases.txt`). The prediction was 25 %.
+**What it says:** Roemer's error is made by the method as described, on an exact and fixed metric. The metric's own evolution, the gauge and the programming have no visible part in it. The two are closest on the finer grids. The switch runs, which are running, tell what each part does.
