@@ -228,7 +228,7 @@ All in `results/stage1.txt`. Nine runs on an RTX 5080, program 5b2b5cd5.
 - **Cost, told:** at 0.375 the candidate takes 802 s against 450 s of the defaults, the collapse 417 s against 301 s.
 - **Stage 2 with `kept`** began at 08:29 on the same card.
 
-## 17. The magnetised star at 0.25, read 2 January 2027, 10:37: `kept` misses criterion b
+## 17. The magnetised star at 0.25, read 2 January 2027, 10:35: `kept` misses criterion b
 All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 of its 16 lines are met, the order of the field's loss is not.**
 
 | At 0.25 | defaults | `kept` | asked |
