@@ -176,12 +176,12 @@ B3 is run only if B1 and B2 are met.
 
 **Step 6, 2 January 2027: the run file, prepared before gate B is decided.** On a branch of its own, feat/sixth-order-runfile-0.20, which is joined only if gate B is met. `[evolution] difference_order` and `join_order`, both 4 by default, for `formulation = "gh"` on the processor.
 
-- *C2 met:* a hole at rest, a gauge wave on three boxes, and a moving hole with the joins alone. Each ends in the same bits straight, stopped and resumed, and on 1 and 4 threads (`solver/tests/difference_order_runs.rs`).
+- *C2 met:* a hole at rest, a gauge wave on one level, and the hole with the joins alone. Each ends in the same bits straight, stopped and resumed, and on 1 and 4 threads (`solver/tests/difference_order_runs.rs`).
 - *C1, in part:* the six run files of step 4 once more, with the same program before (bf67b563): the same bits in every output and every saved state. What differs is the list of settings, which names the new keys. The suite is still to be run.
 - *Identity:* a checkpoint without a key counts as 4. A resume with another value is refused, a branch may change it, and a branch without the room is refused.
 - *Refused by name:* all that step 6 lists. Also the edge `constraint_preserving`, which came after this plan: its own differences next to the edge are made for fourth order inside, and the two have not been worked out together. And a graphics card, until step 7.
 - *Warned of, not refused:* `difference_order = 6` with `join_order = 4` on several levels, and a `[gauge]` that leaves the coordinates of the hole's data.
-- *If B3 is missed:* run files with waves must still be refused, by the stopping rule. They are accepted now.
+- *After B3 was missed:* both keys are refused on refined boxes for everything but a hole at rest without spin (below).
 - *Before it is joined:* gate B's numbers go into the guide, which says that the gain on refined boxes is not measured yet.
 
 **Gate B, the hole on boxes: B1 and B2 met. Judged 2 January 2027, 07:39.** Largest errors from t = 5M to 20M; program 176ddcf1; a step of 6/6 costs 1.51 times a step of 4/4 (1.45 to 1.57 in 12 pairs).
@@ -196,3 +196,16 @@ B3 is run only if B1 and B2 are met.
 - The prediction was "met 65 %".
 - **B3, the gauge wave through boxes,** runs after the full suite of 176ddcf1 on the same computer.
 
+
+**Gate B, the wave through boxes: B3 missed. Judged 2 January 2027, 11:07.** With 64 points a wavelength the error with 6/6 is larger than with 4/4 at crossing 6:
+
+| Crossing | 4/4 | 6/6 | 6/6 against 4/4 |
+|---|---|---|---|
+| 1 to 5 | | | 1.5 to 3.1 times smaller |
+| 6 | 1.26076e-6 | 1.28670e-6 | **2 % larger** |
+
+The criterion allows no output with a larger error, so this one decides. The runs at 32 points and the remaining crossings are still going, for the record. Nothing is tuned or tried to save it.
+
+**What follows, by the stopping rule:** the option goes on for holes at rest. With more than one level run files refuse `difference_order = 6` and `join_order = 6`, each by itself too, for waves, flat space, and holes with a velocity or a spin.
+
+**Where this is narrower than the rule's words:** the rule says that run files with waves refuse the option. Waves on one level are still accepted, because B3 tested the joins and one level has none. The trial's long waves were on a periodic grid; a run file has no periodic edge, so there a wave has the edge `"fixed"`.

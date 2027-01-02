@@ -756,8 +756,8 @@ Time, Courant factor, dissipation and the constraint damping.
 | `t_end` | a number > 0 | required | L | the run ends here |
 | `courant` | a number > 0 and ≤ 0.75 | `0.25` |  | time step / spacing, both of the coarsest level |
 | `dissipation` | a number ≥ 0 | `0.1` |  | the Kreiss–Oliger factor of the dissipation |
-| `difference_order` | a whole number from 4 to 6 | `4` |  | order of the differences in space, 4 or 6; 6 is for a black hole at rest without spin and for waves, with the edge "fixed", on the processor |
-| `join_order` | a whole number from 4 to 6 | `4` |  | points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6; 6 on the processor. Only with `[grid] levels` above 1 |
+| `difference_order` | a whole number from 4 to 6 | `4` |  | order of the differences in space, 4 or 6; 6 is for a black hole at rest without spin, and on one level for waves too, with the edge "fixed", on the processor |
+| `join_order` | a whole number from 4 to 6 | `4` |  | points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6; 6 is for a black hole at rest without spin, on the processor. Only with `[grid] levels` above 1 |
 | `shift_term` | true or false | true with [[excision]] scheme = "copy", else false |  | a term against the growth of the shortest waves inside the horizon |
 | `damping` | a table | – |  | the damping of the constraints |
 

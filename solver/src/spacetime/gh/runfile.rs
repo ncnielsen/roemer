@@ -24,8 +24,8 @@
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
-//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin on the processor; 4 when not given
-//! # join_order = 6         # points per axis by which a finer box takes its edge from its parent; 4 when not given
+//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin, and for waves on one level, on the processor; 4 when not given
+//! # join_order = 6         # points per axis by which a finer box takes its edge from its parent, for a hole at rest without spin; 4 when not given
 //! [evolution.damping]
 //! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
 //! [[excision]]
@@ -295,9 +295,31 @@ fn leaves_its_coordinates(data: &GhData, p: &GhParams, gauge_source: &str) -> bo
     (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || p.mu_l != 0.0 || p.mu_s != 0.0
 }
 
+/// How messages name the joins of sixth order.
+const SIX_POINTS: &str = "[evolution] join_order = 6 with formulation = \"gh\"";
+
+/// Why sixth order is not for data that change with time on several levels.
+const WAVES_AT_JOINS: &str = "the joins between the boxes are of third order in time, and a moving wave did not get more accurate at every output";
+
+/// The joins of sixth order are for a black hole at rest without spin.
+fn joins_of_sixth_order(data: &GhData, device: &str) -> Result<(), String> {
+    let why = match data.black_hole() {
+        Some(hole) if hole.velocity == [0.0; 3] && hole.spin == 0.0 => None,
+        Some(hole) if hole.velocity == [0.0; 3] => Some(format!("they have not been tested with a spinning one (kerr_a = {})", hole.spin)),
+        _ => Some(WAVES_AT_JOINS.into()),
+    };
+    if let Some(why) = why {
+        return Err(format!("{SIX_POINTS} is for a black hole at rest without spin only: {why}. Leave the key out"));
+    }
+    if device == "gpu" {
+        return Err(format!("{SIX_POINTS} runs on the processor only: [device] kind = \"cpu\""));
+    }
+    Ok(())
+}
+
 /// What differences of sixth order cannot be used with. (The layer of copied time derivatives and the boxes' room are looked at on the grid:
 /// [`super::run::build`].)
-fn sixth_order(data: &GhData, excision: Option<&ExcisionSpec>, boundary: GhBoundary, device: &str) -> Result<(), String> {
+fn sixth_order(data: &GhData, levels: usize, excision: Option<&ExcisionSpec>, boundary: GhBoundary, device: &str) -> Result<(), String> {
     if let Some(hole) = data.black_hole() {
         if hole.velocity != [0.0; 3] {
             return Err(format!("{SIXTH} needs a black hole at rest (velocity = {:?}): the time derivatives copied next to the excised sphere are wrong at first order in the spacing when the hole moves", hole.velocity));
@@ -305,6 +327,8 @@ fn sixth_order(data: &GhData, excision: Option<&ExcisionSpec>, boundary: GhBound
         if hole.spin != 0.0 {
             return Err(format!("{SIXTH} needs a black hole without spin (kerr_a = {}): it has not been tested with a spinning one", hole.spin));
         }
+    } else if levels > 1 {
+        return Err(format!("{SIXTH} with more than one level is for a black hole at rest without spin only: {WAVES_AT_JOINS}. Leave the key out, or use [grid] levels = 1"));
     }
     if excision.is_some_and(|e| !e.copy) {
         return Err(format!("{SIXTH} needs [[excision]] scheme = \"copy\": the one-sided differences are of fourth order"));
@@ -386,11 +410,12 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         n => return Err(format!("[evolution] difference_order = {n}: 4 or 6")),
     };
     if sixth {
-        sixth_order(&data, excision.as_ref(), boundary, &device)?;
+        sixth_order(&data, grid.int("levels"), excision.as_ref(), boundary, &device)?;
     }
     let join_order = JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?;
-    if join_order != JoinOrder::Four && device == "gpu" {
-        return Err("[evolution] join_order = 6 with formulation = \"gh\" runs on the processor only: [device] kind = \"cpu\"".into());
+    // (one level refuses the key)
+    if join_order != JoinOrder::Four {
+        joins_of_sixth_order(&data, &device)?;
     }
     if let Some(o) = observe.iter().find(|o| o.kind == "metric_error") {
         let shell = Shell::of(o);

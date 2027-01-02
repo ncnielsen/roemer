@@ -188,7 +188,7 @@ per axis, exact for cubic functions, with an error of fourth order in the spacin
 - **It is an experiment.** Whether it improves a black-hole run is not known. The other errors at a join stay: the interpolation in time, and the finer box's values copied to the coincident points of its parent, are the same with both.
 - **It needs more room.** A box must lie at least 5 cells of its parent inside its parent's faces, with 4 points 4 cells. A box without that room is refused before the first step with its level and place; a box that moves
   stops the run when it comes closer, and adaptive boxes are cut there. Give the parent more points, or place the boxes further in.
-- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). `formulation = "gh"` takes it on the processor
+- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). `formulation = "gh"` takes it for a black hole at rest without spin, on the processor
   ([with differences of sixth order](generalized-harmonic.md#differences-of-sixth-order)). Stars of fluid and `system = "scalar_gauss_bonnet"` refuse
   6, and one level refuses the key, because it has no join.
 - Filling the edges reads 216 points in the place of 64 for each value; the planner of a run on several cards counts that.

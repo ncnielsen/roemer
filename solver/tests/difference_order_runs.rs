@@ -16,6 +16,7 @@ use std::path::Path;
 
 const DIFFERENCES: &str = "difference_order = 6\n";
 const JOINS: &str = "join_order = 6\n";
+const METRIC_ERROR: &str = "[[observe]]\nkind = \"metric_error\"\nevery = 0.1\nr_min = 2.0\nr_max = 3.0\n";
 
 /// A hole at rest on two boxes, 0.1M at the hole; the sphere is small so that the boxes can be.
 const HOLE: &str = r#"format = 4
@@ -58,14 +59,13 @@ kind = "constraints"
 every = 0.1
 "#;
 
-/// A gauge wave on three boxes, whose edge keeps its first values.
+/// A gauge wave on one level, whose edge keeps its first values.
 const WAVE: &str = r#"format = 4
 defaults = "0.18"
 system = "vacuum"
 [grid]
 spacing = 0.03125
 points = 33
-levels = 3
 [boundary]
 kind = "fixed"
 [initial_data]
@@ -74,7 +74,6 @@ amplitude = 0.1
 [evolution]
 formulation = "gh"
 difference_order = 6
-join_order = 6
 t_end = 0.03125
 [evolution.damping]
 gamma0 = 1.0
@@ -84,11 +83,6 @@ keep_last = true
 kind = "constraints"
 every = 0.015625
 "#;
-
-/// A moving, spinning hole that its boxes follow, with one-sided differences: for `join_order` alone.
-fn moving() -> String {
-    equality::gh(false).replace("[evolution]\n", &format!("[evolution]\n{JOINS}")) + "[checkpoint]\nkeep_last = true\n"
-}
 
 fn options() -> RunOptions {
     RunOptions::default().checkpoint_minutes(1e9)
@@ -149,13 +143,13 @@ fn a_hole_at_rest() {
 }
 
 #[test]
-fn a_wave() {
-    check("wave", WAVE, &[DIFFERENCES, JOINS]);
+fn a_wave_on_one_level() {
+    check("wave", WAVE, &[DIFFERENCES]);
 }
 
 #[test]
-fn a_moving_hole_with_joins_of_sixth_order() {
-    check("moving", &moving(), &[JOINS]);
+fn a_hole_with_joins_of_sixth_order_alone() {
+    check("joins", &without(HOLE, &[DIFFERENCES]), &[JOINS]);
 }
 
 /// The keys are part of the numerics: a resume with another value is refused both ways, also from a checkpoint that does not know the keys; a
@@ -193,7 +187,7 @@ fn a_branch_without_room_is_refused() {
     let dir = scratch("difference_order_no_room");
     // (8 cells from the parent's middle, where a box of 33 points has 8 to its faces: 4 are left)
     let far = without(HOLE, &[DIFFERENCES, JOINS]).replace("points = 41", "points = 33").replace("position = [0.03", "position = [0.83").replace("radius = 1.0", "radius = 0.7");
-    let far = far.replace("[[observe]]\nkind = \"metric_error\"\nevery = 0.1\nr_min = 2.0\nr_max = 3.0\n", "");
+    let far = far.replace(METRIC_ERROR, "");
     run(&far, &dir.join("run"), options().stop_after_steps(Some(1))).unwrap();
     let six = far.replace("[evolution]\n", &format!("[evolution]\n{DIFFERENCES}"));
     let e = run(&six, &dir.join("branch"), options().branch_from(Some(equality::checkpoint_path(&dir.join("run"))))).unwrap_err();
@@ -234,9 +228,39 @@ fn what_sixth_order_is_refused_with() {
     // a wave's edge lets it out if the file does not say otherwise
     refused(WAVE, "[boundary]\nkind = \"fixed\"\n", "", &[KEY, "sommerfeld"]);
     // room: 6 cells with both, 5 with one of them
-    refused(WAVE, "points = 33", "points = 21", &[KEY, "must lie 6 cells"]);
-    refused(&without(WAVE, &[JOINS]), "points = 33", "points = 17", &[KEY, "must lie 5 cells"]);
-    refused(&without(WAVE, &[DIFFERENCES]), "points = 33", "points = 17", &["join_order = 6", "must lie 5 cells"]);
+    let hole = without(HOLE, &[METRIC_ERROR]);
+    refused(&hole, "points = 41", "points = 21", &[KEY, "must lie 6 cells"]);
+    refused(&without(&hole, &[JOINS]), "points = 41", "points = 17", &[KEY, "must lie 5 cells"]);
+    refused(&without(&hole, &[DIFFERENCES]), "points = 41", "points = 17", &["join_order = 6", "must lie 5 cells"]);
+}
+
+/// With more than one level both keys, together and alone, are for a hole at rest without spin; a wave keeps the differences on one level.
+#[test]
+fn waves_on_boxes_are_refused() {
+    let levels = |t: &str, n: usize| t.replacen("[grid]\n", &format!("[grid]\nlevels = {n}\n"), 1);
+    let evolution = |keys: &str| format!("formulation = \"gh\"\n{keys}");
+    let plain = without(WAVE, &[DIFFERENCES]);
+    let why = ["at rest without spin only", "third order in time", "at every output", "Leave the key out"];
+    let differences = [&why[..], &["more than one level", "or use [grid] levels = 1"][..]].concat();
+    let wave = "kind = \"gauge_wave\"\namplitude = 0.1\n";
+    for data in [wave, "kind = \"linear_wave\"\namplitude = 0.01\n", "kind = \"flat\"\n"] {
+        let text = plain.replace(wave, data);
+        build(&parse(&levels(&text, 2)).unwrap()).unwrap();
+        for (keys, named) in [(DIFFERENCES.to_string(), DIFFERENCES), (JOINS.to_string(), JOINS), (format!("{DIFFERENCES}{JOINS}"), DIFFERENCES)] {
+            refused(&levels(&text, 2), "formulation = \"gh\"\n", &evolution(&keys), &[&[named.trim()][..], if named == JOINS { &why[..] } else { &differences }].concat());
+        }
+        // also where the file does not name the edge
+        refused(&without(&levels(&text, 2), &["[boundary]\nkind = \"fixed\"\n"]), "formulation = \"gh\"\n", &evolution(DIFFERENCES), &differences);
+        for one in [text.clone(), levels(&text, 1)] {
+            build(&parse(&one.replace("formulation = \"gh\"\n", &evolution(DIFFERENCES))).unwrap()).unwrap();
+        }
+    }
+    let joins = without(HOLE, &[DIFFERENCES]);
+    for text in [HOLE, &joins, &without(HOLE, &[JOINS])] {
+        build(&parse(text).unwrap()).unwrap();
+    }
+    refused(&joins, "mass = 1.0\n", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]\n", &["join_order = 6", "at rest without spin", "third order in time"]);
+    refused(&joins, "mass = 1.0\n", "mass = 1.0\nkerr_a = 0.1\n", &["join_order = 6", "at rest without spin", "spinning one"]);
 }
 
 #[test]
@@ -268,6 +292,6 @@ fn what_is_warned_of() {
     let warnings = |t: &str| parse(t).unwrap().warnings().join("\n");
     assert_eq!(warnings(HOLE), "");
     assert!(warnings(&without(HOLE, &[JOINS])).contains("join_order = 4"));
-    let text = without(HOLE, &["[[observe]]\nkind = \"metric_error\"\nevery = 0.1\nr_min = 2.0\nr_max = 3.0\n"]);
+    let text = without(HOLE, &[METRIC_ERROR]);
     assert!(warnings(&text.replace("source = \"initial\"", "mu_l = 0.1")).contains("first order"));
 }
