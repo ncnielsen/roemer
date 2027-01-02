@@ -220,6 +220,11 @@ A checkpoint is written atomically, and the previous one is kept as `.prev`. A s
 has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
+The `config` text should hold everything that defines the run. The number of steps, the time step and the spacing are compared as well: a checkpoint with others is refused, also when the text is the same.
+
+`run_until(log, Some(k))` stops before step `k`, writes a checkpoint if you turned them on, and returns `false`. Call it again, or `run`, on the same `Simulation` to go on from that step:
+the result is computationally equivalent to a run without a stop. Once the run has reached its end, or failed, another call is refused; make a new `Simulation` for a new run.
+
 `Simulation` steps through the same run loop as the run-file runners (`roemer_core::run`: one
 loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
 header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,

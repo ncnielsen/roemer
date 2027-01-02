@@ -349,6 +349,17 @@ impl CheckpointConfig {
     }
 }
 
+/// What a [`Simulation`] has done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Progress {
+    /// Nothing, or taken over from a checkpoint.
+    Ready,
+    /// Stopped before the step `first_step`.
+    Halted,
+    /// Reached its end, or failed: there is no step to go on from.
+    Ended,
+}
+
 /// An evolver, observers, the time grid and checkpoints.
 pub struct Simulation {
     evolver: Box<dyn Evolver>,
@@ -358,6 +369,9 @@ pub struct Simulation {
     sample_every: usize,
     checkpoint: Option<CheckpointConfig>,
     first_step: usize,
+    progress: Progress,
+    /// The spheres registered with the evolver ([`sphere_key`]).
+    registered: Vec<u64>,
     resumed_meta: Option<Vec<f64>>,
     /// The lineage of the checkpoint this run resumed from, with this resume added.
     lineage: Option<toml::Table>,
@@ -369,7 +383,7 @@ impl Simulation {
         let h = evolver.host().h();
         let dt = dt_factor * h;
         let steps = (t_end / dt).round() as usize;
-        Self { evolver, observers: Vec::new(), dt, steps, sample_every: 4, checkpoint: None, first_step: 0, resumed_meta: None, lineage: None }
+        Self { evolver, observers: Vec::new(), dt, steps, sample_every: 4, checkpoint: None, first_step: 0, progress: Progress::Ready, registered: Vec::new(), resumed_meta: None, lineage: None }
     }
 
     /// Add an observer (observers are called in the order added).
@@ -399,6 +413,7 @@ impl Simulation {
         let gone_on = begin.go_on(&mut sys, &mut slots, &mut [], &mut env);
         if let Some((op, lineage)) = gone_on.map_err(|e| of_the_run(&mut sys, e))? {
             self.first_step = env.clock.first;
+            self.progress = Progress::Ready;
             self.resumed_meta = Some(op.f64s("simulation.meta").map_err(checkpoint_error)?.to_vec());
             self.lineage = Some(lineage);
         }
@@ -426,9 +441,15 @@ impl Simulation {
         self.run_until(log, None).map(|_| ())
     }
 
-    /// Run, stopping before step `halt_at` with a checkpoint written. Returns `false` if halted. Steps through the
-    /// one run loop ([`crate::run::drive`]) with the system [`crate::run::systems::single_grid::SingleGrid`].
+    /// Run, stopping before step `halt_at` with a checkpoint written. Returns `false` if halted; the next call goes on from there
+    /// (one that would halt at the same step or an earlier one does nothing), and the whole is the run without a stop. After the end, or an error, another
+    /// call is refused with an [`Error::Config`]. Steps through the one run loop ([`crate::run::drive`]) with the system [`crate::run::systems::single_grid::SingleGrid`].
     pub fn run_until(&mut self, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Result<bool> {
+        match self.progress {
+            Progress::Ended => return Err(Error::config("this Simulation has already run to its end or failed: make a new one to run again")),
+            Progress::Halted if halt_at.is_some_and(|k| k <= self.first_step) => return Ok(false),
+            _ => {}
+        }
         let mut spheres: Vec<SphereQuadrature> = Vec::new();
         for o in &self.observers {
             for s in o.spheres() {
@@ -442,7 +463,10 @@ impl Simulation {
                             crate::spacetime::z4c_grid::PSI4_MARGIN
                         ));
                     }
-                    self.evolver.register_sphere(&s)?;
+                    if !self.registered.contains(&sphere_key(&s)) {
+                        self.evolver.register_sphere(&s)?;
+                        self.registered.push(sphere_key(&s));
+                    }
                     spheres.push(s);
                 }
             }
@@ -450,9 +474,13 @@ impl Simulation {
         let lineage = self.lineage.clone().unwrap_or_else(|| crate::run::resume::started(&[]));
         let (begin, mut sys, mut slots) = parts(self.checkpoint.as_ref(), &mut *self.evolver, &mut self.observers, spheres, self.sample_every, self.steps, self.dt, halt_at);
         let mut env = Env::new("simulation", None, Clock { t0: 0.0, dt: self.dt, first: self.first_step, steps: self.steps }, &mut log);
+        self.progress = Progress::Ended;
         match begin.launch(lineage, &mut sys, &mut slots, &mut [], &mut env) {
             Ok(Ending::Completed | Ending::EndedByObserver) => Ok(true),
-            Ok(Ending::Stopped) => Ok(false),
+            Ok(Ending::Stopped) => {
+                (self.first_step, self.progress) = (env.s, Progress::Halted);
+                Ok(false)
+            }
             Err(e) => Err(of_the_run(&mut sys, e)),
         }
     }
@@ -481,7 +509,7 @@ fn parts<'a>(
     halt_at: Option<usize>,
 ) -> (Begin<'a>, SingleGrid<'a>, Vec<ObserverSlot<'a>>) {
     let begin = Begin {
-        whose: Whose::Library { config: ck.map_or("", |c| &c.config), steps, observers: observers.len() },
+        whose: Whose::Library { config: ck.map_or("", |c| &c.config), steps, observers: observers.len(), dt, spacing: evolver.host().h() },
         attrs: &[],
         output: None,
         checkpoint: ck.map(|c| c.path.clone()),
@@ -562,6 +590,57 @@ mod tests {
         assert!(err.to_string().contains("not finite"), "{err}");
         assert!(!other.exists());
         assert_eq!(step_of(&path), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A smooth pulse of the lapse, so that the state changes at every step.
+    fn pulse(h: f64) -> crate::spacetime::z4c_grid::Z4cGrid {
+        use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+        let mut g = Z4cGrid::new(13, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.02 * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2])).exp(), [0.0; 3]));
+        g
+    }
+
+    /// Stopped twice and continued on the same object, a run has the state and the samples of the run without a stop; then it has ended.
+    #[test]
+    fn a_second_call_goes_on_from_the_first() {
+        let make = || {
+            let mut s = Simulation::new(Box::new(CpuZ4c::new(pulse(0.5), Gauge::default(), Integrator::Rk4, 0.1)), 1.0, 0.25);
+            s.observe(Box::new(ConstraintNorms::new(1.5))).sample_every(1);
+            s
+        };
+        let result = |s: &Simulation| (s.evolver().host().raw().iter().map(|v| v.to_bits()).collect::<Vec<_>>(), s.observers()[0].checkpoint_state().iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+        let (mut whole, mut parts) = (make(), make());
+        whole.run(|_| {}).unwrap();
+        assert!(!parts.run_until(|_| {}, Some(3)).unwrap());
+        assert!(!parts.run_until(|_| {}, Some(3)).unwrap());
+        assert!(!parts.run_until(|_| {}, Some(5)).unwrap());
+        assert!(parts.run_until(|_| {}, None).unwrap());
+        assert!(result(&whole) == result(&parts), "the stopped run is another one");
+        assert_eq!(result(&whole).1.len(), 4 * 9);
+        for s in [&mut whole, &mut parts] {
+            let e = s.run(|_| {}).unwrap_err();
+            assert!(matches!(&e, Error::Config { message } if message.contains("already run to its end")), "{e}");
+        }
+    }
+
+    /// A resume with another time step, or another spacing with the same time step and number of points, is refused also when the caller's text is the same.
+    #[test]
+    fn checkpoint_refuses_another_time_step_or_spacing() {
+        let dir = std::env::temp_dir().join(format!("ckpt_step_{}", std::process::id()));
+        let path = dir.join("run.ckpt");
+        // (8 steps each)
+        let make = |h: f64, factor: f64| Simulation::new(Box::new(CpuZ4c::new(pulse(h), Gauge::default(), Integrator::Rk4, 0.0)), 8.0 * factor * h, factor);
+        let config = || CheckpointConfig::new(path.clone(), 1e9, "the same");
+        let mut a = make(0.5, 0.25);
+        a.checkpoint(config(), &mut |_| {}).unwrap();
+        assert!(!a.run_until(|_| {}, Some(3)).unwrap());
+        for (h, factor, says) in [(0.5, 0.125, "time step 0.125, and this run has 0.0625"), (0.25, 0.5, "spacing 0.5, and this run has 0.25")] {
+            let mut b = make(h, factor);
+            let e = b.checkpoint(config(), &mut |_| {}).map(|_| ()).unwrap_err().to_string();
+            assert!(e.contains(says), "{e}");
+        }
+        make(0.5, 0.25).checkpoint(config(), &mut |_| {}).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 
