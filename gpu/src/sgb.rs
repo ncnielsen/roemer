@@ -2,7 +2,7 @@
 //! [`crate::gh`] with the right-hand side of `roemer_core::spacetime::sgb` (kernel in `sgb.cu`), computationally
 //! equivalent to the processor's (identical to the last bit).
 
-use crate::gh::{GpuGhGrid, GpuGhTree, Source};
+use crate::gh::{GpuGhGrid, GpuGhTree, Orders, Source};
 use roemer_core::spacetime::gh::tree::GhTree;
 use roemer_core::spacetime::gh::GhGrid;
 use roemer_core::spacetime::sgb::grid::{SgbKernel, NF};
@@ -12,7 +12,7 @@ pub(crate) const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 
 
 fn source(k: &SgbKernel, eps_ko: f64, shift_term: bool) -> Source<'static> {
     let (p, v) = (&k.params, k.velocity);
-    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko, f64::from(u8::from(shift_term))], nf: NF }
+    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko, f64::from(u8::from(shift_term))], nf: NF, orders: Orders::default() }
 }
 
 /// One grid stepped on the GPU (`GhGrid::step_kernel_with` with the [`SgbKernel`]).

@@ -55,6 +55,7 @@ fn programs() -> Vec<(String, String)> {
     add("weyl", crate::weyl::program(false));
     add("weyl_slab", crate::weyl::program(true));
     add("gh", crate::gh::GH_SRC.to_string());
+    add("gh_sixth", crate::gh::GH_SIXTH_SRC.to_string());
     let gauge = GhParams { gamma0: 1.0, ..GhParams::default() };
     for (name, p) in [("harmonic", gauge), ("shift", GhParams { mu_s: 0.3, ..gauge }), ("logarithm", GhParams { mu_l: 0.3, mu_s: 0.3, ..gauge })] {
         add(&format!("gh_printed_{name}"), crate::gh::printed_source(&p));

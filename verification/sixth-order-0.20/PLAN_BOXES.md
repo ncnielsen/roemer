@@ -216,3 +216,11 @@ The criterion allows no output with a larger error, so this one decides. Nothing
 So it is missed at two outputs of twenty, by 2 % and 32 %, both with 64 points.
 
 **What follows: the stopping rule is followed as written.** The option goes on for holes at rest only, and run files with waves refuse it, on one level as on refined boxes. Run files take `difference_order = 6` and `join_order = 6`, each by itself too, for a hole at rest without spin and for nothing else. The library keeps the option for periodic boxes, where the trial tested it.
+
+**Step 7, 2 January 2027: cards, emulated.** The kernels of sixth order are a file of their own, `gpu/src/gh_sixth.cu`, which a run gets only with one of the options: the differences, the shift term and the dissipation in `gh_rhs6`, the joins with 6 points in `gh_band6`. Run files take both keys with `[device] kind = "gpu"` for the same hole as on the processor.
+
+- *C3 met on the emulated card:* the processor's bits in every value. On one grid: a gauge wave, waves in every direction on a periodic box, and a hole with and without the shift term and the dissipation (test GH5). On three boxes, one of which moves between the steps: differences, joins and both (GH6). From run files on one level and on two: straight, stopped on the processor and resumed on the card, and the other way round, with every row of the output (`gpu/tests/run_files_on_both_devices.rs`, `gh_run_file_of_sixth_order`).
+- *For AMD cards* the program compiles (gfx1201), with every function inlined and a stack of known size.
+- *C1, in part:* the tests GH1 to GH4, those of the other systems on these grids, and the run files without the keys give the processor's bits as before. The suite is still to be run.
+- *Still to be run:* C3 on one NVIDIA and one AMD card, and C4. `cards.sh` does both on the computer it is started on, C4 with 12 pairs (`gpu/examples/gh_sixth_speed.rs`).
+- *Refused by name, as before step 7:* several cards, blocks and two computers, which no generalized harmonic run has; and everything that the processor refuses. In the library, the other systems on these grids (scalar–Gauss–Bonnet and the vector field on a fixed hole) have no programs of sixth order and refuse such a grid on a card.

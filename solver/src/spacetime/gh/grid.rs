@@ -279,8 +279,7 @@ impl GhGrid {
     /// The outer band is four points wide, one more than at fourth order. Next to an excised sphere every point that would read an
     /// excised one takes the time derivatives of a point farther out (simple excision): see [`Self::copied_radius`].
     ///
-    /// An error, which names the reason, for a radiative or a constraint-preserving edge, one-sided differences at the sphere and a spinning hole. A graphics
-    /// card refuses a grid with the option.
+    /// An error, which names the reason, for a radiative or a constraint-preserving edge, one-sided differences at the sphere and a spinning hole.
     pub fn set_sixth_order(&mut self, on: bool) -> Result<(), String> {
         if on && self.boundary == GhBoundary::Radiative {
             return Err(format!("{SIXTH_ORDER} have no radiative edge"));

@@ -1,7 +1,7 @@
 //! The Proca test field round a Kerr hole on the GPU: the grids and the tree of [`crate::gh`]
 //! with the right-hand side of `roemer_core::fields::superradiance` (kernel in `superradiance.cu`), computationally equivalent to the processor's (identical to the last bit).
 
-use crate::gh::{GpuGhGrid, GpuGhTree, Source};
+use crate::gh::{GpuGhGrid, GpuGhTree, Orders, Source};
 use roemer_core::fields::superradiance::{ProcaKernel, NF};
 use roemer_core::spacetime::gh::tree::GhTree;
 use roemer_core::spacetime::gh::GhGrid;
@@ -18,12 +18,12 @@ struct MatterDerivs { double dgamma[3][6]; double dalpha[3]; double dbeta[3][3];
 
 /// One grid stepped on the GPU (`GhGrid::step_kernel_with` with the [`ProcaKernel`]).
 pub fn grid(g: &GhGrid, kernel: &ProcaKernel, eps_ko: f64) -> Result<GpuGhGrid, String> {
-    GpuGhGrid::with_source(g, &Source { src: &source_text(kernel), rhs: "sr_rhs", prm: vec![eps_ko], nf: NF })
+    GpuGhGrid::with_source(g, &Source { src: &source_text(kernel), rhs: "sr_rhs", prm: vec![eps_ko], nf: NF, orders: Orders::default() })
 }
 
 /// A refinement tree stepped on the GPU (`GhTree::step_kernel_with` with the [`ProcaKernel`]).
 pub fn tree(t: &GhTree, kernel: &ProcaKernel, eps_ko: f64) -> Result<GpuGhTree, String> {
-    GpuGhTree::with_source(t, &Source { src: &source_text(kernel), rhs: "sr_rhs", prm: vec![eps_ko], nf: NF })
+    GpuGhTree::with_source(t, &Source { src: &source_text(kernel), rhs: "sr_rhs", prm: vec![eps_ko], nf: NF, orders: Orders::default() })
 }
 
 #[cfg(test)]
