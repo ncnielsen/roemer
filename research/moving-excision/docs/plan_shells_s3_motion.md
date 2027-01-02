@@ -173,3 +173,16 @@ The runs start with the hole at rest, by note 1.
 **Note, 2 January 2027, 05:34, before the run: F6 begins early.** The plan starts F6 only after F5 has met C1 at 0.5, to save computing time. The third grid of F5 is at t = 54 of 100. Another computer's processor (8 cores) stands idle and costs nothing, so F6 begins there now, with the same commit, 06960da0, and the same command. Its criterion is unchanged. If F5 misses C1, F6 counts for nothing, as the plan says.
 
 **F6, judged 2 January 2027, 08:36: met.** In the long box that does not move, v = 0.5 at M/12, the hole crosses 50M of grid and completes 100M. Over 50–100M the largest constraint is 1.032 times its value at 50M. Both errors against those with the moving window: metric 1.072, constraint 0.997; at most 1.5 was allowed (prediction: met 80 %). So the window hides nothing at its rear, and by section "point 2" the box that follows the hole counts as crossing the grid. F6 counts for C1 only if F5 meets C1 at 0.5; its third grid is still running.
+
+**F5 at v = 0.5 on three grids, judged 2 January 2027, 09:00: C1 is missed.**
+
+| C1 | M/12 | M/16 | M/24 | |
+|---|---|---|---|---|
+| metric error, 50–100M | 1.48e-4 | 5.83e-5 | 1.06e-5 | order 3.82 and 3.80, at least 3: **met** |
+| largest constraint over 50–100M against its value at 50M | 1.03 | 1.12 | **4.14** | at most 2: **missed on M/24** |
+
+- On M/24 the constraint starts 7 times smaller than on M/16, stays level to about 40M and then rises faster and faster: 2.6e-6 at 50M, 4.5e-6 at 75M, 1.08e-5 at 100M. At 100M it is still below M/16 (1.64e-5) and M/12 (3.41e-5). The run ended by itself and the metric error stays in order.
+- So something grows that the larger errors of the coarser grids hide to 100M. Nothing is said here about its cause.
+- F6 was met, but C1 is not, so F6 counts for nothing beyond what it is: the window is not the cause on M/12.
+- The prediction was "all of C1 at 0.5: 35 %", with the order as the likeliest miss. It was the other point.
+- By the plan 0.1 and 0.3 are finished on M/24 and reported as what they are. They also show whether the growth depends on the speed. No other setting is tried to save C1.
