@@ -876,6 +876,17 @@ impl Registry {
                 return Err(format!("[evolution] join_order = {n} has no effect with one level (nothing is joined): leave it out").into());
             }
         }
+        let edges = rf.evolution.join_edges;
+        edges.check(join)?;
+        if rf.initial_data.is_star() {
+            edges.only_default("with a fluid")?;
+        }
+        if rf.grid.levels < 2 {
+            edges.only_default("with one level (nothing is joined)")?;
+        }
+        if rf.device.is_gpu() && (rf.device.memory.ram_expansion || !rf.device.cards.first_card_only()) {
+            edges.only_default("on several cards, in blocks or with RAM expansion")?;
+        }
         if let Some((kind, _)) = rf.initial_data.registered() {
             self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
         }

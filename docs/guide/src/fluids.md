@@ -151,7 +151,10 @@ orders of magnitude more accurate than MC at 256 cells, and a star's centre stay
 at the same spacing. HLLC sharpens contacts (the rarefaction problem, where the contact is the only jump), and costs
 little elsewhere. At strong shocks the differences are small, and MC can even be a little better than WENO-Z or MP5
 next to two colliding shocks. PPM, as Colella and Woodward built it, flattens every smooth extremum, the centre of a
-star included, so it is no better than MC there; it does well at shocks and contacts. For a merger, WENO-Z or MP5
+star included, so it is no better than MC there; it does well at shocks and contacts. For one star at rest on one box without refinement over several milliseconds, take
+`reconstruction = "wenoz"` together with `rho_atm = 1e-13` and `threshold = 1.0` in `[fluid.atmosphere]`: [its central density then stays within 0.6 %](known-limitations.md#star-drift), where it falls by 3.1 % with the defaults. With the
+default atmosphere WENO-Z loses rest mass at the star's surface, 1.1 % in 4.9 ms. No difference in running time was seen. If the run then stops because a cell could not be recovered, [set `reset_below = 1e-6` and `cold_below = 1e-4` too](neutron-star-matter.md#lower-floor).
+These densities are for a central density of 1.28 × 10⁻³; scale all three with that of your star. On refined boxes the two settings are not yet measured. For a merger, WENO-Z or MP5
 with HLLC and the positivity limiter is the combination closest to what WhiskyTHC and GR-Athena++ run.
 
 ## On the GPU

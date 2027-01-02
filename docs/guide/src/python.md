@@ -74,6 +74,8 @@ refused as the first argument.
   out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor; a constraint damping too strong
   for the time step); `notes`: what the
   reader says about the file (a default that a later version has changed, for example);
+- `suggestions`: [values of options that were measured to be better for this kind of run](numerical-options.md#what-roemer-check-suggests);
+  `without_advice`: the numerical options that the run can use, its file does not set and for which there is no suggestion;
 - `description`: what `roemer check` prints; `str(c)` is `"format 4: "` and the description. `c.as_dict()` gives every field as a `dict`.
 
 **Errors.** A wrong run file raises `RunFileError` with the parser's or the checks' message. The errors of the

@@ -197,7 +197,8 @@ fn change(key: &str, now: Option<&str>, then: Option<&str>) -> String {
 fn when_missing(key: &str) -> Option<&'static str> {
     match key {
         "[boundary] fall_off" => Some("1.0"),
-        "[gauge] fit_start" => Some("false"),
+        "[gauge] fit_start" | "[evolution] join_refill" => Some("false"),
+        "[evolution] join_uncopied" => Some("1"),
         _ => None,
     }
 }

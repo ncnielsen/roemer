@@ -2,7 +2,7 @@
 
 use super::{execute, BoxId, Boxes, Interval, Plan};
 use crate::mesh::grid::{BoxGrid, Equations};
-use crate::mesh::join::JoinOrder;
+use crate::mesh::join::{Edges, JoinOrder};
 use crate::mesh::nested::Refined;
 use crate::mesh::place::{offset, Cells};
 
@@ -19,13 +19,14 @@ pub(crate) struct GridBox<'a, G> {
 pub(crate) struct GridBoxes<'a, G, E> {
     pub levels: Vec<Vec<GridBox<'a, G>>>,
     pub join: JoinOrder,
+    pub edges: Edges,
     pub equations: &'a E,
 }
 
 /// One step of a grid that has no finer boxes.
 pub(crate) fn step_one<G: BoxGrid>(grid: &mut G, dt: f64, equations: &impl Equations<G>) {
     let one = GridBox { grid, origin: [0.0; 3], cells: [0; 3], parent: 0, older: &mut None };
-    execute(Plan::one_box(), dt, &mut GridBoxes { levels: vec![vec![one]], join: JoinOrder::Four, equations });
+    execute(Plan::one_box(), dt, &mut GridBoxes { levels: vec![vec![one]], join: JoinOrder::Four, edges: Edges::default(), equations });
 }
 
 impl<'a, G, E> GridBoxes<'a, G, E> {
@@ -68,6 +69,12 @@ impl<G: BoxGrid, E: Equations<G>> Boxes for GridBoxes<'_, G, E> {
         let (up, down) = self.levels.split_at_mut(b.level);
         let child = &down[0][b.index];
         let parent = &mut up[b.level - 1][child.parent];
-        Refined::restrict(parent.grid, child.grid, offset(child.cells, parent.cells));
+        Refined::restrict(parent.grid, child.grid, offset(child.cells, parent.cells), self.edges.copied_from());
+    }
+    fn refill(&mut self, b: BoxId) {
+        let join = self.join;
+        let (child, parent, offset) = self.with_parent(b);
+        let now = parent.raw();
+        Refined::fill_band(child.grid, parent.n(), parent.h(), offset, now, now, None, 1.0, join);
     }
 }

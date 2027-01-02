@@ -294,6 +294,7 @@ pub(super) fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
     }
+    r.edges().only_default("on several cards, in blocks or with RAM expansion")?;
     one_matter(r)?;
     Ok((nf, grid_source(g0)?))
 }

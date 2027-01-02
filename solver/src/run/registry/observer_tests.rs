@@ -90,3 +90,39 @@ fn a_fluid_is_seen_at_the_points() {
     let centre = v.sample([0.0; 3], |p| p.density).unwrap();
     assert!((centre / 1.28e-3 - 1.0).abs() < 0.03, "{centre}");
 }
+
+/// Many threads ask for the fluid of one box at the same time, each time of a new view. The fluid is found by parallel work, and a thread that
+/// waits for that work may take up another of the places; no thread may then wait for itself.
+#[test]
+fn threads_that_ask_for_the_fluid_at_once_do_not_wait_for_themselves() {
+    use crate::hydro::fluid3d::Tov;
+    use crate::hydro::fluid_options::FluidOptions;
+    use crate::hydro::fluid_tree::FluidTree;
+    let (done, ended) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let mut r = RefinedTree::new(vec![vec![(Z4cGrid::new(33, 1.5, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
+        r.fill_from_adm(|x| tov.at(x).0);
+        let eos = crate::hydro::eos::GammaLaw { gamma: 2.0 };
+        let t = FluidTree::new(r, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Default::default(), 0.1, false).unwrap();
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(8).build().unwrap();
+        let bits: Vec<u64> = (0..200)
+            .map(|i| {
+                let v = View::new(Sampler::of_stars(&t, [0.0; 3]), &[], 0.1);
+                pool.install(|| {
+                    if i % 2 == 0 {
+                        v.sphere(5.0, 16, |p| p.density).unwrap().1.iter().sum::<f64>().to_bits()
+                    } else {
+                        // as an extension may do it itself
+                        let q = SphereQuadrature::new(5.0, 16);
+                        let s: Vec<f64> = q.nodes.par_iter().map(|q| v.sample(q.x, |p| p.density).unwrap()).collect();
+                        s.iter().sum::<f64>().to_bits()
+                    }
+                })
+            })
+            .collect();
+        done.send(bits).unwrap();
+    });
+    let bits = ended.recv_timeout(std::time::Duration::from_secs(300)).expect("the threads wait for each other");
+    assert!(bits.iter().all(|b| *b == bits[0]));
+}

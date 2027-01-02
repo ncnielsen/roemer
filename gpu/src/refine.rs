@@ -13,7 +13,7 @@
 //! `Refined::follow`, upload. Moves happen every few steps at most, and this keeps them identical.
 
 use crate::device::{self, CudaFunction, CudaSlice};
-use crate::refine_tree::{fill_band, restrict_into, MISSING};
+use crate::refine_tree::{fill_band, restrict_into, MISSING, RESTRICT_FROM};
 use crate::step::{execute, fused, CardBoxes};
 use crate::{to_field_major, to_point_major, GpuZ4c, Storage};
 use roemer_core::mesh::refinement::Refined;
@@ -211,7 +211,7 @@ impl CardBoxes for ChainStep<'_> {
     fn inject(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
         let c = &mut *self.chain;
         let (up, here) = c.levels.split_at_mut(b.level);
-        restrict_into(&c.f_restrict, &mut up[p.level], c.origins[p.level], &here[0], c.origins[b.level])
+        restrict_into(&c.f_restrict, &mut up[p.level], c.origins[p.level], &here[0], c.origins[b.level], RESTRICT_FROM)
     }
 }
 
@@ -223,6 +223,7 @@ fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
     if r.join_order() != Default::default() {
         return Err("this evolver joins its boxes with 4 points per axis: build a GpuRefinedTree for a tree of another order".into());
     }
+    r.edges().only_default("with this evolver (build a GpuRefinedTree)")?;
     let mut c = Refined::new(r.levels.iter().map(|l| l[0].grid.clone()).collect());
     let older = (0..r.levels.len()).map(|l| r.older(l, 0).map(|v| v.to_vec())).collect();
     c.restore_state(r.t, r.levels.iter().map(|l| l[0].origin).collect(), older);

@@ -81,6 +81,7 @@ impl GpuFluidTree {
             }
             Op::Open { .. } => self.start_over(l, i),
             Op::Hand { .. } => self.hand(l, i),
+            Op::Refill { .. } => Err("a star's boxes fill their edges once".to_string()),
             Op::Inject { .. } => self.inject(l, i),
             Op::Average { .. } => self.average(l, i),
             Op::Correct { .. } => self.correct(l, i),
@@ -262,7 +263,7 @@ impl GpuFluidTree {
     fn inject(&mut self, l: usize, c: usize) -> Result<(), String> {
         let (p, ch) = Self::pair(&mut self.boxes, l, c);
         if let (Some(ps), Some(cs), Some((_, f_restrict))) = (p.space.as_mut(), ch.space.as_ref(), self.k.band.as_ref()) {
-            restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin)?;
+            restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin, RESTRICT_FROM)?;
         }
         Ok(())
     }

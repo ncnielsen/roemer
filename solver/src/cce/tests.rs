@@ -262,7 +262,7 @@ fn teukolsky_pipeline_converges() {
 /// `roemer cce` end to end on a file with a recorded worldtube (the Teukolsky wave of Barkett et al., α = 10⁻⁴): the
 /// output's strain series carries the (2,0) mode ¾√(32π/15) F⁽⁴⁾(u − 5) (∮ sin²θ ₋₂Y₂₀ dΩ = √(32π/15)).
 /// A file with the Teukolsky wave's worldtube (r = 5, α = `amp`) recorded every 0.1 for t = 0 … 9, for the command's tests.
-fn teukolsky_record(amp: f64, dir: &std::path::Path) -> std::path::PathBuf {
+pub(super) fn teukolsky_record(amp: f64, dir: &std::path::Path) -> std::path::PathBuf {
     let src = AnalyticWorldtube { radius: 5.0, metric: teukolsky_outgoing(amp, 1.0), t_range: (0.0, 10.0), fd: 0.005 };
     let rec = Grid::new(8);
     let mut o = crate::run::output::RunOutput::new();
@@ -433,7 +433,7 @@ fn long_evolutions_on_smooth_data() {
 
 /// A static metric seen from coordinates rotating with angular velocity `omega` about the z axis through the origin
 /// (x = R_z(Ωt) X), as `schwarzschild` does about its own centre.
-fn rotating_about_origin(base: Box<super::worldtube::AdmFn>, omega: f64) -> Box<super::worldtube::AdmFn> {
+pub(super) fn rotating_about_origin(base: Box<super::worldtube::AdmFn>, omega: f64) -> Box<super::worldtube::AdmFn> {
     Box::new(move |t, x| {
         let (c, s) = ((omega * t).cos(), (omega * t).sin());
         let xx = [c * x[0] + s * x[1], -s * x[0] + c * x[1], x[2]];
@@ -1093,18 +1093,28 @@ fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: 
 /// l_max 20.
 #[test]
 fn deformed_worldtube_radiates_no_news() {
+    deformed_worldtube(super::evolve::StateFilter::Replace);
+}
+
+/// The same hole and the same limits with the state filtered by removal (`roemer cce --filter remove`).
+#[test]
+fn deformed_worldtube_radiates_no_news_filtered_by_removal() {
+    deformed_worldtube(super::evolve::StateFilter::Remove);
+}
+
+fn deformed_worldtube(state_filter: super::evolve::StateFilter) {
     let lmax = super::cli::DEFAULT_L_MAX;
     let w = std::f64::consts::PI / 120.0;
     let metric = deformed_radially(schwarzschild(1.0, 0.0), 1.0, 1.0, move |t| (0.01 * (1.0 - (w * t).cos()), 0.01 * w * (w * t).sin()));
     let src = AnalyticWorldtube { radius: 20.0, metric, t_range: (0.0, 75.0), fd: 0.01 };
-    let mut cce = Cce::new(CceParams::new(lmax, 12, 0.2, 0.0, 70.0), &src).unwrap();
+    let mut cce = Cce::new(CceParams { state_filter, ..CceParams::new(lmax, 12, 0.2, 0.0, 70.0) }, &src).unwrap();
     let samples = cce.run().unwrap();
     let m = scri_modes(&cce.grid, &samples, 0.2, 8, 8);
     let modes = super::evolve::mode_list(8);
     let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
     let k = |l: usize| modes.iter().position(|&x| x == (l, 0)).unwrap();
     let dh = [2usize, 4, 6].map(|l| (m.strain.last().unwrap()[k(l)] - m.strain[0][k(l)]).abs());
-    println!("deformed worldtube, l_max {lmax}: max |N| (l ≤ 8, u ≥ 20) {nmax:.3e}; |Δh| (2,0) {:.2e} (4,0) {:.2e} (6,0) {:.2e}", dh[0], dh[1], dh[2]);
+    println!("deformed worldtube, l_max {lmax}, filter {state_filter:?}: max |N| (l ≤ 8, u ≥ 20) {nmax:.3e}; |Δh| (2,0) {:.2e} (4,0) {:.2e} (6,0) {:.2e}", dh[0], dh[1], dh[2]);
     assert!(nmax < 1e-6, "news {nmax:e}");
     assert!(dh.iter().all(|d| *d < 1e-6), "h changes {dh:?}");
 }

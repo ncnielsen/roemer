@@ -1,11 +1,12 @@
 //! Warnings of failures and limits that runs of ours have shown and that a run file gives away: a hole off the grid's middle, a star whose
-//! thin matter is reset, a leakage on large cells, strong density waves on a coarse grid, and a hole with CCZ4's covariant system. Said by `roemer check` ([`RunFile::warnings`])
+//! thin matter is reset, or lost with WENO-Z, a leakage on large cells, strong density waves on a coarse grid, and a hole with CCZ4's covariant system. Said by `roemer check` ([`RunFile::warnings`])
 //! and in the log at the start of a run; never a refusal.
 //!
 //! Every limit is a value that failed in a run. Between it and the first value known to be good nothing is said. The list of what was
 //! looked at: `context_ai_assisted_development/08_documentation/check_warnings_0.18.md`.
 
 use super::runfile::{InitialDataSpec, RunFile};
+use crate::hydro::fluid_scheme::Reconstruction;
 use crate::hydro::neutrinos::piece::{self, NeutrinoSpec};
 use crate::spacetime::cosmology::run::CosmologySpec;
 
@@ -16,6 +17,11 @@ pub const OFF_CENTRE: f64 = 0.8;
 /// `threshold` × `rho_atm` over the star's central density with which a star lost 1.5 to 6.4 % of its rest mass by t = 100: 1e-6 over 1.28e-3
 /// (`verification/soft-checks/lost_mass/README.md` at commit d053c2da).
 pub const RESET_DENSITY: f64 = 1e-6 / 1.28e-3;
+
+/// `threshold` × `rho_atm` over the star's central density, and the time, with which a star at rest lost 1 % of its rest mass with WENO-Z: 1e-8 over
+/// 1.28e-3, by 4.4 ms at spacing 0.5 (`verification/soft-checks/star_drift/README.md` at commit c0782fd4) and by 4.9 ms at 0.375.
+/// Both were on one box; the warning is given on refined boxes too. The time is for that central density and goes with one over its square root.
+pub const WENOZ_LOSS: (f64, f64) = (1e-8 / 1.28e-3, 893.0);
 
 /// The spacing with which the leakage gave 59 to 64 % of its limit (`verification/neutrino-leakage-convergence/RESULTS.md`).
 pub const LEAKAGE_SPACING: f64 = 0.15;
@@ -31,7 +37,7 @@ const ROUNDING: f64 = 1e-9;
 /// (No "t = " in them: that marks the lines of a run's progress in its log.)
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     // (with a fixed spacetime no hole moves, and the loss of a star was not measured)
-    let evolved = [off_centre, reset_matter, strong_waves, shrinks_with_ccz4].into_iter().filter(|_| !rf.evolution.cowling);
+    let evolved = [off_centre, reset_matter, wenoz_loses_mass, strong_waves, shrinks_with_ccz4].into_iter().filter(|_| !rf.evolution.cowling);
     evolved.chain([leakage as fn(&RunFile) -> Option<String>]).filter_map(|limit| limit(rf)).collect()
 }
 
@@ -85,6 +91,27 @@ fn reset_matter(rf: &RunFile) -> Option<String> {
     Some(format!(
         "warning: [fluid.atmosphere] threshold × rho_atm = {cut:.1e} is {:.1e} of the star's central density {rho_c}: matter thinner than that is deleted at the star's surface at every step. In our tests a star at rest lost 1.5 to 6.4 % of its rest mass within a time of 100 with {RESET_DENSITY:.1e}, and 0.01 % with a hundredth of it. Give a smaller rho_atm or threshold, and look at rest_mass of the observer fluid",
         cut / rho_c
+    ))
+}
+
+/// One star at rest, for a long time, with WENO-Z and an atmosphere that takes the thin matter of its surface.
+/// (A cut-off as dense as [`RESET_DENSITY`] has the warning of [`reset_matter`].)
+fn wenoz_loses_mass(rf: &RunFile) -> Option<String> {
+    let (rho_atm, rho_c) = match &rf.initial_data {
+        InitialDataSpec::Tov { rho_atm, rho_c, pressure_factor, velocity, .. } if *pressure_factor == 1.0 && *velocity == 0.0 => (*rho_atm, *rho_c),
+        InitialDataSpec::Stars { rho_atm, stars, .. } if stars.len() == 1 && stars[0].velocity == [0.0; 3] => (*rho_atm, stars[0].rho_c),
+        _ => return None,
+    };
+    let (e, a) = (&rf.evolution, &rf.evolution.atmosphere);
+    let (cut, (least, time)) = (a.threshold * rho_atm / rho_c, WENOZ_LOSS);
+    let long = e.t_end >= time * (1.28e-3 / rho_c).sqrt();
+    if e.fluid_scheme.reconstruction != Reconstruction::WenoZ || !long || a.profile.is_some() || cut < least * (1.0 - ROUNDING) || cut >= RESET_DENSITY * (1.0 - ROUNDING) {
+        return None;
+    }
+    Some(format!(
+        "warning: [fluid] reconstruction = \"wenoz\" with [fluid.atmosphere] threshold × rho_atm = {:.1e}, {cut:.1e} of the star's central density {rho_c}, in a run to {}: the star can lose rest mass at its surface. In our tests a star at rest on one box without refinement lost 1.1 % of it in 4.9 ms with {least:.1e}, and 1.1e-7 of it with threshold = 1.0 and rho_atm = 1e-13 for a central density of 1.28e-3. Set these two, and look at rest_mass of the observer fluid",
+        cut * rho_c,
+        e.t_end
     ))
 }
 
@@ -201,6 +228,26 @@ mod tests {
         for atmosphere in ["rho_atm = 1e-10", "rho_atm = 1e-8\nthreshold = 1.0", "rho_atm = 1e-16"] {
             silent(&read(STAR, &[("rho_atm = 1e-8", atmosphere)]));
         }
+    }
+
+    /// WENO-Z, the default atmosphere and a long run together; each of them changed, or the star not at rest: nothing is said.
+    #[test]
+    fn a_star_that_loses_mass_with_wenoz_is_warned_of() {
+        let (atmosphere, wenoz, long) = (("rho_atm = 1e-8", "rho_atm = 1e-10"), ("[fluid.eos]", "[fluid]\nreconstruction = \"wenoz\"\n[fluid.eos]"), ("t_end = 100.0", "t_end = 1000.0"));
+        let w = only(&read(STAR, &[atmosphere, wenoz, long]));
+        assert!(w.contains("threshold × rho_atm = 1.0e-8, 7.8e-6 of"), "{w}");
+        assert!(only(&read(STAR, &[atmosphere, wenoz, long, ("points = 65", "points = 65\nlevels = 2")])).contains("on one box without refinement"));
+        // (a dense cut-off has its own warning, and only that)
+        assert!(only(&read(STAR, &[wenoz, long])).contains("matter thinner than that"));
+        silent(&read(STAR, &[atmosphere, long]));
+        silent(&read(STAR, &[atmosphere, wenoz]));
+        silent(&read(STAR, &[("[fluid.eos]", "[fluid]\nreconstruction = \"ppm\"\n[fluid.eos]"), atmosphere, long]));
+        silent(&read(STAR, &[("rho_atm = 1e-8", "rho_atm = 1e-13\nthreshold = 1.0"), wenoz, long]));
+        silent(&read(STAR, &[("rho_atm = 1e-8", "rho_atm = 1e-10\nthreshold = 1.0"), wenoz, long]));
+        silent(&read(STAR, &[atmosphere, wenoz, long, ("k = 100.0", "k = 100.0\npressure_factor = 0.9")]));
+        let mut fixed = read(STAR, &[atmosphere, wenoz, long]);
+        fixed.evolution.cowling = true;
+        silent(&fixed);
     }
 
     /// The table that the leakage needs is not here, so its section is put into a star's file that is read.

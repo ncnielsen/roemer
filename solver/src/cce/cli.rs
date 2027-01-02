@@ -4,7 +4,7 @@
 //! it needs no GPU.
 
 use super::complex::C64;
-use super::evolve::{mode_list, scri_modes, Cce, CceParams, ScriModes};
+use super::evolve::{mode_list, scri_modes, Cce, CceParams, ScriModes, StateFilter};
 use super::memory::{balance_report, energy_flux_memory, BalanceReport, EARLY, LATE};
 use super::worldtube::ModalWorldtube;
 use crate::run::output::RunOutput;
@@ -172,6 +172,15 @@ fn positive_mass(m: f64) -> Result<f64, String> {
     if m > 0.0 && m.is_finite() { Ok(m) } else { Err(format!("--mass {m}: the total mass must be positive")) }
 }
 
+/// The value of `--filter`.
+fn filter_form(v: &str) -> Result<StateFilter, String> {
+    match v {
+        "replace" => Ok(StateFilter::Replace),
+        "remove" => Ok(StateFilter::Remove),
+        _ => Err(format!("--filter {v}: replace or remove")),
+    }
+}
+
 /// The report as `roemer cce` prints it.
 fn print_report(r: Option<BalanceReport>, m: &ScriModes, mass: f64) {
     match r {
@@ -300,6 +309,7 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (DEFAULT_L_MAX, 12usize, 0.2f64, 8usize);
     let (mut n_phi, mut l_record, mut l_filter) = (None, None, None);
     let mut mass = 1.0f64;
+    let mut state_filter = StateFilter::default();
     let file = arguments(args, "run's output", |a, val| {
         match a {
             "--series" => series = Some(val()?),
@@ -313,6 +323,7 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
             "--n-phi" => n_phi = Some(number(a, val()?)?),
             "--l-record" => l_record = Some(number(a, val()?)?),
             "--l-filter" => l_filter = Some(number(a, val()?)?),
+            "--filter" => state_filter = filter_form(&val()?)?,
             "--mass" => mass = positive_mass(number(a, val()?)?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
             _ => return Ok(false),
@@ -348,6 +359,7 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
     if let Some(l) = l_filter {
         params.l_filter = l;
     }
+    params.state_filter = state_filter;
     // the recorded modes the filtered evolution can follow: by default l ≤ l_filter (modes above it in the boundary
     // data spoiled the memory at r = 30 in the CCE gate, plan_cce_gate.md section 13)
     wt.truncate(l_record.unwrap_or(params.l_filter));
@@ -375,7 +387,8 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
         output.set_attr("warning", g);
     }
     output.set_attr("worldtube_radius", &format!("{radius}"));
-    output.set_attr("cce", &format!("l_max = {l_max}, radial points = {n_radial}, du = {dt}"));
+    let form = if state_filter == StateFilter::Remove { ", filter = remove" } else { "" };
+    output.set_attr("cce", &format!("l_max = {l_max}, radial points = {n_radial}, du = {dt}{form}"));
     let energy = super::energy::energy_by_l(&modes);
     for (i, e) in energy.iter().enumerate() {
         output.set_attr(&format!("energy.l{}", i + 2), &format!("{e:.6e}"));

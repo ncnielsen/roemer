@@ -49,13 +49,18 @@ impl Boxes for Toy {
         let p = self.parents[b.level][b.index];
         self.values[b.level - 1][p][3 + b.index % 3] = v;
     }
+    fn refill(&mut self, b: BoxId) {
+        let p = self.parents[b.level][b.index];
+        let now = &self.values[b.level - 1][p];
+        self.values[b.level][b.index][0] = now.iter().map(|v| v * v).sum::<f64>() / 7.0;
+    }
 }
 
 /// The toy after a step by the plan and one more by the right plan (which shows a wrong history too), None if the executor stopped.
 fn result(plan: &Plan) -> Option<Toy> {
     let mut toy = Toy::new(&plan.parents);
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(plan, 0.3, &mut toy))).ok()?;
-    execute(&Plan::new(plan.parents.clone()), 0.3, &mut toy);
+    execute(&Plan::with_edges(plan.parents.clone(), plan.edges), 0.3, &mut toy);
     Some(toy)
 }
 
@@ -79,9 +84,15 @@ fn plans_of_random_layouts_are_right() {
         let rates = plan.ops.iter().filter(|o| matches!(o, Op::Rates { .. })).count();
         assert_eq!(rates, parents.iter().enumerate().map(|(l, p)| 4 * p.len() << l).sum::<usize>());
         // kept while the boxes lie as they did, made anew when they do not
-        let mut slot = Some(Plan { parents: parents.clone(), matter: None, ops: Vec::new() });
+        let mut slot = Some(Plan { parents: parents.clone(), matter: None, edges: Edges::default(), ops: Vec::new() });
         assert!(Plan::kept(&mut slot, parents).ops.is_empty());
         assert_eq!(Plan::kept(&mut slot, vec![vec![0], vec![0; 4]]).ops, Plan::new(vec![vec![0], vec![0; 4]]).ops);
+        // with the edges filled again the same list has one operation more for every step of a box's parent
+        let edges = Edges { refill: true, ..Edges::default() };
+        let more = Plan::kept_with(&mut slot, plan.parents.clone(), edges);
+        let (refills, rest): (Vec<Op>, Vec<Op>) = more.ops.iter().partition(|o| matches!(o, Op::Refill { .. }));
+        assert_eq!(refills.len(), plan.parents.iter().skip(1).enumerate().map(|(l, p)| p.len() << l).sum::<usize>());
+        assert_eq!(rest, plan.ops);
     }
 }
 
@@ -91,14 +102,15 @@ fn plans_of_random_layouts_are_right() {
 fn every_harmful_fault_is_found() {
     let layouts: [&[&[usize]]; 5] = [&[&[0]], &[&[0], &[0]], &[&[0], &[0, 0]], &[&[0], &[0], &[0]], &[&[0], &[0, 0], &[1]]];
     let (mut planted, mut harmless, mut accepted) = (0, 0, 0);
-    for layout in layouts {
-        let right = Plan::new(layout.iter().map(|l| l.to_vec()).collect());
+    let refill = Edges { refill: true, ..Edges::default() };
+    for (layout, edges) in layouts.into_iter().flat_map(|l| [(l, Edges::default()), (l, refill)]) {
+        let right = Plan::with_edges(layout.iter().map(|l| l.to_vec()).collect(), edges);
         let expected = result(&right).unwrap();
         let mut plant = |ops: Vec<Op>| {
             if ops == right.ops {
                 return;
             }
-            let plan = Plan { parents: right.parents.clone(), matter: None, ops };
+            let plan = Plan { parents: right.parents.clone(), matter: None, edges, ops };
             planted += 1;
             let same = result(&plan).is_some_and(|r| r == expected);
             harmless += same as usize;
@@ -137,6 +149,7 @@ fn every_harmful_fault_is_found() {
                     Op::Keep { .. } => Op::Keep { b },
                     Op::Hand { .. } => Op::Hand { b },
                     Op::Inject { .. } => Op::Inject { b },
+                    Op::Refill { .. } => Op::Refill { b },
                     Op::Release { .. } => Op::Release { b },
                     _ => unreachable!(),
                 }));

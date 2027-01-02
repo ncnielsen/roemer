@@ -220,6 +220,26 @@ fn check_says_where_the_shells_lie() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// `roemer check` has a part with suggestions, for every reader; a run says nothing of them.
+#[test]
+fn check_suggests_and_run_does_not() {
+    let d = folder("suggests");
+    std::fs::write(d.join("a/flat.toml"), FLAT).unwrap();
+    std::fs::write(d.join("a/gh.toml"), gh_flat()).unwrap();
+    let hole = "format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 4\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.0625, 0.0625, 0.0625]\n[gauge]\neta = 0.9\n[evolution]\nt_end = 26.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    std::fs::write(d.join("a/hole.toml"), hole).unwrap();
+    let o = roemer(&d, &["check", "a/flat.toml", "a/gh.toml", "a/hole.toml"]);
+    let out = text(&o.stdout);
+    assert_eq!(o.status.code(), Some(0), "{out}{}", text(&o.stderr));
+    for line in ["flat: no suggestions for this run\n", "flat:   roemer check has no advice on [boundary] fall_off, ", "gh: no suggestions: ", "hole: suggestions, ", "hole:   [boundary] fall_off = 3.0\n"] {
+        assert!(out.contains(line), "{line}: {out}");
+    }
+    let o = roemer(&d, &["run", "a/flat.toml"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o.stderr));
+    assert!(!(text(&o.stdout) + &text(&o.stderr)).contains("suggest"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// `roemer check --data` weighs the stars and warns, without refusing, of each whose mass is not the one asked for.
 #[test]
 fn check_data_warns_of_a_star_of_another_mass() {

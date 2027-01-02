@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased] — 1.0
 
 ### Added
+- **Two choices about what a coarser box takes back from a finer one, off unless asked for.** `[evolution] join_uncopied` (1) is the number of the parent's layers inside a box that keep their own values, and `join_refill = true` fills the box's edge once more after the parent took its values. They are for runs without a fluid, on the processor or one card. Whether they help is not measured yet. In the library: `mesh::join::Edges`, `RefinedTree::set_edges`.
 - **RAM expansion for every refined grid without a fluid, and for cosmology.** `[device] ram_expansion = true` was for stars on refined boxes only. Now black holes, boson stars, Proca stars and light take it too, on one grid or refined boxes that move and merge, and so do cosmological runs and vacuum on a periodic grid. The boxes that do not fit the card wait in main memory and go through the card in windows, once per step; the finest boxes stay on the card. The results are the same to the last bit. The time has not been measured on a card yet; estimated from measured speeds, a step takes 1.1 to 1.6 times as long.
 - **`roemer check` tells the plan of such a run**: which boxes stay on the card, how much of the card and of the main memory it takes, and the bytes that move in a step. The run moves exactly those bytes.
 - `multi::ram` of the GPU crate, with `SweptTree` and `SweptPeriodic`.
@@ -21,6 +22,11 @@ All notable changes are recorded here. The format follows
 ## [Unreleased] — 0.20
 
 ### Added
+- **`roemer check` suggests values that were measured to be better.** For an option that the run file does not set it names the value, what it improved and by how much, what it costs, and the measurement, if that was made with a run like yours:
+  for a black hole at rest near the outer edge, for a star at rest on refined boxes, for a spinning hole with few cells, and for a long vacuum run in harmonic slicing without damping. For a star at rest on one box without refinement over several milliseconds it names two settings that belong together, `reconstruction = "wenoz"` and a thinner atmosphere:
+  the central density was off by +0.59 % with them and by −3.14 % with the defaults ([A star in equilibrium drifts](docs/guide/src/known-limitations.md#star-drift)). A last line names the other numerical options that your run can use and its file does not set, and links to what they do. No run changes, and `roemer run` prints none of it.
+  In Rust: `RunFile::suggestions()` and `RunFile::options_without_advice()`; in Python: `suggestions` and `without_advice` of `nr.check`. The guide: [What `roemer check` suggests](docs/guide/src/numerical-options.md#what-roemer-check-suggests).
+- **A warning of lost rest mass,** in `roemer check` and at the start of a run: one star at rest on one box with `reconstruction = "wenoz"` and the default atmosphere lost 1.1 % of its rest mass in 4.9 ms. It is given for such runs of 4.4 ms or longer and says which atmosphere avoids the loss. No value of any run changes.
 - **`roemer check` tells when the outer edge can be felt.** The edge disturbs every run a little from its first step on, and the disturbance travels inwards. For each hole, each star and each sphere of `waves`, `psi4`, `adm` and `cce_worldtube` the command prints how long the first signal needs at least,
   by changes of the lapse and by light, beside the end of the run. For one star at rest it also tells how much the edge can change the central density, from a rule that was measured and then tested on another star:
   for a star of 1.4 solar masses with the default edge at 24 solar masses up to 1.2 %, at 48 up to 0.25 % ([results](verification/outer-distance/README.md)). For holes and waves there is no such rule yet. No value of any run changes. The guide says how to move the edge away with one more coarse level: [Run files](docs/guide/src/run-files.md#how-far-away-the-edge).
@@ -30,6 +36,9 @@ All notable changes are recorded here. The format follows
 - `registry::vec3` and `ObserverArgs::number` read a key in a build function, as `number` does.
 - **Three guards of what must go on working:** a small checkpoint of every kind of run, which each later version continues in a test; an extension outside the workspace, which must go on compiling and running; and a build with the oldest Rust that `Cargo.toml` names. The guide: [Running the tests](docs/guide/src/validation.md#what-users-depend-on).
 - The guide's chapter [Extending the software](docs/guide/src/extensions.md) is written anew, with a second whole program: a ring of waves, a field with mass, an observer and a star (`roemer/examples/waves.rs`).
+- **`roemer cce --filter remove` keeps rounding from adding up in the extraction of waves to infinity.** After each step the highest angular modes leave the evolved fields. By default the modes that stay are written anew each time, and their rounding error grows with the number of steps.
+  With `remove` the highest modes are computed alone and subtracted. On an exact wave the error of the news after 250 steps is 49 times smaller (4.2·10⁻¹² in place of 2.05·10⁻¹⁰). It is off unless you ask for it, and every other extraction keeps its values to the last bit.
+  The guide: [Rounding over many steps](docs/guide/src/null-infinity.md#rounding-over-many-steps).
 
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.

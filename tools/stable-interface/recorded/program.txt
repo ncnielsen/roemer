@@ -75,6 +75,7 @@ option   roemer/src/cli.rs: --version
 option   roemer/src/cluster.rs: --from-checkpoint
 option   roemer/src/cluster.rs: --help
 option   solver/src/cce/cli.rs: --dt
+option   solver/src/cce/cli.rs: --filter
 option   solver/src/cce/cli.rs: --l-filter
 option   solver/src/cce/cli.rs: --l-max
 option   solver/src/cce/cli.rs: --l-out

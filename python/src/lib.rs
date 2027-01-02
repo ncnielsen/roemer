@@ -98,6 +98,10 @@ pub struct CheckInfo {
     /// The extensions' tables the file has (`[neutrinos]`, …).
     pub sections: Vec<String>,
     pub warnings: Vec<String>,
+    /// Options with a value that was measured to be better for this kind of run ([`RunFile::suggestions`]), one sentence or more each.
+    pub suggestions: Vec<String>,
+    /// The numerical options that the run can use, its file does not set and for which there is no suggestion ([`RunFile::options_without_advice`]).
+    pub without_advice: Vec<String>,
     /// Which defaults and repaired faults are newer than the file's `defaults`, and which of its files are not here.
     pub notes: Vec<String>,
     /// Whether the boxes' layout was checked (not when the run needs more memory than the machine has).
@@ -165,6 +169,8 @@ pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: 
             observers: rf.observe.iter().map(|o| o.kind.clone()).collect(),
             sections: rf.sections.keys().cloned().collect(),
             warnings,
+            suggestions: rf.suggestions().iter().map(|s| s.to_string()).collect(),
+            without_advice: rf.options_without_advice(),
             notes: notes(text, folder, &reg),
             layout_checked: fits,
             data_checked: fits && data,
@@ -185,6 +191,8 @@ pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: 
                 observers: Vec::new(),
                 sections: Vec::new(),
                 warnings: Vec::new(),
+                suggestions: Vec::new(),
+                without_advice: Vec::new(),
                 notes: Vec::new(),
                 layout_checked: false,
                 data_checked: false,
@@ -285,6 +293,8 @@ fn check<'py>(py: Python<'py>, text: String, name: String, folder: PathBuf, data
     d.set_item("observers", &c.observers)?;
     d.set_item("sections", &c.sections)?;
     d.set_item("warnings", &c.warnings)?;
+    d.set_item("suggestions", &c.suggestions)?;
+    d.set_item("without_advice", &c.without_advice)?;
     d.set_item("notes", &c.notes)?;
     d.set_item("layout_checked", c.layout_checked)?;
     d.set_item("data_checked", c.data_checked)?;
@@ -460,6 +470,7 @@ mod tests {
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
+        assert!(c.suggestions.is_empty() && c.without_advice.iter().any(|o| o == "[evolution] dissipation_weight"), "{:?}", c.without_advice);
         let c = check_info(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "star", Path::new(""), false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
         assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);

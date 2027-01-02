@@ -25,7 +25,7 @@ use roemer_core::mesh::refinement::RESTRICT_MARGIN;
 use roemer_core::mesh::step::{BoxId, Plan};
 use roemer_core::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
 use roemer_core::run::runner::RefinedStepper;
-use roemer_core::mesh::join::JoinOrder;
+use roemer_core::mesh::join::{Edges, JoinOrder};
 use roemer_core::mesh::place;
 use roemer_core::spacetime::z4c::Z4cParams;
 
@@ -69,6 +69,8 @@ pub struct GpuRefinedTree {
     pub t: f64,
     /// How the bands and new layers are taken from the parents (the tree's), and the kernels for it.
     join: JoinOrder,
+    /// What the parents take back (the tree's).
+    edges: Edges,
     f_fill: CudaFunction,
     f_restrict: CudaFunction,
     f_shift: CudaFunction,
@@ -97,6 +99,7 @@ impl GpuRefinedTree {
             levels: vec![vec![b0]],
             t: 0.0,
             join: r.join_order(),
+            edges: r.edges(),
             f_fill: k[0].clone(),
             f_restrict: k[1].clone(),
             f_shift: k[2].clone(),
@@ -129,8 +132,8 @@ impl GpuRefinedTree {
     }
 
     fn upload_from_s(&mut self, r: &RefinedTree) -> Result<(), String> {
-        if r.join_order() != self.join {
-            return Err("the tree joins its boxes in another order than the one this evolver was made for".into());
+        if r.join_order() != self.join || r.edges() != self.edges {
+            return Err("the tree joins its boxes in another way than the one this evolver was made for".into());
         }
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
@@ -310,7 +313,7 @@ impl GpuRefinedTree {
 
     fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         let mut plan = self.plan.take();
-        execute(Plan::kept(&mut plan, self.parents()), dt, &mut TreeStep { tree: self, params, eps_ko })?;
+        execute(Plan::kept_with(&mut plan, self.parents(), self.edges), dt, &mut TreeStep { tree: self, params, eps_ko })?;
         self.plan = plan;
         self.t += dt;
         Ok(())
@@ -365,8 +368,15 @@ impl CardBoxes for TreeStep<'_> {
     }
     fn inject(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
         let f = self.tree.f_restrict.clone();
+        let lo = self.tree.edges.copied_from();
         let (c, p) = self.pair(b, p);
-        restrict_into(&f, &mut p.z, p.origin, &c.z, c.origin)
+        restrict_into(&f, &mut p.z, p.origin, &c.z, c.origin, lo)
+    }
+    fn refill(&mut self, b: BoxId, p: BoxId) -> Result<(), String> {
+        let f = self.tree.f_fill.clone();
+        let (c, p) = self.pair(b, p);
+        // (without an older state the kernel does not read that buffer)
+        fill_band(&f, &mut c.z, &p.z.u, &p.z.u, (&p.z.u, false), p.z.n, c.stencil.as_ref().ok_or(MISSING)?, 1.0)
     }
 }
 
@@ -443,11 +453,10 @@ pub(crate) fn restrict_offset(np: usize, h: f64, porigin: [f64; 3], nc: usize, c
 }
 
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
-/// interior copied into the parent (centres `porigin`, `corigin`).
-pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3], ch: &GpuZ4c, corigin: [f64; 3]) -> Result<(), String> {
+/// interior, from its point `lo` on, copied into the parent (centres `porigin`, `corigin`).
+pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3], ch: &GpuZ4c, corigin: [f64; 3], lo: usize) -> Result<(), String> {
     let (np, nc) = (p.n, ch.n);
     let off = restrict_offset(np, p.h, porigin, nc, corigin);
-    let lo = RESTRICT_FROM;
     // a box no wider than its margins has no interior to restrict (as on the processor)
     if nc <= 2 * lo {
         return Ok(());
