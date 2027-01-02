@@ -404,3 +404,37 @@ every = 0.125
     assert!(a.iter().all(|r| r[1] < 1e-13), "{a:?}");
     assert_eq!(bits(&a), bits(&b));
 }
+
+/// An extension with an older format of its own, which `roemer convert` rewrites as FILE.toml.
+struct Older;
+
+impl Extension for Older {
+    fn name(&self) -> &'static str {
+        "older"
+    }
+    fn about(&self) -> &'static str {
+        "an older format"
+    }
+    fn claims(&self, text: &str) -> bool {
+        text.starts_with("old ")
+    }
+    fn check(&self, _: &str, _: &str) -> roemer_core::Result<String> {
+        Ok("an older file".into())
+    }
+    fn convert(&self, text: &str) -> Option<roemer_core::Result<String>> {
+        Some(Ok(text.replace("old ", "new ")))
+    }
+}
+
+/// `roemer convert` writes FILE.toml, but not over a file that it was given.
+#[test]
+fn convert_does_not_replace_what_it_reads() {
+    let d = scratch("convert");
+    let (par, toml) = (d.join("a.par"), d.join("b.toml"));
+    std::fs::write(&par, "old 1").unwrap();
+    std::fs::write(&toml, "old 2").unwrap();
+    assert_eq!(roemer(&["convert", par.to_str().unwrap()], &[&Older]), ExitCode::SUCCESS);
+    assert_eq!(std::fs::read_to_string(d.join("a.toml")).unwrap(), "new 1");
+    assert_eq!(roemer(&["convert", toml.to_str().unwrap()], &[&Older]), ExitCode::FAILURE);
+    assert_eq!(std::fs::read_to_string(&toml).unwrap(), "old 2");
+}

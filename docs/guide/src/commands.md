@@ -21,7 +21,11 @@ command does not know, or that would have no effect, is refused by name.
 **Which files to give.** `roemer run` and `roemer check` take several run files at once. With `--out DIR` the outputs go to that folder, and
 the checkpoints to `checkpoints` in it. Several files on a graphics card can have their [initial data prepared ahead](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead).
 
+**No command writes over a file that it reads.** If the output would replace the file you gave, also by another spelling of its path or through a link, the
+command stops before it writes and says so: give the output another name.
+
 **Exit codes,** for scripts: 0 done; 1 refused before anything ran, or a command other than `run` and `testbed` failed; 2 the command line is not
 understood; 3 a run failed (the other files were run). Failures are said on the error output.
+`roemer cluster compare` ends with 1 when the results differ and with 2 when [nothing could be compared](cluster.md#checking-results-on-a-second-machine).
 
 The [Python module](python.md) runs and checks run files with the same compiled code.

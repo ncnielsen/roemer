@@ -211,6 +211,31 @@ def test_run_text_and_errors(tmp_path):
         nr.run(text=STAR, out=tmp_path / "c", name="star", progress=lines.append)
 
 
+def test_runs_from_texts_do_not_replace_each_other(tmp_path):
+    """A loop over texts without names kept the last result only, without a word."""
+    quiet = lambda line: None
+    other = STAR.replace("rho_c = 1.28e-3", "rho_c = 1.4e-3")
+    for name in ({}, {"name": "star"}):
+        h5 = nr.run(text=STAR, out=tmp_path, progress=quiet, **name)
+        first = h5.read_bytes()
+        with pytest.raises(nr.OutputError, match="nothing run: .*another run.*name="):
+            nr.run(text=other, out=tmp_path, progress=quiet, **name)
+        assert h5.read_bytes() == first
+        # the same run again, also with a comment more
+        assert nr.run(text=STAR + "# the same\n", out=tmp_path, progress=quiet, **name) == h5
+    a, b = (nr.load(nr.run(text=t, out=tmp_path, name=n, progress=quiet)) for t, n in ((STAR, "a"), (other, "b")))
+    assert a.attrs["run_file"] == STAR and b.attrs["run_file"] == other
+
+
+def test_a_run_does_not_replace_a_file_that_it_reads(tmp_path):
+    data = tmp_path / "data.h5"
+    data.write_bytes(b"values")
+    fuka = BASE + f'[initial_data]\nkind = "fuka"\nfile = "{data}"\n' + SLY
+    with pytest.raises(nr.OutputError, match="nothing written: .*reads"):
+        nr.run(text=fuka, out=tmp_path, name="data", progress=lambda line: None)
+    assert data.read_bytes() == b"values"
+
+
 def test_load_errors(tmp_path):
     bad = tmp_path / "bad.h5"
     bad.write_bytes(b"not HDF5")

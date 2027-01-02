@@ -343,3 +343,46 @@ fn a_run_is_computed_by_one_process() {
     third.kill();
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A command does not write over a file that it reads, whatever name the file goes by: refused before anything is written.
+#[test]
+fn no_command_writes_over_its_own_input() {
+    let d = folder("own_input");
+    let lorene = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"lorene\"\nfile = \"l.values\"\n[fluid.eos]\nkind = \"from_data\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    for (f, t) in [("a/x.h5", "of a run"), ("a/l.toml", lorene), ("a/l.values", "the values"), ("a/p.toml", &lorene.replace("l.values", "l.points")), ("a/l.points", "the values"), ("a/h.toml", &lorene.replace("l.values", "h.h5")), ("a/h.h5", "the values"), ("a/good.toml", FLAT), ("a/run.h5", FLAT)] {
+        std::fs::write(d.join(f), t).unwrap();
+    }
+    let all = || ["a/x.h5", "a/l.toml", "a/l.values", "a/p.toml", "a/l.points", "a/h.toml", "a/h.h5", "a/good.toml", "a/run.h5"].map(|f| std::fs::read(d.join(f)).unwrap());
+    let before = all();
+    let refused = |args: &[&str]| {
+        let o = roemer(&d, args);
+        let e = text(&o.stderr);
+        assert!(o.status.code() == Some(1) && e.contains("nothing written: ") && e.contains("this command reads"), "{args:?}: {}{e}", text(&o.stdout));
+        assert!(all() == before, "{args:?} wrote over a file");
+    };
+    let whole = d.join("a/x.h5");
+    let mut names = vec!["a/x.h5", "./a/../a/x.h5", whole.to_str().unwrap()];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("x.h5", d.join("a/link.h5")).unwrap();
+        std::fs::hard_link(&whole, d.join("a/second.h5")).unwrap();
+        names.extend(["a/link.h5", "a/second.h5"]);
+    }
+    for to in names {
+        refused(&["waves", "a/x.h5", "--mass", "1", "--out", to]);
+        refused(&["cce", "a/x.h5", "--l-max", "8", "--out", to]);
+        refused(&["cce", "memory", "--out", to, "a/x.h5"]);
+    }
+    refused(&["lorene-points", "a/l.toml", "--out", "a/../a/l.toml"]);
+    refused(&["lorene-points", "a/l.toml", "--out", "a/l.values"]);
+    // (the default name of the points is that of the values with .points)
+    refused(&["lorene-points", "a/p.toml"]);
+    refused(&["check", "--measure", "./a/good.toml", "a/good.toml"]);
+    // a run file and a run's data with the name of its output
+    refused(&["run", "--out", "a", "a/run.h5"]);
+    refused(&["run", "--out", "a", "a/h.toml"]);
+    // another name is written
+    let o = roemer(&d, &["lorene-points", "a/l.toml", "--out", "a/new.points"]);
+    assert!(o.status.success() && d.join("a/new.points").exists(), "{}", text(&o.stderr));
+    let _ = std::fs::remove_dir_all(&d);
+}
