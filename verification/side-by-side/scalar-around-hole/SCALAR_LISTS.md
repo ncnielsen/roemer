@@ -172,3 +172,11 @@ Run 3 was not done, by the table of section 7. **What the table says:** the two 
 **Predictions:** run 1 matters, two in three; run 2, three in four; run 4 breaks down or matters, three in four: all came true. The sum of the stencils outside had been sized to fall from −0.735 to −0.002 % in run 2, so +0.7 % would have been its effect alone; the rest, about +0.9 %, is from what happens inside.
 
 **A line missing in section 3, found while the brief was written (02:24):** `sgb/run.rs` cuts out a **sphere** of coordinate radius and copies the rates along the **diagonal**, for a spinning hole too. Roemer's other harmonic system cuts a spinning hole along the surface of constant Kerr radius and copies along the ingoing null ray, since the diagonal made growth there. This is a difference inside Roemer and no finding yet; the third calculation has it as a switch of its own.
+
+## 10. The third calculation, rules before any of its cases had run (2 January 2027, 03:13)
+Program: `verification/scalar-third/` on branch `verify/scalar-third-0.19` (90736cf2), written by someone who has read neither program. Its exact averages are ours to all digits given (1.71624 at spin 0.6, 1.76654 at 0.5).
+**Amendment to the brief (02:55):** the brief did not say how mixed differences are taken beside the cut-out; the writer noticed. Roemer's rule was passed on: each inner difference has its own point's stencil, so no cut-out point is read.
+**Criterion, section 6 C's own, with the two runs that have been judged since:** with everything on it must give Roemer's values within 0.15 % each: +0.581 and −0.76 % (spin 0.6, 0.1M and 0.067M), −1.58 and +0.21 % (spin 0.5), −1.330 % (smaller cut-out), +2.173 % (zone moved inwards).
+- **All six:** the lists are complete, and the switch runs tell each part.
+- **Some missed:** what is missing is on neither list, or Roemer does not do what its formulas say; then Roemer is compared with the calculation over one step from one state.
+**Prediction:** all six 25 %; the signs and the order of the six right, but not all within 0.15 %: 45 %. These values are sums of large parts, so small differences in the method weigh heavily.
