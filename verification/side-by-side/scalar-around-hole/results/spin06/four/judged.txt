@@ -1,0 +1,5 @@
+base, 0.1M: +0.581 %
+cut: -1.330 %, -1.911 % from the base: matters
+zone: +2.173 %, +1.592 % from the base: matters
+h008: no table
+noshift: does not count (ends at 9.6M; the horizon was lost)

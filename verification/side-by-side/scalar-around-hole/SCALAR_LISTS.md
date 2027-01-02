@@ -158,3 +158,15 @@ For run 3, *smooth* means a value between −0.76 and +0.58 %, with 0.15 % to sp
 **Stopping rules:** a run ends when the horizon is lost twice in a row after 20M. No run is repeated with other values under this plan.
 **Predictions:** run 1 matters, two in three. Run 2 matters, three in four: the sum outside falls from −0.735 to −0.002 %. Run 3 jumps, even. Run 4 breaks down or matters, three in four.
 **What run 2 mixes:** 1.0–1.4M lies partly among the copied points (out to 1.33M). If runs 1 and 2 both matter, this is one reason why C must separate them.
+
+## 9. The short runs judged, 2 January 2027, 02:23: both matter
+Roemer 0.18.0, one RTX 4090, 12.6 minutes each; `tools/judge_four.py`, tables in `results/spin06/four/`.
+
+| Run | Average on the horizon against the exact value | Change from the base (+0.581 %) | Word |
+|---|---|---|---|
+| 1, cut-out 0.95M for 1.05M | −1.330 % | **−1.91 %** | matters |
+| 2, zone 1.0–1.4M for 1.3–1.7M | +2.173 % | **+1.59 %** | matters |
+| 4, without the shift term | – | – | does not count: the horizon was lost at 9.6M |
+
+Run 3 was not done, by the table of section 7. **What the table says:** the two act together, and the third calculation (C) decides with each alone. Neither change brings the value inside 0.3 %: the base's +0.58 % is the difference of larger parts of both signs. So what happens inside the horizon, at the staircase and in the zone, reaches the horizon; in the exact equations it could not.
+**Predictions:** run 1 matters, two in three; run 2, three in four; run 4 breaks down or matters, three in four: all came true. The sum of the stencils outside had been sized to fall from −0.735 to −0.002 % in run 2, so +0.7 % would have been its effect alone; the rest, about +0.9 %, is from what happens inside.
