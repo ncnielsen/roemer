@@ -240,6 +240,8 @@ Reader for steps 1 and 2 of D177 on the extraction of waves to infinity; **write
 
 **Roemer 0.18.0:** `solver/src/cce/` (evolution, equations, radial integration, boundary, record, harmonics, command) and the exact wave in `solver/examples/new_checks_b.rs`.
 
+**Added the same evening, for section 10 of LISTS.md:** `WorldtubeModeRecorder.cpp`, lines 30–200; more of `WorldtubeDataManager.cpp` (60–330) and `WorldtubeBufferUpdater.cpp` (the reading of the modes, 836–870); `SwshFiltering.cpp` 76–110 and `SwshInterpolation.cpp` 325–520; `ScriPlusValues.hpp` 450–475; `OptionTags.hpp` and the options' help texts in `Initialize/`: **read**. A second, faster numpy model was written for it, with Roemer's formulas and the other program's way of reading the boundary as a switch. It is a measuring tool, stays outside the repository and must not enter Roemer.
+
 No line was copied. The numpy model of section 4 of LISTS.md follows Roemer's formulas; it was written by this reader, stays outside the repository and must not enter Roemer. LISTS.md describes the other program in words and formulas; a writer may read it only after a third party has checked it.
 
 ## Notes passed to writers

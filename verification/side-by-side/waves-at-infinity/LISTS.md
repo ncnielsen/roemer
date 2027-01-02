@@ -226,3 +226,92 @@ Steps 1 to 3 of D177 for the difference of section 9. Nobody has looked at eithe
 
 **Prediction:** the reading of the record (its conversion, cut and interpolation in time) is the difference or part of it 55 %; something carried along 20 %; none of the switches, so that only SpECTRE's own slices can say it, 25 %.
 **A second run in the generalized harmonic formulation:** no, both read one record.
+
+### 10.1 The list: what acts on slow, low modes and stays when the grids and steps are made finer
+*Before:* whether sections 1 to 5 had it. "Goes away" means that the finer pair would have removed it, so it cannot be the difference of section 9. Roemer's lines are those of v0.18.0.
+
+| | Roemer | SpECTRE | Before? | Goes away with resolution? | Can change h₂₀? |
+|---|---|---|---|---|---|
+| | **Reading the record** | | | | |
+| 1 | the record's modes, l ≤ 16, go onto the evolution's grid, are converted there, and **the Bondi fields keep everything up to the grid's l** (`record` 59–81, 203–213; `boundary` 83–395) | the converter keeps its Bondi fields **only up to the l of its input file, 16** (`PreprocessCceWorldtube.cpp` 168, 192, 223; `WorldtubeModeRecorder.cpp` 133–143); the rest of the evolution's grid is filled with zeros (`WorldtubeBufferUpdater.cpp` 838–860) | **no: overlooked.** Section 1, line 2, names the grid only | **no: 16 is the record's, not the run's** | **yes** |
+| 2 | rates: derivative of an 8-point polynomial (`record` 89, 117, 154–213) | central differences through 9 samples, by our `convert.py` | yes | no: both hang on the record's 0.5 | yes |
+| 3 | between samples: the metric, 8 points | the Bondi fields, 12 points, rational of order 10 (`WorldtubeDataManager.cpp` 77–165) | yes | no, as 2 | yes |
+| 4 | conversion on the run's grid | on l = 48 (`LMaxFactor` 3) | yes | ours yes, theirs is fine already | – |
+| | **Carried from slice to slice** | | | | |
+| 5 | J, x and ů from the slice before, nothing filtered here (`evolve` 571–610) | the same (`Char`; `UpdateU.hpp`) | yes | yes: the step | no |
+| 6 | the sphere's R and ∂ᵤR are read anew on every slice, never carried (`boundary`; `evolve` 310, 411–429) | the same (`Gauge` 18–55) | partly | see 1 to 3 | only through 1 to 3 |
+| 7 | ∂ᵤω̂ by a difference with the fixed step 10⁻⁴/max‖ẋ‖ (`evolve` 400–402) | a formula (`Gauge` 533–539) | yes | no, but its error is of order 10⁻⁸ of itself | yes |
+| 8 | start: J inverse cubic, x at rest, ů = start time | the same | yes | – | no |
+| 9 | x brought to length 1 for the Jacobian only | not done | yes | yes | no |
+| | **On the slice** | | | | |
+| 10 | radial filter: α = 35, power 64, acts on the highest mode only | the same numbers | yes | yes, and same | no |
+| 11 | 2l + 2 points a ring | 2l + 1 | yes | yes | no |
+| 12 | form of the news | another | yes | yes | no |
+| | **Tolerances and fixed sizes** | | | | |
+| 13 | step 0.2 or 0.1, no tolerance | at most 0.1 or 0.05, and an error control with 10⁻⁹ and 10⁻⁸ in **both** of its runs | partly | the largest step does, **the tolerance does not** | bounded by the tolerance |
+| | **Output** | | | | |
+| 14 | inertial time: 8 points; h₂₀ to l = 8 | 10 points | yes | yes | no |
+
+Line 1 is the one the first lists missed. Line 7 and lines 9 to 12 were listed before, and the ones with a switch in the model were tried again here.
+
+### 10.2 Formulas and sizes
+**Line 1, where the record is cut.** The record holds the Cartesian components of the metric, g_ab(t, n) = Σ g_ab,lm Y_lm(n) with l ≤ 16. The Bondi fields are contractions with the directions of the sphere, for instance J from q^a q^b g_ab and U from q^a β_a. Each such vector carries l = 1, so J of a record with l ≤ 16 reaches l = 18 already in first order.
+- Roemer: B(n) = F[g(n), ∂ᵣg(n), ∂ₜg(n)] on the evolution's grid; every mode of B that the grid holds goes into the equations.
+- SpECTRE: B_lm = ∫ F[…] Y*_lm on a grid of l = 48, kept **for l ≤ 16 only**; then B(n) = Σ_(l ≤ 16) B_lm Y_lm(n).
+
+What is lost is not small. In the record between t = 230 and 310, over the field's largest mode with l ≥ 1:
+
+| Mode | ∂ᵤR, r = 30 | β, r = 30 | Q, r = 30 | ∂ᵤR, r = 50 | β, r = 50 | Q, r = 50 |
+|---|---|---|---|---|---|---|
+| l = 17 | 19 % | 8 % | 22 % | 15 % | 6 % | 31 % |
+| l = 18 | 44 % | 15 % | 43 % | 29 % | 13 % | 71 % |
+
+Above l = 18 β has at most 3·10⁻⁴ of it. The equations are not linear, so these modes act on (2,0) through their products.
+
+**Lines 2 and 3, rates and times between samples.** Both read the same samples; the l ≤ 4 modes of R, J, U and W at the boundary agree to 3·10⁻⁶ of the largest mode, and those of ∂ᵤR, β, ∂ᵣU, ∂ᵣJ and ∂ᵤJ to 5·10⁻⁴ or better, at t = 250 and 300. **The other lines** are sized by the runs below.
+
+### 10.3 Calculated, 2 January 2027, 03:20
+**The model counts.** With Roemer's choices its h₂₀ stays within 6·10⁻¹¹ of the real program's at r = 30 (5·10⁻⁵ was allowed), on the grid of l = 20 with 12 radial points and a step of 0.2. At r = 50 it was not compared with the real program.
+
+**Whole runs,** h₂₀, Roemer less the other, in 10⁻⁵ from u = 20; each line changes only the reading of the boundary in the model:
+
+| u | 50 | 90 | 130 | 170 | 210 | 250 | 290 | 310 |
+|---|---|---|---|---|---|---|---|---|
+| **r = 30:** the two programs (section 9) | 1 | 3 | 5 | 7 | 1 | −11 | −32 | −45 |
+| SpECTRE's reading, lines 1 to 4 together | 1.0 | 3.0 | 6.0 | 9.0 | 0.8 | −8.8 | −26.6 | −37.9 |
+| the same, but cut at l = 20 instead of 16 | −0.0 | 0.0 | −0.0 | 0.1 | 0.2 | −0.4 | −0.4 | 0.4 |
+| Roemer's reading, its fields cut at l = 16 | 0.9 | 2.8 | 7.6 | 13.8 | 7.6 | −4.7 | −25.5 | −34.8 |
+| **r = 50:** the two programs (section 9) | 0 | 0 | 2 | 5 | 8 | 10 | 13 | 16 |
+| SpECTRE's reading, lines 1 to 4 together | −0.1 | −0.4 | 1.8 | 5.2 | 8.6 | 10.5 | 13.7 | 15.2 |
+| the same, but cut at l = 20 instead of 16 | −0.0 | −0.0 | −0.0 | −0.0 | −0.0 | 0.0 | 0.0 | 0.0 |
+
+**Judged by the plan: the reading of the boundary is the difference.** All six numbers are met within a third (the worst by 20 %), with both signs, and the first five columns fit too. **Within the reading it is the cut, line 1:** with the cut moved from 16 to 20, at most 0.4 is left; lines 2, 3 and 4 are out. The line with Roemer's own reading cut at 16 meets the values at u = 290 and 310 within a third but misses u = 250 (−4.7 for −11), so how the cut is made matters as well: there ∂ᵣU is cut, in SpECTRE Q, and the grids of the conversion differ. In h₄₀ SpECTRE's reading gives up to 4.3·10⁻⁴ at r = 30 and 2.7·10⁻⁴ at r = 50; cut at 20, at most 1.8·10⁻⁵.
+
+**The small switches** (the news in SpECTRE's form, its number of points a ring, the formula of line 7, half the step, 16 radial points) change h₂₀ by at most 0.8·10⁻⁵ at r = 30. They were run from the model's state at u = 250 to 310 only, not over the whole run and not at r = 50: a departure from the plan, for the time they take. Within that window they are out.
+
+**One slice from one state.** The blind control was named rightly in four cases of four. The script then stopped at a wrong label of mine, and was run again with four new cases, again four of four. At u = 250 and 300, l ≤ 4, over the largest mode:
+
+| What is changed | At the boundary | Behind it: U, W, H | News (2,0), Roemer less the changed one |
+|---|---|---|---|
+| SpECTRE's reading | *different*: ∂ᵤR, β, ∂ᵣU, ∂ᵣJ, ∂ᵤJ, up to 4.9·10⁻⁴; *equal*: R, U, J; W open (3·10⁻⁶) | 10⁻⁴, 1.5·10⁻⁴, 4·10⁻⁴ | +2.7·10⁻⁶ and +2.9·10⁻⁶ |
+| cut at 20 instead | the same | 4·10⁻⁵, 1·10⁻⁵, 4·10⁻⁵ | −0.2·10⁻⁶ and +0.6·10⁻⁶ |
+| only the cut | *equal* everywhere (below 10⁻¹⁴) | 10⁻⁴, 1.5·10⁻⁴, 4·10⁻⁴ | +3.0·10⁻⁶ and +2.1·10⁻⁶ |
+
+So the cut leaves the low modes at the boundary exactly as they are and changes H behind it on the same slice. The slice shows **where** it acts and the size, a few 10⁻⁶ in the news, where the drift needs about 6·10⁻⁶. It does **not** show the drift's sign: at these two instants it is the opposite one at r = 30. In a slice taken from Roemer's state, J still carries the modes that the boundary has lost; the drift belongs to runs that have carried the cut all along. That is why the whole runs judge and not the slice.
+
+**What is not shown.**
+- That SpECTRE itself does it: the cut was read in its source and imitated in the model. Its program has not been run with the cut moved.
+- About a sixth of the difference at r = 30 (7 of 45 at u = 310) is left over. The model used 20 modes, section 9's table is from the finer runs (28 and 24); whether that is the reason was not tried.
+- **Which of the two is nearer the truth.** Modes 17 and 18 of the Bondi fields, made from a record cut at 16, are themselves incomplete. Roemer keeps what the record says; SpECTRE drops it. Neither has the modes that the record never held. A record with more modes of the same binary would tell, and both programs should then move towards each other.
+
+**Against the prediction:** the reading of the record had 55 %; its cut was not on the list before.
+
+### 10.4 The one run that decides
+SpECTRE once more without angular filter (`T1n`) at r = 30, from the same record **with zeros written for l = 17 to 20**, so that its converter keeps its Bondi fields up to 20. No number of the record changes, nor any other setting. Script: `tools/slow_run.sh RUN.h5 SERIES 30 FOLDER`, one core, about 2.5 hours for the evolution by the dates of the earlier runs' files, and the converter's time before it, which was not noted then. The script has been checked for syntax and its input file compared with the earlier one (equal up to l = 16, zeros above); the programs themselves are not on this computer.
+**Criteria, set now,** for the default pair (`ours-n` against the new run), h₂₀ from u = 20:
+- *the cut is the difference:* at u = 290 and 310 at most a third of the default pair's own earlier difference is left;
+- *it is not:* more than two thirds is left at both; *part of it* between.
+
+Whether the growth of h₂₀ then agrees within 1 % is read as well, but the row of section 8 stays as it is: this run is made to find a reason. **Prediction:** the cut is the difference, 90 %. If so, r = 50 is not needed for the reason, only for the record.
+**No change to Roemer is needed for it.** `--stages` is not needed either.
+**A second run in the generalized harmonic formulation:** no, both read one record.

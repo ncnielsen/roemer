@@ -37,6 +37,8 @@ for n, (t, d) in have.items():
         curve[n, m] = h, i
     print(out)
 for a, b in (("ours", "T1"), ("ours-fine", "T2")):
+    if a not in have or b not in have:
+        continue
     for m in ((2, 0), (4, 0)):
         d, i = (curve[a, m][j] - curve[b, m][j] for j in (0, 1))
         print(f"{a} minus {b}, h{m[0]}0 in 10^-5, from u = 20:", " ".join(f"{u}:{1e5 * (d[j] - d[0]):.1f}/{1e5 * (i[j] - i[0]):.1f}" for u in range(30, int(end), 20) for j in [np.searchsorted(g, u)]))

@@ -36,11 +36,13 @@ with h5py.File(run) as f, h5py.File(out, "w") as o:
     keep = t <= (float(sys.argv[4]) if len(sys.argv) > 4 else np.inf)
     t = t[keep]
     L = max(int(k.split("_l")[1].split("m")[0]) for k in g if k.startswith("alpha_l"))
+    held = L
+    L = max(L, int(sys.argv[5]) if len(sys.argv) > 5 else 0)      # modes above the record's own are written as zeros: the other code's converter keeps its Bondi fields up to the l of its input
     legend = ["time"] + [f"{p}({l},{m})" for l in range(L + 1) for m in range(-l, l + 1) for p in ("Re", "Im")]
 
     def table(name):
         y = np.zeros((len(t), 2 * (L + 1) ** 2))
-        for l in range(L + 1):
+        for l in range(held + 1):
             for m in range(l + 1):
                 c = (g[f"{name}_l{l}m{m}_re"][:] + 1j * g[f"{name}_l{l}m{m}_im"][:])[keep]
                 for mm, v in ((m, c), (-m, (-1) ** m * c.conj())):
