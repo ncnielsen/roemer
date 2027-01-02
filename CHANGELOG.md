@@ -45,6 +45,7 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - **An excised sphere outside the horizon is refused for generalized harmonic runs with a hole in Kerr–Schild coordinates,** and so is one that leaves the ring singularity on the grid. The message says between which two values `[[excision]] radius` must lie.
+- **`roemer cce --radius` with another radius than the file's is refused.** The data belong to the radius at which they were recorded. Leave the option out, or use it to choose one of several worldtubes.
 
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.
