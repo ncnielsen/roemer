@@ -1,6 +1,6 @@
 """The program's own tests.  Criteria stand in README.md and were set before the runs.
 
-    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6 8 9 10
+    python3 tests.py THREADS NAME...     names: 1 2 3 4 5 6 8 9 10 11
 """
 import os
 import subprocess
@@ -283,6 +283,35 @@ def test10(names=("U", "K1", "K2")):
             v = np.loadtxt(f, delimiter=",", skiprows=2)[-1, 1]
         diff = 100 * (v / ref - 1)
         verdict("10 " + name, abs(diff) <= 0.3, f"{v:.7f} at 40 M, radial {ref:.7f}, {diff:+.3f} %")
+
+
+# ---- 11: the exact settled field as a start
+def test11():
+    a = 0.6
+    s = exact.Settled(a)
+    c, w = np.polynomial.legendre.leggauss(40)
+    f = s(np.full(40, exact.horizon(a)), c)[0]
+    off = abs(0.5 * np.sum(w * f) - exact.quadrature(a))
+    verdict("11a", off < 1e-9, f"average on the horizon differs from the quadrature by {off:.1e}")
+    errs = []
+    for n, h in ((49, 0.1), (97, 0.05), (193, 0.025)):
+        o = field.parser().parse_args(["--N", str(n), "--a", str(a), "--boxes", "1", "--form", "q",
+                                       "--advection", "lopsided", "--window", "off",
+                                       "--gamma", "exact", "--start", "settled", "--lam", "1"])
+        run = field.Run(o, h, log=lambda t: None)
+        field.settled_start(run)
+        b = run.boxes[0]
+        run.rate(0, b.u, b.K)
+        m = (n - 1) // 48
+        X, Y, Z = np.meshgrid(b.xs, b.xs, b.xs, indexing="ij")
+        keep = np.zeros(b.live.shape, bool)
+        keep[3*m:n-3*m:m, 3*m:n-3*m:m, 3*m:n-3*m:m] = True
+        keep &= X*X + Y*Y + Z*Z >= 1.4**2
+        errs.append([np.sqrt(np.mean(b.K[q][keep]**2)) for q in range(2)])
+    errs = np.array(errs)
+    o = np.log2(errs[:-1] / errs[1:])
+    verdict("11b", bool((abs(o[1] - 4) <= 0.3).all()),
+            f"rms rates of the settled field {errs.tolist()}, orders {o.tolist()}")
 
 
 for name in sys.argv[2:]:

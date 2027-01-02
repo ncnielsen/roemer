@@ -74,6 +74,49 @@ def modes(a, n=48, lmax=16, nc=60):
     return 0.5 * np.sum(wc * hor), hor[np.argmin(abs(c))], hor[-1]
 
 
+class Settled:
+    """The settled field phi/lambda at any r >= 0.7, also inside the horizon, for W = 1.
+
+    The same modes on 0 <= 1/r <= 1/0.7.  Only the solution that is smooth at the
+    horizon is a polynomial there, so the horizon needs no condition.
+    """
+
+    def __init__(self, a, inner=0.7, n=70, lmax=28, nc=80):
+        if not 1 - np.sqrt(1 - a * a) < inner:
+            raise SystemExit("the settled field is singular at the inner horizon")
+        self.a, self.inner = a, inner
+        y, d = cheb(n)
+        x = 0.5 * (y + 1) / inner
+        d = d * 2 * inner
+        c, wc = np.polynomial.legendre.leggauss(nc)
+        op = d @ np.diag(1 - 2 * x + a * a * x * x) @ d
+        t = 1j * a * np.outer(x, c)
+        sg = 48 * ((1 + t) / (1 - t) ** 5).real          # S G = x^4 sg
+        self.coef = np.zeros((lmax + 1, n + 1))
+        v = np.polynomial.chebyshev.chebvander(y, n)
+        for l in range(0, lmax + 1, 2):
+            pl = np.polynomial.legendre.Legendre.basis(l)(c)
+            s = (2 * l + 1) / 2 * (sg @ (wc * pl))
+            if l == 0:
+                m, b = op.copy(), -s * x**2
+                m[-1], b[-1] = 0, 0
+                m[-1, -1] = 1
+            else:
+                m, b = np.diag(x**2) @ op - l * (l + 1) * np.eye(n + 1), -s * x**4
+            self.coef[l] = np.linalg.solve(v, np.linalg.solve(m, b))
+
+    def __call__(self, r, c):
+        """phi/lambda and its slope along r, at fixed c."""
+        y = 2 * self.inner / r - 1
+        f, g = np.zeros_like(r), np.zeros_like(r)
+        cheby, legen = np.polynomial.chebyshev, np.polynomial.legendre
+        for l in range(0, len(self.coef), 2):
+            pl = legen.Legendre.basis(l)(c)
+            f += pl * cheby.chebval(y, self.coef[l])
+            g += pl * cheby.chebval(y, cheby.chebder(self.coef[l]))
+        return f, g * (-2 * self.inner / r**2)
+
+
 if __name__ == "__main__":
     for a in [float(v) for v in sys.argv[1:]] or [0.0, 0.5, 0.6]:
         m = modes(a)

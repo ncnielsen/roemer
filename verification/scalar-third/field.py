@@ -43,6 +43,11 @@ def parser():
                    help="differences of beta^i d_i, form q only; lopsided: offsets -1..3 outwards")
     p.add_argument("--sigma-inside", type=float, default=None,
                    help="dissipation from 0.9 r+ inwards, smoothly from --sigma at r+")
+    p.add_argument("--start", choices=["zero", "settled"], default="zero",
+                   help="settled: begin with the exact settled field (needs --window off, a cut-out)")
+    p.add_argument("--watch", action="store_true",
+                   help="one more column: the largest change of phi since the last row, over all "
+                        "evolved points of the finest box")
     p.add_argument("--threads", type=int, default=int(os.environ.get("NUMBA_NUM_THREADS", "1")))
     p.add_argument("--out", default="case.csv")
     p.add_argument("--save-minutes", type=float, default=10.0)
@@ -753,6 +758,23 @@ class Horizon:
 
 
 # --------------------------------------------------------------------- driver
+def settled_start(run):
+    from exact import Settled
+    o = run.o
+    if o.window != "off" or o.inside != "cut":
+        raise SystemExit("the settled start needs --window off and a cut-out")
+    field = Settled(o.a)
+    for b in run.boxes:
+        x, y, z = (v[b.live] for v in np.meshgrid(b.xs, b.xs, b.xs, indexing="ij"))
+        rho = x * x + y * y + z * z - o.a**2
+        r = np.sqrt(0.5 * (rho + np.sqrt(rho**2 + 4 * o.a**2 * z * z)))
+        f, slope = field(r, z / r)
+        b.u[0][b.live] = o.lam * f
+        # beta^i d_i phi = 2H/(1 + 2H) dphi/dr, as c is constant along l
+        if o.form == "q":
+            b.u[1][b.live] = -o.lam * (b.C[0] * b.C[1])[b.live] * slope
+
+
 def spacing(text):
     if "/" in text:
         p, q = text.split("/")
@@ -773,8 +795,9 @@ def write_atomic(path, text):
 
 def write_csv(o, rows):
     write_atomic(o.out, f"# {config(o)}\ntime,average_over_lambda,min_over_lambda,"
-                 "max_over_lambda\n"
-                 + "".join(f"{r[0]:.6f},{r[1]:.15e},{r[2]:.15e},{r[3]:.15e}\n" for r in rows))
+                 "max_over_lambda" + (",largest_change_over_lambda" if o.watch else "") + "\n"
+                 + "".join(f"{r[0]:.6f}," + ",".join(f"{v:.15e}" for v in r[1:]) + "\n"
+                           for r in rows))
 
 
 def main(o):
@@ -788,7 +811,11 @@ def main(o):
         raise SystemExit("the largest box has no whole number of steps between table rows")
     last = round(o.tend / dt)
     state = o.out + ".state.npz"
-    rows = [(0.0, 0.0, 0.0, 0.0)]
+    fine = run.boxes[-1]
+    if o.start == "settled" and not os.path.exists(state):
+        settled_start(run)
+    rows = [(0.0, *(v / o.lam for v in hor.average(fine.u[0])), *([0.0] if o.watch else []))]
+    before = fine.u[0][fine.live] if o.watch else None
     if os.path.exists(state):
         with np.load(state) as s:
             if str(s["config"]) != config(o):
@@ -797,12 +824,15 @@ def main(o):
             rows = [tuple(r) for r in s["rows"]]
             for lev, b in enumerate(run.boxes):
                 b.u[:] = s[f"u{lev}"]
+            if o.watch:
+                before = s["before"]
         run.t = run.steps * dt
         print(f"# resumed at {run.t:g} M", flush=True)
 
     def save():
         with open(state + ".tmp", "wb") as fh:
             np.savez(fh, config=config(o), steps=run.steps, rows=np.array(rows),
+                     **({"before": before} if o.watch else {}),
                      **{f"u{l}": b.u for l, b in enumerate(run.boxes)})
         os.replace(state + ".tmp", state)
 
@@ -815,7 +845,12 @@ def main(o):
             first = run.steps
         if run.steps % every == 0:
             v = hor.average(run.boxes[-1].u[0])
-            rows.append((run.t, *(x / o.lam for x in v)))
+            row = [x / o.lam for x in v]
+            if o.watch:
+                now = fine.u[0][fine.live]
+                row.append(float(abs(now - before).max()) / o.lam)
+                before = now
+            rows.append((run.t, *row))
             write_csv(o, rows)
             print(f"{run.t:8.3f} {rows[-1][1]:.10f}", flush=True)
             if not np.isfinite(v[0]) or abs(v[0]) > 1e6 * o.lam:

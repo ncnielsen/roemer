@@ -51,6 +51,7 @@ Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at
 | `exact.py` | the exact average, without a grid |
 | `run_cases.sh` | runs cases A–F, then the switch runs |
 | `run_candidates.sh`, `gate.py` | the search for a better method, and its criterion |
+| `run_long.sh`, `judge_long.py` | the long test of K2, and its criteria |
 | `leak.py` | the theory of that search, in numbers |
 | `judge.py` | compares the tables with the exact values |
 | `radial.py` | the field against time without spin, from the radial equation |
@@ -339,3 +340,68 @@ The controls C1 and C2 missed in case F with 0.91 % and 2.83 %, as expected. K2'
 **A check of that, written before its two runs:** (1) K2, case A, with 7 boxes instead of 6, so that the edge lies at 204.8 M and an echo arrives after 410 M; (2) the brief's own method, case A, with 6 boxes, to 300 M.
 - If (1) moves by at most 0.1 % after 200 M, with everything else as above, and (2) shows a step of the same size and time as K2, the step belongs to the edge of the grid and not to the method, and K2 goes on. The miss above stays on record.
 - If (1) moves by more than 0.1 %, K2 has failed.
+
+**Result of the check: failed by its letter.** Movement after 200 M, in per cent:
+
+| Run | Average | Smallest | Largest |
+|---|---|---|---|
+| K2, 7 boxes | **0.1045** | **0.138** | 0.092 |
+
+The step between 190 and 240 M is 0.0681 % for K2 with 6 boxes, 0.0682 % for the
+brief's method with 6 boxes, and 0.017 % for K2 with 7 boxes. So the step
+belongs to the edge at 102.4 M. But with 7 boxes an oscillation of about ±0.04 %
+begins near 200 M. So K2 has failed this check too. That stays on record.
+
+### Where the late oscillation starts
+
+What the tables already show. With 6 and with 7 boxes the average is the same
+within 0.0001 % up to 176 M. The two differ only beyond 102.4 M. So the
+oscillation comes from there, and not from K2's work at the hole.
+
+A likely cause, to be tested: the field starts from zero, so a strong pulse
+leaves the hole. Beyond 102.4 M the seventh box has a spacing of 6.4 M. Along an
+axis it cannot carry waves with a period below 2π · 6.4/√(16/3) = 17 M. Waves a
+little slower than that hardly move. The oscillation has a period of about
+25 M, four spacings. So part of the pulse is thrown back at the join at 102.4 M and
+returns after about 205 M.
+
+### The long test, written 2 January 2027, 04:50, before its run
+
+**L.** K2, case A, 7 boxes, to 600 M, started from the exact settled field for W = 1
+(`exact.py`, modes, also inside the horizon) with ∂ₜφ = 0. Then no pulse leaves the
+hole. Only the error of the grid, about 0.1 %, sets itself up, and its echo is a
+small part of that. It also seeds every wave that the grid can carry. Growth of
+the method itself has twice the time to show.
+
+Passed only if all five hold:
+
+1. it reaches 600 M;
+2. from 100 M on the average stays within 0.3 % of the exact one;
+3. from 200 M on the average, the smallest and the largest value on the horizon
+   each move by at most 0.1 %, as before, but now over 400 M;
+4. the mean of the average over 400–600 M differs by at most 0.02 % from that over 200–400 M;
+5. the largest change of φ in 1.6 M at any evolved point of the finest box, also
+   inside the horizon, is in 500–600 M not larger than in 200–300 M, or below 10⁻⁶ λ.
+
+**G, the control.** The brief's method without dissipation, which is known to
+break down, with the same start and judged in the same way. It must fail. If it
+passes, the test cannot see growth, and L counts for nothing.
+
+**O, two runs about the oscillation**, start from zero, K2. They decide nothing about K2.
+
+- O_8boxes: edge at 409.6 M, join at 102.4 M as with 7 boxes. If the join at 102.4 M is
+  the cause, the average agrees with the 7-box run within 0.01 % up to 300 M.
+- O_wide: N = 129 at h = 0.1, 6 boxes, edge at 204.8 M, spacing 3.2 M out to there. If
+  the spacing of 6.4 M is the cause, the movement after 200 M falls below 0.05 %.
+
+**The old failure stays.** If L passes, the word is: K2 failed the 300 M test that
+starts from zero, where an echo of the grid of boxes was part of the movement,
+and passed the 600 M test that starts from the settled field.
+
+    ./run_long.sh 12 long
+    python3 judge_long.py long K2_7boxes.csv
+
+11. **Small test of the start.** (a) The average of the settled field on the horizon
+    agrees with the quadrature within 10⁻⁹. (b) With exact Γ^a, its rates in form q,
+    which should be zero, fall with order 3.7 to 4.3 (rms, fixed points at least 1.4
+    from the centre) between spacings 0.05 and 0.025.
