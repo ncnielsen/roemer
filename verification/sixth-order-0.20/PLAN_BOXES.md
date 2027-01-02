@@ -204,6 +204,15 @@ B3 is run only if B1 and B2 are met.
 | 1 to 5 | | | 1.5 to 3.1 times smaller |
 | 6 | 1.26076e-6 | 1.28670e-6 | **2 % larger** |
 
-The criterion allows no output with a larger error, so this one decides. The runs at 32 points and the remaining crossings are still going, for the record. Nothing is tuned or tried to save it.
+The criterion allows no output with a larger error, so this one decides. Nothing is tuned or tried to save it.
+
+**The rest of the runs, for the record** (they ended on 2 January 2027, 12:21). The error with 4/4 over the error with 6/6; below 1 the sixth order is worse:
+
+| Crossing | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 32 points | 3.50 | 3.37 | 2.38 | 1.99 | 1.94 | 2.00 | 2.28 | 2.79 | 3.65 | 5.51 |
+| 64 points | 2.13 | 2.86 | 3.14 | 2.23 | 1.52 | **0.98** | **0.76** | 1.13 | 2.29 | 4.42 |
+
+So it is missed at two outputs of twenty, by 2 % and 32 %, both with 64 points.
 
 **What follows: the stopping rule is followed as written.** The option goes on for holes at rest only, and run files with waves refuse it, on one level as on refined boxes. Run files take `difference_order = 6` and `join_order = 6`, each by itself too, for a hole at rest without spin and for nothing else. The library keeps the option for periodic boxes, where the trial tested it.
