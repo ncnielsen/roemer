@@ -8,10 +8,11 @@
 use std::path::Path;
 
 /// File, the call as it is written there (without spaces), and why its order does not matter.
-const ALLOWED: [(&str, &str, &str); 4] = [
+const ALLOWED: [(&str, &str, &str); 5] = [
     ("solver/src/initial_data/xcts.rs", ".reduce(||0.0,f64::max)", "largest"),
     ("gpu/src/multi/stage.rs", ".sum::<usize>()", "a count"),
     ("solver/src/mesh/step/matter/tests.rs", ".reduce(||[0,0],|a,b|[a[0]+b[0],a[1]+b[1]])", "two counts"),
+    ("solver/src/spacetime/gh/grid.rs", ".reduce(||0.0,f64::max)", "largest"),
     ("solver/src/spacetime/gh/grid.rs", ".reduce_with(|a,b|(a.0.min(b.0),a.1+b.1))", "the first point's number, and a count"),
 ];
 
