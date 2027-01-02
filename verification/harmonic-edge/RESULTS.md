@@ -213,11 +213,13 @@ The slowest mode of the nine cases does not oscillate, and its rate hardly depen
 
 | Check | Criterion | Found | |
 |---|---|---|---|
-| C1 noise, γ₀ = 1/M, shift 0.06, 21 points | no growth from 10 to 40 crossings | not run yet | open |
+| C1 noise, γ₀ = 1/M, shift 0.06, 21 points | no growth from 10 to 40 crossings | 1.0·10⁻¹¹ at 10, 6·10⁻¹³ at 40 (1.8·10⁻¹⁰ at the start) | met |
 | C2 a violation of the constraints inside, γ₀ = 1/M, 21 points | at most 5 % left after 10 half widths | 2.3 % | met |
-| C3 a wave through the edge | order at least 1.8 | not run yet | open |
+| C3 a wave through the edge | order at least 1.8 | 3.64 | met |
 | C4 the growing case of the matrix (shift 0.37, γ₀ = 1, 11 points) | rate within 10 % of 0.02685 | 0.026855 | met |
 
 - **C2: it is the damping that removes the violation.** With γ₀ = 0.01 per half width 48 % is left at the same time.
 - **The Rust code is the matrix.** For a random disturbance of ψ and Q at every point the rates agree, number by number, within 8·10⁻⁸ where the largest is 8·10².
 - Every refusal has its case in `the_constraint_preserving_edge_of_a_run_file` (`solver/src/spacetime/gh/tests.rs`).
+- **C1 and C3 ran on the 32-thread machine** on 2 January, until 01:08 and 02:46. **C3 in numbers:** what the near edge does is 0.201, 0.057 and 0.062 of the wave's amplitude on 1/3, 1/6 and 1/12. The order is that of the differences point by point, not of these three sizes. The limit, about 6 %, is the reflection of a wave so near the edge that much of it arrives slantwise; it does not go away with the spacing.
+- All four are met. The full tests of the branch come next, and then a plan for the spinning hole with its criteria first.
