@@ -10,7 +10,6 @@
 //! `context_ai_assisted_development/08_documentation/plan_advice_0.20.md`.
 
 use super::runfile::{InitialDataSpec, RunFile};
-use crate::hydro::fluid_cells::Prolongation;
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::spacetime::z4c::{Formulation, Lapse, Shift, Z4cParams};
 use std::collections::BTreeSet;
@@ -23,7 +22,7 @@ use std::fmt;
 pub struct Suggestion {
     pub settings: Vec<Setting>,
     /// What they improved and by how much, in which problem, and what they cost.
-    pub reason: &'static str,
+    pub reason: String,
     /// The files of the repository with the measurements.
     pub sources: &'static [&'static str],
 }
@@ -58,7 +57,7 @@ struct Measured {
 impl Measured {
     fn suggestion(&self) -> Suggestion {
         let settings = self.settings.iter().map(|&(table, key, value)| Setting { table, key, value: value.into() }).collect();
-        Suggestion { settings, reason: self.reason, sources: self.sources }
+        Suggestion { settings, reason: self.reason.into(), sources: self.sources }
     }
 }
 
@@ -165,8 +164,8 @@ const WEAK_INSIDE: Measured = Measured {
 /// (the density of the atmosphere is that for [`RHO_C`])
 const SMOOTH_STAR: Measured = Measured {
     settings: &[("fluid", "reconstruction", "\"wenoz\""), ("fluid.atmosphere", "rho_atm", "1e-13"), ("fluid.atmosphere", "threshold", "1.0")],
-    reason: "Together they follow the smooth inside of a star more closely and keep the thin matter at its surface, and a star at rest keeps its central density better: at a finest spacing of \
-             0.375 it was off by +0.59 % with them and by -3.14 % with the defaults, on average from 3.5 to 4.9 ms, by -2.32 % without the reconstruction and by -1.12 % without the atmosphere. \
+    reason: "Together they follow the smooth inside of a star more closely and keep the thin matter at its surface, and a star at rest keeps its central density better: on one box without refinement, at a spacing of \
+             0.375, it was off by +0.59 % with them and by -3.14 % with the defaults, on average from 3.5 to 4.9 ms, by -2.32 % without the reconstruction and by -1.12 % without the atmosphere. \
              They belong together: \"wenoz\" with the default atmosphere lost 1.1 % of the rest mass in 4.9 ms, the defaults 4.0e-4 of it and both together 1.1e-7. The star had a central density \
              of 1.28e-3, with which rho_atm is scaled here, and an outer edge and a dissipation that are not the defaults: with the default edge it was off by +0.48 % and with the default \
              dissipation by +0.57 %.",
@@ -353,15 +352,20 @@ fn smooth_star(rf: &RunFile, body: &Body) -> Option<Suggestion> {
         _ => return None,
     };
     let (e, a, usual) = (&rf.evolution, &rf.evolution.atmosphere, FluidScheme::default());
+    // (on refined boxes it was not measured)
     // (the rest of the fluid's numerics as measured; the file's own reconstruction does not come here)
-    let fluid = fluid_on_boxes(rf) && e.mhd.is_none() && e.coupling == Default::default() && e.prolongation == Prolongation::Mc && e.fluid_scheme.riemann == usual.riemann && !e.fluid_scheme.positivity;
+    let fluid = rf.grid.levels == 1 && e.mhd.is_none() && e.coupling == Default::default() && e.fluid_scheme.riemann == usual.riemann && !e.fluid_scheme.positivity;
     // the densities of the two atmospheres that were compared, and no threshold that the file chose
     let atmosphere = within(rho_atm * RHO_C / rho_c, 1e-13, 2e-10) && a.profile.is_none() && (a.threshold == 1.0 || !rf.given.0.contains("fluid.atmosphere.threshold"));
     // spacing 0.375 for a mass of 1.400, edge at 24, averages from 3.5 to 4.9 ms, which are times of 711 and 995
     let like = within(n.spacing * 1.4, 0.1875, 0.75) && n.edge * 1.4 >= 24.0 * (1.0 - ROUNDING) && within(n.t_end * 1.4, 711.0, 1990.0);
     (fluid && atmosphere && like).then(|| {
         let mut s = SMOOTH_STAR.suggestion();
-        s.settings[1].value = format!("{:.1e}", 1e-13 * rho_c / RHO_C).replace(".0e", "e");
+        let scaled = |density: f64| format!("{:.1e}", density * rho_c / RHO_C).replace(".0e", "e");
+        s.settings[1].value = scaled(1e-13);
+        // (the two follow rho_atm by default and would be too low)
+        let (reset, cold) = (scaled(1e-6), scaled(1e-4));
+        s.reason += &format!(" If the run then stops because a cell could not be recovered, set [fluid.atmosphere] reset_below = {reset} and cold_below = {cold} too, as https://numericalsolution.com/docs/neutron-star-matter.html#lower-floor advises.");
         s
     })
 }

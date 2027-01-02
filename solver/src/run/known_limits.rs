@@ -20,7 +20,7 @@ pub const RESET_DENSITY: f64 = 1e-6 / 1.28e-3;
 
 /// `threshold` × `rho_atm` over the star's central density, and the time, with which a star at rest lost 1 % of its rest mass with WENO-Z: 1e-8 over
 /// 1.28e-3, by 4.4 ms at spacing 0.5 (`verification/soft-checks/star_drift/README.md` at commit c0782fd4) and by 4.9 ms at 0.375.
-/// The time is for that central density and goes with one over its square root.
+/// Both were on one box; the warning is given on refined boxes too. The time is for that central density and goes with one over its square root.
 pub const WENOZ_LOSS: (f64, f64) = (1e-8 / 1.28e-3, 893.0);
 
 /// The spacing with which the leakage gave 59 to 64 % of its limit (`verification/neutrino-leakage-convergence/RESULTS.md`).
@@ -109,7 +109,7 @@ fn wenoz_loses_mass(rf: &RunFile) -> Option<String> {
         return None;
     }
     Some(format!(
-        "warning: [fluid] reconstruction = \"wenoz\" with [fluid.atmosphere] threshold × rho_atm = {:.1e}, {cut:.1e} of the star's central density {rho_c}, in a run to {}: the star can lose rest mass at its surface. In our tests a star at rest lost 1.1 % of it in 4.9 ms with {least:.1e}, and 1.1e-7 of it with threshold = 1.0 and rho_atm = 1e-13 for a central density of 1.28e-3. Set these two, and look at rest_mass of the observer fluid",
+        "warning: [fluid] reconstruction = \"wenoz\" with [fluid.atmosphere] threshold × rho_atm = {:.1e}, {cut:.1e} of the star's central density {rho_c}, in a run to {}: the star can lose rest mass at its surface. In our tests a star at rest on one box without refinement lost 1.1 % of it in 4.9 ms with {least:.1e}, and 1.1e-7 of it with threshold = 1.0 and rho_atm = 1e-13 for a central density of 1.28e-3. Set these two, and look at rest_mass of the observer fluid",
         cut * rho_c,
         e.t_end
     ))
@@ -236,6 +236,7 @@ mod tests {
         let (atmosphere, wenoz, long) = (("rho_atm = 1e-8", "rho_atm = 1e-10"), ("[fluid.eos]", "[fluid]\nreconstruction = \"wenoz\"\n[fluid.eos]"), ("t_end = 100.0", "t_end = 1000.0"));
         let w = only(&read(STAR, &[atmosphere, wenoz, long]));
         assert!(w.contains("threshold × rho_atm = 1.0e-8, 7.8e-6 of"), "{w}");
+        assert!(only(&read(STAR, &[atmosphere, wenoz, long, ("points = 65", "points = 65\nlevels = 2")])).contains("on one box without refinement"));
         // (a dense cut-off has its own warning, and only that)
         assert!(only(&read(STAR, &[wenoz, long])).contains("matter thinner than that"));
         silent(&read(STAR, &[atmosphere, long]));

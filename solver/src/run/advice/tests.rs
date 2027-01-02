@@ -262,7 +262,7 @@ fn the_repositorys_run_files() {
                 read(&with(&table, r.table, r.key, r.trial)).unwrap_or_else(|e| panic!("{name}: [{}] {} = {}: {e}", r.table, r.key, r.trial));
             }
         }
-        let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| a.1.reason == s.reason).unwrap().0)).collect();
+        let said: Vec<String> = rf.suggestions().iter().map(|s| format!("{} ({})", s.setting(), ALL.iter().find(|a| s.reason.starts_with(a.1.reason)).unwrap().0)).collect();
         all += &format!("{name}: {}; no advice on: {}\n", if said.is_empty() { "no suggestion".into() } else { said.join(", ") }, rf.options_without_advice().join(", "));
     }
     let stored = root.join("solver/src/run/advice/repository.txt");
@@ -292,7 +292,7 @@ fn star(levels: usize, spacing: f64, points: usize, rho_c: f64, t_end: f64, flui
 
 /// The suggestions of `rf` by the names of [`ALL`].
 fn names(rf: &RunFile) -> Vec<&'static str> {
-    rf.suggestions().iter().map(|s| ALL.iter().find(|a| a.1.reason == s.reason).unwrap().0).collect()
+    rf.suggestions().iter().map(|s| ALL.iter().find(|a| s.reason.starts_with(a.1.reason)).unwrap().0).collect()
 }
 
 fn open(rf: &RunFile, key: &str) -> bool {
@@ -415,38 +415,40 @@ fn the_lines() {
 /// The reconstruction and the atmosphere, suggested as one.
 #[test]
 fn a_star_at_rest_for_a_long_time() {
-    let of = |spacing: f64, points: usize, rho_c: f64, t_end: f64, fluid: &str, more: &str| star(3, spacing, points, rho_c, t_end, fluid, more);
-    let usual = of(1.5, 33, 1.28e-3, 1000.0, "", "");
+    let of = |spacing: f64, points: usize, rho_c: f64, t_end: f64, fluid: &str, more: &str| star(1, spacing, points, rho_c, t_end, fluid, more);
+    let usual = of(0.375, 129, 1.28e-3, 1000.0, "", "");
     assert_eq!(names(&usual), ["SMOOTH_STAR"]);
     let setting = usual.suggestions()[0].setting();
     assert_eq!(setting, "[fluid] reconstruction = \"wenoz\" and [fluid.atmosphere] rho_atm = 1e-13 and [fluid.atmosphere] threshold = 1.0");
     assert_eq!(lines(&usual)[1], format!("  {setting}, together"));
     assert!(!open(&usual, "reconstruction"));
     // another central density within the range takes another atmosphere
-    let denser = of(1.5, 41, 2.0e-3, 1000.0, "", "");
+    let denser = of(0.375, 161, 2.0e-3, 1000.0, "", "");
     assert_eq!(names(&denser), ["SMOOTH_STAR"]);
     assert_eq!(denser.suggestions()[0].settings[1].value, "1.6e-13");
+    // the way out of a stop is scaled as well
+    assert!(usual.suggestions()[0].reason.contains("reset_below = 1e-6 and cold_below = 1e-4 too"));
+    assert!(denser.suggestions()[0].reason.contains("reset_below = 1.6e-6 and cold_below = 1.6e-4 too"));
     for (why, rf) in [
-        ("a short run", of(1.5, 33, 1.28e-3, 300.0, "", "")),
-        ("longer than twice the measured time", of(1.5, 33, 1.28e-3, 2100.0, "", "")),
-        ("coarse", of(4.0, 33, 1.28e-3, 1000.0, "", "")),
-        ("fine", of(0.7, 129, 1.28e-3, 1000.0, "", "")),
-        ("a near edge", of(1.5, 29, 1.28e-3, 1000.0, "", "")),
-        ("near the heaviest star", of(1.5, 33, 3.0e-3, 1000.0, "", "")),
-        ("on one level", star(1, 0.5, 97, 1.28e-3, 1000.0, "", "")),
-        ("another coupling", of(1.5, 33, 1.28e-3, 1000.0, "coupling = \"fourth_order\"", "")),
-        ("another prolongation", of(1.5, 33, 1.28e-3, 1000.0, "prolongation = \"minmod\"", "")),
-        ("another Riemann solver", of(1.5, 33, 1.28e-3, 1000.0, "riemann = \"hllc\"", "")),
-        ("the limiter", of(1.5, 33, 1.28e-3, 1000.0, "positivity = true", "")),
-        ("its own reconstruction", of(1.5, 33, 1.28e-3, 1000.0, "reconstruction = \"mc\"", "")),
-        ("WENO-Z already, which has a warning", of(1.5, 33, 1.28e-3, 1000.0, "reconstruction = \"wenoz\"", "")),
-        ("its own threshold", of(1.5, 33, 1.28e-3, 1000.0, "", "threshold = 10.0\n")),
-        ("a profile", of(1.5, 33, 1.28e-3, 1000.0, "", "profile = { r0 = 20.0, power = 3 }\n")),
-        ("a magnetic field", of(1.5, 33, 1.28e-3, 1000.0, "", "[fluid.magnetic]\nb_max = 3e-5\n")),
+        ("a short run", of(0.375, 129, 1.28e-3, 300.0, "", "")),
+        ("longer than twice the measured time", of(0.375, 129, 1.28e-3, 2100.0, "", "")),
+        ("coarse", of(1.0, 65, 1.28e-3, 1000.0, "", "")),
+        ("fine", of(0.175, 289, 1.28e-3, 1000.0, "", "")),
+        ("a near edge", of(0.375, 121, 1.28e-3, 1000.0, "", "")),
+        ("near the heaviest star", of(0.375, 129, 3.0e-3, 1000.0, "", "")),
+        ("on refined boxes", star(3, 1.5, 33, 1.28e-3, 1000.0, "", "")),
+        ("another Riemann solver", of(0.375, 129, 1.28e-3, 1000.0, "riemann = \"hllc\"", "")),
+        ("the limiter", of(0.375, 129, 1.28e-3, 1000.0, "positivity = true", "")),
+        ("its own reconstruction", of(0.375, 129, 1.28e-3, 1000.0, "reconstruction = \"mc\"", "")),
+        ("WENO-Z already, which has a warning", of(0.375, 129, 1.28e-3, 1000.0, "reconstruction = \"wenoz\"", "")),
+        ("its own threshold", of(0.375, 129, 1.28e-3, 1000.0, "", "threshold = 10.0\n")),
+        ("a profile", of(0.375, 129, 1.28e-3, 1000.0, "", "profile = { r0 = 20.0, power = 3 }\n")),
+        ("a magnetic field", of(0.375, 129, 1.28e-3, 1000.0, "", "[fluid.magnetic]\nb_max = 3e-5\n")),
     ] {
         assert!(!names(&rf).contains(&"SMOOTH_STAR"), "{why}");
     }
-    let changes: [fn(&mut RunFile); 3] = [
+    let changes: [fn(&mut RunFile); 4] = [
+        |rf| rf.evolution.coupling = crate::hydro::fluid_cells::Coupling::FourthOrder,
         |rf| rf.evolution.cowling = true,
         |rf| rf.gauge.params.formulation = Formulation::Ccz4,
         |rf| {
@@ -460,7 +462,7 @@ fn a_star_at_rest_for_a_long_time() {
         assert!(names(&rf).is_empty());
     }
     // the thin atmosphere alone is completed by the reconstruction
-    let mut thin = of(1.5, 33, 1.28e-3, 1000.0, "", "threshold = 1.0\n");
+    let mut thin = of(0.375, 129, 1.28e-3, 1000.0, "", "threshold = 1.0\n");
     let InitialDataSpec::Tov { rho_atm, .. } = &mut thin.initial_data else { unreachable!() };
     *rho_atm = 1e-13;
     assert_eq!(names(&thin), ["SMOOTH_STAR"]);
