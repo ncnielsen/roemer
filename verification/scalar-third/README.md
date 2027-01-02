@@ -159,7 +159,8 @@ Tests 1, 6 and 7 are run again with the amended program.
 
 ## Results of the tests
 
-Run on a laptop with one thread, 2 January 2027.
+Run on a laptop with one thread, 2 January 2027. Tests 1, 6, 7 and 8 are of the
+amended program. Tests 2 and 3 have no cut-out, so the amendment does not touch them.
 
 | Test | Result |
 |---|---|
@@ -170,7 +171,19 @@ Run on a laptop with one thread, 2 January 2027.
 | 4 | **passed**: largest spread 2·10⁻¹³; without spin 11/6 within 10⁻¹⁴ |
 | 5 | **not run yet**: it needs free cores. `python3 tests.py 12 5` |
 | 6 | **passed** |
-| 7 | **passed** for all 22 runs |
+| 7 | **passed** for all 24 runs |
+| 8a, exact Γ^a | **passed**: whole order 3.81 (rms) and 3.47 (largest) |
+| 8a, Γ^a from differences | **failed**: 3.08 (rms) passes, 2.88 (largest) misses 3.0 |
+| 8b | **passed** in all three set-ups |
+
+**The miss in 8a.** The remainders were 1.3·10⁻⁴, 1.9·10⁻⁵, 1.9·10⁻⁶ (rms) and
+6.8·10⁻⁴, 1.1·10⁻⁴, 1.2·10⁻⁵ (largest). A look afterwards at the error of Γ^a alone,
+which has no mixed difference in it, gave the same numbers within about 1 %. At
+the 644 points of the first spacing, kept fixed, that error falls with orders
+3.93 and 3.98 (largest). But with a smaller spacing the set moves inwards, from
+a distance of 1.21 to 1.10, where the metric is steeper. So the miss comes from
+the test's moving points and the differenced Γ^a, not from the mixed
+differences. The criterion and the miss stand.
 
 | Spin | Exact average/λ |
 |---|---|
