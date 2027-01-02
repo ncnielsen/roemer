@@ -3,10 +3,11 @@
 # a case that was interrupted goes on from its saved state.
 #   ./run_cases.sh THREADS [FOLDER] [PATTERN]
 # PATTERN is a shell pattern for the names, e.g. '[AB]' for A and B only.
-# CHECK=1 only sets each case up (no time steps) in a folder of its own.
+# CHECK=1 only sets each case up (no time steps) in FOLDER.check.
 cd "$(dirname "$0")" || exit 1
 threads=${1:?threads}
 out=${2:-results}
+[[ -n $CHECK ]] && out=$out.check      # so that a check never marks a case as finished
 pattern=${3:-*}
 python=${PYTHON:-python3}
 mkdir -p "$out"

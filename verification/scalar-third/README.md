@@ -51,6 +51,7 @@ Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at
 | `exact.py` | the exact average, without a grid |
 | `run_cases.sh` | runs cases A–F, then the switch runs |
 | `judge.py` | compares the tables with the exact values |
+| `radial.py` | the field against time without spin, from the radial equation |
 | `tests.py` | the program's own tests |
 
     ./run_cases.sh 12 results          # all cases on 12 threads
@@ -128,7 +129,43 @@ grid, errors of the inside can still leak out by a few points; they fall with h.
 
 ## Results of the tests
 
-Not run yet.
+Run on a laptop with one thread, 2 January 2027.
+
+| Test | Result |
+|---|---|
+| 1, exact Γ^a | **passed**: rms remainder 5.1·10⁻⁶, 3.2·10⁻⁷, 2.0·10⁻⁸; orders 4.00 and 4.00 |
+| 1, Γ^a from differences | **passed**: 2.1·10⁻⁴, 1.3·10⁻⁵, 8.2·10⁻⁷; orders 4.00 and 4.00 |
+| 2 | **passed**: orders of φ 5.05, 4.84, 4.63; of p 4.99, 4.92, 4.68 |
+| 3 | **passed**, not by much: average 1.8380414 at 60.8 M, +0.257 % |
+| 4 | **passed**: largest spread 2·10⁻¹³; without spin 11/6 within 10⁻¹⁴ |
+| 5 | **not run yet**: it needs free cores. `python3 tests.py 12 5` |
+| 6 | **passed** |
+| 7 | **passed** for all 22 runs |
+
+| Spin | Exact average/λ |
+|---|---|
+| 0 | 1.83333333333 (11/6) |
+| 0.5 | 1.76653518614 |
+| 0.6 | 1.71623974617 |
+
+The two calculations agree to 12 digits after the point.
+
+**Cost.** Case A takes 14.5 s per M on one laptop thread beside other work, so about
+25 minutes. Case B has 3.7 times the points and 1.5 times the steps.
+
+### The field is still settling at 100 M
+
+Test 3 showed that the average first rises above the exact value, by 6 % near
+25 M. `radial.py` was written after that, to see whether this is real. It solves
+the radial equation without spin, on a line, with its own differences. It gives
+the same rise. Against 11/6 it has −0.01 % at 60.8 M, +0.10 % at 80 M and +0.05 % at
+100 M; its own error is below 0.01 %. Two things follow:
+
+- At 60.8 M the three-dimensional run lies 0.27 % above the radial one. So nearly
+  all of the difference in test 3 is error of the grid at h = 0.1.
+- A perfect run without spin would show about +0.05 % at 100 M, and a change of
+  about −0.04 % from 80 to 100 M. With spin something similar is likely. A
+  difference from the exact value of that size says nothing about the method.
 
 ## Sources
 
