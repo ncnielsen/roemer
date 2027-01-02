@@ -288,3 +288,17 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - Told beside it: the horizon's mass is a little farther off with `kept` than with the defaults, on both grids, inside the margin that was set before the runs.
 - At 0.125 the run took 4509 s with `kept` and 2558 s with the defaults on one RTX 5080, 1.8 times as long.
 - **The four tests so far:** shocks passed, collapse passed, the magnetised star missed in one line of 16, the merger missed in one line of six on its coarse grid. By section 7's rule D180 as a whole is missed.
+
+## 21. The magnetised star on the third grid read, 2 January 2027, 16:32: A missed
+[third_grid.txt](results/third_grid.txt). Five of six lines met; the one about the question itself is missed.
+
+| Loss of magnetic energy, t = 507 ± 51 | 0.375 | 0.25 | 0.1875 | Order, first and second pair |
+|---|---|---|---|---|
+| Defaults | 43.9 % | 7.18 % | **0.61 %** | 4.5, 8.6 |
+| `kept` | 4.9 % | 3.30 % | **2.56 %** | 1.0, 0.9 |
+
+- **The defaults overtake on the finest grid:** they lose a quarter of what `kept` loses. Section 18 expected 2.0 and 2.5 %; `kept` came where it was expected, the defaults much lower.
+- An order of 8.6 is more than the scheme has, so the defaults' 0.61 % may hold a cancellation. That does not change the verdict, and nothing more is concluded from it.
+- **By section 18's rule magnetised stars keep today's defaults.**
+- Met: the loss of `kept` still falls, the divergence, the energy outside the star, the rest mass (1.3·10⁻⁷ against 4.5·10⁻⁴) and the central density (2.3 % against 2.5 %).
+- **The four tests:** shocks and collapse passed, the magnetised star missed (order on two grids, and A on the third), the merger missed in one line of six on its coarse grid. What becomes the default is the Author's decision.

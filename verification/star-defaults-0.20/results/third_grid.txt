@@ -1,0 +1,15 @@
+h0375 default {'loss': 0.4387, 'div': 7.492e-16, 'rest': 0.0005218, 'rho': 0.07971, 'late': -0.05698, 'outside': 4.618e-07}
+h0375 kept {'loss': 0.04945, 'div': 8.098e-16, 'rest': 1.026e-06, 'rho': 0.06299, 'late': -0.03346, 'outside': 9.847e-10}
+h025 default {'loss': 0.0718, 'div': 8.168e-16, 'rest': 0.0004881, 'rho': 0.03646, 'late': -0.02031, 'outside': 9.537e-10}
+h025 kept {'loss': 0.03301, 'div': 8.019e-16, 'rest': 2.333e-07, 'rho': 0.03464, 'late': -0.0169, 'outside': 1.007e-10}
+h01875 default {'loss': 0.006061, 'div': 8.135e-16, 'rest': 0.0004474, 'rho': 0.02499, 'late': -0.01272, 'outside': 2.343e-10}
+h01875 kept {'loss': 0.02559, 'div': 8.214e-16, 'rest': 1.256e-07, 'rho': 0.02324, 'late': -0.01057, 'outside': 1.676e-11}
+default order of the loss: 0.375 to 0.25 4.46, 0.25 to 0.1875 8.59
+kept order of the loss: 0.375 to 0.25 1.00, 0.25 to 0.1875 0.89
+MISSED A: no more magnetic energy lost than with the defaults 0.02559 against 0.006061
+met    B: the loss is smaller than at 0.25 0.02559 after 0.03301
+met    C: divergence times h / B at most 1e-12 8.21e-16
+met    C: at most 1e-4 of the energy outside the star 1.675898773743805e-11
+met    C: rest mass changes by at most 5e-4, and at most 5e-5 more than with the defaults 1.26e-07 against 0.000447
+met    C: central density at most 1.05 times the defaults' change 0.02324 against 0.02499
+SECTION 18: MISSED
