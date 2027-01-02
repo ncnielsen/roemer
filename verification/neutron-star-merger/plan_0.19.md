@@ -196,3 +196,29 @@ The run reached t = 2808 in 17.9 h on the rented RTX 6000 Ada. Merger time in ms
 - The error shrinks with every step: with 7.83 it is 0.36, 0.17 and 0.08 ms at the spacings 0.5, 0.375 and 0.25.
 - *The prediction* was 7.90 ± 0.04: met. So was the prediction that a way may stay undecided when all three references must agree.
 - The new way runs since 00:29; whether the two ways close is read when it has ended.
+
+## 14. S96, the new way: judged 2 January 2027, 04:41: it approaches, and the two ways close
+The run reached t = 2808 at 04:29 after 28.0 h on the rented RTX 6000 Ada. Merger time in ms, for records that end at 2600, 2700 and 2800; the last one is judged.
+
+| | r = 400 | r = 200 |
+|---|---|---|
+| S96, the new way | 7.795, 7.777, **7.795** | 7.795, 7.787, 7.789 |
+
+| The new way, e at 0.375 and 0.25 | 7.78 | 7.83 | 7.88 | Time moves with the record's end by at most | Word |
+|---|---|---|---|---|---|
+| r = 400 | −0.068, +0.015: both within 0.10 | −0.118, −0.035: F = 3.42 | −0.168, −0.085: F = 1.99 | 0.018 ms | **approaches** |
+| r = 200 | −0.067, +0.009: both within 0.10 | F = 2.88 | F = 1.843, 1.84 asked: barely | 0.008 ms | approaches |
+
+**The two ways, by the reading that needs no reference:**
+| Spacing | Today's way | New way | Apart |
+|---|---|---|---|
+| 0.5 | 8.189 | 7.523 | 0.67 |
+| 0.375 | 8.004 | 7.712 | 0.292 |
+| 0.25 | 7.909 | 7.795 | **0.114** |
+
+At most 0.16 ms was asked for: **they close**, from both sides, and the published time of about 7.83 ms lies between them on every grid. At r = 200 they are 0.116 ms apart.
+- *The predictions:* 7.78 ± 0.04 for the new way: met. "Closes" was expected from it.
+- The new way needs 1.56 times the time of today's way at this spacing (28.0 h against 17.9 h).
+- **What it is not** (section 12): a pass of check 7, whose criteria need N = 128. That check stays failed until it has been run with its own grids.
+- **What follows:** the new way's question is ended; step 2 is not needed for it. Today's way stays "not decided" by the letter, by the reference 7.78 alone.
+- Cost: both runs together 46 h, about $34 of the $45 allowed. All files are home with equal checksums, and the computer has been given back.
