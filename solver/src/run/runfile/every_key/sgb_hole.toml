@@ -8,6 +8,7 @@ points = 33
 levels = 2
 [scalar_gauss_bonnet]
 lambda = 0.01
+scalar_scheme = "centred"
 switch_off = [1.4, 1.9]
 [initial_data]
 kind = "kerr_schild"

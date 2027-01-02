@@ -28,7 +28,7 @@ The list is grouped by subject. How each area of physics fared against its paper
   1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
-  no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
+  no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)). With `scalar_scheme = "upwind"` the coupling also acts inside the horizon, down to the excised sphere, and only weak couplings are tested.
 
 ## Gravitational waves
 

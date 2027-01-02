@@ -1,0 +1,33 @@
+# The scalar field of a hole at weak coupling with scalar_scheme = "upwind" (../PLAN.md): spin 0.5, finest spacing 0.1.
+# For another spin change kerr_a only. The excised sphere must lie between the two horizons.
+format = 4
+defaults = "0.18"
+system = "scalar_gauss_bonnet"
+[grid]
+spacing = 3.2   # level 1; the finest of 6 levels has 0.1
+points = 65
+levels = 6
+[scalar_gauss_bonnet]
+lambda = 0.001
+scalar_scheme = "upwind"
+[initial_data]
+kind = "kerr_schild"     # a hole at rest at the origin, the scalar zero
+mass = 1.0
+kerr_a = 0.5
+[evolution]
+t_end = 100.0
+dissipation = 0.5
+[evolution.damping]
+kappa = 1.0              # constraint damping; default 1/mass
+[[excision]]
+body = 1
+radius = 1.05
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 1.6
+[[observe]]
+kind = "constraints"
+name = "constraint"
+every = 1.6

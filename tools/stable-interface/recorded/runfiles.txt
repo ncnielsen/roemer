@@ -320,7 +320,8 @@ key      main [neutrinos] sweeps: a whole number ≥ 1; default `1`; only with `
 key      main [neutrinos] tolerance: a number > 0 and < 0.01; default `1e-10`; only with `scheme` = `"m1"`
 key      main [neutrinos] weak_equilibrium: true or false; default `true`; only with `scheme` = `"m1"`
 key      main [scalar_gauss_bonnet] lambda: a number; default required; unit L²
-key      main [scalar_gauss_bonnet] switch_off: a list of numbers; default required; unit L
+key      main [scalar_gauss_bonnet] scalar_scheme: "centred" or "upwind"; default `"centred"`
+key      main [scalar_gauss_bonnet] switch_off: a list of numbers; default required; unit L; only with `scalar_scheme` = `"centred"`
 piece    main [[excision]]
 piece    main [[excision]]
 piece    main [[observe]]

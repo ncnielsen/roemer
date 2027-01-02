@@ -6,7 +6,7 @@
 //! - [`equations`]: the equations at a point, from the fields and their derivatives.
 //! - [`linear`]: the 11 × 11 solve.
 //! - [`horizon`]: the scalar averaged over the apparent horizon.
-//! - [`grid`]: the fields and the kernel on the grids, refinement and excision of [`crate::spacetime::gh`].
+//! - [`grid`]: the fields, the two schemes of the scalar and the kernel on the grids, refinement and excision of [`crate::spacetime::gh`].
 //! - [`runfile`] and [`run`]: run files with `system = "scalar_gauss_bonnet"`.
 
 pub mod equations;
@@ -21,5 +21,7 @@ pub mod runfile;
 mod tests;
 #[cfg(test)]
 mod grid_tests;
+#[cfg(test)]
+mod upwind_tests;
 #[cfg(test)]
 mod run_tests;

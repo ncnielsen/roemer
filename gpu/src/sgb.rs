@@ -136,4 +136,69 @@ mod tests {
             same(&format!("SG2 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
         }
     }
+
+    fn upwind() -> SgbKernel {
+        SgbKernel { scalar: ScalarScheme::Upwind, ..kernel() }
+    }
+
+    /// SG3: lopsided differences for the scalar, one radiative grid with excision, with and without the metric's shift term; a grid
+    /// without the points they read is refused.
+    #[test]
+    fn sg3_upwind_scalar_bit_for_bit() {
+        if !gpu_available() {
+            println!("SG3 skipped: no GPU device");
+            return;
+        }
+        let k = upwind();
+        let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]).with_fields(sg::flat());
+        cpu.fill_with(row);
+        cpu.set_excision(Some(Excision::sphere([0.0; 3], 1.4))).unwrap();
+        assert!(grid(&cpu, &k, 0.1).is_err_and(|e| e.contains("copy reach of 3")));
+        cpu.set_copy_reach(3).unwrap();
+        for term in [true, false] {
+            cpu.set_shift_term(term);
+            let mut gpu = grid(&cpu, &k, 0.1).unwrap();
+            let rates = cpu.rhs_kernel(&k, 0.1);
+            same("SG3 rhs", &rates, &gpu.rhs().unwrap());
+            assert_ne!(rates, cpu.rhs_kernel(&kernel(), 0.1), "the option changes the rates");
+            for _ in 0..3 {
+                cpu.step_kernel_with(0.03, &k, 0.1, |_, _| {});
+                gpu.step(0.03).unwrap();
+            }
+            let mut back = cpu.clone();
+            gpu.download(&mut back).unwrap();
+            same(&format!("SG3 state, shift term {term}"), cpu.raw(), back.raw());
+        }
+    }
+
+    /// SG4: the same in the refinement tree of SG2.
+    #[test]
+    fn sg4_upwind_tree_bit_for_bit() {
+        if !gpu_available() {
+            println!("SG4 skipped: no GPU device");
+            return;
+        }
+        let k = upwind();
+        let make = || {
+            let mut t = GhTree::nested_with(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative, &sg::flat()).unwrap();
+            t.fill_with(|x, out| {
+                row(x, out);
+                out[sg::W] = 1.0;
+            });
+            t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
+            t.set_excision(Some(Excision::sphere([0.0; 3], 1.5))).unwrap();
+            t
+        };
+        let (mut cpu, mut back) = (make(), make());
+        let mut gpu = tree(&cpu, &k, 0.1).unwrap();
+        for _ in 0..3 {
+            cpu.step_kernel_with(0.2, &k, 0.1, &|_, _| {});
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut back).unwrap();
+        for l in 0..3 {
+            same(&format!("SG4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
+        }
+    }
 }
