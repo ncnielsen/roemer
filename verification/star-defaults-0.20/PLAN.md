@@ -261,3 +261,18 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - **Film:** no, the star is at rest.
 - **Judge:** `tools/third_grid.py`, tried on made-up outputs before the runs.
 - **Prediction:** A met 50 %. B met 85 %.
+
+## 19. The merger at S48 read, 2 January 2027, 12:59: five of six lines met, the constraint missed
+[merger_s48.txt](results/merger_s48.txt). The coarse half of test 1, both sides on the rented RTX 5080:
+
+| S48 | Defaults | `kept` | |
+|---|---|---|---|
+| Merger time (ms); 7.83 in the papers | 5.71 | **8.19** | met: 0.36 off, not 2.12 |
+| Change of the rest mass to t = 1600 | 5.4·10⁻³ | **8.6·10⁻⁷** | met |
+| H, mean to t = 1600 | 1.163·10⁻⁴ | 1.302·10⁻⁴ | **missed**: 12 % larger, 5 % allowed |
+| Frequency (Hz), told; 1340 in the papers | 1136 | 1248 | |
+| Peak amplitude, told; 0.221 to 0.236 in the papers | 0.206 | 0.220 | |
+
+- **Test 1 is missed by its coarse half.** The line on H stands as it was written. Told beside it, and no excuse: with the defaults the stars merge at about t = 1160, with `kept` at about 1660, so the mean to 1600 is taken over different parts of the two mergers.
+- It is the first time the defaults are seen in this merger: they merge 2.1 ms too early.
+- S64 (stage 3) waits for the Author's word, as section 8 says.
