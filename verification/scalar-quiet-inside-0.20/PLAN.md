@@ -120,3 +120,8 @@ fixed before its run: **from h = 0.133 to 0.1 the order must be 3.5 or better.**
 
 **T10:** the tests of `sgb`, of the run files, the keys, the checkpoints, the rates of `gh`, the checkpoints of older versions, the parallel sums, the layers and the recorded interface pass. The full test suite is run elsewhere.
 T9 also holds for a run file: straight on both devices, and stopped on one and resumed on the other (the card emulated).
+
+**T12: not judged.** The run was stopped by hand soon after 10 M of its 40 M, because it takes two hours on the three threads at hand. To 8 M it is regular: the average of φ/λ on the horizon is 0.589 at 4 M
+and 1.149 at 8 M, on its way to 11/6, the irreducible mass is off by 6·10⁻⁵ and the constraint is 9·10⁻⁵. The run file is [runs/a00_h010_short.toml](runs/a00_h010_short.toml); the criterion stays.
+
+The run files for spin 0.5 at 0.1 M and 1/15 M, [a05_h010.toml](runs/a05_h010.toml) and [a05_h0067.toml](runs/a05_h0067.toml), have been read by `roemer check` and have not been run. No card has run the option yet, only the emulation.
