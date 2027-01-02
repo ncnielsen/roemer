@@ -12,7 +12,8 @@
 //! body = 1                 # the boxes from level 2 on follow the black hole
 //! [boundary]
 //! kind = "fixed"           # the edge keeps its first values (the default for a black hole at rest); "sommerfeld" (the default
-//!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
+//!                          # otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest; "constraint_preserving":
+//!                          # with damping and a small shift at the edge; it needs shorter steps
 //! [initial_data]
 //! kind = "kerr_schild"     # or "harmonic_schwarzschild", "flat", "gauge_wave", "linear_wave"
 //! mass = 1.0
@@ -23,6 +24,8 @@
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
+//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin on the processor; 4 when not given
+//! # join_order = 6         # points per axis by which a finer box takes its edge from its parent; 4 when not given
 //! [evolution.damping]
 //! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
 //! [[excision]]
@@ -33,6 +36,7 @@
 //! every = 1.0
 //! ```
 
+use crate::mesh::join::JoinOrder;
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{File, Keys};
 use crate::run::runfile::{checks, observers, root, ObserveSpec};
@@ -109,6 +113,10 @@ pub struct GhRunFile {
     /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3. Not given in the file: on with simple excision, off without excision or
     /// with one-sided differences.
     pub shift_term: bool,
+    /// Differences of sixth order in space (`difference_order = 6`; [`super::tree::GhTree::set_sixth_order`]), not fourth.
+    pub sixth_order: bool,
+    /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`).
+    pub join_order: JoinOrder,
     pub excision: Option<ExcisionSpec>,
     pub device: String,
     pub observe: Vec<ObserveSpec>,
@@ -127,8 +135,17 @@ impl GhRunFile {
     /// What a user should know before running the file: excision is supported for holes at rest only, and a hole at rest needs an edge that
     /// keeps its values.
     pub fn warnings(&self) -> Vec<String> {
-        let Some(k) = self.data.black_hole() else { return Vec::new() };
         let mut found = Vec::new();
+        if self.sixth_order && self.levels > 1 && self.join_order == JoinOrder::Four {
+            found.push(format!("warning: {SIXTH} with join_order = 4: the edges of the finer boxes are filled at fourth order, which limits the whole run to that. Use join_order = 6 with it"));
+        }
+        let Some(k) = self.data.black_hole() else { return found };
+        if self.sixth_order && leaves_its_coordinates(&self.data, &self.params, &self.gauge_source) {
+            found.push(format!(
+                "warning: {SIXTH} with a [gauge] that leaves the coordinates of the hole's data: the metric then changes with time, and the time derivatives copied next to the excised sphere are wrong \
+                 at first order in the spacing, whatever the order of the differences. Use source = \"initial\" without mu_l and mu_s"
+            ));
+        }
         if self.excision.is_some() && k.velocity != [0.0; 3] {
             found.push(format!(
                 "warning: excision of a moving black hole (velocity = {:?}) is not supported yet: at a spacing of 0.2 M and finer such runs have stopped with non-finite \
@@ -162,13 +179,13 @@ impl Shell {
         Self { r_min: num("r_min"), r_max: num("r_max") }
     }
     /// It is a shell, and stays among the evolved points of the coarsest box.
-    fn check(&self, grid: &Keys, data: &GhData, t_end: f64) -> Result<(), String> {
+    fn check(&self, grid: &Keys, band: usize, data: &GhData, t_end: f64) -> Result<(), String> {
         let said = format!("[[observe]] kind = \"metric_error\": r_min = {}, r_max = {}", self.r_min, self.r_max);
         if self.r_min >= self.r_max {
             return Err(format!("{said}: r_max must be above r_min"));
         }
         let Some(hole) = data.black_hole() else { return Err(format!("{said}: it needs a black hole")) };
-        let reach = (0.5 * (grid.int("points") as f64 - 1.0) - super::grid::BAND as f64) * grid.num("spacing");
+        let reach = (0.5 * (grid.int("points") as f64 - 1.0) - band as f64) * grid.num("spacing");
         let centre = grid.vec3("centre");
         let far = [0.0, t_end].iter().flat_map(|&t| (0..3).map(move |a| (hole.centre(t)[a] - centre[a]).abs())).fold(0.0, f64::max);
         if far + self.r_max > reach {
@@ -235,6 +252,74 @@ pub(crate) fn excision<'a>(file: &File<'a>) -> Result<Option<Keys<'a>>, String> 
     Ok(all.pop())
 }
 
+/// The least γ₀ M of a black hole with the constraint-preserving edge: the weakest damping that was tested.
+const LEAST_DAMPING: f64 = 0.5;
+
+/// Whether the constraint-preserving edge can be used: it needs constraint damping and short steps, and a black hole's own values at the edge
+/// must be a solution at rest, in the coordinates that the run keeps. (The shift is looked at on the grid: [`super::edge::refuse_shift`].)
+fn preserving_edge(data: &GhData, p: &GhParams, gauge_source: &str, (courant, spacing): (f64, f64)) -> Result<(), String> {
+    use super::edge::{largest_courant, DAMPING_LIMIT, NAME};
+    if p.gamma0.is_nan() || p.gamma0 <= 0.0 {
+        return Err(format!("{NAME} needs [evolution.damping] gamma0 above 0 (it is {}): this edge throws violations of the constraints back, and only the damping removes them", p.gamma0));
+    }
+    if p.gamma0 * spacing > DAMPING_LIMIT * (1.0 + 1e-12) {
+        return Err(format!(
+            "{NAME} needs gamma0 × spacing of at most {DAMPING_LIMIT} on level 1 (it is {:.3}): errors grow at this edge when the damping is not resolved. Use a gamma0 of at most {:.3}, or a spacing of at most {:.3}",
+            p.gamma0 * spacing,
+            (DAMPING_LIMIT / spacing * 1000.0).floor() / 1000.0,
+            (DAMPING_LIMIT / p.gamma0 * 1000.0).floor() / 1000.0
+        ));
+    }
+    let most = largest_courant(p.gamma0, spacing);
+    if courant > most {
+        return Err(format!("{NAME} needs [evolution] courant of at most {:.3} with gamma0 = {} and a spacing of {spacing} (it is {courant}): longer steps are unstable at this edge", (most * 1000.0).floor() / 1000.0, p.gamma0));
+    }
+    let Some(hole) = data.black_hole() else { return Ok(()) };
+    if hole.velocity != [0.0; 3] {
+        return Err(format!("{NAME} needs a black hole at rest (velocity = {:?}): the edge keeps what comes in as it was at the start", hole.velocity));
+    }
+    if leaves_its_coordinates(data, p, gauge_source) {
+        return Err(format!("{NAME} with a black hole: with this [gauge] the run leaves the coordinates of its data, whose values at the edge are the given solution"));
+    }
+    if p.gamma0 * hole.mass < LEAST_DAMPING {
+        return Err(format!("{NAME} with a black hole: gamma0 = {} is below {LEAST_DAMPING}/mass = {}, the weakest damping that was tested", p.gamma0, LEAST_DAMPING / hole.mass));
+    }
+    Ok(())
+}
+
+/// How messages name the option.
+const SIXTH: &str = "[evolution] difference_order = 6";
+
+/// Whether the run leaves the coordinates of a black hole's data, in which it stands still.
+fn leaves_its_coordinates(data: &GhData, p: &GhParams, gauge_source: &str) -> bool {
+    (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || p.mu_l != 0.0 || p.mu_s != 0.0
+}
+
+/// What differences of sixth order cannot be used with. (The layer of copied time derivatives and the boxes' room are looked at on the grid:
+/// [`super::run::build`].)
+fn sixth_order(data: &GhData, excision: Option<&ExcisionSpec>, boundary: GhBoundary, device: &str) -> Result<(), String> {
+    if let Some(hole) = data.black_hole() {
+        if hole.velocity != [0.0; 3] {
+            return Err(format!("{SIXTH} needs a black hole at rest (velocity = {:?}): the time derivatives copied next to the excised sphere are wrong at first order in the spacing when the hole moves", hole.velocity));
+        }
+        if hole.spin != 0.0 {
+            return Err(format!("{SIXTH} needs a black hole without spin (kerr_a = {}): it has not been tested with a spinning one", hole.spin));
+        }
+    }
+    if excision.is_some_and(|e| !e.copy) {
+        return Err(format!("{SIXTH} needs [[excision]] scheme = \"copy\": the one-sided differences are of fourth order"));
+    }
+    match boundary {
+        GhBoundary::Radiative => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": the outgoing-wave edge, kind = \"sommerfeld\", is of fourth order (without a black hole at rest it is the default)")),
+        GhBoundary::ConstraintPreserving => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": kind = \"constraint_preserving\" has differences of its own next to the edge, made for fourth order inside")),
+        _ => {}
+    }
+    if device == "gpu" {
+        return Err(format!("{SIXTH} runs on the processor only: [device] kind = \"cpu\""));
+    }
+    Ok(())
+}
+
 /// Read a GH run file.
 pub fn parse(text: &str) -> Result<GhRunFile, String> {
     let root = root(text)?;
@@ -256,7 +341,12 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     // a black hole at rest is stationary: its values at the edge are exact. The outgoing-wave rule moves the stored gauge source, which falls
     // like 1/r², and with spin the metric too, and spoils the hole within some tens of M
     let at_rest = data.black_hole().is_some_and(|k| k.velocity == [0.0; 3]);
-    let fixed = file.section("boundary").opt_word("kind").map_or(at_rest, |b| b == "fixed");
+    let boundary = match file.section("boundary").opt_word("kind") {
+        Some("constraint_preserving") => GhBoundary::ConstraintPreserving,
+        Some("fixed") => GhBoundary::Fixed,
+        None if at_rest => GhBoundary::Fixed,
+        _ => GhBoundary::Radiative,
+    };
     let mut params = GhParams { gamma0: ev.sub_or_empty("damping").num_or("gamma0", || data.black_hole().map_or(0.0, |k| 1.0 / k.mass)), mu_l: ga.num("mu_l"), mu_s: ga.num("mu_s"), exponent: ga.num("exponent"), ..GhParams::default() };
     let gauge_source = ga.word("source").to_string();
     if gauge_source == "initial"
@@ -283,10 +373,29 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
     }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     let observe = observers(&file);
+    let device = device(&file.section("device"), "generalized harmonic runs")?;
+    if boundary == GhBoundary::ConstraintPreserving {
+        preserving_edge(&data, &params, &gauge_source, (courant, grid.num("spacing")))?;
+        if device == "gpu" {
+            return Err("[boundary] kind = \"constraint_preserving\" runs on the processor only: [device] kind = \"cpu\"".into());
+        }
+    }
+    let sixth = match ev.int("difference_order") {
+        4 => false,
+        6 => true,
+        n => return Err(format!("[evolution] difference_order = {n}: 4 or 6")),
+    };
+    if sixth {
+        sixth_order(&data, excision.as_ref(), boundary, &device)?;
+    }
+    let join_order = JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?;
+    if join_order != JoinOrder::Four && device == "gpu" {
+        return Err("[evolution] join_order = 6 with formulation = \"gh\" runs on the processor only: [device] kind = \"cpu\"".into());
+    }
     if let Some(o) = observe.iter().find(|o| o.kind == "metric_error") {
         let shell = Shell::of(o);
-        shell.check(&grid, &data, t_end)?;
-        if (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || params.mu_l != 0.0 || params.mu_s != 0.0 {
+        shell.check(&grid, super::grid::BAND + sixth as usize, &data, t_end)?;
+        if leaves_its_coordinates(&data, &params, &gauge_source) {
             return Err("[[observe]] kind = \"metric_error\": with this [gauge] the run leaves the coordinates of its data, in which the exact solution is known".into());
         }
     }
@@ -295,7 +404,7 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         points: grid.int("points"),
         levels: grid.int("levels"),
         centre: grid.vec3("centre"),
-        boundary: if fixed { GhBoundary::Fixed } else { GhBoundary::Radiative },
+        boundary,
         follow: grid.sub("follow").is_some(),
         data,
         t_end,
@@ -305,8 +414,10 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         gauge_source,
         fit_start: ga.flag("fit_start"),
         shift_term: shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy)),
+        sixth_order: sixth,
+        join_order,
         excision,
-        device: device(&file.section("device"), "generalized harmonic runs")?,
+        device,
         observe,
         checkpoint: Checkpoints::of(&file),
         identity: file.identity(),

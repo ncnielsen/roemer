@@ -3,10 +3,15 @@ defaults = "0.16"
 system = "vacuum"
 [grid]
 spacing = 0.1
-points = 13
+points = 25
+levels = 2
+[boundary]
+kind = "fixed"
 [initial_data]
 kind = "linear_wave"
 amplitude = 0.01
 [evolution]
 formulation = "gh"
+difference_order = 6
+join_order = 6
 t_end = 0.1

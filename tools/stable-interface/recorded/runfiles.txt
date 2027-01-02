@@ -102,7 +102,7 @@ key      main [[observe]] name: a string; default the kind
 key      main [[observe]] name: a string; default the kind
 key      main [boundary] fall_off: a number from 0 to 10; default `1.0`; only with `[boundary] kind` = `"interior_rate"`; without `[evolution] cowling` = `true`
 key      main [boundary] kind: "interior_rate", "sommerfeld", "periodic" or "flrw"; default `"interior_rate"`; only without `[evolution] cowling` = `true`
-key      main [boundary] kind: "sommerfeld" or "fixed"; default `"fixed"` for a black hole at rest, else `"sommerfeld"`
+key      main [boundary] kind: "sommerfeld", "fixed" or "constraint_preserving"; default `"fixed"` for a black hole at rest, else `"sommerfeld"`
 key      main [boundary] kind: "sommerfeld"; default `"sommerfeld"`
 key      main [checkpoint] keep_last: true or false; default `false`
 key      main [checkpoint] keep_last: true or false; default `false`
@@ -151,6 +151,7 @@ key      main [evolution] cowling: true or false; default `false`; only with `sy
 key      main [evolution] damping: a table; default –
 key      main [evolution] damping: a table; default –
 key      main [evolution] damping: a table; default –; only without `[evolution] cowling` = `true`
+key      main [evolution] difference_order: a whole number from 4 to 6; default `4`
 key      main [evolution] dissipation: a number from 0 to 1; default `0.1`; only without `[evolution] cowling` = `true`
 key      main [evolution] dissipation: a number ≥ 0; default `0.1`
 key      main [evolution] dissipation: a number ≥ 0; default `0.5`
@@ -160,6 +161,7 @@ key      main [evolution] formulation: "gh"; default required
 key      main [evolution] formulation: "z4c", "ccz4", "z4cc" or "bssn"; default `"z4c"`; only without `[evolution] cowling` = `true`
 key      main [evolution] hubble_courant: a number > 0; default `0.01`; only with `system` = `"cosmology"`
 key      main [evolution] impose_algebraic_constraints: true or false; default `false`; only without `[evolution] cowling` = `true`
+key      main [evolution] join_order: a whole number from 4 to 6; default `4`; only with `[grid] levels` above 1
 key      main [evolution] join_order: a whole number from 4 to 6; default `4`; only with `[grid] levels` above 1
 key      main [evolution] join_refill: true or false; default `false`; only with `[grid] levels` above 1
 key      main [evolution] join_uncopied: a whole number from 0 to 8; default `1`; only with `[grid] levels` above 1

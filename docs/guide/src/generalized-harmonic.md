@@ -19,7 +19,7 @@ levels = 3
 [grid.follow]
 body = 1
 [boundary]
-kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld"
+kind = "fixed"           # level 1's outer band keeps its values (the default for a hole at rest); or "sommerfeld" or "constraint_preserving"
 [initial_data]
 kind = "kerr_schild"     # also "harmonic_schwarzschild" (below), "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
@@ -37,6 +37,8 @@ t_end = 50.0
 courant = 0.25
 dissipation = 0.1
 shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
+# difference_order = 6   # differences of sixth order, for a hole at rest without spin (below); 4 when not given
+# join_order = 6         # points per axis by which a finer box takes its edge from its parent; 4 when not given
 [evolution.damping]
 gamma0 = 1.0             # constraint damping (the default with a hole: 1/M)
 [[excision]]
@@ -76,6 +78,18 @@ It treats the fields as waves on flat space that fall off like 1/r, but the stor
 edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
 `"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
 
+**An edge that holds the constraints at zero.** `"constraint_preserving"` is for runs with constraint damping and a small shift at the edge, on the processor: flat space, waves, and a hole at rest far from the edge. It evolves every point up to the faces. There it asks for C_a = 0,
+and lets the coordinates' part and the gravitational wave go out (conditions of [Seiler et al. 2008](https://arxiv.org/abs/0802.3341)); for a hole at rest what comes in is held as it is at the start. **It has not been tested on a black hole yet**, only on flat space.
+
+- **The damping removes violations of the constraints, not the edge.** C_a = 0 at the edge throws a violation back into the grid. In our test on flat space 2.3 % of a violation was left after 10 half widths of the grid with `gamma0` × half width = 32, and 48 % with almost no damping.
+- It refuses what it is not stable for, and says what would do:
+  - `gamma0 = 0`, and for a hole `gamma0` below 0.5/M;
+  - `gamma0` × `spacing` above 3.2, with the spacing of level 1;
+  - a shift at the edge above 0.06 of the speed of light, looked at when the run begins and after every step (`roemer check` does not see it); for a hole of mass M in Kerr–Schild coordinates the edge must be at 34M or farther;
+  - a `courant` above 2.5/(18.5 + 2.8 `gamma0` × `spacing`), for instance 0.10 for `gamma0` × `spacing` = 2;
+  - a moving hole, a `[gauge]` that leaves the coordinates of the hole's data, and `[device] kind = "gpu"`.
+- Its differences are of second order next to the edge, and of fourth order inside. The [tests and the limits](https://github.com/ncnielsen/roemer/blob/main/verification/harmonic-edge/RESULTS.md) come from a linear model and from flat space.
+
 `roemer run` and `roemer check` read these files (`formulation = "gh"` selects this formulation); runs write
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
 measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
@@ -101,6 +115,28 @@ names the time, the level, the position and the value. The processor looks at ev
   linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
   mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
   growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
+
+## Differences of sixth order
+
+`[evolution] difference_order = 6` takes the derivatives in space with differences of sixth order in the place of fourth. On one uniform grid with a spacing of 0.05M the metric of a hole at rest was then 188 times nearer to the exact solution between 2M and 2.5M, and 264 times between 2.5M and 3M, at t = 10M. The error fell with the sixth power of the spacing
+([the measurement](https://github.com/ncnielsen/roemer/blob/main/verification/sixth-order-0.20/PLAN_BOXES.md)). What it gains on refined boxes is not measured yet.
+
+With more than one level give `join_order = 6` too. The finer boxes then take their edges from their parents through 6 points per axis. With 4, the default, the edges are of fourth order and limit the whole run to that, and `roemer check` warns of it. `join_order = 6` can also be used without `difference_order = 6`, for every run of this formulation with two levels or more.
+
+What to know:
+
+- **It is for a black hole at rest without spin, for waves and for flat space, on the processor.** It is refused, with the reason, for
+  - a hole with a `velocity`: the time derivatives copied next to the excised sphere are then wrong at first order, and no order of the differences changes that;
+  - a hole with spin, with which it has not been tested;
+  - `scheme = "one_sided"`;
+  - an edge other than `kind = "fixed"`. For waves and flat space you must write that, since their default is `"sommerfeld"`, and a wave that reaches a fixed edge is reflected;
+  - `[device] kind = "gpu"`, which refuses `join_order = 6` for this formulation too.
+- **The layer next to the excised sphere is thicker.** Every point that would read an excised one takes the time derivatives of a point farther out. This layer must end inside the horizon. A run where it does not is refused when it begins, and ended if it happens later; take a finer spacing or a smaller sphere. With `radius = 1.5` for a hole of mass 1, 0.1M at the hole is fine enough and 0.2M is not. The coarser boxes do not need this where a finer box gives them its values.
+- **Boxes need more room.** A box must lie 4 cells of its parent inside its parent's faces, one more with `difference_order = 6` and one more with `join_order = 6`. Boxes about one centre need 25 points per side with both. `roemer check` does not lay out the boxes; the run refuses them before its first step.
+- **The steps in time stay as they are**, of fourth order, and so does the interpolation in time at the edges of the boxes. For a hole at rest this costs nothing. For a wave it can set the error.
+- The gauge source must keep the coordinates of the hole's data (`source = "initial"`, without `mu_l` and `mu_s`). Otherwise the metric changes with time, the copied time derivatives are wrong at first order, and `roemer check` warns.
+- The Hamiltonian and momentum constraints of the `constraints` observer are measured with differences of fourth order all the same. `gh_constraint` uses those of the run.
+- Both keys are part of the numerics. A checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change them if the boxes have the room.
 
 ## A start for another gauge source
 

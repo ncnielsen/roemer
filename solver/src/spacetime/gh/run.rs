@@ -8,7 +8,7 @@
 
 use super::equations::GhParams;
 use super::excision::Excision;
-use super::grid::GhGrid;
+use super::grid::{GhBoundary, GhGrid};
 use super::runfile::{ExcisionSpec, GhData, GhRunFile, Shell};
 use super::tree::{GhNode, GhTree};
 use crate::run::checkpoint::{Checkpoint, Payload, Section};
@@ -56,6 +56,12 @@ pub struct GhSystem {
 pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
     let st = rf.data.spacetime();
     let mut tree = GhTree::nested(rf.points, rf.spacing, rf.levels, rf.centre, rf.boundary)?;
+    if rf.join_order != tree.join_order() {
+        tree.set_join_order(rf.join_order)?;
+    }
+    if rf.sixth_order {
+        tree.set_sixth_order(true).map_err(of_sixth_order)?;
+    }
     if let Some(ks) = rf.data.black_hole() {
         if rf.follow {
             tree.follow_target(1, ks.centre(0.0))?;
@@ -81,7 +87,33 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
         }
         tree.set_excision(Some(Excision::sphere(ks.centre(0.0), e.radius)))?;
     }
+    if rf.boundary == GhBoundary::ConstraintPreserving && rf.data.black_hole().is_some() {
+        tree.levels[0][0].grid.hold_edge();
+    }
+    refuse_edge(&tree)?;
+    refuse_copies(&tree, rf.data.horizon_radius())?;
     Ok(tree)
+}
+
+fn of_sixth_order(e: String) -> String {
+    format!("[evolution] difference_order = 6: {e}")
+}
+
+/// An error if, with differences of sixth order, a point with copied time derivatives lies at `horizon` or beyond.
+pub(super) fn refuse_copies(tree: &GhTree, horizon: Option<f64>) -> Result<(), String> {
+    match horizon {
+        Some(r) if tree.sixth_order() => tree.check_copied_radius(r).map_err(of_sixth_order),
+        _ => Ok(()),
+    }
+}
+
+/// An error if the shift at a constraint-preserving edge is above its limit.
+pub(super) fn refuse_edge(tree: &GhTree) -> Result<(), String> {
+    let g = &tree.levels[0][0].grid;
+    if g.boundary() != GhBoundary::ConstraintPreserving {
+        return Ok(());
+    }
+    super::edge::refuse_shift(g.edge_shift()).map_or(Ok(()), Err)
 }
 
 impl GhSystem {
@@ -171,6 +203,8 @@ pub(crate) fn restore_tree(tree: &mut GhTree, ck: &Checkpoint) -> Result<(), Str
     }
     let ex = numbers(EXCISION)?;
     tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4], spin: ex.get(5).copied().unwrap_or(0.0) }) } else { None })?;
+    // (so may the boxes need more room, where they are now)
+    tree.set_join_order(tree.join_order())?;
     let all = saved(tree);
     state::restore(tree, &all, ck)
 }
@@ -227,6 +261,8 @@ impl System for GhSystem {
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
         one_step(mode)?;
         restore_tree(&mut self.tree, ck)?;
+        // (a branch may have a wider layer at the sphere than the run it comes from)
+        refuse_copies(&self.tree, self.rf.data.horizon_radius())?;
         self.synced = true;
         Ok(())
     }
@@ -245,7 +281,7 @@ impl System for GhSystem {
             None => self.tree.step(self.dt, &self.params, self.eps_ko),
         }
         self.tree.t = env.t + self.dt;
-        Ok(())
+        refuse_edge(&self.tree).map_err(StepFailure::raw)
     }
 }
 
@@ -349,7 +385,7 @@ pub(super) fn metric_error(tree: &GhTree, data: &GhData, shell: Shell, t: f64) -
     let st = data.spacetime();
     // the evolved cube of a box (its outer band is not evolved)
     let holds = |g: &GhGrid, x: [f64; 3]| {
-        let half = (0.5 * (g.n() as f64 - 1.0) - super::grid::BAND as f64 + 1e-6) * g.h();
+        let half = (0.5 * (g.n() as f64 - 1.0) - g.band() as f64 + 1e-6) * g.h();
         (0..3).all(|a| (x[a] - g.origin[a]).abs() <= half)
     };
     let (mut of_g, mut of_q, mut volume, mut points) = (0.0, 0.0, 0.0, 0);
@@ -405,11 +441,13 @@ impl Controller<GhSystem> for Follow {
         let t = env.t + env.clock.dt;
         let mut target = ks.centre(t);
         let mut radius = ex.radius;
+        let mut horizon = sys.rf.data.horizon_radius();
         if self.spec.from_horizon {
             let found = env.shared.horizon_r.iter().zip(&env.shared.horizon_centre).find(|(r, _)| **r > 0.0);
             match found {
                 Some((r, c)) => {
                     target = *c;
+                    horizon = Some(*r);
                     if *r != self.seen_r {
                         self.seen_r = *r;
                         radius = self.spec.buffer * *r;
@@ -427,7 +465,8 @@ impl Controller<GhSystem> for Follow {
                 if follow {
                     tree.follow_target(1, target)?;
                 }
-                tree.set_excision(Some(Excision { centre: target, radius, spin: ex.spin }))
+                tree.set_excision(Some(Excision { centre: target, radius, spin: ex.spin }))?;
+                refuse_copies(tree, horizon)
             })
             .map_err(StepFailure::raw)?;
         }

@@ -465,9 +465,9 @@ pub(crate) mod gh {
             .idle(&[need(When::Above("grid.levels", 1.0), FOLLOW), need(When::Is("initial_data.kind", HOLES), FOLLOW)]),
     ];
     const FOLLOW: &str = "has no effect here: the boxes from level 2 on follow a black hole (levels ≥ 2 and kind = \"kerr_schild\" or \"harmonic_schwarzschild\")";
-    pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves, or its first values kept")
+    pub const BOUNDARY: &[KeySpec] = &[k("kind", Text, "the outer edge: outgoing waves, its first values kept, or the constraints held at zero there (on the processor; it needs constraint damping, a small shift at the edge and shorter steps)")
         .or_computed("`\"fixed\"` for a black hole at rest, else `\"sommerfeld\"`")
-        .words(&["sommerfeld", "fixed"])];
+        .words(&["sommerfeld", "fixed", "constraint_preserving"])];
     pub const GAUGE: &[KeySpec] = &[
         k("source", Text, "H_a: that of the data, kept, or zero").or_word("initial").words(&["initial", "harmonic"]),
         k("mu_l", Number, "μ_L of the damped-wave gauge (Lindblom & Szilágyi 2009)").or(0.0).unit("1/L"),
@@ -485,6 +485,12 @@ pub(crate) mod gh {
         T_END,
         COURANT.to(COURANT_MAX),
         DISSIPATION.or(0.1),
+        k("difference_order", Integer, "order of the differences in space, 4 or 6; 6 is for a black hole at rest without spin and for waves, with the edge \"fixed\", on the processor").or_whole(4).from(4.0).to(6.0),
+        k("join_order", Integer, "points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6; 6 on the processor")
+            .or_whole(4)
+            .from(4.0)
+            .to(6.0)
+            .idle(&[SEVERAL_LEVELS]),
         SHIFT_TERM.or_computed("true with [[excision]] scheme = \"copy\", else false"),
         k("damping", Table, "the damping of the constraints").always().keys(&[k("gamma0", Number, "the constraint damping γ₀, about 1/M")
             .or_computed("1/mass of the black hole")

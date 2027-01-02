@@ -1,0 +1,40 @@
+S-1, shift outwards 0.12 13 points, gamma0 19.200000000000003 fastest decay 27.0 / spacing, steps of 0.089 spacings, condition number 7.4
+   (0, 0, 0) [-0.06896+0.j      -0.14678+7.93219j -0.14678-7.93219j -0.15181+7.91731j] residuals up to 4e-09, 123 s
+   (1, 0, 0) [-0.12426+9.08418j -0.12426-9.08418j -0.24143+8.39016j -0.24143-8.39016j] residuals up to 5e-13, 295 s
+   (1, 1, 0) [-0.19067+9.4718j  -0.19067-9.4718j  -0.19202+9.48573j -0.19202-9.48573j] residuals up to 4e-07, 388 s
+   (1, 1, 1) [-0.24393+9.85635j -0.24393-9.85635j -0.24393+9.85635j -0.24393-9.85635j] residuals up to 4e-12, 518 s
+   largest real part -0.06896 met
+S-1, shift outwards 0.12 13 points, gamma0 4.800000000000001 fastest decay 20.2 / spacing, steps of 0.119 spacings, condition number 7.4
+   (0, 0, 0) [-0.06747+0.j      -0.21576+0.05356j -0.21576-0.05356j -0.21576+0.05356j] residuals up to 4e-12, 74 s
+   (1, 0, 0) [-0.26951+0.11237j -0.26951-0.11237j -0.3374 +0.j      -0.49606+0.j     ] residuals up to 1e-06, 109 s
+   (1, 1, 0) [-0.37935 +0.18406j -0.37935 -0.18406j -0.60883+13.55857j
+ -0.60883-13.55857j] residuals up to 3e-10, 196 s
+   (1, 1, 1) [-0.63058+13.80731j -0.63058-13.80731j -0.63058+13.80731j
+ -0.63058-13.80731j] residuals up to 5e-10, 352 s
+   largest real part -0.06747 met
+S-1, shift outwards 0.25 13 points, gamma0 19.200000000000003 fastest decay 28.4 / spacing, steps of 0.084 spacings, condition number 8.3
+   (0, 0, 0) [0.13033-7.59815j 0.13033+7.59815j 0.12447-7.58674j 0.12447+7.58674j] residuals up to 6e-14, 199 s
+   (1, 0, 0) [0.03195-8.09672j 0.03195+8.09672j 0.02786-8.08978j 0.02786+8.08978j] residuals up to 1e-09, 281 s
+   (1, 1, 0) [-0.03511+9.13298j -0.03511-9.13298j -0.03982-8.57161j -0.03982+8.57161j] residuals up to 2e-08, 367 s
+   (1, 1, 1) [-0.05074-9.54521j -0.05074+9.54521j -0.0552 -9.53813j -0.0552 +9.53813j] residuals up to 7e-07, 452 s
+   largest real part 0.13033 MISSED
+S-1, shift outwards 0.25 13 points, gamma0 4.800000000000001 fastest decay 21.6 / spacing, steps of 0.111 spacings, condition number 8.3
+   (0, 0, 0) [ 0.0488 +0.j      -0.10544+0.04406j -0.10544-0.04406j -0.10544+0.04406j] residuals up to 3e-13, 115 s
+   (1, 0, 0) [-0.13889+0.j      -0.30895+0.18652j -0.30895-0.18652j -0.34439+0.1414j ] residuals up to 6e-13, 208 s
+   (1, 1, 0) [-0.26894 +0.30172j -0.26894 -0.30172j -0.50673 +0.j
+ -0.54467-13.47627j] residuals up to 2e-08, 295 s
+   (1, 1, 1) [-0.56805-13.71308j -0.56805+13.71308j -0.57005-13.70963j
+ -0.57005+13.70963j] residuals up to 6e-08, 426 s
+   largest real part 0.04880 MISSED
+S-1, shift outwards 0.5 13 points, gamma0 19.200000000000003 fastest decay 31.6 / spacing, steps of 0.076 spacings, condition number 12.1
+   (0, 0, 0) [2.10149-4.34093j 2.10149+4.34093j 2.10149-4.34093j 2.10149+4.34093j] residuals up to 4e-14, 118 s
+   (1, 0, 0) [2.08446+4.41184j 2.08446-4.41184j 1.33322-5.94811j 1.33322+5.94811j] residuals up to 1e-13, 252 s
+   (1, 1, 0) [1.50442-5.82142j 1.50442+5.82142j 1.34051-5.82494j 1.34051+5.82494j] residuals up to 7e-14, 371 s
+   (1, 1, 1) [0.91059-6.84029j 0.91059+6.84029j 0.91059-6.84029j 0.91059+6.84029j] residuals up to 2e-13, 509 s
+   largest real part 2.10149 MISSED
+S-1, shift outwards 0.5 13 points, gamma0 4.800000000000001 fastest decay 24.6 / spacing, steps of 0.098 spacings, condition number 12.1
+   (0, 0, 0) [0.51276+25.07034j 0.51276-25.07034j 0.51276+25.07034j 0.51276-25.07034j] residuals up to 8e-09, 128 s
+   (1, 0, 0) [0.42833+25.32295j 0.42833-25.32295j 0.40149+12.9199j  0.40149-12.9199j ] residuals up to 2e-13, 210 s
+   (1, 1, 0) [0.18919+13.13796j 0.18919-13.13796j 0.182  +24.24358j 0.182  -24.24358j] residuals up to 2e-10, 298 s
+   (1, 1, 1) [0.05815+13.37236j 0.05815-13.37236j 0.04166+13.40594j 0.04166-13.40594j] residuals up to 2e-08, 374 s
+   largest real part 0.51276 MISSED

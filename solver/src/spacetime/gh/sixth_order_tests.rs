@@ -6,6 +6,7 @@ use super::data::{self, GaugeWave, KerrSchild, Spacetime};
 use super::equations::{G, GhParams, H, NF, Q, SYM3};
 use super::grid::{GhBoundary, GhGrid, PointDerivs, PointKernel, SIXTH_ORDER};
 use super::testbeds::{GhTestbed, initial_grid};
+use super::run::refuse_copies;
 use super::tree::GhTree;
 use crate::mesh::join::JoinOrder;
 use std::f64::consts::PI;
@@ -404,6 +405,37 @@ fn copies_beyond_the_horizon_are_refused() {
     let mut fine = sixth(hole_on_a_cube(61, 0.1, [0.3, 0.2, 0.1]));
     fine.set_excision(sphere).unwrap();
     fine.check_copied_radius(2.0).unwrap();
+}
+
+/// The edge that holds the constraints has differences of its own, made for fourth order.
+#[test]
+fn a_constraint_preserving_edge_is_refused() {
+    let mut g = GhGrid::new(13, 0.5, GhBoundary::ConstraintPreserving, [0.0; 3]);
+    let error = g.set_sixth_order(true).unwrap_err();
+    assert!(
+        error.contains(SIXTH_ORDER) && error.contains("constraint-preserving edge"),
+        "{error}"
+    );
+    assert!(!g.sixth_order());
+}
+
+/// A run looks at the layer when it begins and when the sphere changes: the same tree passes for a horizon outside the layer, and with the
+/// option off for every horizon.
+#[test]
+fn a_run_looks_at_the_layer() {
+    let mut tree = GhTree::nested(61, 0.1, 1, [0.03, 0.02, 0.01], GhBoundary::Fixed).unwrap();
+    tree.set_sixth_order(true).unwrap();
+    tree.set_excision(Some(Excision::sphere([0.0; 3], 1.5)))
+        .unwrap();
+    refuse_copies(&tree, Some(2.0)).unwrap();
+    refuse_copies(&tree, None).unwrap();
+    let error = refuse_copies(&tree, Some(1.6)).unwrap_err();
+    assert!(
+        error.contains("difference_order = 6") && error.contains("the horizon is at 1.600"),
+        "{error}"
+    );
+    tree.set_sixth_order(false).unwrap();
+    refuse_copies(&tree, Some(1.6)).unwrap();
 }
 
 #[test]
