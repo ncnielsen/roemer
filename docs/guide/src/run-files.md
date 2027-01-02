@@ -508,7 +508,8 @@ an error, not a crash.
 from k on (k = 2 is the first refined level) hold one box per puncture, centred on it and following it, while
 the coarser levels stay single boxes centred on `centre`. As the black holes approach, two boxes of a level
 that would overlap are merged into one box covering both (the log says when), and their finer boxes merge in
-turn once they meet. A `horizon` observer with `body = 1` searches in that puncture's box; with `body = "common"`,
+turn once they meet. Merged boxes do not part again: the merged box follows the mean of the bodies in it, so bodies that move apart after a close passage leave it and go on with fewer points.
+The log warns when one is no longer on the finest level. For black holes on such orbits add `[grid.adaptive]` with `criterion = "none"`, which builds the boxes anew; for stars larger boxes (`points` of the chains) hold both for longer. A `horizon` observer with `body = 1` searches in that puncture's box; with `body = "common"`,
 the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
 
 **Adaptive refinement.** With a `[grid.adaptive]` table, the boxes of the levels from its `first_level` on are rebuilt every
