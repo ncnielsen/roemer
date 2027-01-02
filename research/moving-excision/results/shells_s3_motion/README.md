@@ -65,3 +65,20 @@ Tried on M/8 at 0.3 to 2.3M, killed and resumed twice. From the repository's roo
 RAYON_NUM_THREADS=16 CUDA_VISIBLE_DEVICES= nice -n 19 cargo run --release -p moving-excision --example shells_gh_film -- 0.5 12 100 film
 python3 research/moving-excision/tools/film_shells_s3_motion.py film/film_v0.5_n12.f32 film/moving_hole
 ```
+
+## Judged so far, 2 January 2027, 01:36
+Program of commit 06960da0, variant W2 at every speed (D175). All tables are in `runs/`, the judge's words in [`judged_until_0135.txt`](judged_until_0135.txt).
+
+**F4, the harmonic hole at 0.1 of the speed of light to 50M: all five criteria are met, on all three grids.** They are the criteria of the failed check of Roemer, unchanged.
+
+| Cells per M | Mass off by (1 % allowed) | Place off by (0.1M allowed) | Error 40–50M over 15–25M, constraint and metric (3 allowed) | Metric error, 40–50M |
+|---|---|---|---|---|
+| 12 | 0.045 % | 1.5·10⁻⁴M | 0.75, 0.69 | 2.7·10⁻⁴ |
+| 16 | 0.030 % | 1.1·10⁻⁴M | 1.03, 1.54 | 2.1·10⁻⁴ |
+| 24 | 0.004 % | 1.5·10⁻⁵M | 0.88, 1.19 | 2.7·10⁻⁵ |
+
+The fifth: from 12 to 24 cells per M the late metric error falls **10.1 times**, where at least 4 is asked. It falls unevenly, as at rest: 1.3 times from 12 to 16 and 7.5 times from 16 to 24.
+This is the method's result in the research crate. Roemer itself still cuts only holes at rest, so its check stays failed.
+
+**F2, controls a to c, F5 on 12 and 16 cells per M, and the kick:** met, or failing as they must. **F5 on 24 cells per M and the long box (F6) are running;** C1 is not judged before them.
+**Order of the last runs, changed at 01:35 on 2 January before any of them had a result:** 0.5 first, then 0.1 and 0.3, because C1 is decided by 0.5 and the rented machine ends at 21:00 (`run_motion_b.sh` there; nothing else differs). Half an hour of the run at 0.1 was given up for it.

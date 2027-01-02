@@ -1,0 +1,168 @@
+Preparing worktree (detached HEAD 06960da0)
+HEAD is now at 06960da0 Moving excision, S3 in motion: the code with its tests, the judge, the start script's draft; trials announced
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded adler2 v2.0.1
+  Downloaded cfg-if v1.0.5
+  Downloaded crc32fast v1.5.6
+  Downloaded autocfg v1.5.1
+  Downloaded byteorder v1.5.1
+  Downloaded num-complex v0.4.6
+  Downloaded num-integer v0.1.47
+  Downloaded toml_datetime v0.6.11
+  Downloaded equivalent v1.0.3
+  Downloaded serde_spanned v0.6.9
+  Downloaded primal-check v0.3.4
+  Downloaded toml_write v0.1.2
+  Downloaded crossbeam-deque v0.8.6
+  Downloaded strength_reduce v0.2.4
+  Downloaded simd-adler32 v0.3.10
+  Downloaded transpose v0.2.3
+  Downloaded crossbeam-epoch v0.9.18
+  Downloaded toml v0.8.23
+  Downloaded crossbeam-utils v0.8.21
+  Downloaded either v1.16.0
+  Downloaded num-traits v0.2.19
+  Downloaded serde_core v1.0.230
+  Downloaded hdf5-pure-core v0.48.0
+  Downloaded miniz_oxide v0.9.1
+  Downloaded rayon-core v1.13.0
+  Downloaded flate2 v1.1.11
+  Downloaded hdf5-pure-space v0.48.0
+  Downloaded indexmap v2.14.2
+  Downloaded serde v1.0.230
+  Downloaded toml_edit v0.22.27
+  Downloaded hdf5-pure-filter v0.48.0
+  Downloaded memchr v2.8.4
+  Downloaded rayon v1.12.0
+  Downloaded winnow v0.7.15
+  Downloaded hashbrown v0.17.2
+  Downloaded rustfft v6.4.1
+  Downloaded hdf5-pure-format v0.48.0
+  Downloaded hdf5-pure v0.48.0
+   Compiling autocfg v1.5.1
+   Compiling serde_core v1.0.230
+   Compiling crossbeam-utils v0.8.21
+   Compiling serde v1.0.230
+   Compiling crc32fast v1.5.6
+   Compiling hdf5-pure-core v0.48.0
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling cfg-if v1.0.5
+   Compiling hashbrown v0.17.2
+   Compiling rayon-core v1.13.0
+   Compiling equivalent v1.0.3
+   Compiling toml_write v0.1.2
+   Compiling strength_reduce v0.2.4
+   Compiling winnow v0.7.15
+   Compiling byteorder v1.5.1
+   Compiling either v1.16.0
+   Compiling miniz_oxide v0.9.1
+   Compiling num-traits v0.2.19
+   Compiling crossbeam-epoch v0.9.18
+   Compiling flate2 v1.1.11
+   Compiling indexmap v2.14.2
+   Compiling hdf5-pure-space v0.48.0
+   Compiling hdf5-pure-format v0.48.0
+   Compiling crossbeam-deque v0.8.6
+   Compiling hdf5-pure-filter v0.48.0
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling transpose v0.2.3
+   Compiling primal-check v0.3.4
+   Compiling rayon v1.12.0
+   Compiling rustfft v6.4.1
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling toml_edit v0.22.27
+   Compiling hdf5-pure v0.48.0
+   Compiling toml v0.8.23
+   Compiling numerical-relativity v0.13.0 (/root/s3m/roemer-s3m-06960da0/solver)
+   Compiling moving-excision v0.13.0 (/root/s3m/roemer-s3m-06960da0/research/moving-excision)
+    Finished `release` profile [optimized] target(s) in 38.38s
+== 01 Jan 08:10 W2 at rest
+== 01 Jan 08:10 f2 v = 0 M/12 to 100M
+== 01 Jan 08:10 f2 v = 0 M/16 to 100M
+f2_w2_v0_n12: completed at t = 100.00, wall 361.6 s
+f2_w2_v0_n16: completed at t = 100.03, wall 962.9 s
+f2 v = 0 M/12: yes (80-100M over 30-50M: metric 0.994, constraint 1.000)
+f2 v = 0 M/16: yes (80-100M over 30-50M: metric 1.002, constraint 1.001)
+== 01 Jan 08:27 f5 v = 0 M/12 to 100M
+f5_w2_v0_n12: completed at t = 100.00, wall 1579.8 s
+f5 v = 0 M/12: yes (80-100M over 30-50M: metric 1.231, constraint 1.018)
+== 01 Jan 08:53 f5 v = 0 M/16 to 100M
+f5_w2_v0_n16: completed at t = 100.03, wall 4885.2 s
+f5 v = 0 M/16: yes (80-100M over 30-50M: metric 1.261, constraint 1.018)
+== 01 Jan 10:14 F2 and the controls a and b
+== 01 Jan 10:14 f2 v = 0.1 M/12 to 100M
+== 01 Jan 10:14 f2 v = 0.3 M/12 to 100M
+== 01 Jan 10:14 f2 v = 0.5 M/12 to 100M
+== 01 Jan 10:14 f3a v = 0.5 M/12 to 100M
+f2_w2_v0.3_n12: completed at t = 100.00, wall 429.7 s
+f2_w2_v0.5_n12: completed at t = 100.00, wall 430.2 s
+f3a_w2_v0.5_n12: completed at t = 100.00, wall 432.2 s
+f2_w2_v0.1_n12: completed at t = 100.00, wall 436.3 s
+== 01 Jan 10:22 f2 v = 0.3 M/16 to 100M
+== 01 Jan 10:22 f2 v = 0.1 M/16 to 100M
+== 01 Jan 10:22 f3a v = 0.5 M/16 to 100M
+== 01 Jan 10:22 f2 v = 0.5 M/16 to 100M
+f2_w2_v0.5_n16: completed at t = 100.03, wall 1118.4 s
+f3a_w2_v0.5_n16: completed at t = 100.03, wall 1118.9 s
+f2_w2_v0.3_n16: completed at t = 100.03, wall 1125.5 s
+f2_w2_v0.1_n16: completed at t = 100.03, wall 1135.0 s
+== 01 Jan 10:41 f3b v = 0.5 M/12 to 100M
+== 01 Jan 10:41 f3b v = 0.5 M/16 to 100M
+f3b_w2_v0.5_n12: completed at t = 100.00, wall 679.0 s
+f3b_w2_v0.5_n16: completed at t = 100.03, wall 1998.9 s
+== 01 Jan 11:14 f2 v = 0.3 M/24 to 100M
+== 01 Jan 11:14 f2 v = 0.1 M/24 to 100M
+== 01 Jan 11:14 f2 v = 0.5 M/24 to 100M
+f2_w2_v0.1_n24: completed at t = 100.04, wall 4848.0 s
+f2_w2_v0.5_n24: completed at t = 100.04, wall 4850.3 s
+f2_w2_v0.3_n24: completed at t = 100.04, wall 4862.2 s
+f2 v = 0.1 M/12: yes (80-100M over 30-50M: metric 0.997, constraint 1.000)
+f2 v = 0.1 M/16: yes (80-100M over 30-50M: metric 1.002, constraint 1.001)
+f2 v = 0.1 M/24: yes (80-100M over 30-50M: metric 1.002, constraint 1.001)
+f2 v = 0.3 M/12: yes (80-100M over 30-50M: metric 0.999, constraint 1.000)
+f2 v = 0.3 M/16: yes (80-100M over 30-50M: metric 1.003, constraint 1.001)
+f2 v = 0.3 M/24: yes (80-100M over 30-50M: metric 1.003, constraint 1.001)
+f2 v = 0.5 M/12: yes (80-100M over 30-50M: metric 0.992, constraint 1.000)
+f2 v = 0.5 M/16: yes (80-100M over 30-50M: metric 1.004, constraint 1.001)
+f2 v = 0.5 M/24: yes (80-100M over 30-50M: metric 1.003, constraint 1.001)
+f3a v = 0.5 M/16: yes (metric: 1.73e-02, 1.68e-02, order 0.10; on M/16 149.9 times the sound run's)
+f3b v = 0.5 M/12: yes (80-100M over 30-50M: metric 1.061, constraint 1.050; kick 3.81e-05 over 30-50M, 5.86e-05 over 80-100M)
+f3b v = 0.5 M/16: yes (80-100M over 30-50M: metric 1.068, constraint 1.057; kick 8.69e-05 over 30-50M, 2.04e-04 over 80-100M)
+== 01 Jan 12:35 f4 v = 0.1 M/12 to 50M
+f4_w2_v0.1_n12: completed at t = 50.00, wall 819.5 s
+f4 v = 0.1 M/12: yes (mass off by at most 0.045 % (True); place by 1.50e-04M (True); 40-50 over 15-25: constraint 0.747 (True), metric 0.687 (True))
+== 01 Jan 12:49 f5 v = 0.1 M/12 to 100M
+f5_w2_v0.1_n12: completed at t = 100.00, wall 1603.3 s
+f5 v = 0.1 M/12: yes (largest constraint over 50-100M is 1.026 times its value at 50M)
+== 01 Jan 13:15 f5 v = 0.3 M/12 to 100M
+f5_w2_v0.3_n12: completed at t = 100.00, wall 1609.7 s
+f5 v = 0.3 M/12: yes (largest constraint over 50-100M is 1.027 times its value at 50M)
+== 01 Jan 13:42 f5k v = 0.5 M/12 to 100M
+f5k_w2_v0.5_n12: completed at t = 100.00, wall 3192.7 s
+f5 v = 0.5 M/12: yes (largest constraint over 50-100M is 1.032 times its value at 50M)
+kick v = 0.5 M/12: yes (kick 7.45e-08 over 30-50M, 4.44e-08 over 80-100M)
+== 01 Jan 14:35 f4 v = 0.1 M/16 to 50M
+f4_w2_v0.1_n16: completed at t = 50.02, wall 2593.2 s
+f4 v = 0.1 M/16: yes (mass off by at most 0.030 % (True); place by 1.13e-04M (True); 40-50 over 15-25: constraint 1.033 (True), metric 1.543 (True))
+== 01 Jan 15:19 f5 v = 0.1 M/16 to 100M
+f5_w2_v0.1_n16: completed at t = 100.03, wall 4918.1 s
+f5 v = 0.1 M/16: yes (largest constraint over 50-100M is 1.023 times its value at 50M)
+== 01 Jan 16:41 f5 v = 0.3 M/16 to 100M
+f5_w2_v0.3_n16: completed at t = 100.03, wall 5044.2 s
+f5 v = 0.3 M/16: yes (largest constraint over 50-100M is 1.030 times its value at 50M)
+== 01 Jan 18:05 f5 v = 0.5 M/16 to 100M
+f5_w2_v0.5_n16: completed at t = 100.03, wall 5032.4 s
+f5 v = 0.5 M/16: yes (largest constraint over 50-100M is 1.120 times its value at 50M)
+== 01 Jan 19:29 f3c v = 0.5 M/12 to 50M
+f3c_w2_v0.5_n12: completed at t = 50.00, wall 816.3 s
+== 01 Jan 19:42 f3c v = 0.5 M/16 to 50M
+f3c_w2_v0.5_n16: completed at t = 50.02, wall 2529.1 s
+f3c v = 0.5 M/16: yes (constraint: 7.01e-03, 6.34e-03, order 0.35; on M/16 446.3 times the sound run's)
+== 01 Jan 20:24 f4 v = 0.1 M/24 to 50M
+f4_w2_v0.1_n24: completed at t = 50.02, wall 13332.6 s
+f4 v = 0.1 M/24: yes (mass off by at most 0.004 % (True); place by 1.50e-05M (True); 40-50 over 15-25: constraint 0.878 (True), metric 1.186 (True))
+== 02 Jan 00:07 f5 v = 0.1 M/24 to 100M

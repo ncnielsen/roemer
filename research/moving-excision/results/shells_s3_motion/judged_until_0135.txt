@@ -1,0 +1,77 @@
+
+## F2, shell alone: stable
+v = 0.0, M/12: yes; 80-100M over 30-50M: metric 0.994, constraint 1.000; completed at t = 100.00, wall 361.6 s
+v = 0.0, M/16: yes; 80-100M over 30-50M: metric 1.002, constraint 1.001; completed at t = 100.03, wall 962.8 s
+v = 0.1, M/12: yes; 80-100M over 30-50M: metric 0.997, constraint 1.000; completed at t = 100.00, wall 436.3 s
+v = 0.1, M/16: yes; 80-100M over 30-50M: metric 1.002, constraint 1.001; completed at t = 100.03, wall 1135.0 s
+v = 0.1, M/24: yes; 80-100M over 30-50M: metric 1.002, constraint 1.001; completed at t = 100.04, wall 4848.0 s
+v = 0.3, M/12: yes; 80-100M over 30-50M: metric 0.999, constraint 1.000; completed at t = 100.00, wall 429.7 s
+v = 0.3, M/16: yes; 80-100M over 30-50M: metric 1.003, constraint 1.001; completed at t = 100.03, wall 1125.5 s
+v = 0.3, M/24: yes; 80-100M over 30-50M: metric 1.003, constraint 1.001; completed at t = 100.04, wall 4862.2 s
+v = 0.5, M/12: yes; 80-100M over 30-50M: metric 0.992, constraint 1.000; completed at t = 100.00, wall 430.2 s
+v = 0.5, M/16: yes; 80-100M over 30-50M: metric 1.004, constraint 1.001; completed at t = 100.03, wall 1118.4 s
+v = 0.5, M/24: yes; 80-100M over 30-50M: metric 1.003, constraint 1.001; completed at t = 100.04, wall 4850.2 s
+
+## F3a, advection 1 % slow: fails as it must
+v = 0.5, M/16: yes; metric: 1.73e-02, 1.68e-02, order 0.10; on M/16 149.9 times the sound run's; completed at t = 100.03, wall 1118.8 s
+
+## F3b, signals enter: fails as it must
+v = 0.5, M/12: yes; 80-100M over 30-50M: metric 1.061, constraint 1.050; kick 3.81e-05 over 30-50M, 5.86e-05 over 80-100M; completed at t = 100.00, wall 679.0 s
+v = 0.5, M/16: yes; 80-100M over 30-50M: metric 1.068, constraint 1.057; kick 8.69e-05 over 30-50M, 2.04e-04 over 80-100M; completed at t = 100.03, wall 1998.9 s
+
+## F3c, late release: fails as it must
+v = 0.5, M/16: yes; constraint: 7.01e-03, 6.34e-03, order 0.35; on M/16 446.3 times the sound run's; completed at t = 50.02, wall 2529.1 s
+
+## F4, harmonic hole: criteria 1 to 4
+v = 0.1, M/12: yes; mass off by at most 0.045 % (True); place by 1.50e-04M (True); 40-50 over 15-25: constraint 0.747 (True), metric 0.687 (True); completed at t = 50.00, wall 819.5 s
+v = 0.1, M/16: yes; mass off by at most 0.030 % (True); place by 1.13e-04M (True); 40-50 over 15-25: constraint 1.033 (True), metric 1.543 (True); completed at t = 50.02, wall 2593.2 s
+v = 0.1, M/24: yes; mass off by at most 0.004 % (True); place by 1.50e-05M (True); 40-50 over 15-25: constraint 0.878 (True), metric 1.186 (True); completed at t = 50.02, wall 13332.6 s
+
+## F5: at speed 0 stable, else C1's second point
+v = 0.0, M/12: yes; 80-100M over 30-50M: metric 1.231, constraint 1.018; completed at t = 100.00, wall 1579.8 s
+v = 0.0, M/16: yes; 80-100M over 30-50M: metric 1.261, constraint 1.018; completed at t = 100.03, wall 4885.2 s
+v = 0.1, M/12: yes; largest constraint over 50-100M is 1.026 times its value at 50M; completed at t = 100.00, wall 1603.3 s
+v = 0.1, M/16: yes; largest constraint over 50-100M is 1.023 times its value at 50M; completed at t = 100.03, wall 4918.1 s
+v = 0.3, M/12: yes; largest constraint over 50-100M is 1.027 times its value at 50M; completed at t = 100.00, wall 1609.7 s
+v = 0.3, M/16: yes; largest constraint over 50-100M is 1.030 times its value at 50M; completed at t = 100.03, wall 5044.2 s
+v = 0.5, M/12: yes; largest constraint over 50-100M is 1.032 times its value at 50M; completed at t = 100.00, wall 3192.7 s
+v = 0.5, M/16: yes; largest constraint over 50-100M is 1.120 times its value at 50M; completed at t = 100.03, wall 5032.3 s
+
+## F5k: the kick does not grow
+v = 0.5, M/12: yes; kick 7.45e-08 over 30-50M, 4.44e-08 over 80-100M; completed at t = 100.00, wall 3192.7 s
+
+## Orders, F2 (reported only), v = 0.0
+metric: 7.78e-05, 6.23e-05 on [12, 16]; least squares 0.77, ends 0.77, pairs 0.77; from the line 1.00, 1.00
+constraint: 1.79e-04, 8.82e-05 on [12, 16]; least squares 2.46, ends 2.46, pairs 2.46; from the line 1.00, 1.00
+
+## Orders, F2 (reported only), v = 0.1
+metric: 9.13e-05, 6.63e-05, 1.13e-05 on [12, 16, 24]; least squares 3.10, ends 3.02, pairs 1.11, 4.37; from the line 0.81, 1.44, 0.86 **ODD GRID**
+constraint: 1.70e-04, 8.71e-05, 1.34e-05 on [12, 16, 24]; least squares 3.73, ends 3.66, pairs 2.32, 4.61; from the line 0.86, 1.29, 0.90 **ODD GRID**
+
+## Orders, F2 (reported only), v = 0.3
+metric: 1.08e-04, 7.88e-05, 1.28e-05 on [12, 16, 24]; least squares 3.16, ends 3.07, pairs 1.10, 4.47; from the line 0.80, 1.45, 0.86 **ODD GRID**
+constraint: 1.85e-04, 9.23e-05, 1.39e-05 on [12, 16, 24]; least squares 3.79, ends 3.73, pairs 2.41, 4.67; from the line 0.86, 1.28, 0.90 **ODD GRID**
+
+## Orders, F2 (reported only), v = 0.5
+metric: 1.44e-04, 1.12e-04, 1.67e-05 on [12, 16, 24]; least squares 3.21, ends 3.11, pairs 0.87, 4.70; from the line 0.78, 1.53, 0.84 **ODD GRID**
+constraint: 2.19e-04, 1.05e-04, 1.55e-05 on [12, 16, 24]; least squares 3.87, ends 3.82, pairs 2.55, 4.71; from the line 0.87, 1.27, 0.91 **ODD GRID**
+
+## Orders, F4, v = 0.1
+ring_metric: 2.74e-04, 2.05e-04, 2.72e-05 on [12, 16, 24]; least squares 3.44, ends 3.33, pairs 1.01, 4.98; from the line 0.77, 1.56, 0.83 **ODD GRID**; M/12 over M/24: 10.1, at least 4: MET
+ring_constraint: 6.35e-05, 2.64e-05, 4.05e-06 on [12, 16, 24]; least squares 4.01, ends 3.97, pairs 3.05, 4.63; from the line 0.90, 1.19, 0.93
+
+## Orders, F5, C1's first point (metric; the constraint is reported), v = 0.0
+metric: 5.84e-05, 1.86e-05 on [12, 16]; least squares 3.97, ends 3.97, pairs 3.97; from the line 1.00, 1.00; growth 30-50M to 80-100M 1.23, 1.26
+constraint: 2.83e-05, 1.20e-05 on [12, 16]; least squares 2.97, ends 2.97, pairs 2.97; from the line 1.00, 1.00
+
+## Orders, F5, C1's first point (metric; the constraint is reported), v = 0.1
+metric: 7.19e-05, 2.19e-05 on [12, 16]; least squares 4.14, ends 4.14, pairs 4.14; from the line 1.00, 1.00; growth 30-50M to 80-100M 1.25, 1.27
+constraint: 2.89e-05, 1.20e-05 on [12, 16]; least squares 3.04, ends 3.04, pairs 3.04; from the line 1.00, 1.00
+
+## Orders, F5, C1's first point (metric; the constraint is reported), v = 0.3
+metric: 9.56e-05, 3.19e-05 on [12, 16]; least squares 3.81, ends 3.81, pairs 3.81; from the line 1.00, 1.00; growth 30-50M to 80-100M 1.32, 1.33
+constraint: 3.03e-05, 1.28e-05 on [12, 16]; least squares 3.00, ends 3.00, pairs 3.00; from the line 1.00, 1.00
+
+## Orders, F5, C1's first point (metric; the constraint is reported), v = 0.5
+metric: 1.48e-04, 5.83e-05 on [12, 16]; least squares 3.24, ends 3.24, pairs 3.24; from the line 1.00, 1.00; growth 30-50M to 80-100M 1.42, 1.52
+constraint: 3.36e-05, 1.54e-05 on [12, 16]; least squares 2.72, ends 2.72, pairs 2.72; from the line 1.00, 1.00
