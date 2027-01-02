@@ -187,3 +187,11 @@ Spacings 0.2M, 0.133M and 0.1M at the hole, spin (0.1, 0.2, 0.3)M, cut-out at 1.
 **Film (D40):** none; nothing moves. A graph of the error against time beside the old one tells it.
 **Prediction:** the coarse grid meets 5b: 55 %. All criteria: 40 %. The edge at second order could show in 5c.
 **Where:** the processor of the 32-thread machine, with saved states; the option does not run on a card.
+
+### Part D, 2 January 2027, 21:15: the coarse grid is read, and the two finer grids get a box that exists
+**The coarse grid met 5a and 5b.** It reached 1000M, and the mean of the constraint error changed by −5.72 % where at most +1 % is allowed. Control D0, with the held edge, grew by 199 %: the edge has done the work, not the larger box or the shorter step.
+
+**The plan had a fault.** The 67-point grid of the table cannot be built: inside a refined grid the number of points must be one more than a multiple of four, and the program refused it at once. No number of points for the middle grid gives a half-width of 35.2M.
+
+**The correction,** written before any run with it: all three grids get a half-width of 38.4M, the next size for which every one of them exists: **49, 73 and 97 points** at 0.2M, 0.133M and 0.1M. Everything else stays: the edge, the step, the damping, the dissipation, the hole, the criteria and the judge. The coarse grid runs again at the new size, so that the three are one set, and all three must meet the criteria; the 45-point run stays on record as met and takes the place of none of them.
+**Order:** the 49- and 73-point grids side by side, as the coarse grid has passed once. The 97-point grid only if both meet 5a and 5b. From the table of times: about 150, 750 and 2300 core hours.
