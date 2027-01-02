@@ -193,3 +193,31 @@ Program: `verification/scalar-third/` on branch `verify/scalar-third-0.19` (9073
 
 In % of the exact average (`results/third/judged_cases.txt`). The prediction was 25 %.
 **What it says:** Roemer's error is made by the method as described, on an exact and fixed metric. The metric's own evolution, the gauge and the programming have no visible part in it. The two are closest on the finer grids. The switch runs, which are running, tell what each part does.
+
+### 10.2 One part changed at a time, 2 January 2027, 03:41: no single part makes the error
+Third calculation, spin 0.6, 0.1M; A is the failed check's case, F has the zone moved inwards. In % of the exact average (`results/third/judged.txt`).
+
+| Change | A | F |
+|---|---|---|
+| none | +0.47 | +2.12 |
+| no shift term | −0.47 | −0.14 |
+| no dissipation | breaks down | breaks down |
+| no cut-out: a smooth, damped interior | −2.58 | −0.95 |
+| copied along the null ray (direction B) | +2.53 | +4.58 |
+| more points copied beside the cut-out | +3.95 | +9.73 |
+| mixed differences may read the cut-out's zeros | +0.34 | +1.97 |
+| Γ exact | +0.47 | +2.12 |
+| every point half a spacing aside | +0.13 | +2.69 |
+| no zone (W = 1) | +2.17 | the same run |
+
+**What it says.**
+- **Everything done between the cut-out and the horizon moves the average by 0.5 to 8 %,** with either sign. The failed check's +0.58 % is what is left when such parts cancel; so is the small value without the shift term. Neither is a repair.
+- **The cut-out is not the whole of it.** With a smooth interior and no staircase the error is larger in A. The zone's nearness, the shift term and the dissipation act there too.
+- **The direction of copying** (section 9's line) matters by 2 %, and the null ray is not better here.
+- **Γ from differences** does nothing (0.0003 %), and so the metric's own differences are out.
+- Without dissipation the run breaks down; it is needed.
+
+**In the exact equations the inside cannot be heard.** On the grid short waves travel the wrong way, and the field a few points inside the horizon is steep. So what is asked of a repair is that the outside stops hearing the inside: **one that is small in all these variants, and not one that happens to cancel in one of them.**
+
+### 10.3 The next step, rules set now
+The writer of the third calculation looks for such a method in their own program, from papers and equations; another person writes it in Roemer from a note. **A candidate counts if |error| ≤ 0.3 % in every one of:** cases A to F, A and F half a spacing aside, at 0.1M and at 0.067M, and if it still runs to 300M without growth. It may be looked for at spins 0, 0.5 and 0.6 only. **Roemer is then judged at a spin that was not used,** chosen by the judge, with the check's own 0.3 %: the search is a tuning, and by D163 that asks for a new case.
