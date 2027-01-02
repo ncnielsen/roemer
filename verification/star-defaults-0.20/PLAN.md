@@ -262,7 +262,7 @@ All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 o
 - **Judge:** `tools/third_grid.py`, tried on made-up outputs before the runs.
 - **Prediction:** A met 50 %. B met 85 %.
 
-## 19. The merger at S48 read, 2 January 2027, 12:59: five of six lines met, the constraint missed
+## 19. The merger at S48 read, 2 January 2027, 12:58: five of six lines met, the constraint missed
 [merger_s48.txt](results/merger_s48.txt). The coarse half of test 1, both sides on the rented RTX 5080:
 
 | S48 | Defaults | `kept` | |
