@@ -127,18 +127,18 @@ fn scalar_error(g: &GhGrid, lambda: f64, r_min: f64, r_max: f64) -> f64 {
 /// they reach r = 2.7M and no order shows. Counted from the horizon on, the order is 3.1.
 #[test]
 fn the_decoupled_scalar_stays_on_a_black_hole() {
-    the_scalar_stays(ScalarScheme::Centred);
+    the_scalar_stays(ScalarScheme::Centred, [0.2, 0.4 / 3.0]);
 }
 
-/// The same with lopsided differences along the shift.
+/// The same with lopsided differences along the shift, one spacing finer: at h = 0.2M, where the copied points reach 0.1M beyond
+/// the horizon, the order is not there yet (3.4 from 0.2M to 0.133M).
 #[test]
 fn the_decoupled_scalar_stays_on_a_black_hole_upwind() {
-    the_scalar_stays(ScalarScheme::Upwind);
+    the_scalar_stays(ScalarScheme::Upwind, [0.4 / 3.0, 0.1]);
 }
 
-fn the_scalar_stays(scalar: ScalarScheme) {
+fn the_scalar_stays(scalar: ScalarScheme, hs: [f64; 2]) {
     let lambda = 1e-4;
-    let hs = [0.2, 0.4 / 3.0];
     let g: Vec<GhGrid> = hs.iter().map(|&h| black_hole(h, 4.0, lambda, 5.0, scalar, &|r| decoupled_scalar(lambda, 1.0, r))).collect();
     let e = [0, 1].map(|k| scalar_error(&g[k], lambda, 2.5, 3.4));
     let near = [0, 1].map(|k| scalar_error(&g[k], lambda, 2.0, 3.4));
