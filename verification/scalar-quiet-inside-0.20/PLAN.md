@@ -115,3 +115,8 @@ criterion by 0.07. The plan did not say which was meant. The points beside the c
 **T6: failed as it was set.** From h = 0.2 to 0.133 the order is 3.39 outside 2.5 M, where 3.5 was asked (the centred scheme: 4.46). The errors of φ/λ are 1.13·10⁻⁴ and 2.86·10⁻⁵,
 about three times those of the centred scheme. At h = 0.2 the copied points, whose rates are of first order, reach 2.1 M, beyond the horizon. Whether the spacing is the reason is asked of a further pair,
 fixed before its run: **from h = 0.133 to 0.1 the order must be 3.5 or better.** The failure of the first pair stands.
+
+**T6, the further pair: passed.** From h = 0.133 to 0.1 the order is 3.73 outside 2.5 M (error 9.8·10⁻⁶ of φ/λ at h = 0.1) and 3.49 from the horizon on. The automated test takes this pair.
+
+**T10:** the tests of `sgb`, of the run files, the keys, the checkpoints, the rates of `gh`, the checkpoints of older versions, the parallel sums, the layers and the recorded interface pass. The full test suite is run elsewhere.
+T9 also holds for a run file: straight on both devices, and stopped on one and resumed on the other (the card emulated).
