@@ -204,3 +204,14 @@ A run ends at its last time, the Toolkit's at 30 hours at the latest. No run is 
 
 ### 15.1 Judged, 1 January 2027, 20:02: passed with CCZ4
 All six runs reached T = 100 and every criterion is met (`results/check3_ccz4/verdict.txt`). Strong wave: order 4.03, error at ρ = 3 at most 0.977 % of the wave, where 1 % is asked; **narrow**, and as close as section 15 expected. Weak wave: order 4.01, at most 0.0197 %. Along x the strong wave has 1.02 %. With Z4c, the default, the same check has 2.8 % and fails.
+
+### 14.3 The noise judged, 2 January 2027, 01:33: alike, both within the limit
+All runs of section 14.2 ended (`results/second_round_verdicts.txt`). Both programs start with noise in g_ij, K_ij and α, so that det γ̃ = 1 and tr Ã = 0 hold at first; the option is off.
+
+| Growth | Toolkit, ρ = 1, 2 | Roemer, three samples, ρ = 1 | ρ = 2 | Allowed |
+|---|---|---|---|---|
+| T = 1 to 10 | 0.94, 0.97 | 0.98, 0.89, 1.05 | 0.98, 1.08, 1.08 | 1.5 |
+| T = 500 to 1000 | 1.97, 2.04 | 1.96, 1.97, 1.97 | 1.98, 1.95, 1.89 | 3 |
+
+The sizes agree with the calculation to first order in both programs. Both grow in step with time, as the theory says without damping.
+**By the table of 14.2:** Roemer does on this start what the Toolkit does. The published test puts noise into every evolved field; there Roemer needs the option, and the Toolkit says nothing about it. This closes the repetition that section 11's mistake made necessary.

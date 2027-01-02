@@ -1,0 +1,21 @@
+diagonal rho 1: Roemer in CCZ4 0.04506, Toolkit 0.03942: 1.14 times
+diagonal rho 2: Roemer in CCZ4 0.002463, Toolkit 0.002115: 1.16 times
+DIAGONAL: the formulation
+noise_short rho 1 Toolkit 1: E(0) 5.000e-11, E(10) 3.587e-10 = 7.17 E(0); 2 T mean K 2.447e-11; growth 0.944 (allowed 1.5); size as expected
+noise_short rho 1 Roemer 1: E(0) 9.999e-11, E(10) 6.640e-10 = 6.64 E(0); 2 T mean K 8.671e-11; growth 0.983 (allowed 1.5); size as expected
+noise_short rho 1 Roemer 2: E(0) 1.000e-10, E(10) 7.351e-10 = 7.35 E(0); 2 T mean K 5.330e-11; growth 0.894 (allowed 1.5); size as expected
+noise_short rho 1 Roemer 3: E(0) 9.998e-11, E(10) 7.187e-10 = 7.19 E(0); 2 T mean K 6.481e-11; growth 1.05 (allowed 1.5); size as expected
+noise_short rho 2 Toolkit 1: E(0) 1.250e-11, E(10) 9.054e-11 = 7.24 E(0); 2 T mean K 4.824e-12; growth 0.965 (allowed 1.5); size as expected
+noise_short rho 2 Roemer 1: E(0) 2.500e-11, E(10) 1.876e-10 = 7.5 E(0); 2 T mean K 8.420e-12; growth 0.98 (allowed 1.5); size as expected
+noise_short rho 2 Roemer 2: E(0) 2.499e-11, E(10) 1.857e-10 = 7.43 E(0); 2 T mean K 8.439e-12; growth 1.08 (allowed 1.5); size as expected
+noise_short rho 2 Roemer 3: E(0) 2.500e-11, E(10) 1.861e-10 = 7.44 E(0); 2 T mean K 6.732e-12; growth 1.08 (allowed 1.5); size as expected
+NOISE_SHORT: growth: alike, both within the limit; size: explained in both
+noise rho 1 Toolkit 1: E(0) 5.000e-11, E(1000) 2.540e-09 = 50.8 E(0); 2 T mean K 2.447e-09; growth 1.97 (allowed 3.0); size as expected
+noise rho 1 Roemer 1: E(0) 9.999e-11, E(1000) 8.758e-09 = 87.6 E(0); 2 T mean K 8.671e-09; growth 1.96 (allowed 3.0); size as expected
+noise rho 1 Roemer 2: E(0) 1.000e-10, E(1000) 5.425e-09 = 54.2 E(0); 2 T mean K 5.330e-09; growth 1.97 (allowed 3.0); size as expected
+noise rho 1 Roemer 3: E(0) 9.998e-11, E(1000) 6.587e-09 = 65.9 E(0); 2 T mean K 6.481e-09; growth 1.97 (allowed 3.0); size as expected
+noise rho 2 Toolkit 1: E(0) 1.250e-11, E(1000) 4.434e-10 = 35.5 E(0); 2 T mean K 4.824e-10; growth 2.04 (allowed 3.0); size as expected
+noise rho 2 Roemer 1: E(0) 2.500e-11, E(1000) 9.439e-10 = 37.8 E(0); 2 T mean K 8.420e-10; growth 1.98 (allowed 3.0); size as expected
+noise rho 2 Roemer 2: E(0) 2.499e-11, E(1000) 8.772e-10 = 35.1 E(0); 2 T mean K 8.439e-10; growth 1.95 (allowed 3.0); size as expected
+noise rho 2 Roemer 3: E(0) 2.500e-11, E(1000) 7.051e-10 = 28.2 E(0); 2 T mean K 6.732e-10; growth 1.89 (allowed 3.0); size as expected
+NOISE: growth: alike, both within the limit; size: explained in both
