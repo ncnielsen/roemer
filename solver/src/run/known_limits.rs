@@ -1,5 +1,5 @@
 //! Warnings of failures and limits that runs of ours have shown and that a run file gives away: a hole off the grid's middle, a star whose
-//! thin matter is reset, or lost with WENO-Z, a leakage on large cells, strong density waves on a coarse grid, a hole with CCZ4's covariant system, and a field or its damping too fast for the time step. Said by `roemer check` ([`RunFile::warnings`])
+//! thin matter is reset, or lost with WENO-Z, a leakage on large cells, strong density waves on a coarse grid, a hole with CCZ4's covariant system, a magnetic field whose waves reach the outer edge, and a field or its damping too fast for the time step. Said by `roemer check` ([`RunFile::warnings`])
 //! and in the log at the start of a run; never a refusal.
 //!
 //! Every limit is a value that failed in a run. Between it and the first value known to be good nothing is said. The list of what was
@@ -43,7 +43,7 @@ const ROUNDING: f64 = 1e-9;
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     // (with a fixed spacetime no hole moves, and the loss of a star was not measured)
     let evolved = [off_centre, reset_matter, wenoz_loses_mass, strong_waves, shrinks_with_ccz4, heavy_field, strong_gauss_damping].into_iter().filter(|_| !rf.evolution.cowling);
-    evolved.chain([leakage as fn(&RunFile) -> Option<String>]).filter_map(|limit| limit(rf)).collect()
+    evolved.chain([leakage as fn(&RunFile) -> Option<String>, magnetic_edge]).filter_map(|limit| limit(rf)).collect()
 }
 
 /// One hole at rest, away from the middle of a grid whose edge light reaches during the run.
@@ -173,6 +173,32 @@ fn leakage(rf: &RunFile) -> Option<String> {
             "warning: [neutrinos] scheme = \"leakage\" with a finest spacing of {finest}: the luminosities are expected to be too low. In our tests a hot neutron star gave 13 to 20 % of the limit for zero spacing with 0.6, 59 to 64 % with {LEAKAGE_SPACING} and 79 to 87 % with 0.075. Do not rely on them without a finer grid"
         )
     })
+}
+
+/// A magnetic field whose gauge waves, which travel at the speed of light, reach an outer edge that turns them into a field
+/// (`verification/frontier-bns/results/magnetised_star/README.md`, "The outer boundary"). The one limit here that is not a value that failed:
+/// how large the false field gets depends on how near the matter is, and a run gives no other sign of it.
+fn magnetic_edge(rf: &RunFile) -> Option<String> {
+    use crate::hydro::mhd::OuterPotential;
+    let outer = rf.evolution.mhd.as_ref()?.outer;
+    let g = &rf.grid;
+    if outer == OuterPotential::Gradient || g.periodic {
+        return None;
+    }
+    let half = (g.points - 1) as f64 / 2.0 * g.spacing;
+    let mut stars = rf.initial_data.star_positions();
+    if stars.is_empty() {
+        stars.push(g.centre);
+    }
+    let way = stars.iter().flat_map(|p| (0..3).map(move |a| half - (p[a] - g.centre[a]).abs())).fold(f64::INFINITY, f64::min);
+    if rf.evolution.t_end <= way {
+        return None;
+    }
+    Some(format!(
+        "warning: light from the star reaches the outer edge, {way:.1} away from its centre, before t_end = {}, and [fluid.magnetic] outer_boundary = \"{}\" then makes a magnetic field there that should not exist. In our tests of one star until a time of 560 this field held 0.59 of the star's magnetic energy with \"extrapolate\" and the edge 1.3 star radii from the centre, and 2e-9 of it with 2.2 radii; in a neutron-star binary with the edge at 1024 it held about 1e-7 until 9800. Put the edge farther away than t_end, or look at b2 in the outermost cells of level 1. With matter near the edge set outer_boundary = \"gradient\", which does not make this field",
+        rf.evolution.t_end,
+        outer.name()
+    ))
 }
 
 /// A universe with strong density waves on a grid too coarse for the gravitational waves that they make.
@@ -385,8 +411,24 @@ mod tests {
         }
     }
 
+    /// The star of `STAR`, its edge 16 away, with a magnetic field; not with the edge that continues a gradient, nor when the run ends before light is there.
+    #[test]
+    fn a_magnetic_field_that_reaches_the_edge_is_warned_of() {
+        let field = |more: &str| format!("[fluid.magnetic]\na_b = 1.0\n{more}[fluid.eos]");
+        let star = |more: &str, t_end: &str| read(STAR, &[("rho_atm = 1e-8", "rho_atm = 1e-10"), ("[fluid.eos]", &field(more)), ("t_end = 100.0", t_end)]);
+        let w = only(&star("", "t_end = 100.0"));
+        assert!(w.contains("16.0 away") && w.contains("outer_boundary = \"extrapolate\" then"), "{w}");
+        assert!(only(&star("outer_boundary = \"fixed\"\n", "t_end = 16.5")).contains("\"fixed\" then"));
+        silent(&star("outer_boundary = \"gradient\"\n", "t_end = 100.0"));
+        silent(&star("", "t_end = 16.0"));
+        // (the waves are there with a fixed spacetime too)
+        let mut fixed = star("", "t_end = 100.0");
+        fixed.evolution.cowling = true;
+        only(&fixed);
+    }
+
     /// Of the repository's own runs only those are warned of whose waves did come out too weak (two) or whose hole did shrink (one), and of the small files that spell every key
-    /// (they are read, not run) the one with the leakage. Files of an extension, which only its program reads, are counted and named.
+    /// (they are read, not run) the one with the leakage. The magnetised runs that light crosses are listed by themselves: their false field was small, or not looked for. Files of an extension, which only its program reads, are counted and named.
     #[test]
     fn the_repositorys_good_runs_are_not_warned_of() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -423,6 +465,9 @@ mod tests {
         println!("{read} read, {} not read\n{}\nwarned of:\n{}", unread.len(), unread.join("\n"), warned.join("\n"));
         assert!(read > 150 && unread.iter().all(|u| u.contains("stationary_trumpet")), "{read} {unread:?}");
         let names: Vec<&str> = warned.iter().filter_map(|w| w.split_once(": ")).map(|w| w.0).collect();
+        let (edge, names): (Vec<&str>, Vec<&str>) = names.into_iter().partition(|n| warned.iter().any(|w| w.starts_with(n) && w.contains("reaches the outer edge")));
+        let crossed = |n: &&str| n.starts_with("verification/frontier-bns/runs/") || n.starts_with("verification/star-balance/fourth-order-metric/runs_0.18/magnetised_");
+        assert!(edge.len() == 12 && edge.iter().all(crossed), "{edge:?}");
         assert_eq!(names, ["solver/src/run/runfile/every_key/star_leakage.toml", "verification/blind-cosmology/runs/sigw_n192_a1e-2.toml", "verification/blind-cosmology/runs/sigw_n256_a1e-2.toml", "verification/fuka-hole/runs-6/k3_one.toml"]);
     }
 }

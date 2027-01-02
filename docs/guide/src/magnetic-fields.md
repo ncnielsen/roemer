@@ -51,7 +51,7 @@ active cells not covered by a finer box).
 
 ## Keep the outer boundary far away
 
-**The outer boundary makes a magnetic field that should not exist, and the run gives no message about it.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 1, they
+**The outer boundary makes a magnetic field that should not exist.** `roemer check` and the log at the start of a run warn of it when light from a star reaches the boundary before the run ends; the run does not tell how large the field becomes. Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 1, they
 leave a spurious field there, with `outer_boundary = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
 **`outer_boundary = "gradient"` continues it as a gradient, so no field is made.**
 
