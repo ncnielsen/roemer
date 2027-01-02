@@ -1,6 +1,7 @@
 //! The checker against planted faults, on stars of a few numbers in which every operation matters.
 
 use super::*;
+use crate::mesh::join::Edges;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
@@ -156,6 +157,8 @@ impl Star {
             Op::Record { .. } => self.record.push(mean_of(&a.u) + mean_of(&a.q)),
             Op::Keep { .. } => a.after = Some((a.u, a.z, a.radiation)),
             Op::Hand { .. } => a.earlier = Some(parent?.before?.1),
+            // (the check refuses it)
+            Op::Refill { .. } => return None,
             Op::Inject { .. } => parent?.z[1 + b.index % 3] = a.z[2],
             Op::Open { .. } => a.over = m.corrected.then_some([0.0; 2]),
             Op::Average { .. } => {
@@ -231,7 +234,7 @@ fn others(op: Op, boxes: &[BoxId]) -> Vec<Op> {
         let mut o = op;
         match &mut o {
             Op::Begin { b: x } | Op::Rates { b: x, .. } | Op::Combine { b: x, .. } | Op::Band { b: x, .. } | Op::Edge { b: x, .. } | Op::Finish { b: x } | Op::Keep { b: x } => *x = b,
-            Op::Hand { b: x } | Op::Inject { b: x } | Op::Release { b: x } | Op::Enter { b: x } | Op::Sums { b: x } | Op::Metric { b: x } | Op::Depths { b: x } => *x = b,
+            Op::Hand { b: x } | Op::Inject { b: x } | Op::Refill { b: x } | Op::Release { b: x } | Op::Enter { b: x } | Op::Sums { b: x } | Op::Metric { b: x } | Op::Depths { b: x } => *x = b,
             Op::Leak { b: x } | Op::HoldRadiation { b: x } | Op::RadiationGhosts { b: x, .. } | Op::Radiation { b: x, .. } | Op::RadiationDone { b: x } => *x = b,
             Op::Hold { b: x } | Op::Cells { b: x, .. } | Op::Fluxes { b: x, .. } | Op::Recover { b: x } | Op::Record { b: x } | Op::Leave { b: x } => *x = b,
             Op::Open { b: x } | Op::Average { b: x } | Op::Correct { b: x } | Op::Close { b: x } => *x = b,
@@ -286,7 +289,7 @@ fn plant(layouts: &[&[&[usize]]]) {
                     if ops == right.ops {
                         return [0, 0];
                     }
-                    let plan = Plan { parents: right.parents.clone(), matter: Some(m), ops };
+                    let plan = Plan { parents: right.parents.clone(), matter: Some(m), edges: Edges::default(), ops };
                     let same = result(&plan, &right).is_some_and(|r| r == expected);
                     harmless.fetch_add(same as usize, Relaxed);
                     let ok = plan.check().is_ok();

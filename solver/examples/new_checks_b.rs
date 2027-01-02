@@ -3,19 +3,24 @@
 //!     new_checks_b diagonal FORMULATION AMPLITUDE RHO T_END EVERY   # gauge wave along the grid's diagonal (check 3)
 //!     new_checks_b axis FORMULATION AMPLITUDE RHO T_END EVERY       # the same wave length along x, for comparison (check 3)
 //!     new_checks_b trumpet FOLDER NAME                              # points of the finest box from a run's `fields` and `track` output (check 7)
-//!     new_checks_b robinson A L_MAX DT T_END                        # Robinson-Trautman waves at null infinity (check 10)
+//!     new_checks_b robinson A L_MAX DT T_END [replace|remove]       # Robinson-Trautman waves at null infinity (check 10), with either form of the state's filter
+//!     new_checks_b round-trip L_MAX                                 # what the filters of the characteristic evolution add to a field by rounding
+//!     new_checks_b binary FILE RADIUS L_MAX L_FILTER T_START T_END replace|remove   # a run's recorded sphere evolved with either form of the state's filter
 //!     new_checks_b robinson-start A L_MAX                           # only the worldtube data on the first slice against the exact Bondi values
 use roemer_core::cce::{
-    boundary::{bondi_boundary, CartesianWorldtube},
+    boundary::{CartesianWorldtube, bondi_boundary},
+    cli::{pick_series, start_time},
     complex::C64,
-    evolve::{Cce, CceParams, WorldtubeSource},
-    swsh::{eth_coefficients, ethbar_coefficients, mode_index, Grid},
+    evolve::{Cce, CceParams, StateFilter, WorldtubeSource},
+    swsh::{Grid, eth_coefficients, ethbar_coefficients, mode_index},
+    worldtube::ModalWorldtube,
 };
 use roemer_core::run::output::RunOutput;
 use roemer_core::spacetime::testbeds::{Testbed, TestbedGauge};
 use roemer_core::spacetime::z4c::{Formulation, Z_CHI, Z_GT};
 use roemer_core::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
+use std::path::Path;
 
 // --- check 3: the gauge wave --------------------------------------------------------------------------------------
 
@@ -362,8 +367,7 @@ impl RobinsonTrautman {
                             + dp[a] * dp[b];
                     }
                 }
-                let (gamma, alpha, beta) =
-                    roemer_core::cce::analytic::adm_from_4metric(&g);
+                let (gamma, alpha, beta) = roemer_core::cce::analytic::adm_from_4metric(&g);
                 assert!(
                     alpha.is_finite() && alpha > 0.0,
                     "the slices t = const are not spacelike here: a smaller amplitude is needed"
@@ -476,11 +480,64 @@ fn robinson_start(a: f64, l_max: usize) {
     );
 }
 
+/// The form of the filter of the evolved state, by its name in `roemer cce --filter`.
+fn state_filter(name: &str) -> StateFilter {
+    match name {
+        "replace" => StateFilter::Replace,
+        "remove" => StateFilter::Remove,
+        _ => panic!("replace or remove, not {name}"),
+    }
+}
+
+/// A field of size about 1 in the modes up to the filter, filtered again and again by either form: the largest change at a point.
+fn round_trip(l_max: usize) {
+    let grid = Grid::with_n_phi(l_max, 2 * l_max + 2);
+    let l_filter = l_max - 2;
+    println!("spin,times,replaced,removed");
+    for spin in [0i64, 2] {
+        let mut modes = vec![C64::ZERO; grid.n_modes()];
+        let mut state = 1u64;
+        for mode in &mut modes[(spin * spin) as usize..(l_filter + 1) * (l_filter + 1)] {
+            let mut random = || {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                (state >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+            };
+            *mode = C64::new(random(), random()) * (1.0 / l_max as f64);
+        }
+        let start = grid.inverse(spin, &modes);
+        let (mut replaced, mut removed) = (start.clone(), start.clone());
+        let change = |f: &[C64]| {
+            f.iter()
+                .zip(&start)
+                .map(|(a, b)| (*a - *b).abs())
+                .fold(0.0, f64::max)
+        };
+        for times in 1..=1000 {
+            grid.filter(spin, &mut replaced, l_filter);
+            let above = grid.part_above(spin, &removed, l_filter);
+            removed.iter_mut().zip(&above).for_each(|(v, w)| *v -= *w);
+            if [1, 125, 250, 500, 1000].contains(&times) {
+                println!(
+                    "{spin},{times},{:.3e},{:.3e}",
+                    change(&replaced),
+                    change(&removed)
+                );
+            }
+        }
+    }
+}
+
 /// Per step: the largest modes of news and strain (2 ≤ l ≤ l_max − 2) and the largest difference of a mode from the exact ones,
 /// N = ð̄²ω/ω and h = ð̄² ∫ω du, at the points of the evolution's grid at the slice's own time.
-fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64) {
+fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64, state_filter: StateFilter) {
     let src = source(a, t_end);
-    let mut cce = Cce::new(CceParams::new(l_max, 12, dt, 0.0, t_end), &src).unwrap();
+    let parameters = CceParams {
+        state_filter,
+        ..CceParams::new(l_max, 12, dt, 0.0, t_end)
+    };
+    let mut cce = Cce::new(parameters, &src).unwrap();
     let start = src.scalar.at(&src.scalar.integral, -src.radius, l_max);
     println!("u,news,news_error,strain,strain_error");
     for s in cce.run().unwrap() {
@@ -516,6 +573,53 @@ fn robinson(a: f64, l_max: usize, dt: f64, t_end: f64) {
     }
 }
 
+/// The characteristic evolution of a run's recorded sphere at r = `radius`, with the record's modes up to `l_filter`. Every 10 and at the
+/// end: the (2,2) mode of the strain on the slice and the inertial time minus the slice's own, at every point of the grid.
+fn binary(
+    file: &str,
+    radius: f64,
+    l_max: usize,
+    l_filter: usize,
+    t: [f64; 2],
+    state_filter: StateFilter,
+) {
+    let run = RunOutput::read(Path::new(file)).unwrap();
+    let name = pick_series(&run, None, Some(radius)).unwrap();
+    let mut sphere = ModalWorldtube::from_series(run.series(&name).unwrap(), radius).unwrap();
+    sphere.truncate(l_filter);
+    let start = start_time(&sphere.times, Some(t[0])).unwrap();
+    let parameters = CceParams {
+        l_filter,
+        state_filter,
+        ..CceParams::new(l_max, 12, 0.2, start, t[1])
+    };
+    let mut cce = Cce::new(parameters, &sphere).unwrap();
+    let points: Vec<String> = (0..cce.grid.size()).map(|p| format!("p{p}")).collect();
+    println!("u,h22_re,h22_im,{}", points.join(","));
+    let mut next = start;
+    loop {
+        let last = cce.time() >= t[1] - 1e-9;
+        let s = if last { cce.sample() } else { cce.step() };
+        let s = s.unwrap_or_else(|e| {
+            println!("# ended early: {e}");
+            std::process::exit(0)
+        });
+        if last || s.u >= next - 1e-9 {
+            let h22 = cce.grid.forward(-2, &s.strain)[mode_index(2, 2)];
+            let apart: Vec<String> = s
+                .u_inertial
+                .iter()
+                .map(|v| format!("{:e}", v - s.u))
+                .collect();
+            println!("{},{:e},{:e},{}", s.u, h22.re, h22.im, apart.join(","));
+            next += 10.0;
+        }
+        if last {
+            break;
+        }
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let number = |i: usize| a[i].parse::<f64>().unwrap();
@@ -523,7 +627,22 @@ fn main() {
         (Some("diagonal"), 6) => gauge_wave(true, &a[1..]),
         (Some("axis"), 6) => gauge_wave(false, &a[1..]),
         (Some("trumpet"), 3) => trumpet(&a[1], &a[2]),
-        (Some("robinson"), 5) => robinson(number(1), number(2) as usize, number(3), number(4)),
+        (Some("robinson"), 5 | 6) => {
+            let form = state_filter(a.get(5).map_or("replace", |s| s.as_str()));
+            robinson(number(1), number(2) as usize, number(3), number(4), form)
+        }
+        (Some("binary"), 8) => {
+            let form = state_filter(&a[7]);
+            binary(
+                &a[1],
+                number(2),
+                number(3) as usize,
+                number(4) as usize,
+                [number(5), number(6)],
+                form,
+            )
+        }
+        (Some("round-trip"), 2) => round_trip(number(1) as usize),
         (Some("robinson-start"), 3) => robinson_start(number(1), number(2) as usize),
         _ => panic!("see the head of solver/examples/new_checks_b.rs"),
     }

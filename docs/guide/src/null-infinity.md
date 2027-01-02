@@ -45,7 +45,7 @@ binary (outer boundary at 80 M), record two radii (two observers, each with a `n
 
 ```
 roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2]
-                  [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5]
+                  [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--filter replace|remove] [--out FILE.h5]
 roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 ```
 
@@ -59,6 +59,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 | `--t-start`, `--t-end` | The retarded times evolved (default: the whole record). The evolution starts at the first recorded sample at or after `--t-start`, and the first hypersurface is set there as it is at the record's start; a later start lets the Cauchy run's junk radiation and the gauge's first adjustment pass the worldtube first (see the transient under "First hypersurface") |
 | `--l-out` | Modes written, 2 ≤ l ≤ l_out |
 | `--mass` | The mass that sets the unit of the memory report's window ([−50, +80] M about the news peak; default 1) |
+| `--filter` | How the modes above the filter leave the evolved fields after each step: `replace` (default) or `remove`, which keeps rounding from adding up ([below](#rounding-over-many-steps)) |
 | `--out` | Output file (default `RUN_cce.h5`; `RUN_cce_N.h5` for the series `cce_worldtube_N`, and `RUN_NAME.h5` for another name) |
 
 The output has four series, `strain`, `news`, `psi4` and `memory` (the energy-flux memory J_E, below), each with the
@@ -68,6 +69,18 @@ existing output (with `--out`, it writes the output with the series `memory` add
 
 CCE is post-processing on the processor: each null hypersurface holds 1250 angular points at the default `--l-max` times a dozen
 radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
+
+## Rounding over many steps
+
+After each step the extraction takes the highest angular modes out of the evolved fields, because otherwise the strain of a binary can grow without bound.
+By default it writes each field anew from the modes that stay. That leaves a small rounding error, nearly the same at every step, so half the time step gives twice the error.
+With `--filter remove` it computes the highest modes alone and subtracts them. The other modes are not touched, and the error does not add up.
+
+On an exact wave of Robinson and Trautman (news up to 0.03, `--l-max` 16) the error of the news after 250 steps of 0.01 is 4·10⁻¹² with `remove` and 2·10⁻¹⁰ with `replace`
+([the numbers](https://github.com/ncnielsen/roemer/tree/main/verification/cce-rounding-0.20)).
+
+Use it when rounding is what limits you: for a comparison with an exact solution, or a test of convergence with very small time steps. For the waves of a binary the default is enough,
+since the errors of the recorded sphere are far larger than this. The option changes results only by rounding, and the output's attribute `cce` says so when `remove` was used.
 
 ## Which modes to trust
 

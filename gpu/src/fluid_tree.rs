@@ -41,7 +41,7 @@ use roemer_core::mesh::step::{matter, Plan};
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::fluid::{failed_point, kernel_source, STRESS};
 use crate::refine::{band_points, REFINE_SRC};
-use crate::refine_tree::{fill_band, restrict_into, stencil_values};
+use crate::refine_tree::{fill_band, restrict_into, stencil_values, RESTRICT_FROM};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Pinned, Storage};
 use roemer_core::hydro::fluid_budget::{FluidBudget, PATHS};

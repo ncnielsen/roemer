@@ -57,7 +57,7 @@ impl Tree {
                 let mut c = Z4cGrid::new(CHILD, 0.5 * h, Z4cBoundary::Sommerfeld);
                 p.raw_mut().copy_from_slice(parent);
                 c.raw_mut().copy_from_slice(child);
-                Refined::restrict(&mut p, &c, crate::mesh::place::nearest([0.0; 3], o, h));
+                Refined::restrict(&mut p, &c, crate::mesh::place::nearest([0.0; 3], o, h), crate::mesh::nested::RESTRICT_MARGIN);
                 p.raw().to_vec()
             }
             Tree::Harmonic => {

@@ -309,6 +309,8 @@ Time, Courant factor, dissipation, the formulation and its damping.
 | `ricci_gamma` | "evolved" or "from_metric" | `"evolved"` |  | which Γ stands without a derivative in the conformal Ricci tensor ("from_metric": as published). Only with `[evolution] formulation` = `"z4c"`; without `[evolution] cowling` = `true` |
 | `dissipation_weight` | "one" or "sqrt_chi" | `"one"` |  | "sqrt_chi": the dissipation times √χ at each point. Only with `[evolution] dissipation` other than 0 or with `[evolution] dissipation_shift_weight` other than 0; without `[evolution] cowling` = `true` |
 | `join_order` | a whole number from 4 to 6 | `4` |  | runs without a fluid: points per axis of the interpolation by which a finer box takes its edge from its parent, 4 or 6. Only with `[grid] levels` above 1 |
+| `join_uncopied` | a whole number from 0 to 8 | `1` |  | runs without a fluid: layers of the coarser points inside the edge of a finer box that keep their own values when the others take the finer box's. Only with `[grid] levels` above 1 |
+| `join_refill` | true or false | `false` |  | runs without a fluid: a finer box takes its edge once more when its parent has taken the values of its boxes; acts with join_uncopied = 0, with join_order = 6 up to 1. Only with `[grid] levels` above 1 |
 | `hubble_courant` | a number > 0 | `0.01` |  | C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref). Only with `system` = `"cosmology"` |
 
 ### `[evolution.damping]`

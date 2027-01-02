@@ -56,6 +56,8 @@ pub struct CceParams {
     /// grows without bound. The angular coordinates are filtered too, through their velocity (without it a rotating
     /// off-centre case runs away), with ∂_û R̂ taken along the filtered motion; the inertial time is not filtered.
     pub filter_state: bool,
+    /// How `filter_state` filters J and the angular coordinates after every step.
+    pub state_filter: StateFilter,
     /// Convert the volume's angular derivatives from constant y to constant Bondi radius ([`BondiEths`]; default on).
     /// Off only for diagnostics: without it every worldtube with an angle-dependent Bondi radius is evolved wrongly.
     pub bondi_radius_derivatives: bool,
@@ -63,8 +65,23 @@ pub struct CceParams {
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true, bondi_radius_derivatives: true }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true, state_filter: StateFilter::Replace, bondi_radius_derivatives: true }
     }
+}
+
+/// How a step filters the evolved state ([`CceParams::state_filter`]). The two forms differ by rounding only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StateFilter {
+    /// A field is replaced by its modes up to `l_filter`, through a forward and an inverse transform of all of them. Their
+    /// rounding error adds up with the number of steps.
+    #[default]
+    Replace,
+    /// The modes above `l_filter` are subtracted ([`Grid::part_above`]). The modes that stay are not rewritten, so their
+    /// rounding error does not add up.
+    Remove,
+    /// Not filtered (to find out what the filter does).
+    #[doc(hidden)]
+    Off,
 }
 
 /// The values at null infinity on one hypersurface, at the evolution grid's points.
@@ -88,9 +105,9 @@ pub(crate) struct State {
     /// J on the volume (n_radial × n_angular).
     pub(crate) j: Vec<C64>,
     /// The Cauchy coordinates of the evolution grid's points, as Cartesian unit vectors x^i(x̂).
-    x: Vec<[f64; 3]>,
+    pub(crate) x: Vec<[f64; 3]>,
     /// The inertial retarded time at null infinity.
-    u_in: Vec<f64>,
+    pub(crate) u_in: Vec<f64>,
 }
 
 struct Deriv {
@@ -593,10 +610,15 @@ impl<'a> Cce<'a> {
         // unfiltered (plan_memory.md step 1)
         if self.params.filter_state && self.params.l_filter < self.grid.l_max {
             let (grid, lf, na) = (&self.grid, self.params.l_filter, self.grid.size());
-            self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf));
+            let filter = |spin: i64, f: &mut [C64]| match self.params.state_filter {
+                StateFilter::Replace => grid.filter(spin, f, lf),
+                StateFilter::Remove => grid.part_above(spin, f, lf).iter().zip(f).for_each(|(above, v)| *v -= *above),
+                StateFilter::Off => {}
+            };
+            self.state.j.par_chunks_mut(na).for_each(|sh| filter(2, sh));
             for i in 0..3 {
                 let mut f: Vec<C64> = self.state.x.iter().map(|v| C64::real(v[i])).collect();
-                grid.filter(0, &mut f, lf);
+                filter(0, &mut f);
                 for (v, w) in self.state.x.iter_mut().zip(&f) {
                     v[i] = w.re;
                 }

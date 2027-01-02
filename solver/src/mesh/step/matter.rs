@@ -477,6 +477,7 @@ impl<'a> Books<'a> {
                 need(m.spacetime && !a.child.handed, "the box has these values")?;
                 (a.earlier, a.child.handed) = (p.start, true);
             }
+            Op::Refill { .. } => return Err("a star's boxes fill their edges once"),
             Op::Inject { .. } => {
                 let p = self.waiting_parent(b)?;
                 self.caught_up(&a, &p)?;

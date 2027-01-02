@@ -113,6 +113,8 @@ const T_END: KeySpec = k("t_end", Number, "the run ends here").required().above(
 const COURANT: KeySpec = k("courant", Number, "time step / spacing, both of the coarsest level").or(0.25).above(0.0);
 const DISSIPATION: KeySpec = k("dissipation", Number, "the Kreiss–Oliger factor of the dissipation").from(0.0).why("below 0 it amplifies the shortest waves; 0.1 to 0.5 is usual");
 
+const SEVERAL_LEVELS: Need = need(When::Above("grid.levels", 1.0), "has no effect with one level (nothing is joined): leave it out, or use [grid] levels ≥ 2");
+
 pub(crate) const EVOLUTION: &[KeySpec] = &[
     T_END,
     COURANT.to(0.5),
@@ -145,7 +147,15 @@ pub(crate) const EVOLUTION: &[KeySpec] = &[
         .or_whole(4)
         .from(4.0)
         .to(6.0)
-        .idle(&[need(When::Above("grid.levels", 1.0), "has no effect with one level (nothing is joined): leave it out, or use [grid] levels ≥ 2")]),
+        .idle(&[SEVERAL_LEVELS]),
+    k("join_uncopied", Integer, "runs without a fluid: layers of the coarser points inside the edge of a finer box that keep their own values when the others take the finer box's")
+        .or_whole(1)
+        .from(0.0)
+        .to(8.0)
+        .idle(&[SEVERAL_LEVELS]),
+    k("join_refill", Bool, "runs without a fluid: a finer box takes its edge once more when its parent has taken the values of its boxes; acts with join_uncopied = 0, with join_order = 6 up to 1")
+        .or_flag(false)
+        .idle(&[SEVERAL_LEVELS]),
     k("hubble_courant", Number, "C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref)").or(0.01).above(0.0).needs(A_UNIVERSE),
 ];
 const DAMPING: &[KeySpec] = &[

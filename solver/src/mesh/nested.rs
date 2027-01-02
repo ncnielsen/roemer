@@ -17,7 +17,7 @@
 
 use crate::analysis::sphere::interpolate;
 use crate::mesh::grid::{BoxGrid, Equations, BAND};
-use crate::mesh::join::JoinOrder;
+use crate::mesh::join::{Edges, JoinOrder};
 use crate::mesh::place::{self, nearest, Cells};
 use crate::mesh::step::{execute, GridBox, GridBoxes, Plan};
 
@@ -154,16 +154,16 @@ impl<G: BoxGrid> Refined<G> {
         }
     }
 
-    /// Copy the child's values to the coincident parent points inside the child's interior; `d`: its [`place::offset`].
-    pub(crate) fn restrict(parent: &mut G, child: &G, d: Cells) {
+    /// Copy the child's values to the coincident parent points inside the child's interior, from its point `lo` (even) on; `d`: its [`place::offset`].
+    pub(crate) fn restrict(parent: &mut G, child: &G, d: Cells, lo: usize) {
         let (nc, np) = (child.n(), parent.n());
         let st = child.fields();
         // parent index of child index 0 (child index even), per axis
         let off: [usize; 3] = place::first_point(np, nc, d).map(|v| v as usize);
-        let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
-        for cx in (lo..nc - lo).step_by(2) {
-            for cy in (lo..nc - lo).step_by(2) {
-                for cz in (lo..nc - lo).step_by(2) {
+        let common = || (lo..nc.saturating_sub(lo)).step_by(2);
+        for cx in common() {
+            for cy in common() {
+                for cz in common() {
                     let (px, py, pz) = (off[0] + cx / 2, off[1] + cy / 2, off[2] + cz / 2);
                     let (bc, bp) = (((cx * nc + cy) * nc + cz) * st, ((px * np + py) * np + pz) * st);
                     let vals: Vec<f64> = child.raw()[bc..bc + st].to_vec();
@@ -178,7 +178,7 @@ impl<G: BoxGrid> Refined<G> {
         self.tell_origins(); // (the grids are public)
         let parts = self.levels.iter_mut().zip(self.origins.iter().zip(&self.cells)).zip(&mut self.older);
         let levels = parts.map(|((grid, (origin, cells)), older)| vec![GridBox { grid, origin: *origin, cells: *cells, parent: 0, older }]).collect();
-        let mut boxes = GridBoxes { levels, join: JoinOrder::Four, equations };
+        let mut boxes = GridBoxes { levels, join: JoinOrder::Four, edges: Edges::default(), equations };
         execute(Plan::kept(&mut self.plan, boxes.parents()), dt, &mut boxes);
         self.t += dt;
     }
@@ -330,7 +330,7 @@ mod tests {
         let mid = (n - 1) / 2;
         let b = child.index(mid, mid, mid);
         child.raw_mut()[b + Z_CHI] = 0.5;
-        Refined::restrict(&mut r.levels[0], &child, [0; 3]);
+        Refined::restrict(&mut r.levels[0], &child, [0; 3], RESTRICT_MARGIN);
         let pm = (r.levels[0].n() - 1) / 2;
         assert_eq!(r.levels[0].get(pm, pm, pm, Z_CHI), 0.5);
     }

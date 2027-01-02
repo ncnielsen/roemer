@@ -65,7 +65,7 @@ available for every kind of run but universes: black holes, boson and Proca star
 formulation and scalar–Gauss–Bonnet gravity (these two with an unchanged time step), on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `join_order`, `courant` and `t_end`, `[boundary]` and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `join_order`, `join_uncopied`, `join_refill`, `courant` and `t_end`, `[boundary]` and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity`, `prolongation`, `coupling` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `kappa3`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
