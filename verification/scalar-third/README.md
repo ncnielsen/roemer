@@ -51,6 +51,7 @@ Chebyshev points. Without spin φ/λ = 2/r + 2/r² + 8/(3r³) [5, 6], so 11/6 at
 | `exact.py` | the exact average, without a grid |
 | `run_cases.sh` | runs cases A–F, then the switch runs |
 | `run_candidates.sh`, `gate.py` | the search for a better method, and its criterion |
+| `FORM_Q.md` | note for whoever implements K2; to be used only if the long test is passed |
 | `run_long.sh`, `judge_long.py` | the long test of K2, and its criteria |
 | `leak.py` | the theory of that search, in numbers |
 | `judge.py` | compares the tables with the exact values |
@@ -313,6 +314,16 @@ After test 10 the lopsided difference was written in another, equal way (an odd
 part plus half a sixth difference), which is faster. Test 9 was run again, and a
 run to 3.2 M gave the same averages within 3·10⁻¹⁶. Form q now takes no more time than
 the brief's form.
+
+Results on the laptop, three threads, after the plan was committed:
+
+- **11a passed**: 4·10⁻¹². **11b passed**: orders 3.82 and 3.74.
+- Resuming with the new start and the new column gives the same table, byte by byte.
+- A first look at L, to 32 M only: the average stays between 0.000 and −0.003 % of the
+  exact value. That is far less than the 0.1 % expected above. The runs from zero
+  stand at −0.14 to −0.18 % between 100 and 200 M with the same method and spacing. So
+  most of that difference seems to be left behind by the starting pulse, and not by
+  K2's work at the hole. L will show whether the average stays there.
 
 ## Sources
 
