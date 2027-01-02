@@ -5,7 +5,7 @@ Written 2 January 2027, before the first of them.
 - **Where:** an AMD RX 9070 XT, program cfccdabe of feat/scalar-quiet-inside-0.20, before the full tests of that branch. If those tests find a fault that touches these runs, the runs do not count.
 - **First** a short run without spin to 8M on the same card beside the processor's numbers (φ/λ 0.589 at 4M, 1.149 at 8M): it is the first time a real card runs this scheme, and it is not judged.
 
-## Results so far (2 January 2027, 12:00)
+## Results so far (2 January 2027, 11:58)
 φ/λ on the horizon at t = 100M beside the exact value; 0.3 % is allowed.
 
 | Spin | Spacing | Error | | Card |
