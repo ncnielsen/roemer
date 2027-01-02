@@ -82,4 +82,5 @@ plane = "xz"
 levels = "all"
 fields = ["alpha", "chi", "H"]
 [checkpoint]
+minutes = 30
 keep_last = true

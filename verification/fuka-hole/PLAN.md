@@ -185,5 +185,8 @@ The grid fits the card only in blocks, where the new switches are refused today.
 **What is known beforehand, told openly:** the dip at 0.016 with l_max = 12, the level constraint error at 0.016 and 0.024, and everything of section 7's run. Neither change was tuned on this grid, and no limit is looser than before.
 **Stopped early** if the horizon is lost, or if e or f is missed in the first 15M: then the run cannot pass, and the rest would only cost money. A miss later does not stop it, as i is wanted in any case. No second run with other settings is made to save a miss.
 **A second run in the generalized harmonic formulation (D166)?** No: the question is about this formulation's reading and joins, and the data's gauge is that of moving punctures.
-**Where:** a rented RTX 5090 at $0.69 an hour, 35 to 41 hours, at most $30 (allowed by the Author on 2 January 2027). Saved every 15 minutes. Film: |H| in the plane that contains the spin.
+**Where:** a rented RTX 5090 at $0.69 an hour, 35 to 41 hours, at most $30 (allowed by the Author on 2 January 2027). Saved every 30 minutes. Film: |H| in the plane that contains the spin.
 **Prediction:** e 97 %, f 75 %, g 80 %, h 90 %, i 70 %; all 50 %.
+
+**Trial, 2 January 2027, 14:30:** to t = 0.768 in 362 s, 25.6 GB on the card. Horizon found on levels 8, 9 and 10, spin 0.83990 on level 9. One coarse step took at most 289 s, so the whole run would take about 43 hours, about $30. The rented computer stops at 08:30 on 4 January, 42 hours after the start. If the run has not ended by then, its last part is run from the saved state in blocks on the RTX 4090, where the same bits are expected and checked on a stretch that both have computed.
+**Begun:** 2 January 2027, 14:31:50, with all three changes.
