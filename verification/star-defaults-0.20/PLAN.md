@@ -227,3 +227,18 @@ All in `results/stage1.txt`. Nine runs on an RTX 5080, program 5b2b5cd5.
 - **The positivity limiter is not needed** in the magnetised star: with it every number is the same to three digits.
 - **Cost, told:** at 0.375 the candidate takes 802 s against 450 s of the defaults, the collapse 417 s against 301 s.
 - **Stage 2 with `kept`** began at 08:29 on the same card.
+
+## 17. The magnetised star at 0.25, read 2 January 2027, 10:37: `kept` misses criterion b
+All in `results/magnetised.txt`. Same card and program. **Test 4 is missed: 15 of its 16 lines are met, the order of the field's loss is not.**
+
+| At 0.25 | defaults | `kept` | asked |
+|---|---|---|---|
+| magnetic energy lost | 7.2 % | 3.3 % | at most 7.5 % |
+| **order of that loss, 0.375 to 0.25** | | **1.00** | **at least 1.5** |
+| change of the rest mass | 4.9e-4 | 2.3e-7 | at most 5e-4 |
+| largest change of the central density | 3.6 % | 3.5 % | at most 3.8 % |
+
+- The loss is smaller than the defaults' on both grids (4.9 and 3.3 % against 44 and 7.2 %), but it falls more slowly on the finer one than was asked. The defaults' loss falls fast from a far larger value.
+- **By section 7 a miss of b means that the candidate harms the field, and D180 is missed in this form.** That the numbers themselves are better than the defaults' does not change the verdict.
+- **By rule 2 of section 8** the stage that runs is finished (merger S48, collapse at 0.125) and stage 3 does not start without the Author's word.
+- Nothing is said here about the cause of the slow fall.
