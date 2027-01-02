@@ -169,3 +169,5 @@ The runs start with the hole at rest, by note 1.
 - The hole travels 50M, the box is 10M wide: in a picture of the whole path the shell would be too small to see. The picture therefore moves with the hole, lines at rest pass behind it, and a strip below shows the hole's place on the whole path.
 - Nothing is judged by the film: no criterion refers to it, and it is not evidence of convergence, since it shows one grid only. If the run breaks off, the film shows that and the caption must say it.
 - Trials beforehand on M/8, speed 0.3, a few M, on the laptop.
+
+**Note, 2 January 2027, 05:36, before the run: F6 begins early.** The plan starts F6 only after F5 has met C1 at 0.5, to save computing time. The third grid of F5 is at t = 54 of 100. Another computer's processor (8 cores) stands idle and costs nothing, so F6 begins there now, with the same commit, 06960da0, and the same command. Its criterion is unchanged. If F5 misses C1, F6 counts for nothing, as the plan says.
