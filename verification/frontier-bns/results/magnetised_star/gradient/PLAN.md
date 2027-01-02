@@ -107,3 +107,24 @@ The control ran once, to t = 1600. Judged by the rule above with `tools/judge_co
 
 The control also answers the question that was open: a difference of 10⁻¹⁰ in the field does grow in this binary, to 10⁻³ in E_mag. So a good part of the difference between the edges is no more than that. For the largest field strength it is not enough: there the edges differ by 5.5 times the spread (by 3.0 times, if the control is counted to t = 1600 as well, which judges nothing).
 The prediction (the spread within a factor of 3 of the four numbers) was right for three quantities and wrong for B_max.
+
+---
+
+# The edge twice as far away, written before its runs, 2 January 2027, 13:16
+
+**The question.** With the edge at 128 the two edges gave different values inside, and it is not known which is right. The same binary is run with the edge at 256, once with each edge: `runs/far_gradient.toml` and `runs/far_extrapolate.toml`. One coarser level is added; the boxes inside, the program (the release candidate of 0.15), the card's kind and the length are the same. About three hours each on the own RTX 4090. The Author allowed it on 2 January 2027.
+
+**What limits the answer, said beforehand.**
+- The edge at 256 is an edge too: light needs about 480 to go there from a star and come back. After that the far runs carry a trace of their own edge. So both are run.
+- A difference of 10⁻¹⁰ grows to 10⁻³ in this binary (the control above). So two runs that differ in anything at all part by about that much.
+- The edge of the spacetime moves as well. A far run differs from a near one by this too, and it may be more than what the two magnetic edges make.
+
+**A. Do the two edges agree when they are far away?** Counted from the same age, as in the control: from the first output at which E_mag differs by 10⁻¹⁰. The difference of the far pair up to t = 1600 may be at most **twice** the control's spread at the same age, in all four quantities. Met: with the edge at 256 it does not matter inside which one is taken, and what the near pair missed came from its near edge. Missed in any: the two edges act differently inside even from there.
+
+**B. Which near edge is right?** The one that is nearer to the far runs: its largest difference from them, to t = 1600, is at most **half** of the other's, in E_mag and in B_max, against both far runs. All four comparisons must name the same one. Otherwise it is **not decided**, and by then the binary can not decide it.
+
+**What follows.** The default changes only by the Author's word, whatever comes out. With "gradient" in B and A met, it is proposed. With "not decided" the next step is a problem whose answer is known, not one more run of this binary.
+
+**A second run in the generalized harmonic formulation (D166)?** No: the edge is the vector potential's.
+**Stopping:** each run once, with a saved state. One that stops with an error or a value that is not finite: nothing is concluded. `tools/judge_far.py` judges; fed with the near pair in place of the far one it gives the control's own numbers.
+**Prediction:** A met 60 %. B: not decided 75 %, gradient 20 %, extrapolate 5 %.
