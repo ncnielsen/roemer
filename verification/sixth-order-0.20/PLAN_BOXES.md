@@ -177,6 +177,7 @@ B3 is run only if B1 and B2 are met.
 **Step 6, 2 January 2027: the run file, prepared before gate B is decided.** On a branch of its own, feat/sixth-order-runfile-0.20, which is joined only if gate B is met. `[evolution] difference_order` and `join_order`, both 4 by default, for `formulation = "gh"` on the processor.
 
 - *C2 met:* a hole at rest, a gauge wave on three boxes, and a moving hole with the joins alone. Each ends in the same bits straight, stopped and resumed, and on 1 and 4 threads (`solver/tests/difference_order_runs.rs`).
+- *C1, in part:* the six run files of step 4 once more, with the same program before (bf67b563): the same bits in every output and every saved state. What differs is the list of settings, which names the new keys. The suite is still to be run.
 - *Identity:* a checkpoint without a key counts as 4. A resume with another value is refused, a branch may change it, and a branch without the room is refused.
 - *Refused by name:* all that step 6 lists. Also the edge `constraint_preserving`, which came after this plan: its own differences next to the edge are made for fourth order inside, and the two have not been worked out together. And a graphics card, until step 7.
 - *Warned of, not refused:* `difference_order = 6` with `join_order = 4` on several levels, and a `[gauge]` that leaves the coordinates of the hole's data.
