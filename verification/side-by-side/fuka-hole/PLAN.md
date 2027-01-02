@@ -559,3 +559,25 @@ Program of 0.20 (79cc1710), the one that repeated R4 in every digit. 44 minutes,
 **A second run in the generalized harmonic formulation (D166)?** Not yet: the joins are shared by both, so it is the first thing to try there once this is a repair.
 **Stopping:** each run once. If R15 misses, R16 is still run, since the check's own word needs both.
 **Prediction:** R15 below 0.22: 55 %. Both: 45 %.
+
+**R14 read, 2 January 2027, 01:58:** Q = **1.07**, also "carries it" by section 23. With all three choices of the Toolkit at the joins the constraint error at t = 350–400 is within a third of the Toolkit's **everywhere**, near the hole too:
+
+| r | 0.9–1.5 | 1.5–2.4 | 2.4–4 | 4–6 | 6–12 | 12–24 | 24–48 | 48–96 | 96–190 |
+|---|---|---|---|---|---|---|---|---|---|
+| R4, as before | 2.06 | 1.88 | 1.60 | 2.81 | 5.22 | 6.82 | 5.11 | 3.39 | 2.40 |
+| R13, the parent takes the last layer | 2.30 | 1.76 | 1.19 | 1.30 | 0.99 | 1.12 | 1.09 | 1.07 | 1.08 |
+| R14, and the edge is filled again, from 6 points | 1.20 | 1.19 | 1.15 | 1.00 | 1.05 | 1.09 | 1.06 | 1.04 | 1.05 |
+
+g in the shell 1.5–2.4 is 0.0002. The prediction was 15 %. So the joins are what the two programs differed in: the last layer far out, the second filling and its order near the hole.
+
+## 25. All three choices, with the check's own equations. Written 2 January 2027, 01:59, before these runs
+By section 23 a run that carries it is repeated on the fine grid. R15 and R16 of section 24 do so for R13's single change; these do it for R14's three.
+
+| Run | What | Without the changes |
+|---|---|---|
+| **R18** | Z4c, 0.024, `join_uncopied = 0`, `join_refill = true`, `join_order = 6` | R6, g = 0.69 |
+| **R19** | Z4c, 0.016, the same | R2, g = 1.10 |
+
+**Criterion:** section 24's, g below 0.22 in both. **Two tries, told openly:** if both sets meet it, both are told and R13's, with one change, is the smaller repair. If only one meets it, the row says that two sets were tried. Neither was tuned: both were fixed on 1 January from what the Toolkit does.
+**A second run in the generalized harmonic formulation (D166)?** Not yet, as in section 24.
+**Where:** our own RTX 4090, 45 minutes and 3.5 hours. **Prediction:** both below 0.22: 60 %. At the time of writing nothing of R15 has been read but how far it has come.
