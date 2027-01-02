@@ -416,3 +416,17 @@ and passed the 600 M test that starts from the settled field.
     agrees with the quadrature within 10⁻⁹. (b) With exact Γ^a, its rates in form q,
     which should be zero, fall with order 3.7 to 4.3 (rms, fixed points at least 1.4
     from the centre) between spacings 0.05 and 0.025.
+
+### The long test, judged 2 January 2027, 05:30: K2 passes all five conditions
+| Condition | Value | Allowed |
+|---|---|---|
+| reaches 600 M | yes | |
+| average against the exact value, from 100 M on | **0.0022 %** | 0.3 % |
+| movement after 200 M: average, smallest, largest | 0.0021, 0.0028, 0.0019 % | 0.1 % |
+| mean of 400–600 M against 200–400 M | 0.00013 % | 0.02 % |
+| largest change in 1.6 M at any point of the finest box, 500–600 M | 1.1·10⁻⁷ (1.6·10⁻⁶ at 200–300 M) | not larger |
+
+- **The control G failed, as it must:** it blew up at 112 M. So the test can tell a bad method.
+- **The cause of the late movement is shown:** with 8 boxes the average is the same as with 7 to all digits given, and without the box of spacing 6.4 M the movement after 200 M is 0.0075 % where it was 0.10 %. The starting pulse is thrown back where the coarsest boxes begin.
+- K2's miss by the last condition of the first batch stays on record. The long test replaces that condition and was written down before it was run; the ten short runs were met as they stood.
+- **FORM_Q.md may now be used.**
