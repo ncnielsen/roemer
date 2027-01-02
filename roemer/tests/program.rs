@@ -291,3 +291,98 @@ fn exit_codes_and_where_failures_are_said() {
     code(&["testbed", "linear-wave", "--rho", "1", "--t-end", "2", "--every", "1", "--ko", "1e6", "--out", "out"], 3, "ended at t = 1: non-finite state");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A program in the background, killed when the test ends, also when it fails.
+struct Running(std::process::Child);
+
+impl Running {
+    fn kill(&mut self) {
+        self.0.kill().unwrap();
+        self.0.wait().unwrap();
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Two processes with one run: the second stops and says why, and the first is not disturbed. A killed one leaves nothing that stops the next, which goes on
+/// from its checkpoint.
+#[test]
+fn a_run_is_computed_by_one_process() {
+    let d = folder("one_process");
+    // (minutes long, a checkpoint at every step)
+    let long = FLAT.replace("t_end = 0.3", "t_end = 4000.0") + "[checkpoint]\nminutes = 1e-9\n";
+    std::fs::write(d.join("a/x.toml"), long).unwrap();
+    let args = ["run", "--out", "out", "a/x.toml"];
+    let start = || {
+        let log = std::fs::File::create(d.join("log")).unwrap();
+        Running(Command::new(env!("CARGO_BIN_EXE_roemer")).args(args).current_dir(&d).env("CUDA_VISIBLE_DEVICES", "").env("HIP_VISIBLE_DEVICES", "").stdout(log.try_clone().unwrap()).stderr(log).spawn().unwrap())
+    };
+    let until = |what: &dyn Fn() -> bool| {
+        let t0 = std::time::Instant::now();
+        while !what() {
+            assert!(t0.elapsed().as_secs() < 60, "{}", std::fs::read_to_string(d.join("log")).unwrap());
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let kept = d.join("out/checkpoints/x.ckpt.prev");
+    let mut first = start();
+    until(&|| kept.exists());
+    let second = roemer(&d, &args);
+    let said = text(&second.stdout) + &text(&second.stderr);
+    assert_eq!(second.status.code(), Some(3), "{said}"); // (that of files)
+    assert!(said.contains("another process is computing the run x in out"), "{said}");
+    assert!(first.0.try_wait().unwrap().is_none(), "the first run goes on");
+    first.kill();
+    let mut third = start();
+    until(&|| std::fs::read_to_string(d.join("log")).unwrap().contains("x: resuming at step "));
+    third.kill();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A command does not write over a file that it reads, whatever name the file goes by: refused before anything is written.
+#[test]
+fn no_command_writes_over_its_own_input() {
+    let d = folder("own_input");
+    let lorene = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"lorene\"\nfile = \"l.values\"\n[fluid.eos]\nkind = \"from_data\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+    for (f, t) in [("a/x.h5", "of a run"), ("a/l.toml", lorene), ("a/l.values", "the values"), ("a/p.toml", &lorene.replace("l.values", "l.points")), ("a/l.points", "the values"), ("a/h.toml", &lorene.replace("l.values", "h.h5")), ("a/h.h5", "the values"), ("a/good.toml", FLAT), ("a/run.h5", FLAT)] {
+        std::fs::write(d.join(f), t).unwrap();
+    }
+    let all = || ["a/x.h5", "a/l.toml", "a/l.values", "a/p.toml", "a/l.points", "a/h.toml", "a/h.h5", "a/good.toml", "a/run.h5"].map(|f| std::fs::read(d.join(f)).unwrap());
+    let before = all();
+    let refused = |args: &[&str]| {
+        let o = roemer(&d, args);
+        let e = text(&o.stderr);
+        assert!(o.status.code() == Some(1) && e.contains("nothing written: ") && e.contains("this command reads"), "{args:?}: {}{e}", text(&o.stdout));
+        assert!(all() == before, "{args:?} wrote over a file");
+    };
+    let whole = d.join("a/x.h5");
+    let mut names = vec!["a/x.h5", "./a/../a/x.h5", whole.to_str().unwrap()];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("x.h5", d.join("a/link.h5")).unwrap();
+        std::fs::hard_link(&whole, d.join("a/second.h5")).unwrap();
+        names.extend(["a/link.h5", "a/second.h5"]);
+    }
+    for to in names {
+        refused(&["waves", "a/x.h5", "--mass", "1", "--out", to]);
+        refused(&["cce", "a/x.h5", "--l-max", "8", "--out", to]);
+        refused(&["cce", "memory", "--out", to, "a/x.h5"]);
+    }
+    refused(&["lorene-points", "a/l.toml", "--out", "a/../a/l.toml"]);
+    refused(&["lorene-points", "a/l.toml", "--out", "a/l.values"]);
+    // (the default name of the points is that of the values with .points)
+    refused(&["lorene-points", "a/p.toml"]);
+    refused(&["check", "--measure", "./a/good.toml", "a/good.toml"]);
+    // a run file and a run's data with the name of its output
+    refused(&["run", "--out", "a", "a/run.h5"]);
+    refused(&["run", "--out", "a", "a/h.toml"]);
+    // another name is written
+    let o = roemer(&d, &["lorene-points", "a/l.toml", "--out", "a/new.points"]);
+    assert!(o.status.success() && d.join("a/new.points").exists(), "{}", text(&o.stderr));
+    let _ = std::fs::remove_dir_all(&d);
+}

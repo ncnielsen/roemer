@@ -1,5 +1,5 @@
 //! Warnings of failures and limits that runs of ours have shown and that a run file gives away: a hole off the grid's middle, a star whose
-//! thin matter is reset, or lost with WENO-Z, a leakage on large cells, strong density waves on a coarse grid, and a hole with CCZ4's covariant system. Said by `roemer check` ([`RunFile::warnings`])
+//! thin matter is reset, or lost with WENO-Z, a leakage on large cells, strong density waves on a coarse grid, a hole with CCZ4's covariant system, and a field or its damping too fast for the time step. Said by `roemer check` ([`RunFile::warnings`])
 //! and in the log at the start of a run; never a refusal.
 //!
 //! Every limit is a value that failed in a run. Between it and the first value known to be good nothing is said. The list of what was
@@ -9,6 +9,7 @@ use super::runfile::{InitialDataSpec, RunFile};
 use crate::hydro::fluid_scheme::Reconstruction;
 use crate::hydro::neutrinos::piece::{self, NeutrinoSpec};
 use crate::spacetime::cosmology::run::CosmologySpec;
+use crate::spacetime::damping::{DampingLimit, DAMPING_SHARE};
 
 /// The distance of a hole at rest from the grid's middle, over its mass, that was seen to grow smaller: 1.0 with a mass of 1.25
 /// (`verification/off-centre-hole/PLAN.md` at commit c9d933bd). A hole half a cell off, as punctures are placed, is far below it.
@@ -30,6 +31,10 @@ pub const LEAKAGE_SPACING: f64 = 0.15;
 /// (`verification/cosmology-fine-grid/results/README.md`: 256 points for 20 waves).
 pub const STRONG_WAVES: (f64, f64) = (0.01, 12.8);
 
+/// The mass of a field times the coarsest time step up to which the fourth-order Runge–Kutta scheme is stable: √8, the end of its stability region on the
+/// imaginary axis. A field of mass μ oscillates at μ or faster.
+pub const FIELD_LIMIT: f64 = 2.0 * std::f64::consts::SQRT_2;
+
 /// A little room for decimal numbers that do not come out exactly.
 const ROUNDING: f64 = 1e-9;
 
@@ -37,7 +42,7 @@ const ROUNDING: f64 = 1e-9;
 /// (No "t = " in them: that marks the lines of a run's progress in its log.)
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     // (with a fixed spacetime no hole moves, and the loss of a star was not measured)
-    let evolved = [off_centre, reset_matter, wenoz_loses_mass, strong_waves, shrinks_with_ccz4].into_iter().filter(|_| !rf.evolution.cowling);
+    let evolved = [off_centre, reset_matter, wenoz_loses_mass, strong_waves, shrinks_with_ccz4, heavy_field, strong_gauss_damping].into_iter().filter(|_| !rf.evolution.cowling);
     evolved.chain([leakage as fn(&RunFile) -> Option<String>]).filter_map(|limit| limit(rf)).collect()
 }
 
@@ -72,6 +77,48 @@ fn shrinks_with_ccz4(rf: &RunFile) -> Option<String> {
         "warning: formulation = \"ccz4\" with a black hole and kappa3 = 1: the hole can lose mass until nothing is left of it. In our tests a spinning hole had lost 3.4 % of its irreducible mass within a time of 100 masses, and 0.02 % with 0.5. Set [evolution.damping] kappa3 = 0.5, or use Z4c, the default"
             .into(),
     )
+}
+
+/// The coarsest time step of a run of boson or Proca stars, whose field has mass 1 (the unit of their run files), and the initial data's table.
+fn field_step(rf: &RunFile) -> Option<(f64, &str, &toml::Table)> {
+    let (kind, table) = rf.initial_data.registered().filter(|(k, _)| matches!(*k, "boson_star" | "proca_star"))?;
+    Some((rf.evolution.courant * rf.grid.spacing, kind, table))
+}
+
+/// What one step of size `z` (frequency × time step) leaves of an oscillation's amplitude.
+fn amplitude_left(z: f64) -> f64 {
+    (1.0 - z.powi(6) / 72.0 + z.powi(8) / 576.0).max(0.0).sqrt()
+}
+
+/// A field that oscillates too fast for the step of the coarsest level. From [`DAMPING_SHARE`] of the limit on a step takes a large part of the field there.
+fn heavy_field(rf: &RunFile) -> Option<String> {
+    let (dt, ..) = field_step(rf)?;
+    if dt <= DAMPING_SHARE * FIELD_LIMIT {
+        return None;
+    }
+    let what = if dt > FIELD_LIMIT { "the field grows there without limit".to_string() } else { format!("every step takes {:.0} % of the field there", 100.0 * (1.0 - amplitude_left(dt))) };
+    Some(format!(
+        "warning: the field oscillates too fast for the coarsest time step {dt:.4}: its mass (1 in these units) x time step is {dt:.3}, the time integrator is stable up to {FIELD_LIMIT:.3}, and {what}. Use a smaller [grid] spacing or [evolution] courant; with a time step of 1 a step takes {:.1} %",
+        100.0 * (1.0 - amplitude_left(1.0))
+    ))
+}
+
+/// A damping of the Proca field's Gauss constraint that is too strong for the step of the coarsest level (for a lapse of 1).
+fn strong_gauss_damping(rf: &RunFile) -> Option<String> {
+    let (dt, kind, table) = field_step(rf)?;
+    if kind != "proca_star" {
+        return None;
+    }
+    let (gauss, limit) = (crate::fields::proca::star::ProcaStarSpec::from_table(table).ok()?.kappa, DampingLimit::Rk4.value());
+    if gauss * dt <= DAMPING_SHARE * limit {
+        return None;
+    }
+    let what = if gauss * dt > limit { "the field grows without limit" } else { "this is close to where the field grows without limit" };
+    Some(format!(
+        "warning: [evolution.damping] gauss = {gauss} is too strong for the coarsest time step {dt:.4}: damping rate x time step is {:.3}, the time integrator is stable up to {limit}, and {what}. Use a gauss below {:.3}, or a smaller [grid] spacing or [evolution] courant",
+        gauss * dt,
+        DAMPING_SHARE * limit / dt
+    ))
 }
 
 /// A star with a dense cut-off below which matter is set to the atmosphere.
@@ -192,6 +239,40 @@ mod tests {
         let mut star = read(STAR, &[("rho_atm = 1e-8", "rho_atm = 1e-10")]);
         star.gauge.params.formulation = crate::spacetime::z4c::Formulation::Ccz4;
         silent(&star);
+    }
+
+    const BOSON: &str = "format = 4\ndefaults = \"0.17\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 5.6\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.02\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 0.5\n[evolution]\nt_end = 100.0\n[evolution.damping]\nkappa1 = 0.02\n";
+
+    /// √8 is the end of the scheme's stability on the imaginary axis: |R(iz)| ≤ 1 up to it, above 1 after.
+    #[test]
+    fn the_limit_of_a_field_is_that_of_the_scheme() {
+        // (R(iz) = 1 + iz − z²/2 − iz³/6 + z⁴/24)
+        let size = |z: f64| (1.0 - z * z / 2.0 + z.powi(4) / 24.0).hypot(z - z.powi(3) / 6.0);
+        for i in 1..=1000 {
+            let z = FIELD_LIMIT * i as f64 / 1000.0;
+            assert!(size(z) <= 1.0 + 1e-12 && (size(z) - amplitude_left(z)).abs() < 1e-7, "{z}: {} {}", size(z), amplitude_left(z));
+        }
+        assert!(size(FIELD_LIMIT + 1e-3) > 1.0);
+    }
+
+    /// A field's mass against the coarsest step, which the levels and the finest spacing do not change; 1.4 is the head-on collision of this repository.
+    #[test]
+    fn a_field_too_fast_for_the_coarsest_step_is_warned_of() {
+        silent(&read(BOSON, &[]));
+        let w = only(&read(BOSON, &[("spacing = 5.6", "spacing = 10.0")]));
+        assert!(w.contains("x time step is 2.500") && w.contains("every step takes"), "{w}");
+        let w = only(&read(BOSON, &[("spacing = 5.6", "spacing = 12.0")]));
+        assert!(w.contains("grows there without limit"), "{w}");
+        silent(&read(BOSON, &[("spacing = 5.6", "spacing = 12.0"), ("t_end = 100.0", "t_end = 100.0\ncourant = 0.1")]));
+    }
+
+    #[test]
+    fn a_damping_of_the_gauss_constraint_too_strong_for_the_step_is_warned_of() {
+        let proca = BOSON.replace("complex_scalar", "proca").replace("boson_star", "proca_star").replace("central_amplitude", "central_potential").replace("spacing = 5.6", "spacing = 1.2");
+        silent(&read(&proca, &[]));
+        silent(&read(&proca, &[("kappa1 = 0.02", "kappa1 = 0.02\ngauss = 7.0")]));
+        let w = only(&read(&proca, &[("kappa1 = 0.02", "kappa1 = 0.02\ngauss = 50.0")]));
+        assert!(w.contains("gauss = 50") && w.contains("x time step is 15.000") && w.contains("a gauss below 7.427"), "{w}");
     }
 
     #[test]

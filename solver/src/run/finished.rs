@@ -64,8 +64,10 @@ pub fn before(out: &Path, name: &str, identity: &Identity, inputs: &[Input], ver
 /// Remove the checkpoint that a completed run kept (`[checkpoint] keep_last`), so that it is computed again from the start and does not
 /// go on at its last step.
 pub fn forget(out: &Path, name: &str) {
-    if completed(out, name) {
-        super::checkpoint::remove(&checkpoint(out, name));
+    let path = checkpoint(out, name);
+    // (not that of a process which computes the run again now: this one's run is then refused)
+    if completed(out, name) && path.exists() && super::lock::Lock::take(&path.with_file_name(format!("{name}.lock")), name, out).is_ok() {
+        super::checkpoint::remove(&path);
     }
 }
 

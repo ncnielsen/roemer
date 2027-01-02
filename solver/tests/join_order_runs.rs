@@ -96,7 +96,7 @@ fn a_checkpoint_is_branched_and_not_resumed_with_the_other_value() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Refused by name: a box with four cells of room and not five, one level, a fluid, a formulation with boxes of its own, another number.
+/// Refused by name: a box with four cells of room and not five, one level, a fluid, a system with boxes of its own, another number. (The generalized harmonic formulation: `difference_order_runs.rs`.).
 #[test]
 fn what_is_refused() {
     // with the holes further out the boxes of level 2 have four cells of room
@@ -120,9 +120,8 @@ fn what_is_refused() {
     let e = parse(&star.replace(join_order::imposed::KEY, KEY)).map_err(|e| e.to_string()).and_then(|rf| check_layout(&rf).map_err(|e| e.to_string())).unwrap_err();
     assert!(e.contains("[evolution] join_order = 6 is for runs without a fluid"), "{e}");
     let with = |t: &str| t.replace("[evolution]\n", &format!("[evolution]\n{KEY}"));
-    let gh = roemer_core::spacetime::gh::runfile::parse(&with(&equality::gh(false))).map(|_| ()).unwrap_err().to_string();
     let sgb = roemer_core::spacetime::sgb::runfile::parse(&with(equality::SGB)).map(|_| ()).unwrap_err().to_string();
-    assert!(gh.contains("join_order") && sgb.contains("join_order"), "{gh}\n{sgb}");
+    assert!(sgb.contains("join_order"), "{sgb}");
     for wrong in ["join_order = 5\n", "join_order = 8\n", "join_order = \"6\"\n"] {
         let e = parse(&six.replace(KEY, wrong)).map(|_| ()).unwrap_err().to_string();
         assert!(e.contains("[evolution] join_order"), "{wrong}: {e}");

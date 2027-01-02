@@ -52,6 +52,13 @@ pub const D2_SIXTH: [f64; 3] = [270.0, -27.0, 2.0];
 /// Its symbol is (−4 sin²(kh/2))⁴ = 256 sin⁸(kh/2), which is never negative, so dissipation subtracts it.
 pub const EIGHTH_DIFFERENCE: [f64; 4] = [-56.0, 28.0, -8.0, 1.0];
 
+/// The shift term of sixth-order grids: this times (β^i)² times the eighth difference, over h², is subtracted from ∂_t²u.
+///
+/// With s = sin²(kh/2) the second difference along x^i has the symbol −4s(1 + s/3 + 8s²/45)/h², the square of the first
+/// −4s(1 − s)(1 + 2s/3 + 8s²/15)²/h². The term adds −68s³/45 to the first bracket, which then vanishes at the shortest wave. The
+/// square is larger in size by 4s (32/225) s³(1 − s)(5 + 2s)/h², never negative.
+pub const SHIFT_TERM_SIXTH: f64 = 17.0 / 720.0;
+
 /// The constraint-preserving edge: differences that sum by parts (Strand 1994; Mattsson & Nordström 2004), of second order at the four points
 /// next to the edge and fourth order inside. With the weights `EDGE_WEIGHTS` h of these points (h for all others) ∫ u ∂u is a difference
 /// of edge values, and ∫ u ∂²u is one less a sum of squares.
@@ -163,6 +170,8 @@ pub fn second(l: u32, r: u32) -> &'static Stencil {
 /// lx | rx << 2 | ly << 4 | ry << 6 | lz << 8 | rz << 10) and bit 12 for an evolved (not excised) point.
 pub const FULL: u32 = 0xfff | ACTIVE;
 pub const ACTIVE: u32 = 1 << 12;
+/// On a sixth-order grid: an evolved point that reads no excised one, so that it has time derivatives of its own.
+pub const CENTRED: u32 = 1 << 13;
 
 #[inline]
 pub fn left(code: u32, axis: usize) -> u32 {
@@ -219,6 +228,38 @@ mod tests {
         assert_ne!(applied(&D1_SIXTH, 7, true), 0.0);
         assert_ne!(applied(&D2_SIXTH, 8, false), 0.0);
         assert_eq!(applied(&EIGHTH_DIFFERENCE, 8, false), 40320.0);
+    }
+
+    /// With the shift term the second difference is at no wavelength larger than the square of the first one, so that the
+    /// frequencies of the shifted wave equation are real; without it, it is.
+    #[test]
+    fn the_sixth_order_shift_term_keeps_frequencies_real() {
+        let symbol = |w: &[f64], k: f64| -> f64 {
+            w.iter()
+                .zip(1..)
+                .map(|(w, n)| w * 2.0 * ((n as f64 * k).cos() - 1.0))
+                .sum()
+        };
+        let mut without = 0.0f64;
+        for step in 1..=1000 {
+            let k = std::f64::consts::PI * step as f64 / 1000.0;
+            let first: f64 = D1_SIXTH
+                .iter()
+                .zip(1..)
+                .map(|(w, n)| w * 2.0 * (n as f64 * k).sin())
+                .sum::<f64>()
+                / 60.0;
+            let second = -symbol(&D2_SIXTH, k) / 180.0;
+            let term = SHIFT_TERM_SIXTH * symbol(&EIGHTH_DIFFERENCE, k);
+            assert!(
+                second - term <= first * first + 1e-13,
+                "k h = {k}: {} over {}",
+                second - term,
+                first * first
+            );
+            without = without.max(second - first * first);
+        }
+        assert!(without > 1.0);
     }
 
     /// Every stencil is fourth order: first derivatives exact for polynomials up to degree 4, second derivatives up

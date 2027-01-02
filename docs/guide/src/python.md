@@ -50,7 +50,7 @@ import roemer as nr
 | Function | What it does |
 |---|---|
 | `nr.check(path)`, `nr.check(text=...)` | Parses and checks a run file as `roemer check` does, without running it, and returns a `Check` (below). `data=True` also sets up the initial data, as `roemer check --data`. |
-| `nr.run(path, *, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
+| `nr.run(path, *, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. It does not replace the completed result of another run given with `text=` (below). |
 | `nr.load(path)` | Reads a run's output into a `Results`: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
 | `nr.waves(results, *, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers, of a `Results` or an output's path: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
 | `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
@@ -61,6 +61,16 @@ does, with the built-in kinds and tables: black holes, stars, LORENE and FUKA da
 equations of state, `[neutrinos]`. The exception: it cannot check or run generalized harmonic and scalar–Gauss–Bonnet
 files; run those with the program `roemer` (`nr.load` reads their output). A string that holds the text itself is
 refused as the first argument.
+
+**Many runs in a loop.** Give each run given with `text=` a name of its own, which is also the name of its output:
+
+```python
+for rho_c in (1.0e-3, 1.2e-3, 1.4e-3):
+    nr.run(text=star.replace("RHO_C", str(rho_c)), name=f"star_{rho_c}")
+```
+
+If `out/<name>.h5` is the completed result of a run with other settings, `nr.run(text=...)` runs nothing and raises `OutputError`. The same run again is
+accepted: comments, the order of the keys and the device do not make it another one.
 
 **What `check` returns.** A `Check` with
 
@@ -88,7 +98,7 @@ software are subclasses of `RoemerError`:
 | `InitialDataError` | the initial data cannot be set up (a solver that does not converge, a data file that is missing or does not fit) | `RuntimeError` |
 | `CheckpointError` | a checkpoint that cannot be resumed (another run file's) or written | `RuntimeError` |
 | `RunError` | the run failed while evolving | `RuntimeError` |
-| `OutputError` | an output file that cannot be read, or a series it does not have | `ValueError` |
+| `OutputError` | an output file that cannot be read, a series it does not have, or a result or input file that a run would replace | `ValueError` |
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
 | `ExtensionError` | an extension built into the module cannot be registered (two claim one kind or table) | `RuntimeError` |
 

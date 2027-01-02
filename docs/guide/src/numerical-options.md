@@ -15,6 +15,7 @@ These keys of a run file change how the equations are solved, not what is solved
 | [`[boundary] kind`](#the-outer-edge-of-an-open-box) | what the outer edge of the grid follows |
 | [`[boundary] fall_off`](#the-outer-edge-of-an-open-box) | how fast the interior's rate falls off at the outer edge |
 | [`[fluid] reconstruction`](fluids.md#higher-order-numerics) | how the fluid's values at the faces of the cells are found |
+| [`difference_order`](generalized-harmonic.md#differences-of-sixth-order) | the order of the differences in space, with `formulation = "gh"` |
 | [`join_order`](#the-joins-between-refinement-boxes) | how a refined box takes its edge from its parent |
 | [`join_uncopied`, `join_refill`](#what-a-parent-takes-back) | what a parent takes back from its boxes, and whether their edges are then filled again |
 
@@ -46,6 +47,10 @@ cosmological runs (fourth-order Runge–Kutta), 2.512 for stars (third order). A
 (cosmological runs), and the run warns once in its log when the lapse it finds brings it there. When the number passes the limit
 itself, the run stops and gives this as its reason, in the message and in the output's `result`. (On a GPU the lapse is looked at when an observer
 or a checkpoint is due, so there the warning and the stop can come later.) A smaller `kappa1` or `courant` cures it.
+
+**The mass of a field.** The field of boson and Proca stars has mass 1 in the units of their run files and oscillates at least that fast. The coarsest time step must be below 2.83, or the field grows
+there; long before that every step takes a part of it: 0.6 % with a time step of 1, 4 % with 1.4. `roemer check` and the run warn from 2.26 on. They also compare the damping of the Proca field's
+Gauss constraint (`gauss`) with the step: `gauss` × time step is stable up to 2.785, and the warning comes from 0.8 of that on.
 
 ### The damping divided by the lapse
 
@@ -187,7 +192,8 @@ per axis, exact for cubic functions, with an error of fourth order in the spacin
 - **It is an experiment.** Whether it improves a black-hole run is not known. The other errors at a join stay: the interpolation in time, and the finer box's values copied to the coincident points of its parent, are the same with both.
 - **It needs more room.** A box must lie at least 5 cells of its parent inside its parent's faces, with 4 points 4 cells. A box without that room is refused before the first step with its level and place; a box that moves
   stops the run when it comes closer, and adaptive boxes are cut there. Give the parent more points, or place the boxes further in.
-- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). Stars of fluid, `formulation = "gh"` and `system = "scalar_gauss_bonnet"` refuse
+- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). `formulation = "gh"` takes it for a black hole at rest without spin, on the processor
+  ([with differences of sixth order](generalized-harmonic.md#differences-of-sixth-order)). Stars of fluid and `system = "scalar_gauss_bonnet"` refuse
   6, and one level refuses the key, because it has no join.
 - Filling the edges reads 216 points in the place of 64 for each value; the planner of a run on several cards counts that.
 - The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it if the boxes have the room.

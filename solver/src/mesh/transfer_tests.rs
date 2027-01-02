@@ -17,16 +17,30 @@ const CHILD: usize = 17;
 #[derive(Clone, Copy, Debug)]
 enum Tree {
     Z4(JoinOrder),
-    Harmonic,
+    /// (with differences of sixth order: a band of four points)
+    Harmonic(JoinOrder, bool),
 }
 
-const TREES: [Tree; 3] = [Tree::Z4(JoinOrder::Four), Tree::Z4(JoinOrder::Six), Tree::Harmonic];
+const HARMONIC: [Tree; 4] = [
+    Tree::Harmonic(JoinOrder::Four, false),
+    Tree::Harmonic(JoinOrder::Six, false),
+    Tree::Harmonic(JoinOrder::Four, true),
+    Tree::Harmonic(JoinOrder::Six, true),
+];
+const TREES: [Tree; 6] = [Tree::Z4(JoinOrder::Four), Tree::Z4(JoinOrder::Six), HARMONIC[0], HARMONIC[1], HARMONIC[2], HARMONIC[3]];
 
 impl Tree {
     fn fields(self) -> usize {
         match self {
             Tree::Z4(_) => 22,
-            Tree::Harmonic => 24,
+            Tree::Harmonic(..) => 24,
+        }
+    }
+
+    fn band_points(self) -> usize {
+        match self {
+            Tree::Harmonic(_, true) => BAND + 1,
+            _ => BAND,
         }
     }
 
@@ -40,10 +54,11 @@ impl Tree {
                 Refined::fill_band(&mut c, PARENT, h, o, old, new, older, s, join);
                 c.raw().to_vec()
             }
-            Tree::Harmonic => {
+            Tree::Harmonic(join, sixth) => {
                 let mut c = GhGrid::new(CHILD, 0.5 * h, GhBoundary::Fixed, o);
+                c.set_sixth_order(sixth).unwrap();
                 c.raw_mut().fill(f64::NAN);
-                GhTree::fill_band(&mut c, (old, new, older, PARENT, h, [0.0; 3]), s);
+                GhTree::fill_band(&mut c, (old, new, older, PARENT, h, [0.0; 3]), s, join);
                 c.raw().to_vec()
             }
         }
@@ -60,7 +75,7 @@ impl Tree {
                 Refined::restrict(&mut p, &c, crate::mesh::place::nearest([0.0; 3], o, h), crate::mesh::nested::RESTRICT_MARGIN);
                 p.raw().to_vec()
             }
-            Tree::Harmonic => {
+            Tree::Harmonic(..) => {
                 let mut p = GhGrid::new(PARENT, h, GhBoundary::Fixed, [0.0; 3]);
                 let mut c = GhGrid::new(CHILD, 0.5 * h, GhBoundary::Fixed, o);
                 p.raw_mut().copy_from_slice(parent);
@@ -82,7 +97,8 @@ fn sampled(n: usize, h: f64, o: V, fields: usize, f: impl Fn(V, usize) -> f64) -
 fn band_error(tree: Tree, h: f64, o: V, got: &[f64], f: impl Fn(V, usize) -> f64) -> f64 {
     let (n, nf) = (CHILD, tree.fields());
     let want = sampled(n, 0.5 * h, o, nf, f);
-    let near = |i: usize| i < BAND || i >= n - BAND;
+    let band = tree.band_points();
+    let near = |i: usize| i < band || i >= n - band;
     let mut worst = 0.0f64;
     for (q, (g, w)) in got.iter().zip(&want).enumerate() {
         let p = q / nf;
@@ -131,24 +147,28 @@ fn the_band_follows_the_parent_in_time() {
     }
 }
 
-/// The harmonic tree's band in space: exact for cubic functions at faces, edges and corners, fourth order on a smooth one.
+/// The harmonic tree's band in space, at faces, edges and corners: 4 points per axis are exact for cubic functions and of fourth order on a
+/// smooth one, 6 points for degree 5 and of sixth order; one degree more is missed. So with a band of three points and of four.
 #[test]
-fn the_harmonic_band_is_of_fourth_order_in_space() {
-    let tree = Tree::Harmonic;
-    let error = |h: f64, f: &dyn Fn(V, usize) -> f64| {
-        let o = [h, -2.0 * h, 0.0];
-        let p = sampled(PARENT, h, [0.0; 3], tree.fields(), f);
-        band_error(tree, h, o, &tree.band(h, o, None, &p, &p, 0.0), f)
-    };
-    let power = |d: i32| move |x: V, k: usize| (0..3).map(|a| 1.0 + (0.2 + 0.01 * k as f64) * x[a] + (0.3 * x[a]).powi(d)).product::<f64>();
-    let (three, four) = (error(0.4, &power(3)), error(0.4, &power(4)));
-    let wave = |x: V, k: usize| (1.3 * x[0] + 0.7).sin() * (0.9 * x[1] + 0.1 * k as f64).cos() * (0.7 * x[2]).exp();
-    let e = [0.1, 0.05, 0.025].map(|h| error(h, &wave));
-    let rates = [(e[0] / e[1]).log2(), (e[1] / e[2]).log2()];
-    println!("cubic {three:.1e}, quartic {four:.1e}; {e:?}, orders {rates:.2?}");
-    assert!(three < 1e-12 && four > 1e-6);
-    // (the boxes shrink with the spacing, so the derivatives at the band differ a little)
-    assert!(rates.iter().all(|r| (r - 4.0).abs() < 0.4), "{rates:?}");
+fn the_harmonic_band_has_the_order_of_its_join_in_space() {
+    for tree in HARMONIC {
+        let Tree::Harmonic(join, _) = tree else { unreachable!() };
+        let degree = join.points() as i32 - 1;
+        let error = |h: f64, f: &dyn Fn(V, usize) -> f64| {
+            let o = [h, -2.0 * h, 0.0];
+            let p = sampled(PARENT, h, [0.0; 3], tree.fields(), f);
+            band_error(tree, h, o, &tree.band(h, o, None, &p, &p, 0.0), f)
+        };
+        let power = |d: i32| move |x: V, k: usize| (0..3).map(|a| 1.0 + (0.2 + 0.01 * k as f64) * x[a] + (0.3 * x[a]).powi(d)).product::<f64>();
+        let (kept, missed) = (error(0.4, &power(degree)), error(0.4, &power(degree + 1)));
+        let wave = |x: V, k: usize| (1.3 * x[0] + 0.7).sin() * (0.9 * x[1] + 0.1 * k as f64).cos() * (0.7 * x[2]).exp();
+        let e = [0.1, 0.05, 0.025].map(|h| error(h, &wave));
+        let rates = [(e[0] / e[1]).log2(), (e[1] / e[2]).log2()];
+        println!("{tree:?}: degree {degree} {kept:.1e}, {} {missed:.1e}; {e:?}, orders {rates:.2?}", degree + 1);
+        assert!(kept < 1e-12 && missed > 1e-6);
+        // (the boxes shrink with the spacing, so the derivatives at the band differ a little)
+        assert!(rates.iter().all(|r| (r - join.points() as f64).abs() < 0.4), "{rates:?}");
+    }
 }
 
 /// The parent takes the child's own value at every point they share inside the child's margin, bit for bit, and nothing else changes.

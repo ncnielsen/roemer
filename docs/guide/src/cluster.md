@@ -137,6 +137,9 @@ not the logs, not the HDF5 attributes (they hold the timing). CSV columns with w
 | differs | any difference on one platform; between platforms a larger one; or a missing file or series, other columns, another number of rows, another exit code |
 | inconclusive | nothing to compare yet (a segment stopped before its first output) |
 
+**Exit codes of `roemer cluster compare`,** for scripts: 0 the results agree (identical or round-off); 1 they differ; 2 nothing could be compared
+(inconclusive, a folder or job that is not there, or a command line that is not understood).
+
 The platform of a worker is `"windows"` for a Windows worker and `"linux"` otherwise; set `platform = "..."` in
 `workers.toml` for anything else (a Mac). The tolerance is relative to the column, not to each value, so that
 values crossing zero (a constraint, a coordinate) do not make it meaningless; 10⁻⁹ leaves seven orders of

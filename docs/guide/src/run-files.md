@@ -508,7 +508,8 @@ an error, not a crash.
 from k on (k = 2 is the first refined level) hold one box per puncture, centred on it and following it, while
 the coarser levels stay single boxes centred on `centre`. As the black holes approach, two boxes of a level
 that would overlap are merged into one box covering both (the log says when), and their finer boxes merge in
-turn once they meet. A `horizon` observer with `body = 1` searches in that puncture's box; with `body = "common"`,
+turn once they meet. Merged boxes do not part again: the merged box follows the mean of the bodies in it, so bodies that move apart after a close passage leave it and go on with fewer points.
+The log warns when one is no longer on the finest level. For black holes on such orbits add `[grid.adaptive]` with `criterion = "none"`, which builds the boxes anew; for stars larger boxes (`points` of the chains) hold both for longer. A `horizon` observer with `body = 1` searches in that puncture's box; with `body = "common"`,
 the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
 
 **Adaptive refinement.** With a `[grid.adaptive]` table, the boxes of the levels from its `first_level` on are rebuilt every
@@ -561,7 +562,7 @@ without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation a
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
 `max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
 except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `[grid.follow]` without a black hole
-on two or more levels, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A key
+on two or more levels, `join_order` with one level, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A key
 that has an effect may always be written out with its default: it is then the same run.
 The [list of keys](run-file-keys.md) gives each one's condition.
 

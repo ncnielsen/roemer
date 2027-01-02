@@ -24,6 +24,8 @@
 //! [evolution]
 //! formulation = "gh"
 //! t_end = 100.0
+//! # difference_order = 6   # differences of sixth order, for a hole at rest without spin, on the processor; 4 when not given
+//! # join_order = 6         # points per axis by which a finer box takes its edge from its parent, for a hole at rest without spin; 4 when not given
 //! [evolution.damping]
 //! gamma0 = 1.0             # the constraint damping: 1/mass is the default; without a black hole it is required
 //! [[excision]]
@@ -34,6 +36,7 @@
 //! every = 1.0
 //! ```
 
+use crate::mesh::join::JoinOrder;
 use crate::run::checkpoint::identity::Identity;
 use crate::run::registry::keys::{File, Keys};
 use crate::run::runfile::{checks, observers, root, ObserveSpec};
@@ -110,6 +113,10 @@ pub struct GhRunFile {
     /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3. Not given in the file: on with simple excision, off without excision or
     /// with one-sided differences.
     pub shift_term: bool,
+    /// Differences of sixth order in space (`difference_order = 6`; [`super::tree::GhTree::set_sixth_order`]), not fourth.
+    pub sixth_order: bool,
+    /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`).
+    pub join_order: JoinOrder,
     pub excision: Option<ExcisionSpec>,
     pub device: String,
     pub observe: Vec<ObserveSpec>,
@@ -128,8 +135,17 @@ impl GhRunFile {
     /// What a user should know before running the file: excision is supported for holes at rest only, and a hole at rest needs an edge that
     /// keeps its values.
     pub fn warnings(&self) -> Vec<String> {
-        let Some(k) = self.data.black_hole() else { return Vec::new() };
         let mut found = Vec::new();
+        if self.sixth_order && self.levels > 1 && self.join_order == JoinOrder::Four {
+            found.push(format!("warning: {SIXTH} with join_order = 4: the edges of the finer boxes are filled at fourth order, which limits the whole run to that. Use join_order = 6 with it"));
+        }
+        let Some(k) = self.data.black_hole() else { return found };
+        if self.sixth_order && leaves_its_coordinates(&self.data, &self.params, &self.gauge_source) {
+            found.push(format!(
+                "warning: {SIXTH} with a [gauge] that leaves the coordinates of the hole's data: the metric then changes with time, and the time derivatives copied next to the excised sphere are wrong \
+                 at first order in the spacing, whatever the order of the differences. The tests were made in the coordinates of the data. Use source = \"initial\" without mu_l and mu_s"
+            ));
+        }
         if self.excision.is_some() && k.velocity != [0.0; 3] {
             found.push(format!(
                 "warning: excision of a moving black hole (velocity = {:?}) is not supported yet: at a spacing of 0.2 M and finer such runs have stopped with non-finite \
@@ -163,13 +179,13 @@ impl Shell {
         Self { r_min: num("r_min"), r_max: num("r_max") }
     }
     /// It is a shell, and stays among the evolved points of the coarsest box.
-    fn check(&self, grid: &Keys, data: &GhData, t_end: f64) -> Result<(), String> {
+    fn check(&self, grid: &Keys, band: usize, data: &GhData, t_end: f64) -> Result<(), String> {
         let said = format!("[[observe]] kind = \"metric_error\": r_min = {}, r_max = {}", self.r_min, self.r_max);
         if self.r_min >= self.r_max {
             return Err(format!("{said}: r_max must be above r_min"));
         }
         let Some(hole) = data.black_hole() else { return Err(format!("{said}: it needs a black hole")) };
-        let reach = (0.5 * (grid.int("points") as f64 - 1.0) - super::grid::BAND as f64) * grid.num("spacing");
+        let reach = (0.5 * (grid.int("points") as f64 - 1.0) - band as f64) * grid.num("spacing");
         let centre = grid.vec3("centre");
         let far = [0.0, t_end].iter().flat_map(|&t| (0..3).map(move |a| (hole.centre(t)[a] - centre[a]).abs())).fold(0.0, f64::max);
         if far + self.r_max > reach {
@@ -236,6 +252,22 @@ pub(crate) fn excision<'a>(file: &File<'a>) -> Result<Option<Keys<'a>>, String> 
     Ok(all.pop())
 }
 
+/// The excised sphere of a hole in Kerr–Schild coordinates lies inside its horizon, and the ring singularity, of radius |spin| at any speed, inside
+/// the sphere. (A radius that an observer's horizon sets while the run goes is not looked at.)
+pub(crate) fn sphere_inside(radius: f64, hole: &KerrSchild) -> Result<(), String> {
+    let (ring, horizon) = (hole.spin.abs(), hole.nearest_horizon());
+    if ring < radius && radius < horizon {
+        return Ok(());
+    }
+    let said = format!("[[excision]] radius = {radius}");
+    let near = if hole.velocity == [0.0; 3] { "the horizon" } else { "the nearest point of the moving hole's horizon" };
+    if ring >= horizon {
+        return Err(format!("{said}: no sphere fits between the ring singularity ({ring}) and {near} ({horizon:.4}): use a smaller kerr_a or velocity"));
+    }
+    let inner = if ring == 0.0 { "the singularity (0)".to_string() } else { format!("the ring singularity ({ring})") };
+    Err(format!("{said}: it must lie between {inner} and {near} ({horizon:.4}): use a value above {ring} and below {horizon:.4}"))
+}
+
 /// The least γ₀ M of a black hole with the constraint-preserving edge: the weakest damping that was tested.
 const LEAST_DAMPING: f64 = 0.5;
 
@@ -262,11 +294,69 @@ fn preserving_edge(data: &GhData, p: &GhParams, gauge_source: &str, (courant, sp
     if hole.velocity != [0.0; 3] {
         return Err(format!("{NAME} needs a black hole at rest (velocity = {:?}): the edge keeps what comes in as it was at the start", hole.velocity));
     }
-    if (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || p.mu_l != 0.0 || p.mu_s != 0.0 {
+    if leaves_its_coordinates(data, p, gauge_source) {
         return Err(format!("{NAME} with a black hole: with this [gauge] the run leaves the coordinates of its data, whose values at the edge are the given solution"));
     }
     if p.gamma0 * hole.mass < LEAST_DAMPING {
         return Err(format!("{NAME} with a black hole: gamma0 = {} is below {LEAST_DAMPING}/mass = {}, the weakest damping that was tested", p.gamma0, LEAST_DAMPING / hole.mass));
+    }
+    Ok(())
+}
+
+/// How messages name the option.
+const SIXTH: &str = "[evolution] difference_order = 6";
+
+/// Whether the run leaves the coordinates of a black hole's data, in which it stands still.
+fn leaves_its_coordinates(data: &GhData, p: &GhParams, gauge_source: &str) -> bool {
+    (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || p.mu_l != 0.0 || p.mu_s != 0.0
+}
+
+/// How messages name the joins of sixth order.
+const SIX_POINTS: &str = "[evolution] join_order = 6 with formulation = \"gh\"";
+
+/// Why sixth order is not for data that change with time on several levels.
+const WAVES_AT_JOINS: &str = "the joins between the boxes are of third order in time, and a moving wave did not get more accurate at every output";
+
+/// The joins of sixth order are for a black hole at rest without spin.
+fn joins_of_sixth_order(data: &GhData, device: &str) -> Result<(), String> {
+    let why = match data.black_hole() {
+        Some(hole) if hole.velocity == [0.0; 3] && hole.spin == 0.0 => None,
+        Some(hole) if hole.velocity == [0.0; 3] => Some(format!("they have not been tested with a spinning one (kerr_a = {})", hole.spin)),
+        _ => Some(WAVES_AT_JOINS.into()),
+    };
+    if let Some(why) = why {
+        return Err(format!("{SIX_POINTS} is for a black hole at rest without spin only: {why}. Leave the key out"));
+    }
+    if device == "gpu" {
+        return Err(format!("{SIX_POINTS} runs on the processor only: [device] kind = \"cpu\""));
+    }
+    Ok(())
+}
+
+/// What differences of sixth order cannot be used with. (The layer of copied time derivatives and the boxes' room are looked at on the grid:
+/// [`super::run::build`].)
+fn sixth_order(data: &GhData, levels: usize, excision: Option<&ExcisionSpec>, boundary: GhBoundary, device: &str) -> Result<(), String> {
+    if let Some(hole) = data.black_hole() {
+        if hole.velocity != [0.0; 3] {
+            return Err(format!("{SIXTH} needs a black hole at rest (velocity = {:?}): the time derivatives copied next to the excised sphere are wrong at first order in the spacing when the hole moves", hole.velocity));
+        }
+        if hole.spin != 0.0 {
+            return Err(format!("{SIXTH} needs a black hole without spin (kerr_a = {}): it has not been tested with a spinning one", hole.spin));
+        }
+    } else {
+        let why = if levels > 1 { WAVES_AT_JOINS } else { "with an outer edge, which every run file of this formulation has, one level was tested with such a hole only" };
+        return Err(format!("{SIXTH} is for a black hole at rest without spin only: {why}. Leave the key out"));
+    }
+    if excision.is_some_and(|e| !e.copy) {
+        return Err(format!("{SIXTH} needs [[excision]] scheme = \"copy\": the one-sided differences are of fourth order"));
+    }
+    match boundary {
+        GhBoundary::Radiative => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": the outgoing-wave edge, kind = \"sommerfeld\", is of fourth order")),
+        GhBoundary::ConstraintPreserving => return Err(format!("{SIXTH} needs [boundary] kind = \"fixed\": kind = \"constraint_preserving\" has differences of its own next to the edge, made for fourth order inside")),
+        _ => {}
+    }
+    if device == "gpu" {
+        return Err(format!("{SIXTH} runs on the processor only: [device] kind = \"cpu\""));
     }
     Ok(())
 }
@@ -322,6 +412,9 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
             return Err(format!("[[excision]] radius = {}: the horizon of kind = \"harmonic_schwarzschild\" comes as near as {nearest} to the centre (in harmonic coordinates its radius is the mass); cut inside it, at 0.75 of that or so", e.radius));
         }
     }
+    if let (Some(e), GhData::KerrSchild(k)) = (&excision, &data) {
+        sphere_inside(e.radius, k)?;
+    }
     let (t_end, courant, dissipation) = evolution_numbers(&ev)?;
     let observe = observers(&file);
     let device = device(&file.section("device"), "generalized harmonic runs")?;
@@ -331,10 +424,23 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
             return Err("[boundary] kind = \"constraint_preserving\" runs on the processor only: [device] kind = \"cpu\"".into());
         }
     }
+    let sixth = match ev.int("difference_order") {
+        4 => false,
+        6 => true,
+        n => return Err(format!("[evolution] difference_order = {n}: 4 or 6")),
+    };
+    if sixth {
+        sixth_order(&data, grid.int("levels"), excision.as_ref(), boundary, &device)?;
+    }
+    let join_order = JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?;
+    // (one level refuses the key)
+    if join_order != JoinOrder::Four {
+        joins_of_sixth_order(&data, &device)?;
+    }
     if let Some(o) = observe.iter().find(|o| o.kind == "metric_error") {
         let shell = Shell::of(o);
-        shell.check(&grid, &data, t_end)?;
-        if (matches!(data, GhData::KerrSchild(_)) && gauge_source == "harmonic") || params.mu_l != 0.0 || params.mu_s != 0.0 {
+        shell.check(&grid, super::grid::BAND + sixth as usize, &data, t_end)?;
+        if leaves_its_coordinates(&data, &params, &gauge_source) {
             return Err("[[observe]] kind = \"metric_error\": with this [gauge] the run leaves the coordinates of its data, in which the exact solution is known".into());
         }
     }
@@ -353,6 +459,8 @@ pub fn parse(text: &str) -> Result<GhRunFile, String> {
         gauge_source,
         fit_start: ga.flag("fit_start"),
         shift_term: shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy)),
+        sixth_order: sixth,
+        join_order,
         excision,
         device,
         observe,

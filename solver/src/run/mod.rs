@@ -40,6 +40,7 @@ internals! {
     mod wave_marks;
     mod horizon_marks;
     mod known_limits;
+    mod lock;
     mod horizon_search;
     mod import_points;
     mod machine;

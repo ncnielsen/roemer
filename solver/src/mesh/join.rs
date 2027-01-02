@@ -37,7 +37,12 @@ impl JoinOrder {
     /// The cells of the parent between a box's face and its parent's: with fewer the stencils of the box's band would read the outer three
     /// points of the parent, which are themselves interpolated (or the outer boundary).
     pub fn margin(self) -> usize {
-        self.points() / 2 + 2
+        self.margin_beside(BAND)
+    }
+
+    /// [`Self::margin`] where the outer `band` points of the parent are interpolated or belong to the outer boundary.
+    pub(crate) fn margin_beside(self, band: usize) -> usize {
+        self.points() / 2 - 1 + band
     }
 
     /// Along one axis of a box of `n` points, spacing `h` (coordinates about its centre): the first point of the stencil for `x`, and its
@@ -85,36 +90,45 @@ impl JoinOrder {
         Some([self.stencil(x[0], n, h)?, self.stencil(x[1], n, h)?, self.stencil(x[2], n, h)?])
     }
 
-    /// (The sums of [`interpolate`] and of the card's `rf_interp`, in their order.)
+    /// (The sums of [`interpolate`] and of the card's `rf_interp`, in their order, for several fields side by side.)
     fn sum(self, [(bx, wx), (by, wy), (bz, wz)]: &[(usize, [f64; MOST]); 3], state: &[f64], n: usize, st: usize, out: &mut [f64]) {
+        const SIDE: usize = 32;
         let w = self.points();
-        for (f, o) in out.iter_mut().enumerate() {
-            let mut sum = 0.0;
+        let add = |to: &mut [f64], w: f64, v: &[f64]| to.iter_mut().zip(v).for_each(|(t, v)| *t += w * v);
+        for (k, out) in out.chunks_mut(SIDE).enumerate() {
+            let (f, nf) = (k * SIDE, out.len());
+            let (mut plane, mut row) = ([0.0; SIDE], [0.0; SIDE]);
+            let (plane, row) = (&mut plane[..nf], &mut row[..nf]);
+            out.fill(0.0);
             for a in 0..w {
-                let mut sy = 0.0;
+                plane.fill(0.0);
                 for b in 0..w {
-                    let row = ((bx + a) * n + by + b) * n + bz;
-                    let mut sz = 0.0;
+                    let first = ((bx + a) * n + by + b) * n + bz;
+                    row.fill(0.0);
                     for c in 0..w {
-                        sz += wz[c] * state[(row + c) * st + f];
+                        add(row, wz[c], &state[(first + c) * st + f..][..nf]);
                     }
-                    sy += wy[b] * sz;
+                    add(plane, wy[b], row);
                 }
-                sum += wx[a] * sy;
+                add(out, wx[a], plane);
             }
-            *o = sum;
         }
     }
 
     /// Why a box (half-width `hc`, centre `origin`) of level `l` is refused in a parent of spacing `hp`.
     pub(crate) fn too_near(self, l: usize, hc: f64, origin: [f64; 3], hp: f64) -> String {
-        let (p, m) = (self.points(), self.margin());
+        self.too_near_beside(BAND, l, hc, origin, hp)
+    }
+
+    /// [`Self::too_near`] with the margin [`Self::margin_beside`] `band`.
+    pub(crate) fn too_near_beside(self, band: usize, l: usize, hc: f64, origin: [f64; 3], hp: f64) -> String {
+        let (p, m) = (self.points(), self.margin_beside(band));
         format!(
             "[evolution] join_order = {p}: the box of level {l} (half-width {hc}, centre {origin:?}) must lie {m} cells ({}) inside its box of level {}, whose points its interpolation reads: make level {} larger or level {l} smaller{}",
             m as f64 * hp,
             l - 1,
             l - 1,
-            if self == Self::Four { "" } else { ", or use join_order = 4, which needs 4 cells" }
+            if self == Self::Four { String::new() } else { format!(", or use join_order = 4, which needs {} cells", Self::Four.margin_beside(band)) }
         )
     }
 }

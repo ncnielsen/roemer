@@ -355,6 +355,27 @@ fn roemer_cce_command_end_to_end() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `--radius` against the radius in the file: another one is refused, the command as a whole too; without a recorded one it is taken.
+#[test]
+fn a_radius_that_contradicts_the_file_is_refused() {
+    use super::cli::{run, worldtube_radius};
+    let mut o = crate::run::output::RunOutput::new();
+    o.declare("cce_worldtube", &["t"]);
+    assert!(worldtube_radius(&o, "cce_worldtube", None).unwrap_err().contains("give --radius"));
+    assert_eq!(worldtube_radius(&o, "cce_worldtube", Some(50.0)), Ok(50.0));
+    o.set_attr("cce_worldtube.radius", "30");
+    assert_eq!(worldtube_radius(&o, "cce_worldtube", None), Ok(30.0));
+    assert_eq!(worldtube_radius(&o, "cce_worldtube", Some(30.0)), Ok(30.0));
+    let path = std::env::temp_dir().join(format!("nr_cce_radius_{}.h5", std::process::id()));
+    o.write(&path).unwrap();
+    for series in [&[][..], &["--series", "cce_worldtube"]] {
+        let args: Vec<String> = [path.to_str().unwrap(), "--radius", "50"].iter().chain(series).map(|s| s.to_string()).collect();
+        let e = run(&args).unwrap_err().to_string();
+        assert!(e.contains("--radius 50") && e.contains("recorded at r = 30"), "{e}");
+    }
+    std::fs::remove_file(&path).unwrap();
+}
+
 /// `roemer cce` without `--series`: a run's single worldtube series is found whatever its number; of several, the one
 /// at `--radius`; otherwise the error lists them with their radii (the first gate run had `cce_worldtube_6` and `_7`
 /// while the command looked for `cce_worldtube`).

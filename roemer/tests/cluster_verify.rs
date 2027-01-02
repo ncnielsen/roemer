@@ -26,8 +26,13 @@ impl Cluster {
     }
 
     fn run(&self, args: &[&str]) -> String {
+        self.ends_with(0, args)
+    }
+
+    /// Run a command that ends with this exit code.
+    fn ends_with(&self, code: i32, args: &[&str]) -> String {
         let o = Command::new(env!("CARGO_BIN_EXE_roemer")).arg("cluster").args(args).env("ROEMER_CLUSTER_DIR", &self.dir).output().unwrap();
-        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(o.status.code(), Some(code), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     }
 
@@ -148,7 +153,7 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
         write_h5(&h5, &s);
     };
     perturb(1e-6);
-    let o = cluster.run(&["compare", "tiny"]);
+    let o = cluster.ends_with(1, &["compare", "tiny"]);
     assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
     let report = cluster.report("tiny");
     assert!(report.starts_with("verdict: differs (on one platform"), "{report}");
@@ -168,12 +173,12 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
     let report = cluster.report("tiny");
     assert!(report.contains("the platforms differ (linux, windows)") && report.contains("not an error of the run"), "{report}");
     perturb(1e-6);
-    let o = cluster.run(&["compare", "tiny"]);
+    let o = cluster.ends_with(1, &["compare", "tiny"]);
     assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
     assert!(cluster.report("tiny").starts_with("verdict: differs (beyond the round-off"), "{}", cluster.report("tiny"));
     // a missing output is a difference too
     std::fs::remove_file(&h5).unwrap();
-    let o = cluster.run(&["compare", "tiny"]);
+    let o = cluster.ends_with(1, &["compare", "tiny"]);
     assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
     assert!(cluster.report("tiny").contains("problem: out/tiny.h5: missing in the duplicate"));
 }
@@ -229,4 +234,29 @@ fn a_duplicate_from_the_checkpoint_checks_the_rest() {
     let rows: usize = line.split_whitespace().nth(1).unwrap().parse().unwrap();
     assert!(skipped > 0 && rows > 0, "{report}");
     assert_eq!(skipped + rows, 25, "{report}");
+}
+
+/// The exit code of `compare` is for scripts: 0 the results agree, 1 they differ, 2 nothing could be compared.
+#[test]
+fn compare_says_with_its_exit_code_whether_results_agree() {
+    let cluster = Cluster::new("codes", "");
+    let folder = |name: &str, rows: &str| {
+        let d = cluster.dir.join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("x.csv"), format!("t,y\n{rows}")).unwrap();
+        d.to_str().unwrap().to_string()
+    };
+    let (a, same, other, none) = (folder("a", "0,1.5\n"), folder("same", "0,1.5\n"), folder("other", "0,1.25\n"), folder("none", ""));
+    let empty = cluster.dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let empty = empty.to_str().unwrap();
+    assert!(cluster.ends_with(0, &["compare", &a, &same]).contains("verdict: identical"));
+    assert!(cluster.ends_with(1, &["compare", &a, &other]).contains("verdict: differs"));
+    assert!(cluster.ends_with(1, &["compare", &a, empty]).contains("missing in the duplicate"));
+    assert!(cluster.ends_with(2, &["compare", &none, &none]).contains("verdict: inconclusive"));
+    assert!(cluster.ends_with(2, &["compare", empty, empty]).contains("verdict: inconclusive"));
+    // a folder that is not there is a mistake, not a difference; so is a job that is not there
+    cluster.ends_with(2, &["compare", &a, "no-such-folder"]);
+    cluster.ends_with(2, &["compare", "no-such-folder", "nor-this"]);
+    cluster.ends_with(2, &["compare", "no-such-job"]);
 }

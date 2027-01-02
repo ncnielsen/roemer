@@ -237,10 +237,22 @@ impl Table {
             if v.len() != len {
                 return Err(format!("{src}: {name} has {} values, expected {len}", v.len()));
             }
+            if let Some(i) = v.iter().position(|x| !x.is_finite()) {
+                let many = v.iter().filter(|x| !x.is_finite()).count();
+                return Err(format!("{src}: the table is damaged: {many} of the {len} values of {name} are not numbers or infinite, the first at index {i}. Download or convert the table again"));
+            }
+            // (Y_e, T, ρ), the density running fastest
+            let shape = ds(name)?.shape().map_err(|e| format!("{src}: {name}: {e}"))?;
+            if shape.len() == 3 && shape != [ny as u64, nt as u64, nr as u64] {
+                return Err(format!("{src}: {name} has the shape {shape:?}, and a table in the layout of stellarcollapse.org has [{ny}, {nt}, {nr}] (electron fraction, temperature, density): convert the table again with its axes in this order"));
+            }
             Ok(v)
         };
         let (lr, lt, ye) = (sized("logrho", nr)?, sized("logtemp", nt)?, sized("ye", ny)?);
         let shift_cgs = *dbl("energy_shift")?.first().ok_or(format!("{src}: energy_shift is empty"))?;
+        if !shift_cgs.is_finite() {
+            return Err(format!("{src}: the table is damaged: energy_shift is {shift_cgs}. Download or convert the table again"));
+        }
         let (lp, le) = (sized("logpress", n)?, sized("logenergy", n)?);
         let (dpdrhoe, dpderho) = (sized("dpdrhoe", n)?, sized("dpderho", n)?);
         let (mue, mup, mun) = (sized("mu_e", n)?, sized("mu_p", n)?, sized("mu_n", n)?);
@@ -270,7 +282,28 @@ impl Table {
         if f.dataset("entropy").is_ok() {
             t.entropy = sized("entropy", n)?;
         }
+        t.plausible(&src)?;
         Ok(t)
+    }
+
+    /// An error when the speed of sound is imaginary or above that of light at more than half of the nodes: then the derivatives of the pressure do not
+    /// belong to the table or have other units. Published tables have single regions of such nodes (LS220 4.2 %, SFHo 1.0 %), which the fluid tolerates.
+    fn plausible(&self, src: &str) -> Result<(), String> {
+        let (mut wrong, n) = (0, self.nr * self.nt * self.ny);
+        for k in 0..self.ny {
+            for j in 0..self.nt {
+                for i in 0..self.nr {
+                    let (rho, p) = (self.axis(0, i).exp(), self.node(Q_LNP, i, j, k).exp());
+                    let h = 1.0 + self.node(Q_LNE, i, j, k).exp() - self.shift() + p / rho;
+                    let cs2 = (self.node(Q_CHI, i, j, k) + p * self.node(Q_KAPPA, i, j, k) / (rho * rho)) / h;
+                    wrong += usize::from(!(cs2 > 0.0 && cs2 <= 1.0));
+                }
+            }
+        }
+        if 2 * wrong > n {
+            return Err(format!("{src}: the table is damaged: the speed of sound is imaginary or above that of light at {wrong} of its {n} points. Look at the sign and the units of dpdrhoe and dpderho (cgs), or download the table again"));
+        }
+        Ok(())
     }
 
     /// The table with the specific entropy s(ρ, T, Y_e) (k_B per baryon; ρ in code units, T in MeV) at its nodes,
@@ -1179,6 +1212,48 @@ mod tests {
         println!("stellarcollapse layout read back: largest relative difference of p, eps {worst:.1e}");
         assert!(worst < 1e-9, "{worst}");
         assert!((r.cold_ye(1e-5) - 0.1).abs() < 1e-12);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Damaged tables are refused with what is wrong and where: a value that is not a number in any data set, the axes in another order, derivatives of the
+    /// wrong sign. A few nodes with an impossible speed of sound, as published tables have, are accepted.
+    #[test]
+    fn a_damaged_table_is_refused() {
+        let t = ideal_gas(5.0 / 3.0, 1e-2, [9, 7, 5]).with_entropy(|_, _, _| 1.0);
+        let dir = std::env::temp_dir().join(format!("nr_eos_damaged_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (good, bad) = (dir.join("good.h5"), dir.join("bad.h5"));
+        t.write_stellarcollapse(&good, 2.0e18).unwrap();
+        let f = hdf5_pure::File::open(&good).unwrap();
+        // the good table with the data set `name` changed
+        let with = |name: &str, change: &dyn Fn(&mut Vec<f64>, &mut Vec<u64>)| {
+            let mut b = hdf5_pure::FileBuilder::new();
+            for p in ["pointsrho", "pointstemp", "pointsye"] {
+                b.create_dataset(p).with_i32_data(&f.dataset(p).unwrap().read_i32().unwrap());
+            }
+            for d in ["logrho", "logtemp", "ye", "energy_shift", "logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n", "Xn", "Xp", "entropy"] {
+                let d_in = f.dataset(d).unwrap();
+                let (mut v, mut shape) = (d_in.read_f64().unwrap(), d_in.shape().unwrap());
+                if d == name {
+                    change(&mut v, &mut shape);
+                }
+                b.create_dataset(d).with_f64_data(&v).with_shape(&shape);
+            }
+            std::fs::write(&bad, b.finish().unwrap()).unwrap();
+            Table::read(&bad, 1e-3).map(|_| ()).map_err(|e| e.to_string())
+        };
+        with("", &|_, _| ()).unwrap();
+        for d in ["logrho", "logtemp", "ye", "energy_shift", "logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n", "Xn", "Xp", "entropy"] {
+            for x in [f64::NAN, f64::INFINITY] {
+                let e = with(d, &|v, _| *v.last_mut().unwrap() = x).unwrap_err();
+                assert!(e.contains("bad.h5: the table is damaged") && e.contains(d), "{d}: {e}");
+            }
+        }
+        let e = with("logpress", &|_, shape| shape.reverse()).unwrap_err();
+        assert!(e.contains("logpress has the shape [9, 7, 5]") && e.contains("has [5, 7, 9]"), "{e}");
+        let e = with("dpdrhoe", &|v, _| v.iter_mut().for_each(|x| *x = -1e3 * x.abs())).unwrap_err();
+        assert!(e.contains("speed of sound") && e.contains("at 315 of its 315 points"), "{e}");
+        with("dpdrhoe", &|v, _| v.iter_mut().take(30).for_each(|x| *x = -1e3 * x.abs())).unwrap();
         std::fs::remove_dir_all(&dir).ok();
     }
 }

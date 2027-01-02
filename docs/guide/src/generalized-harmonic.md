@@ -37,6 +37,8 @@ t_end = 50.0
 courant = 0.25
 dissipation = 0.1
 shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
+# difference_order = 6   # differences of sixth order, for a hole at rest without spin (below); 4 when not given
+# join_order = 6         # points per axis by which a finer box takes its edge from its parent, for the same hole; 4 when not given
 [evolution.damping]
 gamma0 = 1.0             # constraint damping (the default with a hole: 1/M)
 [[excision]]
@@ -113,6 +115,29 @@ names the time, the level, the position and the value. The processor looks at ev
   linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
   mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
   growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
+
+## Differences of sixth order
+
+`[evolution] difference_order = 6` takes the derivatives in space with differences of sixth order in the place of fourth. On one uniform grid with a spacing of 0.05M the metric of a hole at rest was then 188 times nearer to the exact solution between 2M and 2.5M, and 264 times between 2.5M and 3M, at t = 10M. The error fell with the sixth power of the spacing
+([the measurement](https://github.com/ncnielsen/roemer/blob/main/verification/sixth-order-0.20/PLAN_BOXES.md)). On three nested boxes with a spacing of 0.1M near the hole, and with `join_order = 6`, the error was 80 to 200 times smaller than with fourth order up to t = 20M, and a step took 1.5 times as long. Set both keys: either of them alone hardly helps.
+
+With more than one level give `join_order = 6` too. The finer boxes then take their edges from their parents through 6 points per axis. With 4, the default, the edges are of fourth order and limit the whole run to that, and `roemer check` warns of it. `join_order = 6` is accepted without `difference_order = 6` too, for the same black holes.
+
+What to know:
+
+- **Both keys are for a black hole at rest without spin, on the processor,** on one level or several (`join_order` needs several). For everything else, waves and flat space too, they are refused. On one level with an outer edge only that hole was tested. On refined boxes a wave was tested as well. The joins between the boxes are of third order in time, and a gauge wave through three boxes did not get more accurate at every output: its error was 1.5 to 3.1 times smaller than with fourth order at the first five crossings, and 2 % larger at the sixth. In the library, `GhGrid::set_sixth_order` takes periodic boxes too.
+- `difference_order = 6` is refused, with the reason, for
+  - a hole with a `velocity`: the time derivatives copied next to the excised sphere are then wrong at first order, and no order of the differences changes that;
+  - a hole with spin, with which it has not been tested;
+  - `scheme = "one_sided"`;
+  - an edge other than `kind = "fixed"`, the default for this hole;
+  - `[device] kind = "gpu"`, which refuses `join_order = 6` for this formulation too.
+- **The layer next to the excised sphere is thicker.** Every point that would read an excised one takes the time derivatives of a point farther out. This layer must end inside the horizon. A run where it does not is refused when it begins, and ended if it happens later; take a finer spacing or a smaller sphere. With `radius = 1.5` for a hole of mass 1, 0.1M at the hole is fine enough and 0.2M is not. The coarser boxes do not need this where a finer box gives them its values.
+- **Boxes need more room.** A box must lie 4 cells of its parent inside its parent's faces, one more with `difference_order = 6` and one more with `join_order = 6`. Boxes about one centre need 25 points per side with both. `roemer check` does not lay out the boxes; the run refuses them before its first step.
+- **The steps in time stay as they are:** the steps of fourth order, and the interpolation in time at the edges of the boxes of third. For a hole at rest this costs nothing.
+- The gauge source must keep the coordinates of the hole's data (`source = "initial"`, without `mu_l` and `mu_s`), as in all our tests of it. Otherwise the metric changes with time, the copied time derivatives are wrong at first order, and `roemer check` warns.
+- The Hamiltonian and momentum constraints of the `constraints` observer are measured with differences of fourth order all the same. `gh_constraint` uses those of the run.
+- Both keys are part of the numerics. A checkpoint does not resume with another value, but [a branch](checkpoints.md#branching-from-a-checkpoint) may change them if the boxes have the room.
 
 ## A start for another gauge source
 
@@ -202,7 +227,9 @@ F_a = μ_L log(γ^p/N) t_a − μ_S N⁻¹ g_ai N^i, off unless μ_L or μ_S is 
 
 ## Excision
 
-The points inside a sphere within the apparent horizon are not evolved. The evolved points next to it take
+The points inside a sphere within the apparent horizon are not evolved. For a hole in Kerr–Schild coordinates `radius` must lie
+above |a|, so that the ring singularity is cut out, and below the horizon's nearest distance from the centre: M + √(M² − a²) for a hole at rest, less for a
+moving one, which is flattened along its motion. Other values are refused, and the message says the two limits. A radius that `from_horizon` sets during the run is not checked. The evolved points next to it take
 their time derivatives from the first point inward of full (centred) stencils along their outward diagonal: the
 "simple excision" of Alcubierre & Brügmann 2001 (PRD 63, 104006, Sec. III), which they found long-term stable for
 Schwarzschild. One-sided fourth-order differences at the surface are available (`scheme = "one_sided"`) but are not
