@@ -450,7 +450,7 @@ fn a_radiative_edge_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "differences of sixth order have no radiative edge")]
+#[should_panic(expected = "differences of sixth order have neither a radiative")]
 fn a_radiative_edge_is_refused_afterwards() {
     sixth(GhGrid::new(13, 0.5, GhBoundary::Fixed, [0.0; 3])).set_boundary(GhBoundary::Radiative);
 }
