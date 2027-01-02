@@ -207,4 +207,4 @@ python3 tools/judge.py ~/runs/stardefaults
 - The judge was also tried on the stored S48 and S64, whose numbers are known: it gives their 8.189 and 8.004 ms.
 - Results go into this folder (small series) and on the website's page of neutron stars, misses included.
 
-**Note, 2 January 2027, 06:02, before stage 1: another card.** Stage 1 runs on a rented RTX 5080 that is free hours before the RTX 4090. Program 5b2b5cd5, built there; the merger's starting data are the same file by checksum. By rule 4 the merger of the default settings, which `bare` would be compared with in stage 2, then runs on the RTX 5080 too. Criteria, runs and order are unchanged.
+**Note, 2 January 2027, 06:00, before stage 1: another card.** Stage 1 runs on a rented RTX 5080 that is free hours before the RTX 4090. Program 5b2b5cd5, built there; the merger's starting data are the same file by checksum. By rule 4 the merger of the default settings, which `bare` would be compared with in stage 2, then runs on the RTX 5080 too. Criteria, runs and order are unchanged.
