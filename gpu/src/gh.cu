@@ -229,9 +229,8 @@ __device__ void gh_rhs_point(const double* u, const double dg[3][10], const doub
 
 #endif  // GH_PRINTED
 
-// GhGrid::set_shift_term at one point: + (β^i)² δ_i⁶u/(12h²) to ∂_t² of the first `second` fields (their ∂_t follow them).
-__device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned code, int ix, int iy, int iz, double i12h2, int second) {
-    const double* up = u + gh_nb(d, ix, iy, iz, 0, 0) * GH_NF;
+// solver::gh::grid::shift: β^i from the fields of a point.
+__device__ __forceinline__ void gh_shift(const double* up, double* b) {
     double gxx = up[4], gxy = up[5], gxz = up[6], gyy = up[7], gyz = up[8], gzz = up[9];
     double cxx = gyy * gzz - gyz * gyz;
     double cxy = gxz * gyz - gxy * gzz;
@@ -240,8 +239,15 @@ __device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned c
     double cyz = gxy * gxz - gxx * gyz;
     double czz = gxx * gyy - gxy * gxy;
     double idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
-    double b[3] = {(cxx * up[1] + cxy * up[2] + cxz * up[3]) * idet, (cxy * up[1] + cyy * up[2] + cyz * up[3]) * idet,
-                   (cxz * up[1] + cyz * up[2] + czz * up[3]) * idet};
+    b[0] = (cxx * up[1] + cxy * up[2] + cxz * up[3]) * idet;
+    b[1] = (cxy * up[1] + cyy * up[2] + cyz * up[3]) * idet;
+    b[2] = (cxz * up[1] + cyz * up[2] + czz * up[3]) * idet;
+}
+
+// GhGrid::set_shift_term at one point: + (β^i)² δ_i⁶u/(12h²) to ∂_t² of the first `second` fields (their ∂_t follow them).
+__device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned code, int ix, int iy, int iz, double i12h2, int second) {
+    double b[3];
+    gh_shift(u + gh_nb(d, ix, iy, iz, 0, 0) * GH_NF, b);
     for (int f = 0; f < second; f++) {
         double s = 0.0;
         for (int a = 0; a < 3; a++) {
@@ -383,33 +389,41 @@ extern "C" __global__ void gh_refill(double* __restrict__ u, const long long* __
 }
 
 // GhTree::fill_band on the device: one thread per (band point, field). For band point i: its index in the child
-// (pt[i]), the parent's base indices (base[3i..3i+3]) and the Lagrange weights (wt[12i..12i+12]: x, y, z four each),
-// as crate::sphere::interpolate sums them; the time weights w_old, w_new, w_older (older may be null).
+// (pt[i]), the parent's base indices (base[3i..3i+3]) and the Lagrange weights (wt[3Wi..3Wi+3W]: x, y, z W each, for W points
+// per axis), as JoinOrder::sum adds them; the time weights w_old, w_new, w_older (older may be null).
+template <int W>
 __device__ __forceinline__ double gh_interp(const double* s, long long pn, const long long* base, const double* wt, int f) {
     double sum = 0.0;
-    for (int a = 0; a < 4; a++) {
+    for (int a = 0; a < W; a++) {
         double sy = 0.0;
-        for (int b = 0; b < 4; b++) {
+        for (int b = 0; b < W; b++) {
             long long row = ((base[0] + a) * pn + base[1] + b) * pn + base[2];
             double sz = 0.0;
-            for (int c = 0; c < 4; c++) sz += wt[8 + c] * s[(row + c) * GH_NF + f];
-            sy += wt[4 + b] * sz;
+            for (int c = 0; c < W; c++) sz += wt[2 * W + c] * s[(row + c) * GH_NF + f];
+            sy += wt[W + b] * sz;
         }
         sum += wt[a] * sy;
     }
     return sum;
 }
 
-extern "C" __global__ void gh_band(double* __restrict__ child, const long long* __restrict__ pt, const long long* __restrict__ base, const double* __restrict__ wt,
-                                   const double* __restrict__ old, const double* __restrict__ nw, const double* __restrict__ older, int has_older,
-                                   long long pn, double w_older, double w_old, double w_new, long long count) {
-    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+template <int W>
+__device__ __forceinline__ void gh_band_at(long long t, double* __restrict__ child, const long long* __restrict__ pt, const long long* __restrict__ base,
+                                           const double* __restrict__ wt, const double* __restrict__ old, const double* __restrict__ nw,
+                                           const double* __restrict__ older, int has_older, long long pn, double w_older, double w_old, double w_new,
+                                           long long count) {
     if (t >= count * GH_NF) return;
     long long i = t / GH_NF;
     int f = (int)(t % GH_NF);
-    double v = w_old * gh_interp(old, pn, base + 3 * i, wt + 12 * i, f) + w_new * gh_interp(nw, pn, base + 3 * i, wt + 12 * i, f);
-    if (has_older) v += w_older * gh_interp(older, pn, base + 3 * i, wt + 12 * i, f);
+    double v = w_old * gh_interp<W>(old, pn, base + 3 * i, wt + 3 * W * i, f) + w_new * gh_interp<W>(nw, pn, base + 3 * i, wt + 3 * W * i, f);
+    if (has_older) v += w_older * gh_interp<W>(older, pn, base + 3 * i, wt + 3 * W * i, f);
     child[pt[i] * GH_NF + f] = v;
+}
+
+extern "C" __global__ void gh_band(double* __restrict__ child, const long long* __restrict__ pt, const long long* __restrict__ base, const double* __restrict__ wt,
+                                   const double* __restrict__ old, const double* __restrict__ nw, const double* __restrict__ older, int has_older,
+                                   long long pn, double w_older, double w_old, double w_new, long long count) {
+    gh_band_at<4>((long long)blockIdx.x * blockDim.x + threadIdx.x, child, pt, base, wt, old, nw, older, has_older, pn, w_older, w_old, w_new, count);
 }
 
 // GhTree::restrict: copy point src[i] of the child to dst[i] of the parent (all fields).

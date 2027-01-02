@@ -1,7 +1,7 @@
 //! The generalized harmonic (GH) formulation on the GPU: [`GpuGhGrid`] steps one
 //! [`GhGrid`] (periodic, radiative or fixed band, with excision) and [`GpuGhTree`] a [`GhTree`] (Berger–Oliger
 //! refinement with the band filled and the children restricted on the device), each step on the card and computationally equivalent
-//! to the processor's (identical to the last bit; kernels in `gh.cu`: the processor's operations in its order, no fused multiply-add).
+//! to the processor's (identical to the last bit; kernels in `gh.cu`, those of sixth order in `gh_sixth.cu`: the processor's operations in its order, no fused multiply-add).
 //!
 //! What stays on the processor: the layout (moving a box, a new excision mask), done on the host tree and uploaded
 //! again (rare events: a box moves by a whole parent cell). The interpolation weights of the bands and the refill
@@ -13,18 +13,20 @@
 use crate::Gpu;
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::step::{CardBoxes, execute};
-use roemer_core::analysis::sphere::axis_stencil;
+use roemer_core::mesh::join::JoinOrder;
 use roemer_core::mesh::place;
 use roemer_core::mesh::refinement::RESTRICT_MARGIN;
 use roemer_core::mesh::step::{BoxId, NODES, Plan, WEIGHTS};
 use roemer_core::spacetime::gh::equations::NF;
-use roemer_core::spacetime::gh::grid::{BAND, SIXTH_ORDER};
-use roemer_core::spacetime::gh::stencils::FULL;
+use roemer_core::spacetime::gh::grid::SIXTH_ORDER;
+use roemer_core::spacetime::gh::stencils::{CENTRED, FULL};
 use roemer_core::spacetime::gh::tree::GhTree;
 use roemer_core::spacetime::gh::{GhBoundary, GhGrid, GhParams};
 
 /// The kernel source.
 pub(crate) const GH_SRC: &str = include_str!("gh.cu");
+/// The same with the kernels of sixth order.
+pub(crate) const GH_SIXTH_SRC: &str = concat!(include_str!("gh.cu"), include_str!("gh_sixth.cu"));
 const KERNELS: [&str; 8] = [
     "gh_rhs",
     "gh_radiative",
@@ -78,24 +80,71 @@ pub(crate) struct Source<'a> {
     pub rhs: &'a str,
     pub prm: Vec<f64>,
     pub nf: usize,
+    pub orders: Orders,
+}
+
+/// What the kernels are of sixth order in.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Orders {
+    /// The differences.
+    pub sixth: bool,
+    pub join: JoinOrder,
+}
+
+impl Orders {
+    fn of(tree: &GhTree) -> Self {
+        Self {
+            sixth: tree.sixth_order(),
+            join: tree.join_order(),
+        }
+    }
+
+    /// An error if a grid or a tree has other orders than these kernels.
+    fn check(self, asked: Self) -> Result<(), String> {
+        if self == asked {
+            return Ok(());
+        }
+        let points = asked.join.points();
+        Err(match asked.sixth {
+            true if !self.sixth => {
+                format!("{SIXTH_ORDER} are not in these programs of the graphics card")
+            }
+            false if self.sixth => {
+                "these programs of the graphics card have differences of sixth order only".into()
+            }
+            _ => format!("these programs of the graphics card have no joins of {points} points"),
+        })
+    }
 }
 
 impl Source<'_> {
-    fn gh(p: &GhParams, eps_ko: f64, shift_term: bool) -> Self {
+    fn gh(p: &GhParams, eps_ko: f64, shift_term: bool, orders: Orders) -> Self {
         let mut prm = packed(p, eps_ko).to_vec();
         prm.push(f64::from(u8::from(shift_term)));
         Self {
-            src: GH_SRC,
-            rhs: KERNELS[0],
+            src: if orders == Orders::default() {
+                GH_SRC
+            } else {
+                GH_SIXTH_SRC
+            },
+            rhs: if orders.sixth { "gh_rhs6" } else { KERNELS[0] },
             prm,
             nf: NF,
+            orders,
         }
     }
 }
 
 fn kernels(gpu: &Gpu, sys: &Source) -> Result<Kernels, String> {
-    let mut names = KERNELS;
-    names[0] = sys.rhs;
+    let band = match sys.orders.join {
+        JoinOrder::Six => "gh_band6",
+        _ => "gh_band",
+    };
+    let names = KERNELS.map(|n| match n {
+        "gh_rhs" => sys.rhs,
+        "gh_band" => band,
+        n => n,
+    });
     let k = gpu.load_named(sys.src, &names)?;
     Ok(Kernels {
         rhs: k.get(sys.rhs)?,
@@ -103,7 +152,7 @@ fn kernels(gpu: &Gpu, sys: &Source) -> Result<Kernels, String> {
         stage: k.get("gh_stage")?,
         fin: k.get("gh_final")?,
         refill: k.get("gh_refill")?,
-        band: k.get("gh_band")?,
+        band: k.get(band)?,
         restrict: k.get("gh_restrict")?,
         copy: k.get("gh_copy")?,
     })
@@ -115,6 +164,8 @@ struct DevGrid {
     dims: [usize; 3],
     h: f64,
     boundary: GhBoundary,
+    /// Points of the outer band.
+    edge: usize,
     y: CudaSlice<f64>,
     y0: CudaSlice<f64>,
     k: [CudaSlice<f64>; 4],
@@ -145,7 +196,7 @@ impl DevGrid {
         let len = g.raw().len();
         let codes: Vec<u32> = g
             .codes()
-            .map_or_else(|| vec![FULL; g.npts()], |c| c.to_vec());
+            .map_or_else(|| vec![FULL | CENTRED; g.npts()], |c| c.to_vec());
         let r = g.refill_list();
         let pts: Vec<i64> = r.iter().map(|x| x.point as i64).collect();
         let src: Vec<i64> = r
@@ -172,6 +223,7 @@ impl DevGrid {
             dims: g.dims(),
             h: g.h(),
             boundary: g.boundary(),
+            edge: g.band(),
             y: s.clone_htod(g.raw()).map_err(err)?,
             y0: s.alloc_zeros::<f64>(len).map_err(err)?,
             k: [
@@ -216,7 +268,7 @@ impl DevGrid {
     ) -> Result<(), String> {
         let [nx, ny, nz] = self.dims.map(|v| v as i32);
         let periodic = (self.boundary == GhBoundary::Periodic) as i32;
-        let band = BAND as i32;
+        let band = self.edge as i32;
         let npts = self.dims[0] * self.dims[1] * self.dims[2];
         {
             let mut b = gpu.stream.launch_builder(&kr.rhs);
@@ -342,15 +394,21 @@ pub struct GpuGhGrid {
 impl GpuGhGrid {
     /// Upload the grid (state, excision mask and refill lists).
     pub fn new(grid: &GhGrid, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
-        Self::with_source(grid, &Source::gh(params, eps_ko, grid.shift_term()))
+        let orders = Orders {
+            sixth: grid.sixth_order(),
+            ..Orders::default()
+        };
+        Self::with_source(
+            grid,
+            &Source::gh(params, eps_ko, grid.shift_term(), orders),
+        )
     }
 
     pub(crate) fn with_source(grid: &GhGrid, sys: &Source) -> Result<Self, String> {
-        if grid.sixth_order() {
-            return Err(format!(
-                "{SIXTH_ORDER} are not available on a graphics card"
-            ));
-        }
+        sys.orders.check(Orders {
+            sixth: grid.sixth_order(),
+            ..sys.orders
+        })?;
         let gpu = Gpu::new()?;
         let kr = kernels(&gpu, sys)?;
         let g = DevGrid::new(&gpu, grid, sys.nf)?;
@@ -426,37 +484,36 @@ pub struct GpuGhTree {
     nf: usize,
     nodes: Vec<Vec<DevNode>>,
     prm: CudaSlice<f64>,
+    orders: Orders,
     /// What the last step did, in order.
     plan: Option<Plan>,
     pub t: f64,
 }
 
 /// The band of a child (in the order of [`GhTree::fill_band`]).
-fn band_tables(child: &GhGrid, parent: &GhGrid) -> (Vec<i64>, Vec<i64>, Vec<f64>) {
-    let n = child.n();
+fn band_tables(
+    child: &GhGrid,
+    parent: &GhGrid,
+    join: JoinOrder,
+) -> (Vec<i64>, Vec<i64>, Vec<f64>) {
+    let (n, width) = (child.n(), child.band());
     let (mut pt, mut base, mut wt) = (Vec::new(), Vec::new(), Vec::new());
     for ix in 0..n {
         for iy in 0..n {
             for iz in 0..n {
-                let edge = ix < BAND
-                    || iy < BAND
-                    || iz < BAND
-                    || ix >= n - BAND
-                    || iy >= n - BAND
-                    || iz >= n - BAND;
+                let edge = [ix, iy, iz].iter().any(|&i| i < width || i >= n - width);
                 if !edge {
                     continue;
                 }
                 let xg = child.point(ix, iy, iz);
                 pt.push(child.index(ix, iy, iz) as i64);
-                let mut w = [0.0; 12];
                 for a in 0..3 {
-                    let (b, wa) = axis_stencil(xg[a] - parent.origin[a], parent.n(), parent.h())
+                    let (b, wa) = join
+                        .stencil(xg[a] - parent.origin[a], parent.n(), parent.h())
                         .expect("a refined box must lie inside its parent");
                     base.push(b as i64);
-                    w[4 * a..4 * a + 4].copy_from_slice(&wa);
+                    wt.extend_from_slice(&wa[..join.points()]);
                 }
-                wt.extend_from_slice(&w);
             }
         }
     }
@@ -490,11 +547,17 @@ impl GpuGhTree {
     pub fn new(tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
         Self::with_source(
             tree,
-            &Source::gh(params, eps_ko, tree.levels[0][0].grid.shift_term()),
+            &Source::gh(
+                params,
+                eps_ko,
+                tree.levels[0][0].grid.shift_term(),
+                Orders::of(tree),
+            ),
         )
     }
 
     pub(crate) fn with_source(tree: &GhTree, sys: &Source) -> Result<Self, String> {
+        sys.orders.check(Orders::of(tree))?;
         let gpu = Gpu::new()?;
         let kr = kernels(&gpu, sys)?;
         let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
@@ -504,6 +567,7 @@ impl GpuGhTree {
             nf: sys.nf,
             nodes: Vec::new(),
             prm,
+            orders: sys.orders,
             plan: None,
             t: tree.t,
         };
@@ -513,11 +577,7 @@ impl GpuGhTree {
 
     /// Upload the whole tree again (after the host moved a box or changed the excision).
     pub fn upload(&mut self, tree: &GhTree) -> Result<(), String> {
-        if tree.sixth_order() || tree.join_order() != Default::default() {
-            return Err(format!(
-                "{SIXTH_ORDER} and joins of sixth order are not available on a graphics card for generalized harmonic runs"
-            ));
-        }
+        self.orders.check(Orders::of(tree))?;
         let s = self.gpu.stream.clone();
         let mut nodes = Vec::new();
         for (l, level) in tree.levels.iter().enumerate() {
@@ -532,7 +592,7 @@ impl GpuGhTree {
                     (None, None)
                 } else {
                     let parent = &tree.levels[l - 1][node.parent].grid;
-                    let (pt, base, wt) = band_tables(&node.grid, parent);
+                    let (pt, base, wt) = band_tables(&node.grid, parent, self.orders.join);
                     let (dst, src) = restriction_tables(parent, &node.grid);
                     (
                         Some(Band {
@@ -743,18 +803,148 @@ mod tests {
         assert_eq!(bad, 0, "{label}: {bad} of {} values differ", a.len());
     }
 
-    /// A grid with differences of sixth order is refused, with or without a card.
+    /// Programs of one order refuse grids and trees of another, before anything is asked of a card.
     #[test]
-    fn sixth_order_is_refused_by_name() {
-        let mut grid = initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, 1);
-        grid.set_sixth_order(true).unwrap();
-        let error = GpuGhGrid::new(&grid, &GhParams::default(), 0.1)
+    fn programs_of_another_order_are_refused() {
+        let p = GhParams::default();
+        let four = initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, 1);
+        let mut six = four.clone();
+        six.set_sixth_order(true).unwrap();
+        let with = |sixth, join| Source::gh(&p, 0.1, false, Orders { sixth, join });
+        let cases = [
+            (&six, with(false, JoinOrder::Four), SIXTH_ORDER),
+            (&four, with(true, JoinOrder::Four), "sixth order only"),
+        ];
+        for (grid, source, words) in cases {
+            let e = GpuGhGrid::with_source(grid, &source).err().unwrap();
+            assert!(e.contains(words) && e.contains("graphics card"), "{e}");
+        }
+        let mut tree = GhTree::nested(33, 0.2, 2, [0.0; 3], GhBoundary::Fixed).unwrap();
+        tree.set_join_order(JoinOrder::Six).unwrap();
+        let e = GpuGhTree::with_source(&tree, &with(false, JoinOrder::Four))
             .err()
             .unwrap();
-        assert!(
-            error.contains(SIXTH_ORDER) && error.contains("graphics card"),
-            "{error}"
-        );
+        assert!(e.contains("no joins of 6 points"), "{e}");
+    }
+
+    /// GH5: GH1's gauge wave with differences of sixth order, and a hole at rest on a cube with a fixed edge, with and without the shift term and
+    /// the dissipation: computationally equivalent.
+    #[test]
+    fn gh5_sixth_order_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH5 skipped: no GPU device");
+            return;
+        }
+        let p = GhParams {
+            gamma0: 1.0,
+            ..GhParams::default()
+        };
+        let check = |label: &str, mut cpu: GhGrid, dt: f64, eps_ko: f64| {
+            cpu.set_sixth_order(true).unwrap();
+            let mut gpu = GpuGhGrid::new(&cpu, &p, eps_ko).unwrap();
+            let rates = cpu.rhs(&p, eps_ko);
+            assert!(rates.iter().filter(|v| **v != 0.0).count() > 100);
+            same(&format!("GH5 rhs, {label}"), &rates, &gpu.rhs().unwrap());
+            for _ in 0..4 {
+                cpu.step_rk4(dt, &p, eps_ko);
+                gpu.step(dt).unwrap();
+            }
+            let mut back = cpu.clone();
+            gpu.download(&mut back).unwrap();
+            same(&format!("GH5 state, {label}"), cpu.raw(), back.raw());
+        };
+        let wave = initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, 1);
+        check("wave", wave, 0.25 / 50.0, 0.1);
+        // (every mixed difference, across the periodic edges)
+        let mut waves = GhGrid::new_box([9, 10, 11], 0.1);
+        waves.fill_with(|x, u| {
+            for (f, u) in u.iter_mut().enumerate() {
+                let phase = [7.0, 6.3, 5.7].iter().zip(x).map(|(k, x)| k * x).sum::<f64>();
+                *u = GhGrid::flat(f) + 0.02 * (phase + f as f64).sin();
+            }
+        });
+        waves.set_shift_term(true);
+        check("waves in every direction", waves, 0.02, 0.3);
+        let ks = KerrSchild {
+            mass: 1.0,
+            spin: 0.0,
+            position: [0.03, 0.02, 0.01],
+            velocity: [0.0; 3],
+        };
+        for (shift_term, eps_ko) in [(true, 0.5), (true, 0.0), (false, 0.5), (false, 0.0)] {
+            let mut hole = GhGrid::new(41, 0.12, GhBoundary::Fixed, [0.0; 3]);
+            hole.fill(|x| data::fields(&ks, 0.0, x));
+            hole.set_shift_term(shift_term);
+            hole.set_excision(Some(Excision::sphere(ks.position, 1.2)))
+                .unwrap();
+            let label = format!("hole, shift term {shift_term}, dissipation {eps_ko}");
+            check(&label, hole, 0.03, eps_ko);
+        }
+    }
+
+    /// GH6: a hole at rest on three boxes with differences and joins of sixth order, each alone and both, 3 coarse steps, then a move of the
+    /// finer boxes and 2 more: computationally equivalent on every box.
+    #[test]
+    fn gh6_sixth_order_tree_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH6 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild {
+            mass: 1.0,
+            spin: 0.0,
+            position: [0.03, 0.02, 0.01],
+            velocity: [0.0; 3],
+        };
+        let p = GhParams {
+            gamma0: 1.0,
+            ..GhParams::default()
+        };
+        let make = |sixth: bool, join: JoinOrder| {
+            let mut t = GhTree::nested(37, 0.6, 3, [0.0; 3], GhBoundary::Fixed).unwrap();
+            t.fill(|x| data::fields(&ks, 0.0, x));
+            t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
+            t.set_sixth_order(sixth).unwrap();
+            t.set_join_order(join).unwrap();
+            t.set_excision(Some(Excision::sphere(ks.position, 1.0)))
+                .unwrap();
+            t
+        };
+        let mut ends: Vec<Vec<f64>> = Vec::new();
+        for (sixth, join) in [
+            (false, JoinOrder::Four),
+            (false, JoinOrder::Six),
+            (true, JoinOrder::Four),
+            (true, JoinOrder::Six),
+        ] {
+            let (mut cpu, mut mirror) = (make(sixth, join), make(sixth, join));
+            let mut gpu = GpuGhTree::new(&mirror, &p, 0.5).unwrap();
+            for part in [3, 2] {
+                for _ in 0..part {
+                    cpu.step(0.15, &p, 0.5);
+                    gpu.step(0.15).unwrap();
+                }
+                gpu.download(&mut mirror).unwrap();
+                for l in 0..3 {
+                    same(
+                        &format!("GH6 level {l}, sixth {sixth}, {join:?}, after {part}"),
+                        cpu.levels[l][0].grid.raw(),
+                        mirror.levels[l][0].grid.raw(),
+                    );
+                }
+                if part == 3 {
+                    let to = [0.3, 0.0, 0.0];
+                    assert!(cpu.follow_target(2, to).unwrap());
+                    mirror.follow_target(2, to).unwrap();
+                    gpu.upload(&mirror).unwrap();
+                }
+            }
+            let end = cpu.levels[2][0].grid.raw().to_vec();
+            assert!(end.iter().all(|v| v.is_finite()));
+            assert!(ends.iter().all(|e| *e != end), "an option does nothing");
+            ends.push(end);
+        }
     }
 
     /// GH1: the gauge wave on the periodic channel (constraint damping on), 20 steps: the GPU is computationally equivalent
@@ -949,7 +1139,7 @@ mod tests {
             g,
             &Source {
                 src: &src,
-                ..Source::gh(p, eps_ko, g.shift_term())
+                ..Source::gh(p, eps_ko, g.shift_term(), Orders::default())
             },
         )
         .unwrap()
@@ -1105,7 +1295,7 @@ mod tests {
                         &gpu,
                         &Source {
                             src,
-                            ..Source::gh(&p, 0.1, false)
+                            ..Source::gh(&p, 0.1, false, Orders::default())
                         },
                     )
                     .unwrap();

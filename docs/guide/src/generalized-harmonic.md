@@ -125,13 +125,12 @@ With more than one level give `join_order = 6` too. The finer boxes then take th
 
 What to know:
 
-- **Both keys are for a black hole at rest without spin, on the processor,** on one level or several (`join_order` needs several). For everything else, waves and flat space too, they are refused. On one level with an outer edge only that hole was tested. On refined boxes a wave was tested as well. The joins between the boxes are of third order in time, and a gauge wave through three boxes did not get more accurate at every output: its error was 1.5 to 3.1 times smaller than with fourth order at the first five crossings, and 2 % larger at the sixth. In the library, `GhGrid::set_sixth_order` takes periodic boxes too.
+- **Both keys are for a black hole at rest without spin,** on the processor or on one graphics card, on one level or several (`join_order` needs several). For everything else, waves and flat space too, they are refused. On one level with an outer edge only that hole was tested. On refined boxes a wave was tested as well. The joins between the boxes are of third order in time, and a gauge wave through three boxes did not get more accurate at every output: its error was 1.5 to 3.1 times smaller than with fourth order at the first five crossings, and 2 % larger at the sixth. In the library, `GhGrid::set_sixth_order` takes periodic boxes too.
 - `difference_order = 6` is refused, with the reason, for
   - a hole with a `velocity`: the time derivatives copied next to the excised sphere are then wrong at first order, and no order of the differences changes that;
   - a hole with spin, with which it has not been tested;
-  - `scheme = "one_sided"`;
-  - an edge other than `kind = "fixed"`, the default for this hole;
-  - `[device] kind = "gpu"`, which refuses `join_order = 6` for this formulation too.
+  - `scheme = "one_sided"`; and
+  - an edge other than `kind = "fixed"`, the default for this hole.
 - **The layer next to the excised sphere is thicker.** Every point that would read an excised one takes the time derivatives of a point farther out. This layer must end inside the horizon. A run where it does not is refused when it begins, and ended if it happens later; take a finer spacing or a smaller sphere. With `radius = 1.5` for a hole of mass 1, 0.1M at the hole is fine enough and 0.2M is not. The coarser boxes do not need this where a finer box gives them its values.
 - **Boxes need more room.** A box must lie 4 cells of its parent inside its parent's faces, one more with `difference_order = 6` and one more with `join_order = 6`. Boxes about one centre need 25 points per side with both. `roemer check` does not lay out the boxes; the run refuses them before its first step.
 - **The steps in time stay as they are:** the steps of fourth order, and the interpolation in time at the edges of the boxes of third. For a hole at rest this costs nothing.
@@ -193,9 +192,9 @@ arrays) layout on the GPU.
 
 ## GPU
 
-`[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
+`[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`, and `gh_sixth.cu` for [differences and joins of sixth order](#differences-of-sixth-order)): right-hand side with the excision stencils,
 the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results are
-computationally equivalent (identical to the last bit) to the processor's (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
+computationally equivalent (identical to the last bit) to the processor's (tests GH1–GH6, checked without a card with `--features emulate`). A box move or a new
 excision mask is made on the processor and uploaded.
 
 ## The equations

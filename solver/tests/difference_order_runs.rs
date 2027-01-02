@@ -8,7 +8,7 @@
 #[path = "common/equality.rs"]
 mod equality;
 
-use equality::{assert_same, scratch, Ended, NAME};
+use equality::{assert_same, on_gpu, scratch, Ended, NAME};
 use roemer_core::run::runner::RunOptions;
 use roemer_core::spacetime::gh::run::{build, run as run_gh};
 use roemer_core::spacetime::gh::runfile::parse;
@@ -220,9 +220,9 @@ fn what_sixth_order_is_refused_with() {
         ("mass = 1.0\n", "mass = 1.0\nkerr_a = 0.1\n", "without spin"),
         ("scheme = \"copy\"", "scheme = \"one_sided\"", "one-sided"),
         ("kind = \"fixed\"", "kind = \"sommerfeld\"", "sommerfeld"),
-        ("[evolution.damping]", "[device]\nkind = \"gpu\"\n[evolution.damping]", "processor"),
     ] {
         refused(HOLE, old, new, &[KEY, words]);
+        refused(&on_gpu(HOLE), old, new, &[KEY, words]);
     }
     // 0.2M at the hole: the layer reaches beyond the horizon
     refused(&HOLE.replace("spacing = 0.2", "spacing = 0.4"), "radius = 1.0", "radius = 1.5", &[KEY, "copied time derivatives", "the horizon is at 2.000"]);
@@ -277,8 +277,14 @@ fn other_values_and_other_systems_are_refused() {
         refused(HOLE, DIFFERENCES, &format!("difference_order = {v}\n"), &["[evolution] difference_order"]);
         refused(HOLE, JOINS, &format!("join_order = {v}\n"), &["[evolution] join_order"]);
     }
-    let gpu = without(HOLE, &[DIFFERENCES]);
-    refused(&gpu, "[evolution.damping]", "[device]\nkind = \"gpu\"\n[evolution.damping]", &["[evolution] join_order = 6", "processor"]);
+    // a card takes what the processor takes, the first card alone and its boxes whole
+    for text in [HOLE, &without(HOLE, &[DIFFERENCES]), &without(HOLE, &[JOINS]), &one_level()] {
+        let card = on_gpu(text);
+        assert_eq!(parse(&card).unwrap().device, "gpu");
+        for more in ["gpus = 2\n", "block_points = 16\n", "computers = [\"192.168.1.2:4040\"]\n"] {
+            refused(&card, "kind = \"gpu\"\n", &format!("kind = \"gpu\"\n{more}"), &["first card only"]);
+        }
+    }
     let one = without(HOLE, &["[grid.follow]\nbody = 1\n"]).replace("r_max = 3.0", "r_max = 2.5");
     refused(&one, "levels = 2", "levels = 1", &["[evolution] join_order", "one level"]);
 

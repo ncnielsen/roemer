@@ -170,6 +170,32 @@ fn gh_run_file_of_a_hole_in_harmonic_coordinates() {
     }
 }
 
+/// A hole at rest with `[evolution] difference_order = 6` and `join_order = 6`, each alone and both on two levels, and the differences on one.
+#[test]
+fn gh_run_file_of_sixth_order() {
+    if no_device("GH sixth order") {
+        return;
+    }
+    let text = |grid: &str, keys: &str| {
+        format!("format = 4\ndefaults = \"0.18\"\nsystem = \"vacuum\"\n[grid]\n{grid}[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\nposition = [0.03, 0.02, 0.01]\n[evolution]\nformulation = \"gh\"\n{keys}t_end = 0.25\ncourant = 0.25\n[[excision]]\nbody = 1\nradius = 1.0\n[[observe]]\nkind = \"metric_error\"\nevery = 0.1\nr_min = 2.0\nr_max = 2.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.1\n")
+    };
+    let boxes = "spacing = 0.2\npoints = 41\nlevels = 2\n[grid.follow]\nbody = 1\n";
+    // (the same five steps)
+    let one = text("spacing = 0.1\npoints = 61\n", "difference_order = 6\n").replace("courant = 0.25", "courant = 0.5");
+    let mut ends = Vec::new();
+    for (tag, text) in [
+        ("gh_fourth_order", text(boxes, "")),
+        ("gh_sixth_order", text(boxes, "difference_order = 6\njoin_order = 6\n")),
+        ("gh_sixth_order_differences", text(boxes, "difference_order = 6\n")),
+        ("gh_sixth_order_joins", text(boxes, "join_order = 6\n")),
+        ("gh_sixth_order_one_level", one),
+    ] {
+        let end = both_devices(tag, &text).0.rows("metric_error").last().unwrap().clone();
+        assert!(end.iter().all(|v| v.is_finite()) && !ends.contains(&end), "{tag}: {end:?}");
+        ends.push(end);
+    }
+}
+
 /// The GPU for GH run files, with the state on the card changed after a step.
 struct Spoiling {
     text: String,
