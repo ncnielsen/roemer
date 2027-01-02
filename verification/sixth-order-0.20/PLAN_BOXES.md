@@ -157,6 +157,13 @@ Fourth order shows 3.93 and 3.96. The long run of A3 began at 13:21, and A4 foll
 
 The gain is at equal computing time, as in A1; on the same grid the errors are 188 and 264 times smaller. Step 4, the boxes, begins.
 
+**Step 4, 2 January 2027: the boxes.** `GhTree::set_join_order` and `GhTree::set_sixth_order`, each on its own; the joins are those of `join_order` (`mesh::join::JoinOrder`). Run files do not have the option for this formulation yet (step 6).
+
+- *Joins:* with 6 points exact for degree 5, in the band of 3 and of 4, within a step and where a box has moved to; degree 6 is missed. On a smooth function the orders are 4.4 and 4.2 with 4 points, 6.4 and 6.3 with 6.
+- *Room:* a box must lie 4 cells inside its parent with 4 points and a band of 3, one more with 6 points and one more with the band of 4. Without that room the setting and the move are refused, and the tree keeps what it had.
+- *C1, in part:* six run files with the program before (bf67b563) and after: the same bits in every output and every checkpoint. They are `gh_gauge_wave`, `gh_hole`, `gh_harmonic_hole` and `sgb_hole` of the run-file tests, a moving hole in harmonic coordinates, and a puncture with `join_order = 6`. The suite is still to be run.
+- *Speed:* the first measurement gave a step with 6/6 about 5 times the time of one with 4/4, nearly all of it in the joins. Their sums now take all fields side by side, in the same order, so that no bit changes; 6/6 takes about 1.8 times the time of 4/4 on a busy laptop. This was done before any run of gate B.
+
 **How gate B is run.** Written on 2 January 2027, 04:50, before any run of it. It fills in what the plan leaves open; no criterion is changed. Program `sixth_order_hole boxes` and `wave`, script `gate_b.sh`.
 
 - *Hole:* the settings of gate A. The boxes reach to 12.8M, 6.4M and 3.2M, with 65 points at 0.1M and 97 at M/15. As in gate A, the largest error from t = 5M on counts, now to 20M. Each point counts once, on the finest box that evolves it.

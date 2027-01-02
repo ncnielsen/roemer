@@ -671,6 +671,15 @@ mod tests {
         let x = [0.37, -0.81, 1.13];
         let mut out = vec![0.0; st];
         crate::mesh::join::JoinOrder::Four.interpolate_all(g.raw(), 13, 0.3, st, x, &mut out).unwrap();
+        // (more fields than are summed side by side)
+        let (wide, mut all) = (2 * st, vec![0.0; 2 * st]);
+        let twice: Vec<f64> = g.raw().chunks(st).flat_map(|p| p.iter().chain(p).copied()).collect();
+        for join in [crate::mesh::join::JoinOrder::Four, crate::mesh::join::JoinOrder::Six] {
+            join.interpolate_all(&twice, 13, 0.3, wide, x, &mut all).unwrap();
+            for f in 0..wide {
+                assert_eq!(all[f].to_bits(), join.interpolate(g.raw(), 13, 0.3, st, f % st, x).unwrap().to_bits());
+            }
+        }
         for f in 0..st {
             assert_eq!(out[f].to_bits(), crate::analysis::sphere::interpolate(g.raw(), 13, 0.3, st, f, x).unwrap().to_bits());
         }

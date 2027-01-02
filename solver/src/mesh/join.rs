@@ -90,24 +90,28 @@ impl JoinOrder {
         Some([self.stencil(x[0], n, h)?, self.stencil(x[1], n, h)?, self.stencil(x[2], n, h)?])
     }
 
-    /// (The sums of [`interpolate`] and of the card's `rf_interp`, in their order.)
+    /// (The sums of [`interpolate`] and of the card's `rf_interp`, in their order, for several fields side by side.)
     fn sum(self, [(bx, wx), (by, wy), (bz, wz)]: &[(usize, [f64; MOST]); 3], state: &[f64], n: usize, st: usize, out: &mut [f64]) {
+        const SIDE: usize = 32;
         let w = self.points();
-        for (f, o) in out.iter_mut().enumerate() {
-            let mut sum = 0.0;
+        let add = |to: &mut [f64], w: f64, v: &[f64]| to.iter_mut().zip(v).for_each(|(t, v)| *t += w * v);
+        for (k, out) in out.chunks_mut(SIDE).enumerate() {
+            let (f, nf) = (k * SIDE, out.len());
+            let (mut plane, mut row) = ([0.0; SIDE], [0.0; SIDE]);
+            let (plane, row) = (&mut plane[..nf], &mut row[..nf]);
+            out.fill(0.0);
             for a in 0..w {
-                let mut sy = 0.0;
+                plane.fill(0.0);
                 for b in 0..w {
-                    let row = ((bx + a) * n + by + b) * n + bz;
-                    let mut sz = 0.0;
+                    let first = ((bx + a) * n + by + b) * n + bz;
+                    row.fill(0.0);
                     for c in 0..w {
-                        sz += wz[c] * state[(row + c) * st + f];
+                        add(row, wz[c], &state[(first + c) * st + f..][..nf]);
                     }
-                    sy += wy[b] * sz;
+                    add(plane, wy[b], row);
                 }
-                sum += wx[a] * sy;
+                add(out, wx[a], plane);
             }
-            *o = sum;
         }
     }
 

@@ -6,7 +6,7 @@
 #
 # The cost is measured once, before the runs, with all threads: nothing else may run then. JOBS runs go at a time and share the threads
 # (all of the computer's, or THREADS). Every run saves its state every 15 minutes, and the same line goes on with what was stopped. It needs
-# no graphics card, at most 4 GB of memory a run and 1.5 GB of disk.
+# no graphics card, at most 5 GB of memory a run and 5 GB of disk.
 set -eu
 which=$1
 dir=$2
