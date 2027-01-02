@@ -168,6 +168,7 @@ One RTX 4090, 40 minutes for the fine run and 37 for the long one, the Toolkit's
 **The run** (`runs-7/`): data, filling, gauge, grid, edge and time step of section 7, from the start to t = 399.36. Two things differ: the judged horizon is read with l_max = 12 (beside it with 10 and, as before, 6), and the joins.
 The joins take all three of the other program's choices (`hole006_three.toml`) if the run R19 at 0.016 meets its criterion, and the one change (`hole006_one.toml`) if it does not. R19 ends about 13:05 and is not read at the time of writing.
 The grid fits the card only in blocks, where the new switches are refused today. They are made to work there first, with the same bits as in one piece; no run begins before that is tested.
+**Changed before the run, 2 January 2027, 13:31:** a rented RTX 5090 has 32 GB and holds the grid in one piece (25.3 GB), so the run does not wait for the blocks. The run files lose `block_points`, which changes no number. Program: 79cc1710, that of R19, built on the rented computer.
 
 **Before the judged run:** the trial to t = 0.768, as in section 7.
 
@@ -184,5 +185,5 @@ The grid fits the card only in blocks, where the new switches are refused today.
 **What is known beforehand, told openly:** the dip at 0.016 with l_max = 12, the level constraint error at 0.016 and 0.024, and everything of section 7's run. Neither change was tuned on this grid, and no limit is looser than before.
 **Stopped early** if the horizon is lost, or if e or f is missed in the first 15M: then the run cannot pass, and the rest would only cost money. A miss later does not stop it, as i is wanted in any case. No second run with other settings is made to save a miss.
 **A second run in the generalized harmonic formulation (D166)?** No: the question is about this formulation's reading and joins, and the data's gauge is that of moving punctures.
-**Where:** a rented RTX 4090 at $0.34 an hour, about 61 hours, at most $30 (allowed by the Author on 2 January 2027). Saved every 15 minutes. Film: |H| in the plane that contains the spin.
+**Where:** a rented RTX 5090 at $0.69 an hour, 35 to 41 hours, at most $30 (allowed by the Author on 2 January 2027). Saved every 15 minutes. Film: |H| in the plane that contains the spin.
 **Prediction:** e 97 %, f 75 %, g 80 %, h 90 %, i 70 %; all 50 %.

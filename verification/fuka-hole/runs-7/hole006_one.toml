@@ -27,7 +27,6 @@ join_uncopied = 0
 kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
-block_points = 65
 [[observe]]
 kind = "horizon"
 name = "horizon_1"
