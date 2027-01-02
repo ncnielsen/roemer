@@ -176,6 +176,7 @@ The grid fits the card only in blocks, where the new switches are refused today.
 - **e.** At the start M_irr within 0.05 % of 0.878233 and J within 0.1 % of 0.84, as in section 7.
 - **f.** J stays within 0.033 % of 0.84 at every output **to t = 399.36**. The limit is that of section 7; there it held to 98.
 - **g.** To t = 98.304 M_irr never falls by more than 0.003 %, or the finder's own scatter between levels 9 and 10 if that is larger, as in section 7. To the end it never falls by more than in the run at 0.016 with the same joins; that number is written here before this run begins.
+  **Written in on 2 January 2027, before the run:** R19 (0.016, all three joins) met its criterion, g = −0.004, so this run takes all three. In R19 the largest fall of M_irr over the whole run, read on level 7 as in that check, is **0.013 %**, and that is the limit.
 - **h.** H_rms in the shell 1.5 < r < 2.4 at t = 49.152 and 98.304 is smaller than in the fine run of section 7 (4.2 · 10⁻⁵ at both).
 - **i.** The constraint error does not grow late: g = ln(mean H_rms over t = 350–400 / mean over 200–250) is below 0.22, the limit of the side-by-side plan.
 
