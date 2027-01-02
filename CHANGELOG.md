@@ -45,6 +45,7 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - **The commit in a run's output says `-modified` after every edit of the sources without a commit.** Before, a program that was built again after an edit could carry the last commit alone. Only files that go into the program count. A copy without git inside another repository no longer takes that repository's commit: it says "unknown", or what `ROEMER_GIT_COMMIT` gives.
+- **A command refuses to write over a file that it reads,** also by another spelling of its path or through a link: `roemer waves`, `cce`, `cce memory`, `lorene-points`, `fuka-points`, `check --measure`, `convert` and `run`, and `nr.run` in Python. `roemer waves run.h5 --mass 1 --out run.h5` replaced the output of the run by a table of text. *What to do:* give the output another name; before `roemer convert` of a file that is called `.toml` already, rename that file.
 
 ### Breaking
 - **The oldest Rust is 1.89**, not 1.88: a library that reads and writes HDF5, `hdf5-pure` 0.48, needs it, so nobody could build with 1.88. *What to do:* `rustup update`.
