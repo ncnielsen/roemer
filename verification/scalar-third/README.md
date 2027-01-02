@@ -298,6 +298,21 @@ h = 0.05 and 0.04 for A and F, and the order of its error is read off.
     brief's method, K1 and K2. The reference is `radial.py` at the same time, as the
     field still moves. Criterion for K1 and K2: within 0.3 % of it at 40 M.
 
+Results of the small tests, one laptop thread:
+
+| Test | Result |
+|---|---|
+| 9, centred | **passed**: orders 4.00 and 4.07; beside the cut-out 3.94 and 3.60 |
+| 9, lopsided | **passed**: orders 4.01 and 3.93; beside the cut-out 3.93 and 3.50 |
+| 10, the brief's method | +1.97 % from the radial value at 40 M (no criterion) |
+| 10, K1 | **passed**: −0.056 % |
+| 10, K2 | **passed**: −0.010 % |
+
+After test 10 the lopsided difference was written in another, equal way (an odd
+part plus half a sixth difference), which is faster. Test 9 was run again, and a
+run to 3.2 M gave the same averages within 3·10⁻¹⁶. Form q now takes no more time than
+the brief's form.
+
 ## Sources
 
 1. R. P. Kerr, Phys. Rev. Lett. 11, 237 (1963).

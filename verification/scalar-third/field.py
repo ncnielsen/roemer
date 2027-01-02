@@ -397,29 +397,27 @@ def rates_beside(u, C, h, dsig, shift, points, kind, K):
 # Form q: q = dphi/dt - beta^i d_i phi, so that the second differences carry the
 # metric of the slice, which is positive also inside the horizon.
 @njit(cache=True, inline="always")
-def along(v, i, j, k, sx, sy, sz, up):
-    """12 h d_i v along x, y, z for the shift; sx, sy, sz = +1 or -1 points outwards."""
+def along(m3, m2, m1, v0, p1, p2, p3, l, up):
+    """12 h l d v along one axis, and the sixth difference.
+
+    The lopsided difference (-3, -10, 18, -6, 1) at -1..3, turned outwards, is an
+    odd part plus half the sixth difference with the sign of l.
+    """
+    d6 = (p3 + m3) - 6 * (p2 + m2) + 15 * (p1 + m1) - 20 * v0
     if up:
-        v0 = v[i, j, k]
-        return (sx * (-3 * v[i-sx, j, k] - 10 * v0 + 18 * v[i+sx, j, k] - 6 * v[i+2*sx, j, k]
-                      + v[i+3*sx, j, k]),
-                sy * (-3 * v[i, j-sy, k] - 10 * v0 + 18 * v[i, j+sy, k] - 6 * v[i, j+2*sy, k]
-                      + v[i, j+3*sy, k]),
-                sz * (-3 * v[i, j, k-sz] - 10 * v0 + 18 * v[i, j, k+sz] - 6 * v[i, j, k+2*sz]
-                      + v[i, j, k+3*sz]))
-    return (8 * (v[i+1, j, k] - v[i-1, j, k]) - (v[i+2, j, k] - v[i-2, j, k]),
-            8 * (v[i, j+1, k] - v[i, j-1, k]) - (v[i, j+2, k] - v[i, j-2, k]),
-            8 * (v[i, j, k+1] - v[i, j, k-1]) - (v[i, j, k+2] - v[i, j, k-2]))
+        return l * (10.5 * (p1 - m1) - 3 * (p2 - m2) + 0.5 * (p3 - m3)) + abs(l) * 0.5 * d6, d6
+    return l * (8 * (p1 - m1) - (p2 - m2)), d6
 
 
 @njit(cache=True, inline="always")
-def sixth(v, i, j, k):
-    return ((v[i+3, j, k] + v[i-3, j, k]) + (v[i, j+3, k] + v[i, j-3, k])
-            + (v[i, j, k+3] + v[i, j, k-3])
-            - 6 * ((v[i+2, j, k] + v[i-2, j, k]) + (v[i, j+2, k] + v[i, j-2, k])
-                   + (v[i, j, k+2] + v[i, j, k-2]))
-            + 15 * ((v[i+1, j, k] + v[i-1, j, k]) + (v[i, j+1, k] + v[i, j-1, k])
-                    + (v[i, j, k+1] + v[i, j, k-1])) - 60 * v[i, j, k])
+def advect(v, i, j, k, lx, ly, lz, up):
+    x, sx = along(v[i-3, j, k], v[i-2, j, k], v[i-1, j, k], v[i, j, k],
+                  v[i+1, j, k], v[i+2, j, k], v[i+3, j, k], lx, up)
+    y, sy = along(v[i, j-3, k], v[i, j-2, k], v[i, j-1, k], v[i, j, k],
+                  v[i, j+1, k], v[i, j+2, k], v[i, j+3, k], ly, up)
+    z, sz = along(v[i, j, k-3], v[i, j, k-2], v[i, j, k-1], v[i, j, k],
+                  v[i, j, k+1], v[i, j, k+2], v[i, j, k+3], lz, up)
+    return x + y + z, sx + sy + sz
 
 
 @njit(cache=True, inline="always")
@@ -429,23 +427,24 @@ def point_rates_q(f, q, C, i, j, k, h, dsig, up, fxy, fxz, fyz):
     h2, A = C[0, i, j, k], C[1, i, j, k]
     lx, ly, lz = C[2, i, j, k], C[3, i, j, k], C[4, i, j, k]
     b = A * h2                      # beta^i = b l^i
-    sx, sy, sz = 1 if lx >= 0 else -1, 1 if ly >= 0 else -1, 1 if lz >= 0 else -1
-    fx, fy, fz = along(f, i, j, k, 1, 1, 1, False)
-    ax, ay, az = along(f, i, j, k, sx, sy, sz, up)
-    qx, qy, qz = along(q, i, j, k, sx, sy, sz, up)
+    fx = 8 * (f[i+1, j, k] - f[i-1, j, k]) - (f[i+2, j, k] - f[i-2, j, k])
+    fy = 8 * (f[i, j+1, k] - f[i, j-1, k]) - (f[i, j+2, k] - f[i, j-2, k])
+    fz = 8 * (f[i, j, k+1] - f[i, j, k-1]) - (f[i, j, k+2] - f[i, j, k-2])
+    fa, f6 = advect(f, i, j, k, lx, ly, lz, up)
+    qa, q6 = advect(q, i, j, k, lx, ly, lz, up)
     f30 = 30 * f[i, j, k]
     fxx = d1 / h * (16 * (f[i+1, j, k] + f[i-1, j, k]) - (f[i+2, j, k] + f[i-2, j, k]) - f30)
     fyy = d1 / h * (16 * (f[i, j+1, k] + f[i, j-1, k]) - (f[i, j+2, k] + f[i, j-2, k]) - f30)
     fzz = d1 / h * (16 * (f[i, j, k+1] + f[i, j, k-1]) - (f[i, j, k+2] + f[i, j, k-2]) - f30)
-    k0 = q[i, j, k] + b * d1 * (lx * ax + ly * ay + lz * az)
+    k0 = q[i, j, k] + b * d1 * fa
     space = (fxx + fyy + fzz
              - b * (lx * lx * fxx + ly * ly * fyy + lz * lz * fzz
                     + 2 * (lx * ly * fxy + lx * lz * fxz + ly * lz * fyz)))
-    k1 = (b * d1 * (lx * qx + ly * qy + lz * qz)
+    k1 = (b * d1 * qa
           + A * (space - C[5, i, j, k] * k0 + C[9, i, j, k]
                  - d1 * (C[6, i, j, k] * fx + C[7, i, j, k] * fy + C[8, i, j, k] * fz))
           + C[10, i, j, k] * d1 * (lx * fx + ly * fy + lz * fz))
-    return k0 + dis * sixth(f, i, j, k), k1 + dis * sixth(q, i, j, k)
+    return k0 + dis * f6, k1 + dis * q6
 
 
 @njit(parallel=True, cache=True)
